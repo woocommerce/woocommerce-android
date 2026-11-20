@@ -5,6 +5,7 @@
 26.3
 -----
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
+- [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
 
 
 26.2
