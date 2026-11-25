@@ -383,6 +383,11 @@ class MainActivity :
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
+        if (bundle != null) {
+            supportFragmentManager.findFragmentById(R.id.nav_host_fragment_main)?.let { host ->
+                supportFragmentManager.beginTransaction().setMaxLifecycle(host, Lifecycle.State.CREATED).commitNow()
+            }
+        }
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
 
         // Verify authenticated session
@@ -469,6 +474,11 @@ class MainActivity :
         posTabController.initialize(this, binding, navController)
 
         presenter.takeView(this)
+        if (savedInstanceState != null) {
+            supportFragmentManager.beginTransaction()
+                .setMaxLifecycle(navHostFragment, Lifecycle.State.RESUMED)
+                .commitNow()
+        }
 
         // fetch the site list if the database has been downgraded - otherwise the site picker will be displayed,
         // which we don't want in this situation
