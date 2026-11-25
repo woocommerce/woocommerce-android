@@ -45,6 +45,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPoin
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
@@ -73,7 +74,8 @@ class WooPosActivity : AppCompatActivity() {
 
     @Inject lateinit var productsDataSource: WooPosProductsDataSource
 
-    @Inject lateinit var accessSession: WooPosAccessSession
+    @Inject lateinit var accessSessionProvider: Lazy<WooPosAccessSession>
+    private val accessSession get() = accessSessionProvider.get()
     private var saleSiteId: Int? = null
     private var paymentActivityVisible = false
     private var observingVisibility = false
@@ -92,7 +94,7 @@ class WooPosActivity : AppCompatActivity() {
     private val visibleActivities = mutableSetOf<Activity>()
     private val appVisibility = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
-            if (activity.taskId == taskId) protectWindow(activity)
+            if (activity.taskId == taskId) protectWindow(activity, accessSession.isEnabled)
             if (visibleActivities.isEmpty()) lockViewModel.onForeground()
             visibleActivities.add(activity)
             showLockAboveActivities()
@@ -141,8 +143,7 @@ class WooPosActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val savedSale = savedSaleState(savedInstanceState)
         super.onCreate(savedSale)
-        current = WeakReference(this)
-        protectWindow(this)
+        protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
         onBackPressedDispatcher.addCallback(this) { }
         lifecycleScope.launch {
@@ -161,6 +162,8 @@ class WooPosActivity : AppCompatActivity() {
 
     private suspend fun initializePOS(savedInstanceState: Bundle?, savedSale: Bundle?) {
         featureFlags.awaitRemoteFlagsLoaded()
+        current = WeakReference(this)
+        protectWindow(this, accessSession.isEnabled)
         val rolesEnabled = featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)
         if (rolesEnabled && !isTaskRoot && savedSale == null) {
             startActivity(createIntent(this@WooPosActivity, true))
@@ -234,8 +237,10 @@ class WooPosActivity : AppCompatActivity() {
             accessSession.state.distinctUntilChangedBy {
                 it.isLocked to (it != WooPosAccessSessionState.Unprotected)
             }.collect {
-                protectWindow(this@WooPosActivity)
-                visibleActivities.filter { it.taskId == taskId }.forEach(::protectWindow)
+                protectWindow(this@WooPosActivity, accessSession.isEnabled)
+                visibleActivities.filter { it.taskId == taskId }.forEach { activity ->
+                    protectWindow(activity, accessSession.isEnabled)
+                }
                 showLockAboveActivities()
             }
         }
@@ -295,21 +300,24 @@ class WooPosActivity : AppCompatActivity() {
         finish()
     }
 
-    private fun protectWindow(activity: Activity) {
+    private fun protectWindow(activity: Activity, protected: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.setRecentsScreenshotEnabled(!accessSession.isEnabled)
-        } else if (accessSession.isEnabled) {
+            activity.setRecentsScreenshotEnabled(!protected)
+        } else if (protected) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else if (activity === this) {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-        if (activity === this) protectMainTaskRecents(accessSession.isEnabled)
+        if (activity === this) protectMainTaskRecents(protected)
     }
 
     private fun protectMainTaskRecents(hide: Boolean) {
         getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
             val info = task.taskInfo ?: return@forEach
-            if (info.id != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
+
+            @Suppress("DEPRECATION")
+            val currentTaskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+            if (currentTaskId != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
                 task.setExcludeFromRecents(hide)
             }
         }
@@ -376,8 +384,15 @@ class WooPosActivity : AppCompatActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
 
         fun containMainTask(activity: Activity) {
+            val decidingEntry = when (activity) {
+                is MainActivity -> activity.resolvingPOSLaunch
+                is LoginActivity -> activity.resolvingPOSEntry
+                is MagicLinkInterceptActivity -> activity.resolvingPOSEntry
+                else -> false
+            }
+            if (decidingEntry || activity.isFinishing) return
             val owner = activeSaleOwner() ?: return
-            if (owner.accessSession.isEnabled && activity.taskId != owner.taskId && !owner.isFinishing) {
+            if (owner.accessSession.isEnabled && activity.taskId != owner.taskId) {
                 coverUntilStopped(activity)
                 activity.startActivity(createIntent(activity, true))
             }

@@ -19,7 +19,7 @@ fun WooPosAuthenticatedWebView(
     userAgent: UserAgent,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    requiresFreshSignIn: Boolean = false,
+    requiresFreshSignIn: Boolean,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         WooPosToolbar(

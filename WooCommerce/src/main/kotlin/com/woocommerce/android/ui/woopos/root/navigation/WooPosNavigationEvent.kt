@@ -5,6 +5,15 @@ import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 
 sealed class WooPosNavigationEvent {
+    val canNavigateWhileLocked: Boolean
+        get() = when (this) {
+            OpenSplashScreen, OpenHomeFromSplash, is OpenEligibilityScreenFromSplash,
+            is OpenCardPayment, is OpenCashPayment, is OpenMarkOrderAsPaid, is OpenScanToPay,
+            is NavigateToCashPayment, is OpenPaymentSuccess, OpenHomeFromCashPaymentAfterSuccessfulPayment,
+            ReturnHomeFromCashPayment, GoBack -> true
+            else -> false
+        }
+
     data object OpenSplashScreen : WooPosNavigationEvent()
     sealed class Exit : WooPosNavigationEvent()
     data object ExitPosClicked : Exit()

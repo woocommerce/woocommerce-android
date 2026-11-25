@@ -1,0 +1,43 @@
+package com.woocommerce.android.ui.woopos.root.navigation
+
+import androidx.navigation.NavHostController
+import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
+import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
+import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+
+class WooPosNavigationEventHandlerTest {
+    private val controller: NavHostController = mock()
+
+    @Test
+    fun `given a locked POS, when a delayed web request arrives, then it is dropped without replay`() {
+        // GIVEN
+        val request = WooPosNavigationEvent.OpenWebView("https://example.com", "Receipt")
+
+        // WHEN
+        controller.handleNavigationEvent(request, isLocked = true) { error("Unexpected exit") }
+
+        // THEN
+        verifyNoInteractions(controller)
+
+        // WHEN a new request is made after unlocking
+        controller.handleNavigationEvent(request, isLocked = false) { error("Unexpected exit") }
+
+        // THEN only that request is delivered
+        verify(controller).navigate("webview/https%3A%2F%2Fexample.com?title=Receipt")
+    }
+
+    @Test
+    fun `given a locked POS, when payment finishes, then the completed sale destination is retained`() {
+        // WHEN
+        controller.handleNavigationEvent(
+            WooPosNavigationEvent.OpenPaymentSuccess(42, PaymentSuccessSource.CARD_CHECKOUT),
+            isLocked = true,
+        ) { error("Unexpected exit") }
+
+        // THEN
+        verify(controller).navigate("$HOME_ROUTE/payment_success/42/CARD_CHECKOUT")
+    }
+}

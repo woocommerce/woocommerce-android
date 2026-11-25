@@ -374,7 +374,8 @@ class MainActivity :
     }
 
     @Inject lateinit var restorePOS: WooPosRestorePOS
-    private var resolvingPOSLaunch = true
+    internal var resolvingPOSLaunch = true
+        private set
     private var posLaunchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

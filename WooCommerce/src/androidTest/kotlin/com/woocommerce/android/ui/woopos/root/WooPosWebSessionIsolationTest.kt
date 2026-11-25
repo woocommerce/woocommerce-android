@@ -15,6 +15,7 @@ import androidx.webkit.WebViewFeature
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosIsolatedWebView
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,7 @@ class WooPosWebSessionIsolationTest {
 
     @Test
     fun protectedWebContentUsesFreshCookiesAndPreservesTheOrdinaryAppWebSession() {
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val userAgent = UserAgent(context, "ContainmentTest")
         val visible = mutableStateOf(true)

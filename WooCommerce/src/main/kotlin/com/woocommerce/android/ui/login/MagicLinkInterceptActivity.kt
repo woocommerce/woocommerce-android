@@ -55,6 +55,9 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     private var retryButton: Button? = null
     private var retryContainer: ScrollView? = null
 
+    internal var resolvingPOSEntry = true
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
@@ -65,6 +68,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
                 startActivity(WooPosActivity.createIntent(this@MagicLinkInterceptActivity, true))
                 finish()
             }
+            resolvingPOSEntry = false
         }
     }
 

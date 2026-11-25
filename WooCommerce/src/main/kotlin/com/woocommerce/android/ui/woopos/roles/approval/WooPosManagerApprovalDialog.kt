@@ -26,11 +26,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -60,7 +60,7 @@ internal fun WooPosManagerApprovalDialog(
     onUIEvent: (WooPosManagerApprovalUIEvent) -> Unit,
 ) {
     val fullScreen = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
-    WooPosDialog(
+    Dialog(
         onDismissRequest = { if (state.canDismiss) onUIEvent(WooPosManagerApprovalUIEvent.DismissRequested) },
         properties = DialogProperties(
             dismissOnClickOutside = !fullScreen && state.canDismiss,

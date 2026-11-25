@@ -80,7 +80,7 @@ fun WooPosRootScreen(
             },
         ) {
             val navigate: (WooPosNavigationEvent) -> Unit = { event ->
-                rootController.handleNavigationEvent(event) { exit ->
+                rootController.handleNavigationEvent(event, isLocked = lockViewModel.state.value.isLocked) { exit ->
                     val finishHome: () -> Unit = {
                         if (!activity.isFinishing) {
                             homeViewModel.onExitConfirmed()

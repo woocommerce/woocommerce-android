@@ -247,8 +247,12 @@ class LoginActivity :
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
 
+    internal var resolvingPOSEntry = true
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ChromeCustomTabUtils.registerForPartialTabUsage(this)
         lifecycleScope.launch {
             if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
                 if (!isFinishing) initializeLogin(savedInstanceState)
@@ -257,13 +261,13 @@ class LoginActivity :
                 startActivity(WooPosActivity.createIntent(this@LoginActivity, true))
                 finish()
             }
+            resolvingPOSEntry = false
         }
     }
 
     @Inject lateinit var restorePOS: WooPosRestorePOS
 
     private fun initializeLogin(savedInstanceState: Bundle?) {
-        ChromeCustomTabUtils.registerForPartialTabUsage(this)
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {

@@ -67,7 +67,9 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
             override fun onActivityStarted(activity: Activity) {
                 val inPOS = activity.getSystemService(ActivityManager::class.java).appTasks.any {
                     it.taskInfo?.let { task ->
-                        task.id == activity.taskId &&
+                        @Suppress("DEPRECATION")
+                        val taskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) task.taskId else task.id
+                        taskId == activity.taskId &&
                             task.baseIntent.component?.className == WooPosActivity::class.java.name
                     } == true
                 }
