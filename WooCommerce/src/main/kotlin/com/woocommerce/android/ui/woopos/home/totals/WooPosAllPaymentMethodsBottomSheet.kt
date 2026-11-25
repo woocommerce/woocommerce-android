@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosEle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 private const val ANIMATION_DURATION_MS = 300
 private const val SCRIM_ALPHA = 0.4f
@@ -53,6 +55,8 @@ internal fun WooPosAllPaymentMethodsBottomSheet(
     onMethodClicked: (WooPosPaymentMethod) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val locked = LocalWooPosLocked.current
+    LaunchedEffect(locked, isVisible) { if (locked && isVisible) onDismissRequest() }
     BackHandler(enabled = isVisible) { onDismissRequest() }
     AnimatedVisibility(
         visible = isVisible,

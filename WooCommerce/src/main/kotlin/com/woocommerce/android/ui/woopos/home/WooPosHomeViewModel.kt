@@ -18,6 +18,8 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
@@ -42,6 +44,7 @@ class WooPosHomeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cardReaderFacade: WooPosCardReaderFacade,
     private val resourceProvider: ResourceProvider,
+    private val accessSession: WooPosAccessSession,
 ) : ViewModel() {
 
     private val _state = savedStateHandle.getStateFlow(
@@ -320,7 +323,13 @@ class WooPosHomeViewModel @Inject constructor(
     }
 
     private fun sendEventToChildren(event: ParentToChildrenEvent) {
+        val scope = accessSession.approvalScope()
         viewModelScope.launch {
+            if (event is ParentToChildrenEvent.BarcodeEvent &&
+                (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES))
+            ) {
+                return@launch
+            }
             parentToChildrenEventSender.sendToChildren(event)
         }
     }

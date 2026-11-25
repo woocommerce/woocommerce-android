@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.root
 
-import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -18,12 +17,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.home.WooPosHomeViewModel
@@ -130,7 +132,9 @@ private fun FinishAuthorizedExit(exitRequested: Boolean) {
     val activity = LocalActivity.current as ComponentActivity
     LaunchedEffect(exitRequested, activity) {
         if (exitRequested && !activity.isFinishing) {
-            if (activity.isTaskRoot) activity.startActivity(Intent(activity, MainActivity::class.java))
+            if (activity.isTaskRoot) {
+                activity.startActivity(activity.packageManager.getLaunchIntentForPackage(activity.packageName))
+            }
             activity.finish()
         }
     }
@@ -144,13 +148,27 @@ internal fun WooPosRootScreen(
     content: @Composable () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.surface
-    Box(
-        modifier.fillMaxSize().drawWithContent {
-            // The Activity must stay opaque while Android recreates the separate lock dialog on rotation.
-            if (state.isLocked) drawRect(background) else drawContent()
+    val protection = if (state.isLocked) {
+        Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
         }
+    } else {
+        Modifier
+    }
+    Box(
+        modifier.fillMaxSize()
+            .then(protection)
+            .onPreviewKeyEvent { state.isLocked }
+            .drawWithContent {
+                // The Activity must stay opaque while Android recreates the separate lock dialog on rotation.
+                if (state.isLocked) drawRect(background) else drawContent()
+            }
     ) {
-        content()
+        CompositionLocalProvider(LocalWooPosLocked provides state.isLocked) { content() }
     }
     WooPosLockScreenDialog(state = state, onUIEvent = onUIEvent)
 }

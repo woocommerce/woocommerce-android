@@ -1,14 +1,18 @@
 package com.woocommerce.android
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.android.volley.VolleyLog
 import com.woocommerce.android.config.RemoteConfigRepository
 import com.woocommerce.android.extensions.getCurrentProcessName
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.yarolegovich.wellsql.WellSql
 import dagger.Lazy
 import dagger.android.AndroidInjector
@@ -61,6 +65,17 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
         val visible = mutableSetOf<Activity>()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
+                val inPOS = activity.getSystemService(ActivityManager::class.java).appTasks.any {
+                    it.taskInfo?.let { task ->
+                        task.taskId == activity.taskId &&
+                            task.baseIntent.component?.className == WooPosActivity::class.java.name
+                    } == true
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    activity.setRecentsScreenshotEnabled(!inPOS)
+                } else if (inPOS) {
+                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 visible.add(activity)
                 reportVisibility(true)
             }

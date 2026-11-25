@@ -36,6 +36,8 @@ fun Modifier.listenForBarcodes(
     LaunchedEffect(enabled) {
         if (enabled) {
             focusRequester.requestFocus()
+        } else {
+            detector.clear()
         }
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -118,6 +119,16 @@ fun WooPosLockScreen(
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
+                .onPreviewKeyEvent {
+                    val key = it.nativeKeyEvent
+                    key.isPrintingKey || key.keyCode in setOf(
+                        android.view.KeyEvent.KEYCODE_ENTER,
+                        android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+                        android.view.KeyEvent.KEYCODE_SPACE,
+                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                        android.view.KeyEvent.KEYCODE_DEL,
+                    )
+                }
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .safeDrawingPadding(),
         ) {

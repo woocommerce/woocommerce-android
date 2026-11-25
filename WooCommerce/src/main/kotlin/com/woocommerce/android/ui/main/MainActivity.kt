@@ -391,31 +391,27 @@ class MainActivity :
             return
         }
 
-        if (bundle != null && isLauncherEntry()) initializeMainContent(bundle)
         resolveLauncherEntry(savedInstanceState)
     }
 
     private fun isLauncherEntry() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
 
-    private fun resolveLauncherEntry(savedInstanceState: Bundle?) {
+    private fun resolveLauncherEntry(savedInstanceState: Bundle?, dispatchIntent: Boolean = true) {
         posLaunchJob?.cancel()
-        if (!isLauncherEntry()) {
-            resolvingPOSLaunch = false
-            if (!::binding.isInitialized) {
-                initializeMainContent(savedInstanceState)
-            } else {
-                handleMainIntent()
-            }
-            return
-        }
         resolvingPOSLaunch = true
         if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
-            if (restorePOS()) {
+            val keepPOS = if (!dispatchIntent || isLauncherEntry()) {
+                restorePOS()
+            } else {
+                !WooPosActivity.canNavigateOutsidePOS(restorePOS)
+            }
+            if (keepPOS) {
+                val launcherEntry = isLauncherEntry()
+                setIntent(Intent(this@MainActivity, MainActivity::class.java))
                 startActivity(
-                    Intent(this@MainActivity, WooPosActivity::class.java).apply {
-                        action = Intent.ACTION_MAIN
-                        addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    WooPosActivity.createIntent(this@MainActivity, true).let {
+                        if (launcherEntry) WooPosActivity.markLauncherEntry(it) else it
                     }
                 )
                 finish()
@@ -425,7 +421,7 @@ class MainActivity :
                     initializeMainContent(savedInstanceState)
                 } else {
                     binding.root.isVisible = true
-                    if (savedInstanceState == null) handleMainIntent()
+                    if (dispatchIntent && savedInstanceState == null) handleMainIntent()
                 }
             }
         }
@@ -531,6 +527,13 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
         if (::binding.isInitialized && !resolvingPOSLaunch) onMainContentResumed()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (WooPosActivity.hasActivePOS && !resolvingPOSLaunch) {
+            resolveLauncherEntry(null, dispatchIntent = false)
+        }
     }
 
     private fun onMainContentResumed() {

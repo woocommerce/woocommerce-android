@@ -4,12 +4,15 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
+import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.SystemBackClicked
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
@@ -51,6 +54,9 @@ class WooPosHomeViewModelTest {
     }
 
     private var viewModel: WooPosHomeViewModel? = null
+    private val accessSession: WooPosAccessSession = mock {
+        on { allows(WooPosCapability.PROCESS_SALES) } doReturn true
+    }
 
     @After
     fun tearDown() {
@@ -529,6 +535,51 @@ class WooPosHomeViewModelTest {
         }
     }
 
+    @Test
+    fun `given locked session, when a barcode arrives, then it is not sent to the cart`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
+        whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
+        val subject = createViewModel()
+
+        subject.onUIEvent(
+            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
+        )
+
+        verify(parentToChildrenEventSender, never()).sendToChildren(
+            argThat { this is ParentToChildrenEvent.BarcodeEvent }
+        )
+    }
+
+    @Test
+    fun `given session changed before delivery, when a queued barcode runs, then it is discarded`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
+        whenever(accessSession.approvalScope()).thenReturn(
+            WooPosAccessSession.ApprovalScope(1, 1),
+            WooPosAccessSession.ApprovalScope(1, 2),
+        )
+        val subject = createViewModel()
+
+        subject.onUIEvent(
+            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
+        )
+
+        verify(parentToChildrenEventSender, never()).sendToChildren(
+            argThat { this is ParentToChildrenEvent.BarcodeEvent }
+        )
+    }
+
+    @Test
+    fun `given current permitted session, when a barcode arrives, then it is sent to the cart`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
+        val subject = createViewModel()
+
+        subject.onUIEvent(
+            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
+        )
+
+        verify(parentToChildrenEventSender).sendToChildren(argThat { this is ParentToChildrenEvent.BarcodeEvent })
+    }
+
     private fun createViewModel(): WooPosHomeViewModel {
         return WooPosHomeViewModel(
             childrenToParentEventReceiver,
@@ -539,6 +590,7 @@ class WooPosHomeViewModelTest {
             SavedStateHandle(),
             mock(),
             mock(),
+            accessSession,
         ).also { viewModel = it }
     }
 }

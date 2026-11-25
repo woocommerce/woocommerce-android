@@ -14,6 +14,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDeepLinkBuilder
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
@@ -28,8 +29,11 @@ import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenSitePick
 import com.woocommerce.android.ui.login.jetpack.dispatcher.JetpackActivationDispatcherFragmentArgs
 import com.woocommerce.android.ui.login.wpcom.WPComLoginMagicLinkHandlerFragmentArgs
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import org.wordpress.android.login.LoginAnalyticsListener
 import org.wordpress.android.login.LoginMode
 import javax.inject.Inject
@@ -53,7 +57,20 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
+                if (!isFinishing) initializeMagicLink()
+            } else {
+                setIntent(Intent(this@MagicLinkInterceptActivity, MagicLinkInterceptActivity::class.java))
+                startActivity(WooPosActivity.createIntent(this@MagicLinkInterceptActivity, true))
+                finish()
+            }
+        }
+    }
 
+    @Inject lateinit var restorePOS: WooPosRestorePOS
+
+    private fun initializeMagicLink() {
         loginAnalyticsListener.trackLoginMagicLinkOpened()
 
         setContentView(org.wordpress.android.login.R.layout.login_magic_link_sent_screen)

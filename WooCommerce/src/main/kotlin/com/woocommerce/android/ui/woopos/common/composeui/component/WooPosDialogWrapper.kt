@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +41,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosEle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 private const val DEFAULT_WIDTH_FRACTION = 0.75f
 private const val PHONE_WIDTH_FRACTION = 0.95f
@@ -54,8 +56,13 @@ fun WooPosDialogWrapper(
     widthFraction: Float = DEFAULT_WIDTH_FRACTION,
     onCloseClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
+    keepBehindLock: Boolean = false,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
+    val locked = LocalWooPosLocked.current
+    LaunchedEffect(locked, isVisible) {
+        if (locked && isVisible && !keepBehindLock) onDismissRequest()
+    }
     val closeContentDescription = stringResource(R.string.close)
     val breakpoint = currentWooPosBreakpoint()
     val adaptiveWidthFraction = when (breakpoint) {

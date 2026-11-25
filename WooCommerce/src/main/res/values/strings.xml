@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="woopos_webview_update_required">Update Android System WebView to open this page securely.</string>
     <string name="app_name" translatable="false">Woo</string>
 
     <!-- Android O notification channels, these show in the Android app settings -->

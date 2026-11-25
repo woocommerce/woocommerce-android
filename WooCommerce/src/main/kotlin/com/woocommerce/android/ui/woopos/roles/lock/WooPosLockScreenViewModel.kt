@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.roles.lock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.pin.PIN_COUNTDOWN_INTERVAL_MILLIS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
@@ -10,6 +11,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -138,6 +140,17 @@ class WooPosLockScreenViewModel @Inject constructor(
     fun onAuthorizedExit() {
         viewModelScope.launch { accessSession.exitPOS { _exitRequested.value = true } }
     }
+
+    suspend fun releaseForExternalEntry(onExit: () -> Unit): Boolean = viewModelScope.async {
+        if (!accessSession.isEnabled) return@async true
+        if (!accessSession.allows(WooPosCapability.EXIT_POS)) return@async false
+        var exited = false
+        accessSession.exitPOS {
+            exited = true
+            onExit()
+        }
+        exited
+    }.await()
 
     private fun restartInactivity() {
         inactivityJob?.cancel()

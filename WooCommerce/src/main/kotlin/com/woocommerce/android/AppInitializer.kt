@@ -53,6 +53,8 @@ import com.woocommerce.android.ui.prefs.CrashReportingSettingSync
 import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.AppThemeUtils
 import com.woocommerce.android.util.ApplicationEdgeToEdgeEnabler
 import com.woocommerce.android.util.ApplicationLifecycleMonitor
@@ -140,6 +142,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
     // Required to ensure feature flags are initialized
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
+
+    @Inject lateinit var restorePOS: Lazy<WooPosRestorePOS>
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
 
@@ -376,6 +380,14 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
             ageEligibilityChecker.get().retryAfterReturningFromPlayStore(activity)
         }
+    }
+
+    override fun onActivityCreated(activity: Activity) {
+        WooPosActivity.containRestoredActivity(activity, restorePOS.get())
+    }
+
+    override fun onActivityStarted(activity: Activity) {
+        WooPosActivity.containMainTask(activity)
     }
 
     override fun onAppGoesToBackground() {

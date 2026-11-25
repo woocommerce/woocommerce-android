@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +64,7 @@ private fun OverflowDropdown(items: List<WooPosOverflowMenuItem>, contentDescrip
             )
         }
 
-        DropdownMenu(
+        WooPosDropdownMenu(
             modifier = Modifier.wooPosUserInteraction().background(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest
             ),

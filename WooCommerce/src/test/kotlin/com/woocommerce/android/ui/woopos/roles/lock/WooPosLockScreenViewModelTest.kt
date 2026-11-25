@@ -9,13 +9,17 @@ import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -361,6 +365,85 @@ class WooPosLockScreenViewModelTest {
         assertThat(viewModel.state.value.isLocked).isTrue()
         assertThat(viewModel.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
     }
+
+    @Test
+    fun `given locked POS, when an external entry arrives, then it cannot exit`() = runTest {
+        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+        val (viewModel, _) = viewModel(fixture)
+        var exited = false
+
+        assertThat(viewModel.releaseForExternalEntry { exited = true }).isFalse()
+        assertThat(exited).isFalse()
+        assertThat(viewModel.state.value.isLocked).isTrue()
+    }
+
+    @Test
+    fun `given Cashier POS, when an external entry arrives, then it preserves the active role`() = runTest {
+        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+        val (viewModel, session) = viewModel(fixture)
+        session.unlock("5678")
+        val before = session.state.value
+        var exited = false
+
+        assertThat(viewModel.releaseForExternalEntry { exited = true }).isFalse()
+        assertThat(exited).isFalse()
+        assertThat(session.state.value).isEqualTo(before)
+    }
+
+    @Test
+    fun `given Admin POS, when an external entry arrives, then durable exit completes before navigation`() = runTest {
+        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+        val (viewModel, session) = viewModel(fixture)
+        session.unlock("1234")
+        var cleared = false
+        whenever(fixture.lockPreferences.clearRestoreState(any(), any())).doSuspendableAnswer {
+            cleared = true
+            Result.success(Unit)
+        }
+
+        var exited = false
+        val allowed = viewModel.releaseForExternalEntry {
+            assertThat(cleared).isTrue()
+            exited = true
+        }
+        assertThat(allowed).isTrue()
+        assertThat(exited).isTrue()
+    }
+
+    @Test
+    fun `given failed durable exit, when Admin opens an external entry, then navigation stays blocked`() = runTest {
+        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+        val (viewModel, session) = viewModel(fixture)
+        session.unlock("1234")
+        whenever(fixture.lockPreferences.clearRestoreState(any(), any()))
+            .thenReturn(Result.failure(IllegalStateException()))
+        var exited = false
+
+        assertThat(viewModel.releaseForExternalEntry { exited = true }).isFalse()
+        assertThat(exited).isFalse()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+    }
+
+    @Test
+    fun `given an external entry caller is cancelled, when durable exit completes, then POS does not stay exiting`() =
+        runTest {
+            val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+            val (viewModel, session) = viewModel(fixture)
+            session.unlock("1234")
+            val storage = CompletableDeferred<Unit>()
+            whenever(fixture.lockPreferences.clearRestoreState(any(), any())).doSuspendableAnswer {
+                storage.await()
+                Result.success(Unit)
+            }
+            var exited = false
+            val caller = launch { viewModel.releaseForExternalEntry { exited = true } }
+            runCurrent()
+            caller.cancel()
+            storage.complete(Unit)
+            runCurrent()
+
+            assertThat(exited).isTrue()
+        }
 
     private fun viewModel(
         fixture: WooPosLocalRateLimiterTestFixture,

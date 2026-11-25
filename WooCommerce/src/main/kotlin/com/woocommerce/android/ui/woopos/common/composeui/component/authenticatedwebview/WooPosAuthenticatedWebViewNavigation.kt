@@ -56,6 +56,7 @@ fun NavGraphBuilder.webViewScreen(
             title = title,
             authenticator = viewModel.webViewAuthenticator,
             userAgent = viewModel.userAgent,
+            requiresFreshSignIn = viewModel.requiresFreshSignIn,
             onBackClick = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
         )
     }
