@@ -309,7 +309,7 @@ class WooPosActivity : AppCompatActivity() {
     private fun protectMainTaskRecents(hide: Boolean) {
         getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
             val info = task.taskInfo ?: return@forEach
-            if (info.taskId != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
+            if (info.id != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
                 task.setExcludeFromRecents(hide)
             }
         }
@@ -366,8 +366,6 @@ class WooPosActivity : AppCompatActivity() {
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
-
-        val hasActivePOS: Boolean get() = activeSaleOwner()?.accessSession?.isEnabled == true
 
         fun createIntent(context: Context, separateTask: Boolean): Intent =
             Intent(context, WooPosActivity::class.java).apply {

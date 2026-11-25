@@ -396,12 +396,12 @@ class MainActivity :
 
     private fun isLauncherEntry() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
 
-    private fun resolveLauncherEntry(savedInstanceState: Bundle?, dispatchIntent: Boolean = true) {
+    private fun resolveLauncherEntry(savedInstanceState: Bundle?) {
         posLaunchJob?.cancel()
         resolvingPOSLaunch = true
         if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
-            val keepPOS = if (!dispatchIntent || isLauncherEntry()) {
+            val keepPOS = if (isLauncherEntry()) {
                 restorePOS()
             } else {
                 !WooPosActivity.canNavigateOutsidePOS(restorePOS)
@@ -421,7 +421,7 @@ class MainActivity :
                     initializeMainContent(savedInstanceState)
                 } else {
                     binding.root.isVisible = true
-                    if (dispatchIntent && savedInstanceState == null) handleMainIntent()
+                    if (savedInstanceState == null) handleMainIntent()
                 }
             }
         }
@@ -527,13 +527,6 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
         if (::binding.isInitialized && !resolvingPOSLaunch) onMainContentResumed()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (WooPosActivity.hasActivePOS && !resolvingPOSLaunch) {
-            resolveLauncherEntry(null, dispatchIntent = false)
-        }
     }
 
     private fun onMainContentResumed() {
