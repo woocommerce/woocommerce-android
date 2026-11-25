@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.woocommerce.android.WooCommerce
@@ -245,7 +246,7 @@ class WooPosActivity : AppCompatActivity() {
     private fun observeVisibility() {
         application.registerActivityLifecycleCallbacks(appVisibility)
         observingVisibility = true
-        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             visibleActivities.add(this)
             lockViewModel.onForeground()
         }
@@ -313,7 +314,6 @@ class WooPosActivity : AppCompatActivity() {
             application.unregisterActivityLifecycleCallbacks(appVisibility)
             unregisterReceiver(paymentVisibility)
         }
-        if (isFinishing) protectMainTaskRecents(this, false)
         super.onDestroy()
     }
 
@@ -376,7 +376,7 @@ class WooPosActivity : AppCompatActivity() {
 
     private fun restoreCoveredPresentation() {
         val scope = accessSession.approvalScope() ?: return
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val target = coveredPresentation ?: return
         val reply = object : ResultReceiver(Handler(Looper.getMainLooper())) {
             override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
@@ -384,7 +384,7 @@ class WooPosActivity : AppCompatActivity() {
                     scope == accessSession.approvalScope() && accessSession.allows(WooPosCapability.PROCESS_SALES)
                 val currentPresentation = coveredPresentation == target
                 if (!currentSession || !currentPresentation ||
-                    !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                    !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                 ) {
                     return
                 }
@@ -507,37 +507,36 @@ class WooPosActivity : AppCompatActivity() {
             }
         )
 
-        fun containMainTask(activity: Activity) {
+        fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
             val decidingEntry = when (activity) {
                 is MainActivity -> activity.resolvingPOSLaunch
                 is LoginActivity -> activity.resolvingPOSEntry
                 is MagicLinkInterceptActivity -> activity.resolvingPOSEntry
                 else -> false
             }
-            if (decidingEntry || activity.isFinishing) return
-            val owner = activeSaleOwner() ?: return
-            if (owner.accessSession.isEnabled && activity.taskId != owner.taskId) {
-                coverUntilStopped(activity)
-                showPOS(activity)
-            }
-        }
-
-        fun containRestoredActivity(activity: Activity, savedInstanceState: Bundle?, restorePOS: WooPosRestorePOS) {
-            if (savedInstanceState == null) return
-            when (activity) {
-                is WooPosActivity, is MainActivity, is LoginActivity, is MagicLinkInterceptActivity -> return
-            }
-            if (activeSaleOwner() != null || !SelectedSite.hasSelectedSiteId(activity)) {
+            if (activity is WooPosActivity) return
+            if (decidingEntry || activity.isFinishing || !SelectedSite.hasSelectedSiteId(activity)) {
                 return
             }
-            val lifecycleOwner = activity as? androidx.lifecycle.LifecycleOwner ?: return
+            val owner = activeSaleOwner()
+            if (owner != null) {
+                if (owner.accessSession.isEnabled && activity.taskId != owner.taskId) {
+                    coverUntilStopped(activity)
+                    showPOS(activity)
+                }
+                return
+            }
+            restoreMissingPOS(activity, restorePOS)
+        }
+
+        private fun restoreMissingPOS(activity: Activity, restorePOS: WooPosRestorePOS) {
+            val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
-                if (restorePOS()) {
-                    activity.startActivity(createIntent(activity, true))
-                    activity.finish()
-                } else {
+                if (!restorePOS()) {
                     removeCover()
+                } else if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    showPOS(activity)
                 }
             }
         }
@@ -555,6 +554,7 @@ class WooPosActivity : AppCompatActivity() {
             decor.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             val observer = object : DefaultLifecycleObserver {
                 fun remove() {
+                    if (cover.parent !== decor) return
                     decor.removeView(cover)
                     decor.importantForAccessibility = accessibility
                     lifecycleOwner.lifecycle.removeObserver(this)

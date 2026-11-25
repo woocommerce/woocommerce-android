@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.os.Bundle
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -61,6 +60,7 @@ import com.woocommerce.android.util.ApplicationEdgeToEdgeEnabler
 import com.woocommerce.android.util.ApplicationLifecycleMonitor
 import com.woocommerce.android.util.ApplicationLifecycleMonitor.ApplicationLifecycleListener
 import com.woocommerce.android.util.CurrencyFormatter
+import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import com.woocommerce.android.util.PackageUtils
@@ -383,12 +383,10 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         }
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-        WooPosActivity.containRestoredActivity(activity, savedInstanceState, restorePOS.get())
-    }
-
     override fun onActivityStarted(activity: Activity) {
-        WooPosActivity.containMainTask(activity)
+        if (!featureFlagRepository.areRemoteFlagsLoaded || featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+            WooPosActivity.containMainTask(activity, restorePOS.get())
+        }
     }
 
     override fun onAppGoesToBackground() {

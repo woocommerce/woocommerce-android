@@ -342,7 +342,7 @@ class LoginActivity :
     private fun setFragmentsMaxLifecycle(state: Lifecycle.State) {
         supportFragmentManager.beginTransaction().apply {
             supportFragmentManager.fragments.forEach { setMaxLifecycle(it, state) }
-        }.commitNow()
+        }.commitNowAllowingStateLoss()
     }
 
     private fun handleLoginActivityAction(intent: Intent) {

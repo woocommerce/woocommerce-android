@@ -13,7 +13,6 @@ class ApplicationLifecycleMonitor(
         fun onAppComesFromBackground()
         fun onFirstActivityResumed(activity: Activity)
         fun onActivityResumed(activity: Activity)
-        fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?)
         fun onActivityStarted(activity: Activity)
         fun onAppGoesToBackground()
     }
@@ -49,8 +48,7 @@ class ApplicationLifecycleMonitor(
 
     override fun onActivityStopped(activity: Activity) {}
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) =
-        lifecycleListener.onActivityCreated(activity, savedInstanceState)
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
     override fun onConfigurationChanged(configuration: Configuration) {}
 

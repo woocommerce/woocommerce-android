@@ -3,6 +3,7 @@ package com.woocommerce.android.util
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.assertj.core.api.Assertions.assertThat
@@ -25,6 +26,24 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun setup() {
         sut = FeatureFlagRepository(featureFlagsStore, CoroutineScope(coroutinesTestRule.testDispatcher))
     }
+
+    @Test
+    fun `given the Roles default is off, when cached flags arrive empty, then loading can be distinguished from disabled`() =
+        testBlocking {
+            // GIVEN
+            val pending = MutableSharedFlow<List<FeatureFlagConfigDao.FeatureFlag>>()
+            val store: FeatureFlagsStore = mock { on { observeFeatureFlags() } doReturn pending }
+            val repository = FeatureFlagRepository(store, CoroutineScope(coroutinesTestRule.testDispatcher))
+            assertThat(repository.isEnabled(FeatureFlag.WOO_POS_ROLES)).isFalse()
+            assertThat(repository.areRemoteFlagsLoaded).isFalse()
+
+            // WHEN
+            pending.emit(emptyList())
+
+            // THEN
+            assertThat(repository.areRemoteFlagsLoaded).isTrue()
+            assertThat(repository.isEnabled(FeatureFlag.WOO_POS_ROLES)).isFalse()
+        }
 
     @Test
     fun `given remote is true, when getFlagState called, then remoteValue is true`() = testBlocking {

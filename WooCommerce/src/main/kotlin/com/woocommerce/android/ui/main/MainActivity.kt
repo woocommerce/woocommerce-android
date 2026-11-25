@@ -480,7 +480,7 @@ class MainActivity :
         if (savedInstanceState != null) {
             supportFragmentManager.beginTransaction()
                 .setMaxLifecycle(navHostFragment, Lifecycle.State.RESUMED)
-                .commitNow()
+                .commitNowAllowingStateLoss()
         }
 
         // fetch the site list if the database has been downgraded - otherwise the site picker will be displayed,
