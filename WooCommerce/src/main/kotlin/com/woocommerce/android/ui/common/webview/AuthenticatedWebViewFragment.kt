@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.viewModels
@@ -45,13 +46,16 @@ class AuthenticatedWebViewFragment : BaseFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val posSession = WooPosActivity.protectedSessionState(requireActivity())
+        val posSession = WooPosActivity.sessionStateFor(requireActivity())
         viewLifecycleOwner.lifecycleScope.launch {
-            if (posSession == null && restorePOS()) return@launch
+            if (posSession == null && savedInstanceState != null && restorePOS()) return@launch
             (view as ComposeView).setContent {
                 val posState = posSession?.collectAsState()?.value
                 LegacyWooThemeWithBackground {
-                    AuthenticatedWebViewScreen(viewModel, posState)
+                    val permission = remember(posState) {
+                        if (posSession == null) ({ true }) else WooPosActivity.webAuthenticationGuard(requireActivity())
+                    }
+                    AuthenticatedWebViewScreen(viewModel, posState, permission)
                 }
             }
         }

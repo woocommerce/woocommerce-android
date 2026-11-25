@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.os.Bundle
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -382,8 +383,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         }
     }
 
-    override fun onActivityCreated(activity: Activity) {
-        WooPosActivity.containRestoredActivity(activity, restorePOS.get())
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        WooPosActivity.containRestoredActivity(activity, savedInstanceState, restorePOS.get())
     }
 
     override fun onActivityStarted(activity: Activity) {

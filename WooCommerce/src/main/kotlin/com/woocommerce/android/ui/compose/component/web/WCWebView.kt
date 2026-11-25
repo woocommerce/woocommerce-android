@@ -48,6 +48,8 @@ fun WCWebView(
     captureBackPresses: Boolean = true,
     disablePopups: Boolean = false,
     authenticator: WebViewAuthenticator? = null,
+    canAuthenticate: () -> Boolean = { true },
+    onRelease: (WebView) -> Unit = {},
     webViewNavigator: WebViewNavigator = rememberWebViewNavigator(),
     webViewClient: WCWebViewClient = remember { WCWebViewClient() },
     webChromeClient: WCWebChromeClient = remember { WCWebChromeClient() },
@@ -84,12 +86,13 @@ fun WCWebView(
     }
 
     webView?.let { webView ->
-        LaunchedEffect(url) {
+        LaunchedEffect(url, canAuthenticate) {
             if (authenticator != null) {
                 authenticator.authenticateAndLoadUrl(
                     webView = webView,
                     url = url,
-                    webViewEvents = webViewClient.eventsObservable
+                    webViewEvents = webViewClient.eventsObservable,
+                    canAuthenticate = canAuthenticate,
                 )
             } else {
                 webView.loadUrl(url)
@@ -153,7 +156,11 @@ fun WCWebView(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(webViewAlpha)
+                .alpha(webViewAlpha),
+            onRelease = { view ->
+                val ownedWebView = if (view is WebView) view else view.getChildAt(0) as WebView
+                onRelease(ownedWebView)
+            },
         )
 
         if (progressIndicator is Linear) {

@@ -551,20 +551,21 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
-    fun `given session changed before delivery, when a queued barcode runs, then it is discarded`() = runTest {
+    fun `when a barcode is sent, then it carries its originating operator scope`() = runTest {
+        // GIVEN
         whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
-        whenever(accessSession.approvalScope()).thenReturn(
-            WooPosAccessSession.ApprovalScope(1, 1),
-            WooPosAccessSession.ApprovalScope(1, 2),
-        )
+        val scope = WooPosAccessSession.ApprovalScope(1, 1)
+        whenever(accessSession.approvalScope()).thenReturn(scope)
         val subject = createViewModel()
 
+        // WHEN
         subject.onUIEvent(
             WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
         )
 
-        verify(parentToChildrenEventSender, never()).sendToChildren(
-            argThat { this is ParentToChildrenEvent.BarcodeEvent }
+        // THEN
+        verify(parentToChildrenEventSender).sendToChildren(
+            argThat { this is ParentToChildrenEvent.BarcodeEvent && this.scope == scope }
         )
     }
 

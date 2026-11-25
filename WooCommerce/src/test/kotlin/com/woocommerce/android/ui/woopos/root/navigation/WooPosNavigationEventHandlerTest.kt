@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.root.navigation
 
 import androidx.navigation.NavHostController
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
+import com.woocommerce.android.ui.woopos.home.items.customamount.CUSTOM_AMOUNT_ROUTE
 import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -39,5 +40,16 @@ class WooPosNavigationEventHandlerTest {
 
         // THEN
         verify(controller).navigate("$HOME_ROUTE/payment_success/42/CARD_CHECKOUT")
+    }
+
+    @Test
+    fun `given a locked POS, when an accepted form finishes, then its completion can close the form`() {
+        // WHEN
+        controller.handleNavigationEvent(WooPosNavigationEvent.CloseCustomAmount, isLocked = true) {
+            error("Unexpected exit")
+        }
+
+        // THEN
+        verify(controller).popBackStack(CUSTOM_AMOUNT_ROUTE, inclusive = true)
     }
 }

@@ -397,12 +397,12 @@ class MainActivity :
             return
         }
 
-        resolveLauncherEntry(savedInstanceState)
+        resolvePOSEntry(savedInstanceState)
     }
 
     private fun isLauncherEntry() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
 
-    private fun resolveLauncherEntry(savedInstanceState: Bundle?) {
+    private fun resolvePOSEntry(savedInstanceState: Bundle?) {
         posLaunchJob?.cancel()
         resolvingPOSLaunch = true
         if (::binding.isInitialized) binding.root.isVisible = false
@@ -415,13 +415,16 @@ class MainActivity :
             if (keepPOS) {
                 val launcherEntry = isLauncherEntry()
                 setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                startActivity(
-                    WooPosActivity.createIntent(this@MainActivity, true).let {
-                        if (launcherEntry) WooPosActivity.markLauncherEntry(it) else it
-                    }
-                )
+                if (launcherEntry) {
+                    startActivity(
+                        WooPosActivity.markLauncherEntry(WooPosActivity.createIntent(this@MainActivity, true))
+                    )
+                } else {
+                    WooPosActivity.showPOS(this@MainActivity)
+                }
                 finish()
             } else {
+                WooPosActivity.protectMainTaskRecents(this@MainActivity, hide = false)
                 resolvingPOSLaunch = false
                 if (!::binding.isInitialized) {
                     initializeMainContent(savedInstanceState)
@@ -579,7 +582,7 @@ class MainActivity :
         }
 
         setIntent(intent)
-        resolveLauncherEntry(null)
+        resolvePOSEntry(null)
     }
 
     private fun handleMainIntent() {

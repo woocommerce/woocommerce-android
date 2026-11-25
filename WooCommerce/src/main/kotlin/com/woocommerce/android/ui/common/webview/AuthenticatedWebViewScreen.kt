@@ -22,10 +22,12 @@ import org.wordpress.android.fluxc.network.UserAgent
 fun AuthenticatedWebViewScreen(
     viewViewModel: AuthenticatedWebViewViewModel,
     posSessionState: WooPosAccessSessionState?,
+    canAuthenticate: () -> Boolean,
 ) {
     AuthenticatedWebViewScreen(
         viewState = viewViewModel.viewState,
         posSessionState = posSessionState,
+        canAuthenticate = canAuthenticate,
         wpcomWebViewAuthenticator = viewViewModel.webViewAuthenticator,
         userAgent = viewViewModel.userAgent,
         onUrlLoaded = viewViewModel::onUrlLoaded,
@@ -37,6 +39,7 @@ fun AuthenticatedWebViewScreen(
 private fun AuthenticatedWebViewScreen(
     viewState: AuthenticatedWebViewViewModel.ViewState,
     posSessionState: WooPosAccessSessionState?,
+    canAuthenticate: () -> Boolean,
     wpcomWebViewAuthenticator: WebViewAuthenticator,
     userAgent: UserAgent,
     onUrlLoaded: (String) -> Unit,
@@ -66,7 +69,8 @@ private fun AuthenticatedWebViewScreen(
         }
     ) { paddingValues ->
         val contentModifier = Modifier.padding(paddingValues).fillMaxSize()
-        if (posSessionState != null) {
+        val protected = posSessionState != null && posSessionState != WooPosAccessSessionState.Unprotected
+        if (protected && !canAuthenticate()) {
             WooPosTheme {
                 if (!posSessionState.isLocked) {
                     WooPosIsolatedWebView(
@@ -77,11 +81,14 @@ private fun AuthenticatedWebViewScreen(
                     )
                 }
             }
-        } else {
+        } else if (posSessionState?.isLocked != true) {
             WCWebView(
                 url = viewState.urlToLoad,
                 userAgent = userAgent,
                 authenticator = wpcomWebViewAuthenticator,
+                canAuthenticate = canAuthenticate,
+                disablePopups = protected,
+                onRelease = { if (protected) it.destroy() },
                 onUrlLoaded = onUrlLoaded,
                 captureBackPresses = viewState.captureBackButton,
                 modifier = contentModifier,

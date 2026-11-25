@@ -132,10 +132,7 @@ private fun FinishAuthorizedExit(exitRequested: Boolean) {
     val activity = LocalActivity.current as ComponentActivity
     LaunchedEffect(exitRequested, activity) {
         if (exitRequested && !activity.isFinishing) {
-            if (activity.isTaskRoot) {
-                activity.startActivity(activity.packageManager.getLaunchIntentForPackage(activity.packageName))
-            }
-            activity.finish()
+            (activity as WooPosActivity).finishAuthorizedExit(returnToMain = true)
         }
     }
 }

@@ -4,12 +4,16 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ResultReceiver
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -22,6 +26,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.core.os.BundleCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -32,10 +37,12 @@ import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.login.MagicLinkInterceptActivity
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity
+import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webAuthenticationGuard
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenViewModel
@@ -45,6 +52,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPoin
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
+import com.woocommerce.android.util.parcelable
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.StateFlow
@@ -80,8 +88,13 @@ class WooPosActivity : AppCompatActivity() {
     private var saleSiteId: Int? = null
     private var paymentActivityVisible = false
     private var observingVisibility = false
+    private var coveredPresentation: ComponentName? = null
     private val paymentVisibility = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.hasExtra(WooCommerce.POS_RESTORE_PRESENTATION)) {
+                confirmPresentationReturn(intent)
+                return
+            }
             paymentActivityVisible = intent.getBooleanExtra(WooCommerce.POS_PAYMENT_VISIBLE, false) &&
                 hasVisiblePaymentActivity()
             if (paymentActivityVisible) {
@@ -95,10 +108,14 @@ class WooPosActivity : AppCompatActivity() {
     private val visibleActivities = mutableSetOf<Activity>()
     private val appVisibility = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
-            if (activity.taskId == taskId) protectWindow(activity, accessSession.isEnabled)
+            if (activity.taskId == taskId) {
+                protectWindow(activity, accessSession.isEnabled)
+                if (activity is WooPosCardReaderOnboardingActivity) retainPresentation(activity)
+            }
             if (visibleActivities.isEmpty()) lockViewModel.onForeground()
             visibleActivities.add(activity)
             showLockAboveActivities()
+            if (activity === this@WooPosActivity) restoreCoveredPresentation()
             if (activity !== this@WooPosActivity) {
                 activity.window.callback?.let { original ->
                     activity.window.callback = InteractionCallback(original, lockViewModel::onUserInteraction)
@@ -143,10 +160,14 @@ class WooPosActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val savedSale = savedSaleState(savedInstanceState)
+        coveredPresentation = savedSale?.let {
+            BundleCompat.getParcelable(it, COVERED_PRESENTATION, ComponentName::class.java)
+        }?.takeIf { initializedProcess }
         super.onCreate(savedSale)
         protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
         onBackPressedDispatcher.addCallback(this) { }
+        lifecycle.addObserver(wooPosCouponCreationFacade)
         lifecycleScope.launch {
             initializePOS(savedInstanceState, savedSale)
         }
@@ -191,7 +212,6 @@ class WooPosActivity : AppCompatActivity() {
         lockWooPosOrientation()
 
         lifecycle.addObserver(wooPosGetSupportFacade)
-        lifecycle.addObserver(wooPosCouponCreationFacade)
         lifecycle.addObserver(wooPosPeriodicSyncFacade)
 
         observeSelectedSite()
@@ -210,6 +230,7 @@ class WooPosActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         saleSiteId?.let { outState.putInt(SALE_SITE_ID, it) }
         outState.putBoolean(EXIT_IN_PROGRESS, observingVisibility && lockViewModel.isExitInProgress)
+        outState.putParcelable(COVERED_PRESENTATION, coveredPresentation)
         super.onSaveInstanceState(outState)
     }
 
@@ -243,6 +264,7 @@ class WooPosActivity : AppCompatActivity() {
                     protectWindow(activity, accessSession.isEnabled)
                 }
                 showLockAboveActivities()
+                restoreCoveredPresentation()
             }
         }
     }
@@ -268,6 +290,11 @@ class WooPosActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPostResume() {
+        super.onPostResume()
+        if (observingVisibility) restoreCoveredPresentation()
+    }
+
     override fun onUserInteraction() {
         super.onUserInteraction()
         if (observingVisibility) lockViewModel.onUserInteraction()
@@ -286,7 +313,7 @@ class WooPosActivity : AppCompatActivity() {
             application.unregisterActivityLifecycleCallbacks(appVisibility)
             unregisterReceiver(paymentVisibility)
         }
-        if (isFinishing) protectMainTaskRecents(false)
+        if (isFinishing) protectMainTaskRecents(this, false)
         super.onDestroy()
     }
 
@@ -309,19 +336,26 @@ class WooPosActivity : AppCompatActivity() {
         } else if (activity === this) {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-        if (activity === this) protectMainTaskRecents(protected)
+        if (activity === this) protectMainTaskRecents(this, protected)
     }
 
-    private fun protectMainTaskRecents(hide: Boolean) {
-        getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
-            val info = task.taskInfo ?: return@forEach
+    private fun preservePresentation(): Boolean {
+        val top = getSystemService(ActivityManager::class.java).appTasks
+            .firstOrNull { task ->
+                val info = task.taskInfo ?: return@firstOrNull false
 
-            @Suppress("DEPRECATION")
-            val currentTaskId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
-            if (currentTaskId != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
-                task.setExcludeFromRecents(hide)
+                @Suppress("DEPRECATION")
+                val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+                id == taskId
             }
+            ?.taskInfo?.topActivity
+        val reader = retainedPresentation?.get()?.takeIf {
+            it.taskId == taskId && it is WooPosCardReaderOnboardingActivity && !it.isFinishing && !it.isDestroyed
         }
+        val preserve = top != null && top.className != javaClass.name &&
+            (reader?.componentName == top || accessSession.isPaymentPending || hasVisiblePaymentActivity())
+        if (preserve) coveredPresentation = top
+        return preserve
     }
 
     private fun showLockAboveActivities() {
@@ -329,17 +363,53 @@ class WooPosActivity : AppCompatActivity() {
         val paymentVisible = hasVisiblePaymentActivity()
         val presentations = visibleActivities.filter { it !== this && it.taskId == taskId }
         if (presentations.isEmpty() && !paymentVisible) return
+        val presentationFlag = if (preservePresentation()) {
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+        } else {
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         startActivity(
-            Intent(this, WooPosActivity::class.java).apply {
-                val preserveReader = paymentVisible || presentations.any { it is WooPosCardReaderOnboardingActivity }
-                val presentationFlag = if (preserveReader) {
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                } else {
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or presentationFlag)
-            }
+            Intent(this, WooPosActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or presentationFlag)
         )
+    }
+
+    private fun restoreCoveredPresentation() {
+        val scope = accessSession.approvalScope() ?: return
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        val target = coveredPresentation ?: return
+        val reply = object : ResultReceiver(Handler(Looper.getMainLooper())) {
+            override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                val currentSession = current?.get() === this@WooPosActivity &&
+                    scope == accessSession.approvalScope() && accessSession.allows(WooPosCapability.PROCESS_SALES)
+                val currentPresentation = coveredPresentation == target
+                if (!currentSession || !currentPresentation ||
+                    !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                ) {
+                    return
+                }
+                coveredPresentation = null
+                startActivity(
+                    Intent().setComponent(target)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                )
+            }
+        }
+        sendBroadcast(
+            Intent(WooCommerce.POS_PAYMENT_VISIBILITY_ACTION).setPackage(packageName)
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(WooCommerce.POS_RESTORE_PRESENTATION, target)
+                .putExtra(WooCommerce.POS_PRESENTATION_TASK, taskId)
+                .putExtra(WooCommerce.POS_PRESENTATION_REPLY, reply)
+        )
+    }
+
+    internal fun finishAuthorizedExit(returnToMain: Boolean) {
+        val retireTask = accessSession.isEnabled && !accessSession.isPaymentPending
+        if (returnToMain && (retireTask || isTaskRoot)) {
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+        }
+        if (retireTask) finishAndRemoveTask() else finish()
     }
 
     private suspend fun releaseForExternalEntry(): Boolean {
@@ -347,7 +417,7 @@ class WooPosActivity : AppCompatActivity() {
         return owner.releaseForExternalEntry {
             current?.get()?.takeIf { it.lockViewModel === owner }?.let { activity ->
                 current = null
-                activity.finish()
+                activity.finishAuthorizedExit(returnToMain = false)
             }
         }
     }
@@ -372,22 +442,70 @@ class WooPosActivity : AppCompatActivity() {
 
     companion object {
         private var current: WeakReference<WooPosActivity>? = null
+        private var retainedPresentation: WeakReference<Activity>? = null
+
+        internal fun retainPresentation(activity: Activity) {
+            retainedPresentation = WeakReference(activity)
+        }
+
+        internal fun confirmPresentationReturn(intent: Intent) {
+            val target = intent.parcelable<ComponentName>(WooCommerce.POS_RESTORE_PRESENTATION) ?: return
+            val reply = intent.parcelable<ResultReceiver>(WooCommerce.POS_PRESENTATION_REPLY) ?: return
+            val activity = retainedPresentation?.get()?.takeIf {
+                it.componentName == target && it.taskId == intent.getIntExtra(WooCommerce.POS_PRESENTATION_TASK, -1) &&
+                    !it.isFinishing && !it.isDestroyed
+            } ?: return
+            reply.send(0, null)
+        }
+
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
 
-        internal fun protectedSessionState(activity: Activity): StateFlow<WooPosAccessSessionState>? =
+        internal fun webAuthenticationGuard(activity: Activity): () -> Boolean {
+            val owner = activeSaleOwner()?.takeIf { it.taskId == activity.taskId } ?: return { false }
+            val session = owner.accessSession
+            val permission = session.webAuthenticationGuard()
+            return { activeSaleOwner()?.accessSession === session && permission() }
+        }
+
+        internal fun sessionStateFor(activity: Activity): StateFlow<WooPosAccessSessionState>? =
             activeSaleOwner()
-                ?.takeIf { it.taskId == activity.taskId && it.accessSession.isEnabled }
+                ?.takeIf { it.taskId == activity.taskId }
                 ?.accessSession?.state
+
+        internal fun protectMainTaskRecents(context: Context, hide: Boolean) {
+            context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+                if (task.taskInfo?.baseActivity?.className == MainActivity::class.java.name) {
+                    task.setExcludeFromRecents(hide)
+                }
+            }
+        }
+
+        fun showPOS(activity: Activity) {
+            val owner = activeSaleOwner()
+            val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
+                val info = it.taskInfo ?: return@firstOrNull false
+
+                @Suppress("DEPRECATION")
+                val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+                id == owner?.taskId
+            }
+            if (task != null) task.moveToFront() else activity.startActivity(createIntent(activity, true))
+        }
 
         fun createIntent(context: Context, separateTask: Boolean): Intent =
             Intent(context, WooPosActivity::class.java).apply {
                 if (separateTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
 
-        fun markLauncherEntry(intent: Intent): Intent = intent.putExtra(LAUNCHER_ENTRY, true)
-            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        fun markLauncherEntry(intent: Intent): Intent = intent.putExtra(LAUNCHER_ENTRY, true).addFlags(
+            if (activeSaleOwner()?.preservePresentation() == true) {
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            } else {
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        )
 
         fun containMainTask(activity: Activity) {
             val decidingEntry = when (activity) {
@@ -400,11 +518,12 @@ class WooPosActivity : AppCompatActivity() {
             val owner = activeSaleOwner() ?: return
             if (owner.accessSession.isEnabled && activity.taskId != owner.taskId) {
                 coverUntilStopped(activity)
-                activity.startActivity(createIntent(activity, true))
+                showPOS(activity)
             }
         }
 
-        fun containRestoredActivity(activity: Activity, restorePOS: WooPosRestorePOS) {
+        fun containRestoredActivity(activity: Activity, savedInstanceState: Bundle?, restorePOS: WooPosRestorePOS) {
+            if (savedInstanceState == null) return
             when (activity) {
                 is WooPosActivity, is MainActivity, is LoginActivity, is MagicLinkInterceptActivity -> return
             }
@@ -462,5 +581,6 @@ class WooPosActivity : AppCompatActivity() {
         private const val DISCARD_SAVED_SALE = "discard_pos_saved_sale"
         private const val EXIT_IN_PROGRESS = "pos_exit_in_progress"
         private const val LAUNCHER_ENTRY = "pos_launcher_entry"
+        private const val COVERED_PRESENTATION = "pos_covered_presentation"
     }
 }

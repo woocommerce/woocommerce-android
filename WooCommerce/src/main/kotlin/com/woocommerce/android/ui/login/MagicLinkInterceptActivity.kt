@@ -22,6 +22,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.extensions.doOnApplyWindowInsets
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.CancelJetpackActivation
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.ContinueJetpackActivation
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenLogin
@@ -60,12 +61,17 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!SelectedSite.hasSelectedSiteId(this)) {
+            initializeMagicLink()
+            resolvingPOSEntry = false
+            return
+        }
         lifecycleScope.launch {
             if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
                 if (!isFinishing) initializeMagicLink()
             } else {
                 setIntent(Intent(this@MagicLinkInterceptActivity, MagicLinkInterceptActivity::class.java))
-                startActivity(WooPosActivity.createIntent(this@MagicLinkInterceptActivity, true))
+                WooPosActivity.showPOS(this@MagicLinkInterceptActivity)
                 finish()
             }
             resolvingPOSEntry = false

@@ -33,6 +33,8 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.CHECKOUT
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EDITABLE
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EMPTY
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosGetCachedStoreCurrency
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -81,6 +83,7 @@ class WooPosCartViewModel @Inject constructor(
     private val barcodeEventTracker: WooPosBarcodeEventTracker,
     private val variationMapper: WooPosVariationMapper,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
+    private val accessSession: WooPosAccessSession,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = savedState.getStateFlow(
@@ -262,7 +265,7 @@ class WooPosCartViewModel @Inject constructor(
                     }
 
                     is ParentToChildrenEvent.BarcodeEvent -> {
-                        onBarcodeEvent(event.result)
+                        onBarcodeEvent(event.result, event.scope)
                     }
 
                     is ParentToChildrenEvent.ProductsRemoved -> Unit
@@ -502,13 +505,22 @@ class WooPosCartViewModel @Inject constructor(
         }
     }
 
-    private fun onBarcodeEvent(result: BarcodeInputDetector.BarcodeResult) {
+    private fun onBarcodeEvent(
+        result: BarcodeInputDetector.BarcodeResult,
+        scope: WooPosAccessSession.ApprovalScope? = accessSession.approvalScope(),
+    ) {
         if (_state.value.cartStatus !in listOf(EDITABLE, EMPTY)) {
             return
         }
 
         viewModelScope.launch {
+            if (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES)) {
+                return@launch
+            }
             barcodeEventTracker.trackBarcodeEvent(result)
+            if (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES)) {
+                return@launch
+            }
 
             when (result) {
                 is BarcodeInputDetector.BarcodeResult.Success -> {

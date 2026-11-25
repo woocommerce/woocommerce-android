@@ -27,6 +27,8 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState.Coupon.CouponValidationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosGetCachedStoreCurrency
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -43,6 +45,7 @@ import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.ui.woopos.util.generateWooPosProduct
 import com.woocommerce.android.util.captureValues
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,6 +62,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
 import kotlin.test.Test
@@ -158,6 +162,9 @@ class WooPosCartViewModelTest {
     private val searchByIdentifier: WooPosSearchByIdentifier = mock()
     private val wooPosLogWrapper: WooPosLogWrapper = mock()
     private val barcodeEventTracker: WooPosBarcodeEventTracker = mock()
+    private val accessSession: WooPosAccessSession = mock {
+        on { allows(WooPosCapability.PROCESS_SALES) } doReturn true
+    }
     private val readerStatus = MutableStateFlow(WooPosEffectiveReaderStatus.Disconnected)
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider = mock {
         on { flow } doReturn readerStatus
@@ -1925,6 +1932,62 @@ class WooPosCartViewModelTest {
         return (states.last().body as? WooPosCartState.Body.WithItems)?.itemsInCart ?: emptyList()
     }
 
+    @Test
+    fun `given the operator changed, when a queued barcode reaches the cart, then it is discarded`() = runTest {
+        // GIVEN
+        val previous = WooPosAccessSession.ApprovalScope(1, 1)
+        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 2))
+        createSut()
+        advanceUntilIdle()
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.BarcodeEvent(
+                BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0),
+                previous,
+            )
+        )
+        advanceUntilIdle()
+
+        // THEN
+        verifyNoInteractions(searchByIdentifier, barcodeEventTracker)
+    }
+
+    @Test
+    fun `given a locked session, when a barcode reaches the cart, then no lookup starts`() = runTest {
+        // GIVEN
+        whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
+        val subject = createSut()
+        advanceUntilIdle()
+
+        // WHEN
+        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture", 0)))
+        advanceUntilIdle()
+
+        // THEN
+        verifyNoInteractions(searchByIdentifier, barcodeEventTracker)
+    }
+
+    @Test
+    fun `given scanner detection is suspended, when POS locks, then no product lookup starts`() = runTest {
+        // GIVEN
+        val detection = CompletableDeferred<Unit>()
+        val result = BarcodeInputDetector.BarcodeResult.Success("fixture", 0)
+        whenever(barcodeEventTracker.trackBarcodeEvent(result)).doSuspendableAnswer { detection.await() }
+        val subject = createSut()
+        advanceUntilIdle()
+
+        // WHEN
+        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(result))
+        advanceUntilIdle()
+        whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
+        detection.complete(Unit)
+        advanceUntilIdle()
+
+        // THEN
+        verifyNoInteractions(searchByIdentifier)
+    }
+
     private fun createSut(): WooPosCartViewModel {
         return WooPosCartViewModel(
             childrenToParentEventSender,
@@ -1946,6 +2009,7 @@ class WooPosCartViewModelTest {
             barcodeEventTracker,
             variationMapper,
             effectiveReaderStatusProvider,
+            accessSession,
             savedState,
         )
     }

@@ -26,7 +26,7 @@ fun NavHostController.handleNavigationEvent(
     isLocked: Boolean,
     onExitRequested: (WooPosNavigationEvent.Exit) -> Unit,
 ) {
-    if (isLocked && !event.canNavigateWhileLocked) return
+    if (isLocked && event is WooPosNavigationEvent.Presentation) return
     when (event) {
         is WooPosNavigationEvent.OpenSplashScreen -> navigateToSplashScreen()
         is WooPosNavigationEvent.Exit -> onExitRequested(event)

@@ -41,6 +41,7 @@ import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.help.HelpActivity
 import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.support.requests.SupportRequestFormActivity
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.ageeligibility.AgeCheckTrigger
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityDecision
@@ -253,12 +254,18 @@ class LoginActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
+        if (!SelectedSite.hasSelectedSiteId(this)) {
+            initializeLogin(savedInstanceState)
+            resolvingPOSEntry = false
+            return
+        }
         lifecycleScope.launch {
             if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
                 if (!isFinishing) initializeLogin(savedInstanceState)
             } else {
                 setIntent(Intent(this@LoginActivity, LoginActivity::class.java))
-                startActivity(WooPosActivity.createIntent(this@LoginActivity, true))
+                WooPosActivity.showPOS(this@LoginActivity)
                 finish()
             }
             resolvingPOSEntry = false
@@ -328,7 +335,14 @@ class LoginActivity :
             connectSiteInfo = savedInstanceState.parcelable(KEY_CONNECT_SITE_INFO)
         }
 
+        setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
         keepTrackOfAgeEligibility()
+    }
+
+    private fun setFragmentsMaxLifecycle(state: Lifecycle.State) {
+        supportFragmentManager.beginTransaction().apply {
+            supportFragmentManager.fragments.forEach { setMaxLifecycle(it, state) }
+        }.commitNow()
     }
 
     private fun handleLoginActivityAction(intent: Intent) {

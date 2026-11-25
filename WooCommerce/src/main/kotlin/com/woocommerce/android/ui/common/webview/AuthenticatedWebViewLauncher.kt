@@ -12,6 +12,8 @@ import com.woocommerce.android.NavGraphSettingsDirections
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.findNavController
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.UiHelpers
@@ -26,11 +28,16 @@ class AuthenticatedWebViewLauncher @Inject constructor(
         get() = fragment.requireContext()
 
     fun showAuthenticatedWebView(event: MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView) {
-        val posState = WooPosActivity.protectedSessionState(fragment.requireActivity())?.value
-        if (posState?.isLocked == true) return
+        val posState = WooPosActivity.sessionStateFor(fragment.requireActivity())?.value
+        if (posState?.isLocked == true ||
+            (posState == null && fragment.activity is WooPosCardReaderOnboardingActivity)
+        ) {
+            return
+        }
         val navController = findNavController()
 
-        if (posState != null || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
+        val protectedPOS = posState != null && posState != WooPosAccessSessionState.Unprotected
+        if (protectedPOS || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
             val screenTitle = event.screenTitle?.let { UiHelpers.getTextOfUiString(context, it) }
             val action = navController.getAction(event.url, screenTitle)
             navController.navigate(action)

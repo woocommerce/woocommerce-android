@@ -122,7 +122,7 @@ class WooPosHomeViewModel @Inject constructor(
             }
 
             is WooPosHomeUIEvent.OnBarcodeEvent -> {
-                sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
+                sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result, accessSession.approvalScope()))
             }
         }
     }
@@ -323,10 +323,9 @@ class WooPosHomeViewModel @Inject constructor(
     }
 
     private fun sendEventToChildren(event: ParentToChildrenEvent) {
-        val scope = accessSession.approvalScope()
         viewModelScope.launch {
             if (event is ParentToChildrenEvent.BarcodeEvent &&
-                (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES))
+                !accessSession.allows(WooPosCapability.PROCESS_SALES)
             ) {
                 return@launch
             }

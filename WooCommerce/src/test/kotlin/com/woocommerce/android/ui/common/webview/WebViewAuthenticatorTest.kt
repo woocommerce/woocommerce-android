@@ -17,7 +17,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.given
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.AccountStore
@@ -123,6 +125,59 @@ class WebViewAuthenticatorTest : BaseUnitTest() {
             webViewEvents.emit(WCWebViewEvent.UrlFailed(selectedSite.get().loginUrlOrDefault, 404))
 
             verify(webView).loadUrl(url)
+        }
+
+    @Test
+    fun `given expired permission, when authentication is requested, then no page or credentials are loaded`() =
+        testBlocking {
+            val webView = mock<WebView>()
+
+            sut.authenticateAndLoadUrl(webView, "https://example.com/test", emptyFlow()) { false }
+
+            verifyNoInteractions(webView, authenticationFlowResolver, selectedSite, accountStore, webViewCookieManager)
+        }
+
+    @Test
+    fun `given a delayed SSO response, when permission expires, then the store cookie and redirect are refused`() =
+        testBlocking {
+            givenWPComCredentials()
+            givenAuthenticationFlow(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.JetpackSSO)
+            val webView = mock<WebView>()
+            val events = MutableSharedFlow<WCWebViewEvent>()
+            var permitted = true
+            launch {
+                sut.authenticateAndLoadUrl(webView, "https://example.com/test", events) { permitted }
+            }
+            verify(webView).postUrl(eq(WebViewAuthenticator.WPCOM_LOGIN_URL), any())
+
+            permitted = false
+            events.emit(WCWebViewEvent.PageFinished(WebViewAuthenticator.JETPACK_SSO_TEMP_REDIRECT_URL))
+
+            verifyNoInteractions(webViewCookieManager, selectedSite)
+            verify(webView, never()).loadUrl(any())
+        }
+
+    @Test
+    fun `given delayed login failure, when permission expires, then the old page is not opened`() =
+        testBlocking {
+            givenSite {
+                url = "https://example.com"
+                username = DEFAULT_USERNAME
+                password = DEFAULT_PASSWORD
+            }
+            givenAuthenticationFlow(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.SiteCredentials)
+            val webView = mock<WebView>()
+            val events = MutableSharedFlow<WCWebViewEvent>()
+            var permitted = true
+            launch {
+                sut.authenticateAndLoadUrl(webView, "https://example.com/test", events) { permitted }
+            }
+            verify(webView).postUrl(eq(selectedSite.get().loginUrlOrDefault), any())
+
+            permitted = false
+            events.emit(WCWebViewEvent.UrlFailed(selectedSite.get().loginUrlOrDefault, 404))
+
+            verify(webView, never()).loadUrl(any())
         }
 
     private fun givenAuthenticationFlow(flow: WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow) {

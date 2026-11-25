@@ -3,10 +3,14 @@ package com.woocommerce.android
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.android.volley.VolleyLog
@@ -63,6 +67,16 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
 
     private fun observePaymentActivityVisibility() {
         val visible = mutableSetOf<Activity>()
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.hasExtra(POS_RESTORE_PRESENTATION)) WooPosActivity.confirmPresentationReturn(intent)
+                }
+            },
+            IntentFilter(POS_PAYMENT_VISIBILITY_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 val inPOS = activity.getSystemService(ActivityManager::class.java).appTasks.any {
@@ -73,6 +87,7 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
                             task.baseIntent.component?.className == WooPosActivity::class.java.name
                     } == true
                 }
+                if (inPOS) WooPosActivity.retainPresentation(activity)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     activity.setRecentsScreenshotEnabled(!inPOS)
                 } else if (inPOS) {
@@ -105,6 +120,9 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
     companion object {
         internal const val POS_PAYMENT_VISIBILITY_ACTION = "com.woocommerce.android.POS_PAYMENT_VISIBILITY"
         internal const val POS_PAYMENT_VISIBLE = "visible"
+        internal const val POS_RESTORE_PRESENTATION = "restore_presentation"
+        internal const val POS_PRESENTATION_REPLY = "presentation_reply"
+        internal const val POS_PRESENTATION_TASK = "presentation_task"
         internal const val TAP_TO_PAY_STRIPE_PROCESS_NAME_SUFFIX = "stripetaptopay"
     }
 }
