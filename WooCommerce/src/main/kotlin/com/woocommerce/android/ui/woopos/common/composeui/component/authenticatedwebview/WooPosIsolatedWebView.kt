@@ -5,7 +5,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -22,7 +24,13 @@ private val processProfilePrefix = "$PROFILE_PREFIX${UUID.randomUUID()}-"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun WooPosIsolatedWebView(url: String, userAgent: UserAgent, modifier: Modifier = Modifier) {
+internal fun WooPosIsolatedWebView(
+    url: String,
+    userAgent: UserAgent,
+    modifier: Modifier = Modifier,
+    onUrlLoaded: (String) -> Unit = {},
+) {
+    val currentOnUrlLoaded by rememberUpdatedState(onUrlLoaded)
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
         WooPosErrorScreen(
             modifier = modifier,
@@ -49,6 +57,8 @@ internal fun WooPosIsolatedWebView(url: String, userAgent: UserAgent, modifier: 
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) = currentOnUrlLoaded(url)
+
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                         request.url.scheme !in setOf("https", "http")
                 }

@@ -47,6 +47,7 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
@@ -374,6 +375,11 @@ class WooPosActivity : AppCompatActivity() {
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
+
+        internal fun protectedSessionState(activity: Activity): StateFlow<WooPosAccessSessionState>? =
+            activeSaleOwner()
+                ?.takeIf { it.taskId == activity.taskId && it.accessSession.isEnabled }
+                ?.accessSession?.state
 
         fun createIntent(context: Context, separateTask: Boolean): Intent =
             Intent(context, WooPosActivity::class.java).apply {

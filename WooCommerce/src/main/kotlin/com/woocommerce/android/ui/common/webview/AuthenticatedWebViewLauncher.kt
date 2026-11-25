@@ -12,6 +12,7 @@ import com.woocommerce.android.NavGraphSettingsDirections
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.findNavController
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.UiHelpers
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -25,9 +26,11 @@ class AuthenticatedWebViewLauncher @Inject constructor(
         get() = fragment.requireContext()
 
     fun showAuthenticatedWebView(event: MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView) {
+        val posState = WooPosActivity.protectedSessionState(fragment.requireActivity())?.value
+        if (posState?.isLocked == true) return
         val navController = findNavController()
 
-        if (canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
+        if (posState != null || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
             val screenTitle = event.screenTitle?.let { UiHelpers.getTextOfUiString(context, it) }
             val action = navController.getAction(event.url, screenTitle)
             navController.navigate(action)

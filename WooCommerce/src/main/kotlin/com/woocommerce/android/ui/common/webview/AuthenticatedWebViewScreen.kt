@@ -13,12 +13,19 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
 import com.woocommerce.android.ui.compose.component.web.WCWebView
+import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosIsolatedWebView
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import org.wordpress.android.fluxc.network.UserAgent
 
 @Composable
-fun AuthenticatedWebViewScreen(viewViewModel: AuthenticatedWebViewViewModel) {
+fun AuthenticatedWebViewScreen(
+    viewViewModel: AuthenticatedWebViewViewModel,
+    posSessionState: WooPosAccessSessionState?,
+) {
     AuthenticatedWebViewScreen(
         viewState = viewViewModel.viewState,
+        posSessionState = posSessionState,
         wpcomWebViewAuthenticator = viewViewModel.webViewAuthenticator,
         userAgent = viewViewModel.userAgent,
         onUrlLoaded = viewViewModel::onUrlLoaded,
@@ -29,6 +36,7 @@ fun AuthenticatedWebViewScreen(viewViewModel: AuthenticatedWebViewViewModel) {
 @Composable
 private fun AuthenticatedWebViewScreen(
     viewState: AuthenticatedWebViewViewModel.ViewState,
+    posSessionState: WooPosAccessSessionState?,
     wpcomWebViewAuthenticator: WebViewAuthenticator,
     userAgent: UserAgent,
     onUrlLoaded: (String) -> Unit,
@@ -57,15 +65,27 @@ private fun AuthenticatedWebViewScreen(
             )
         }
     ) { paddingValues ->
-        WCWebView(
-            url = viewState.urlToLoad,
-            userAgent = userAgent,
-            authenticator = wpcomWebViewAuthenticator,
-            onUrlLoaded = onUrlLoaded,
-            captureBackPresses = viewState.captureBackButton,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
-        )
+        val contentModifier = Modifier.padding(paddingValues).fillMaxSize()
+        if (posSessionState != null) {
+            WooPosTheme {
+                if (!posSessionState.isLocked) {
+                    WooPosIsolatedWebView(
+                        url = viewState.urlToLoad,
+                        userAgent = userAgent,
+                        modifier = contentModifier,
+                        onUrlLoaded = onUrlLoaded,
+                    )
+                }
+            }
+        } else {
+            WCWebView(
+                url = viewState.urlToLoad,
+                userAgent = userAgent,
+                authenticator = wpcomWebViewAuthenticator,
+                onUrlLoaded = onUrlLoaded,
+                captureBackPresses = viewState.captureBackButton,
+                modifier = contentModifier,
+            )
+        }
     }
 }

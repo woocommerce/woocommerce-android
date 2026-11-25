@@ -37,6 +37,7 @@ class WooPosWebSessionIsolationTest {
         lateinit var root: View
         var oldProfiles = emptyList<String>()
         val seeded = CountDownLatch(1)
+        val pageFinished = CountDownLatch(1)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             oldProfiles = ProfileStore.getInstance().allProfileNames.filter { it.startsWith("woopos-") }
             CookieManager.getInstance().setCookie(URL, "$COOKIE=ordinary-session; Path=/; Secure") {
@@ -47,7 +48,11 @@ class WooPosWebSessionIsolationTest {
         compose.setContent {
             root = LocalView.current.rootView
             WooPosTheme {
-                if (visible.value) WooPosIsolatedWebView(URL, userAgent)
+                if (visible.value) {
+                    WooPosIsolatedWebView(URL, userAgent, onUrlLoaded = { url ->
+                        if (url == COMPLETION_URL) pageFinished.countDown()
+                    })
+                }
             }
         }
         compose.runOnIdle {
@@ -60,6 +65,11 @@ class WooPosWebSessionIsolationTest {
             val profile = WebViewCompat.getProfile(web)
             firstProfile = profile.name
             assertThat(profile.cookieManager.getCookie(URL)).isNull()
+            web.loadDataWithBaseURL(COMPLETION_URL, "<html>Done</html>", "text/html", "UTF-8", null)
+        }
+        assertThat(pageFinished.await(5, TimeUnit.SECONDS)).isTrue()
+        compose.runOnIdle {
+            val profile = WebViewCompat.getProfile(requireNotNull(findWebView(root)))
             profile.cookieManager.setCookie(URL, "$COOKIE=pos-session; Path=/; Secure")
             visible.value = false
         }
@@ -88,6 +98,7 @@ class WooPosWebSessionIsolationTest {
     }
 
     private companion object {
+        const val COMPLETION_URL = "https://pos-web-session.example.invalid/completion"
         const val URL = "https://pos-web-session.example.invalid/"
         const val COOKIE = "wordpress_logged_in_containment_fixture"
     }
