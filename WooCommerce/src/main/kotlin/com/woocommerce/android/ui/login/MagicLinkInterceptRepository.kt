@@ -46,6 +46,8 @@ class MagicLinkInterceptRepository @Inject constructor(
 
     fun hasWpComToken() = accountStore.hasAccessToken()
 
+    fun isStoredWpComToken(token: String) = accountStore.hasAccessToken() && accountStore.accessToken == token
+
     /**
      * Update magic link auth token to the FluxC cache and verify if the user is logged in.
      * Only if the user is logged in, fetch the account, the account settings and site list from the API.

@@ -38,12 +38,22 @@ class MagicLinkInterceptViewModel @Inject constructor(
     private val _showRetryOption = MutableLiveData<Boolean>()
     val showRetryOption: LiveData<Boolean> = _showRetryOption
 
+    var isLinkAdmitted = false
+        private set
+
     private var flow: MagicLinkFlow? = null
     private var hasHandledMagicLink = false
 
-    fun handleMagicLink(authToken: String, flow: MagicLinkFlow?) {
+    fun handleMagicLink(authToken: String, flow: MagicLinkFlow?, wasLinkAdmittedBeforeRestart: Boolean) {
         if (hasHandledMagicLink) return
         hasHandledMagicLink = true
+
+        if (wasLinkAdmittedBeforeRestart && magicLinkInterceptRepository.isStoredWpComToken(authToken)) {
+            isLinkAdmitted = true
+            this.flow = flow
+            _showRetryOption.value = true
+            return
+        }
 
         val isSiteCredentialsSession = selectedSite.connectionType == SiteConnectionType.ApplicationPasswords
         val isJetpackSetupLink = isSiteCredentialsSession && flow == MagicLinkFlow.JetpackConnection
@@ -63,6 +73,7 @@ class MagicLinkInterceptViewModel @Inject constructor(
         }
         if (isJetpackSetupLink) appPrefsWrapper.removeJetpackSetupMagicLinkRequestedAt()
 
+        isLinkAdmitted = true
         this.flow = flow
         launch {
             _isLoading.value = true

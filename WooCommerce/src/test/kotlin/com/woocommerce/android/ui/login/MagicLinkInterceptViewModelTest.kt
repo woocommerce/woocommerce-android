@@ -79,7 +79,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             )
         }
 
-        viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+        viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection, wasLinkAdmittedBeforeRestart = false)
 
         verify(fetchJetpackStatus).invoke(site, useApplicationPasswords = true)
         verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
@@ -105,7 +105,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
 
             val event = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+                viewModel.handleMagicLink(
+                    authToken = "authToken",
+                    flow = MagicLinkFlow.JetpackConnection,
+                    wasLinkAdmittedBeforeRestart = false
+                )
             }.last()
 
             assertThat(event).isEqualTo(MagicLinkInterceptViewModel.ContinueJetpackActivation(jetpackStatus, site.url))
@@ -123,7 +127,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
 
             val event = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+                viewModel.handleMagicLink(
+                    authToken = "authToken",
+                    flow = MagicLinkFlow.JetpackConnection,
+                    wasLinkAdmittedBeforeRestart = false
+                )
             }.last()
 
             assertThat(event).isEqualTo(MultiLiveEvent.Event.ShowSnackbar(R.string.magic_link_fetch_account_error))
@@ -143,7 +151,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
 
             val event = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+                viewModel.handleMagicLink(
+                    authToken = "authToken",
+                    flow = MagicLinkFlow.JetpackConnection,
+                    wasLinkAdmittedBeforeRestart = false
+                )
             }.last()
 
             assertThat(event).isEqualTo(
@@ -167,7 +179,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             givenAuthTokenUpdateResult(RequestResult.SUCCESS)
         }
 
-        viewModel.handleMagicLink("authToken", flow = null)
+        viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
 
         verify(loginAnalyticsListener).trackAnalyticsSignIn(true)
     }
@@ -178,7 +190,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             givenAuthTokenUpdateResult(RequestResult.ERROR)
         }
 
-        viewModel.handleMagicLink("authToken", flow = null)
+        viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
 
         verifyNoInteractions(loginAnalyticsListener)
     }
@@ -191,7 +203,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
         }.last()
 
         assertThat(event).isEqualTo(
@@ -199,6 +215,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         )
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
         verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        assertThat(viewModel.isLinkAdmitted).isFalse()
     }
 
     @Test
@@ -208,7 +225,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = null)
+            viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
         }.last()
 
         assertThat(event).isEqualTo(
@@ -225,7 +242,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
         }.last()
 
         assertThat(event).isEqualTo(
@@ -243,7 +264,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
         }.last()
 
         assertThat(event).isEqualTo(
@@ -261,7 +286,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
         }.last()
 
         assertThat(event).isEqualTo(
@@ -276,10 +305,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             givenAuthTokenUpdateResult(RequestResult.SUCCESS)
         }
 
-        viewModel.handleMagicLink("authToken", flow = null)
+        viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
 
         verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
         verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        assertThat(viewModel.isLinkAdmitted).isTrue()
     }
 
     @Test
@@ -289,7 +319,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 givenAuthTokenUpdateResult(RequestResult.SUCCESS)
             }
 
-            viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
 
             verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
             verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
@@ -305,7 +339,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 givenAuthTokenUpdateResult(RequestResult.SUCCESS)
             }
 
-            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
 
             verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
         }
@@ -320,7 +358,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
 
             val event = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", flow = null)
+                viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
             }.last()
 
             assertThat(event).isEqualTo(
@@ -340,7 +378,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
 
             val event = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+                viewModel.handleMagicLink(
+                    authToken = "authToken",
+                    flow = MagicLinkFlow.JetpackConnection,
+                    wasLinkAdmittedBeforeRestart = false
+                )
             }.last()
 
             assertThat(event).isEqualTo(
@@ -351,13 +393,120 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given restored screen and stored token, when regular link is handled, then show retry without updating token`() =
+        testBlocking {
+            val requestTimestamp = System.currentTimeMillis() - ONE_MINUTE_MS
+            setup {
+                given(magicLinkInterceptRepository.isStoredWpComToken("authToken")).willReturn(true)
+                lenient().doReturn(requestTimestamp).whenever(appPrefsWrapper).jetpackSetupMagicLinkRequestedAt
+                lenient().doReturn(true).whenever(magicLinkInterceptRepository).hasWpComToken()
+            }
+
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = null,
+                wasLinkAdmittedBeforeRestart = true
+            )
+
+            assertThat(viewModel.showRetryOption.value).isEqualTo(true)
+            assertThat(viewModel.isLinkAdmitted).isTrue()
+            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+            verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        }
+
+    @Test
+    fun `given restored screen and newer jetpack request, when retrying, then continue jetpack setup`() = testBlocking {
+        val jetpackStatus = JetpackStatus(
+            isJetpackInstalled = true,
+            jetpackConnectionStatus = JetpackConnectionStatus.AccountNotConnected(
+                siteRegistrationStatus = JetpackSiteRegistrationStatus.REGISTERED,
+                blogId = null
+            )
+        )
+        val requestTimestamp = System.currentTimeMillis() - ONE_MINUTE_MS
+        setup {
+            given(magicLinkInterceptRepository.isStoredWpComToken("authToken")).willReturn(true)
+            given(magicLinkInterceptRepository.fetchAccountInfo()).willReturn(RequestResult.SUCCESS)
+            given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+            lenient().doReturn(requestTimestamp).whenever(appPrefsWrapper).jetpackSetupMagicLinkRequestedAt
+            givenJetpackStatusFetchResult(
+                Result.success(FetchJetpackStatus.JetpackStatusFetchResponse.Success(jetpackStatus))
+            )
+        }
+
+        viewModel.handleMagicLink(
+            authToken = "authToken",
+            flow = MagicLinkFlow.JetpackConnection,
+            wasLinkAdmittedBeforeRestart = true
+        )
+
+        assertThat(viewModel.showRetryOption.value).isEqualTo(true)
+        verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+        verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+
+        val event = viewModel.event.runAndCaptureValues {
+            viewModel.fetchAccountInfo()
+        }.last()
+
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.ContinueJetpackActivation(jetpackStatus, site.url)
+        )
+    }
+
+    @Test
+    fun `given restored screen and changed session token, when link is handled, then run normal check`() = testBlocking {
+        setup {
+            given(magicLinkInterceptRepository.isStoredWpComToken("authToken")).willReturn(false)
+            given(magicLinkInterceptRepository.hasWpComToken()).willReturn(true)
+        }
+
+        val event = viewModel.event.runAndCaptureValues {
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = null,
+                wasLinkAdmittedBeforeRestart = true
+            )
+        }.last()
+
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+        )
+        assertThat(viewModel.isLinkAdmitted).isFalse()
+        verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+        verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+    }
+
+    @Test
+    fun `given fresh screen and stored link token, when link is handled, then run normal check`() = testBlocking {
+        setup {
+            lenient().doReturn(true).whenever(magicLinkInterceptRepository).isStoredWpComToken("authToken")
+            given(magicLinkInterceptRepository.hasWpComToken()).willReturn(true)
+        }
+
+        val event = viewModel.event.runAndCaptureValues {
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = null,
+                wasLinkAdmittedBeforeRestart = false
+            )
+        }.last()
+
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+        )
+        assertThat(viewModel.isLinkAdmitted).isFalse()
+        verify(magicLinkInterceptRepository, never()).isStoredWpComToken(any())
+        verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+    }
+
+    @Test
     fun `when link is handled twice by the same view model, then update token once`() = testBlocking {
         setup {
             givenAuthTokenUpdateResult(RequestResult.SUCCESS)
         }
 
-        viewModel.handleMagicLink("authToken", flow = null)
-        viewModel.handleMagicLink("authToken", flow = null)
+        viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
+        viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
 
         verify(magicLinkInterceptRepository, times(1)).updateMagicLinkAuthToken("authToken")
     }
@@ -388,7 +537,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             setup()
 
             val regularEvent = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink("authToken", flow = null)
+                viewModel.handleMagicLink("authToken", flow = null, wasLinkAdmittedBeforeRestart = false)
             }.last()
 
             assertThat(regularEvent).isEqualTo(
@@ -400,7 +549,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
 
             setup()
 
-            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            viewModel.handleMagicLink(
+                authToken = "authToken",
+                flow = MagicLinkFlow.JetpackConnection,
+                wasLinkAdmittedBeforeRestart = false
+            )
 
             verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
             assertThat(timestamp).isEqualTo(0L)
