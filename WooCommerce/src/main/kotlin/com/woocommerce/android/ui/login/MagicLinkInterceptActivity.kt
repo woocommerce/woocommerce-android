@@ -41,6 +41,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     companion object {
         private const val TOKEN_PARAMETER = "token"
         private const val FLOW_PARAMETER = "flow"
+        private const val KEY_LINK_ADMITTED = "key_link_admitted"
     }
 
     @Inject
@@ -81,10 +82,16 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.login_magic_link_fallback_button).visibility = View.GONE
 
-        initializeViewModel()
+        // Keep this flag in Activity state; Hilt seeds SavedStateHandle from launch intent extras.
+        initializeViewModel(wasLinkAdmittedBeforeRestart = savedInstanceState?.getBoolean(KEY_LINK_ADMITTED) == true)
     }
 
-    private fun initializeViewModel() {
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_LINK_ADMITTED, viewModel.isLinkAdmitted)
+    }
+
+    private fun initializeViewModel(wasLinkAdmittedBeforeRestart: Boolean) {
         setupObservers()
 
         val authToken = intent.data?.getQueryParameter(TOKEN_PARAMETER)
@@ -97,7 +104,11 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
             return
         }
 
-        viewModel.handleMagicLink(authToken = authToken, flow = flow)
+        viewModel.handleMagicLink(
+            authToken = authToken,
+            flow = flow,
+            wasLinkAdmittedBeforeRestart = wasLinkAdmittedBeforeRestart
+        )
     }
 
     private fun setupObservers() {
