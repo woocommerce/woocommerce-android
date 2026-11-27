@@ -194,13 +194,32 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
         }.last()
 
-        assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+        )
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
         verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
     }
 
     @Test
-    fun `given site credentials and no request, when handling jetpack setup link, then ignore`() = testBlocking {
+    fun `given wpcom token, when regular link is handled, then ignore with logged in message`() = testBlocking {
+        setup {
+            given(magicLinkInterceptRepository.hasWpComToken()).willReturn(true)
+        }
+
+        val event = viewModel.event.runAndCaptureValues {
+            viewModel.handleMagicLink("authToken", flow = null)
+        }.last()
+
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+        )
+        verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+    }
+
+    @Test
+    fun `given site credentials and no request, when handling jetpack setup link, then ignore with expired message`() =
+        testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
         }
@@ -209,12 +228,15 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
-        assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
+        )
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
     }
 
     @Test
-    fun `given site credentials and expired request, when handling jetpack setup link, then ignore`() = testBlocking {
+    fun `given site credentials and expired request, when handling jetpack setup link, then ignore with expired message`() =
+        testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
             givenJetpackSetupRequestAt(System.currentTimeMillis() - 16 * ONE_MINUTE_MS)
@@ -224,12 +246,15 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
-        assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
+        )
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
     }
 
     @Test
-    fun `given site credentials and future request, when handling jetpack setup link, then ignore`() = testBlocking {
+    fun `given site credentials and future request, when handling jetpack setup link, then ignore with expired message`() =
+        testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
             givenJetpackSetupRequestAt(System.currentTimeMillis() + ONE_MINUTE_MS)
@@ -239,7 +264,9 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
-        assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+        assertThat(event).isEqualTo(
+            MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
+        )
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
     }
 
@@ -296,7 +323,29 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 viewModel.handleMagicLink("authToken", flow = null)
             }.last()
 
-            assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+            assertThat(event).isEqualTo(
+                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+            )
+            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+            verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        }
+
+    @Test
+    fun `given wpcom token and site credentials, when expired jetpack link is handled, then show expired message`() =
+        testBlocking {
+            setup {
+                lenient().doReturn(true).whenever(magicLinkInterceptRepository).hasWpComToken()
+                given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+                givenJetpackSetupRequestAt(System.currentTimeMillis() - 16 * ONE_MINUTE_MS)
+            }
+
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+            }.last()
+
+            assertThat(event).isEqualTo(
+                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
+            )
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
             verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
         }
@@ -342,7 +391,9 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 viewModel.handleMagicLink("authToken", flow = null)
             }.last()
 
-            assertThat(regularEvent).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+            assertThat(regularEvent).isEqualTo(
+                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+            )
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
             assertThat(timestamp).isEqualTo(initialTimestamp)
             verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()

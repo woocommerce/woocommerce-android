@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.login
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -47,14 +48,17 @@ class MagicLinkInterceptViewModel @Inject constructor(
         val isSiteCredentialsSession = selectedSite.connectionType == SiteConnectionType.ApplicationPasswords
         val isJetpackSetupLink = isSiteCredentialsSession && flow == MagicLinkFlow.JetpackConnection
         val jetpackSetupRequestAge = System.currentTimeMillis() - appPrefsWrapper.jetpackSetupMagicLinkRequestedAt
-        val isMagicLinkAllowed = when {
-            isJetpackSetupLink -> jetpackSetupRequestAge in 0..JETPACK_SETUP_MAGIC_LINK_VALIDITY_MS
-            isSiteCredentialsSession || magicLinkInterceptRepository.hasWpComToken() -> false
-            else -> true
+        val ignoredLinkMessage = when {
+            isJetpackSetupLink && jetpackSetupRequestAge !in 0..JETPACK_SETUP_MAGIC_LINK_VALIDITY_MS ->
+                R.string.magic_link_ignored_expired
+            isJetpackSetupLink -> null
+            isSiteCredentialsSession || magicLinkInterceptRepository.hasWpComToken() ->
+                R.string.magic_link_ignored_logged_in
+            else -> null
         }
-        if (!isMagicLinkAllowed) {
+        if (ignoredLinkMessage != null) {
             WooLog.w(LOGIN, "Magic link ignored: user is already logged in or did not request Jetpack setup link")
-            triggerEvent(IgnoreMagicLink)
+            triggerEvent(IgnoreMagicLink(ignoredLinkMessage))
             return
         }
         if (isJetpackSetupLink) appPrefsWrapper.removeJetpackSetupMagicLinkRequestedAt()
@@ -152,7 +156,7 @@ class MagicLinkInterceptViewModel @Inject constructor(
 
     object OpenSitePicker : MultiLiveEvent.Event()
     object OpenLogin : MultiLiveEvent.Event()
-    object IgnoreMagicLink : MultiLiveEvent.Event()
+    data class IgnoreMagicLink(@StringRes val message: Int) : MultiLiveEvent.Event()
     data class ContinueJetpackActivation(
         val jetpackStatus: JetpackStatus,
         val siteUrl: String
