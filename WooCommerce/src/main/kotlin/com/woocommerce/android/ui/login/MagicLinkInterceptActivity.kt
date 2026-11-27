@@ -87,13 +87,17 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     private fun initializeViewModel() {
         setupObservers()
 
-        val uri = requireNotNull(intent.data)
-        val authToken = uri.getQueryParameter(TOKEN_PARAMETER)
-        val flow = uri.getQueryParameter(FLOW_PARAMETER)?.let {
+        val authToken = intent.data?.getQueryParameter(TOKEN_PARAMETER)
+        val flow = intent.data?.getQueryParameter(FLOW_PARAMETER)?.let {
             MagicLinkFlow.fromString(it)
         }
 
-        authToken?.let { viewModel.handleMagicLink(authToken = it, flow = flow) }
+        if (authToken.isNullOrBlank()) {
+            leaveWithoutChanges()
+            return
+        }
+
+        viewModel.handleMagicLink(authToken = authToken, flow = flow)
     }
 
     private fun setupObservers() {
@@ -106,7 +110,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
                 OpenSitePicker, CancelJetpackActivation -> openMainActivity()
                 is IgnoreMagicLink -> {
                     ToastUtils.showToast(this, event.message, ToastUtils.Duration.LONG)
-                    openMainActivity()
+                    leaveWithoutChanges()
                 }
                 OpenLogin -> showLoginScreen()
                 is ContinueJetpackActivation -> continueJetpackActivation(event)
@@ -158,6 +162,11 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
         val intent = Intent(this, MainActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)
+        finish()
+    }
+
+    private fun leaveWithoutChanges() {
+        if (isTaskRoot) startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 
