@@ -24,13 +24,16 @@ class WooPosOnboardingGuideScreenTest {
 
     private var startSellingClicks = 0
     private var exitPosClicks = 0
+    private var learnMoreClicks = 0
 
-    private fun setContent() {
+    private fun setContent(initialPage: Int = 0) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosOnboardingGuideScreen(
+                    initialPage = initialPage,
                     onStartSellingClicked = { startSellingClicks++ },
                     onExitPosClicked = { exitPosClicks++ },
+                    onLearnMoreClicked = { learnMoreClicks++ },
                 )
             }
         }
@@ -54,6 +57,22 @@ class WooPosOnboardingGuideScreenTest {
 
         assertThat(exitPosClicks).isEqualTo(1)
         assertThat(startSellingClicks).isEqualTo(0)
+    }
+
+    @Test
+    fun learnMoreIsNotShownOnTheFirstStep() {
+        setContent()
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).assertDoesNotExist()
+    }
+
+    @Test
+    fun learnMoreOnTheLastStepCallsItsCallback() {
+        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+
+        assertThat(learnMoreClicks).isEqualTo(1)
     }
 
     @Test
@@ -83,5 +102,9 @@ class WooPosOnboardingGuideScreenTest {
                     "Same store, more ways to sell, 2 of 3"
                 )
             )
+    }
+
+    private companion object {
+        const val LEARN_MORE = "Learn more: watch a video of a sale"
     }
 }
