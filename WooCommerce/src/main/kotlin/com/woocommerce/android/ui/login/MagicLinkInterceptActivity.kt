@@ -104,8 +104,8 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
         viewModel.event.observe(this) { event ->
             when (event) {
                 OpenSitePicker, CancelJetpackActivation -> openMainActivity()
-                IgnoreMagicLink -> {
-                    ToastUtils.showToast(this, R.string.magic_link_ignored_logged_in, ToastUtils.Duration.LONG)
+                is IgnoreMagicLink -> {
+                    ToastUtils.showToast(this, event.message, ToastUtils.Duration.LONG)
                     openMainActivity()
                 }
                 OpenLogin -> showLoginScreen()
