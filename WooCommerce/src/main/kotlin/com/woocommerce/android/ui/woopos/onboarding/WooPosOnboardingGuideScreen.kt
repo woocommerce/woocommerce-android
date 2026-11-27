@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -24,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +53,7 @@ import kotlinx.coroutines.launch
 internal fun WooPosOnboardingGuideScreen(
     onStartSellingClicked: () -> Unit,
     onExitPosClicked: () -> Unit,
+    onLearnMoreClicked: () -> Unit,
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
 ) {
@@ -67,7 +73,11 @@ internal fun WooPosOnboardingGuideScreen(
             state = pagerState,
             modifier = Modifier.weight(1f),
         ) { page ->
-            OnboardingGuideStep(step = steps[page])
+            OnboardingGuideStep(
+                step = steps[page],
+                // Only the last step links to the video of a sale.
+                onLearnMoreClicked = onLearnMoreClicked.takeIf { page == steps.lastIndex },
+            )
         }
 
         WooPosPageIndicator(
@@ -87,7 +97,10 @@ internal fun WooPosOnboardingGuideScreen(
 }
 
 @Composable
-private fun OnboardingGuideStep(step: WooPosOnboardingGuideStep) {
+private fun OnboardingGuideStep(
+    step: WooPosOnboardingGuideStep,
+    onLearnMoreClicked: (() -> Unit)?,
+) {
     // Keeps the illustrations at the same height on every step, whatever the length of the text.
     val textMinHeight = with(LocalDensity.current) { TEXT_MIN_HEIGHT_SP.sp.toDp() }
 
@@ -126,8 +139,39 @@ private fun OnboardingGuideStep(step: WooPosOnboardingGuideStep) {
                     color = WooPosTheme.colors.onSurfaceVariantHighest,
                     textAlign = TextAlign.Center,
                 )
+                if (onLearnMoreClicked != null) {
+                    LearnMoreButton(onClick = onLearnMoreClicked)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun LearnMoreButton(onClick: () -> Unit) {
+    val contentDescription = stringResource(R.string.woopos_onboarding_guide_learn_more_content_description)
+    // Scales with the font size, like the text next to it.
+    val iconSize = with(LocalDensity.current) { LEARN_MORE_ICON_SIZE_SP.sp.toDp() }
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier
+            .heightIn(min = LEARN_MORE_MIN_HEIGHT)
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_woopos_play),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(iconSize),
+        )
+        WooPosText(
+            text = stringResource(R.string.woopos_onboarding_guide_learn_more),
+            style = WooPosTypography.BodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(start = WooPosSpacing.Small.value)
+                .clearAndSetSemantics {},
+        )
     }
 }
 
@@ -161,11 +205,18 @@ private fun OnboardingGuideButtons(
 
 private val ILLUSTRATION_HEIGHT = 120.dp
 private const val TEXT_MIN_HEIGHT_SP = 144
+private val LEARN_MORE_MIN_HEIGHT = 48.dp
+private const val LEARN_MORE_ICON_SIZE_SP = 16
 
 @Composable
 private fun OnboardingGuidePreview(page: Int) {
     WooPosTheme {
-        WooPosOnboardingGuideScreen(onStartSellingClicked = {}, onExitPosClicked = {}, initialPage = page)
+        WooPosOnboardingGuideScreen(
+            onStartSellingClicked = {},
+            onExitPosClicked = {},
+            onLearnMoreClicked = {},
+            initialPage = page,
+        )
     }
 }
 
