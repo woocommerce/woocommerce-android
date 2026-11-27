@@ -18,6 +18,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.given
 import org.mockito.kotlin.mock
@@ -81,6 +82,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
 
         verify(fetchJetpackStatus).invoke(site, useApplicationPasswords = true)
+        verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
     }
 
     @Test
@@ -107,6 +109,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }.last()
 
             assertThat(event).isEqualTo(MagicLinkInterceptViewModel.ContinueJetpackActivation(jetpackStatus, site.url))
+            verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
         }
 
     @Test
@@ -124,6 +127,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }.last()
 
             assertThat(event).isEqualTo(MultiLiveEvent.Event.ShowSnackbar(R.string.magic_link_fetch_account_error))
+            verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
         }
 
     @Test
@@ -154,6 +158,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                     site.url
                 )
             )
+            verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
         }
 
     @Test
@@ -191,16 +196,17 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
 
         assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
         verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+        verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
     }
 
     @Test
-    fun `given site credentials and no request, when handling link, then ignore`() = testBlocking {
+    fun `given site credentials and no request, when handling jetpack setup link, then ignore`() = testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = null)
+            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
         assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
@@ -208,14 +214,14 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given site credentials and expired request, when handling link, then ignore`() = testBlocking {
+    fun `given site credentials and expired request, when handling jetpack setup link, then ignore`() = testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
             givenJetpackSetupRequestAt(System.currentTimeMillis() - 16 * ONE_MINUTE_MS)
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = null)
+            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
         assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
@@ -223,14 +229,14 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given site credentials and future request, when handling link, then ignore`() = testBlocking {
+    fun `given site credentials and future request, when handling jetpack setup link, then ignore`() = testBlocking {
         setup {
             given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
             givenJetpackSetupRequestAt(System.currentTimeMillis() + ONE_MINUTE_MS)
         }
 
         val event = viewModel.event.runAndCaptureValues {
-            viewModel.handleMagicLink("authToken", flow = null)
+            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
         }.last()
 
         assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
@@ -238,7 +244,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given logged out, when handling link, then update token and clear request timestamp`() = testBlocking {
+    fun `given logged out, when handling link, then update token and leave request timestamp untouched`() = testBlocking {
         setup {
             givenAuthTokenUpdateResult(RequestResult.SUCCESS)
         }
@@ -246,8 +252,21 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         viewModel.handleMagicLink("authToken", flow = null)
 
         verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
-        verify(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
+        verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
     }
+
+    @Test
+    fun `given logged out, when handling jetpack setup link without a request, then update token and leave request timestamp untouched`() =
+        testBlocking {
+            setup {
+                givenAuthTokenUpdateResult(RequestResult.SUCCESS)
+            }
+
+            viewModel.handleMagicLink("authToken", MagicLinkFlow.JetpackConnection)
+
+            verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
+            verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        }
 
     @Test
     fun `given wpcom token and site credentials with recent jetpack request, when handling link, then update token`() =
@@ -265,7 +284,25 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `when link is handled twice, then update token once`() = testBlocking {
+    fun `given wpcom token and site credentials, when regular link is handled, then ignore and keep request`() =
+        testBlocking {
+            setup {
+                lenient().doReturn(true).whenever(magicLinkInterceptRepository).hasWpComToken()
+                given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+                givenJetpackSetupRequestAt(System.currentTimeMillis() - ONE_MINUTE_MS)
+            }
+
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.handleMagicLink("authToken", flow = null)
+            }.last()
+
+            assertThat(event).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+            verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+        }
+
+    @Test
+    fun `when link is handled twice by the same view model, then update token once`() = testBlocking {
         setup {
             givenAuthTokenUpdateResult(RequestResult.SUCCESS)
         }
@@ -275,6 +312,48 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
 
         verify(magicLinkInterceptRepository, times(1)).updateMagicLinkAuthToken("authToken")
     }
+
+    @Test
+    fun `given site credentials, when regular link then jetpack setup link are handled, then only setup link is admitted`() =
+        testBlocking {
+            val initialTimestamp = System.currentTimeMillis() - ONE_MINUTE_MS
+            var timestamp = initialTimestamp
+            whenever(appPrefsWrapper.jetpackSetupMagicLinkRequestedAt).thenAnswer { timestamp }
+            doAnswer { timestamp = 0L }
+                .whenever(appPrefsWrapper).removeJetpackSetupMagicLinkRequestedAt()
+            given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+            givenAuthTokenUpdateResult(RequestResult.SUCCESS)
+            givenJetpackStatusFetchResult(
+                Result.success(
+                    FetchJetpackStatus.JetpackStatusFetchResponse.Success(
+                        JetpackStatus(
+                            isJetpackInstalled = true,
+                            jetpackConnectionStatus = JetpackConnectionStatus.AccountNotConnected(
+                                siteRegistrationStatus = JetpackSiteRegistrationStatus.UNKNOWN,
+                                blogId = null
+                            )
+                        )
+                    )
+                )
+            )
+            setup()
+
+            val regularEvent = viewModel.event.runAndCaptureValues {
+                viewModel.handleMagicLink("authToken", flow = null)
+            }.last()
+
+            assertThat(regularEvent).isEqualTo(MagicLinkInterceptViewModel.IgnoreMagicLink)
+            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(any())
+            assertThat(timestamp).isEqualTo(initialTimestamp)
+            verify(appPrefsWrapper, never()).removeJetpackSetupMagicLinkRequestedAt()
+
+            setup()
+
+            viewModel.handleMagicLink("authToken", flow = MagicLinkFlow.JetpackConnection)
+
+            verify(magicLinkInterceptRepository).updateMagicLinkAuthToken("authToken")
+            assertThat(timestamp).isEqualTo(0L)
+        }
 
     private suspend fun givenAuthTokenUpdateResult(result: RequestResult) {
         given(magicLinkInterceptRepository.updateMagicLinkAuthToken("authToken")).willReturn(result)

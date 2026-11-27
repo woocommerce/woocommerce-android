@@ -44,12 +44,12 @@ class MagicLinkInterceptViewModel @Inject constructor(
         if (hasHandledMagicLink) return
         hasHandledMagicLink = true
 
+        val isSiteCredentialsSession = selectedSite.connectionType == SiteConnectionType.ApplicationPasswords
+        val isJetpackSetupLink = isSiteCredentialsSession && flow == MagicLinkFlow.JetpackConnection
         val jetpackSetupRequestAge = System.currentTimeMillis() - appPrefsWrapper.jetpackSetupMagicLinkRequestedAt
-        appPrefsWrapper.removeJetpackSetupMagicLinkRequestedAt()
         val isMagicLinkAllowed = when {
-            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords ->
-                jetpackSetupRequestAge in 0..JETPACK_SETUP_MAGIC_LINK_VALIDITY_MS
-            magicLinkInterceptRepository.hasWpComToken() -> false
+            isJetpackSetupLink -> jetpackSetupRequestAge in 0..JETPACK_SETUP_MAGIC_LINK_VALIDITY_MS
+            isSiteCredentialsSession || magicLinkInterceptRepository.hasWpComToken() -> false
             else -> true
         }
         if (!isMagicLinkAllowed) {
@@ -57,6 +57,7 @@ class MagicLinkInterceptViewModel @Inject constructor(
             triggerEvent(IgnoreMagicLink)
             return
         }
+        if (isJetpackSetupLink) appPrefsWrapper.removeJetpackSetupMagicLinkRequestedAt()
 
         this.flow = flow
         launch {
