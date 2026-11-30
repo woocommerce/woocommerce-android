@@ -586,6 +586,7 @@ private fun MultipleReadersFoundContent(
             style = WooPosTypography.Heading,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
