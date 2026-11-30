@@ -51,7 +51,7 @@ internal fun WooPosPINPadLayout(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().heightIn(max = copyMaxHeight),
+                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = copyMaxHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 message(spacing)
