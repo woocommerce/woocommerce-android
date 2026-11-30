@@ -1,0 +1,78 @@
+package com.woocommerce.android.ui.woopos.common.composeui.component
+
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialogContent
+import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionState
+import com.woocommerce.android.ui.woopos.cardreader.connection.cardReaderConnectionPhoneStyle
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class WooPosCardReaderConnectionDialogPhoneStyleTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun phone_scanning_showsCardReaderTitleAndCloseDismisses() {
+        var dismissCount = 0
+        showScanning(DpSize(400.dp, 800.dp), onDismiss = { dismissCount++ })
+
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
+
+        assertThat(dismissCount).isEqualTo(1)
+    }
+
+    @Test
+    fun tablet_scanning_showsScanningContentWithoutPhoneTitle() {
+        showScanning(DpSize(1280.dp, 800.dp))
+
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
+            .assertDoesNotExist()
+    }
+
+    private fun showScanning(size: DpSize, onDismiss: () -> Unit = {}) {
+        composeTestRule.setContent {
+            val configuration = DeviceConfigurationOverride.ForcedSize(size) then
+                DeviceConfigurationOverride.WindowSize(size) then
+                DeviceConfigurationOverride.WindowInsets(WindowInsetsCompat.CONSUMED)
+            DeviceConfigurationOverride(configuration) {
+                WooPosTheme {
+                    WooPosCardReaderConnectionDialogContent(
+                        isVisible = true,
+                        state = WooPosCardReaderConnectionState.Scanning,
+                        phoneStyle = cardReaderConnectionPhoneStyle(),
+                        onBackPressed = {},
+                        onDismiss = onDismiss,
+                    )
+                }
+            }
+        }
+    }
+}
