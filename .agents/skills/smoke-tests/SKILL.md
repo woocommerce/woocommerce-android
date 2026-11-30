@@ -1,7 +1,7 @@
 ---
 name: smoke-tests
 description: Prepare the local environment for the Maestro smoke-test suite — verify tooling, select a device, collect the APK if needed, validate the .env file by variable name only, then hand the user the exact lab-store CLI command to run or run it on request.
-allowed-tools: Bash, Read, Edit, Write, Grep, Glob, AskUserQuestion
+allowed-tools: Bash, Read, Edit, Write, Grep, Glob, AskUserQuestion, Skill(setup-test-stores)
 user-invocable: true
 ---
 
@@ -49,11 +49,7 @@ Ask whether the user wants to test the current checkout instead. If so, run `./g
 
 Run `.maestro/scripts/lint-env.py`, then `source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/doctor.sh --profile <profile> --device <serial>`, adding `--pos-device <tablet serial>` for `full`. Both name missing or malformed variables without printing their values, and the doctor checks the store block each flow needs: flows tagged `store_shared` use the `MAESTRO_WOO_SHARED_*` block, every other flow the `MAESTRO_WOO_LAB_*` block. `.maestro/env.example` lists every variable and what it is for.
 
-If anything is missing:
-
-1. List the variable names the doctor reported.
-2. Ask the user to edit `.maestro/.env.local` directly.
-3. Run the doctor again; do not read the file yourself.
+If the file is missing, the lint fails, a variable is missing or the lab store doesn't respond, run the `setup-test-stores` skill with the same profile. It tells the user which values to fill in themselves, creates the stores for the rest after the user confirms, and writes those values into the file. Don't ask the user to fill in values marked `[setup]` in `.maestro/env.example`, and don't read the file yourself. Run the doctor again once it finishes.
 
 Never commit `.env.local`. Never ask the user to paste secret values into chat. Never echo secret values back to the user.
 

@@ -43,13 +43,16 @@ The `maestro` server in `.mcp.json` is only used by the `maestro-flow-doctor` sk
 runs this script when it starts, so it downloads Maestro into `build/` and needs JDK 21;
 leave it disabled if you do not use that skill.
 
-Create local credentials:
+Create local credentials. With an agent, run the `/setup-test-stores` skill: it walks you through the file, tells you
+which values to fill in yourself, and creates the test stores for the rest. By hand:
 
 ```bash
 cp .maestro/env.example .maestro/.env.local
 ```
 
-Fill `.maestro/.env.local` yourself from the canonical secret store. Do not paste credential values into agent conversations.
+`env.example` lists the values you fill in first: `[you]` is your own WordPress.com test account and `[P2]` values
+come from the smoke testing P2. The `[setup]` values after them are written by `setup-jn-store.sh` (see
+[Provisioning a lab store](#provisioning-a-lab-store)). Do not paste credential values into agent conversations.
 Validate the file before running flows, especially after pasting passwords:
 
 ```bash
@@ -107,15 +110,15 @@ The store ships with the WooCommerce sample products. The script tops it up to 1
 and 100 completed orders, and adds one customer and a `maestro10` coupon. The negative-login
 fixtures are filled in by hand.
 
-`no_jetpack.yaml` and `push_no_jetpack.yaml` need a second site, with WooCommerce and without Jetpack. The skill
-creates it too. For one you created yourself, run:
+`no_jetpack.yaml` and `push_no_jetpack.yaml` need a second site, with WooCommerce and without Jetpack. Only the
+`full` profile runs them, and the skill creates the site when you set up for `full`. For one you created yourself, run:
 
 ```bash
 .maestro/scripts/setup-jn-store.sh --no-jetpack-site your-other-site.jurassic.ninja
 ```
 
 `jetpack_not_connected.yaml` needs a third site, with WooCommerce and Jetpack installed but
-not connected. The skill creates it too. For one you created yourself, run:
+not connected. It also runs only in `full`, where the skill creates it too. For one you created yourself, run:
 
 ```bash
 .maestro/scripts/setup-jn-store.sh --jetpack-not-connected-site your-third-site.jurassic.ninja
