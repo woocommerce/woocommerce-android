@@ -1,4 +1,4 @@
-package com.woocommerce.android.ui.woopos.common.composeui.component
+package com.woocommerce.android.ui.woopos.cardreader.connection
 
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
@@ -16,9 +16,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
-import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialogContent
-import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionState
-import com.woocommerce.android.ui.woopos.cardreader.connection.cardReaderConnectionPhoneStyle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
