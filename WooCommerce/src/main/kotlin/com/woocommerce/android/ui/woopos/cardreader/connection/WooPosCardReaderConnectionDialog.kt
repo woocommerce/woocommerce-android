@@ -99,9 +99,8 @@ fun WooPosCardReaderConnectionDialog(
     )
 }
 
-@Composable
 internal fun cardReaderConnectionPhoneStyle() = WooPosPhoneModalStyle.FullScreen(
-    title = stringResource(R.string.woopos_payment_method_card_reader_label),
+    title = null,
 )
 
 @Composable
