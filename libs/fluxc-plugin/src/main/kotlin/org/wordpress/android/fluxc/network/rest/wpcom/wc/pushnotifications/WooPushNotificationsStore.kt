@@ -63,16 +63,12 @@ class WooPushNotificationsStore @Inject internal constructor(
             )
             val payload = pushNotificationsRestClient.registerPushToken(site, request)
 
-            if (payload.isError || payload.result == null) {
-                WooResult(payload.error)
-            } else {
-                WooResult(
-                    RegisteredPushToken(
-                        tokenId = payload.result.id,
-                        blogId = payload.result.blogId
-                    )
-                )
+            if (payload.isError) {
+                return@withDefaultContext WooResult(payload.error)
             }
+            val response = payload.result ?: return@withDefaultContext WooResult()
+            val id = response.id ?: return@withDefaultContext WooResult()
+            WooResult(RegisteredPushToken(id, response.blogId))
         }
 
     suspend fun deletePushToken(site: SiteModel, pushTokenId: String): WooResult<Unit> =

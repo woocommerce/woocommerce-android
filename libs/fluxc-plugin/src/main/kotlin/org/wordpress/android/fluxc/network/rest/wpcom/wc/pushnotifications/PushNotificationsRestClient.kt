@@ -82,7 +82,7 @@ class PushNotificationsRestClient @Inject constructor(private val wooNetwork: Wo
      * @param blogId The store's WordPress.com blog ID, or null when unavailable
      */
     data class PushTokenIdResponse(
-        val id: String,
+        val id: String?,
         @SerializedName("blog_id") val blogId: Long?
     )
 }

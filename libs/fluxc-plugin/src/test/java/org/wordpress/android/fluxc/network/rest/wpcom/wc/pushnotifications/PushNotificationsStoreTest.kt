@@ -55,6 +55,20 @@ class PushNotificationsStoreTest {
     }
 
     @Test
+    fun `given the registration response has no id, when registerPushToken, then returns no model and no error`() {
+        runBlocking {
+            val site = SiteModel().apply { id = 123 }
+            whenever(restClient.registerPushToken(any(), any()))
+                .thenReturn(WooPayload(PushTokenIdResponse(id = null, blogId = 456L)))
+
+            val result = sut.registerPushToken(site, "token", "uuid", "en_US")
+
+            assertThat(result.isError).isFalse()
+            assertThat(result.model).isNull()
+        }
+    }
+
+    @Test
     fun `when deletePushToken succeeds, then returns success`() {
         runBlocking {
             val site = SiteModel().apply { id = 123 }
