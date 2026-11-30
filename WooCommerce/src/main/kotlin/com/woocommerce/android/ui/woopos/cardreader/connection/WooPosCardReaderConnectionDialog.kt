@@ -9,9 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.core.app.ActivityCompat
 import androidx.core.app.ActivityOptionsCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -279,19 +276,9 @@ fun WooPosCardReaderConnectionDialogContent(
         AnimatedContent(
             targetState = state,
             transitionSpec = {
-                if (isFullScreen) {
-                    val direction = if (initialState is WooPosCardReaderConnectionState.RemoteTapToPayExplainer) {
-                        AnimatedContentTransitionScope.SlideDirection.End
-                    } else {
-                        AnimatedContentTransitionScope.SlideDirection.Start
-                    }
-                    val slideSpec = tween<IntOffset>(durationMillis = 300, easing = FastOutSlowInEasing)
-                    slideIntoContainer(direction, slideSpec) togetherWith slideOutOfContainer(direction, slideSpec)
-                } else {
-                    fadeIn(animationSpec = tween(300)) togetherWith
-                        fadeOut(animationSpec = tween(300)) using
-                        SizeTransform(clip = false)
-                }
+                fadeIn(animationSpec = tween(300)) togetherWith
+                    fadeOut(animationSpec = tween(300)) using
+                    SizeTransform(clip = false)
             },
             contentKey = { it::class },
             label = "CardReaderConnectionStateTransition",
