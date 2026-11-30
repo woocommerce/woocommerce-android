@@ -83,7 +83,7 @@ class NotificationMessageHandlerTest {
         on { isJetpackConnected } doReturn true
     }
     private val selectedSite: SelectedSite = mock {
-        on { getIfExists() } doReturn defaultJetpackSite
+        on { getOrNull() } doReturn defaultJetpackSite
     }
 
     private val orderNotificationPayload = NotificationTestUtils.generateTestNewOrderNotificationPayload(
@@ -152,7 +152,7 @@ class NotificationMessageHandlerTest {
             on { siteId } doReturn 0L
             on { origin } doReturn SiteModel.ORIGIN_WPAPI
         }
-        whenever(selectedSite.getIfExists()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         return site
     }
 
@@ -190,11 +190,11 @@ class NotificationMessageHandlerTest {
 
     @Test
     fun `given site is not selected, when new message received, then do not process the incoming notification`() = runTest {
-        doReturn(false).whenever(accountStore).hasAccessToken()
-        doReturn(null).whenever(selectedSite).getIfExists()
+        doReturn(null).whenever(selectedSite).getOrNull()
 
-        notificationMessageHandler.onNewMessageReceived(emptyMap())
+        notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
 
+        verify(wooLog).e(eq(WooLog.T.NOTIFICATIONS), eq("User has no site selected!"))
         verifyNoInteractions(notificationBuilder)
     }
 

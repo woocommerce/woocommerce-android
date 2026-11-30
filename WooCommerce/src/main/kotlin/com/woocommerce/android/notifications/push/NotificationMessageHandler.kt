@@ -74,7 +74,7 @@ class NotificationMessageHandler @Inject constructor(
 
     @Suppress("ReturnCount", "ComplexMethod")
     suspend fun onNewMessageReceived(messageData: Map<String, String>) {
-        val currentSite = selectedSite.getIfExists() ?: run {
+        val currentSite = selectedSite.getOrNull() ?: run {
             wooLog.e(NOTIFICATIONS, "User has no site selected!")
             return
         }
