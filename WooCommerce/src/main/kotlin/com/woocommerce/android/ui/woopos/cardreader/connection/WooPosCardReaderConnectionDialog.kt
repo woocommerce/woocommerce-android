@@ -581,7 +581,7 @@ private fun MultipleReadersFoundContent(
     bluetoothUnavailable: WooPosCardReaderConnectionState.BluetoothUnavailable?,
 ) {
     WooPosConnectionDialogContent(
-        actions = { BluetoothUnavailableStrip(bluetoothUnavailable) },
+        hint = { BluetoothUnavailableStrip(bluetoothUnavailable) },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_multiple_found_title),
