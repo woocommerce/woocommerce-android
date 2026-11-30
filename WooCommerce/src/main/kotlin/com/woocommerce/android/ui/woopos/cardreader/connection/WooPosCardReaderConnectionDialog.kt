@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveryTransp
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderExplainerContent
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderHintStrip
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnectionDialogContent
@@ -280,9 +282,11 @@ fun WooPosCardReaderConnectionDialogContent(
             },
             contentKey = { it::class },
             label = "CardReaderConnectionStateTransition",
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+            modifier = if (LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            },
         ) { currentState ->
             when (currentState) {
                 is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {
@@ -444,6 +448,8 @@ fun WooPosCardReaderConnectionDialogContent(
 private fun CardReaderDialogContent(
     title: String,
     icon: ImageVector,
+    actions: @Composable () -> Unit = {},
+    supportingAction: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     WooPosConnectionDialogContent(
@@ -455,6 +461,8 @@ private fun CardReaderDialogContent(
                 modifier = Modifier.size(WooPosComponentSize.XLarge.value),
             )
         },
+        actions = actions,
+        supportingAction = supportingAction,
         content = content,
     )
 }
@@ -508,23 +516,26 @@ private fun ReaderFoundContent(
     CardReaderDialogContent(
         title = title,
         icon = WooPosIcons.CardReaderFound,
-    ) {
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_connect_button),
-            onClick = onConnectClicked,
-        )
+        actions = {
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_connect_button),
+                onClick = onConnectClicked,
+            )
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_keep_searching_button),
-            onClick = onKeepSearchingClicked,
-        )
-
-        BluetoothUnavailableStrip(bluetoothUnavailable)
-    }
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_keep_searching_button),
+                onClick = onKeepSearchingClicked,
+            )
+        },
+        supportingAction = {
+            BluetoothUnavailableStrip(bluetoothUnavailable)
+        },
+        content = {},
+    )
 }
 
 @Composable
@@ -567,9 +578,8 @@ private fun MultipleReadersFoundContent(
     readers: List<WooPosCardReaderConnectionState.FoundReader>,
     bluetoothUnavailable: WooPosCardReaderConnectionState.BluetoothUnavailable?,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
+    WooPosConnectionDialogContent(
+        actions = { BluetoothUnavailableStrip(bluetoothUnavailable) },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_multiple_found_title),
@@ -607,8 +617,6 @@ private fun MultipleReadersFoundContent(
                 modifier = Modifier.size(WooPosIconSize.Small.value)
             )
         }
-
-        BluetoothUnavailableStrip(bluetoothUnavailable)
     }
 }
 
@@ -682,6 +690,24 @@ private fun ErrorContent(
     CardReaderDialogContent(
         title = title,
         icon = WooPosIcons.CardReaderError,
+        actions = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+            if (onRetryClicked != null) {
+                WooPosButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = retryButtonLabel ?: stringResource(R.string.woopos_card_reader_retry_button),
+                    onClick = onRetryClicked,
+                )
+                Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+            }
+
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
+        },
     ) {
         val annotatedMessage = buildAnnotatedStringWithLinks(
             text = message,
@@ -696,23 +722,6 @@ private fun ErrorContent(
             style = WooPosTypography.BodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        if (onRetryClicked != null) {
-            WooPosButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = retryButtonLabel ?: stringResource(R.string.woopos_card_reader_retry_button),
-                onClick = onRetryClicked,
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-        }
-
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_cancel_button),
-            onClick = onCancelClicked,
         )
     }
 }
@@ -738,6 +747,28 @@ private fun BluetoothDisabledContent(
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_bluetooth_disabled_title),
         icon = WooPosIcons.CardReaderError,
+        actions = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_enable_bluetooth_button),
+                onClick = onEnableBluetoothClicked,
+            )
+
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
+        },
+        supportingAction = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+        },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_bluetooth_disabled_message),
@@ -745,26 +776,6 @@ private fun BluetoothDisabledContent(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_enable_bluetooth_button),
-            onClick = onEnableBluetoothClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_cancel_button),
-            onClick = onCancelClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosRemoteReaderHintStrip(onClick = onHintClick)
     }
 }
 
@@ -777,6 +788,28 @@ private fun LocationDisabledContent(
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_location_disabled_title),
         icon = WooPosIcons.CardReaderError,
+        actions = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_enable_location_button),
+                onClick = onEnableLocationClicked,
+            )
+
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
+        },
+        supportingAction = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+        },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_location_disabled_message),
@@ -784,26 +817,6 @@ private fun LocationDisabledContent(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_enable_location_button),
-            onClick = onEnableLocationClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_cancel_button),
-            onClick = onCancelClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosRemoteReaderHintStrip(onClick = onHintClick)
     }
 }
 
@@ -818,6 +831,28 @@ private fun MissingPermissionContent(
     CardReaderDialogContent(
         title = title,
         icon = WooPosIcons.CardReaderError,
+        actions = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_grant_permission_button),
+                onClick = onRequestPermissionClicked,
+            )
+
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
+        },
+        supportingAction = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+        },
     ) {
         WooPosText(
             text = message,
@@ -825,26 +860,6 @@ private fun MissingPermissionContent(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_grant_permission_button),
-            onClick = onRequestPermissionClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_card_reader_cancel_button),
-            onClick = onCancelClicked,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosRemoteReaderHintStrip(onClick = onHintClick)
     }
 }
 
@@ -863,6 +878,17 @@ private fun UpdateRequiredContent(
                 modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
+        actions = {
+            if (showCancelWarning) {
+                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+                WooPosOutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
+                    onClick = onCancelClicked,
+                )
+            }
+        },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_update_progress, (progress * 100).toInt()),
@@ -880,14 +906,6 @@ private fun UpdateRequiredContent(
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
-                onClick = onCancelClicked,
             )
         }
     }
@@ -914,6 +932,17 @@ private fun UpdateOptionalContent(
                 modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
+        actions = {
+            if (showCancelWarning) {
+                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+                WooPosOutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
+                    onClick = onCancelClicked,
+                )
+            }
+        },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_update_progress, (progress * 100).toInt()),
@@ -929,16 +958,6 @@ private fun UpdateOptionalContent(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-
-        if (showCancelWarning) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
-                onClick = onCancelClicked,
-            )
-        }
     }
 }
 

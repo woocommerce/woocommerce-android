@@ -20,52 +20,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 
 @Composable
 fun WooPosConnectionDialogContent(
-    title: String,
-    visual: @Composable () -> Unit,
+    title: String? = null,
+    visual: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
     supportingAction: @Composable () -> Unit = {},
-    content: @Composable () -> Unit,
-) {
-    val fullScreen = LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen
-    WooPosConnectionStepLayout(
-        modifier = modifier,
-        actions = {
-            actions()
-            if (!fullScreen) supportingAction()
-        },
-    ) {
-        if (fullScreen) {
-            visual()
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-        }
-
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = if (fullScreen) Int.MAX_VALUE else 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        if (fullScreen) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        } else {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-            visual()
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-        }
-        content()
-        if (fullScreen) supportingAction()
-    }
-}
-
-@Composable
-internal fun WooPosConnectionStepLayout(
-    modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     if (LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen) {
@@ -78,14 +37,45 @@ internal fun WooPosConnectionStepLayout(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (visual != null) {
+                    visual()
+                    Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+                }
+                if (title != null) {
+                    ConnectionStepHeading(title, maxLines = Int.MAX_VALUE)
+                    Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+                }
                 content()
+                supportingAction()
             }
             actions()
         }
     } else {
         Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (title != null) {
+                ConnectionStepHeading(title, maxLines = 2)
+                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+            }
+            if (visual != null) {
+                visual()
+                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+            }
             content()
             actions()
+            supportingAction()
         }
     }
+}
+
+@Composable
+private fun ConnectionStepHeading(title: String, maxLines: Int) {
+    WooPosText(
+        text = title,
+        style = WooPosTypography.Heading,
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
