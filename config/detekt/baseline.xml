@@ -2269,11 +2269,6 @@
     <ID>UnitTestNamingRule:WooPosTotalsViewModelTest.kt$WooPosTotalsViewModelTest$@Test fun `initial state is loading`()</ID>
     <ID>UnitTestNamingRule:WooPosTotalsViewModelTest.kt$WooPosTotalsViewModelTest$@Test fun `when RetryClicked event is triggered, should retry creating order and show loading state`()</ID>
     <ID>UnitTestNamingRule:WooPosVariationsViewModelTest.kt$WooPosVariationsViewModelTest$@Test fun `given variable product, getNameForPOS returns correct name when parent product has variation enabled attributes`()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldDecodeUrl()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldKeepOnlyPathAndMethodQueryParametersForRestApiCalls()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceBlogIdWithPlaceholder()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceLabelIdWithPlaceholder()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceOrderIdWithPlaceholder()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onContentTypeClick should trigger ShowContentTypeDialog event`()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onContentTypeSelected should update contentType in viewState`()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onCountrySelectorClick should trigger ShowCountrySelector event with possible locations`()</ID>
