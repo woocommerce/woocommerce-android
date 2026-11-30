@@ -4218,6 +4218,7 @@
     <string name="woopos_new_order_button">New order</string>
     <string name="woopos_receipt_button">Email receipt</string>
     <string name="woopos_print_receipt_button">Print receipt</string>
+    <string name="woopos_print_receipt_success_content_description">Receipt printed</string>
     <string name="woopos_receipt_sent_to_customer">A receipt has been sent to %1$s.</string>
     <string name="woopos_payment_discount_label">Discount total</string>
     <string name="woopos_payment_subtotal_label">Subtotal</string>
@@ -4249,7 +4250,6 @@
     <string name="woopos_scan_to_pay_pay_in_person_collect">Collect on the register</string>
     <string name="woopos_scan_to_pay_pay_in_person_show_qr">Show the code again</string>
     <string name="woopos_payment_method_picker_bottom_sheet_title">Choose payment method</string>
-    <string name="woopos_payment_method_picker_bottom_sheet_scrim_content_description">Dimmed background. Tap to dismiss the payment method picker.</string>
     <string name="woopos_tap_to_pay_promoted_title">Tap to pay</string>
     <string name="woopos_tap_to_pay_promoted_subtitle">Use this device to accept contactless card payments.</string>
     <string name="woopos_tap_to_pay_promoted_cta_button_label">Pay with Tap to pay</string>
@@ -4631,8 +4631,8 @@
     <string name="woopos_receipt_printer_setup_open_bluetooth_settings_button">Open Bluetooth settings</string>
     <string name="woopos_receipt_printer_setup_discovery_failed_title">Couldn\'t search for printers</string>
     <string name="woopos_receipt_printer_setup_discovery_failed_message">Make sure Bluetooth is on, then search again.</string>
-    <string name="woopos_receipt_printer_setup_connection_failed_title">Something went wrong</string>
-    <string name="woopos_receipt_printer_setup_connection_failed_message">We couldn\'t connect to your printer. Please try again.</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_title">Can\'t connect to your printer</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_message">Make sure your printer is on and nearby with Bluetooth turned on, then try again.</string>
     <string name="woopos_receipt_printer_setup_bluetooth_off_title">Bluetooth is off</string>
     <string name="woopos_receipt_printer_setup_bluetooth_off_message">Turn on Bluetooth to find and connect to your receipt printer.</string>
     <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">Turn on Bluetooth</string>
@@ -4675,7 +4675,6 @@
     <string name="woopos_receipt_subtotal">Subtotal</string>
     <string name="woopos_receipt_discount">Discount</string>
     <string name="woopos_receipt_discount_with_coupons">Discount (%1$s)</string>
-    <string name="woopos_receipt_fees">Fees</string>
     <string name="woopos_receipt_shipping">Shipping</string>
     <string name="woopos_receipt_taxes">Taxes</string>
     <string name="woopos_receipt_amount_paid">Amount Paid</string>
