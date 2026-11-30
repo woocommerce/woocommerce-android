@@ -97,7 +97,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
                     WooPosCardReaderConnectionDialogContent(
                         isVisible = true,
                         state = state,
-                        phoneStyle = cardReaderConnectionPhoneStyle(),
+                        phoneStyle = cardReaderConnectionPhoneStyle,
                         onBackPressed = {},
                         onDismiss = onDismiss,
                     )
