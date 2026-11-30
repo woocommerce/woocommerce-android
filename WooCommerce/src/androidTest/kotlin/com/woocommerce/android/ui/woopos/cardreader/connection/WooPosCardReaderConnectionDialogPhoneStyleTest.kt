@@ -39,6 +39,9 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
             .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(
+            context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
+        ).assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
 
         assertThat(dismissCount).isEqualTo(1)
@@ -52,6 +55,9 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
             .assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(
+            context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
+        ).assertExists()
     }
 
     private fun showScanning(size: DpSize, onDismiss: () -> Unit = {}) {
