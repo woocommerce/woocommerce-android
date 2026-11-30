@@ -4,7 +4,7 @@
 
 26.3
 -----
-- [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [PR URL]
+- [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [https://github.com/woocommerce/woocommerce-android/pull/16948]
 
 26.2
 -----
