@@ -74,14 +74,12 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlin
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosUpdateProgressIndicator
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
@@ -473,24 +471,10 @@ private fun CardReaderDialogContent(
 private fun ScanningContent(
     onHintClick: () -> Unit,
 ) {
-    val showHint = currentWooPosBreakpoint() != WooPosBreakpoint.Phone
-    when (showHint) {
-        true -> Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            ScanningDialogBody()
-            WooPosRemoteReaderHintStrip(onClick = onHintClick)
-        }
-        false -> ScanningDialogBody()
-    }
-}
-
-@Composable
-private fun ScanningDialogBody() {
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_scanning_title),
         icon = WooPosIcons.CardReaderScanning,
+        hint = { WooPosRemoteReaderHintStrip(onClick = onHintClick) },
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_scanning_instruction),
@@ -769,9 +753,10 @@ private fun BluetoothDisabledContent(
             )
         },
         hint = {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+            WooPosRemoteReaderHintStrip(
+                onClick = onHintClick,
+                modifier = Modifier.padding(top = WooPosSpacing.Small.value),
+            )
         },
     ) {
         WooPosText(
@@ -810,9 +795,10 @@ private fun LocationDisabledContent(
             )
         },
         hint = {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+            WooPosRemoteReaderHintStrip(
+                onClick = onHintClick,
+                modifier = Modifier.padding(top = WooPosSpacing.Small.value),
+            )
         },
     ) {
         WooPosText(
@@ -853,9 +839,10 @@ private fun MissingPermissionContent(
             )
         },
         hint = {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosRemoteReaderHintStrip(onClick = onHintClick)
+            WooPosRemoteReaderHintStrip(
+                onClick = onHintClick,
+                modifier = Modifier.padding(top = WooPosSpacing.Small.value),
+            )
         },
     ) {
         WooPosText(
