@@ -21,7 +21,6 @@ import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
-import com.woocommerce.android.ui.dashboard.DashboardTransactionLauncher
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
@@ -74,7 +73,6 @@ class DashboardStatsViewModel @AssistedInject constructor(
     getSelectedDateRange: GetSelectedRangeForDashboardStats,
     private val appPrefsWrapper: AppPrefsWrapper,
     private val networkStatus: NetworkStatus,
-    private val dashboardTransactionLauncher: DashboardTransactionLauncher,
     private val timezoneProvider: TimezoneProvider,
     private val observeLastUpdate: ObserveLastUpdate,
     private val wooCommerceStore: WooCommerceStore,
@@ -335,7 +333,6 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         parentViewModel.hideRefreshingIndicator()
                     }
                 }
-                dashboardTransactionLauncher.onStoreStatisticsFetched()
             }
 
         observeLastUpdate(selectedRange)
