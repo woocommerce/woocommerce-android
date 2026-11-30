@@ -1833,9 +1833,6 @@
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, then when try another account is clicked, logout is initiated`()</ID>
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, when need help finding email is clicked, find email dialog is displayed`()</ID>
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, when view connected sites is clicked, site list is displayed`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the app is not debug and user did not disabled tracking, enable performance monitoring`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the debug app, disable performance monitoring`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the user disabled tracking, disable performance monitoring`()</ID>
     <ID>UnitTestNamingRule:SplitShipmentTest.kt$SplitShipmentTest$@Test fun `when shipment has multiple quantity, endpoint should be called with valid format`()</ID>
     <ID>UnitTestNamingRule:SplitShipmentTest.kt$SplitShipmentTest$@Test fun `when shipment has single quantity, endpoint should be called with empty subItems`()</ID>
     <ID>UnitTestNamingRule:StatsRepositoryTests.kt$StatsRepositoryTests$@Test fun `when bundle report requests fails then an error is returned`()</ID>
