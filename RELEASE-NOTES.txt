@@ -4,7 +4,7 @@
 
 26.3
 -----
-
+- [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [PR URL]
 
 26.2
 -----
