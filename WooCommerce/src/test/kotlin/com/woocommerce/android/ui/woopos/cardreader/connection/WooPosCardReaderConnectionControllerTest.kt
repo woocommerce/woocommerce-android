@@ -262,6 +262,22 @@ class WooPosCardReaderConnectionControllerTest {
         assertThat(refreshed).isEqualTo(knownPhone)
     }
 
+    @Test
+    fun `given an optional update, when cancel is clicked, then the firmware update is cancelled`() = runTest {
+        // GIVEN
+        whenever(cardReaderManager.softwareUpdateStatus)
+            .thenReturn(flowOf(SoftwareUpdateStatus.Installing(progress = 0.3f)))
+        val controller = createController(this)
+        controller.startUpdateFlow()
+        advanceUntilIdle()
+
+        // WHEN
+        (controller.state.value as WooPosCardReaderConnectionState.UpdateAvailable).onCancelClicked()
+
+        // THEN
+        verify(cardReaderManager).cancelOngoingFirmwareUpdate()
+    }
+
     @Suppress("DEPRECATION")
     @Test
     fun `given a reader update is installing, when discovery finds a reader, then the update stays on screen`() =
