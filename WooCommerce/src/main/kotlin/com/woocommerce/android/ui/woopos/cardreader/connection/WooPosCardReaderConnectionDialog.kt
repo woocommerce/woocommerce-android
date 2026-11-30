@@ -402,14 +402,12 @@ fun WooPosCardReaderConnectionDialogContent(
                 is WooPosCardReaderConnectionState.UpdateRequired -> {
                     UpdateRequiredContent(
                         progress = currentState.progress,
-                        showCancelWarning = currentState.showCancelWarning,
                         onCancelClicked = currentState.onCancelClicked,
                     )
                 }
                 is WooPosCardReaderConnectionState.UpdateAvailable -> {
                     UpdateOptionalContent(
                         progress = currentState.progress,
-                        showCancelWarning = currentState.showCancelWarning,
                         onCancelClicked = currentState.onCancelClicked,
                     )
                 }
@@ -857,7 +855,6 @@ private fun MissingPermissionContent(
 @Composable
 private fun UpdateRequiredContent(
     progress: Float,
-    showCancelWarning: Boolean,
     onCancelClicked: () -> Unit,
 ) {
     WooPosConnectionDialogContent(
@@ -870,15 +867,13 @@ private fun UpdateRequiredContent(
             )
         },
         actions = {
-            if (showCancelWarning) {
-                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
-                WooPosOutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
-                    onClick = onCancelClicked,
-                )
-            }
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
+                onClick = onCancelClicked,
+            )
         },
     ) {
         WooPosText(
@@ -887,33 +882,22 @@ private fun UpdateRequiredContent(
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-        if (showCancelWarning) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosText(
-                text = stringResource(R.string.woopos_card_reader_update_required_message),
-                style = WooPosTypography.BodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-        }
+        WooPosText(
+            text = stringResource(R.string.woopos_card_reader_update_required_message),
+            style = WooPosTypography.BodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
 @Composable
 private fun UpdateOptionalContent(
     progress: Float,
-    showCancelWarning: Boolean,
     onCancelClicked: () -> Unit,
 ) {
-    val message = if (showCancelWarning) {
-        stringResource(R.string.woopos_card_reader_update_optional_cancel_warning)
-    } else {
-        stringResource(R.string.woopos_card_reader_update_optional_message)
-    }
-
     WooPosConnectionDialogContent(
         title = stringResource(R.string.woopos_card_reader_updating_optional_title),
         visual = {
@@ -924,15 +908,13 @@ private fun UpdateOptionalContent(
             )
         },
         actions = {
-            if (showCancelWarning) {
-                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
-                WooPosOutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.woopos_card_reader_cancel_anyway_button),
-                    onClick = onCancelClicked,
-                )
-            }
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
         },
     ) {
         WooPosText(
@@ -944,7 +926,7 @@ private fun UpdateOptionalContent(
         Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
         WooPosText(
-            text = message,
+            text = stringResource(R.string.woopos_card_reader_update_optional_message),
             style = WooPosTypography.BodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -1334,9 +1316,7 @@ fun WooPosCardReaderConnectionDialogUpdateRequiredPreview() {
             phoneStyle = cardReaderConnectionPhoneStyle,
             state = WooPosCardReaderConnectionState.UpdateRequired(
                 progress = 0.45f,
-                showCancelWarning = false,
                 onCancelClicked = {},
-                onBackClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1346,16 +1326,14 @@ fun WooPosCardReaderConnectionDialogUpdateRequiredPreview() {
 
 @WooPosPreview
 @Composable
-fun WooPosCardReaderConnectionDialogUpdateRequiredWithWarningPreview() {
+fun WooPosCardReaderConnectionDialogUpdateAvailablePreview() {
     WooPosTheme {
         WooPosCardReaderConnectionDialogContent(
             isVisible = true,
             phoneStyle = cardReaderConnectionPhoneStyle,
-            state = WooPosCardReaderConnectionState.UpdateRequired(
+            state = WooPosCardReaderConnectionState.UpdateAvailable(
                 progress = 0.45f,
-                showCancelWarning = true,
                 onCancelClicked = {},
-                onBackClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
