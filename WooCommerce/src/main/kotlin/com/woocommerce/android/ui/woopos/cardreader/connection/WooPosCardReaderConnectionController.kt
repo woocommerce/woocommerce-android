@@ -801,17 +801,11 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatus.InstallationStarted -> {
                 logger.d("Software update started")
                 tracker.trackSoftwareUpdateStarted(requiredUpdate = isRequiredUpdate)
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = 0f,
-                    onCancelClicked = { cancelUpdate() },
-                )
+                _state.value = updateInProgressState(progress = 0f)
             }
             is SoftwareUpdateStatus.Installing -> {
                 logger.d("Software update progress - ${status.progress}")
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = status.progress,
-                    onCancelClicked = { cancelUpdate() },
-                )
+                _state.value = updateInProgressState(progress = status.progress)
             }
             is SoftwareUpdateStatus.Success -> {
                 logger.d("Software update completed")
@@ -826,6 +820,13 @@ class WooPosCardReaderConnectionController(
             }
         }
     }
+
+    private fun updateInProgressState(progress: Float): WooPosCardReaderConnectionState =
+        if (isRequiredUpdate) {
+            WooPosCardReaderConnectionState.UpdateRequired(progress = progress, onCancelClicked = { cancelUpdate() })
+        } else {
+            WooPosCardReaderConnectionState.UpdateAvailable(progress = progress, onCancelClicked = { cancelUpdate() })
+        }
 
     private fun cancelUpdate() {
         tracker.trackSoftwareUpdateCancelled(requiredUpdate = isRequiredUpdate)

@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.cardreader.CardReaderManager
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
+import com.woocommerce.android.cardreader.connection.event.SoftwareUpdateStatus
 import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
@@ -24,6 +25,7 @@ import com.woocommerce.android.util.LocationUtils
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -272,4 +274,20 @@ class WooPosCardReaderConnectionControllerTest {
         siteHash = "site-hash",
         siteUrlHash = null,
     )
+
+    @Test
+    fun `given optional update started, when installing progress arrives, then the update stays optional`() = runTest {
+        // GIVEN
+        whenever(cardReaderManager.softwareUpdateStatus)
+            .thenReturn(flowOf(SoftwareUpdateStatus.Installing(progress = 0.3f)))
+        val controller = createController(this)
+
+        // WHEN
+        controller.startUpdateFlow()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(controller.state.value).isInstanceOf(WooPosCardReaderConnectionState.UpdateAvailable::class.java)
+        assertThat((controller.state.value as WooPosCardReaderConnectionState.UpdateAvailable).progress).isEqualTo(0.3f)
+    }
 }
