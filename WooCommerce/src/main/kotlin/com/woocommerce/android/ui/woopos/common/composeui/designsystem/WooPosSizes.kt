@@ -29,21 +29,31 @@ enum class WooPosCornerRadius(
         }
 }
 
-enum class WooPosSpacing(private val baseValue: Dp) {
-    None(0.dp),
-    XXSmall(2.dp),
-    XSmall(4.dp),
-    Small(8.dp),
-    Medium(16.dp),
-    Large(24.dp),
-    XLarge(32.dp),
-    XXLarge(40.dp),
-    XXXLarge(48.dp),
-    Huge(80.dp),
-    Gigantic(104.dp);
+enum class WooPosSpacing(
+    private val tabletValue: Dp,
+    private val smallTabletValue: Dp,
+    private val phoneValue: Dp,
+) {
+    None(0.dp, 0.dp, 0.dp),
+    XXSmall(2.dp, 4.dp, 2.dp),
+    XSmall(4.dp, 4.dp, 4.dp),
+    Small(8.dp, 8.dp, 8.dp),
+    Medium(16.dp, 12.dp, 12.dp),
+    Large(24.dp, 20.dp, 16.dp),
+    XLarge(32.dp, 24.dp, 20.dp),
+    XXLarge(40.dp, 32.dp, 24.dp),
+    XXXLarge(48.dp, 36.dp, 28.dp),
+    Huge(80.dp, 60.dp, 40.dp),
+    Gigantic(104.dp, 80.dp, 52.dp);
 
     val value: Dp
-        @Composable get() = baseValue.toAdaptivePadding()
+        @Composable get() = resolveFor(currentWooPosBreakpoint())
+
+    internal fun resolveFor(breakpoint: WooPosBreakpoint): Dp = when (breakpoint) {
+        WooPosBreakpoint.Phone -> phoneValue
+        WooPosBreakpoint.SmallTablet -> smallTabletValue
+        WooPosBreakpoint.Tablet -> tabletValue
+    }
 }
 
 enum class WooPosElevation(
@@ -63,12 +73,20 @@ enum class WooPosElevation(
         }
 }
 
-enum class WooPosIconSize(val value: Dp) {
+enum class WooPosIconSize(private val baseValue: Dp) {
     XSmall(16.dp),
     Small(24.dp),
     Medium(32.dp),
     Large(40.dp),
-    XLarge(48.dp)
+    XLarge(48.dp);
+
+    val value: Dp
+        @Composable get() = resolveFor(currentWooPosBreakpoint())
+
+    internal fun resolveFor(breakpoint: WooPosBreakpoint): Dp = when (breakpoint) {
+        WooPosBreakpoint.Phone -> (baseValue * PHONE_ICON_SCALE).makeDividableByFour()
+        WooPosBreakpoint.SmallTablet, WooPosBreakpoint.Tablet -> baseValue
+    }
 }
 
 enum class WooPosComponentSize(private val baseValue: Dp) {
@@ -100,7 +118,7 @@ fun Dp.toAdaptiveComponentSize(): Dp = when (currentWooPosBreakpoint()) {
 
 @Composable
 fun Dp.toAdaptiveIconSize(): Dp = when (currentWooPosBreakpoint()) {
-    WooPosBreakpoint.Phone -> (this * 0.9f).makeDividableByFour()
+    WooPosBreakpoint.Phone -> (this * PHONE_ICON_SCALE).makeDividableByFour()
     WooPosBreakpoint.SmallTablet -> (this * 0.95f).makeDividableByFour()
     WooPosBreakpoint.Tablet -> this
 }
@@ -119,14 +137,24 @@ internal fun currentWooPosBreakpoint(): WooPosBreakpoint {
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
     val shortSize = with(density) { minOf(containerSize.width, containerSize.height).toDp() }
-    val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
-    return when {
-        !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
-        shortSize < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
-        else -> WooPosBreakpoint.Tablet
+    val isPhone = when (LocalWooPosDeviceSizeSource.current) {
+        WooPosDeviceSizeSource.PhysicalPhone -> true
+        WooPosDeviceSizeSource.PhysicalTablet -> false
+        WooPosDeviceSizeSource.Window -> {
+            val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
+            !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize)
+        }
     }
+    return resolveWooPosBreakpoint(isPhone, shortSize)
 }
 
+internal fun resolveWooPosBreakpoint(isPhone: Boolean, windowShortSide: Dp): WooPosBreakpoint = when {
+    isPhone -> WooPosBreakpoint.Phone
+    windowShortSide < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
+    else -> WooPosBreakpoint.Tablet
+}
+
+private const val PHONE_ICON_SCALE = 0.9f
 private const val BIG_TABLET_SHORT_SIZE_DP = 800
 
 @Suppress("MagicNumber")
