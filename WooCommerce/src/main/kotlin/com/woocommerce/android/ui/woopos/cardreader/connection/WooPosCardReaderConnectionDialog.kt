@@ -1051,12 +1051,16 @@ fun WooPosCardReaderConnectionDialogConnectedPreview() {
 @Composable
 fun WooPosCardReaderConnectionDialogReaderFoundPreview() {
     WooPosTheme {
-        ReaderFoundContent(
-            readerName = "STRM261380012691",
-            fingerprintSuffix = null,
-            onConnectClicked = {},
-            onKeepSearchingClicked = {},
-            bluetoothUnavailable = null,
+        WooPosCardReaderConnectionDialogContent(
+            isVisible = true,
+            phoneStyle = cardReaderConnectionPhoneStyle(),
+            state = WooPosCardReaderConnectionState.ReaderFound(
+                reader = btReader("STRM261380012691"),
+                onKeepSearchingClicked = {},
+                bluetoothUnavailable = null,
+            ),
+            onBackPressed = {},
+            onDismiss = {},
         )
     }
 }
