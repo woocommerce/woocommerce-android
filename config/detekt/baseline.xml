@@ -1148,11 +1148,6 @@
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can get shipping titles from the cached shipping methods then refresh is NOT call`()</ID>
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can't get shipping titles from the cached shipping methods then refresh is call`()</ID>
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can't get shipping titles from the cached shipping methods then refresh is called one time`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should abort transaction if on destroy`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should not allow to successfully finish transaction after abort`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should not finish transaction if not all conditions are met`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should start transaction on create`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should successfully finish transaction if all conditions are met`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is absent in json when mapping then orderEntity createdVia is empty string`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is present in json when mapping then orderEntity createdVia is parsed`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is rest-api in json when mapping then orderEntity createdVia is parsed`()</ID>
@@ -1217,10 +1212,6 @@
     <ID>UnitTestNamingRule:OrderFullfillViewModelTest.kt$OrderFullfillViewModelTest$@Test fun `refresh shipping tracking items when an item is added`()</ID>
     <ID>UnitTestNamingRule:OrderItemTest.kt$OrderItemTest$@Test fun `should ignore empty values from the String description`()</ID>
     <ID>UnitTestNamingRule:OrderItemTest.kt$OrderItemTest$@Test fun `should parse attributeList to String description correctly`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should abort transaction if on destroy`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should not allow to successfully finish transaction after abort`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should start transaction on create`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should successfully finish transaction if list fetch condition is met`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display 'No orders yet' empty view when no orders for site for ALL tab`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display 'Try test order' empty view when shouldShowCreateTestOrderScreen is true`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display Loading empty view for any order list tab`()</ID>
