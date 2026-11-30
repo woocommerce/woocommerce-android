@@ -26,7 +26,7 @@ fun WooPosConnectionDialogContent(
     visual: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
-    supportingAction: @Composable () -> Unit = {},
+    hint: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     if (LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen) {
@@ -48,7 +48,7 @@ fun WooPosConnectionDialogContent(
                     Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
                 }
                 content()
-                supportingAction()
+                hint()
             }
             actions()
         }
@@ -64,7 +64,7 @@ fun WooPosConnectionDialogContent(
             }
             content()
             actions()
-            supportingAction()
+            hint()
         }
     }
 }

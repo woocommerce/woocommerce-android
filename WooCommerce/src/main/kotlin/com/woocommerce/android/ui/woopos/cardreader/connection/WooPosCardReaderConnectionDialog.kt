@@ -451,7 +451,7 @@ private fun CardReaderDialogContent(
     title: String,
     icon: ImageVector,
     actions: @Composable () -> Unit = {},
-    supportingAction: @Composable () -> Unit = {},
+    hint: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     WooPosConnectionDialogContent(
@@ -464,7 +464,7 @@ private fun CardReaderDialogContent(
             )
         },
         actions = actions,
-        supportingAction = supportingAction,
+        hint = hint,
         content = content,
     )
 }
@@ -533,7 +533,7 @@ private fun ReaderFoundContent(
                 onClick = onKeepSearchingClicked,
             )
         },
-        supportingAction = {
+        hint = {
             BluetoothUnavailableStrip(bluetoothUnavailable)
         },
         content = {},
@@ -768,7 +768,7 @@ private fun BluetoothDisabledContent(
                 onClick = onCancelClicked,
             )
         },
-        supportingAction = {
+        hint = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
             WooPosRemoteReaderHintStrip(onClick = onHintClick)
@@ -809,7 +809,7 @@ private fun LocationDisabledContent(
                 onClick = onCancelClicked,
             )
         },
-        supportingAction = {
+        hint = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
             WooPosRemoteReaderHintStrip(onClick = onHintClick)
@@ -852,7 +852,7 @@ private fun MissingPermissionContent(
                 onClick = onCancelClicked,
             )
         },
-        supportingAction = {
+        hint = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
             WooPosRemoteReaderHintStrip(onClick = onHintClick)
