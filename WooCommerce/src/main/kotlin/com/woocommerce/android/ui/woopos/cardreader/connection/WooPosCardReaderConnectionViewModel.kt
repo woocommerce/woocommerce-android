@@ -77,8 +77,8 @@ class WooPosCardReaderConnectionViewModel @Inject constructor(
             is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {
                 controller.hideRemoteTapToPayExplainer()
             }
-            is WooPosCardReaderConnectionState.UpdateRequired -> currentState.onCancelClicked()
-            is WooPosCardReaderConnectionState.UpdateAvailable -> currentState.onCancelClicked()
+            is WooPosCardReaderConnectionState.UpdateRequired,
+            is WooPosCardReaderConnectionState.UpdateAvailable -> Unit
             is WooPosCardReaderConnectionState.OnboardingError,
             is WooPosCardReaderConnectionState.BluetoothDisabled,
             is WooPosCardReaderConnectionState.Connected,

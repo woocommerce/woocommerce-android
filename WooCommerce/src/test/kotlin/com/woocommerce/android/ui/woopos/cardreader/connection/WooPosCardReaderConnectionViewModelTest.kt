@@ -198,7 +198,7 @@ class WooPosCardReaderConnectionViewModelTest {
     }
 
     @Test
-    fun `given UpdateRequired state, when onBackPressed, then cancels the update`() = runTest {
+    fun `given UpdateRequired state, when onBackPressed, then the update keeps running`() = runTest {
         // GIVEN
         setupControllerMocks()
         var cancelCount = 0
@@ -212,12 +212,12 @@ class WooPosCardReaderConnectionViewModelTest {
         viewModel.onBackPressed()
 
         // THEN
-        assertThat(cancelCount).isEqualTo(1)
+        assertThat(cancelCount).isEqualTo(0)
         verify(controller, never()).cancel()
     }
 
     @Test
-    fun `given UpdateAvailable state, when onBackPressed, then cancels the update`() = runTest {
+    fun `given UpdateAvailable state, when onBackPressed, then the update keeps running`() = runTest {
         // GIVEN
         setupControllerMocks()
         var cancelCount = 0
@@ -231,7 +231,7 @@ class WooPosCardReaderConnectionViewModelTest {
         viewModel.onBackPressed()
 
         // THEN
-        assertThat(cancelCount).isEqualTo(1)
+        assertThat(cancelCount).isEqualTo(0)
         verify(controller, never()).cancel()
     }
 
