@@ -294,13 +294,8 @@
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `given a date range selected, then has expected visitors values`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `given a view model with on existent delta then delta is not shown`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when a new range is selected, the update stats its call with the right visible cards`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when all data is fetched successfully then all transaction conditions are satisfied`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when dismiss feedback is pressed then dismiss feedback event is tracked`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when dismiss feedback is pressed then feedback status is saved as DISMISSED`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch orders fails then performance transaction order condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch products fails then performance transaction products condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch revenue fails then performance transaction revenue condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch visitors fails then performance transaction visitors condition is not satisfied`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when see report is pressed then interaction tracked`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when see report is pressed then track see report event`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when send feedback is pressed then feedback status is saved as GIVEN`()</ID>
