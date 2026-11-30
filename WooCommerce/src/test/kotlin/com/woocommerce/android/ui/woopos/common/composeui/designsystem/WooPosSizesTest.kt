@@ -59,49 +59,4 @@ class WooPosSizesTest {
         // THEN
         assertThat(values).containsExactly(16.dp, 24.dp, 32.dp, 40.dp, 48.dp)
     }
-
-    @Test
-    fun `given a physical phone with a wide window, when resolving breakpoint, then it is Phone`() {
-        // WHEN
-        val breakpoint = resolveWooPosBreakpoint(isPhone = true, windowShortSide = 850.dp)
-
-        // THEN
-        assertThat(breakpoint).isEqualTo(WooPosBreakpoint.Phone)
-    }
-
-    @Test
-    fun `given a physical tablet with a split screen window, when resolving breakpoint, then it is SmallTablet`() {
-        // WHEN
-        val breakpoint = resolveWooPosBreakpoint(isPhone = false, windowShortSide = 400.dp)
-
-        // THEN
-        assertThat(breakpoint).isEqualTo(WooPosBreakpoint.SmallTablet)
-    }
-
-    @Test
-    fun `given a physical tablet with a 700dp window, when resolving breakpoint, then it is SmallTablet`() {
-        // WHEN
-        val breakpoint = resolveWooPosBreakpoint(isPhone = false, windowShortSide = 700.dp)
-
-        // THEN
-        assertThat(breakpoint).isEqualTo(WooPosBreakpoint.SmallTablet)
-    }
-
-    @Test
-    fun `given a physical tablet at the 800dp boundary, when resolving breakpoint, then it is Tablet`() {
-        // WHEN
-        val breakpoint = resolveWooPosBreakpoint(isPhone = false, windowShortSide = 800.dp)
-
-        // THEN
-        assertThat(breakpoint).isEqualTo(WooPosBreakpoint.Tablet)
-    }
-
-    @Test
-    fun `given a physical tablet above the 800dp boundary, when resolving breakpoint, then it is Tablet`() {
-        // WHEN
-        val breakpoint = resolveWooPosBreakpoint(isPhone = false, windowShortSide = 900.dp)
-
-        // THEN
-        assertThat(breakpoint).isEqualTo(WooPosBreakpoint.Tablet)
-    }
 }

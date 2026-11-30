@@ -10,16 +10,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import com.woocommerce.android.ui.woopos.common.composeui.isPreviewMode
-import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 
 data class CustomColors(
     val success: Color,
@@ -152,10 +147,6 @@ private val DarkColorScheme = darkColorScheme(
     onError = WooPosColors.Gray100,
 )
 
-internal enum class WooPosDeviceSizeSource { PhysicalPhone, PhysicalTablet, Window }
-
-internal val LocalWooPosDeviceSizeSource = staticCompositionLocalOf { WooPosDeviceSizeSource.Window }
-
 private val LocalCustomColors = staticCompositionLocalOf {
     LightCustomColors
 }
@@ -230,22 +221,7 @@ fun WooPosTheme(content: @Composable () -> Unit) {
         LightCustomColors
     }
 
-    val deviceSizeSource = if (isPreviewMode()) {
-        WooPosDeviceSizeSource.Window
-    } else {
-        val context = LocalContext.current
-        remember(context, LocalConfiguration.current) {
-            if (context.isWooPosPhoneLayout()) {
-                WooPosDeviceSizeSource.PhysicalPhone
-            } else {
-                WooPosDeviceSizeSource.PhysicalTablet
-            }
-        }
-    }
-    CompositionLocalProvider(
-        LocalCustomColors provides customColors,
-        LocalWooPosDeviceSizeSource provides deviceSizeSource,
-    ) {
+    CompositionLocalProvider(LocalCustomColors provides customColors) {
         MaterialTheme(colorScheme = colorScheme) {
             SurfacedContent(content)
         }

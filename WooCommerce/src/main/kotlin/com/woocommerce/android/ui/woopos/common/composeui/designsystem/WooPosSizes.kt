@@ -137,21 +137,12 @@ internal fun currentWooPosBreakpoint(): WooPosBreakpoint {
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
     val shortSize = with(density) { minOf(containerSize.width, containerSize.height).toDp() }
-    val isPhone = when (LocalWooPosDeviceSizeSource.current) {
-        WooPosDeviceSizeSource.PhysicalPhone -> true
-        WooPosDeviceSizeSource.PhysicalTablet -> false
-        WooPosDeviceSizeSource.Window -> {
-            val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
-            !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize)
-        }
+    val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
+    return when {
+        !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
+        shortSize < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
+        else -> WooPosBreakpoint.Tablet
     }
-    return resolveWooPosBreakpoint(isPhone, shortSize)
-}
-
-internal fun resolveWooPosBreakpoint(isPhone: Boolean, windowShortSide: Dp): WooPosBreakpoint = when {
-    isPhone -> WooPosBreakpoint.Phone
-    windowShortSide < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
-    else -> WooPosBreakpoint.Tablet
 }
 
 private const val PHONE_ICON_SCALE = 0.9f
