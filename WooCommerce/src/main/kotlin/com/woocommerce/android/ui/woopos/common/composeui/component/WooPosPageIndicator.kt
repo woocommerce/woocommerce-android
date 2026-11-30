@@ -1,9 +1,7 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -48,7 +47,7 @@ fun WooPosPageIndicator(
     } ?: position
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
+        horizontalArrangement = Arrangement.spacedBy(DOT_SPACING),
         modifier = modifier.clearAndSetSemantics {
             contentDescription = label
             stateDescription = state
@@ -83,28 +82,24 @@ fun WooPosPageIndicator(
 
 @Composable
 private fun PageDot(isSelected: Boolean) {
-    val width by animateDpAsState(
-        targetValue = if (isSelected) SELECTED_DOT_WIDTH else DOT_SIZE,
-        label = "PageDotWidth"
-    )
-    val fill by animateColorAsState(
-        targetValue = if (isSelected) WooPosTheme.colors.onSurfaceVariantHighest else WooPosTheme.colors.transparent,
-        label = "PageDotFill"
-    )
-    val border by animateColorAsState(
-        targetValue = if (isSelected) WooPosTheme.colors.transparent else WooPosTheme.colors.outline,
-        label = "PageDotBorder"
+    val color by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = UNSELECTED_DOT_ALPHA)
+        },
+        label = "PageDotColor"
     )
     Box(
         modifier = Modifier
-            .size(width = width, height = DOT_SIZE)
-            .background(fill, CircleShape)
-            .border(1.dp, border, CircleShape)
+            .size(DOT_SIZE)
+            .background(color, CircleShape)
     )
 }
 
-private val DOT_SIZE = 10.dp
-private val SELECTED_DOT_WIDTH = 40.dp
+private val DOT_SIZE = 8.dp
+private val DOT_SPACING = 8.dp
+private const val UNSELECTED_DOT_ALPHA = 0.2f
 
 @WooPosPreview
 @Composable
