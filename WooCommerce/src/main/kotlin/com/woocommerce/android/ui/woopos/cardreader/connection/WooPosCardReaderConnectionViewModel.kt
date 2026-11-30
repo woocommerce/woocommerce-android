@@ -73,7 +73,7 @@ class WooPosCardReaderConnectionViewModel @Inject constructor(
     }
 
     fun onBackPressed() {
-        when (val currentState = state.value) {
+        when (state.value) {
             is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {
                 controller.hideRemoteTapToPayExplainer()
             }
