@@ -50,6 +50,7 @@ fun WooPosHomeTotalsPane(
         WooPosTotalsScreenPreview(modifier)
     } else {
         WooPosTotalsScreen(
+            isLeaving = false,
             modifier = modifier,
             viewModel = viewModel,
         )
