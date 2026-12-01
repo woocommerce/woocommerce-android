@@ -4,6 +4,7 @@ import com.woocommerce.android.analytics.IAnalyticsEvent
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.SyncStrategy
+import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideStep
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 import com.woocommerce.android.ui.woopos.util.ConnectionType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CartSource
@@ -563,6 +564,42 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
                         "sync_strategy" to syncStrategy.toAnalyticsValue()
                     )
                 )
+            }
+        }
+
+        data object OnboardingShown : Event() {
+            override val name: String = "onboarding_shown"
+        }
+
+        data class OnboardingStepViewed(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_step_viewed"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingStartSellingTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_start_selling_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingExitTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_exit_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingVideoTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_video_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
             }
         }
 
@@ -1535,3 +1572,5 @@ internal fun SyncStrategy.toAnalyticsValue(): String {
         SyncStrategy.LOCAL_CATALOG_FILE -> "local_catalog_file"
     }
 }
+
+private const val ONBOARDING_STEP_KEY = "step"
