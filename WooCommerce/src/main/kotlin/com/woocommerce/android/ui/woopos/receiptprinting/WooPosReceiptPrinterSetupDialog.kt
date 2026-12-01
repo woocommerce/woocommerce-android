@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -132,7 +135,7 @@ fun WooPosReceiptPrinterSetupDialog(
 }
 
 @Composable
-private fun WooPosReceiptPrinterSetupDialogContent(
+internal fun WooPosReceiptPrinterSetupDialogContent(
     state: WooPosReceiptPrinterConnectionState,
     onDismiss: () -> Unit,
     onGrantPermissionClicked: () -> Unit,
@@ -182,6 +185,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     primaryButton = SetupButton(
                         text = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button),
                         onClick = { onConnectClicked(currentState.device) },
+                        contentDescription = currentState.device.connectContentDescription(),
                     ),
                     secondaryButton = SetupButton(
                         text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
@@ -267,6 +271,7 @@ private fun WooPosReceiptPrinterConnectionState.showsCloseButton(): Boolean = wh
 internal data class SetupButton(
     val text: String,
     val onClick: () -> Unit,
+    val contentDescription: String? = null,
 )
 
 @Composable
@@ -339,7 +344,9 @@ internal fun MessageContent(
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
         WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { primaryButton.contentDescription?.let { contentDescription = it } },
             text = primaryButton.text,
             onClick = primaryButton.onClick,
         )
@@ -414,6 +421,7 @@ private fun MultiplePrintersFoundContent(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
@@ -437,11 +445,19 @@ private fun MultiplePrintersFoundContent(
                 ),
                 onClick = { onConnectClicked(device) },
                 modifier = Modifier.fillMaxWidth(),
+                contentDescription = device.connectContentDescription(),
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
         }
     }
 }
+
+@Composable
+private fun ReceiptPrinterDevice.connectContentDescription(): String =
+    stringResource(
+        R.string.woopos_receipt_printer_setup_connect_to_printer_content_description,
+        "$name ${idSuffix()}",
+    )
 
 private fun ReceiptPrinterDevice.idSuffix(): String =
     id.filter { it.isLetterOrDigit() }.takeLast(ID_SUFFIX_LENGTH).uppercase()

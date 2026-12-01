@@ -4622,6 +4622,7 @@
     <string name="woopos_receipt_printer_setup_found_title">Found %1$s</string>
     <string name="woopos_receipt_printer_setup_found_message">Do you want to connect to this printer?</string>
     <string name="woopos_receipt_printer_setup_connect_to_printer_button">Connect to printer</string>
+    <string name="woopos_receipt_printer_setup_connect_to_printer_content_description">Connect to %1$s</string>
     <string name="woopos_receipt_printer_setup_keep_searching_button">Keep searching</string>
     <string name="woopos_receipt_printer_setup_multiple_found_title">Several printers found</string>
     <string name="woopos_receipt_printer_setup_multiple_found_description">Choose a printer</string>

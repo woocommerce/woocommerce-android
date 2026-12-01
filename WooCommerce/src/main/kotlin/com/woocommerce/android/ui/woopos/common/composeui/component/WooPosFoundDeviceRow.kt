@@ -17,6 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,9 +39,19 @@ fun WooPosFoundDeviceRow(
     iconContentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.clearAndSetSemantics {
+            this.contentDescription = contentDescription
+            role = Role.Button
+        }
+    } else {
+        Modifier
+    }
     Surface(
         modifier = modifier.clickable(onClick = onClick)
+            .then(semanticsModifier)
             .height(WooPosComponentSize.Small.value),
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
         color = WooPosTheme.colors.transparent,
