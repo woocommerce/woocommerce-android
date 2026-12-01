@@ -81,14 +81,15 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
 
     fun onUIEvent(event: WooPosSettingsSecurityPINSetupUIEvent) {
         val request = editor ?: return
-        if (event == WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped) return offerAppPinning()
-        if (_state.value !is Entry) return
-        if (!isEditorCurrent(request)) return invalidate()
+        if (event != WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped) {
+            if (_state.value !is Entry) return
+            if (!isEditorCurrent(request)) return invalidate()
+        }
         when (event) {
             is WooPosSettingsSecurityPINSetupUIEvent.DigitTapped -> onDigit(request, event.digit)
             WooPosSettingsSecurityPINSetupUIEvent.DeleteTapped -> onDelete()
             WooPosSettingsSecurityPINSetupUIEvent.BackTapped -> if (_state.value.canGoBack) restart(_state.value.role)
-            WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped -> Unit
+            WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped -> offerAppPinning()
         }
     }
 

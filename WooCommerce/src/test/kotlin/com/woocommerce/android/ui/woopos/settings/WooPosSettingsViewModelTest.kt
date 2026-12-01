@@ -534,7 +534,7 @@ class WooPosSettingsViewModelTest {
     }
 
     @Test
-    fun `given the guide on a later slide, when Settings is restored after process death, then it keeps the slide`() =
+    fun `given a current locked guide, when the Settings ViewModel is recreated, then it keeps the slide`() =
         runTest {
             // GIVEN
             whenever(childToParentEventReceiver.events).thenReturn(emptyFlow())
@@ -544,7 +544,7 @@ class WooPosSettingsViewModelTest {
                 showAppPinningGuideSlide(PIN_APP)
             }
             advanceUntilIdle()
-            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
 
             // WHEN
             val restored = createViewModel(savedState)
@@ -619,6 +619,24 @@ class WooPosSettingsViewModelTest {
         assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
         assertThat(viewModel.state.value.showingDetail).isFalse()
     }
+
+    @Test
+    fun `given a saved guide, when Roles is disabled before Settings is recreated, then the guide is discarded`() =
+        runTest {
+            // GIVEN
+            whenever(childToParentEventReceiver.events).thenReturn(emptyFlow())
+            val savedState = SavedStateHandle()
+            createViewModel(savedState).showAppPinningGuide()
+            advanceUntilIdle()
+            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+
+            // WHEN
+            val restored = createViewModel(savedState)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(restored.state.value).isEqualTo(WooPosSettingsState())
+        }
 
     private fun guideOn(slide: WooPosAppPinningGuideSlide) =
         WooPosSettingsDialogState.AppPinningGuideDialog(slide, siteId = 1)

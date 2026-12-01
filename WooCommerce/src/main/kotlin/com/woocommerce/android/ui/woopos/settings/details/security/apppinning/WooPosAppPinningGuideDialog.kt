@@ -33,8 +33,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -99,6 +101,7 @@ private fun GuideContent(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    // The phone uses 40 dp here; tablet spacing follows its POS breakpoint.
     val slideSpacing = if (isPhone) WooPosSpacing.Huge.value else WooPosSpacing.XXLarge.value
     Column(
         modifier = if (isPhone) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
@@ -240,7 +243,11 @@ private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = if (page == slide) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                modifier = if (page == slide) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier.alpha(0f).clearAndSetSemantics { }
+                },
             )
         }
     }

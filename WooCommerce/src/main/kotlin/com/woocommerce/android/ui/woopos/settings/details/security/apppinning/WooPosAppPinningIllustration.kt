@@ -48,6 +48,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -103,7 +105,7 @@ private fun AppPinningIllustrationCanvas(
         layout = layout,
         inks = rememberInks(),
         copy = Copy.entries.associateWith { if (it.res != null) stringResource(it.res) else BRAND },
-        measurer = rememberTextMeasurer(),
+        measurer = rememberTextMeasurer(cacheSize = TEXT_LAYOUT_CACHE_SIZE),
     )
     Canvas(
         modifier
@@ -522,6 +524,9 @@ private class Easel(
         text = text,
         style = TextStyle(fontSize = mark.size.sp, fontWeight = mark.weight),
         softWrap = false,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        constraints = Constraints(maxWidth = mark.maxWidth),
         density = ARTBOARD_DENSITY,
     )
 
@@ -650,6 +655,7 @@ private data class Word(
     val weight: FontWeight,
     val ink: Ink,
     val isCentered: Boolean = false,
+    val maxWidth: Int = Constraints.Infinity,
 ) : Mark
 
 private data class Glyph(val x: Float, val y: Float, val size: Float, val icon: Icon, val ink: Ink) : Mark
@@ -709,6 +715,7 @@ private object Timing {
     const val TOUCH_HOLD = 200L
 }
 
+private const val TEXT_LAYOUT_CACHE_SIZE = 32
 private const val BRAND = "Woo"
 private const val REVEAL_TRAVEL = 6f
 private const val CARET_GAP = 2f
@@ -802,7 +809,9 @@ private data object TabletLayout : Layout() {
     override val touchRadius = 9.25f
     override val appIconTouchRadius = 21.25f
 
-    override val settingsTitle = listOf<Mark>(Word(24f, 34f, Copy.Settings, 18f, FontWeight.Bold, Ink.Text))
+    override val settingsTitle = listOf<Mark>(
+        Word(24f, 34f, Copy.Settings, 18f, FontWeight.Bold, Ink.Text, maxWidth = 327),
+    )
     override val searchField = listOf<Mark>(
         Bar(24f, 62f, 327f, 40f, 20f, Ink.Panel),
         Outline(24f, 62f, 327f, 40f, 20f, Ink.Border),
@@ -810,7 +819,7 @@ private data object TabletLayout : Layout() {
     )
     override val searchFocus = listOf<Mark>(Outline(24f, 62f, 327f, 40f, 20f, Ink.Focus, 1.4f))
     override val searchPlaceholder = listOf<Mark>(Bar(68f, 80f, 110f, 4f, 2f, Ink.Strong))
-    override val query = Word(68f, 73f, Copy.AppPinning, 15f, FontWeight.Medium, Ink.Text)
+    override val query = Word(68f, 73f, Copy.AppPinning, 15f, FontWeight.Medium, Ink.Text, maxWidth = 268)
     override val caret = Bar(68f, 74f, 1.5f, 16f, 0.75f, Ink.Focus)
 
     override val settingsList = listOf(118f to 120f, 166f to 164f, 214f to 96f, 262f to 140f).flatMap { (y, width) ->
@@ -822,12 +831,12 @@ private data object TabletLayout : Layout() {
         )
     }
     override val results = listOf<Mark>(
-        Word(34f, 116f, Copy.SearchResults, 10f, FontWeight.Medium, Ink.SecondaryText),
+        Word(34f, 116f, Copy.SearchResults, 10f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 305),
         Bar(24f, 136f, 327f, 54f, 10f, Ink.Raised),
         Bar(36f, 151f, 24f, 24f, 7f, Ink.Primary),
         Glyph(41f, 156f, 14f, Icon.Shield, Ink.OnPrimary),
-        Word(72f, 146f, Copy.AppPinning, 13f, FontWeight.Bold, Ink.Text),
-        Word(72f, 164f, Copy.MoreSecurity, 10f, FontWeight.Normal, Ink.SecondaryText),
+        Word(72f, 146f, Copy.AppPinning, 13f, FontWeight.Bold, Ink.Text, maxWidth = 244),
+        Word(72f, 164f, Copy.MoreSecurity, 10f, FontWeight.Normal, Ink.SecondaryText, maxWidth = 244),
         Glyph(324f, 156f, 15f, Icon.Chevron, Ink.Focus),
         Bar(24f, 198f, 327f, 42f, 10f, Ink.Panel),
         Bar(36f, 209f, 20f, 20f, 6f, Ink.Skeleton),
@@ -842,7 +851,7 @@ private data object TabletLayout : Layout() {
 
     override val securityHeader = listOf<Mark>(
         Glyph(22f, 38f, 17f, Icon.Back, Ink.SecondaryText),
-        Word(24f, 62f, Copy.MoreSecurity, 18f, FontWeight.Bold, Ink.Text),
+        Word(24f, 62f, Copy.MoreSecurity, 18f, FontWeight.Bold, Ink.Text, maxWidth = 327),
     )
     override val securityListTop = 92f
     override val securityScroll = 107f
@@ -856,18 +865,18 @@ private data object TabletLayout : Layout() {
     } + Bar(24f, 338f, 327f, 46f, 10f, Ink.Panel)
     override val appPinningRowBlink = listOf<Mark>(Bar(24f, 338f, 327f, 46f, 10f, Ink.Raised))
     override val appPinningRow = listOf<Mark>(
-        Word(38f, 345f, Copy.AppPinning, 13f, FontWeight.Bold, Ink.Text),
-        Word(38f, 363f, Copy.Off, 10f, FontWeight.Normal, Ink.SecondaryText),
+        Word(38f, 345f, Copy.AppPinning, 13f, FontWeight.Bold, Ink.Text, maxWidth = 299),
+        Word(38f, 363f, Copy.Off, 10f, FontWeight.Normal, Ink.SecondaryText, maxWidth = 299),
     )
 
     override val switchTrack = Bar(286.5f, 114.5f, 52.5f, 28f, 14f, Ink.Track)
-    override val switchState = Word(38f, 132f, Copy.On, 11f, FontWeight.Medium, Ink.SecondaryText)
+    override val switchState = Word(38f, 132f, Copy.On, 11f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 240)
     override val appPinningPage = listOf<Mark>(
         Bar(0f, 0f, 375f, 289f, 0f, Ink.Surface),
         Glyph(22f, 38f, 17f, Icon.Back, Ink.SecondaryText),
-        Word(24f, 62f, Copy.AppPinning, 18f, FontWeight.Bold, Ink.Text),
+        Word(24f, 62f, Copy.AppPinning, 18f, FontWeight.Bold, Ink.Text, maxWidth = 327),
         Bar(24f, 98f, 327f, 61f, 12f, Ink.Panel),
-        Word(38f, 112f, Copy.UseAppPinning, 13f, FontWeight.Bold, Ink.Text),
+        Word(38f, 112f, Copy.UseAppPinning, 13f, FontWeight.Bold, Ink.Text, maxWidth = 240),
         switchTrack,
         Bar(24f, 170f, 327f, 43f, 10f, Ink.Panel),
         Bar(38f, 184f, 108f, 5f, 2.5f, Ink.Skeleton),
@@ -930,9 +939,9 @@ private data object TabletLayout : Layout() {
         menuPanel,
         Outline(157f, 61f, 168f, 142f, 13f, Ink.Border),
         Glyph(170f, 77f, 16f, Icon.Info, Ink.SecondaryText),
-        Word(197f, 77f, Copy.AppInfo, 12f, FontWeight.Medium, Ink.SecondaryText),
+        Word(197f, 77f, Copy.AppInfo, 12f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 116),
         Glyph(170f, 111f, 16f, Icon.SplitScreen, Ink.SecondaryText),
-        Word(197f, 112f, Copy.SplitScreen, 12f, FontWeight.Medium, Ink.SecondaryText),
+        Word(197f, 112f, Copy.SplitScreen, 12f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 116),
     )
     override val pinHighlight = listOf<Mark>(
         Bar(163f, 142f, 156f, 46f, 10f, Ink.Raised),
@@ -940,7 +949,7 @@ private data object TabletLayout : Layout() {
     )
     override val pinRow = listOf<Mark>(
         Glyph(172f, 156f, 18f, Icon.Pin, Ink.Focus),
-        Word(198f, 158f, Copy.Pin, 14f, FontWeight.Bold, Ink.Text),
+        Word(198f, 158f, Copy.Pin, 14f, FontWeight.Bold, Ink.Text, maxWidth = 109),
     )
 
     override val restPoint = Offset(340f, 258f)
@@ -961,7 +970,9 @@ private data object PhoneLayout : Layout() {
     override val touchRadius = 8.5f
     override val appIconTouchRadius = 18.75f
 
-    override val settingsTitle = listOf<Mark>(Word(13f, 38f, Copy.Settings, 18f, FontWeight.Bold, Ink.Text))
+    override val settingsTitle = listOf<Mark>(
+        Word(13f, 38f, Copy.Settings, 18f, FontWeight.Bold, Ink.Text, maxWidth = 159),
+    )
     override val searchField = listOf<Mark>(
         Bar(12f, 68f, 160f, 32f, 16f, Ink.Panel),
         Outline(12f, 68f, 160f, 32f, 16f, Ink.Border),
@@ -969,7 +980,7 @@ private data object PhoneLayout : Layout() {
     )
     override val searchFocus = listOf<Mark>(Outline(12f, 68f, 160f, 32f, 16f, Ink.Focus, 1.4f))
     override val searchPlaceholder = listOf<Mark>(Bar(42f, 82f, 60f, 4f, 2f, Ink.Strong))
-    override val query = Word(42f, 76f, Copy.AppPinning, 12f, FontWeight.Medium, Ink.Text)
+    override val query = Word(42f, 76f, Copy.AppPinning, 12f, FontWeight.Medium, Ink.Text, maxWidth = 118)
     override val caret = Bar(42f, 77f, 1.5f, 13f, 0.75f, Ink.Focus)
 
     private val settingsRows = listOf(112f to 87f, 155f to 71f, 198f to 96f, 241f to 64f, 284f to 80f, 327f to 90f)
@@ -981,12 +992,12 @@ private data object PhoneLayout : Layout() {
         )
     }
     override val results = listOf<Mark>(
-        Word(16f, 109f, Copy.SearchResults, 10f, FontWeight.Medium, Ink.SecondaryText),
+        Word(16f, 109f, Copy.SearchResults, 10f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 156),
         Bar(12f, 129f, 160f, 43f, 10f, Ink.Raised),
         Bar(20f, 138f, 24f, 24f, 7f, Ink.Primary),
         Glyph(25f, 143f, 14f, Icon.Shield, Ink.OnPrimary),
-        Word(51f, 139f, Copy.AppPinning, 11f, FontWeight.Bold, Ink.Text),
-        Word(51f, 154f, Copy.MoreSecurity, 9f, FontWeight.Normal, Ink.SecondaryText),
+        Word(51f, 139f, Copy.AppPinning, 11f, FontWeight.Bold, Ink.Text, maxWidth = 97),
+        Word(51f, 154f, Copy.MoreSecurity, 9f, FontWeight.Normal, Ink.SecondaryText, maxWidth = 97),
         Glyph(152f, 145f, 11f, Icon.Chevron, Ink.Focus),
         Bar(12f, 184f, 160f, 35f, 8f, Ink.Panel),
         Bar(24f, 194f, 87f, 5f, 2.5f, Ink.Skeleton),
@@ -1005,7 +1016,7 @@ private data object PhoneLayout : Layout() {
 
     override val securityHeader = listOf<Mark>(
         Glyph(14f, 35f, 13f, Icon.Back, Ink.SecondaryText),
-        Word(13f, 60f, Copy.MoreSecurity, 14f, FontWeight.Bold, Ink.Text),
+        Word(13f, 60f, Copy.MoreSecurity, 14f, FontWeight.Bold, Ink.Text, maxWidth = 159),
     )
     override val securityListTop = 86f
     override val securityScroll = 102f
@@ -1020,18 +1031,18 @@ private data object PhoneLayout : Layout() {
     } + Bar(12f, 393f, 160f, 42f, 8f, Ink.Panel)
     override val appPinningRowBlink = listOf<Mark>(Bar(12f, 393f, 160f, 42f, 8f, Ink.Raised))
     override val appPinningRow = listOf<Mark>(
-        Word(22f, 400f, Copy.AppPinning, 11f, FontWeight.Bold, Ink.Text),
-        Word(22f, 416f, Copy.Off, 9f, FontWeight.Normal, Ink.SecondaryText),
+        Word(22f, 400f, Copy.AppPinning, 11f, FontWeight.Bold, Ink.Text, maxWidth = 140),
+        Word(22f, 416f, Copy.Off, 9f, FontWeight.Normal, Ink.SecondaryText, maxWidth = 140),
     )
 
     override val switchTrack = Bar(127.5f, 111f, 31.875f, 17f, 8.5f, Ink.Track)
-    override val switchState = Word(20f, 119f, Copy.On, 10f, FontWeight.Medium, Ink.SecondaryText)
+    override val switchState = Word(20f, 119f, Copy.On, 10f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 101)
     override val appPinningPage = listOf<Mark>(
         Bar(0f, 0f, 184f, 345f, 0f, Ink.Surface),
         Glyph(14f, 35f, 13f, Icon.Back, Ink.SecondaryText),
-        Word(13f, 60f, Copy.AppPinning, 17f, FontWeight.Bold, Ink.Text),
+        Word(13f, 60f, Copy.AppPinning, 17f, FontWeight.Bold, Ink.Text, maxWidth = 159),
         Bar(12f, 93f, 160f, 50f, 10f, Ink.Panel),
-        Word(20f, 101f, Copy.UseAppPinning, 11f, FontWeight.Bold, Ink.Text),
+        Word(20f, 101f, Copy.UseAppPinning, 11f, FontWeight.Bold, Ink.Text, maxWidth = 101),
         switchTrack,
         Bar(12f, 156f, 160f, 36f, 8f, Ink.Panel),
         Bar(22f, 167f, 74f, 5f, 2.5f, Ink.Skeleton),
@@ -1091,9 +1102,9 @@ private data object PhoneLayout : Layout() {
         menuPanel,
         Outline(31f, 91f, 128f, 114f, 11f, Ink.Border),
         Glyph(42f, 104f, 13f, Icon.Info, Ink.SecondaryText),
-        Word(61f, 104f, Copy.AppInfo, 11f, FontWeight.Medium, Ink.SecondaryText),
+        Word(61f, 104f, Copy.AppInfo, 11f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 86),
         Glyph(42f, 132f, 13f, Icon.SplitScreen, Ink.SecondaryText),
-        Word(61f, 131f, Copy.SplitScreen, 11f, FontWeight.Medium, Ink.SecondaryText),
+        Word(61f, 131f, Copy.SplitScreen, 11f, FontWeight.Medium, Ink.SecondaryText, maxWidth = 86),
     )
     override val pinHighlight = listOf<Mark>(
         Bar(37f, 154f, 116f, 41f, 8f, Ink.Raised),
@@ -1101,7 +1112,7 @@ private data object PhoneLayout : Layout() {
     )
     override val pinRow = listOf<Mark>(
         Glyph(44f, 167f, 15f, Icon.Pin, Ink.Focus),
-        Word(65f, 168f, Copy.Pin, 13f, FontWeight.Bold, Ink.Text),
+        Word(65f, 168f, Copy.Pin, 13f, FontWeight.Bold, Ink.Text, maxWidth = 82),
     )
 
     override val restPoint = Offset(156f, 318f)
