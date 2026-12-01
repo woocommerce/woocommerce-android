@@ -178,23 +178,26 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     message = stringResource(R.string.woopos_receipt_printer_setup_searching_message),
                 )
 
-                is FoundOne -> MessageContent(
-                    title = stringResource(
-                        R.string.woopos_receipt_printer_setup_found_title,
-                        "${currentState.device.name} · ${currentState.device.idSuffix()}",
-                    ),
-                    message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
-                    icon = WooPosIcons.ReceiptPrinter,
-                    primaryButton = SetupButton(
-                        text = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button),
-                        onClick = { onConnectClicked(currentState.device) },
-                        contentDescription = currentState.device.connectContentDescription(),
-                    ),
-                    secondaryButton = SetupButton(
-                        text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
-                        onClick = onKeepSearchingClicked,
-                    ),
-                )
+                is FoundOne -> {
+                    val connectLabel = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button)
+                    MessageContent(
+                        title = stringResource(
+                            R.string.woopos_receipt_printer_setup_found_title,
+                            "${currentState.device.name} · ${currentState.device.idSuffix()}",
+                        ),
+                        message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
+                        icon = WooPosIcons.ReceiptPrinter,
+                        primaryButton = SetupButton(
+                            text = connectLabel,
+                            onClick = { onConnectClicked(currentState.device) },
+                            contentDescription = "$connectLabel, ${currentState.device.label()}",
+                        ),
+                        secondaryButton = SetupButton(
+                            text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
+                            onClick = onKeepSearchingClicked,
+                        ),
+                    )
+                }
 
                 is FoundMultiple -> MultiplePrintersFoundContent(
                     devices = currentState.devices,
@@ -471,8 +474,10 @@ private fun MultiplePrintersFoundContent(
 private fun ReceiptPrinterDevice.connectContentDescription(): String =
     stringResource(
         R.string.woopos_receipt_printer_setup_connect_to_printer_content_description,
-        "$name ${idSuffix()}",
+        label(),
     )
+
+private fun ReceiptPrinterDevice.label(): String = "$name ${idSuffix()}"
 
 private fun ReceiptPrinterDevice.idSuffix(): String =
     id.filter { it.isLetterOrDigit() }.takeLast(ID_SUFFIX_LENGTH).uppercase()

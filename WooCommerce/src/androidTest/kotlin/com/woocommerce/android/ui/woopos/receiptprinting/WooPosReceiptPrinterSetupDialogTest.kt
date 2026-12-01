@@ -34,8 +34,9 @@ class WooPosReceiptPrinterSetupDialogTest {
         composeTestRule
             .onNodeWithText(title)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        val connectLabel = context.getString(R.string.woopos_receipt_printer_setup_connect_to_printer_button)
         composeTestRule
-            .onNodeWithContentDescription(connectDescription("Star mC-Print3 73F0"))
+            .onNodeWithContentDescription("$connectLabel, Star mC-Print3 73F0")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
             .performClick()
 
