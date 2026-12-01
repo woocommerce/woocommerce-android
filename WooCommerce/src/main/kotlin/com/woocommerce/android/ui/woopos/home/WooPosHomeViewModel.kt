@@ -186,6 +186,10 @@ class WooPosHomeViewModel @Inject constructor(
     private fun handlePhoneBackFromCheckout() {
         val screenPositionState = _state.value.screenPositionState
         if (screenPositionState !is ScreenPositionState.Checkout) return
+        if (screenPositionState == ScreenPositionState.Checkout.Receipt) {
+            viewModelScope.launch { startNewTransaction() }
+            return
+        }
 
         _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
         sendEventToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)

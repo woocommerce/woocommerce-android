@@ -207,6 +207,26 @@ class WooPosHomeViewModelTest {
         }
 
     @Test
+    fun `given a receipt, when phone Back is repeated, then Products waits for one after-sale lock`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(
+            flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+        )
+        val gate = CompletableDeferred<Unit>()
+        whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+        val viewModel = createViewModel()
+
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+        gate.complete(Unit)
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock).onNewOrderStarted()
+    }
+
+    @Test
     fun `given a failed payment, when a new transaction starts, then does not notify after-sale auto-lock`() = runTest {
         // GIVEN
         val events = MutableSharedFlow<ChildToParentEvent>()
