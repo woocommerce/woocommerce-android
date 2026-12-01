@@ -3,10 +3,14 @@ package com.woocommerce.android.ui.orders.details.views
 import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
+import android.text.SpannableStringBuilder
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.PopupMenu
+import android.widget.TextView
+import androidx.core.text.bold
+import androidx.core.text.buildSpannedString
 import androidx.core.view.isVisible
 import androidx.navigation.findNavController
 import com.google.android.material.card.MaterialCardView
@@ -23,6 +27,7 @@ import com.woocommerce.android.extensions.show
 import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.OrderCustomerHelper
+import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentDirections
 import com.woocommerce.android.util.ActivityUtils
 import com.woocommerce.android.util.PhoneContactOption
@@ -42,6 +47,9 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
 
     private val binding = OrderDetailCustomerInfoBinding.inflate(LayoutInflater.from(ctx), this)
     private var isCustomerInfoViewExpanded = false
+    private var billingCheckoutFields: List<AdditionalCheckoutField> = emptyList()
+    private var shippingCheckoutFields: List<AdditionalCheckoutField> = emptyList()
+    private var lastCustomerInfo: CustomerInfo? = null
 
     var viewCustomerOrdersListener: ((Order) -> Unit)? = null
 
@@ -67,32 +75,82 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
         isReadOnly: Boolean,
         viewOrdersButtonVissible: Boolean = false,
     ) {
-        val noBillingInfo = order.billingAddress.hasInfo().not() && order.formatBillingInformationForDisplay().isEmpty()
-        val noShippingInfo = order.formatShippingInformationForDisplay().isEmpty()
-        val noCustomerNoteInfo = order.customerNote.isEmpty()
-
+        lastCustomerInfo = CustomerInfo(order, isVirtualOrder, isReadOnly, viewOrdersButtonVissible)
         // hide this entire view if there is no info to display
-        val hideCustomerInfo = isReadOnly && noBillingInfo && noShippingInfo && noCustomerNoteInfo
-        if (hideCustomerInfo) {
+        if (customerInfoContent(order, isVirtualOrder).shouldHideCard(isReadOnly)) {
             hide()
             return
         }
+        show()
 
+        binding.customerInfoBillingCheckoutFields.showCheckoutFields(billingCheckoutFields)
+        binding.customerInfoShippingCheckoutFields.showCheckoutFields(shippingCheckoutFields)
         showCustomerNote(order, isReadOnly)
         showShippingAddress(order, isVirtualOrder, isReadOnly)
-        showBillingInfo(order, isReadOnly)
+        showBillingInfo(order, isVirtualOrder, isReadOnly)
         showViewOrdersButton(order, viewOrdersButtonVissible)
         restoreCustomerInfoViewExpandedOrCollapsedState()
     }
 
-    private fun showBillingInfo(order: Order, isReadOnly: Boolean) {
+    fun updateAdditionalCheckoutFields(
+        billing: List<AdditionalCheckoutField>,
+        shipping: List<AdditionalCheckoutField>
+    ) {
+        billingCheckoutFields = billing
+        shippingCheckoutFields = shipping
+        lastCustomerInfo?.let {
+            updateCustomerInfo(it.order, it.isVirtualOrder, it.isReadOnly, it.viewOrdersButtonVisible)
+        }
+    }
+
+    private fun TextView.showCheckoutFields(fields: List<AdditionalCheckoutField>) {
+        isVisible = fields.isNotEmpty()
+        text = buildSpannedString {
+            fields.forEachIndexed { index, field ->
+                if (index > 0) append("\n")
+                append(field.toFormattedLine())
+            }
+        }
+    }
+
+    private fun AdditionalCheckoutField.toFormattedLine(): CharSequence {
+        val template = context.getString(R.string.order_detail_additional_checkout_field)
+        val slots = checkoutFieldTemplateSlots(template)
+            ?: return buildSpannedString {
+                bold { append(label) }
+                append(" ")
+                append(value)
+            }
+        val boldLabel = buildSpannedString { bold { append(label) } }
+        return SpannableStringBuilder(template).apply {
+            slots.forEach { slot ->
+                val replacement = when (slot.part) {
+                    CheckoutFieldTemplatePart.LABEL -> boldLabel
+                    CheckoutFieldTemplatePart.VALUE -> value
+                }
+                replace(slot.start, slot.end, replacement)
+            }
+        }
+    }
+
+    private fun customerInfoContent(order: Order, isVirtualOrder: Boolean) = OrderDetailCustomerInfoContent(
+        hasBillingAddress = order.formatBillingInformationForDisplay().isNotEmpty(),
+        hasBillingContactInfo = order.billingAddress.hasInfo(),
+        hasBillingCheckoutFields = billingCheckoutFields.isNotEmpty(),
+        hasShippingAddress = order.formatShippingInformationForDisplay().isNotEmpty(),
+        hasShippingCheckoutFields = shippingCheckoutFields.isNotEmpty(),
+        hasCustomerNote = order.customerNote.isNotEmpty(),
+        isVirtualOrder = isVirtualOrder,
+    )
+
+    private fun showBillingInfo(order: Order, isVirtualOrder: Boolean, isReadOnly: Boolean) {
         val billingAddress = order.formatBillingInformationForDisplay()
-        val shippingAddress = order.formatShippingInformationForDisplay()
+        val hasBillingCheckoutFields = billingCheckoutFields.isNotEmpty()
 
         if (isReadOnly && billingAddress.isEmpty()) {
-            binding.customerInfoBillingLabel.hide()
+            binding.customerInfoBillingLabel.isVisible = hasBillingCheckoutFields
             // if the address is empty but we have details like email or phone, show "No address specified"
-            if (order.billingAddress.hasInfo()) {
+            if (order.billingAddress.hasInfo() || hasBillingCheckoutFields) {
                 binding.customerInfoBillingAddr.setText(resources.getString(R.string.orderdetail_empty_address), 0)
             } else {
                 // hide the entire billing section since billing address is empty
@@ -106,7 +164,7 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
             // a customer makes an order, but it will be empty once we offer order creation
             if (billingAddress.isEmpty() && !isReadOnly) {
                 expandCustomerInfoView()
-                binding.customerInfoBillingLabel.hide()
+                binding.customerInfoBillingLabel.isVisible = hasBillingCheckoutFields
                 binding.customerInfoViewMore.hide()
             } else {
                 binding.customerInfoBillingLabel.show()
@@ -131,10 +189,10 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
         // in read-only mode, if billing info is the only thing available automatically expand it and hide
         // the "Show billing" button
         if (isReadOnly) {
-            val hasBilling = billingAddress.isNotEmpty() || order.billingAddress.hasInfo()
-            if (hasBilling &&
-                shippingAddress.isEmpty() &&
-                order.customerNote.isEmpty()
+            val content = customerInfoContent(order, isVirtualOrder)
+            if (content.hasBillingContent &&
+                !content.hasShippingContent &&
+                !content.hasCustomerNote
             ) {
                 expandCustomerInfoView()
                 binding.customerInfoViewMore.hide()
@@ -264,12 +322,9 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
 
     private fun showShippingAddress(order: Order, isVirtualOrder: Boolean, isReadOnly: Boolean) {
         val shippingAddress = order.formatShippingInformationForDisplay()
-        if (shippingAddress.isEmpty()) {
-            binding.customerInfoShippingLabel.hide()
-        } else {
-            binding.customerInfoShippingLabel.show()
-        }
-        if (shippingAddress.isEmpty() && isReadOnly) {
+        val hasShippingCheckoutFields = shippingCheckoutFields.isNotEmpty()
+        binding.customerInfoShippingLabel.isVisible = shippingAddress.isNotEmpty() || hasShippingCheckoutFields
+        if (shippingAddress.isEmpty() && !hasShippingCheckoutFields && isReadOnly) {
             binding.customerInfoShippingSection.hide()
             return
         }
@@ -328,6 +383,13 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
             .actionOrderDetailFragmentToBillingAddressEditingFragment(storedAddress = address)
             .let { findNavController().navigateSafely(it) }
     }
+
+    private data class CustomerInfo(
+        val order: Order,
+        val isVirtualOrder: Boolean,
+        val isReadOnly: Boolean,
+        val viewOrdersButtonVisible: Boolean
+    )
 
     private fun showContactCustomerOptionsPopup(order: Order) {
         val popup = PopupMenu(context, binding.customerInfoCallOrMessageBtn)

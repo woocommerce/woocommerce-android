@@ -25,8 +25,10 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.hilt.navigation.fragment.hiltNavGraphViewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.transition.TransitionManager
@@ -475,6 +477,16 @@ class OrderDetailFragment :
 
         setupOrderAttributionInfoCard(viewModel.orderAttributionInfo)
         setupAdditionalCheckoutInfoCard(viewModel.additionalCheckoutFields)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.additionalCheckoutFields.collect {
+                    binding.orderDetailCustomerInfo.updateAdditionalCheckoutFields(
+                        billing = it?.billing.orEmpty(),
+                        shipping = it?.shipping.orEmpty()
+                    )
+                }
+            }
+        }
 
         viewModel.event.observe(viewLifecycleOwner) { event ->
             when (event) {
