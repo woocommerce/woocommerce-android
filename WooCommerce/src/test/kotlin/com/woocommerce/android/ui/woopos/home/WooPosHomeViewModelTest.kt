@@ -101,6 +101,38 @@ class WooPosHomeViewModelTest {
         }
 
     @Test
+    fun `given state checkout, when PhoneBackFromCheckoutClicked passed, then back to Products with the cart closed`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.CheckoutClicked(emptyList()))
+            )
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        }
+
+    @Test
+    fun `given state is Products, when PhoneBackFromCheckoutClicked passed, then state does not change`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        val viewModel = createViewModel()
+        val stateBefore = viewModel.state.value
+
+        // WHEN
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(stateBefore)
+    }
+
+    @Test
     fun `given home can go back, when SystemBackClicked passed, then exit confirmation is shown`() = runTest {
         // GIVEN
         val eventsFlow = MutableSharedFlow<ChildToParentEvent>()
@@ -261,6 +293,21 @@ class WooPosHomeViewModelTest {
             // THEN
             verify(analyticsTracker).track(ExitConfirmed)
         }
+
+    @Test
+    fun `given phone cart is open, when cart emptied, then products are shown`() = runTest {
+        // GIVEN
+        val eventsFlow = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(eventsFlow)
+        val viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneOpenCartClicked)
+
+        // WHEN
+        eventsFlow.emit(ChildToParentEvent.CartEmptied)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+    }
 
     @Test
     fun `when ExitPosClicked comes from the toolbar, then exit confirmation is shown`() =
