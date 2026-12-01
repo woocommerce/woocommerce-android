@@ -77,7 +77,7 @@ fun WooPosButton(
     Button(
         modifier = modifier,
         height = WooPosComponentSize.Small.value,
-        loadingIndicatorSize = WooPosIconSize.Medium.value.toAdaptiveIconSize(),
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
         textStyle = WooPosTypography.BodyLarge,
         text = text,
         state = state,
@@ -132,7 +132,7 @@ fun WooPosOutlinedButton(
     Button(
         modifier = modifier,
         height = WooPosComponentSize.Small.value,
-        loadingIndicatorSize = WooPosIconSize.Medium.value.toAdaptiveIconSize(),
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
         textStyle = textStyle,
         text = text,
         border = BorderStroke(2.dp, borderColor),
