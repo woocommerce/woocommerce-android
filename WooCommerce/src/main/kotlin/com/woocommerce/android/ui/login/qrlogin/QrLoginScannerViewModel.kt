@@ -84,12 +84,16 @@ class QrLoginScannerViewModel @Inject constructor(
     }
 
     /**
-     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser.
-     * Reuses the same parse → route pipeline as a scanned QR, minus the camera.
+     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser, or a
+     * `woocommerce://app-login?...` one while logged in. Reuses the same parse → route pipeline as a
+     * scanned QR, minus the camera.
      */
     fun onDeepLinkPayload(raw: String) {
         if (!isIdle()) return
-        handlePayload(parser.parse(raw))
+        when (val payload = parser.parse(raw)) {
+            is QrLoginPayload.AppLogin -> handleHandoff(PendingHandoff.AppLoginDeepLink(raw))
+            else -> handlePayload(payload)
+        }
     }
 
     private fun isIdle(): Boolean = !terminalEventDispatched && _uiState.value is Idle
@@ -157,6 +161,10 @@ class QrLoginScannerViewModel @Inject constructor(
                 triggerEvent(
                     Dispatch.RouteToAppLoginWpComEmail(siteUrl = pending.siteUrl, wpComEmail = pending.wpComEmail)
                 )
+            }
+            is PendingHandoff.AppLoginDeepLink -> {
+                terminalEventDispatched = true
+                triggerEvent(Dispatch.RestartWithAppLoginLink(link = pending.link))
             }
         }
     }
@@ -354,6 +362,7 @@ class QrLoginScannerViewModel @Inject constructor(
         data class RouteToSiteAddressEntry(val siteUrl: String) : Dispatch()
         data class RouteToAppLoginCredentials(val siteUrl: String, val username: String) : Dispatch()
         data class RouteToAppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : Dispatch()
+        data class RestartWithAppLoginLink(val link: String) : Dispatch()
     }
 
     sealed interface UiState {
@@ -381,6 +390,7 @@ class QrLoginScannerViewModel @Inject constructor(
         data class SiteUrlPrefill(val siteUrl: String) : PendingHandoff
         data class AppLoginCredentials(val siteUrl: String, val username: String) : PendingHandoff
         data class AppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : PendingHandoff
+        data class AppLoginDeepLink(val link: String) : PendingHandoff
     }
 
     private companion object {

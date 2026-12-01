@@ -452,6 +452,38 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given logged in and app-login deep link, when user confirms and logout succeeds, then restart is dispatched`() =
+        testBlocking {
+            val link = "woocommerce://app-login?siteUrl=https://store.example&username=user"
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            whenever(parser.parse(link))
+                .thenReturn(QrLoginPayload.AppLogin.Credentials(siteUrl = SITE_URL, username = USERNAME))
+            val events = viewModel.event.captureValues()
+
+            viewModel.onDeepLinkPayload(link)
+            advanceUntilIdle()
+            viewModel.onConfirmSessionReplace()
+            advanceUntilIdle()
+
+            assertThat(events.last()).isEqualTo(Dispatch.RestartWithAppLoginLink(link))
+            verify(accountRepository).logout()
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.LOGIN_APP_LOGIN_LINK_SUCCESS), any())
+        }
+
+    @Test
+    fun `given logged in, when ticket deep link arrives, then state is WarningSessionReplace with run-flow handoff`() =
+        testBlocking {
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+
+            viewModel.onDeepLinkPayload(RAW_SCAN)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(UiState.WarningSessionReplace(QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket)))
+            verify(flowFactory, never()).create(any(), any())
+        }
+
+    @Test
     fun `given session-replace shown, when user cancels, then state returns to Idle and dismiss tracked`() =
         testBlocking {
             whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
