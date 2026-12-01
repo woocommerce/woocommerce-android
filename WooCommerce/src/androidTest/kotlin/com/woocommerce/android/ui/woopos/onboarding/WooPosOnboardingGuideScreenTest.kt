@@ -25,6 +25,7 @@ class WooPosOnboardingGuideScreenTest {
     private var startSellingClicks = 0
     private var exitPosClicks = 0
     private var learnMoreClicks = 0
+    private val viewedSteps = mutableListOf<WooPosOnboardingGuideStep>()
 
     private fun setContent(initialPage: Int = 0) {
         composeTestRule.setContent {
@@ -34,6 +35,7 @@ class WooPosOnboardingGuideScreenTest {
                     onStartSellingClicked = { startSellingClicks++ },
                     onExitPosClicked = { exitPosClicks++ },
                     onLearnMoreClicked = { learnMoreClicks++ },
+                    onStepViewed = { viewedSteps += it },
                 )
             }
         }
@@ -112,6 +114,29 @@ class WooPosOnboardingGuideScreenTest {
                     "Same store, more ways to sell, 2 of 3"
                 )
             )
+    }
+
+    @Test
+    fun theFirstStepIsReportedAsViewed() {
+        setContent()
+
+        composeTestRule.waitForIdle()
+
+        assertThat(viewedSteps).containsExactly(WooPosOnboardingGuideStep.SellInPerson)
+    }
+
+    @Test
+    fun movingToTheNextStepReportsItAsViewed() {
+        setContent()
+
+        composeTestRule.onNodeWithContentDescription("Page")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        composeTestRule.waitForIdle()
+
+        assertThat(viewedSteps).containsExactly(
+            WooPosOnboardingGuideStep.SellInPerson,
+            WooPosOnboardingGuideStep.SameStore,
+        )
     }
 
     private companion object {
