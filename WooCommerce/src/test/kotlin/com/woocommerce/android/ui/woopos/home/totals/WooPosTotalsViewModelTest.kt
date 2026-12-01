@@ -331,6 +331,36 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given back from checkout, when reader connects, then payment is not started`() = runTest {
+        // GIVEN
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
+        whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
+        val mockCardReaderPaymentController: CardReaderPaymentController = mock()
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenReturn(mockCardReaderPaymentController)
+        val events = MutableStateFlow<ParentToChildrenEvent>(
+            ParentToChildrenEvent.CheckoutClicked(
+                listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L))
+            )
+        )
+        createViewModelAndSetupForSuccessfulOrderCreation(
+            controllerFactory = factory,
+            itemClickedData = listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L)),
+            parentToChildrenEventFlow = events,
+        )
+        events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+        advanceUntilIdle()
+
+        // WHEN
+        readerStatus.value = CardReaderStatus.Connected(mock())
+        advanceUntilIdle()
+
+        // THEN
+        verify(mockCardReaderPaymentController, never()).start()
+    }
+
+    @Test
     @Suppress("LongMethod")
     fun `given checkout started, when vm created, then order creation is started`() = runTest {
         // GIVEN
