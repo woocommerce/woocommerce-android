@@ -58,7 +58,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         on { allows(any()) }.thenAnswer { sessionState.value.allows(it.getArgument(0)) }
         on { approvalScope() }.thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
     }
-    private val viewModel = WooPosSettingsSecurityPINSetupViewModel(selectedSite, store, session).apply {
+    private val viewModel = WooPosSettingsSecurityPINSetupViewModel(selectedSite, store, session, mock()).apply {
         start(ADMIN, changingPIN = false)
     }
 

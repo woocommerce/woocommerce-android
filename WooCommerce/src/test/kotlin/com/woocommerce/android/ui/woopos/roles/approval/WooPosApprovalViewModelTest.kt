@@ -43,6 +43,7 @@ class WooPosApprovalViewModelTest {
     }
     private val site: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
+        on { observe() }.thenReturn(flowOf(SiteModel().apply { id = 1 }))
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private val rateLimiter = fixture.rateLimiter()

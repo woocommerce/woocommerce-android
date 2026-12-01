@@ -7,6 +7,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
@@ -36,6 +37,7 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
     private val selectedSite: SelectedSite,
     private val store: WooPosLocalPINStore,
     private val accessSession: WooPosAccessSession,
+    private val autoLock: WooPosAutoLock,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSettingsSecurityPINSetupState>(Choose(WooPosLocalRole.ADMIN))
     val state: StateFlow<WooPosSettingsSecurityPINSetupState> = _state.asStateFlow()
@@ -80,6 +82,7 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
     }
 
     fun onUIEvent(event: WooPosSettingsSecurityPINSetupUIEvent) {
+        autoLock.onUserActivity()
         val request = editor ?: return
         if (_state.value !is Entry) return
         if (!isEditorCurrent(request)) return invalidate()
