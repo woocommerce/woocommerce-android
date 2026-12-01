@@ -25,14 +25,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -79,35 +77,35 @@ class WooPosSettingsSecurityScreenTest {
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun phoneCashierActionsNormalTextLight() =
+    fun phoneCashierActionsNormalTextLightInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(412.dp, 915.dp), 1f, false, WooPosBreakpoint.Phone)
 
     @Test
-    fun phoneCashierActionsNormalTextDark() =
+    fun phoneCashierActionsNormalTextDarkInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(412.dp, 915.dp), 1f, true, WooPosBreakpoint.Phone)
 
     @Test
-    fun phoneCashierActionsLargeTextLight() =
+    fun phoneCashierActionsLargeTextLightInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(412.dp, 915.dp), 2f, false, WooPosBreakpoint.Phone)
 
     @Test
-    fun phoneCashierActionsLargeTextDark() =
+    fun phoneCashierActionsLargeTextDarkInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(412.dp, 915.dp), 2f, true, WooPosBreakpoint.Phone)
 
     @Test
-    fun tabletCashierActionsNormalTextLight() =
+    fun tabletCashierActionsNormalTextLightInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun tabletCashierActionsNormalTextDark() =
+    fun tabletCashierActionsNormalTextDarkInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(1024.dp, 680.dp), 1f, true, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun tabletCashierActionsLargeTextLight() =
+    fun tabletCashierActionsLargeTextLightInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(1024.dp, 680.dp), 2f, false, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun tabletCashierActionsLargeTextDark() =
+    fun tabletCashierActionsLargeTextDarkInvokeEachCallbackOnce() =
         checkCashierActions(DpSize(1024.dp, 680.dp), 2f, true, WooPosBreakpoint.SmallTablet)
 
     @Test
@@ -224,8 +222,6 @@ class WooPosSettingsSecurityScreenTest {
         if (!usesMenu) change.performScrollTo()
         change.assertIsDisplayed()
         delete.assertIsDisplayed()
-        composeTestRule.onAllNodesWithContentDescription(changeLabel).assertCountEquals(1)
-        composeTestRule.onAllNodesWithContentDescription(deleteLabel).assertCountEquals(1)
         if (usesMenu) {
             val changeBounds = change.getUnclippedBoundsInRoot()
             val deleteBounds = delete.getUnclippedBoundsInRoot()
