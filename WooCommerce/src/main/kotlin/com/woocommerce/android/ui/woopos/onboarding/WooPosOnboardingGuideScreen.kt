@@ -21,7 +21,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +66,17 @@ internal fun WooPosOnboardingGuideScreen(
     val stepTitles = steps.map { stringResource(it.title) }
     val pagerState = rememberPagerState(initialPage = initialPage) { steps.size }
     val coroutineScope = rememberCoroutineScope()
+    val videoPlayer = rememberWooPosOnboardingVideoPlayer()
+    var isShowingVideo by rememberSaveable { mutableStateOf(false) }
+
+    // From step 2, so merchants who leave on step 1 never load YouTube, and it's ready by the last step.
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage > 0) videoPlayer.preload()
+    }
+
+    if (isShowingVideo) {
+        WooPosOnboardingVideoDialog(player = videoPlayer, onDismiss = { isShowingVideo = false })
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -76,7 +92,10 @@ internal fun WooPosOnboardingGuideScreen(
             OnboardingGuideStep(
                 step = steps[page],
                 // Only the last step links to the video of a sale.
-                onLearnMoreClicked = onLearnMoreClicked.takeIf { page == steps.lastIndex },
+                onLearnMoreClicked = {
+                    onLearnMoreClicked()
+                    isShowingVideo = true
+                }.takeIf { page == steps.lastIndex },
             )
         }
 

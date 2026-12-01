@@ -76,6 +76,16 @@ class WooPosOnboardingGuideScreenTest {
     }
 
     @Test
+    fun learnMoreOpensTheVideoAndCloseClosesIt() {
+        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+        composeTestRule.onNodeWithContentDescription(CLOSE).performClick()
+
+        composeTestRule.onNodeWithContentDescription(CLOSE).assertDoesNotExist()
+    }
+
+    @Test
     fun pageIndicatorReadsTheStepTitle() {
         setContent()
 
@@ -106,5 +116,6 @@ class WooPosOnboardingGuideScreenTest {
 
     private companion object {
         const val LEARN_MORE = "Learn more: watch a video of a sale"
+        const val CLOSE = "Close"
     }
 }
