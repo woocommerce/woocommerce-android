@@ -11,10 +11,3 @@ data class WooPosLockScreenState(
     val canEnterPIN: Boolean
         get() = isLocked && status.canEnterPIN
 }
-
-enum class WooPosForgotPINState {
-    HIDDEN,
-    CONFIRMING,
-    SIGNING_OUT,
-    FAILED,
-}
