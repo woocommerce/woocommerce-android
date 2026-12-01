@@ -6,9 +6,9 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -17,9 +17,8 @@ class WooPosOnboardingGuideViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val preferencesRepository: WooPosPreferencesRepository,
 ) : ViewModel() {
-    // Buffered, so an event sent while the screen is being recreated still arrives.
-    private val _events = Channel<WooPosOnboardingGuideEvent>(Channel.BUFFERED)
-    val events: Flow<WooPosOnboardingGuideEvent> = _events.receiveAsFlow()
+    private val _events = MutableSharedFlow<WooPosOnboardingGuideEvent>()
+    val events: SharedFlow<WooPosOnboardingGuideEvent> = _events.asSharedFlow()
 
     private var isStartingPos = false
 
@@ -54,7 +53,7 @@ class WooPosOnboardingGuideViewModel @Inject constructor(
         viewModelScope.launch {
             analyticsTracker.track(WooPosAnalyticsEvent.Event.OnboardingStartSellingTapped(step))
             preferencesRepository.markOnboardingGuideCompleted()
-            _events.send(WooPosOnboardingGuideEvent.StartPos)
+            _events.emit(WooPosOnboardingGuideEvent.StartPos)
         }
     }
 
@@ -62,7 +61,7 @@ class WooPosOnboardingGuideViewModel @Inject constructor(
         val step = currentStep
         viewModelScope.launch {
             analyticsTracker.track(WooPosAnalyticsEvent.Event.OnboardingExitTapped(step))
-            _events.send(WooPosOnboardingGuideEvent.ExitPos)
+            _events.emit(WooPosOnboardingGuideEvent.ExitPos)
         }
     }
 
