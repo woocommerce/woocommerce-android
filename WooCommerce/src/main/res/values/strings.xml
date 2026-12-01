@@ -4685,6 +4685,14 @@
     <string name="woopos_page_indicator_label">Page</string>
     <string name="woopos_page_indicator_position">%1$d of %2$d</string>
     <string name="woopos_page_indicator_named_position">%1$s, %2$s</string>
+    <string name="woopos_onboarding_guide_sell_in_person_title">Sell in person with Point of Sale</string>
+    <string name="woopos_onboarding_guide_sell_in_person_message">Take payments with Tap to Pay on Android, a card reader, or cash.</string>
+    <string name="woopos_onboarding_guide_same_store_title">Same store, more ways to sell</string>
+    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in&#8209;person sales.</string>
+    <string name="woopos_onboarding_guide_simple_sale_title">Selling in person is simple</string>
+    <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
+    <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>
+    <string name="woopos_onboarding_guide_exit_button">Exit POS</string>
 
     <string name="customers_details_customer_section">Customer</string>
     <string name="customers_details_orders_section">Orders</string>
