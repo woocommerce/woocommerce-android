@@ -88,10 +88,10 @@ import com.woocommerce.android.util.WooPermissionUtils
 
 @Composable
 fun WooPosTotalsScreen(
+    isLeaving: Boolean,
     modifier: Modifier = Modifier,
     viewModel: WooPosTotalsViewModel = hiltViewModel(),
     onPhoneBack: (() -> Unit)? = null,
-    isLeaving: Boolean = false,
 ) {
     val liveState = viewModel.state.collectAsState().value
     var state by remember { mutableStateOf(liveState) }
