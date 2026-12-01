@@ -62,6 +62,11 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     init {
         viewModelScope.launch { accessSession.state.collect { hideMenu() } }
         viewModelScope.launch {
+            autoLock.isPaymentInProgress.collect {
+                if (accessSession.isEnabled) hideMenu()
+            }
+        }
+        viewModelScope.launch {
             effectiveReaderStatusProvider.flow
                 .flatMapLatest { effective ->
                     when (effective) {

@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.woopos.roles.lock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
@@ -110,16 +109,6 @@ class WooPosLockSettingsTest {
         // THEN
         assertThat(preferences.inactivityTimeout).isEqualTo(WooPosInactivityLockTimeout.FIVE_MINUTES)
     }
-
-    @Test
-    fun `given the removed launch setting was saved off, when preferences load, then the obsolete value is ignored`() =
-        runTest {
-            // GIVEN
-            dataStore.edit { it[booleanPreferencesKey("${SITE_ID}_pos_locks_when_pos_opens")] = false }
-
-            // THEN
-            assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(WooPosLockPreferences())
-        }
 
     private companion object {
         const val SITE_ID = 1

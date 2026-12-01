@@ -18,6 +18,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,6 +29,7 @@ import org.junit.After
 import org.junit.Rule
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -147,6 +149,30 @@ class WooPosHomeViewModelTest {
             .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
         verify(autoLock).onNewOrderStarted()
     }
+
+    @Test
+    fun `given a delayed after-sale lock, when Back is repeated, then the receipt stays until one lock completes`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+            )
+            val gate = CompletableDeferred<Unit>()
+            whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(SystemBackClicked)
+            viewModel.onUIEvent(SystemBackClicked)
+
+            // THEN
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+            gate.complete(Unit)
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+            verify(autoLock).onNewOrderStarted()
+        }
 
     @Test
     fun `given a failed payment, when a new transaction starts, then does not notify after-sale auto-lock`() = runTest {

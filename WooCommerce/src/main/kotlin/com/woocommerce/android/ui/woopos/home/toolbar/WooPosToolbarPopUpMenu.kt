@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,11 +85,15 @@ private fun WooPosToolbarPopUpMenuItem(
     menuItem: Menu.MenuItem,
     onClick: (Menu.MenuItem) -> Unit,
 ) {
-    TextButton(onClick = { onClick(menuItem) }, enabled = menuItem.enabled) {
+    TextButton(
+        onClick = { onClick(menuItem) },
+        enabled = menuItem.enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    ) {
         MenuIconAndLabel(
             icon = menuItem.icon,
             title = stringResource(menuItem.title),
-            color = MaterialTheme.colorScheme.onSurface.let { if (menuItem.enabled) it else it.copy(alpha = 0.38f) },
+            color = LocalContentColor.current,
             labelModifier = Modifier.weight(1f),
         )
     }

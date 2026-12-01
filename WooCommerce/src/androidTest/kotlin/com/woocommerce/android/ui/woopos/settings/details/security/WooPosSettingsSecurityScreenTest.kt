@@ -50,8 +50,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBre
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.data.Offset.offset
 import org.junit.Rule
@@ -99,6 +99,7 @@ class WooPosSettingsSecurityScreenTest {
                                 onProtectionTurnedOff = {},
                                 onChangePIN = {},
                                 onDeleteCashierPIN = {},
+                                onLockPreferencesChanged = {},
                             )
                         }
                     }

@@ -14,6 +14,7 @@ import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderFacade
 import com.woocommerce.android.ui.woopos.common.data.WooPosRetrieveOrderRefunds
 import com.woocommerce.android.ui.woopos.orders.WooPosGetPaymentMethod
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
@@ -36,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -81,6 +83,7 @@ class WooPosRefundViewModelTest {
     private val loadPaymentMethod: WooPosGetPaymentMethod = mock()
     private val refundSubmissionProcessor: WooPosRefundSubmissionProcessor = mock()
     private val cardReaderFacade: WooPosCardReaderFacade = mock()
+    private val autoLock: WooPosAutoLock = mock()
     private val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
 
     private val testOrderId = 123L
@@ -200,7 +203,8 @@ class WooPosRefundViewModelTest {
             mapRefundFailure = WooPosMapRefundFailure(resourceProvider),
             refundSubmissionProcessor = refundSubmissionProcessor,
             analyticsTracker = analyticsTracker,
-            cardReaderFacade = cardReaderFacade
+            cardReaderFacade = cardReaderFacade,
+            autoLock = autoLock,
         )
     }
 
@@ -911,11 +915,13 @@ class WooPosRefundViewModelTest {
             assertThat(initialState.refundReason).isEmpty()
 
             // WHEN
+            clearInvocations(autoLock)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged("Customer bought wrong item"))
 
             // THEN
             val updatedState = viewModel.state.value as WooPosRefundState.Content
             assertThat(updatedState.refundReason).isEqualTo("Customer bought wrong item")
+            verify(autoLock).onUserActivity()
         }
 
     @Test

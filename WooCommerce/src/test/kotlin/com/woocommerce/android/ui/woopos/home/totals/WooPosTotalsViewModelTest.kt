@@ -1365,6 +1365,7 @@ class WooPosTotalsViewModelTest {
             assertThat(totalState.readerStatus).isInstanceOf(
                 WooPosTotalsViewState.ReaderStatus.ReadyForPayment::class.java
             )
+            verify(autoLock).onPaymentInProgressChanged(true)
         }
 
     @Test

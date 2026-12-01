@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -40,6 +42,8 @@ class WooPosHomeViewModel @Inject constructor(
     private val autoLock: WooPosAutoLock,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    private val newTransactionMutex = Mutex()
 
     private val _state = savedStateHandle.getStateFlow(
         scope = viewModelScope,
@@ -344,12 +348,12 @@ class WooPosHomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun startNewTransaction() {
+    private suspend fun startNewTransaction() = newTransactionMutex.withLock {
         val previousPosition = _state.value.screenPositionState
-        if (previousPosition == ScreenPositionState.Products) return
+        if (previousPosition == ScreenPositionState.Products) return@withLock
 
-        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
         if (previousPosition == ScreenPositionState.Checkout.Receipt) autoLock.onNewOrderStarted()
+        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
     }
 
     private suspend fun handleNavigationEvent(event: NavigationEvent) {

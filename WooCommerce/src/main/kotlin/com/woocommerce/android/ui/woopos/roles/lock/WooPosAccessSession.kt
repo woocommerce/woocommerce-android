@@ -214,6 +214,5 @@ class WooPosAccessSession @Inject constructor(
     }
 
     private fun isCurrent(request: Long, id: Int): Boolean =
-        request == generation.value && id == selectedSite.getOrNull()?.id &&
-            initialLogoutVersion == logoutVersion.value
+        request == generation.value && id == selectedSite.getOrNull()?.id
 }

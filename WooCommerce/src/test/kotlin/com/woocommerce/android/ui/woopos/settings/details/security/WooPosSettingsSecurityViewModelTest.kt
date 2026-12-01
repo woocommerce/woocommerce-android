@@ -43,6 +43,7 @@ class WooPosSettingsSecurityViewModelTest {
     val coroutineRule = WooPosCoroutineTestRule()
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
+        on { observe() }.thenReturn(flowOf(SiteModel().apply { id = 1 }))
     }
     private val store: WooPosLocalPINStore = mock()
     private val lockSettings: WooPosLockSettings = mock {
@@ -117,7 +118,12 @@ class WooPosSettingsSecurityViewModelTest {
         // GIVEN
         givenAdminSession(ADMIN)
         val changed = WooPosLockPreferences(locksAfterSale = true)
-        whenever(lockSettings.update(eq(1), any())).thenReturn(Result.success(changed))
+        val savedPreferences = MutableStateFlow(WooPosLockPreferences())
+        whenever(lockSettings.preferences(1)).thenReturn(savedPreferences)
+        whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
+            savedPreferences.value = changed
+            Result.success(changed)
+        }
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -128,6 +134,25 @@ class WooPosSettingsSecurityViewModelTest {
         // THEN
         assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(changed)
     }
+
+    @Test
+    fun `given temporary default settings, when saved values arrive, then open Security updates without refresh`() =
+        runTest {
+            // GIVEN
+            givenAdminSession(ADMIN)
+            val preferences = MutableStateFlow(WooPosLockPreferences())
+            whenever(lockSettings.preferences(1)).thenReturn(preferences)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            val saved = WooPosLockPreferences(locksInBackground = false, locksAfterSale = true)
+            preferences.value = saved
+            advanceUntilIdle()
+
+            // THEN
+            assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(saved)
+        }
 
     @Test
     fun `given saving fails, when a lock choice changes, then the saved choice stays shown`() = runTest {

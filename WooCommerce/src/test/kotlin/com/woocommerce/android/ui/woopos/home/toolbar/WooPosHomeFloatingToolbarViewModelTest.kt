@@ -457,6 +457,37 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
+    fun `given an open protected menu, when payment activity changes, then stale lock controls close`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(true)
+        val viewModel = createViewModel()
+
+        for (paying in listOf(true, false)) {
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+            assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+
+            // WHEN
+            isPaymentInProgress.value = paying
+
+            // THEN
+            assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+        }
+    }
+
+    @Test
+    fun `given Roles off and an open menu, when payment activity changes, then the menu stays open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        isPaymentInProgress.value = true
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+    }
+
+    @Test
     fun `given a Cashier unlock, when menu opens, then it shows the Cashier role`() = runTest {
         // GIVEN
         accessState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
