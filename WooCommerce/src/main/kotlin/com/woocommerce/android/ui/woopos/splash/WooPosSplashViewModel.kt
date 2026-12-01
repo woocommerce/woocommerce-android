@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.featureflags.WooPosReceiptPrintingEnabl
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.WooPosPrepopulatingDataStatus
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIsWooBelowCatalogFixVersion
+import com.woocommerce.android.ui.woopos.onboarding.WooPosShouldShowOnboardingGuide
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersInMemoryCache
 import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsReceiptRepository
@@ -26,6 +27,7 @@ import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesReposit
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,10 +49,13 @@ class WooPosSplashViewModel @Inject constructor(
     private val isWooBelowCatalogFixVersion: WooPosIsWooBelowCatalogFixVersion,
     private val receiptPrintingEnabled: WooPosReceiptPrintingEnabled,
     private val receiptRepository: WooPosSettingsReceiptRepository,
+    private val shouldShowOnboardingGuide: WooPosShouldShowOnboardingGuide,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSplashState>(WooPosSplashState.Loading)
     val state: StateFlow<WooPosSplashState> = _state
+
+    private var opensAfterOnboardingGuide = false
 
     init {
         val splashScreenStartTime = System.currentTimeMillis()
@@ -64,17 +69,34 @@ class WooPosSplashViewModel @Inject constructor(
                 return@launch
             }
 
-            refreshReceiptInfo()
-            joinAll(
-                launch {
-                    productsDataSource.prepopulateCache()
-                        .collect(syncStateCollector(splashScreenStartTime))
-                },
-                launch { popularProductsProvider.fetchAndCachePopularProducts() },
-                launch { ordersCache.clear() }
-            )
-            prepopulateOrdersCache()
+            // POS waits behind the guide: nothing syncs until the merchant taps Start selling.
+            if (shouldShowOnboardingGuide()) {
+                _state.value = WooPosSplashState.OnboardingGuide
+                return@launch
+            }
+
+            loadPos(splashScreenStartTime)
         }
+    }
+
+    fun onOnboardingGuideCompleted() {
+        if (_state.value != WooPosSplashState.OnboardingGuide) return
+        opensAfterOnboardingGuide = true
+        _state.value = WooPosSplashState.Loading
+        viewModelScope.launch { loadPos(startTime = System.currentTimeMillis()) }
+    }
+
+    private suspend fun loadPos(startTime: Long) = coroutineScope {
+        refreshReceiptInfo()
+        joinAll(
+            launch {
+                productsDataSource.prepopulateCache()
+                    .collect(syncStateCollector(startTime))
+            },
+            launch { popularProductsProvider.fetchAndCachePopularProducts() },
+            launch { ordersCache.clear() }
+        )
+        prepopulateOrdersCache()
     }
 
     fun onRetrySync() {
@@ -171,7 +193,7 @@ class WooPosSplashViewModel @Inject constructor(
     private suspend fun trackPosLoaded(startTime: Long) {
         val syncStrategy = productsDataSource.getCurrentSyncStrategy()
 
-        val event = Loaded(syncStrategy).apply {
+        val event = Loaded(syncStrategy, afterOnboardingGuide = opensAfterOnboardingGuide).apply {
             val waitingTimeSeconds = TimeUnit.MILLISECONDS.toSeconds(
                 System.currentTimeMillis() - startTime
             ).toFloat()
