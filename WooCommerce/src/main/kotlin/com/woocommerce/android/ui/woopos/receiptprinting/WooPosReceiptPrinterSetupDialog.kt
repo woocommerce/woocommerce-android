@@ -34,8 +34,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -346,7 +349,7 @@ internal fun MessageContent(
         WooPosButton(
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { primaryButton.contentDescription?.let { contentDescription = it } },
+                .then(primaryButton.semanticsModifier()),
             text = primaryButton.text,
             onClick = primaryButton.onClick,
         )
@@ -372,6 +375,17 @@ internal fun MessageContent(
         }
     }
 }
+
+private fun SetupButton.semanticsModifier(): Modifier = contentDescription?.let { description ->
+    Modifier.clearAndSetSemantics {
+        this.contentDescription = description
+        role = Role.Button
+        onClick {
+            this@semanticsModifier.onClick()
+            true
+        }
+    }
+} ?: Modifier
 
 @Composable
 private fun MissingBluetoothPermissionContent(

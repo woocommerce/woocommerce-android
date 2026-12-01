@@ -36,6 +36,7 @@ class WooPosReceiptPrinterSetupDialogTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeTestRule
             .onNodeWithContentDescription(connectDescription("Star mC-Print3 73F0"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
             .performClick()
 
         assertThat(connectedDevices).containsExactly(MC_PRINT3)
@@ -53,6 +54,7 @@ class WooPosReceiptPrinterSetupDialogTest {
             .assertHasClickAction()
         composeTestRule
             .onNodeWithContentDescription(connectDescription("TSP100IV-D0029 08C7"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
             .performClick()
 
         assertThat(connectedDevices).containsExactly(TSP100)
