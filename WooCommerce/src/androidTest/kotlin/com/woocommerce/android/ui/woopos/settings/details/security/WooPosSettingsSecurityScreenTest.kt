@@ -25,6 +25,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -225,8 +226,8 @@ class WooPosSettingsSecurityScreenTest {
         if (usesMenu) {
             val changeBounds = change.getUnclippedBoundsInRoot()
             val deleteBounds = delete.getUnclippedBoundsInRoot()
-            assertThat((changeBounds.bottom - changeBounds.top).value).isGreaterThanOrEqualTo(48f)
-            assertThat((deleteBounds.bottom - deleteBounds.top).value).isGreaterThanOrEqualTo(48f)
+            change.assertHeightIsAtLeast(48.dp)
+            delete.assertHeightIsAtLeast(48.dp)
             assertThat(changeBounds.top).isLessThan(deleteBounds.top)
         }
         saveImage("cashier-actions-${size.width.value}-$fontScale-$dark")
