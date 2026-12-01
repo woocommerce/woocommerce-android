@@ -309,21 +309,6 @@ class WooPosCardReaderConnectionControllerTest {
             }
         }
 
-    private fun phone(
-        deviceId: String,
-        port: Int,
-        fingerprintBase64: String = "AB4F",
-    ) = WooPosDiscoveredReader.Phone(
-        serviceName = "woopos-remote-$fingerprintBase64",
-        deviceId = deviceId,
-        name = "Pixel 7",
-        host = InetAddress.getLoopbackAddress(),
-        port = port,
-        fingerprintBase64 = fingerprintBase64,
-        siteHash = "site-hash",
-        siteUrlHash = null,
-    )
-
     @Test
     fun `given optional update started, when installing progress arrives, then the update stays optional`() = runTest {
         // GIVEN
@@ -339,4 +324,19 @@ class WooPosCardReaderConnectionControllerTest {
         assertThat(controller.state.value).isInstanceOf(WooPosCardReaderConnectionState.UpdateAvailable::class.java)
         assertThat((controller.state.value as WooPosCardReaderConnectionState.UpdateAvailable).progress).isEqualTo(0.3f)
     }
+
+    private fun phone(
+        deviceId: String,
+        port: Int,
+        fingerprintBase64: String = "AB4F",
+    ) = WooPosDiscoveredReader.Phone(
+        serviceName = "woopos-remote-$fingerprintBase64",
+        deviceId = deviceId,
+        name = "Pixel 7",
+        host = InetAddress.getLoopbackAddress(),
+        port = port,
+        fingerprintBase64 = fingerprintBase64,
+        siteHash = "site-hash",
+        siteUrlHash = null,
+    )
 }
