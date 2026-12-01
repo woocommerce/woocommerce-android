@@ -27,10 +27,10 @@ Everything below the handoff — P2 ordering, store selection, seed/cleanup, ani
 
 Ask the user which build they want to test, then prepare that APK. The runner requires `--apk <path>`: a production release build of `com.woocommerce.android` that is not debuggable. Debug and wasabi builds are rejected. The runner uninstalls the installed app and installs this APK cleanly before it runs the flows.
 
-1. **A GitHub release** (published, draft, or release candidate): list recent releases with `gh release list --limit 10`. Drafts and RCs show up when `gh` is authenticated with `gh auth login`. Confirm the tag with the user, skipping Wear OS releases (their tags end in `w`), then download the phone universal APK into `build/maestro-release-apk/`:
+1. **A GitHub release** (published, draft, or release candidate): list recent releases with `gh release list --repo woocommerce/woocommerce-android --limit 10`. Drafts and RCs show up when `gh` is authenticated with `gh auth login`. Confirm the tag with the user, skipping Wear OS releases (their tags end in `w`), then download the phone universal APK into `build/maestro-release-apk/`:
    ```bash
    mkdir -p build/maestro-release-apk
-   gh release download <tag> --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
+   gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
    ```
    If `gh` isn't installed or logged in, tell the user to run `gh auth login` or to supply a local APK path instead.
 2. **The current checkout:** run `./gradlew :WooCommerce:assembleVanillaRelease` in the foreground. It produces `WooCommerce/build/outputs/apk/vanilla/release/WooCommerce-vanilla-release.apk`.

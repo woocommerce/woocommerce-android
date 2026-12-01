@@ -91,7 +91,7 @@ Options:
                               Tablet for the POS flows. Needed when the selection also has phone flows.
                               An AVD that isn't running is started when the POS flows begin.
   --apk path                  Required unless --plan. Path to a production release APK (non-debuggable
-                              com.woocommerce.android) from `gh release download <tag> --pattern 'WooCommerce-<tag>-universal.apk'`
+                              com.woocommerce.android) from `gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk'`
                               or `./gradlew :WooCommerce:assembleVanillaRelease`. The runner validates it,
                               uninstalls the installed app, and installs this APK before running flows.
   --repeat N                  Run the selected flow set N times.
@@ -915,9 +915,16 @@ def step_order(path):
 
 
 text = max(files, key=step_order).read_text(encoding="utf-8", errors="replace")
-if "check your email for a verification code from wordpress.com" in text.lower():
+lower = text.lower()
+two_factor_prompts = (
+    "enter a verification code to continue",
+    "enter the verification code from your authenticator app",
+    "enter the verification code in the sms",
+    "enter the verification code from the message",
+)
+if "check your email for a verification code from wordpress.com" in lower:
     print("email")
-elif "login_2fa_row" in text or "verification code" in text.lower():
+elif "login_2fa_row" in text or any(prompt in lower for prompt in two_factor_prompts):
     print("2fa")
 PY
   python3 -c "$code" "$debug_dir"
@@ -977,12 +984,14 @@ set_app_locale() {
 
 LAST_PREFLOW_AUTH_BLOCK=""
 LAST_PREFLOW_AUTH_ERROR=""
+ACTIVE_LOGIN_DEBUG_DIR=""
 log_in_before_flow() {
   local log_file="$LOGS_DIR/${1}_login_before_flow.log" status=0 auth_block=""
-  local login_debug_dir="$TMP_DIR/maestro-debug/${repeat_index:-0}_${1}_login_before_flow"
+  local login_debug_dir
+  login_debug_dir="$(mktemp -d "${TMPDIR:-/tmp}/woo-maestro-login.XXXXXX")"
+  ACTIVE_LOGIN_DEBUG_DIR="$login_debug_dir"
   LAST_PREFLOW_AUTH_BLOCK=""
   LAST_PREFLOW_AUTH_ERROR=""
-  rm -rf "$login_debug_dir" && mkdir -p "$login_debug_dir"
   "${MAESTRO_PROCESS_ENV_ARGS[@]}" maestro test "${MAESTRO_DEVICE_ARGS[@]}" "${MAESTRO_ENV_ARGS[@]}" \
     --debug-output "$login_debug_dir" --flatten-debug-output \
     "$REPO_ROOT/.maestro/subflows/ensure_logged_in.yaml" >"$log_file" 2>&1 || status=$?
@@ -996,6 +1005,8 @@ log_in_before_flow() {
       mark_store_auth_blocked "$ACTIVE_STORE" "$LAST_PREFLOW_AUTH_ERROR"
     fi
   fi
+  rm -rf "$login_debug_dir"
+  ACTIVE_LOGIN_DEBUG_DIR=""
   scrub_log "$log_file"
   return "$status"
 }
@@ -1142,6 +1153,10 @@ cleanup_on_exit() {
     if ! "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab; then
       exit_code=1
     fi
+  fi
+  if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
+    rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
+    ACTIVE_LOGIN_DEBUG_DIR=""
   fi
   reset_app_locale
   restore_device_settings
@@ -1631,6 +1646,7 @@ for repeat_index in $(seq 1 "$REPEAT"); do
           log_rel="$retry_log"
           error="${retry_error:-$first_error}"
           if [[ -n "$retry_auth_block" ]]; then
+            echo "  $retry_error"
             mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
           fi
         fi

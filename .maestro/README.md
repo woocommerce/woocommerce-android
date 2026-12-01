@@ -131,12 +131,12 @@ is reused.
 
 The runner requires `--apk <path>`: a production release APK of `com.woocommerce.android`. Pass one of these:
 
-- A published, draft, or release-candidate release. List releases with `gh release list --limit 10` (drafts and
+- A published, draft, or release-candidate release. List releases with `gh release list --repo woocommerce/woocommerce-android --limit 10` (drafts and
   RCs show up when `gh` is authenticated with `gh auth login`), skipping Wear OS releases (their tags end in `w`), then download the phone universal APK:
 
   ```bash
   mkdir -p build/maestro-release-apk
-  gh release download <tag> --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
+  gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
   ```
 
 - The current checkout, for example while a branch adds test tags that the last release does not have yet:
