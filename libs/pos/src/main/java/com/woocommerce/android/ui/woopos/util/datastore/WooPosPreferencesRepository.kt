@@ -70,6 +70,18 @@ class WooPosPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun hasCompletedOnboardingGuide(): Boolean {
+        val key = buildOnboardingGuideCompletedKey() ?: return false
+        return dataStore.data.first()[key] ?: false
+    }
+
+    suspend fun markOnboardingGuideCompleted() {
+        val key = buildOnboardingGuideCompletedKey() ?: return
+        dataStore.edit { preferences ->
+            preferences[key] = true
+        }
+    }
+
     suspend fun addRecentProductSearch(search: String) {
         dataStore.edit { preferences ->
             val currentSearches = preferences[recentProductSearchesSiteSpecificKey]?.let {
@@ -153,6 +165,11 @@ class WooPosPreferencesRepository @Inject constructor(
     private fun buildFileBasedSyncPollAttemptsKey(siteId: LocalOrRemoteId.LocalId): Preferences.Key<Int> =
         intPreferencesKey("pos_file_based_sync_poll_attempts_${siteId.value}")
 
+    private fun buildOnboardingGuideCompletedKey(): Preferences.Key<Boolean>? {
+        val siteId = selectedSite.getOrNull()?.id ?: return null
+        return booleanPreferencesKey("${siteId}_$ONBOARDING_GUIDE_COMPLETED_KEY")
+    }
+
     private fun buildSiteSpecificKey(key: String): Preferences.Key<String> =
         stringPreferencesKey("${selectedSite.getOrNull()?.id}_v2_$key")
 
@@ -164,6 +181,7 @@ class WooPosPreferencesRepository @Inject constructor(
         const val POS_LAST_USED_TIMESTAMP_KEY = "pos_last_used_timestamp_key"
         const val ALLOW_FULL_SYNC_ON_CELLULAR_DATA_KEY = "allow_full_sync_on_cellular_data_key"
         const val PAYMENT_SUCCESS_SOUND_ENABLED_KEY = "payment_success_sound_enabled_key"
+        const val ONBOARDING_GUIDE_COMPLETED_KEY = "onboarding_guide_completed_key"
 
         const val MAX_RECENT_SEARCHES_COUNT = 10
     }

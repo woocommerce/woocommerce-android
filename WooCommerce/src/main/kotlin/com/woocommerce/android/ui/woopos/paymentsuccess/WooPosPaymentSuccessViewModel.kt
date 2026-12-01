@@ -9,6 +9,8 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsRepository
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptCoordinator
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptEvent
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -42,6 +45,7 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
             orderTotalText = "",
             receiptSentMessage = null,
             isReceiptPrinterSetupDialogVisible = savedStateHandle[KEY_RECEIPT_PRINTER_SETUP_DIALOG_VISIBLE] ?: false,
+            printReceiptFailure = savedStateHandle[KEY_PRINT_RECEIPT_FAILURE],
         )
     )
     val state: StateFlow<PaymentSuccessViewState> = _state.asStateFlow()
@@ -49,7 +53,7 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
     private val _navigationEvent = MutableSharedFlow<WooPosNavigationEvent>()
     val navigationEvent: SharedFlow<WooPosNavigationEvent> = _navigationEvent.asSharedFlow()
 
-    private val printReceiptCoordinator = printReceiptCoordinatorFactory.create(viewModelScope)
+    private val printReceiptCoordinator = printReceiptCoordinatorFactory.create(viewModelScope, flowOf(orderId))
     val printReceiptButtonState: StateFlow<WooPosPrintReceiptButtonState> = printReceiptCoordinator.buttonState
 
     init {
@@ -62,6 +66,8 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
             printReceiptCoordinator.events.collect { event ->
                 when (event) {
                     WooPosPrintReceiptEvent.ShowPrinterSetup -> setReceiptPrinterSetupDialogVisible(true)
+
+                    is WooPosPrintReceiptEvent.PrintFailed -> setPrintReceiptFailure(event.failure)
                 }
             }
         }
@@ -113,6 +119,7 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
     }
 
     fun onEmailReceiptClicked() {
+        printReceiptCoordinator.ignorePendingFailure()
         viewModelScope.launch {
             analyticsTracker.trackEmailReceiptTapped()
             val receiptAlreadySent =
@@ -144,6 +151,23 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
         _state.update { it.copy(isReceiptPrinterSetupDialogVisible = isVisible) }
     }
 
+    fun onPrintReceiptFailureDialogDismissed() {
+        setPrintReceiptFailure(null)
+    }
+
+    fun onPrintReceiptFailureActionSelected(action: WooPosPrintReceiptFailureAction) {
+        setPrintReceiptFailure(null)
+        when (action) {
+            WooPosPrintReceiptFailureAction.Retry -> printReceiptCoordinator.onPrintRetryClicked(orderId)
+            WooPosPrintReceiptFailureAction.EmailReceipt -> onEmailReceiptClicked()
+        }
+    }
+
+    private fun setPrintReceiptFailure(failure: WooPosPrintReceiptFailure?) {
+        savedStateHandle[KEY_PRINT_RECEIPT_FAILURE] = failure
+        _state.update { it.copy(printReceiptFailure = failure) }
+    }
+
     private suspend fun emitNavigateBack() {
         when (source) {
             PaymentSuccessSource.CARD_CHECKOUT,
@@ -156,6 +180,7 @@ class WooPosPaymentSuccessViewModel @Inject constructor(
 
     private companion object {
         const val KEY_RECEIPT_PRINTER_SETUP_DIALOG_VISIBLE = "receipt_printer_setup_dialog_visible"
+        const val KEY_PRINT_RECEIPT_FAILURE = "print_receipt_failure"
     }
 }
 
@@ -163,4 +188,5 @@ data class PaymentSuccessViewState(
     val orderTotalText: String,
     val receiptSentMessage: String?,
     val isReceiptPrinterSetupDialogVisible: Boolean = false,
+    val printReceiptFailure: WooPosPrintReceiptFailure? = null,
 )

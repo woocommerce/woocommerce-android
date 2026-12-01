@@ -14,12 +14,14 @@ import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.connection.event.BluetoothCardReaderMessages
 import com.woocommerce.android.cardreader.connection.event.CardReaderBatteryStatus
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.model.Order.CouponLine
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
+import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundErrorMapper
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
@@ -62,6 +64,8 @@ import com.woocommerce.android.ui.woopos.localcatalog.WooPosPerformLocalCatalogI
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptCoordinator
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptEvent
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -84,9 +88,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -103,6 +109,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.isA
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -163,7 +170,7 @@ class WooPosTotalsViewModelTest {
         on { buttonState } doReturn MutableStateFlow(WooPosPrintReceiptButtonState.Idle)
     }
     private val printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory = mock {
-        on { create(any()) } doReturn printReceiptCoordinator
+        on { create(any(), any()) } doReturn printReceiptCoordinator
     }
     private val refreshProductsSignal: RefreshProductsSignal = mock()
     private val crashLogging: CrashLogging = mock()
@@ -231,6 +238,8 @@ class WooPosTotalsViewModelTest {
     private companion object {
         private const val EMPTY_ORDER_ID = -1L
         private const val CREATED_ORDER_ID = 23L
+        private const val NEXT_CREATED_ORDER_ID = 24L
+        private const val PREVIOUS_ORDER_ID = 22L
         private const val COUPON_ID = 10L
     }
 
@@ -319,6 +328,36 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(WooPosTotalsViewState.Idle)
+    }
+
+    @Test
+    fun `given back from checkout, when reader connects, then payment is not started`() = runTest {
+        // GIVEN
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
+        whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
+        val mockCardReaderPaymentController: CardReaderPaymentController = mock()
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenReturn(mockCardReaderPaymentController)
+        val events = MutableStateFlow<ParentToChildrenEvent>(
+            ParentToChildrenEvent.CheckoutClicked(
+                listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L))
+            )
+        )
+        createViewModelAndSetupForSuccessfulOrderCreation(
+            controllerFactory = factory,
+            itemClickedData = listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L)),
+            parentToChildrenEventFlow = events,
+        )
+        events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+        advanceUntilIdle()
+
+        // WHEN
+        readerStatus.value = CardReaderStatus.Connected(mock())
+        advanceUntilIdle()
+
+        // THEN
+        verify(mockCardReaderPaymentController, never()).start()
     }
 
     @Test
@@ -1259,6 +1298,37 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
+    fun `given a card payment, when it succeeds, then the coordinator gets the order id and card details`() =
+        runTest {
+            // GIVEN
+            whenever(networkStatus.isConnected()).thenReturn(true)
+            whenever(cardReaderFacade.readerStatus)
+                .thenReturn(MutableStateFlow<CardReaderStatus>(CardReaderStatus.Connected(mock())))
+            val mockCardReaderPaymentController: CardReaderPaymentController = mock()
+            val factory: WooPosCardReaderPaymentControllerFactory = mock()
+            whenever(factory.create(any(), any(), any(), any())).thenReturn(mockCardReaderPaymentController)
+            val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
+                CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
+            )
+            whenever(mockCardReaderPaymentController.paymentState).thenReturn(paymentState)
+            createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+
+            // WHEN
+            paymentState.value = CardReaderPaymentState.PaymentSuccessful.ExternalReaderPaymentSuccessful(
+                amountWithCurrencyLabel = "",
+                onPrintReceiptClicked = {},
+                onSendReceiptClicked = {},
+                onSaveUserClicked = {},
+                cardDetails = cardDetails,
+            )
+            advanceUntilIdle()
+
+            // THEN
+            verify(printReceiptCoordinator, atLeastOnce()).onOrderPaidByCard(CREATED_ORDER_ID, cardDetails)
+        }
+
+    @Test
     fun `given order draft created and reader connected, when card tapped, should show payment processing screen`() =
         runTest {
             // GIVEN
@@ -1713,6 +1783,22 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
+    fun `when OnStartReceiptFlowClicked is triggered, then the coordinator ignores the pending print failure`() =
+        runTest {
+            // GIVEN
+            val parentToChildrenEventReceiver: WooPosParentToChildrenEventReceiver = mock {
+                on { events }.thenReturn(mock())
+            }
+            val viewModel = createViewModel(parentToChildrenEventReceiver = parentToChildrenEventReceiver)
+
+            // WHEN
+            viewModel.onUIEvent(WooPosTotalsUIEvent.OnStartReceiptFlowClicked)
+
+            // THEN
+            verify(printReceiptCoordinator).ignorePendingFailure()
+        }
+
+    @Test
     fun `given an order was created, when OnPrintReceiptClicked is triggered, then the coordinator gets the order id`() =
         runTest {
             // GIVEN
@@ -1723,6 +1809,35 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(printReceiptCoordinator).onPrintReceiptClicked(CREATED_ORDER_ID)
+        }
+
+    @Test
+    fun `given an order was created, when the next order is created, then the print coordinator follows its order id`() =
+        runTest {
+            // GIVEN
+            val itemClickedData = listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L))
+            val checkoutClicked = ParentToChildrenEvent.CheckoutClicked(itemClickedData)
+            val events = MutableStateFlow<ParentToChildrenEvent>(checkoutClicked)
+            createViewModelAndSetupForSuccessfulOrderCreation(
+                itemClickedData = itemClickedData,
+                parentToChildrenEventFlow = events,
+                orderItems = listOf(Order.Item.EMPTY.copy(productId = 1L, subtotal = BigDecimal("1.00"))),
+                nextOrderIds = listOf(NEXT_CREATED_ORDER_ID),
+            )
+            val currentOrderId = argumentCaptor<Flow<Long>>()
+            verify(printReceiptCoordinatorFactory).create(any(), currentOrderId.capture())
+            currentOrderId.firstValue.distinctUntilChanged().test {
+                assertThat(awaitItem()).isEqualTo(CREATED_ORDER_ID)
+
+                // WHEN
+                events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+                advanceUntilIdle()
+                events.value = checkoutClicked
+                advanceUntilIdle()
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(NEXT_CREATED_ORDER_ID)
+            }
         }
 
     @Test
@@ -1761,6 +1876,89 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(printReceiptCoordinator).onPrinterConnected(CREATED_ORDER_ID)
+        }
+
+    @Test
+    fun `given an order was created, when its print fails, then the parent is asked to show the failure dialog`() =
+        runTest {
+            // GIVEN
+            createViewModelAndSetupForSuccessfulOrderCreation()
+
+            // WHEN
+            printReceiptEvents.emit(
+                WooPosPrintReceiptEvent.PrintFailed(CREATED_ORDER_ID, WooPosPrintReceiptFailure.PaperEmpty)
+            )
+
+            // THEN
+            verify(childrenToParentEventSender).sendToParent(
+                ChildToParentEvent.ShowPrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty)
+            )
+        }
+
+    @Test
+    fun `given an order was created, when the print of a previous order fails, then the parent is not asked to show the failure dialog`() =
+        runTest {
+            // GIVEN
+            createViewModelAndSetupForSuccessfulOrderCreation()
+
+            // WHEN
+            printReceiptEvents.emit(
+                WooPosPrintReceiptEvent.PrintFailed(PREVIOUS_ORDER_ID, WooPosPrintReceiptFailure.PaperEmpty)
+            )
+
+            // THEN
+            verify(childrenToParentEventSender, never())
+                .sendToParent(isA<ChildToParentEvent.ShowPrintReceiptFailureDialog>())
+        }
+
+    @Test
+    fun `given an order was created, when retry is selected after a failed print, then the coordinator gets the order id`() =
+        runTest {
+            // GIVEN
+            val events = MutableStateFlow<ParentToChildrenEvent>(
+                ParentToChildrenEvent.CheckoutClicked(
+                    listOf(
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L),
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 2L),
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 3L),
+                    )
+                )
+            )
+            createViewModelAndSetupForSuccessfulOrderCreation(parentToChildrenEventFlow = events)
+
+            // WHEN
+            events.value = ParentToChildrenEvent.PrintReceiptFailureActionSelected(
+                WooPosPrintReceiptFailureAction.Retry
+            )
+
+            // THEN
+            verify(printReceiptCoordinator).onPrintRetryClicked(CREATED_ORDER_ID)
+        }
+
+    @Test
+    fun `given an order was created, when email receipt is selected after a failed print, then email receipt opens for the order`() =
+        runTest {
+            // GIVEN
+            val events = MutableStateFlow<ParentToChildrenEvent>(
+                ParentToChildrenEvent.CheckoutClicked(
+                    listOf(
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L),
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 2L),
+                        WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 3L),
+                    )
+                )
+            )
+            createViewModelAndSetupForSuccessfulOrderCreation(parentToChildrenEventFlow = events)
+
+            // WHEN
+            events.value = ParentToChildrenEvent.PrintReceiptFailureActionSelected(
+                WooPosPrintReceiptFailureAction.EmailReceipt
+            )
+
+            // THEN
+            verify(childrenToParentEventSender)
+                .sendToParent(ChildToParentEvent.NavigationEvent.ToEmailReceipt(CREATED_ORDER_ID))
+            verify(printReceiptCoordinator, never()).onPrintReceiptClicked(any())
         }
 
     @Test
@@ -2107,6 +2305,74 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         verify(childrenToParentEventSender).sendToParent(ReturnedFromCardReaderPaymentToCheckout)
+    }
+
+    @Test
+    fun `given TTP connection pending, when checkout is left, then no payment starts after the connection completes`() =
+        runTest {
+            // GIVEN
+            val pending = givenTtpConnectionPending(readerStatus = MutableStateFlow(CardReaderStatus.NotConnected()))
+
+            // WHEN
+            pending.events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+            advanceUntilIdle()
+            pending.connection.complete(Result.success(Unit))
+            advanceUntilIdle()
+
+            // THEN
+            verify(builtInReaderConnector).disconnectIfConnected()
+            verify(pending.factory, never()).create(any(), any(), any(), eq(CardReaderType.BUILT_IN))
+        }
+
+    @Test
+    fun `given SDK still connecting when checkout is left, when the reader connects later, then it is disconnected`() =
+        runTest {
+            // GIVEN
+            val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.Connecting)
+            val pending = givenTtpConnectionPending(readerStatus = readerStatus)
+
+            // WHEN
+            pending.events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+            runCurrent()
+            verify(builtInReaderConnector, never()).disconnectIfConnected()
+            readerStatus.value = CardReaderStatus.Connected(mock())
+            runCurrent()
+
+            // THEN
+            verify(builtInReaderConnector).disconnectIfConnected()
+        }
+
+    private class TtpConnectionPending(
+        val events: MutableStateFlow<ParentToChildrenEvent>,
+        val connection: CompletableDeferred<Result<Unit>>,
+        val factory: WooPosCardReaderPaymentControllerFactory,
+    )
+
+    private suspend fun TestScope.givenTtpConnectionPending(
+        readerStatus: MutableStateFlow<CardReaderStatus>,
+    ): TtpConnectionPending {
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
+        val connection = CompletableDeferred<Result<Unit>>()
+        whenever(builtInReaderConnector.connect()).doSuspendableAnswer { connection.await() }
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        val events = MutableStateFlow<ParentToChildrenEvent>(
+            ParentToChildrenEvent.CheckoutClicked(
+                listOf(
+                    WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L),
+                    WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 2L),
+                    WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 3L),
+                )
+            )
+        )
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation(
+            controllerFactory = factory,
+            parentToChildrenEventFlow = events,
+        )
+        advanceUntilIdle()
+        vm.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
+        runCurrent()
+        return TtpConnectionPending(events, connection, factory)
     }
 
     @Test
@@ -3467,6 +3733,28 @@ class WooPosTotalsViewModelTest {
         assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentFailed::class.java)
     }
 
+    @Test
+    fun `given a Tap to Pay payment, when it succeeds, then the coordinator gets the order id and card details`() =
+        runTest {
+            // GIVEN
+            val (_, paymentState) = givenTtpInFlight()
+            advanceUntilIdle()
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+
+            // WHEN
+            paymentState.value = CardReaderPaymentState.PaymentSuccessful.BuiltInReaderPaymentSuccessful(
+                amountWithCurrencyLabel = "",
+                onPrintReceiptClicked = {},
+                onSendReceiptClicked = {},
+                onSaveUserClicked = {},
+                cardDetails = cardDetails,
+            )
+            advanceUntilIdle()
+
+            // THEN
+            verify(printReceiptCoordinator, atLeastOnce()).onOrderPaidByCard(CREATED_ORDER_ID, cardDetails)
+        }
+
     private suspend fun givenTtpInFlight(
         mockController: CardReaderPaymentController = mock(),
     ): Pair<
@@ -3693,6 +3981,7 @@ class WooPosTotalsViewModelTest {
         datePaidOnServer: Date? = null,
         orderFetchFinished: Deferred<Unit> = CompletableDeferred(Unit),
         isFetchFailing: Boolean = false,
+        nextOrderIds: List<Long> = emptyList(),
     ): WooPosTotalsViewModel {
         whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title))
             .thenReturn("Reader not connected")
@@ -3731,11 +4020,13 @@ class WooPosTotalsViewModelTest {
             total = BigDecimal("5.00"),
             couponLines = couponLines,
         )
+        val nextOrders = nextOrderIds.map { order.copy(id = it) }
         val totalsRepository: WooPosTotalsRepository = mock {
             on {
                 createOrderFromCartItems(itemClickedData)
-            }.thenReturn(Result.success(order))
+            }.thenReturn(Result.success(order), *nextOrders.map { Result.success(it) }.toTypedArray())
         }
+        nextOrders.forEach { whenever(totalsRepository.getOrderById(it.id)).thenReturn(it) }
         val priceFormat: WooPosFormatPrice = mock {
             on { invoke(BigDecimal("1.00")) }.thenReturn("1.00$")
             on { invoke(BigDecimal("2.00")) }.thenReturn("2.00$")

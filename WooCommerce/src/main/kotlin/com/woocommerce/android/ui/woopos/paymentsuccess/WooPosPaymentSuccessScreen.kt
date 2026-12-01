@@ -32,9 +32,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.adaptiveContentWidth
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptButtons
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 
 @Composable
 fun WooPosPaymentSuccessScreen(
@@ -65,8 +67,17 @@ fun WooPosPaymentSuccessScreen(
 
     if (state.isReceiptPrinterSetupDialogVisible) {
         WooPosReceiptPrinterSetupDialog(
+            source = ReceiptPrinterSetupSource.PRINT_RECEIPT,
             onDismiss = viewModel::onReceiptPrinterSetupDialogDismissed,
             onConnectionSuccess = viewModel::onReceiptPrinterConnected,
+        )
+    }
+
+    state.printReceiptFailure?.let { failure ->
+        WooPosPrintReceiptFailureDialog(
+            failure = failure,
+            onActionSelected = viewModel::onPrintReceiptFailureActionSelected,
+            onDismiss = viewModel::onPrintReceiptFailureDialogDismissed,
         )
     }
 }

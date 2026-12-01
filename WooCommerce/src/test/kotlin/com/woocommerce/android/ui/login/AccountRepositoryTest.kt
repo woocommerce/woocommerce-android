@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.login
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.FakeDispatcher
@@ -17,6 +18,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
+import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +32,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -53,6 +57,10 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountRepositoryTest : BaseUnitTest() {
+    @Rule
+    @JvmField
+    val temporaryFolder = TemporaryFolder()
+
     private val accountStore: AccountStore = mock()
     private val siteStore: SiteStore = mock()
     private val closeAccountStore: CloseAccountStore = mock()
@@ -80,7 +88,9 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
     }
 
-    private val repository = AccountRepository(
+    private val repository = createRepository(posDataStore)
+
+    private fun createRepository(posDataStore: DataStore<Preferences>) = AccountRepository(
         accountStore = accountStore,
         siteStore = siteStore,
         closeAccountStore = closeAccountStore,
@@ -473,4 +483,23 @@ class AccountRepositoryTest : BaseUnitTest() {
             verify(selectedSite).reset()
             verify(siteStore, never()).deleteApplicationPassword(any())
         }
+
+    @Test
+    fun `given the POS onboarding guide was completed, when logging out, then it is cleared`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(selectedSite.getOrNull()).willReturn(SiteModel().apply { id = 1 })
+        val realPosDataStore = PreferenceDataStoreFactory.create(scope = appCoroutineScope) {
+            temporaryFolder.newFolder().resolve("pos.preferences_pb")
+        }
+        val posPreferences = WooPosPreferencesRepository(selectedSite, realPosDataStore)
+        posPreferences.markOnboardingGuideCompleted()
+
+        // WHEN
+        assertThat(createRepository(realPosDataStore).logout()).isTrue()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
+    }
 }

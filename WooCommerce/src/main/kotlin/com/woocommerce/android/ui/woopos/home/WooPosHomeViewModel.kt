@@ -83,7 +83,7 @@ class WooPosHomeViewModel @Inject constructor(
                 )
             }
 
-            WooPosHomeUIEvent.PhoneBackFromCheckoutClicked -> handleSystemBackClicked()
+            WooPosHomeUIEvent.PhoneBackFromCheckoutClicked -> handlePhoneBackFromCheckout()
 
             WooPosHomeUIEvent.ExitConfirmationDialogDismissed -> {
                 _state.value = _state.value.copy(
@@ -98,7 +98,8 @@ class WooPosHomeViewModel @Inject constructor(
             }
 
             WooPosHomeUIEvent.DismissCardReaderConnectionDialog,
-            WooPosHomeUIEvent.DismissReceiptPrinterSetupDialog -> {
+            WooPosHomeUIEvent.DismissReceiptPrinterSetupDialog,
+            WooPosHomeUIEvent.DismissPrintReceiptFailureDialog -> {
                 _state.value = _state.value.copy(
                     dialogState = DialogState.Hidden
                 )
@@ -111,14 +112,19 @@ class WooPosHomeViewModel @Inject constructor(
                 sendEventToChildren(ParentToChildrenEvent.ReceiptPrinterConnected)
             }
 
+            is WooPosHomeUIEvent.PrintReceiptFailureActionSelected -> {
+                _state.value = _state.value.copy(dialogState = DialogState.Hidden)
+                sendEventToChildren(ParentToChildrenEvent.PrintReceiptFailureActionSelected(event.action))
+            }
+
             WooPosHomeUIEvent.OnPaymentCompletedViaCash -> onOrderSuccessfullyPaid(
                 PaymentMethod.CASH
             )
 
             WooPosHomeUIEvent.ExitPosClicked -> {
-                viewModelScope.launch {
-                    _navigationEvent.emit(NavigationEvent.ExitPos)
-                    analyticsTracker.track(WooPosAnalyticsEvent.Event.ExitConfirmed)
+                if (_state.value.dialogState == DialogState.ExitConfirmationDialog) {
+                    _state.value = _state.value.copy(dialogState = DialogState.Hidden)
+                    viewModelScope.launch { _navigationEvent.emit(NavigationEvent.ExitConfirmed) }
                 }
             }
 
@@ -126,6 +132,14 @@ class WooPosHomeViewModel @Inject constructor(
                 sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
             }
         }
+    }
+
+    private fun showExitConfirmation() {
+        _state.value = _state.value.copy(dialogState = DialogState.ExitConfirmationDialog)
+    }
+
+    fun onExitConfirmed() {
+        viewModelScope.launch { analyticsTracker.track(WooPosAnalyticsEvent.Event.ExitConfirmed) }
     }
 
     private fun handleSystemBackClicked() {
@@ -150,11 +164,7 @@ class WooPosHomeViewModel @Inject constructor(
             ScreenPositionState.Products,
             is ScreenPositionState.Cart -> {
                 when (_state.value.dialogState) {
-                    DialogState.Hidden -> {
-                        _state.value = _state.value.copy(
-                            dialogState = DialogState.ExitConfirmationDialog
-                        )
-                    }
+                    DialogState.Hidden -> showExitConfirmation()
                     else -> {
                         _state.value = _state.value.copy(
                             dialogState = DialogState.Hidden
@@ -162,6 +172,17 @@ class WooPosHomeViewModel @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    private fun handlePhoneBackFromCheckout() {
+        val screenPositionState = _state.value.screenPositionState
+        if (screenPositionState !is ScreenPositionState.Checkout) return
+
+        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
+        sendEventToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+        if (screenPositionState == ScreenPositionState.Checkout.CartWithTotals) {
+            viewModelScope.launch { analyticsTracker.track(BackToCartTapped) }
         }
     }
 
@@ -223,11 +244,7 @@ class WooPosHomeViewModel @Inject constructor(
                         )
                     }
 
-                    ChildToParentEvent.ExitPosClicked -> {
-                        _state.value = _state.value.copy(
-                            dialogState = DialogState.ExitConfirmationDialog
-                        )
-                    }
+                    ChildToParentEvent.ExitPosClicked -> showExitConfirmation()
 
                     ChildToParentEvent.SetupBarcodeScannerClicked -> {
                         _state.value = _state.value.copy(
@@ -299,6 +316,16 @@ class WooPosHomeViewModel @Inject constructor(
                         _state.value = _state.value.copy(
                             dialogState = DialogState.ReceiptPrinterSetupDialog
                         )
+                    }
+
+                    is ChildToParentEvent.ShowPrintReceiptFailureDialog -> {
+                        if (_state.value.screenPositionState is ScreenPositionState.Checkout.FullScreenTotals &&
+                            _state.value.dialogState == DialogState.Hidden
+                        ) {
+                            _state.value = _state.value.copy(
+                                dialogState = DialogState.PrintReceiptFailureDialog(event.failure)
+                            )
+                        }
                     }
 
                     is ChildToParentEvent.CustomAmountFormRequested -> {
