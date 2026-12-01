@@ -6,6 +6,7 @@ import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderC
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderDialog
 import com.woocommerce.android.ui.woopos.scanningsetup.WooPosScanningSetupDialog
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 
@@ -52,4 +53,10 @@ fun WooPosHomeDialogs(
             onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissPrintReceiptFailureDialog) },
         )
     }
+
+    WooPosPINResetReminderDialog(
+        isVisible = dialogState is WooPosHomeState.DialogState.PINResetReminderDialog,
+        onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderDismissed) },
+        onConfirm = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderConfirmed) },
+    )
 }

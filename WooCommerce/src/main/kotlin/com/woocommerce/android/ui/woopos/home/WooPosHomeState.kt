@@ -73,5 +73,8 @@ data class WooPosHomeState(
 
         @Parcelize
         data class PrintReceiptFailureDialog(val failure: WooPosPrintReceiptFailure) : DialogState()
+
+        @Parcelize
+        data object PINResetReminderDialog : DialogState()
     }
 }

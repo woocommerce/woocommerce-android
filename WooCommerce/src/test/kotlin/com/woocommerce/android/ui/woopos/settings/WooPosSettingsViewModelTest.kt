@@ -398,6 +398,21 @@ class WooPosSettingsViewModelTest {
             assertThat(restored.state.value).isEqualTo(WooPosSettingsState())
         }
 
+    @Test
+    fun `given Security is requested on open, when Settings opens, then Security detail is shown`() = runTest {
+        // GIVEN
+        whenever(childToParentEventReceiver.events).thenReturn(emptyFlow())
+
+        // WHEN
+        val viewModel = createViewModel(SavedStateHandle(mapOf(SETTINGS_CATEGORY_KEY to "SECURITY")))
+
+        // THEN
+        assertThat(viewModel.state.value.selectedCategory).isEqualTo(WooPosSettingsCategory.SECURITY)
+        assertThat(viewModel.state.value.currentDestination)
+            .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
+        assertThat(viewModel.state.value.showingDetail).isTrue()
+    }
+
     private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()): WooPosSettingsViewModel {
         return WooPosSettingsViewModel(
             analyticsTracker = analyticsTracker,

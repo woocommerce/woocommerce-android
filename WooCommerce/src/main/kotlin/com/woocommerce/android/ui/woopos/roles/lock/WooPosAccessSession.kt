@@ -4,11 +4,9 @@ import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
-import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
-import com.woocommerce.android.util.WooLog
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +22,6 @@ class WooPosAccessSession @Inject constructor(
     featureFlagRepository: FeatureFlagRepository,
     private val selectedSite: SelectedSite,
     private val rateLimiter: WooPosLocalRateLimiter,
-    private val recovery: WooPosPINRecovery,
 ) {
     private val flagEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)
     private val _state = MutableStateFlow<WooPosAccessSessionState>(
@@ -112,49 +109,6 @@ class WooPosAccessSession @Inject constructor(
         val status = _state.value.status
         if (status is WooPosPINEntryStatus.Wait || status == WooPosPINEntryStatus.StorageUnavailable) return
         authenticate { id -> rateLimiter.authenticate(id, pin) }
-    }
-
-    suspend fun recover() {
-        val previous = _state.value as? WooPosAccessSessionState.Locked ?: return
-        if (previous.status == WooPosPINEntryStatus.Initializing || previous.status == WooPosPINEntryStatus.Checking) {
-            return
-        }
-        val id = localSiteId ?: return
-        val request = ++generation.value
-        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
-        try {
-            val role = recoveryRole(id)
-            currentCoroutineContext().ensureActive()
-            if (isCurrent(request, id)) {
-                if (role == null) _state.value = previous else completeRecovery(id, request, previous, role)
-            }
-        } catch (e: CancellationException) {
-            if (isCurrent(request, id)) _state.value = previous
-            throw e
-        }
-    }
-
-    private suspend fun completeRecovery(
-        id: Int,
-        request: Long,
-        previous: WooPosAccessSessionState.Locked,
-        role: WooPosLocalRole,
-    ) {
-        val reset = rateLimiter.resetAfterRecovery(id)
-        currentCoroutineContext().ensureActive()
-        if (isCurrent(request, id)) {
-            _state.value = if (reset.isSuccess) WooPosAccessSessionState.Unlocked(role) else previous
-        }
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun recoveryRole(id: Int): WooPosLocalRole? = try {
-        recovery.authenticate(id).getOrNull()?.takeIf { it.hasCapability(WooPosCapability.MANAGE_STORE_SETTINGS) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        WooLog.e(WooLog.T.POS, "Local PIN recovery authentication failed: ${e.javaClass.simpleName}")
-        null
     }
 
     suspend fun refreshWait() {

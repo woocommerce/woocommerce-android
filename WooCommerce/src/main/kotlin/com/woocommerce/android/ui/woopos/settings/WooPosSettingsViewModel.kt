@@ -38,7 +38,10 @@ class WooPosSettingsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state: MutableStateFlow<WooPosSettingsState> = savedState.getStateFlow(
         scope = viewModelScope,
-        initialValue = WooPosSettingsState(),
+        initialValue = savedState.get<String>(SETTINGS_CATEGORY_KEY)
+            ?.let { WooPosSettingsCategory.valueOf(it) }
+            ?.let { WooPosSettingsState(selectedCategory = it, showingDetail = true) }
+            ?: WooPosSettingsState(),
         key = KEY_STATE,
     )
     val state: StateFlow<WooPosSettingsState> = _state

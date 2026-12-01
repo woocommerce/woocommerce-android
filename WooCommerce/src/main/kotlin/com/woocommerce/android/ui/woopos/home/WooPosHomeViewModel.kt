@@ -16,6 +16,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminder
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
@@ -36,6 +37,7 @@ class WooPosHomeViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val soundHelper: WooPosSoundHelper,
     private val preferencesRepository: WooPosPreferencesRepository,
+    private val pinResetReminder: WooPosPINResetReminder,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -59,6 +61,11 @@ class WooPosHomeViewModel @Inject constructor(
         listenBottomEvents()
         viewModelScope.launch {
             soundHelper.preloadChaChing()
+        }
+        viewModelScope.launch {
+            if (pinResetReminder.isDue() && _state.value.dialogState == DialogState.Hidden) {
+                _state.value = _state.value.copy(dialogState = DialogState.PINResetReminderDialog)
+            }
         }
     }
 
@@ -85,18 +92,8 @@ class WooPosHomeViewModel @Inject constructor(
 
             WooPosHomeUIEvent.PhoneBackFromCheckoutClicked -> handlePhoneBackFromCheckout()
 
-            WooPosHomeUIEvent.ExitConfirmationDialogDismissed -> {
-                _state.value = _state.value.copy(
-                    dialogState = DialogState.Hidden
-                )
-            }
-
-            WooPosHomeUIEvent.DismissScanningSetupDialog -> {
-                _state.value = _state.value.copy(
-                    dialogState = DialogState.Hidden
-                )
-            }
-
+            WooPosHomeUIEvent.ExitConfirmationDialogDismissed,
+            WooPosHomeUIEvent.DismissScanningSetupDialog,
             WooPosHomeUIEvent.DismissCardReaderConnectionDialog,
             WooPosHomeUIEvent.DismissReceiptPrinterSetupDialog,
             WooPosHomeUIEvent.DismissPrintReceiptFailureDialog -> {
@@ -131,6 +128,20 @@ class WooPosHomeViewModel @Inject constructor(
             is WooPosHomeUIEvent.OnBarcodeEvent -> {
                 sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
             }
+
+            WooPosHomeUIEvent.PINResetReminderConfirmed,
+            WooPosHomeUIEvent.PINResetReminderDismissed -> acknowledgePINResetReminder(
+                openSecurity = event == WooPosHomeUIEvent.PINResetReminderConfirmed
+            )
+        }
+    }
+
+    private fun acknowledgePINResetReminder(openSecurity: Boolean) {
+        if (_state.value.dialogState != DialogState.PINResetReminderDialog) return
+        _state.value = _state.value.copy(dialogState = DialogState.Hidden)
+        viewModelScope.launch {
+            pinResetReminder.acknowledge()
+            if (openSecurity) _navigationEvent.emit(NavigationEvent.ToSecuritySettings)
         }
     }
 

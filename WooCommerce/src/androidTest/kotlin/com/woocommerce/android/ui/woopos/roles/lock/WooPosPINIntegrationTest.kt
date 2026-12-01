@@ -264,7 +264,7 @@ class WooPosPINIntegrationTest {
     }
 
     private fun createSession(limiter: WooPosLocalRateLimiter) =
-        WooPosAccessSession(flags, selectedSite, limiter, WooPosPendingPINRecovery())
+        WooPosAccessSession(flags, selectedSite, limiter)
 
     @Suppress("DEPRECATION")
     private fun reportKeySecurity() {
