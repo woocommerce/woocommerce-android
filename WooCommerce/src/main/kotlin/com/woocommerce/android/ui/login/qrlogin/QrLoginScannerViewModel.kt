@@ -13,6 +13,7 @@ import com.woocommerce.android.ui.login.UnifiedLoginTracker.Step
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Authenticating
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Error
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Idle
+import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SigningOut
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WaitingForApproval
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WarningSessionReplace
 import com.woocommerce.android.ui.login.qrlogin.flow.AuthPhase
@@ -320,7 +321,7 @@ class QrLoginScannerViewModel @Inject constructor(
      * sessions, plus prefs / analytics / Zendesk / DataStore cleanup) and then resume the
      * original payload action exactly as if the user had been signed out from the start.
      *
-     * We flip into [Authenticating] for the duration of the logout so the UI gives feedback while
+     * We flip into [SigningOut] for the duration of the logout so the UI gives feedback while
      * [AccountRepository.logout] talks to the server.
      *
      * If logout fails (only the wp.com path can; it returns false without running cleanup, so
@@ -331,7 +332,7 @@ class QrLoginScannerViewModel @Inject constructor(
     fun onConfirmSessionReplace() {
         val pending = (_uiState.value as? WarningSessionReplace)?.pending ?: return
         unifiedLoginTracker.trackClick(Click.SUBMIT)
-        _uiState.value = Authenticating(AuthPhase.Scan)
+        _uiState.value = SigningOut
         launch {
             if (accountRepository.logout()) {
                 resumePending(pending)
@@ -377,6 +378,7 @@ class QrLoginScannerViewModel @Inject constructor(
         ) : UiState
         data class Error(val reason: ErrorReason, val retryable: Boolean) : UiState
         data class WarningSessionReplace(val pending: PendingHandoff) : UiState
+        data object SigningOut : UiState
     }
 
     /**

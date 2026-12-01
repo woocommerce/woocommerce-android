@@ -24,6 +24,7 @@ import com.woocommerce.android.ui.orders.creation.CodeScanningErrorType
 import com.woocommerce.android.ui.orders.creation.GoogleBarcodeFormatMapper.BarcodeFormat
 import com.woocommerce.android.util.captureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -422,11 +424,15 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given session-replace shown, when user confirms and logout succeeds, then flow is created and click is tracked`() =
         testBlocking {
+            val logoutGate = CompletableDeferred<Boolean>()
             whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            whenever(accountRepository.logout()).doSuspendableAnswer { logoutGate.await() }
             viewModel.onScanResult(successScan())
             advanceUntilIdle()
 
             viewModel.onConfirmSessionReplace()
+            assertThat(viewModel.uiState.value).isEqualTo(UiState.SigningOut)
+            logoutGate.complete(true)
             advanceUntilIdle()
 
             verify(unifiedLoginTracker).trackClick(Click.SUBMIT)
