@@ -3,6 +3,10 @@
 # P2 ref: Orders > Refund, Add order note, Mark complete, See receipt
 #
 # Verifies:
+#   - An order's details show its customer, status, product with price and SKU,
+#     payment totals and customer note
+#   - Filtering by status shows only orders with that status, and clearing it
+#     brings the others back
 #   - Opening an order shows the detail container and status tags
 #   - Can scroll through products and payment sections
 #   - Can add an order note via the "Add a note" row (private by default)
@@ -80,6 +84,20 @@ tags:
       id: "order_list"
     direction: DOWN
     duration: 800
+
+# The run's seeded pending and processing orders are newer than the lab store's
+# completed ones, so they would show first without the filter.
+- extendedWaitUntil:
+    visible:
+      text: "Completed"
+      childOf:
+        id: "order_list"
+    timeout: 15000
+- assertNotVisible:
+    text: "Processing|Pending payment"
+    childOf:
+      id: "order_list"
+    label: "The Completed filter shows only completed orders"
 
 # Open this run's completed order. Prefer the suite-tagged order created
 # by orders_create.yaml (customer last name "SmokeTest-<run id>") in a
@@ -299,5 +317,73 @@ tags:
 
 - extendedWaitUntil:
     visible:
+      text: "Processing|Pending payment"
+      childOf:
+        id: "order_list"
+    timeout: 15000
+    label: "Clearing the filter brings back the orders with other statuses"
+
+# Check the details of this run's seeded processing order, which no flow changes.
+- tapOn:
+    id: "order_list_search_action"
+    label: "Open order search"
+- tapOn:
+    id: "order_list_search_field"
+- inputText: "${MAESTRO_FIXTURE_PROCESSING_ORDER_ID}"
+- pressKey: Enter
+- tapOn:
+    text: "#${MAESTRO_FIXTURE_PROCESSING_ORDER_ID}"
+    childOf:
       id: "order_list"
-    timeout: 10000
+    retryTapIfNoChange: true
+    label: "Open the seeded processing order"
+- extendedWaitUntil:
+    visible:
+      id: "orderDetail_container"
+    timeout: 15000
+- assertVisible:
+    id: "orderStatus_header"
+    text: "${SUITE_RUN_ID} Tester"
+    label: "Customer name"
+- assertVisible:
+    id: "orderStatus_orderTags"
+    text: "Processing"
+    label: "Order status"
+- assertVisible:
+    id: "productInfo_name"
+    text: "${MAESTRO_FIXTURE_SIMPLE_PRODUCT}"
+    label: "Product name"
+- assertVisible:
+    id: "productInfo_quantityAndPrice"
+    text: "1 x \\$12\\.00"
+    label: "Product quantity and price"
+- assertVisible:
+    id: "productInfo_SKU"
+    text: "SKU: ${SUITE_RUN_ID}-simple"
+    label: "Product SKU"
+- scrollUntilVisible:
+    element:
+      id: "paymentInfo_total"
+    direction: DOWN
+    timeout: 15000
+- assertVisible:
+    id: "paymentInfo_productsTotal"
+    text: "\\$12\\.00"
+    label: "Products total"
+- assertVisible:
+    id: "paymentInfo_total"
+    text: "\\$12\\.00"
+    label: "Order total"
+- scrollUntilVisible:
+    element:
+      text: ".*${SUITE_RUN_ID} processing-order-1.*"
+      childOf:
+        id: "customerInfo_customerNote"
+    direction: DOWN
+    timeout: 15000
+    label: "Customer note"
+- takeScreenshot: order_detail_values
+- back
+- tapOn:
+    text: "Cancel"
+    label: "Leave the order search"
