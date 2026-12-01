@@ -5,6 +5,7 @@ import com.woocommerce.android.ui.woopos.featureflags.WooPosReceiptPrintingEnabl
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.WooPosPrepopulatingDataStatus
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIsWooBelowCatalogFixVersion
+import com.woocommerce.android.ui.woopos.onboarding.WooPosShouldShowOnboardingGuide
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersInMemoryCache
 import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsReceiptRepository
@@ -44,6 +45,7 @@ class WooPosSplashViewModelTest {
     private val isWooBelowCatalogFixVersion: WooPosIsWooBelowCatalogFixVersion = mock()
     private val receiptPrintingEnabled: WooPosReceiptPrintingEnabled = mock()
     private val receiptRepository: WooPosSettingsReceiptRepository = mock()
+    private val shouldShowOnboardingGuide: WooPosShouldShowOnboardingGuide = mock()
 
     @Rule
     @JvmField
@@ -62,6 +64,7 @@ class WooPosSplashViewModelTest {
             .thenReturn(WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE)
         whenever(isWooBelowCatalogFixVersion()).thenReturn(false)
         whenever(ordersDataSource.loadOrders()).thenReturn(emptyFlow())
+        whenever(shouldShowOnboardingGuide()).thenReturn(false)
     }
 
     @Test
@@ -454,6 +457,96 @@ class WooPosSplashViewModelTest {
             )
         }
 
+    @Test
+    fun `given the onboarding guide should show, when vm created, then the guide shows and the catalog is not synced`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+
+            // WHEN
+            val sut = createSut()
+
+            // THEN
+            assertThat(sut.state.value).isEqualTo(WooPosSplashState.OnboardingGuide)
+            verify(productsDataSource, never()).prepopulateCache()
+            verify(popularProductsProvider, never()).fetchAndCachePopularProducts()
+        }
+
+    @Test
+    fun `given site not eligible, when vm created, then the onboarding guide is not checked`() = runTest {
+        // GIVEN
+        whenever(posCanBeLaunchedInTab(UseCacheAndRefresh)).thenReturn(
+            WooPosLaunchability.NotLaunchable(WooPosLaunchability.NonLaunchabilityReason.UnsupportedWooCommerceVersion)
+        )
+        whenever(shouldShowOnboardingGuide()).thenReturn(true)
+
+        // WHEN
+        val sut = createSut()
+
+        // THEN
+        assertThat(sut.state.value).isInstanceOf(WooPosSplashState.NotEligible::class.java)
+        verify(shouldShowOnboardingGuide, never()).invoke()
+    }
+
+    @Test
+    fun `given the onboarding guide shows, when it is completed, then the catalog syncs and POS loads`() = runTest {
+        // GIVEN
+        whenever(shouldShowOnboardingGuide()).thenReturn(true)
+        val sut = createSut()
+
+        // WHEN
+        sut.onOnboardingGuideCompleted()
+
+        // THEN
+        verify(productsDataSource).prepopulateCache()
+        assertThat(sut.state.value).isEqualTo(WooPosSplashState.Loaded)
+    }
+
+    @Test
+    fun `given the onboarding guide was completed, when POS loads, then loaded is tracked as after the guide`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            val sut = createSut()
+
+            // WHEN
+            sut.onOnboardingGuideCompleted()
+
+            // THEN
+            verify(analyticsTracker).track(
+                WooPosAnalyticsEvent.Event.Loaded(
+                    WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
+                    afterOnboardingGuide = true,
+                )
+            )
+        }
+
+    @Test
+    fun `given no onboarding guide, when POS loads, then loaded is tracked as not after the guide`() = runTest {
+        // WHEN
+        createSut()
+
+        // THEN
+        verify(analyticsTracker).track(
+            WooPosAnalyticsEvent.Event.Loaded(
+                WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
+                afterOnboardingGuide = false,
+            )
+        )
+    }
+
+    @Test
+    fun `given the guide is not showing, when it is completed, then POS doesn't load again`() = runTest {
+        // GIVEN
+        val sut = createSut()
+
+        // WHEN
+        sut.onOnboardingGuideCompleted()
+
+        // THEN
+        verify(productsDataSource).prepopulateCache()
+    }
+
     private fun createSut(): WooPosSplashViewModel {
         return WooPosSplashViewModel(
             productsDataSource,
@@ -467,6 +560,7 @@ class WooPosSplashViewModelTest {
             isWooBelowCatalogFixVersion,
             receiptPrintingEnabled,
             receiptRepository,
+            shouldShowOnboardingGuide,
             CoroutineScope(coroutinesTestRule.testDispatcher),
         )
     }
