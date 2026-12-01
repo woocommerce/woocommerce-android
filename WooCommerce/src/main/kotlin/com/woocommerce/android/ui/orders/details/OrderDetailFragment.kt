@@ -10,6 +10,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -76,6 +77,7 @@ import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel.Communicat
 import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
 import com.woocommerce.android.ui.orders.details.adapter.OrderDetailShippingLabelsAdapter.OnShippingLabelClickListener
 import com.woocommerce.android.ui.orders.details.editing.OrderEditingViewModel
+import com.woocommerce.android.ui.orders.details.views.OrderDetailAdditionalCheckoutInfoView
 import com.woocommerce.android.ui.orders.details.views.OrderDetailAttributionInfoView
 import com.woocommerce.android.ui.orders.details.views.OrderDetailWooShippingShipmentListView
 import com.woocommerce.android.ui.orders.fulfill.OrderFulfillViewModel
@@ -99,6 +101,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.widgets.SkeletonView
 import com.woocommerce.android.widgets.WCEmptyView
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.model.OrderAttributionInfo
 import org.wordpress.android.util.DisplayUtils
@@ -471,6 +474,7 @@ class OrderDetailFragment :
         showShippingLines(viewModel.shippingLineList)
 
         setupOrderAttributionInfoCard(viewModel.orderAttributionInfo)
+        setupAdditionalCheckoutInfoCard(viewModel.additionalCheckoutFields)
 
         viewModel.event.observe(viewLifecycleOwner) { event ->
             when (event) {
@@ -576,6 +580,20 @@ class OrderDetailFragment :
                 orderAttributionInfo.observeAsState().value?.let {
                     LegacyWooThemeWithBackground {
                         OrderDetailAttributionInfoView(attributionInfo = it)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setupAdditionalCheckoutInfoCard(additionalCheckoutFields: StateFlow<AdditionalCheckoutFields?>) {
+        binding.orderDetailAdditionalCheckoutInfo.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+
+            setContent {
+                additionalCheckoutFields.collectAsState().value?.let {
+                    LegacyWooThemeWithBackground {
+                        OrderDetailAdditionalCheckoutInfoView(fields = it.other)
                     }
                 }
             }
