@@ -17,9 +17,13 @@ internal fun phonePersistentButtonState(
     val itemCount = cartState?.body?.amountOfItems ?: 0
     return when {
         itemCount == 0 -> WooPosHomePhonePersistentButtonState.Hidden
-        isSheetOpen -> WooPosHomePhonePersistentButtonState.Checkout(
-            isEnabled = cartState?.checkoutButtonState != WooPosCartState.CheckoutButtonState.Disabled
-        )
+        isSheetOpen -> checkoutButtonState(requireNotNull(cartState).checkoutButtonState)
         else -> WooPosHomePhonePersistentButtonState.OpenCart(itemCount)
     }
+}
+
+private fun checkoutButtonState(state: WooPosCartState.CheckoutButtonState) = when (state) {
+    WooPosCartState.CheckoutButtonState.Enabled -> WooPosHomePhonePersistentButtonState.Checkout(isEnabled = true)
+    WooPosCartState.CheckoutButtonState.Disabled -> WooPosHomePhonePersistentButtonState.Checkout(isEnabled = false)
+    WooPosCartState.CheckoutButtonState.Invisible -> WooPosHomePhonePersistentButtonState.Hidden
 }

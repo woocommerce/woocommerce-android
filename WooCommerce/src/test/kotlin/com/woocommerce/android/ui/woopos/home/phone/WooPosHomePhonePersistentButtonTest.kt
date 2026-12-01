@@ -43,6 +43,25 @@ class WooPosHomePhonePersistentButtonTest {
         assertThat(result).isEqualTo(WooPosHomePhonePersistentButtonState.Checkout(isEnabled = true))
     }
 
+    @Test
+    fun `given cart with only coupons and open sheet, when getting the button state, then hidden`() {
+        // GIVEN
+        val cartState = WooPosCartState(
+            body = WooPosCartState.Body.WithItems(
+                itemsInCart = listOf(
+                    WooPosCartItemViewState.Coupon(itemNumber = 1, name = "TEN", summary = "", id = 1L)
+                )
+            ),
+            checkoutButtonState = WooPosCartState.CheckoutButtonState.Invisible,
+        )
+
+        // WHEN
+        val result = phonePersistentButtonState(cartState, isSheetOpen = true)
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosHomePhonePersistentButtonState.Hidden)
+    }
+
     private fun cartWithItems(count: Int) = WooPosCartState(
         body = WooPosCartState.Body.WithItems(
             itemsInCart = List(count) {
