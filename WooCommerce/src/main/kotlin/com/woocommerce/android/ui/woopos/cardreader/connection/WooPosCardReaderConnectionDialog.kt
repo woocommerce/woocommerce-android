@@ -1321,7 +1321,7 @@ fun WooPosCardReaderConnectionDialogUpdateAvailablePreview() {
     WooPosTheme {
         WooPosCardReaderConnectionDialogContent(
             isVisible = true,
-            phoneStyle = cardReaderConnectionPhoneStyle,
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
             state = WooPosCardReaderConnectionState.UpdateAvailable(
                 progress = 0.45f,
                 onCancelClicked = {},
