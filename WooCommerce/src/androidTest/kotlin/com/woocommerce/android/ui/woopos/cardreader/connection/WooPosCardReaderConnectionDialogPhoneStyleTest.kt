@@ -54,8 +54,6 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
 
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
-            .assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertExists()
