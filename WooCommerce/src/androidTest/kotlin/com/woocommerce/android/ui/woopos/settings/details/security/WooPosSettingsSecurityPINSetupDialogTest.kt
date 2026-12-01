@@ -36,6 +36,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.ADMIN
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.CASHIER
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AccessUnavailable
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AppPinningOffer
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Choose
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Confirm
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Error
@@ -62,6 +63,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     private val close: String get() = context.getString(R.string.close)
     private val events = mutableListOf<WooPosSettingsSecurityPINSetupUIEvent>()
     private var closeCount = 0
+    private var setUpAppPinningCount = 0
 
     @Test
     fun confirmationOffersBackWhileChooseOffersOnlyClose() {
@@ -258,7 +260,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
 
     @Test
     fun cashierSuccessExplainsTheCashierPIN() {
-        setDialog(mutableStateOf(Saved(CASHIER)))
+        setDialog(mutableStateOf(Saved(CASHIER, offersAppPinning = false)))
 
         // THEN
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_success)).assertIsDisplayed()
@@ -268,7 +270,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
 
     @Test
     fun successContinueClosesTheFlow() {
-        setDialog(mutableStateOf(Saved(ADMIN)))
+        setDialog(mutableStateOf(Saved(ADMIN, offersAppPinning = false)))
 
         // WHEN
         composeTestRule.onNodeWithText(context.getString(R.string.continue_button)).assertIsEnabled().performClick()
@@ -279,8 +281,45 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
+    fun firstAdminSuccessContinueAsksForTheAppPinningOffer() {
+        setDialog(mutableStateOf(Saved(ADMIN, offersAppPinning = true)))
+
+        // WHEN
+        composeTestRule.onNodeWithText(context.getString(R.string.continue_button)).performClick()
+
+        // THEN
+        assertThat(events).containsExactly(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
+        assertThat(closeCount).isZero()
+    }
+
+    @Test
+    fun appPinningOfferOpensTheGuide() {
+        setDialog(mutableStateOf(AppPinningOffer))
+
+        // WHEN
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_offer_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_set_up_app_pinning)).performClick()
+
+        // THEN
+        assertThat(setUpAppPinningCount).isEqualTo(1)
+        assertThat(closeCount).isZero()
+    }
+
+    @Test
+    fun appPinningOfferCanBeSkipped() {
+        setDialog(mutableStateOf(AppPinningOffer))
+
+        // WHEN
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_offer_maybe_later)).performClick()
+
+        // THEN
+        assertThat(closeCount).isEqualTo(1)
+        assertThat(setUpAppPinningCount).isZero()
+    }
+
+    @Test
     fun closingKeepsTheLastStepWhileTheFlowResetsBehindIt() {
-        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Saved(ADMIN))
+        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Saved(ADMIN, offersAppPinning = false))
         val isVisible = mutableStateOf(true)
         setDialog(state, isVisible)
         composeTestRule.waitForIdle()
@@ -315,7 +354,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
 
     @Test
     fun phoneSuccessOffersOnlyContinueNearTheBottom() {
-        setPhoneDialog(Saved(CASHIER), DpSize(400.dp, 800.dp))
+        setPhoneDialog(Saved(CASHIER, offersAppPinning = false), DpSize(400.dp, 800.dp))
 
         composeTestRule.onNodeWithContentDescription(close).assertDoesNotExist()
         val continueBounds = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
@@ -380,11 +419,12 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     isFullScreen = false,
                     onUIEvent = {},
                     onClose = {},
+                    onSetUpAppPinning = {},
                     savedActionLabel = context.getString(R.string.continue_button),
                 )
             }
         }
-        composeTestRule.runOnIdle { state.value = Saved(ADMIN) }
+        composeTestRule.runOnIdle { state.value = Saved(ADMIN, offersAppPinning = false) }
         val continueNode = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
         val originalBounds = continueNode.getUnclippedBoundsInRoot()
 
@@ -423,6 +463,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                         confirmTitle = confirmTitle,
                         onUIEvent = {},
                         onClose = {},
+                        onSetUpAppPinning = {},
                         savedActionLabel = context.getString(R.string.continue_button),
                     )
                 }
@@ -441,6 +482,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     isVisible = isVisible.value,
                     onUIEvent = { events += it },
                     onClose = { closeCount++ },
+                    onSetUpAppPinning = { setUpAppPinningCount++ },
                     savedActionLabel = context.getString(R.string.continue_button),
                 )
             }

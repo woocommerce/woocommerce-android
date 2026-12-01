@@ -36,6 +36,6 @@ class WooPosSettingsSecurityPINSetupStateTest {
     @Test
     fun `when saving, then close is unavailable until the PIN is saved`() {
         assertThat(Saving(ADMIN).canClose).isFalse()
-        assertThat(Saved(ADMIN).canClose).isTrue()
+        assertThat(Saved(ADMIN, offersAppPinning = true).canClose).isTrue()
     }
 }
