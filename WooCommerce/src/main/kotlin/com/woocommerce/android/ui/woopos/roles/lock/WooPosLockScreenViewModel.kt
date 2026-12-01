@@ -71,10 +71,6 @@ class WooPosLockScreenViewModel @Inject constructor(
         viewModelScope.launch { autoLock.onAppBackgrounded() }
     }
 
-    override fun onCleared() {
-        accessSession.end()
-    }
-
     fun onUIEvent(event: WooPosLockScreenUIEvent) {
         viewModelScope.launch {
             when (event) {

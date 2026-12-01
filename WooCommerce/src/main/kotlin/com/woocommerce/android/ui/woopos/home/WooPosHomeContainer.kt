@@ -28,6 +28,7 @@ private fun WooPosHomeState.isBarcodeListeningEnabled(): Boolean {
     val onScannableDestination =
         screenPositionState is WooPosHomeState.ScreenPositionState.Products ||
             screenPositionState is WooPosHomeState.ScreenPositionState.Cart ||
-            screenPositionState is WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals
+            screenPositionState is WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals ||
+            screenPositionState is WooPosHomeState.ScreenPositionState.Checkout.Receipt
     return onScannableDestination && dialogState !is WooPosHomeState.DialogState.ScanningSetupDialog
 }

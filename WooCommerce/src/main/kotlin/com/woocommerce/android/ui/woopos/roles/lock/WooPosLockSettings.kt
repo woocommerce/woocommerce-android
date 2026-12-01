@@ -8,23 +8,26 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
 import com.woocommerce.android.util.WooLog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import java.io.IOException
 import javax.inject.Inject
 
-/** Stores the Security lock choices per store on this device. Logout clears them with the POS data store. */
+/** Logout clears these preferences with the POS data store. */
 class WooPosLockSettings @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val dataStore: DataStore<Preferences>,
 ) {
     fun preferences(localSiteId: Int): Flow<WooPosLockPreferences> = dataStore.data
         .map { it.lockPreferences(localSiteId) }
-        .catch { error ->
-            if (error !is IOException) throw error
-            WooLog.e(WooLog.T.POS, "Unable to read POS lock settings")
+        .retryWhen { error, attempt ->
+            if (error !is IOException) return@retryWhen false
+            if (attempt == 0L) WooLog.e(WooLog.T.POS, "Unable to read POS lock settings")
             emit(WooPosLockPreferences())
+            delay(READ_RETRY_DELAY_MS)
+            true
         }
         .distinctUntilChanged()
 
@@ -32,15 +35,13 @@ class WooPosLockSettings @Inject constructor(
         localSiteId: Int,
         change: (WooPosLockPreferences) -> WooPosLockPreferences,
     ): Result<WooPosLockPreferences> = try {
-        lateinit var saved: WooPosLockPreferences
-        dataStore.edit {
-            saved = change(it.lockPreferences(localSiteId))
-            it[locksWhenPOSOpensKey(localSiteId)] = saved.locksWhenPOSOpens
+        val updated = dataStore.edit {
+            val saved = change(it.lockPreferences(localSiteId))
             it[locksInBackgroundKey(localSiteId)] = saved.locksInBackground
             it[locksAfterSaleKey(localSiteId)] = saved.locksAfterSale
             it[inactivityTimeoutKey(localSiteId)] = saved.inactivityTimeout.minutes
         }
-        Result.success(saved)
+        Result.success(updated.lockPreferences(localSiteId))
     } catch (e: IOException) {
         WooLog.e(WooLog.T.POS, "Unable to save POS lock settings: ${e.javaClass.simpleName}")
         Result.failure(e)
@@ -50,7 +51,6 @@ class WooPosLockSettings @Inject constructor(
         val defaults = WooPosLockPreferences()
         val timeout = this[inactivityTimeoutKey(localSiteId)]
         return WooPosLockPreferences(
-            locksWhenPOSOpens = this[locksWhenPOSOpensKey(localSiteId)] ?: defaults.locksWhenPOSOpens,
             locksInBackground = this[locksInBackgroundKey(localSiteId)] ?: defaults.locksInBackground,
             locksAfterSale = this[locksAfterSaleKey(localSiteId)] ?: defaults.locksAfterSale,
             inactivityTimeout = WooPosInactivityLockTimeout.entries.firstOrNull { it.minutes == timeout }
@@ -59,7 +59,8 @@ class WooPosLockSettings @Inject constructor(
     }
 
     private companion object {
-        fun locksWhenPOSOpensKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_when_pos_opens")
+        const val READ_RETRY_DELAY_MS = 1_000L
+
         fun locksInBackgroundKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_in_background")
         fun locksAfterSaleKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_after_sale")
         fun inactivityTimeoutKey(localSiteId: Int) = intPreferencesKey("${localSiteId}_pos_inactivity_lock_minutes")

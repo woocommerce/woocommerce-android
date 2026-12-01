@@ -83,14 +83,16 @@ private fun WooPosHomeScreen(
             is WooPosHomeState.ScreenPositionState.Cart,
             WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals -> productsWidthDp
 
-            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals -> productsWidthDp - cartWidthDp
+            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals,
+            WooPosHomeState.ScreenPositionState.Checkout.Receipt -> productsWidthDp - cartWidthDp
         },
         label = "productsWidthAnimatedDp"
     )
 
     val totalsWidthAnimatedDp by animateDpAsState(
         when (state.screenPositionState) {
-            is WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals -> screenWidthDp
+            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals,
+            WooPosHomeState.ScreenPositionState.Checkout.Receipt -> screenWidthDp
             WooPosHomeState.ScreenPositionState.Products,
             is WooPosHomeState.ScreenPositionState.Cart,
             WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals -> totalsWidthDp

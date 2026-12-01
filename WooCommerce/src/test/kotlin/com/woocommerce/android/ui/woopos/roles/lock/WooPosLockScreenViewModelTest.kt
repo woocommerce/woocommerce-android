@@ -99,7 +99,7 @@ class WooPosLockScreenViewModelTest {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
         val viewModel = WooPosLockScreenViewModel(
-            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery, mock()),
+            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery),
             mock(),
             selectedSite
         )
@@ -146,7 +146,7 @@ class WooPosLockScreenViewModelTest {
                 on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
             }
             val access = fixture.rateLimiter()
-            val session = WooPosAccessSession(flags, selectedSite, access, fixture.recovery, mock())
+            val session = WooPosAccessSession(flags, selectedSite, access, fixture.recovery)
             val viewModel = WooPosLockScreenViewModel(session, mock(), selectedSite)
             session.unlock("5678")
             assertThat(session.state.value.activeRole).isEqualTo(fixture.cashier)
@@ -353,7 +353,7 @@ class WooPosLockScreenViewModelTest {
         val flags: FeatureFlagRepository = mock {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
-        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery, mock())
+        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery)
         return WooPosLockScreenViewModel(session, mock(), selectedSite) to session
     }
 }

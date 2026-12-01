@@ -360,12 +360,6 @@ private fun LockSettingsCard(
     val inactivityTimeout = preferences.inactivityTimeout
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
         SecurityToggle(
-            stringResource(R.string.woopos_security_lock_on_launch),
-            preferences.locksWhenPOSOpens,
-            { value -> onChanged { it.copy(locksWhenPOSOpens = value) } },
-        )
-        SecurityDivider()
-        SecurityToggle(
             stringResource(R.string.woopos_security_lock_on_background),
             preferences.locksInBackground,
             { value -> onChanged { it.copy(locksInBackground = value) } },

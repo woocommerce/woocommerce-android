@@ -26,6 +26,9 @@ data class WooPosHomeState(
 
             @Parcelize
             data object FullScreenTotals : Checkout()
+
+            @Parcelize
+            data object Receipt : Checkout()
         }
     }
 

@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** Locks POS on the triggers that the store's Security settings turn on. */
 @MainThread
 @ActivityRetainedScoped
 class WooPosAutoLock @Inject constructor(

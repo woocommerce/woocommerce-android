@@ -277,7 +277,6 @@ class WooPosTotalsViewModel @Inject constructor(
         when (event) {
             is WooPosTotalsUIEvent.OnNewTransactionClicked -> viewModelScope.launch {
                 childrenToParentEventSender.sendToParent(OnNewTransactionStarted)
-                autoLock.onNewOrderStarted()
                 totalsAnalyticsTracker.trackCreateNewOrderTapped()
             }
 

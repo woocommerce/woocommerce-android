@@ -3,14 +3,21 @@ package com.woocommerce.android.ui.woopos.roles.lock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
+import org.mockito.kotlin.mock
+import java.io.IOException
 import java.nio.file.Files
 
 class WooPosLockSettingsTest {
@@ -31,7 +38,6 @@ class WooPosLockSettingsTest {
     fun `given nothing saved, when reading, then the iOS defaults apply`() = runTest {
         assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(
             WooPosLockPreferences(
-                locksWhenPOSOpens = true,
                 locksInBackground = true,
                 locksAfterSale = false,
                 inactivityTimeout = WooPosInactivityLockTimeout.FIVE_MINUTES,
@@ -43,7 +49,6 @@ class WooPosLockSettingsTest {
     fun `when preferences are saved, then they are read back for that store only`() = runTest {
         // GIVEN
         val saved = WooPosLockPreferences(
-            locksWhenPOSOpens = false,
             locksInBackground = false,
             locksAfterSale = true,
             inactivityTimeout = WooPosInactivityLockTimeout.NEVER,
@@ -70,6 +75,31 @@ class WooPosLockSettingsTest {
     }
 
     @Test
+    fun `given a transient read failure, when storage recovers, then the same observer receives saved settings`() =
+        runTest {
+            // GIVEN
+            var readAttempts = 0
+            val timeoutKey = intPreferencesKey("${SITE_ID}_pos_inactivity_lock_minutes")
+            val flakyDataStore = mock<DataStore<Preferences>> {
+                on { data }.thenReturn(
+                    flow {
+                        if (readAttempts++ == 0) throw IOException()
+                        emit(preferencesOf(timeoutKey to 1))
+                    }
+                )
+            }
+
+            // WHEN
+            val observed = WooPosLockSettings(flakyDataStore).preferences(SITE_ID).take(2).toList()
+
+            // THEN
+            assertThat(observed).containsExactly(
+                WooPosLockPreferences(),
+                WooPosLockPreferences(inactivityTimeout = WooPosInactivityLockTimeout.ONE_MINUTE),
+            )
+        }
+
+    @Test
     fun `given an unknown saved timeout, when reading, then the default timeout applies`() = runTest {
         // GIVEN
         dataStore.edit { it[intPreferencesKey("${SITE_ID}_pos_inactivity_lock_minutes")] = 7 }
@@ -80,6 +110,16 @@ class WooPosLockSettingsTest {
         // THEN
         assertThat(preferences.inactivityTimeout).isEqualTo(WooPosInactivityLockTimeout.FIVE_MINUTES)
     }
+
+    @Test
+    fun `given the removed launch setting was saved off, when preferences load, then the obsolete value is ignored`() =
+        runTest {
+            // GIVEN
+            dataStore.edit { it[booleanPreferencesKey("${SITE_ID}_pos_locks_when_pos_opens")] = false }
+
+            // THEN
+            assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(WooPosLockPreferences())
+        }
 
     private companion object {
         const val SITE_ID = 1

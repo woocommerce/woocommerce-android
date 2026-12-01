@@ -82,7 +82,6 @@ class WooPosApprovalViewModel @Inject constructor(
     }
 
     internal fun onUIEvent(event: WooPosApprovalUIEvent) {
-        // The approval dialog has its own window, so Activity.onUserInteraction does not see its input.
         autoLock.onUserActivity()
         when (event) {
             is WooPosApprovalUIEvent.DigitTapped -> onDigit(event.digit)

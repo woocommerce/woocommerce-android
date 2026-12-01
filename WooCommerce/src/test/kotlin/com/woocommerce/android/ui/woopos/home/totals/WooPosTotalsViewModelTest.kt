@@ -518,25 +518,6 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
-    fun `when OnNewTransactionClicked, then auto-lock is told that a new order started`() =
-        runTest {
-            // GIVEN
-            val parentToChildrenEventReceiver: WooPosParentToChildrenEventReceiver = mock {
-                on { events }.thenReturn(mock())
-            }
-            val viewModel = createViewModel(
-                savedState = createMockSavedStateHandle(),
-                parentToChildrenEventReceiver = parentToChildrenEventReceiver,
-            )
-
-            // WHEN
-            viewModel.onUIEvent(WooPosTotalsUIEvent.OnNewTransactionClicked)
-
-            // THEN
-            verify(autoLock).onNewOrderStarted()
-        }
-
-    @Test
     fun `given OnNewTransactionClicked, should track event`() =
         runTest {
             // GIVEN
