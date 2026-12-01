@@ -85,8 +85,8 @@ class WooPosPageIndicatorTest {
         }
 
         val bounds = composeTestRule.onNodeWithContentDescription("Page").getUnclippedBoundsInRoot()
-        assertThat(bounds.width).isEqualTo(40.dp)
-        assertThat(bounds.height).isEqualTo(8.dp)
+        assertThat(bounds.right - bounds.left).isEqualTo(40.dp)
+        assertThat(bounds.bottom - bounds.top).isEqualTo(8.dp)
     }
 
     @Test
@@ -106,7 +106,7 @@ class WooPosPageIndicatorTest {
         }
         val indicator = composeTestRule.onNodeWithContentDescription("Page")
         val originalBounds = indicator.getUnclippedBoundsInRoot()
-        assertThat(originalBounds.width).isEqualTo(72.dp)
+        assertThat(originalBounds.right - originalBounds.left).isEqualTo(72.dp)
 
         indicator.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
 
