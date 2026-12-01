@@ -8,9 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertIsDisplayed
@@ -74,13 +76,13 @@ class WooPosAppPinningGuideDialogTest {
         setGuide(TABLET)
 
         // WHEN
-        composeTestRule.onNodeWithContentDescription(step(1)).performTouchInput { swipeLeft() }
+        composeTestRule.onNode(step(1)).performTouchInput { swipeLeft() }
 
         // THEN
         composeTestRule.runOnIdle { assertThat(slide).isEqualTo(TURN_ON) }
 
         // WHEN
-        composeTestRule.onNodeWithContentDescription(step(2)).performTouchInput { swipeRight() }
+        composeTestRule.onNode(step(2)).performTouchInput { swipeRight() }
 
         // THEN
         composeTestRule.runOnIdle { assertThat(slide).isEqualTo(SEARCH_SETTINGS) }
@@ -117,7 +119,7 @@ class WooPosAppPinningGuideDialogTest {
         setGuide(TABLET)
         val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close))
         val closeBounds = close.getUnclippedBoundsInRoot()
-        val stepsBounds = composeTestRule.onNodeWithContentDescription(step(1)).getUnclippedBoundsInRoot()
+        val stepsBounds = composeTestRule.onNode(step(1)).getUnclippedBoundsInRoot()
 
         WooPosAppPinningGuideSlide.entries.drop(1).forEach { page ->
             // WHEN
@@ -125,7 +127,7 @@ class WooPosAppPinningGuideDialogTest {
 
             // THEN
             assertThat(close.getUnclippedBoundsInRoot()).isEqualTo(closeBounds)
-            assertThat(composeTestRule.onNodeWithContentDescription(step(page.ordinal + 1)).getUnclippedBoundsInRoot())
+            assertThat(composeTestRule.onNode(step(page.ordinal + 1)).getUnclippedBoundsInRoot())
                 .isEqualTo(stepsBounds)
         }
     }
@@ -148,8 +150,10 @@ class WooPosAppPinningGuideDialogTest {
     private val previous: String get() = context.getString(R.string.woopos_app_pinning_guide_previous)
     private val next: String get() = context.getString(R.string.woopos_app_pinning_guide_next)
 
-    private fun step(number: Int) =
-        context.getString(R.string.woopos_app_pinning_guide_step, number, WooPosAppPinningGuideSlide.entries.size)
+    private fun step(number: Int) = SemanticsMatcher.expectValue(
+        SemanticsProperties.StateDescription,
+        context.getString(R.string.woopos_page_indicator_position, number, WooPosAppPinningGuideSlide.entries.size),
+    )
 
     private fun setGuide(size: DpSize, fontScale: Float = 1f) {
         composeTestRule.setContent {

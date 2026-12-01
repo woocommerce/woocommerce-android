@@ -6,9 +6,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -40,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +46,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicatorStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -104,7 +99,6 @@ private fun GuideContent(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    // Spacing tokens are halved on phones, so a larger one keeps the same room around the page dots there.
     val slideSpacing = if (isPhone) WooPosSpacing.Huge.value else WooPosSpacing.XXLarge.value
     Column(
         modifier = if (isPhone) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
@@ -136,7 +130,12 @@ private fun GuideContent(
                 )
                 SlideArrow(target = slide.next, isForward = true, onSlideChange = onSlideChange)
             }
-            PageIndicator(slide)
+            WooPosPageIndicator(
+                pageCount = WooPosAppPinningGuideSlide.entries.size,
+                currentPage = slide.ordinal,
+                onPageSelected = { onSlideChange(WooPosAppPinningGuideSlide.entries[it]) },
+                style = WooPosPageIndicatorStyle.OutlinedPill,
+            )
             SlideCaption(slide)
         }
         if (slide.next == null) {
@@ -231,34 +230,6 @@ private fun SlideArrow(
     )
 }
 
-@Composable
-private fun PageIndicator(slide: WooPosAppPinningGuideSlide) {
-    val slides = WooPosAppPinningGuideSlide.entries
-    val step = stringResource(R.string.woopos_app_pinning_guide_step, slide.ordinal + 1, slides.size)
-    Row(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = step },
-        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        slides.forEach { page ->
-            val isCurrent = page == slide
-            val width by animateDpAsState(if (isCurrent) CURRENT_DOT_WIDTH else DOT_SIZE, label = "pageDot")
-            Box(
-                Modifier
-                    .width(width)
-                    .height(DOT_SIZE)
-                    .then(
-                        if (isCurrent) {
-                            Modifier.background(WooPosTheme.colors.onSurfaceVariantHighest, CircleShape)
-                        } else {
-                            Modifier.border(DOT_BORDER, WooPosTheme.colors.outline, CircleShape)
-                        }
-                    )
-            )
-        }
-    }
-}
-
 /** Every caption takes its place, so the guide keeps its height between slides. */
 @Composable
 private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
@@ -287,10 +258,6 @@ private val GUIDE_MAX_WIDTH = 720.dp
 private val TABLET_ILLUSTRATION_MAX_WIDTH = 336.dp
 private val PHONE_ILLUSTRATION_MAX_WIDTH = 200.dp
 private val SWIPE_DISTANCE = 24.dp
-
-private val DOT_SIZE = 8.dp
-private val CURRENT_DOT_WIDTH = 40.dp
-private val DOT_BORDER = 1.dp
 
 @WooPosPreview
 @Composable

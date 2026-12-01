@@ -1,12 +1,16 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import org.assertj.core.api.Assertions.assertThat
@@ -70,5 +74,43 @@ class WooPosPageIndicatorTest {
             .performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
 
         assertThat(selectedPages).isEmpty()
+    }
+
+    @Test
+    fun filledDotsKeepTheExistingCompactSize() {
+        composeTestRule.setContent {
+            WooPosTheme {
+                Box { WooPosPageIndicator(pageCount = 3, currentPage = 0, onPageSelected = {}) }
+            }
+        }
+
+        val bounds = composeTestRule.onNodeWithContentDescription("Page").getUnclippedBoundsInRoot()
+        assertThat(bounds.width).isEqualTo(40.dp)
+        assertThat(bounds.height).isEqualTo(8.dp)
+    }
+
+    @Test
+    fun outlinedPillKeepsItsSizeWhenTheAccessibleControlChangesThePage() {
+        val page = mutableIntStateOf(0)
+        composeTestRule.setContent {
+            WooPosTheme {
+                Box {
+                    WooPosPageIndicator(
+                        pageCount = 3,
+                        currentPage = page.intValue,
+                        onPageSelected = { page.intValue = it },
+                        style = WooPosPageIndicatorStyle.OutlinedPill,
+                    )
+                }
+            }
+        }
+        val indicator = composeTestRule.onNodeWithContentDescription("Page")
+        val originalBounds = indicator.getUnclippedBoundsInRoot()
+        assertThat(originalBounds.width).isEqualTo(72.dp)
+
+        indicator.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+
+        indicator.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 of 3"))
+        assertThat(indicator.getUnclippedBoundsInRoot()).isEqualTo(originalBounds)
     }
 }

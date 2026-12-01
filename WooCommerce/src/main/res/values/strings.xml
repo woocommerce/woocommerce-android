@@ -4196,7 +4196,6 @@
     <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
     <string name="woopos_app_pinning_guide_previous">Previous step</string>
     <string name="woopos_app_pinning_guide_next">Next step</string>
-    <string name="woopos_app_pinning_guide_step">Step %1$d of %2$d</string>
     <string name="woopos_app_pinning_illustration_settings">Settings</string>
     <string name="woopos_app_pinning_illustration_app_pinning">App pinning</string>
     <string name="woopos_app_pinning_illustration_search_results">Search results</string>
