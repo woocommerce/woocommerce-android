@@ -8,6 +8,7 @@ import com.woocommerce.android.FakeDispatcher
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.notifications.push.NotificationMessageHandler
 import com.woocommerce.android.notifications.push.PushNotificationRepository
 import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.zendesk.ZendeskSettings
@@ -72,6 +73,7 @@ class AccountRepositoryTest : BaseUnitTest() {
     private val registerDevice: RegisterDevice = mock()
     private val posDataStore: DataStore<Preferences> = mock()
     private val analyticsTracker: AnalyticsTrackerWrapper = mock()
+    private val notificationMessageHandler: NotificationMessageHandler = mock()
     private val localPINStore: WooPosLocalPINStore = mock {
         on { clearAll() } doReturn Result.success(Unit)
     }
@@ -106,6 +108,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         posDataStore = posDataStore,
         analyticsTracker = analyticsTracker,
         clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter),
+        notificationMessageHandler = notificationMessageHandler,
     )
 
     @Test
@@ -501,5 +504,20 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
+    }
+
+    @Test
+    fun `when logging out, then notifications are removed from the system bar`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+
+        // WHEN
+        assertThat(repository.logout()).isTrue()
+
+        // THEN
+        inOrder(selectedSite, notificationMessageHandler).apply {
+            verify(selectedSite).reset()
+            verify(notificationMessageHandler).removeAllNotificationsFromSystemsBar()
+        }
     }
 }
