@@ -5,7 +5,6 @@
 26.3
 -----
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
-- [*] Orders: a product or variation that was deleted from the store is now removed from a new order with a message naming it, instead of "Unable to save changes" [https://github.com/woocommerce/woocommerce-android/pull/16926]
 
 
 26.2
