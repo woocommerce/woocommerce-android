@@ -7,7 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.RemoteException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -20,9 +23,7 @@ object WooPosPaymentActivityMonitor {
     val isVisible = sdkVisible.asStateFlow()
 
     private var watchedProcess: Pair<IBinder, IBinder.DeathRecipient>? = null
-    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-
-    fun register(application: Application) = registerPaymentActivities(application)
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     // A manifest receiver wakes the cached main process when the Tap to Pay screen stops.
     class Receiver : BroadcastReceiver() {
@@ -47,13 +48,13 @@ object WooPosPaymentActivityMonitor {
             try {
                 process.linkToDeath(recipient, 0)
                 watchedProcess = process to recipient
-            } catch (_: android.os.RemoteException) {
+            } catch (_: RemoteException) {
                 sdkVisible.value = false
             }
         }
     }
 
-    private fun registerPaymentActivities(application: Application) {
+    fun register(application: Application) {
         val process = Binder()
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
@@ -61,7 +62,6 @@ object WooPosPaymentActivityMonitor {
             private fun notifyVisibility() {
                 application.sendBroadcast(
                     Intent(application, Receiver::class.java).setAction(ACTION).apply {
-                        setPackage(application.packageName)
                         addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                         putExtras(Bundle().apply { putBinder(PROCESS, process) })
                         putExtra(VISIBLE, started > 0)
@@ -76,7 +76,7 @@ object WooPosPaymentActivityMonitor {
 
             override fun onActivityStopped(activity: Activity) {
                 started--
-                if (!activity.isChangingConfigurations || started > 0) notifyVisibility()
+                if (!activity.isChangingConfigurations) notifyVisibility()
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

@@ -26,8 +26,11 @@ import org.mockito.kotlin.whenever
 class TerminalWrapperTest : CardReaderBaseUnitTest() {
     private val terminal: Terminal = mock()
     private val command: Cancelable = mock()
+
+    @Suppress("DoNotMockDataClass") // Stripe's PaymentIntent constructor is internal.
     private val intent: PaymentIntent = mock()
-    private val wrapper = TerminalWrapper(org.mockito.kotlin.mock()) { terminal }
+
+    private val wrapper = TerminalWrapper(mock()) { terminal }
 
     @Test
     fun `given collection before server preparation, when collecting, then updates the server payment intent`() = testBlocking {

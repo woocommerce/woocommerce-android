@@ -25,7 +25,6 @@ import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.RefreshProductsSignal
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.CurrencyFormatter
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,9 +59,6 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
     private val crashLogging: CrashLogging,
     private val accessSession: WooPosAccessSession,
 ) {
-    val handlesSessionLock: Boolean
-        get() = accessSession.state.value !is WooPosAccessSessionState.Unprotected
-
     fun create(
         orderId: Long,
         paymentType: PaymentType,

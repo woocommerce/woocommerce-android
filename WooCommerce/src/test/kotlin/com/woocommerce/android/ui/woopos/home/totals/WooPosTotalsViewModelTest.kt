@@ -1179,6 +1179,31 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given reader ready, when switching to QR, then checkout releases inactivity pause`() = runTest {
+        // GIVEN
+        givenCardReaderConnectedAndNetworkAvailable()
+        val controller: CardReaderPaymentController = mock()
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenReturn(controller)
+        whenever(controller.paymentState).thenReturn(
+            MutableStateFlow<CardReaderPaymentOrRefundState>(
+                CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
+            )
+        )
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+        assertThat(vm.state.value.isPaymentInProgress).isTrue()
+        clearInvocations(autoLock)
+
+        // WHEN
+        vm.onUIEvent(WooPosTotalsUIEvent.OnScanToPayClicked)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(vm.state.value.isPaymentInProgress).isFalse()
+        verify(autoLock).onPaymentInProgressChanged(vm, false)
+    }
+
+    @Test
     fun `given card collection started, when OnScanToPayClicked, then stop card collection`() = runTest {
         // GIVEN
         givenCardReaderConnectedAndNetworkAvailable()

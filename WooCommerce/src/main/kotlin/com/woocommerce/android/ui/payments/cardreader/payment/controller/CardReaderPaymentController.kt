@@ -401,10 +401,6 @@ class CardReaderPaymentController(
         // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
-            if (isLocked) {
-                yield()
-                cancelCardPaymentForLock()
-            }
             return
         }
         paymentDataForRetry = null
@@ -899,6 +895,7 @@ class CardReaderPaymentController(
         val attempt = paymentFlowJob ?: return
         val state = paymentState.value
         if (state !is CardReaderPaymentState.LoadingData && state !is CardReaderPaymentState.ProcessingPayment) return
+        if (state is CardReaderPaymentState.LoadingData && paymentDataForRetry != null) return
         readerCancelledDuringLock = false
         val cancellation = scope.async(start = CoroutineStart.LAZY) {
             val cancelled = state is CardReaderPaymentState.LoadingData ||

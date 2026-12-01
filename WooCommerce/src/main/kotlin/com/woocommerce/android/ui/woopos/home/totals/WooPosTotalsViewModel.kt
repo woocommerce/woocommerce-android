@@ -386,6 +386,9 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         // The card reader must not take a card while the order is being paid another way.
         stopPaymentCollection()
+        (uiState.value as? WooPosTotalsViewState.Checkout)?.let {
+            uiState.value = it.copy(readerStatus = WooPosTotalsViewState.ReaderStatus.Unavailable)
+        }
         when (method) {
             OtherPaymentMethod.CASH -> {
                 totalsAnalyticsTracker.trackCashPaymentTapped()

@@ -381,6 +381,8 @@ class CardReaderRemoteSession internal constructor(
                             cause = collectResult.cause,
                             error = collectResult.cause.toCollectRemoteError(),
                             accepted = accepted,
+                            reportFailure = !cancelledBeforeCollect() ||
+                                collectResult.cause.toCollectRemoteError() != CardReaderRemoteError.Canceled,
                         )
                     }
                 }
@@ -408,6 +410,7 @@ class CardReaderRemoteSession internal constructor(
         cause: Throwable,
         error: CardReaderRemoteError,
         accepted: CardReaderRemoteConnection,
+        reportFailure: Boolean = true,
     ) {
         val rejection = PaymentRejection(
             error = error,
@@ -422,7 +425,7 @@ class CardReaderRemoteSession internal constructor(
                 stripeErrorCode = rejection.stripeErrorCode,
             )
         )
-        _paymentRejections.tryEmit(rejection)
+        if (reportFailure) _paymentRejections.tryEmit(rejection)
     }
 
     private fun CollectPaymentRequest.toPaymentInfo(): PaymentInfo = PaymentInfo(

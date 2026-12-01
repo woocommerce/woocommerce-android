@@ -91,6 +91,63 @@ class WooPosRemoteReaderPaymentFlowTest {
     )
 
     @Test
+    fun `given cancellation result precedes send completion, when unlocked, then collection restarts`() = runTest {
+        // GIVEN
+        val sent = CompletableDeferred<Boolean>()
+        val firstResult = CompletableDeferred<CollectPaymentOutcome>()
+        whenever(session.cancelPaymentWaitingForInput()).doSuspendableAnswer { sent.await() }
+        var attempts = 0
+        whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer {
+            if (++attempts == 1) {
+                firstResult.await()
+            } else {
+                CollectPaymentOutcome.Success("pi_123", "requires_capture", null)
+            }
+        }
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+
+        // WHEN
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        runCurrent()
+        firstResult.complete(CollectPaymentOutcome.Rejected(CardReaderRemoteError.Canceled, "cancelled"))
+        runCurrent()
+        assertThat(collecting.isCompleted).isFalse()
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Incorrect)
+        accessState.value = WooPosAccessSessionState.Unprotected
+        runCurrent()
+        sent.complete(true)
+
+        // THEN
+        assertThat(collecting.await()).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
+        verify(session).cancelPaymentWaitingForInput()
+        verify(session, times(2)).sendCollectPayment(any(), any())
+    }
+
+    @Test
+    fun `given cancellation send pending, when payment succeeds, then capture completes without retry`() = runTest {
+        // GIVEN
+        val sent = CompletableDeferred<Boolean>()
+        val result = CompletableDeferred<CollectPaymentOutcome>()
+        whenever(session.cancelPaymentWaitingForInput()).doSuspendableAnswer { sent.await() }
+        whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer { result.await() }
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+
+        // WHEN
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        runCurrent()
+        result.complete(CollectPaymentOutcome.Success("pi_123", "requires_capture", null))
+
+        // THEN
+        assertThat(collecting.await()).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
+        verify(session).sendCollectPayment(any(), any())
+        verify(store).capturePaymentIntent(order.id, "pi_123")
+    }
+
+    @Test
     fun `given an older phone, when a reader cancels after a lock, then no automatic retry starts`() = runTest {
         val result = CompletableDeferred<CollectPaymentOutcome>()
         whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer { result.await() }

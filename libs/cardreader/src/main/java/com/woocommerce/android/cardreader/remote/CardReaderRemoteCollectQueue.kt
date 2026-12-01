@@ -37,7 +37,10 @@ internal class CardReaderRemoteCollectQueue(
             }
         }
         jobs[requestId] = job
-        job.invokeOnCompletion { jobs.remove(requestId, job) }
+        job.invokeOnCompletion {
+            jobs.remove(requestId, job)
+            cancelBeforeCollect.remove(requestId)
+        }
     }
 
     suspend fun cancelWaitingForInput(requestId: String, cancel: suspend () -> Boolean) {

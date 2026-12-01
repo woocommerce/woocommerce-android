@@ -3,6 +3,7 @@ package com.woocommerce.android.cardreader.internal
 import android.app.Application
 import com.stripe.stripeterminal.external.models.DeviceType
 import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
+import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
 import com.stripe.stripeterminal.log.LogLevel
 import com.woocommerce.android.cardreader.CardReaderManager
@@ -62,7 +63,7 @@ internal class CardReaderManagerImpl(
 
     override val readerStatus = terminalListener.readerStatus
     override val readerWaitingForInput = terminalListener.paymentStatus.filter {
-        it == com.stripe.stripeterminal.external.models.PaymentStatus.WAITING_FOR_INPUT
+        it == PaymentStatus.WAITING_FOR_INPUT
     }.map { Unit }
 
     override val softwareUpdateStatus = connectionManager.softwareUpdateStatus

@@ -215,7 +215,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     private fun createController(
         cardReaderType: CardReaderType = CardReaderType.EXTERNAL,
         cardReaderFlowParam: PaymentOrRefund = paymentParam,
-        lockState: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.emptyFlow(),
+        lockState: kotlinx.coroutines.flow.Flow<Boolean>? = null,
     ) {
         controller = CardReaderPaymentController(
             lockState = lockState,
@@ -4065,6 +4065,31 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given capture retry loading, when POS locks and unlocks, then original intent is retried`() = testBlocking {
+        // GIVEN
+        val locked = MutableStateFlow(false)
+        val paymentData = mock<PaymentData>()
+        whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(
+            flow { emit(PaymentFailed(Generic, paymentData, "capture failed")) }
+        )
+        createController(lockState = locked)
+        controller.start()
+        val failure = controller.paymentState.value as CardReaderPaymentState.PaymentFailed
+
+        // WHEN
+        requireNotNull(failure.onRetry).invoke()
+        locked.value = true
+        locked.value = false
+        advanceUntilIdle()
+
+        // THEN
+        verify(cardReaderManager).retryCollectPayment(any(), eq(paymentData))
+        verify(cardReaderManager).collectPayment(any())
+        controller.stop()
+    }
+
+    @Test
     fun `given reader reports Canceled during lock cancellation, when cancel callback fails, then unlock can restart`() = testBlocking {
         val locked = MutableStateFlow(false)
         val statuses = MutableSharedFlow<CardPaymentStatus>()
@@ -4147,6 +4172,8 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     @Test
     fun `given lock before reader input, when reader asks for input, then cancellation is retried`() = testBlocking {
         val locked = MutableStateFlow(false)
+        val waiting = MutableSharedFlow<Unit>()
+        whenever(cardReaderManager.readerWaitingForInput).thenReturn(waiting)
         val statuses = MutableSharedFlow<CardPaymentStatus>()
         whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
         whenever(cardReaderManager.cancelPaymentWaitingForInput()).thenReturn(false, true)
@@ -4155,7 +4182,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         statuses.emit(ProcessingPayment)
         locked.value = true
 
-        statuses.emit(WaitingForInput)
+        waiting.emit(Unit)
         locked.value = false
 
         verify(cardReaderManager, times(2)).cancelPaymentWaitingForInput()
