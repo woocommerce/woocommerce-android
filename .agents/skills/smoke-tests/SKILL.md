@@ -1,6 +1,6 @@
 ---
 name: smoke-tests
-description: Prepare the local environment for the Maestro smoke-test suite — verify tooling, select a device, collect the APK if needed, validate the .env file by variable name only, then hand the user the exact lab-store CLI command to run or run it on request.
+description: Prepare the local environment for the Maestro smoke-test suite — choose and prepare the APK, verify tooling, select a device, validate the .env file by variable name only, then hand the user the exact lab-store CLI command to run or run it on request.
 allowed-tools: Bash, Read, Edit, Write, Grep, Glob, AskUserQuestion, Skill(setup-test-stores)
 user-invocable: true
 ---
@@ -13,23 +13,36 @@ It does NOT own the test-runner mechanics. Ordering, per-flow recording, report 
 
 ## Scope (what this skill is responsible for)
 
-1. **Tooling** — set up the pinned Maestro and Java with `.maestro/scripts/configure-toolchain.sh`, and confirm `adb` is on PATH.
-2. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. Pass AVD names and the runner starts them, the tablet only when the POS flows begin. Choose the runner `--device` and `--pos-device` values with the user.
-3. **APK** — the runner installs the latest release by itself; ask only whether the user wants a local release build instead.
+1. **APK (`--apk`)** — ask what to test first: a GitHub release, the current checkout, or a local APK path. Then prepare the production release APK the runner will install.
+2. **Tooling** — set up the pinned Maestro and Java with `.maestro/scripts/configure-toolchain.sh`, and confirm `adb` is on PATH.
+3. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. Pass AVD names and the runner starts them, the tablet only when the POS flows begin. Choose the runner `--device` and `--pos-device` values with the user.
 4. **`.env.local`** — check it with `lint-env.py` and the doctor, which name missing variables without printing values.
-5. **Handoff** — print the exact CLI command. If the user explicitly asks ("run it", "go ahead", etc.), invoke the script for them and stream its output.
+5. **Handoff** — print the exact CLI command, with `--apk <apk path>`. If the user explicitly asks ("run it", "go ahead", etc.), invoke the script for them and stream its output.
 
 Everything below the handoff — P2 ordering, store selection, seed/cleanup, animation restore, retry accounting, artifact policy, HTML + JUnit reports — is handled by `.maestro/scripts/run-smoke-tests.sh`.
 
 ## Steps
 
-### 1. Check tooling
+### 1. Choose what to test (`--apk`)
+
+Ask the user which build they want to test, then prepare that APK. The runner requires `--apk <path>`: a production release build of `com.woocommerce.android` that is not debuggable. Debug and wasabi builds are rejected. The runner uninstalls the installed app and installs this APK cleanly before it runs the flows.
+
+1. **A GitHub release** (published, draft, or release candidate): list recent releases with `gh release list --limit 10`. Drafts and RCs show up when `gh` is authenticated with `gh auth login`. Confirm the tag with the user, skipping Wear OS releases (their tags end in `w`), then download the phone universal APK into `build/maestro-release-apk/`:
+   ```bash
+   mkdir -p build/maestro-release-apk
+   gh release download <tag> --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
+   ```
+   If `gh` isn't installed or logged in, tell the user to run `gh auth login` or to supply a local APK path instead.
+2. **The current checkout:** run `./gradlew :WooCommerce:assembleVanillaRelease` in the foreground. It produces `WooCommerce/build/outputs/apk/vanilla/release/WooCommerce-vanilla-release.apk`.
+3. **A local APK path:** use the path the user provides.
+
+### 2. Check tooling
 
 Run `source .maestro/scripts/configure-toolchain.sh`. It installs the pinned Maestro 2.9.0 into the workspace, selects Java 21 and fails with a clear message when either is missing. Then run `command -v adb`; if adb is missing, tell the user to install the Android SDK platform-tools and stop.
 
 Each Bash call starts a new shell, so put `source .maestro/scripts/configure-toolchain.sh &&` in front of every later command that runs Maestro, the doctor or the runner.
 
-### 2. Ensure an emulator is running
+### 3. Ensure an emulator is running
 
 Run `adb devices`. Count the lines whose second column is `device`.
 
@@ -39,15 +52,9 @@ Run `adb devices`. Count the lines whose second column is `device`.
   - If multiple → ask which one to boot.
 - **1+ devices:** proceed. For `full`, a tablet AVD must exist too; pass its name as `--pos-device` and the runner starts it, or offer `--profile core` instead.
 
-### 3. Choose the app build
-
-The runner needs the non-debuggable production package, `com.woocommerce.android`. When it is missing from the device, the runner downloads and installs the latest stable GitHub release, so there is nothing to do by default.
-
-Ask whether the user wants to test the current checkout instead. If so, run `./gradlew :WooCommerce:assembleVanillaRelease` in the foreground and pass `--apk WooCommerce/build/outputs/apk/vanilla/release/WooCommerce-vanilla-release.apk` to the runner. Debug and wasabi builds are rejected.
-
 ### 4. Validate `.maestro/.env.local`
 
-Run `.maestro/scripts/lint-env.py`, then `source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/doctor.sh --profile <profile> --device <serial>`, adding `--pos-device <tablet serial>` for `full`. Both name missing or malformed variables without printing their values, and the doctor checks the store block each flow needs: flows tagged `store_shared` use the `MAESTRO_WOO_SHARED_*` block, every other flow the `MAESTRO_WOO_LAB_*` block. `.maestro/env.example` lists every variable and what it is for.
+Run `.maestro/scripts/lint-env.py`, then `source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/doctor.sh --profile <profile> --device <serial>`, adding `--pos-device <tablet serial>` for `full`. The doctor validates tooling, `.env.local`, connected devices and the English device locale; it does not install or download an APK. Both lint and doctor name missing or malformed variables without printing their values, and the doctor checks the store block each flow needs: flows tagged `store_shared` use the `MAESTRO_WOO_SHARED_*` block, every other flow the `MAESTRO_WOO_LAB_*` block. `.maestro/env.example` lists every variable and what it is for.
 
 If the file is missing, the lint fails, a variable is missing or the lab store doesn't respond, run the `setup-test-stores` skill with the same profile. It tells the user which values to fill in themselves, creates the stores for the rest after the user confirms, and writes those values into the file. Don't ask the user to fill in values marked `[setup]` in `.maestro/env.example`, and don't read the file yourself. Run the doctor again once it finishes.
 
@@ -58,7 +65,7 @@ Never commit `.env.local`. Never ask the user to paste secret values into chat. 
 Once steps 1–4 all pass, print the command the user should run:
 
 ```
-source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/run-smoke-tests.sh --profile full --device <phone serial> --pos-device <tablet serial>
+source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/run-smoke-tests.sh --profile full --device <phone serial> --pos-device <tablet serial> --apk <apk path>
 ```
 
 Tell the user:
@@ -72,7 +79,7 @@ Tell the user:
 - Artifacts (recordings, logs, HTML + JUnit report) are written OUTSIDE the repo, under `$HOME/woocommerce-maestro-output/<timestamp>/` by default. Override with `--output-dir <path>` or the `WOO_MAESTRO_OUTPUT_DIR` env var.
 - The HTML report auto-opens at the end on macOS, or can be opened manually from the path the script prints.
 
-If the user asks to run it ("go ahead", "run it", "yes please", etc.), invoke the script yourself via `Bash` and stream its output. Pass `--apk` only if the user chose a local build in step 3.
+If the user asks to run it ("go ahead", "run it", "yes please", etc.), invoke the script yourself via `Bash` and stream its output. Always pass `--apk <apk path>` with the APK prepared in step 1.
 
 When the script exits, read the last line of its output (it prints `Report:` and `Result:` summary lines) and relay a one-line summary to the user plus the clickable `file://` path to the HTML report. If any flows failed, call out the first failing flow by name — it's usually the most actionable one.
 

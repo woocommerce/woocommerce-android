@@ -65,10 +65,9 @@ Run the pre-flight doctor when setting up a machine or changing credentials:
 .maestro/scripts/doctor.sh --profile full --device emulator-5554 --pos-device emulator-5556
 ```
 
-The doctor requires the non-debuggable production package (`com.woocommerce.android`). If it is missing from the
-selected device, the doctor downloads the universal APK from the latest stable GitHub release, verifies its published
-SHA-256 digest, and installs it. The runner enforces the same check before starting any flow. When multiple devices are
-connected, pass `--device` so installation cannot target the wrong device.
+The doctor validates tooling, `.env.local`, connected devices, and the English device locale. It does not install
+or download an APK. The runner requires `--apk <path>` (see [Which APK to run against](#which-apk-to-run-against)),
+so pass it to every run that is not `--plan`.
 
 The selected device's primary system locale must use English (`en`, with any region). The doctor and runner fail before
 APK setup or Maestro execution when another language is primary; they do not change the device language automatically.
@@ -130,19 +129,26 @@ is reused.
 
 ### Which APK to run against
 
-To run the flows against the current checkout instead of the release the
-doctor installs, for example while a branch adds test tags that the last
-release does not have yet, build it and pass it in with `--apk`:
+The runner requires `--apk <path>`: a production release APK of `com.woocommerce.android`. Pass one of these:
 
-```bash
-./gradlew :WooCommerce:assembleVanillaRelease
-.maestro/scripts/run-smoke-tests.sh --apk WooCommerce/build/outputs/apk/vanilla/release/WooCommerce-vanilla-release.apk
-```
+- A published, draft, or release-candidate release. List releases with `gh release list --limit 10` (drafts and
+  RCs show up when `gh` is authenticated with `gh auth login`), skipping Wear OS releases (their tags end in `w`), then download the phone universal APK:
 
-Only the Vanilla release variant passes the package and debuggable checks
-described above.
+  ```bash
+  mkdir -p build/maestro-release-apk
+  gh release download <tag> --pattern 'WooCommerce-<tag>-universal.apk' --dir build/maestro-release-apk --clobber
+  ```
 
-Whenever the runner installs an APK, downloaded or passed in, it validates it
+- The current checkout, for example while a branch adds test tags that the last release does not have yet:
+
+  ```bash
+  ./gradlew :WooCommerce:assembleVanillaRelease
+  .maestro/scripts/run-smoke-tests.sh --apk WooCommerce/build/outputs/apk/vanilla/release/WooCommerce-vanilla-release.apk
+  ```
+
+Only the Vanilla release variant passes the package and debuggable checks described under "The runner" below.
+
+Whenever the runner installs an APK, it validates it
 with `aapt` first, so `aapt` has to be on `PATH` or under `build-tools` in
 `ANDROID_HOME` or `ANDROID_SDK_ROOT`.
 
@@ -158,24 +164,23 @@ The configured store must have at least one existing customer with an email addr
 Default local run: `smoke_core` only, quarantine excluded, each flow against its own store.
 
 ```bash
-.maestro/scripts/run-smoke-tests.sh
+.maestro/scripts/run-smoke-tests.sh --apk path/to/WooCommerce.apk
 ```
 
 Common variants:
 
 ```bash
-.maestro/scripts/run-smoke-tests.sh --profile core
+.maestro/scripts/run-smoke-tests.sh --profile core --apk path/to/WooCommerce.apk
 .maestro/scripts/run-smoke-tests.sh --plan --profile full
-.maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device Pixel_Tablet_API_35
-.maestro/scripts/run-smoke-tests.sh --profile pos --device Pixel_Tablet_API_35
+.maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device Pixel_Tablet_API_35 --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --profile pos --device Pixel_Tablet_API_35 --apk path/to/WooCommerce.apk
 .maestro/scripts/doctor.sh --profile full --device emulator-5554 --pos-device emulator-5556
-.maestro/scripts/run-smoke-tests.sh --device emulator-5554
-.maestro/scripts/run-smoke-tests.sh --apk /path/to/WooCommerce-production-release.apk
-.maestro/scripts/run-smoke-tests.sh --include-tags smoke_extended --include-quarantine --seed
-.maestro/scripts/run-smoke-tests.sh --include-tags quarantine --seed .maestro/flows/orders_create.yaml
-.maestro/scripts/run-smoke-tests.sh --store shared --include-tags smoke_core
-.maestro/scripts/run-smoke-tests.sh --repeat 3 --store lab --include-tags smoke_core
-.maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device emulator-5556 --rerun-failed ~/woocommerce-maestro-output/20260708141815/report.xml
+.maestro/scripts/run-smoke-tests.sh --device emulator-5554 --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --include-tags smoke_extended --include-quarantine --seed --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --include-tags quarantine --seed .maestro/flows/orders_create.yaml --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --store shared --include-tags smoke_core --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --repeat 3 --store lab --include-tags smoke_core --apk path/to/WooCommerce.apk
+.maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device emulator-5556 --rerun-failed ~/woocommerce-maestro-output/20260708141815/report.xml --apk path/to/WooCommerce.apk
 ```
 
 Profiles are copy/paste-safe presets:
@@ -204,11 +209,11 @@ store, device, APK, repeat, and profile options.
 
 The runner:
 
-- targets the production package (`com.woocommerce.android`) and rejects dev or debuggable APKs;
-- downloads and installs the latest stable GitHub release when no production app or candidate APK is installed;
-- uninstalls the app before it installs an APK, so a run with `--apk` starts from a fresh install;
+- requires `--apk <path>`, checks with `aapt` that it is the non-debuggable production package
+  (`com.woocommerce.android`), and rejects dev or debuggable builds. It uninstalls the app before it installs the
+  APK, so every run starts from a fresh install;
 - sets the app language to German for the localization flow and resets it afterwards;
-- installs the latest release, logs in and installs the `--apk` build over it for the upgrade flow, so that build has to be signed with the release key;
+- installs the newest published release, logs in and installs the `--apk` build over it for the upgrade flow, so that build has to be signed with the release key;
 - selects one connected device automatically, or prompts when several are attached, and runs the POS flows on
   `--pos-device`;
 - captures and restores animation settings;
@@ -223,6 +228,8 @@ The runner:
 - retries each failed non-destructive flow once and records pass-on-retry as a passing flaky result;
 - preserves flaky status in HTML/JUnit reports and `--rerun-failed` selection without failing the runner;
 - never blindly retries a failed destructive mutation; cleanup runs first and the failure remains visible;
+- when a failed flow's screen shows a WordPress.com verification challenge (an email code for a flagged account, or a 2FA code),
+  skips the retry and the remaining WordPress.com flows on that store, and reports the cause in the run;
 - redacts `MAESTRO_WOO_*` values from logs;
 - stores artifacts outside the repo under `$HOME/woocommerce-maestro-output/<timestamp>/`;
 - writes copy/paste commands into the HTML report for rerunning the same selection, rerunning failed flows, and running
@@ -242,7 +249,7 @@ The runner:
 - `system_surface`: flow enters Android-owned UI; assertions stop at the documented handoff boundary.
 - `destructive`: mutates store data.
 - `store_shared`: runs against the shared store unless `--store` is passed; never combined with `destructive`.
-- `app_upgrade`: the runner installs the latest release, logs in and installs the `--apk` build over it first. Needs
+- `app_upgrade`: the runner installs the newest published release, logs in and installs the `--apk` build over it first. Needs
   an `--apk` signed with the release key.
 - `quarantine`: failing flows kept out of runs until they are fixed, excluded unless `--include-quarantine` is passed
   or `--include-tags` names it.

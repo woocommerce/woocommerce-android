@@ -54,7 +54,7 @@ command-line argument.
    source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/doctor.sh --profile <profile>
    ```
 
-   Ignore the doctor's device and APK checks; the `smoke-tests` skill handles those. Sort
+   Ignore the doctor's device checks; the `smoke-tests` skill handles those. Sort
    every variable the doctor reports as missing by the tag above it in
    `.maestro/env.example`. If the lint fails, give the developer the line number and the fix
    it names, usually wrapping the value in single quotes.
@@ -137,7 +137,7 @@ command-line argument.
 
 10. **Check again and hand off.** Run step 3 again. Report the URLs of the sites you
     configured, the lab store's blog ID if you configured it, and any variable still
-    missing; never a credential. To run the suite, use the `smoke-tests` skill, which picks
+    missing; never a credential. To run the suite, use the `smoke-tests` skill, which prepares the APK, picks
     the devices and prints the run command.
 
 ## What the provisioned store supports
