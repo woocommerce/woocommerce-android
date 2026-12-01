@@ -71,9 +71,8 @@ class AutoSyncPriceModifier @Inject constructor(val createUpdateOrderUseCase: Cr
     ): Flow<CreateUpdateOrder.OrderUpdateStatus> {
         return createUpdateOrderUseCase(
             changes
-                // Dedupe before filtering, so re-adding an item after the draft was emptied still syncs
-                .distinctUntilChanged(::arePriceModifiersEquivalent)
-                .filter { it.containsPriceModifiers() },
+                .filter { it.containsPriceModifiers() }
+                .distinctUntilChanged(::arePriceModifiersEquivalent),
             retryTrigger
         )
     }
