@@ -498,7 +498,9 @@ class WooPosCardReaderConnectionController(
             _state.value is Connected ||
             _state.value is WooPosCardReaderConnectionState.UpdateRequired ||
             _state.value is WooPosCardReaderConnectionState.UpdateAvailable ||
-            _state.value is WooPosCardReaderConnectionState.UpdateCompleted
+            _state.value is WooPosCardReaderConnectionState.UpdateCompleted ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailed ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailedBatteryLow
 
     private fun handleReadersFound(
         bluetoothReaders: List<CardReader>,
