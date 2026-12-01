@@ -113,7 +113,7 @@ class WooPosAppPinningGuideDialogTest {
     }
 
     @Test
-    fun closeIllustrationAndStepsStayInPlaceBetweenSlides() {
+    fun closeAndStepsStayInPlaceBetweenSlides() {
         setGuide(TABLET)
         val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close))
         val closeBounds = close.getUnclippedBoundsInRoot()

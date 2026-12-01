@@ -26,6 +26,7 @@ import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -64,9 +65,12 @@ class WooPosSettingsViewModelTest {
         on { getOrNull() }.thenAnswer { site.value }
     }
     private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unlocked(ADMIN))
+    private val sessionCurrent = MutableStateFlow(true)
     private val accessSession: WooPosAccessSession = mock {
         on { state }.thenReturn(sessionState)
-        on { allows(any()) }.thenAnswer { sessionState.value.allows(it.getArgument(0)) }
+        on { isSessionCurrent }.thenAnswer { sessionCurrent.value }
+        on { approvalScopeChanges }.thenReturn(combine(sessionState, sessionCurrent) { _, _ -> Unit })
+        on { allows(any()) }.thenAnswer { sessionCurrent.value && sessionState.value.allows(it.getArgument(0)) }
     }
 
     @Test
@@ -490,6 +494,7 @@ class WooPosSettingsViewModelTest {
         runTest {
             // GIVEN
             val viewModel = createViewModelWithNoEvents()
+            viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
             viewModel.showAppPinningGuide()
             viewModel.showAppPinningGuideSlide(TURN_ON)
 
@@ -501,12 +506,16 @@ class WooPosSettingsViewModelTest {
 
             // THEN
             assertThat(viewModel.state.value.dialogState).isEqualTo(guideOn(TURN_ON))
+            assertThat(viewModel.state.value.currentDestination)
+                .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
+            assertThat(viewModel.state.value.showingDetail).isTrue()
         }
 
     @Test
-    fun `given the App Pinning guide, when POS locks and a Cashier unlocks, then the guide closes`() = runTest {
+    fun `given the Security guide, when a Cashier unlocks, then Settings returns to an allowed destination`() = runTest {
         // GIVEN
         val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
         viewModel.showAppPinningGuide()
         viewModel.showAppPinningGuideSlide(TURN_ON)
 
@@ -520,6 +529,8 @@ class WooPosSettingsViewModelTest {
         // THEN
         assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
+        assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
+        assertThat(viewModel.state.value.showingDetail).isFalse()
     }
 
     @Test
@@ -587,6 +598,26 @@ class WooPosSettingsViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
+    }
+
+    @Test
+    fun `given a locked guide, when logout invalidates authority before site clearing, then Settings resets`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
+        viewModel.showAppPinningGuide()
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        advanceUntilIdle()
+
+        // WHEN
+        sessionCurrent.value = false
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(site.value?.id).isEqualTo(1)
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
+        assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
+        assertThat(viewModel.state.value.showingDetail).isFalse()
     }
 
     private fun guideOn(slide: WooPosAppPinningGuideSlide) =

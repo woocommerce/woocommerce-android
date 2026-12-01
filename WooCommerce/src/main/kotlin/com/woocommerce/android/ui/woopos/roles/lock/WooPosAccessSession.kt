@@ -50,7 +50,7 @@ class WooPosAccessSession @Inject constructor(
         !flagEnabled || (isSessionCurrent && _state.value.allows(capability))
 
     @get:AnyThread
-    private val isSessionCurrent: Boolean
+    internal val isSessionCurrent: Boolean
         get() = initialLogoutVersion == logoutVersion.value && localSiteId == selectedSite.getOrNull()?.id
 
     @AnyThread

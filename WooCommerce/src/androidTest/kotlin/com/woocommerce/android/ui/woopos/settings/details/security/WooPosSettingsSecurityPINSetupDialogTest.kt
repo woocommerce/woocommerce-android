@@ -269,11 +269,11 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
-    fun successContinueClosesTheFlow() {
+    fun adminReplacementSuccessDoneClosesTheFlow() {
         setDialog(mutableStateOf(Saved(ADMIN, offersAppPinning = false)))
 
         // WHEN
-        composeTestRule.onNodeWithText(context.getString(R.string.continue_button)).assertIsEnabled().performClick()
+        composeTestRule.onNodeWithText(context.getString(R.string.done)).assertIsEnabled().performClick()
 
         // THEN
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_success)).assertIsDisplayed()
@@ -353,16 +353,17 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
-    fun phoneSuccessOffersOnlyContinueNearTheBottom() {
+    fun phoneCashierSuccessOffersOnlyDoneNearTheBottom() {
         setPhoneDialog(Saved(CASHIER, offersAppPinning = false), DpSize(400.dp, 800.dp))
 
         composeTestRule.onNodeWithContentDescription(close).assertDoesNotExist()
-        val continueBounds = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
+        composeTestRule.onNodeWithText(context.getString(R.string.continue_button)).assertDoesNotExist()
+        val doneBounds = composeTestRule.onNodeWithText(context.getString(R.string.done))
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
 
-        assertThat(continueBounds.top.value).isGreaterThan(700f)
-        assertThat((continueBounds.right - continueBounds.left).value).isGreaterThan(320f)
+        assertThat(doneBounds.top.value).isGreaterThan(700f)
+        assertThat((doneBounds.right - doneBounds.left).value).isGreaterThan(320f)
     }
 
     @Test
@@ -420,17 +421,16 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     onUIEvent = {},
                     onClose = {},
                     onSetUpAppPinning = {},
-                    savedActionLabel = context.getString(R.string.continue_button),
                 )
             }
         }
         composeTestRule.runOnIdle { state.value = Saved(ADMIN, offersAppPinning = false) }
-        val continueNode = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
-        val originalBounds = continueNode.getUnclippedBoundsInRoot()
+        val doneNode = composeTestRule.onNodeWithText(context.getString(R.string.done))
+        val originalBounds = doneNode.getUnclippedBoundsInRoot()
 
         restorationTester.emulateSavedInstanceStateRestore()
 
-        assertThat(continueNode.getUnclippedBoundsInRoot()).isEqualTo(originalBounds)
+        assertThat(doneNode.getUnclippedBoundsInRoot()).isEqualTo(originalBounds)
     }
 
     private fun setPhoneDialog(state: WooPosSettingsSecurityPINSetupState, size: DpSize, fontScale: Float = 1f) {
@@ -464,7 +464,6 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                         onUIEvent = {},
                         onClose = {},
                         onSetUpAppPinning = {},
-                        savedActionLabel = context.getString(R.string.continue_button),
                     )
                 }
             }
@@ -483,7 +482,6 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     onUIEvent = { events += it },
                     onClose = { closeCount++ },
                     onSetUpAppPinning = { setUpAppPinningCount++ },
-                    savedActionLabel = context.getString(R.string.continue_button),
                 )
             }
         }

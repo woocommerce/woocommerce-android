@@ -302,13 +302,6 @@ private fun SettingsDialogs(
         onUIEvent = pinSetup::onUIEvent,
         onClose = onDismissDialog,
         onSetUpAppPinning = onShowAppPinningGuide,
-        savedActionLabel = stringResource(
-            if (editor?.changingPIN == true || pinSetupRole == WooPosLocalRole.CASHIER) {
-                R.string.done
-            } else {
-                R.string.continue_button
-            }
-        ),
     )
 
     WooPosAppPinningGuideDialog(

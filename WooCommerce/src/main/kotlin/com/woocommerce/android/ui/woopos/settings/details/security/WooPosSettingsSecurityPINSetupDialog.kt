@@ -106,7 +106,6 @@ fun WooPosSettingsSecurityPINSetupDialog(
     isFullScreen: Boolean = currentWooPosBreakpoint() == WooPosBreakpoint.Phone,
     chooseTitle: String? = null,
     confirmTitle: String? = null,
-    savedActionLabel: String,
 ) {
     val shouldDismiss = isVisible && state == AccessUnavailable
     LaunchedEffect(shouldDismiss) {
@@ -124,13 +123,11 @@ fun WooPosSettingsSecurityPINSetupDialog(
             if (shown.canGoBack) goBack() else close()
         }
         AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut()) {
-            val shownSavedActionLabel = remember { savedActionLabel }
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceBright) {
                 PINSetupPhoneContent(
                     shown,
                     resolvedChooseTitle,
                     resolvedConfirmTitle,
-                    shownSavedActionLabel,
                     sendEvent,
                     close,
                     onSetUpAppPinning,
@@ -147,13 +144,11 @@ fun WooPosSettingsSecurityPINSetupDialog(
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
             onDismissRequest = close,
         ) {
-            val shownSavedActionLabel = remember { savedActionLabel }
             BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
             PINSetupDialogContent(
                 shown,
                 resolvedChooseTitle,
                 resolvedConfirmTitle,
-                shownSavedActionLabel,
                 sendEvent,
                 close,
                 onSetUpAppPinning,
@@ -167,7 +162,6 @@ private fun PINSetupPhoneContent(
     state: WooPosSettingsSecurityPINSetupState,
     chooseTitle: String,
     confirmTitle: String,
-    savedActionLabel: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
@@ -178,7 +172,7 @@ private fun PINSetupPhoneContent(
             is Entry -> PINSetupPhoneEntry(state, chooseTitle, confirmTitle, onUIEvent)
             is Saving, AccessUnavailable -> PINSetupProgress()
             is Saved, AppPinningOffer -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                PINSetupCompletion(state, savedActionLabel, onUIEvent, onClose, onSetUpAppPinning, bodyHeight)
+                PINSetupCompletion(state, onUIEvent, onClose, onSetUpAppPinning, bodyHeight)
             }
         }
     }
@@ -246,7 +240,6 @@ private fun PINSetupDialogContent(
     state: WooPosSettingsSecurityPINSetupState,
     chooseTitle: String,
     confirmTitle: String,
-    savedActionLabel: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
@@ -277,7 +270,6 @@ private fun PINSetupDialogContent(
                 is Saving, AccessUnavailable -> Spacer(Modifier.height(entryHeight.dp))
                 is Saved, AppPinningOffer -> PINSetupCompletion(
                     state,
-                    savedActionLabel,
                     onUIEvent,
                     onClose,
                     onSetUpAppPinning,
@@ -473,7 +465,6 @@ private val Error.messageRes: Int
 @Composable
 private fun PINSetupCompletion(
     state: WooPosSettingsSecurityPINSetupState,
-    savedActionLabel: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
@@ -501,7 +492,7 @@ private fun PINSetupCompletion(
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 WooPosButton(
-                    text = savedActionLabel,
+                    text = stringResource(if (shown.offersAppPinning) R.string.continue_button else R.string.done),
                     onClick = {
                         if (shown.offersAppPinning) {
                             onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
@@ -603,7 +594,6 @@ private fun PINSetupDialogPreview(state: WooPosSettingsSecurityPINSetupState) {
             onUIEvent = {},
             onClose = {},
             onSetUpAppPinning = {},
-            savedActionLabel = stringResource(R.string.continue_button),
         )
     }
 }

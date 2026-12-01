@@ -63,14 +63,15 @@ class WooPosSettingsViewModel @Inject constructor(
 
     private fun closeAppPinningGuideWithoutAccess() {
         viewModelScope.launch {
-            combine(accessSession.state, selectedSite.observe()) { session, site -> session to site?.id }
-                .collect { (session, siteId) ->
+            combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
+                .collect { siteId ->
                     _state.update { current ->
                         val guide = current.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                        val lostAccess = !session.isLocked &&
-                            !accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
-                        if (guide != null && (guide.siteId != siteId || lostAccess)) {
-                            current.copy(dialogState = WooPosSettingsDialogState.Hidden)
+                        val canManageSettings = accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
+                        val canResume = accessSession.isSessionCurrent &&
+                            (accessSession.state.value.isLocked || canManageSettings)
+                        if (guide != null && (guide.siteId != siteId || !canResume)) {
+                            WooPosSettingsState()
                         } else {
                             current
                         }

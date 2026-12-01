@@ -3,22 +3,31 @@ package com.woocommerce.android.ui.woopos.settings.details.security.apppinning
 import android.app.ActivityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.delay
 
-/**
- * Whether Android keeps POS pinned to the screen right now. Pinning starts from Recents, which resumes POS, and
- * unpinning moves focus to the system, so both moments read the state again. Finishing the guide never sets it.
- */
+/** Android can finish pinning after POS resumes, without another lifecycle or focus callback. */
 @Composable
 fun rememberIsAppPinned(): Boolean {
     val activityManager = LocalContext.current.getSystemService(ActivityManager::class.java)
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isWindowFocused = LocalWindowInfo.current.isWindowFocused
-    return remember(activityManager, lifecycleState, isWindowFocused) {
-        activityManager?.lockTaskModeState?.let { it != ActivityManager.LOCK_TASK_MODE_NONE } == true
+    val isPinned by produceState(false, activityManager, lifecycleState, isWindowFocused) {
+        value = isWooPosAppPinned(activityManager?.lockTaskModeState)
+        if (lifecycleState != Lifecycle.State.RESUMED || !isWindowFocused) return@produceState
+        while (true) {
+            delay(STATUS_REFRESH_MILLIS)
+            value = isWooPosAppPinned(activityManager?.lockTaskModeState)
+        }
     }
+    return isPinned
 }
+
+internal fun isWooPosAppPinned(lockTaskMode: Int?): Boolean = lockTaskMode == ActivityManager.LOCK_TASK_MODE_PINNED
+
+private const val STATUS_REFRESH_MILLIS = 1_000L
