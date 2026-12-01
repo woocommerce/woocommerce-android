@@ -146,7 +146,7 @@ private fun OnboardingGuideStep(
             ) {
                 WooPosText(
                     text = stringResource(step.title),
-                    style = WooPosTypography.Heading,
+                    style = WooPosTypography.BodyLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -154,7 +154,7 @@ private fun OnboardingGuideStep(
                 )
                 WooPosText(
                     text = stringResource(step.message),
-                    style = WooPosTypography.BodyLarge,
+                    style = WooPosTypography.BodyMedium,
                     color = WooPosTheme.colors.onSurfaceVariantHighest,
                     textAlign = TextAlign.Center,
                 )
@@ -185,7 +185,7 @@ private fun LearnMoreButton(onClick: () -> Unit) {
         )
         WooPosText(
             text = stringResource(R.string.woopos_onboarding_guide_learn_more),
-            style = WooPosTypography.BodyLarge,
+            style = WooPosTypography.BodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .padding(start = WooPosSpacing.Small.value)
