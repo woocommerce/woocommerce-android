@@ -38,7 +38,6 @@ Configured in [`.mcp.json`](../.mcp.json).
 
 | Name | What it does | When to use | Example | Owner | Availability |
 |---|---|---|---|---|---|
-| [AI Code Review](../.github/workflows/ai-code-review.yml) | Posts an AI review on a PR | Runs on PR open. Re-run on demand | Comment `@claude review` on the PR | Woo Mobile | CI |
 | [Claude Review Recommendation](../.github/workflows/claude-review-recommendation.yml) | Labels a PR `review: recommended` or `review: optional` | Runs on every PR push | Automatic | Woo Mobile | CI |
 | [Claude Build Analysis](../.buildkite/claude-analysis.yml) | Explains a failing Buildkite build in the build annotations and links them from a PR comment | Runs when a build fails | Automatic | Woo Mobile | CI |
 

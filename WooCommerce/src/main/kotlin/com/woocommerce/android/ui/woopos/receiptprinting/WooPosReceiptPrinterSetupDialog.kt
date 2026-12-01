@@ -68,9 +68,11 @@ import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterCon
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.MissingBluetoothPermission
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.NoPrintersFound
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.Searching
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 
 @Composable
 fun WooPosReceiptPrinterSetupDialog(
+    source: ReceiptPrinterSetupSource,
     viewModel: WooPosReceiptPrinterSetupViewModel = hiltViewModel(),
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
@@ -90,7 +92,7 @@ fun WooPosReceiptPrinterSetupDialog(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.startSetup()
+        viewModel.startSetup(source)
     }
 
     // The host can replace this dialog without dismissing it, so the setup is cancelled whenever the dialog leaves
@@ -102,7 +104,10 @@ fun WooPosReceiptPrinterSetupDialog(
     }
 
     LaunchedEffect(state) {
-        if (state is Connected) currentOnConnectionSuccess()
+        if (state is Connected) {
+            viewModel.onConnected(source)
+            currentOnConnectionSuccess()
+        }
     }
 
     LaunchedEffect(lifecycleOwner) {
@@ -259,7 +264,7 @@ private fun WooPosReceiptPrinterConnectionState.showsCloseButton(): Boolean = wh
     is MissingBluetoothPermission, BluetoothOff, NoPrintersFound, DiscoveryFailed, is ConnectionFailed -> false
 }
 
-private data class SetupButton(
+internal data class SetupButton(
     val text: String,
     val onClick: () -> Unit,
 )
@@ -287,17 +292,19 @@ private fun IllustratedContent(title: String, message: String) {
 }
 
 @Composable
-private fun MessageContent(
+internal fun MessageContent(
     title: String,
     message: String,
     icon: ImageVector,
     primaryButton: SetupButton,
+    modifier: Modifier = Modifier,
     secondaryButton: SetupButton? = null,
     link: SetupButton? = null,
     onCancelClicked: (() -> Unit)? = null,
 ) {
     WooPosConnectionDialogContent(
         title = title,
+        modifier = modifier,
         visual = {
             Image(
                 imageVector = icon,
@@ -348,7 +355,7 @@ private fun MessageContent(
         }
 
         if (onCancelClicked != null) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
             WooPosOutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
