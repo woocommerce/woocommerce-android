@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -282,11 +280,7 @@ fun WooPosCardReaderConnectionDialogContent(
             },
             contentKey = { it::class },
             label = "CardReaderConnectionStateTransition",
-            modifier = if (isFullScreen) {
-                Modifier.fillMaxSize()
-            } else {
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            },
+            modifier = if (isFullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
         ) { currentState ->
             when (currentState) {
                 is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {
