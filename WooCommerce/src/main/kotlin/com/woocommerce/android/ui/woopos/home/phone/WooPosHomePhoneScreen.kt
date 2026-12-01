@@ -100,6 +100,7 @@ private fun WooPosHomePhoneContent(
                 WooPosHomeState.PhoneScreen.Checkout -> WooPosPhoneTotalsScreen(
                     onBack = { onHomeUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked) },
                     viewModel = totalsViewModel,
+                    isLeaving = screen != state.phoneScreen,
                 )
             }
         }
