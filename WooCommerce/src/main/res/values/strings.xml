@@ -4682,6 +4682,9 @@
     <string name="woopos_receipt_taxes">Taxes</string>
     <string name="woopos_receipt_amount_paid">Amount Paid</string>
     <string name="woopos_receipt_notes">Notes</string>
+    <string name="woopos_page_indicator_label">Page</string>
+    <string name="woopos_page_indicator_position">%1$d of %2$d</string>
+    <string name="woopos_page_indicator_named_position">%1$s, %2$s</string>
 
     <string name="customers_details_customer_section">Customer</string>
     <string name="customers_details_orders_section">Orders</string>
