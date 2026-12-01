@@ -808,7 +808,7 @@ class OrderDetailViewModel @Inject constructor(
 
     private fun loadMissingStateNames(order: Order) = launch {
         if (fetchMissingStateNames(listOf(order.billingAddress, order.shippingAddress))) {
-            orderDetailRepository.getOrderById(navArgs.orderId)?.let { _order.value = it }
+            reloadOrderDetails()
         }
     }
 
