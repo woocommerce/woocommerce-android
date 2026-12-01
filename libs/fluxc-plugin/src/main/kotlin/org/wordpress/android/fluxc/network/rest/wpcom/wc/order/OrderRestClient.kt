@@ -1248,7 +1248,8 @@ class OrderRestClient @Inject constructor(
             "needs_payment",
             "needs_processing",
             "shipping_tax",
-            "created_via"
+            "created_via",
+            "additional_checkout_fields"
         ).joinToString(separator = ",")
 
         private val TRACKING_FIELDS = arrayOf(

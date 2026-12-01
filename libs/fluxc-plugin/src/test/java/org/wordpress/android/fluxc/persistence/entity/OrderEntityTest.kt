@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
+import org.wordpress.android.fluxc.model.order.AdditionalCheckoutFields
 
 class OrderEntityTest {
     @Test
@@ -89,11 +90,33 @@ class OrderEntityTest {
         assertThat(result.single().taxes?.single()?.rateId).isNull()
     }
 
+    @Test
+    fun `when additionalCheckoutFields column is empty (migration default), then getAdditionalCheckoutFields returns null`() = runTest {
+        val result = orderEntity(additionalCheckoutFields = "").getAdditionalCheckoutFields()
+
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun `when additionalCheckoutFields column holds json, then getAdditionalCheckoutFields parses it`() = runTest {
+        val entity = orderEntity(
+            additionalCheckoutFields = """{"contact": [{"id": "ns/gift", "label": "Gift wrap", "value": "Yes"}]}""",
+        )
+
+        val result = entity.getAdditionalCheckoutFields()
+
+        assertThat(result?.contact).containsExactly(
+            AdditionalCheckoutFields.Field(id = "ns/gift", label = "Gift wrap", type = null, value = "Yes")
+        )
+        assertThat(result?.billing).isEmpty()
+    }
+
     private fun orderEntity(
         giftCards: String = "",
         lineItems: String = "",
         shippingLines: String = "",
         feeLines: String = "",
+        additionalCheckoutFields: String = "",
     ) = OrderEntity(
         localSiteId = LocalId(1),
         orderId = 1L,
@@ -101,5 +124,6 @@ class OrderEntityTest {
         lineItems = lineItems,
         shippingLines = shippingLines,
         feeLines = feeLines,
+        additionalCheckoutFields = additionalCheckoutFields,
     )
 }
