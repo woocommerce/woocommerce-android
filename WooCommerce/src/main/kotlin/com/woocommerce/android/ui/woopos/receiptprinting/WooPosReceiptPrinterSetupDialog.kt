@@ -349,7 +349,7 @@ internal fun MessageContent(
         WooPosButton(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(primaryButton.semanticsModifier()),
+                .setupButtonSemantics(primaryButton),
             text = primaryButton.text,
             onClick = primaryButton.onClick,
         )
@@ -376,16 +376,17 @@ internal fun MessageContent(
     }
 }
 
-private fun SetupButton.semanticsModifier(): Modifier = contentDescription?.let { description ->
-    Modifier.clearAndSetSemantics {
-        this.contentDescription = description
+private fun Modifier.setupButtonSemantics(button: SetupButton): Modifier {
+    val description = button.contentDescription ?: return this
+    return clearAndSetSemantics {
+        contentDescription = description
         role = Role.Button
         onClick {
-            this@semanticsModifier.onClick()
+            button.onClick()
             true
         }
     }
-} ?: Modifier
+}
 
 @Composable
 private fun MissingBluetoothPermissionContent(
