@@ -58,6 +58,11 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
     private val softwareUpdateManager: SoftwareUpdateManager = mock()
     private val terminalListener: TerminalListenerImpl = mock {
         on { readerStatus }.thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+        on { paymentStatus }.thenReturn(
+            MutableStateFlow(
+                com.stripe.stripeterminal.external.models.PaymentStatus.NOT_READY
+            )
+        )
     }
 
     private val supportedReaders =

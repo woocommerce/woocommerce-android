@@ -50,6 +50,25 @@ class WooPosAutoLockTest {
     private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
+    fun `given two payment screens, when the old screen clears, then the active payment still pauses inactivity`() = runTest {
+        val oldScreen = Any()
+        val currentScreen = Any()
+        startInactivityTimer()
+        autoLock.onPaymentInProgressChanged(oldScreen, true)
+        autoLock.onPaymentInProgressChanged(currentScreen, true)
+
+        autoLock.onPaymentInProgressChanged(oldScreen, false)
+        advanceTimeBy(ONE_MINUTE + 1)
+
+        assertThat(autoLock.isPaymentInProgress.value).isTrue()
+        verify(accessSession, never()).lock()
+        autoLock.onPaymentInProgressChanged(currentScreen, false)
+        runCurrent()
+        advanceTimeBy(ONE_MINUTE + 1)
+        verify(accessSession).lock()
+    }
+
+    @Test
     fun `given unlocked staff, when the timeout passes without activity, then POS locks`() = runTest {
         // GIVEN
         startInactivityTimer()
@@ -167,7 +186,7 @@ class WooPosAutoLockTest {
     fun `given a payment in progress, when the timeout passes, then POS stays unlocked`() = runTest {
         // GIVEN
         startInactivityTimer()
-        autoLock.onPaymentInProgressChanged(true)
+        autoLock.onPaymentInProgressChanged(this, true)
 
         // WHEN
         advanceTimeBy(ONE_MINUTE * 2)
@@ -181,7 +200,7 @@ class WooPosAutoLockTest {
         // GIVEN
         startInactivityTimer()
         advanceTimeBy(ONE_MINUTE - 1_000)
-        autoLock.onPaymentInProgressChanged(true)
+        autoLock.onPaymentInProgressChanged(this, true)
         runCurrent()
         advanceTimeBy(ONE_MINUTE * 2)
         whenever(clock.milliseconds()).thenReturn(ONE_MINUTE * 3)
@@ -189,7 +208,7 @@ class WooPosAutoLockTest {
         verify(accessSession, never()).lock()
 
         // WHEN
-        autoLock.onPaymentInProgressChanged(false)
+        autoLock.onPaymentInProgressChanged(this, false)
         runCurrent()
         advanceTimeBy(ONE_MINUTE - 1)
         runCurrent()
@@ -355,7 +374,7 @@ class WooPosAutoLockTest {
     @Test
     fun `given a payment in progress, when locking manually, then POS stays unlocked`() = runTest {
         // GIVEN
-        autoLock.onPaymentInProgressChanged(true)
+        autoLock.onPaymentInProgressChanged(this, true)
 
         // WHEN
         autoLock.lockManually()

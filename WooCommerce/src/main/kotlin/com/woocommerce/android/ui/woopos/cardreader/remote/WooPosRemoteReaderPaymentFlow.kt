@@ -22,15 +22,20 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CardReaderTransport
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
 class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private val cardReaderStore: CardReaderStore,
+    private val accessSession: WooPosAccessSession,
     private val remoteReaderSession: WooPosRemoteReaderSession,
     private val selectedSite: SelectedSite,
     private val cardReaderPaymentOrderHelper: CardReaderPaymentOrderHelper,
@@ -50,7 +55,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         trackingInfoKeeper.setPaymentMethodType(PaymentMethodType.UNKNOWN.stringRepresentation)
         trackingInfoKeeper.setCardReaderModel(TAP_TO_PAY_READER_MODEL)
         trackingInfoKeeper.setTransport(CardReaderTransport.WIFI_LAN.value)
-        val result = collectInternal(order, onCaptureStarting)
+        val result = collectWithLock(order, onCaptureStarting)
         when (result) {
             Result.Completed -> paymentsFlowTracker.trackPaymentSucceeded(order)
             is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(
@@ -60,6 +65,34 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             )
         }
         return result
+    }
+
+    private suspend fun collectWithLock(order: Order, onCaptureStarting: suspend () -> Unit): Result = coroutineScope {
+        val siteId = selectedSite.get().id
+        var cancelledForLock = false
+        val lockObserver = launch {
+            accessSession.state.collect { state ->
+                if (state.isLocked) {
+                    cancelledForLock = remoteReaderSession.cancelPaymentWaitingForInput() || cancelledForLock
+                }
+            }
+        }
+        try {
+            var result: Result
+            do {
+                accessSession.state.first { !it.isLocked }
+                if (selectedSite.getOrNull()?.id != siteId) {
+                    return@coroutineScope Result.Failed(genericFailureMessage(), "store_changed")
+                }
+                cancelledForLock = false
+                result = collectInternal(order, onCaptureStarting)
+            } while (cancelledForLock && result is Result.Failed &&
+                result.errorType == CardPaymentStatusErrorType.Canceled
+            )
+            result
+        } finally {
+            lockObserver.cancel()
+        }
     }
 
     private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
@@ -108,6 +141,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             ),
         )
 
+        accessSession.state.first { !it.isLocked }
         return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)
     }
 

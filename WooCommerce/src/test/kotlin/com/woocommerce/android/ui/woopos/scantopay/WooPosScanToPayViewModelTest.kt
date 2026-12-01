@@ -73,8 +73,11 @@ class WooPosScanToPayViewModelTest {
         whenever(priceFormat(BigDecimal("42.00"))).thenReturn("$42.00")
     }
 
+    private val autoLock = mock<com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock>()
+
     private fun createViewModel() = WooPosScanToPayViewModel(
         repository = repository,
+        autoLock = autoLock,
         childrenToParentEventSender = childrenToParentEventSender,
         analyticsTracker = tracker,
         resourceProvider = resourceProvider,
@@ -105,6 +108,7 @@ class WooPosScanToPayViewModelTest {
         val showing = state as WooPosScanToPayState.ShowingQR
         assertThat(showing.paymentUrl).isEqualTo("https://example.com/pay/abc")
         assertThat(showing.totalText).isEqualTo("Order total: $42.00")
+        verify(autoLock).onPaymentInProgressChanged(viewModel, true)
     }
 
     @Test
@@ -350,6 +354,7 @@ class WooPosScanToPayViewModelTest {
         // WHEN
         val viewModel = WooPosScanToPayViewModel(
             repository = repository,
+            autoLock = autoLock,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = tracker,
             resourceProvider = resourceProvider,
@@ -377,6 +382,7 @@ class WooPosScanToPayViewModelTest {
             // GIVEN
             val viewModel = WooPosScanToPayViewModel(
                 repository = repository,
+                autoLock = autoLock,
                 childrenToParentEventSender = childrenToParentEventSender,
                 analyticsTracker = tracker,
                 resourceProvider = resourceProvider,
@@ -403,6 +409,7 @@ class WooPosScanToPayViewModelTest {
         // GIVEN
         val viewModel = WooPosScanToPayViewModel(
             repository = repository,
+            autoLock = autoLock,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = tracker,
             resourceProvider = resourceProvider,

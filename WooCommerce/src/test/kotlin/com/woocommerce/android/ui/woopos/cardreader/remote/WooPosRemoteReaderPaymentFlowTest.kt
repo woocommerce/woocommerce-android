@@ -13,18 +13,25 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoImpl
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -45,7 +52,10 @@ class WooPosRemoteReaderPaymentFlowTest {
         name = "Store"
         url = "https://example.com"
     }
-    private val selectedSite: SelectedSite = mock { on { get() }.thenReturn(site) }
+    private val selectedSite: SelectedSite = mock {
+        on { get() }.thenReturn(site)
+        on { getOrNull() }.thenReturn(site)
+    }
     private val wooStore: WooCommerceStore = mock { on { getStoreCountryCode(site) }.thenReturn("US") }
     private val orderHelper: CardReaderPaymentOrderHelper = mock {
         on { getPaymentDescription(any()) }.thenReturn("Order")
@@ -56,8 +66,12 @@ class WooPosRemoteReaderPaymentFlowTest {
     }
     private val trackingInfo = CardReaderTrackingInfoImpl()
     private val appPrefs: AppPrefs = mock()
+    private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val flow = WooPosRemoteReaderPaymentFlow(
         cardReaderStore = store,
+        accessSession = mock {
+            on { state }.thenReturn(accessState)
+        },
         remoteReaderSession = session,
         selectedSite = selectedSite,
         cardReaderPaymentOrderHelper = orderHelper,
@@ -75,6 +89,87 @@ class WooPosRemoteReaderPaymentFlowTest {
         total = BigDecimal("42.50"),
         currency = "EUR",
     )
+
+    @Test
+    fun `given an older phone, when a reader cancels after a lock, then no automatic retry starts`() = runTest {
+        val result = CompletableDeferred<CollectPaymentOutcome>()
+        whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer { result.await() }
+        whenever(session.cancelPaymentWaitingForInput()).thenReturn(false)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        runCurrent()
+        accessState.value = WooPosAccessSessionState.Unprotected
+        result.complete(CollectPaymentOutcome.Rejected(CardReaderRemoteError.Canceled, "cancelled"))
+
+        assertThat(collecting.await()).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Failed::class.java)
+        verify(session).sendCollectPayment(any(), any())
+    }
+
+    @Test
+    fun `given collection cancelled for lock, when PIN unlocks, then same order starts again`() = runTest {
+        whenever(session.cancelPaymentWaitingForInput()).thenReturn(true)
+        val firstResult = CompletableDeferred<CollectPaymentOutcome>()
+        var attempts = 0
+        whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer {
+            attempts++
+            if (attempts == 1) {
+                firstResult.await()
+            } else {
+                CollectPaymentOutcome.Success("pi_123", "requires_capture", null)
+            }
+        }
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        runCurrent()
+        firstResult.complete(CollectPaymentOutcome.Rejected(CardReaderRemoteError.Canceled, "cancelled"))
+
+        verify(session).sendCollectPayment(any(), any())
+        accessState.value = WooPosAccessSessionState.Unprotected
+
+        assertThat(collecting.await()).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
+        verify(session, times(2)).sendCollectPayment(any(), any())
+        verify(store).capturePaymentIntent(order.id, "pi_123")
+    }
+
+    @Test
+    fun `given payment succeeds while locked, when result arrives, then captures once without retry`() = runTest {
+        whenever(session.cancelPaymentWaitingForInput()).thenReturn(true)
+        val result = CompletableDeferred<CollectPaymentOutcome>()
+        whenever(session.sendCollectPayment(any(), any())).doSuspendableAnswer { result.await() }
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+
+        result.complete(CollectPaymentOutcome.Success("pi_123", "requires_capture", null))
+
+        assertThat(collecting.await()).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
+        verify(session).sendCollectPayment(any(), any())
+        verify(store).capturePaymentIntent(order.id, "pi_123")
+    }
+
+    @Test
+    fun `given lock during order preparation, when preparation returns, then no collection starts until unlock`() = runTest {
+        whenever(session.cancelPaymentWaitingForInput()).thenReturn(false)
+        val country = CompletableDeferred<String>()
+        whenever(wooStore.getStoreCountryCode(site)).doSuspendableAnswer { country.await() }
+        whenever(session.sendCollectPayment(any(), any()))
+            .thenReturn(CollectPaymentOutcome.Success("pi_123", "requires_capture", null))
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val collecting = async { flow.collect(order) }
+        runCurrent()
+        accessState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        country.complete("US")
+
+        verify(session, never()).sendCollectPayment(any(), any())
+        accessState.value = WooPosAccessSessionState.Unprotected
+
+        assertThat(collecting.await()).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
+        verify(session).sendCollectPayment(any(), any())
+    }
 
     @Test
     fun `given unconfirmed remote outcome, when collecting payment, then confirmation timing is omitted`() = runTest {

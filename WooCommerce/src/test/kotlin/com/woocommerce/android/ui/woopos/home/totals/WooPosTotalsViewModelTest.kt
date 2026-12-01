@@ -145,7 +145,9 @@ class WooPosTotalsViewModelTest {
     private val resourceProvider: ResourceProvider = mock {
         on { getString(any()) }.thenReturn("")
     }
-    private val cardReaderManager: CardReaderManager = mock()
+    private val cardReaderManager: CardReaderManager = mock {
+        on { readerWaitingForInput }.thenReturn(kotlinx.coroutines.flow.emptyFlow())
+    }
     private val orderRepository: OrderDetailRepository = mock()
     private val selectedSite: SelectedSite = mock()
     private val appPrefs: AppPrefs = mock()
@@ -176,6 +178,13 @@ class WooPosTotalsViewModelTest {
     private val refreshProductsSignal: RefreshProductsSignal = mock()
     private val crashLogging: CrashLogging = mock()
     private val paymentControllerFactory = WooPosCardReaderPaymentControllerFactory(
+        accessSession = mock {
+            on { state }.thenReturn(
+                MutableStateFlow(
+                    com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState.Unprotected
+                )
+            )
+        },
         cardReaderManager = cardReaderManager,
         orderRepository = orderRepository,
         selectedSite = selectedSite,
@@ -1395,7 +1404,7 @@ class WooPosTotalsViewModelTest {
             assertThat(totalState.readerStatus).isInstanceOf(
                 WooPosTotalsViewState.ReaderStatus.ReadyForPayment::class.java
             )
-            verify(autoLock).onPaymentInProgressChanged(true)
+            verify(autoLock).onPaymentInProgressChanged(vm, true)
         }
 
     @Test

@@ -15,6 +15,9 @@ internal class TerminalListenerImpl(
     private val _readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
     val readerStatus: StateFlow<CardReaderStatus> = _readerStatus
 
+    private val _paymentStatus = MutableStateFlow(PaymentStatus.NOT_READY)
+    val paymentStatus: StateFlow<PaymentStatus> = _paymentStatus
+
     fun updateReaderStatus(newStatus: CardReaderStatus) {
         _readerStatus.value = newStatus
     }
@@ -25,5 +28,6 @@ internal class TerminalListenerImpl(
 
     override fun onPaymentStatusChange(status: PaymentStatus) {
         logWrapper.d(LOG_TAG, "onPaymentStatusChange: ${status.name}")
+        _paymentStatus.value = status
     }
 }

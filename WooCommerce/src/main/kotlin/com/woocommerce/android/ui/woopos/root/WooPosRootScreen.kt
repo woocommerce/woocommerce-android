@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenViewModel
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun WooPosRootScreen(
@@ -46,8 +49,16 @@ fun WooPosRootScreen(
     val approvalState by approvalViewModel.state.collectAsState()
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approvalViewModel.dismiss() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START, ProcessLifecycleOwner.get()) { lockViewModel.onAppForegrounded() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { lockViewModel.onAppBackgrounded() }
+    LaunchedEffect(lockViewModel) {
+        combine(
+            ProcessLifecycleOwner.get().lifecycle.currentStateFlow,
+            WooPosPaymentActivityMonitor.isVisible,
+        ) { lifecycle, sdkVisible -> lifecycle.isAtLeast(Lifecycle.State.STARTED) || sdkVisible }
+            .distinctUntilChanged()
+            .collect { foreground ->
+                if (foreground) lockViewModel.onAppForegrounded() else lockViewModel.onAppBackgrounded()
+            }
+    }
     DisposableEffect(rootController, approvalViewModel) {
         val listener = NavController.OnDestinationChangedListener { _, _, _ -> approvalViewModel.dismiss() }
         rootController.addOnDestinationChangedListener(listener)

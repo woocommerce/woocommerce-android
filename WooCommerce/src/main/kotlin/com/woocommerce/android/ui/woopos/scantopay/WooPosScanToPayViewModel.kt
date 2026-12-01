@@ -8,6 +8,7 @@ import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromScanToPay
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ScanToPayCollectPaymentSuccess
@@ -25,12 +26,15 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class WooPosScanToPayViewModel @Inject constructor(
     private val repository: WooPosScanToPayRepository,
+    private val autoLock: WooPosAutoLock,
     private val childrenToParentEventSender: WooPosChildrenToParentEventSender,
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val resourceProvider: ResourceProvider,
@@ -57,6 +61,10 @@ class WooPosScanToPayViewModel @Inject constructor(
     private var pollingJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            state.map { it is WooPosScanToPayState.ShowingQR }.distinctUntilChanged()
+                .collect { autoLock.onPaymentInProgressChanged(this@WooPosScanToPayViewModel, it) }
+        }
         viewModelScope.launch {
             when (_state.value) {
                 WooPosScanToPayState.Loading -> prepareAndShowQr()
@@ -170,6 +178,7 @@ class WooPosScanToPayViewModel @Inject constructor(
     )
 
     override fun onCleared() {
+        autoLock.onPaymentInProgressChanged(this, false)
         pollingJob?.cancel()
         super.onCleared()
     }

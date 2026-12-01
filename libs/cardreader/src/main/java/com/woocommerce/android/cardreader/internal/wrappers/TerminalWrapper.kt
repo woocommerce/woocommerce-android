@@ -3,6 +3,8 @@ package com.woocommerce.android.cardreader.internal.wrappers
 import android.app.Application
 import androidx.annotation.RequiresPermission
 import com.stripe.stripeterminal.Terminal
+import com.stripe.stripeterminal.external.callable.Callback
+import com.stripe.stripeterminal.external.callable.Cancelable
 import com.stripe.stripeterminal.external.callable.ConnectionTokenProvider
 import com.stripe.stripeterminal.external.callable.PaymentIntentCallback
 import com.stripe.stripeterminal.external.callable.TerminalListener
@@ -15,6 +17,7 @@ import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
 import com.stripe.stripeterminal.external.models.LocaleConfig
 import com.stripe.stripeterminal.external.models.PaymentIntent
 import com.stripe.stripeterminal.external.models.PaymentIntentParameters
+import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ProcessRefundParameters
 import com.stripe.stripeterminal.external.models.Reader
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
@@ -26,16 +29,15 @@ import com.stripe.stripeterminal.external.models.TapToPayUxConfiguration
 import com.stripe.stripeterminal.external.models.TapToPayUxConfiguration.Color
 import com.stripe.stripeterminal.external.models.TerminalException
 import com.stripe.stripeterminal.ktx.cancelPaymentIntent
-import com.stripe.stripeterminal.ktx.collectPaymentMethod
 import com.stripe.stripeterminal.ktx.confirmPaymentIntent
 import com.stripe.stripeterminal.ktx.connectReader
 import com.stripe.stripeterminal.ktx.createPaymentIntent
 import com.stripe.stripeterminal.ktx.disconnectReader
 import com.stripe.stripeterminal.ktx.discoverReaders
-import com.stripe.stripeterminal.ktx.processPaymentIntent
 import com.stripe.stripeterminal.ktx.processRefund
 import com.stripe.stripeterminal.log.LogLevel
 import com.woocommerce.android.cardreader.CardReaderManager
+import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderImpl
 import kotlinx.coroutines.flow.Flow
@@ -46,7 +48,10 @@ import kotlin.coroutines.resumeWithException
 /**
  * Injectable wrapper for Stripe's Terminal object.
  */
-internal class TerminalWrapper {
+internal class TerminalWrapper(
+    private val logWrapper: LogWrapper,
+    private val terminal: () -> Terminal = Terminal::getInstance,
+) {
     fun isInitialized() = Terminal.isInitialized()
     fun getLifecycleObserver() = TerminalApplicationDelegateWrapper()
     fun initTerminal(
@@ -70,30 +75,30 @@ internal class TerminalWrapper {
         ],
     )
     fun discoverReaders(config: DiscoveryConfiguration): Flow<List<Reader>> =
-        Terminal.getInstance().discoverReaders(config)
+        terminal().discoverReaders(config)
 
     suspend fun connectToReader(
         reader: Reader,
         configuration: ConnectionConfiguration
-    ): Reader = Terminal.getInstance().connectReader(reader, configuration)
+    ): Reader = terminal().connectReader(reader, configuration)
 
     suspend fun connectToMobile(
         reader: Reader,
         configuration: ConnectionConfiguration.TapToPayConnectionConfiguration
-    ): Reader = Terminal.getInstance().connectReader(reader, configuration)
+    ): Reader = terminal().connectReader(reader, configuration)
 
-    suspend fun disconnectReader() = Terminal.getInstance().disconnectReader()
+    suspend fun disconnectReader() = terminal().disconnectReader()
 
     fun clearCachedCredentials() {
-        Terminal.getInstance().clearCachedCredentials()
+        terminal().clearCachedCredentials()
     }
 
     suspend fun createPaymentIntent(params: PaymentIntentParameters): PaymentIntent =
-        Terminal.getInstance().createPaymentIntent(params, null)
+        terminal().createPaymentIntent(params, null)
 
     suspend fun retrievePaymentIntent(clientSecret: String): PaymentIntent =
         suspendCancellableCoroutine { cont ->
-            Terminal.getInstance().retrievePaymentIntent(
+            terminal().retrievePaymentIntent(
                 clientSecret,
                 object : PaymentIntentCallback {
                     override fun onSuccess(paymentIntent: PaymentIntent) {
@@ -107,44 +112,93 @@ internal class TerminalWrapper {
             )
         }
 
-    suspend fun processPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
-        Terminal.getInstance().processPaymentIntent(
+    @Volatile private var collection: Cancelable? = null
+
+    suspend fun processPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent = collect { callback ->
+        terminal().processPaymentIntent(
             paymentIntent,
             CollectPaymentIntentConfiguration.Builder().build(),
-            ConfirmPaymentIntentConfiguration.Builder().build()
+            ConfirmPaymentIntentConfiguration.Builder().build(),
+            callback,
         )
+    }
 
-    suspend fun collectPaymentMethod(paymentIntent: PaymentIntent): PaymentIntent =
-        Terminal.getInstance().collectPaymentMethod(
+    suspend fun collectPaymentMethod(paymentIntent: PaymentIntent): PaymentIntent = collect { callback ->
+        terminal().collectPaymentMethod(
             paymentIntent,
-            CollectPaymentIntentConfiguration.Builder()
-                .updatePaymentIntent(true)
-                .build()
+            callback,
+            CollectPaymentIntentConfiguration.Builder().updatePaymentIntent(true).build(),
         )
+    }
+
+    private suspend fun collect(start: (PaymentIntentCallback) -> Cancelable): PaymentIntent {
+        var command: Cancelable? = null
+        try {
+            return suspendCancellableCoroutine { continuation ->
+                command = start(object : PaymentIntentCallback {
+                    override fun onSuccess(paymentIntent: PaymentIntent) {
+                        continuation.resume(paymentIntent)
+                    }
+
+                    override fun onFailure(e: TerminalException) {
+                        continuation.resumeWithException(e)
+                    }
+                })
+                collection = command
+                val activeCommand = command
+                continuation.invokeOnCancellation {
+                    activeCommand.takeUnless { it.isCompleted }?.cancel(object : Callback {
+                        override fun onSuccess() = Unit
+                        override fun onFailure(e: TerminalException) {
+                            logWrapper.e("CardReader", "Failed to cancel the collection: ${e.errorCode}")
+                        }
+                    })
+                }
+            }
+        } finally {
+            if (collection === command) collection = null
+        }
+    }
+
+    suspend fun cancelPaymentWaitingForInput(): Boolean {
+        val command = collection ?: return false
+        if (command.isCompleted || terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
+        return suspendCancellableCoroutine { continuation ->
+            command.cancel(object : Callback {
+                override fun onSuccess() {
+                    continuation.resume(true)
+                }
+
+                override fun onFailure(e: TerminalException) {
+                    continuation.resume(false)
+                }
+            })
+        }
+    }
 
     suspend fun confirmPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
-        Terminal.getInstance().confirmPaymentIntent(
+        terminal().confirmPaymentIntent(
             paymentIntent,
             ConfirmPaymentIntentConfiguration.Builder().build()
         )
 
     suspend fun cancelPayment(paymentIntent: PaymentIntent): PaymentIntent =
-        Terminal.getInstance().cancelPaymentIntent(paymentIntent)
+        terminal().cancelPaymentIntent(paymentIntent)
 
     suspend fun processRefund(
         refundParameters: ProcessRefundParameters,
         refundConfiguration: CollectRefundConfiguration
-    ): Refund = Terminal.getInstance().processRefund(refundParameters, refundConfiguration)
+    ): Refund = terminal().processRefund(refundParameters, refundConfiguration)
 
-    fun installSoftwareUpdate() = Terminal.getInstance().installAvailableUpdate()
+    fun installSoftwareUpdate() = terminal().installAvailableUpdate()
 
-    fun getConnectedReader(): CardReader? = Terminal.getInstance().connectedReader?.let { CardReaderImpl(it) }
+    fun getConnectedReader(): CardReader? = terminal().connectedReader?.let { CardReaderImpl(it) }
 
     fun setupSimulator(
         useInterac: Boolean,
         useEftpos: Boolean,
     ) {
-        Terminal.getInstance().simulatorConfiguration = SimulatorConfiguration(
+        terminal().simulatorConfiguration = SimulatorConfiguration(
             simulatedCard = SimulatedCard(
                 when {
                     useEftpos -> SimulatedCardType.EFTPOS_AU_DEBIT
@@ -158,7 +212,7 @@ internal class TerminalWrapper {
     fun supportsReadersOfType(
         deviceType: DeviceType,
         discoveryConfiguration: DiscoveryConfiguration,
-    ): ReaderSupportResult = Terminal.getInstance().supportsReadersOfType(deviceType, discoveryConfiguration)
+    ): ReaderSupportResult = terminal().supportsReadersOfType(deviceType, discoveryConfiguration)
 
     fun setupTapToPayUx(config: CardReaderManager.TapToPayUxConfig) {
         val uxConfig = TapToPayUxConfiguration.Builder()
@@ -179,6 +233,6 @@ internal class TerminalWrapper {
             )
             .build()
 
-        Terminal.getInstance().setTapToPayUxConfiguration(uxConfig)
+        terminal().setTapToPayUxConfiguration(uxConfig)
     }
 }

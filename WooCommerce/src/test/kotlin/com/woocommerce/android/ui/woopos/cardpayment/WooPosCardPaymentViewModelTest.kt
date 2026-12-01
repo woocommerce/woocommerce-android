@@ -124,6 +124,7 @@ class WooPosCardPaymentViewModelTest {
             cardPaymentRepository = cardPaymentRepository,
             priceFormat = priceFormat,
             remoteReaderPaymentFlow = remoteReaderPaymentFlow,
+            autoLock = mock(),
             effectiveReaderStatusProvider = WooPosEffectiveReaderStatusProvider(cardReaderFacade, remoteReaderSession),
         )
     }
@@ -374,6 +375,7 @@ class WooPosCardPaymentViewModelTest {
             cardPaymentRepository = cardPaymentRepository,
             priceFormat = priceFormat,
             remoteReaderPaymentFlow = remoteReaderPaymentFlow,
+            autoLock = mock(),
             effectiveReaderStatusProvider = WooPosEffectiveReaderStatusProvider(cardReaderFacade, remoteReaderSession),
         )
         advanceUntilIdle()

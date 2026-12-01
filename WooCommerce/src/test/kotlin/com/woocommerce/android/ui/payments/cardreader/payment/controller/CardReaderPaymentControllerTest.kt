@@ -82,6 +82,7 @@ import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -173,6 +174,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
         whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(true)
         whenever(selectedSite.get()).thenReturn(siteModel)
+        whenever(selectedSite.getOrNull()).thenReturn(siteModel)
         whenever(wooStore.getStoreCountryCode(any())).thenReturn("US")
         whenever(appPrefs.getCardReaderStatementDescriptor(anyOrNull(), anyOrNull(), anyOrNull()))
             .thenReturn("test statement descriptor")
@@ -184,6 +186,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
         whenever(cardReaderPaymentOrderHelper.getAmountLabel(mockedOrder))
             .thenReturn("${DUMMY_CURRENCY_SYMBOL}${DUMMY_TOTAL}")
+        whenever(cardReaderManager.readerWaitingForInput).thenReturn(kotlinx.coroutines.flow.emptyFlow())
         whenever(cardReaderManager.batteryStatus).thenAnswer { flow { emit(CardReaderBatteryStatus.Unknown) } }
         whenever(currencyFormatter.formatCurrency(DUMMY_TOTAL, "GBP"))
             .thenReturn("${DUMMY_CURRENCY_SYMBOL}${DUMMY_TOTAL}")
@@ -212,8 +215,10 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     private fun createController(
         cardReaderType: CardReaderType = CardReaderType.EXTERNAL,
         cardReaderFlowParam: PaymentOrRefund = paymentParam,
+        lockState: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.emptyFlow(),
     ) {
         controller = CardReaderPaymentController(
+            lockState = lockState,
             cardReaderManager = cardReaderManager,
             orderRepository = orderRepository,
             selectedSite = selectedSite,
@@ -4058,6 +4063,105 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             verify(cardReaderManager, never()).collectPayment(any())
         }
+
+    @Test
+    fun `given reader reports Canceled during lock cancellation, when cancel callback fails, then unlock can restart`() = testBlocking {
+        val locked = MutableStateFlow(false)
+        val statuses = MutableSharedFlow<CardPaymentStatus>()
+        val cancellation = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).doSuspendableAnswer { cancellation.await() }
+        createController(lockState = locked)
+        controller.start()
+        statuses.emit(ProcessingPayment)
+        locked.value = true
+        statuses.emit(PaymentFailed(CardPaymentStatus.CardPaymentStatusErrorType.Canceled, null, "cancelled"))
+        cancellation.complete(false)
+
+        locked.value = false
+
+        verify(cardReaderManager, times(2)).collectPayment(any())
+        controller.stop()
+    }
+
+    @Test
+    fun `given waiting reader, when locked then unlocked, then collection restarts only after confirmed cancel`() = testBlocking {
+        val locked = MutableStateFlow(false)
+        val statuses = MutableSharedFlow<CardPaymentStatus>()
+        val cancellation = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).doSuspendableAnswer { cancellation.await() }
+        createController(lockState = locked)
+        controller.start()
+        statuses.emit(ProcessingPayment)
+        statuses.emit(WaitingForInput)
+
+        locked.value = true
+        locked.value = false
+        verify(cardReaderManager).collectPayment(any())
+        cancellation.complete(true)
+
+        verify(cardReaderManager, times(2)).collectPayment(any())
+        controller.stop()
+    }
+
+    @Test
+    fun `given cancellation pending, when unlocked and relocked, then confirmation does not restart while locked`() = testBlocking {
+        val locked = MutableStateFlow(false)
+        val statuses = MutableSharedFlow<CardPaymentStatus>()
+        val cancellation = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).doSuspendableAnswer { cancellation.await() }
+        createController(lockState = locked)
+        controller.start()
+        statuses.emit(ProcessingPayment)
+        locked.value = true
+        locked.value = false
+        locked.value = true
+        cancellation.complete(true)
+
+        verify(cardReaderManager).collectPayment(any())
+        locked.value = false
+        verify(cardReaderManager, times(2)).collectPayment(any())
+        controller.stop()
+    }
+
+    @Test
+    fun `given processing reader, when cancellation refused on lock, then same collection continues after unlock`() = testBlocking {
+        val locked = MutableStateFlow(false)
+        val statuses = MutableSharedFlow<CardPaymentStatus>()
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).thenReturn(false)
+        createController(lockState = locked)
+        controller.start()
+        statuses.emit(ProcessingPayment)
+
+        locked.value = true
+        locked.value = false
+
+        verify(cardReaderManager).cancelPaymentWaitingForInput()
+        verify(cardReaderManager).collectPayment(any())
+        controller.stop()
+    }
+
+    @Test
+    fun `given lock before reader input, when reader asks for input, then cancellation is retried`() = testBlocking {
+        val locked = MutableStateFlow(false)
+        val statuses = MutableSharedFlow<CardPaymentStatus>()
+        whenever(cardReaderManager.collectPayment(any())).thenReturn(statuses)
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).thenReturn(false, true)
+        createController(lockState = locked)
+        controller.start()
+        statuses.emit(ProcessingPayment)
+        locked.value = true
+
+        statuses.emit(WaitingForInput)
+        locked.value = false
+
+        verify(cardReaderManager, times(2)).cancelPaymentWaitingForInput()
+        verify(cardReaderManager, times(2)).collectPayment(any())
+        controller.stop()
+    }
 
     private suspend fun stubPaymentThatThrowsOnCancellation() {
         whenever(cardReaderManager.collectPayment(any())).thenAnswer {

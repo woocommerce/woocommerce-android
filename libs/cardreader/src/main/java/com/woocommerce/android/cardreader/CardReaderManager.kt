@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface CardReaderManager {
     val initialized: Boolean
     val readerStatus: StateFlow<CardReaderStatus>
+    val readerWaitingForInput: Flow<Unit>
     val softwareUpdateStatus: Flow<SoftwareUpdateStatus>
     val softwareUpdateAvailability: Flow<SoftwareUpdateAvailability>
     val batteryStatus: Flow<CardReaderBatteryStatus>
@@ -89,6 +90,8 @@ interface CardReaderManager {
 
     suspend fun retryCollectPayment(orderId: Long, paymentData: PaymentData): Flow<CardPaymentStatus>
     fun cancelPayment(paymentData: PaymentData)
+
+    suspend fun cancelPaymentWaitingForInput(): Boolean
 
     suspend fun startAsyncSoftwareUpdate()
     suspend fun clearCachedCredentials()

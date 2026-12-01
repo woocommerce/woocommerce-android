@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -27,6 +28,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -34,8 +36,38 @@ import java.math.BigDecimal
 @ExperimentalCoroutinesApi
 class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
 
-    private val cardReaderManager: CardReaderManager = mock()
+    private val cardReaderManager: CardReaderManager = mock {
+        on { readerWaitingForInput }.thenReturn(kotlinx.coroutines.flow.emptyFlow())
+    }
     private val logWrapper: LogWrapper = mock()
+
+    @Test
+    fun `given lock during retrieval, when native reader starts waiting, then cancellation is requested again`() = testBlocking {
+        val waiting = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        whenever(cardReaderManager.readerWaitingForInput).thenReturn(waiting)
+        val result = CompletableDeferred<RetrieveAndCollectResult>()
+        whenever(cardReaderManager.createPaymentIntent(any()))
+            .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
+        whenever(cardReaderManager.retrieveAndCollectPayment(any(), any())).doSuspendableAnswer { result.await() }
+        whenever(cardReaderManager.cancelPaymentWaitingForInput()).thenReturn(false, true)
+        val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+        val connection = aConnection(messages)
+        val loop = launch { aSession().runProtocolLoop(connection, mock()) }
+        messages.send(aCollectRequest("collect-1"))
+
+        messages.send(CardReaderRemoteMessage.CancelPayment("collect-1", waitingForInputOnly = true))
+        waiting.emit(Unit)
+        runCurrent()
+        result.complete(RetrieveAndCollectResult.Failed(TerminalException(TerminalErrorCode.CANCELED, "cancelled")))
+        messages.close()
+        loop.join()
+
+        verify(cardReaderManager, times(2)).cancelPaymentWaitingForInput()
+        val sent = argumentCaptor<CardReaderRemoteMessage>()
+        verify(connection, atLeastOnce()).send(sent.capture())
+        assertThat(sent.allValues.filterIsInstance<CardReaderRemoteMessage.ErrorMessage>().single().code)
+            .isEqualTo(CardReaderRemoteError.Canceled.code)
+    }
 
     @Test
     fun `given ConnectRequest arrives, when reader connect succeeds, then state transitions to WaitingForPayment`() =

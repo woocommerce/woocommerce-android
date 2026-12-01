@@ -35,7 +35,7 @@ object CardReaderManagerFactory {
         logWrapper: LogWrapper,
         simulatedReaderUpdateFrequency: () -> CardReaderManager.SimulatorUpdateFrequency,
     ): CardReaderManager {
-        val terminal = TerminalWrapper()
+        val terminal = TerminalWrapper(logWrapper)
         val terminalListener = TerminalListenerImpl(logWrapper)
         val batteryLevelProvider = { terminal.getConnectedReader()?.currentBatteryLevel }
         val bluetoothReaderListener = BluetoothReaderListenerImpl(

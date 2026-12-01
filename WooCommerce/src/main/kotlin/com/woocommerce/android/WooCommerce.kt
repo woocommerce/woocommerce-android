@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import com.android.volley.VolleyLog
 import com.woocommerce.android.config.RemoteConfigRepository
 import com.woocommerce.android.extensions.getCurrentProcessName
+import com.woocommerce.android.ui.woopos.root.WooPosPaymentActivityMonitor
 import com.yarolegovich.wellsql.WellSql
 import dagger.Lazy
 import dagger.android.AndroidInjector
@@ -35,7 +36,11 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
         //  > Caused by: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process
         //  > com.woocommerce.android:stripetaptopay Make sure to call FirebaseApp.initializeApp(Context) first.
         // In this case we don't want to initialize any Firebase (or any at all) features of the app in their process.
-        if (getCurrentProcessName() == "${BuildConfig.APPLICATION_ID}:$TAP_TO_PAY_STRIPE_PROCESS_NAME_SUFFIX") return
+        val isPaymentProcess = getCurrentProcessName() == "$packageName:$TAP_TO_PAY_STRIPE_PROCESS_NAME_SUFFIX"
+        if (isPaymentProcess) {
+            WooPosPaymentActivityMonitor.register(this)
+            return
+        }
 
         // Disables Volley debug logging on release build and prevents the "Marker added to finished log" crash
         // https://github.com/woocommerce/woocommerce-android/issues/817

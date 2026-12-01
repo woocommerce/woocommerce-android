@@ -42,6 +42,7 @@ class MockCardReaderManagerModule {
     @Provides
     @Singleton
     fun provideCardReaderManager() = object : CardReaderManager {
+        override val readerWaitingForInput: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow()
         private val cardReader = object : CardReader {
             override val id: String
                 get() = "ADEE123"
@@ -121,6 +122,8 @@ class MockCardReaderManagerModule {
         }
 
         override fun cancelPayment(paymentData: PaymentData) {}
+
+        override suspend fun cancelPaymentWaitingForInput(): Boolean = false
 
         override fun cancelReconnection() {}
 

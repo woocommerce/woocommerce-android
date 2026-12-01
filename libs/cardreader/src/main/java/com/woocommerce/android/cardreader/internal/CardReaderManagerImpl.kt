@@ -32,6 +32,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +61,9 @@ internal class CardReaderManagerImpl(
         }
 
     override val readerStatus = terminalListener.readerStatus
+    override val readerWaitingForInput = terminalListener.paymentStatus.filter {
+        it == com.stripe.stripeterminal.external.models.PaymentStatus.WAITING_FOR_INPUT
+    }.map { Unit }
 
     override val softwareUpdateStatus = connectionManager.softwareUpdateStatus
 
@@ -187,6 +192,8 @@ internal class CardReaderManagerImpl(
     }.buffer(Channel.RENDEZVOUS)
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)
+
+    override suspend fun cancelPaymentWaitingForInput(): Boolean = terminal.cancelPaymentWaitingForInput()
 
     private fun initStripeTerminal(logLevel: LogLevel) {
         terminal.initTerminal(application, logLevel, tokenProvider, terminalListener)

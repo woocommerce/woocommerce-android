@@ -17,6 +17,7 @@ internal sealed class CardReaderRemoteMessage {
         override val requestId: String,
         val readerSerial: String?,
         val supportsCancelPayment: Boolean,
+        val supportsCancelWaitingForInput: Boolean = false,
     ) : CardReaderRemoteMessage()
 
     data class CollectPaymentRequest(
@@ -40,6 +41,7 @@ internal sealed class CardReaderRemoteMessage {
 
     data class CancelPayment(
         override val requestId: String,
+        val waitingForInputOnly: Boolean = false,
     ) : CardReaderRemoteMessage()
 
     data class PaymentIntentResult(

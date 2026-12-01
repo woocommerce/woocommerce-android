@@ -23,6 +23,7 @@ import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.Payment
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.Ping
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import java.net.SocketException
 import java.net.SocketTimeoutException
 
@@ -228,10 +230,16 @@ class CardReaderRemoteSession internal constructor(
     ) {
         when (message) {
             is ConnectRequest -> handleConnectRequest(message, accepted, tokenProvider)
-            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) {
-                handleCollectPaymentRequest(message, accepted)
+            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) { cancelledBeforeCollect ->
+                handleCollectPaymentRequest(message, accepted, cancelledBeforeCollect)
             }
-            is CancelPayment -> collectQueue.cancel(message.requestId)
+            is CancelPayment -> if (message.waitingForInputOnly) {
+                collectQueue.cancelWaitingForInput(message.requestId) {
+                    cardReaderManager.cancelPaymentWaitingForInput()
+                }
+            } else {
+                collectQueue.cancel(message.requestId)
+            }
             is Ping,
             is ConnectAck,
             is PaymentIntentResult,
@@ -262,6 +270,7 @@ class CardReaderRemoteSession internal constructor(
                         requestId = request.requestId,
                         readerSerial = reader.id,
                         supportsCancelPayment = true,
+                        supportsCancelWaitingForInput = true,
                     )
                 )
                 logWrapper.d(LOG_TAG, "ConnectAck sent, transitioning to WaitingForPayment")
@@ -316,10 +325,38 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun handleCollectPaymentRequest(
         request: CollectPaymentRequest,
         accepted: CardReaderRemoteConnection,
+        cancelledBeforeCollect: () -> Boolean,
+    ) = coroutineScope {
+        val waitingObserver = launch(start = CoroutineStart.UNDISPATCHED) {
+            cardReaderManager.readerWaitingForInput.collect {
+                if (cancelledBeforeCollect()) {
+                    yield()
+                    cardReaderManager.cancelPaymentWaitingForInput()
+                }
+            }
+        }
+        try {
+            collectPaymentOnReader(request, accepted, cancelledBeforeCollect)
+        } finally {
+            waitingObserver.cancel()
+        }
+    }
+
+    private suspend fun collectPaymentOnReader(
+        request: CollectPaymentRequest,
+        accepted: CardReaderRemoteConnection,
+        cancelledBeforeCollect: () -> Boolean,
     ) {
         val paymentInfo = request.toPaymentInfo()
         when (val createResult = cardReaderManager.createPaymentIntent(paymentInfo)) {
             is CreatePaymentIntentResult.Success -> {
+                if (cancelledBeforeCollect()) {
+                    accepted.send(
+                        ErrorMessage(request.requestId, CardReaderRemoteError.Canceled.code, "Cancelled")
+                    )
+                    _state.value = CardReaderRemoteSessionState.WaitingForPayment(tabletName = null)
+                    return
+                }
                 when (
                     val collectResult = cardReaderManager.retrieveAndCollectPayment(
                         createResult.clientSecret,
@@ -335,7 +372,10 @@ class CardReaderRemoteSession internal constructor(
                         )
                     )
                     is RetrieveAndCollectResult.Failed -> {
-                        logWrapper.e(LOG_TAG, "Collect payment failed: ${collectResult.cause.describeWithCauses()}")
+                        logWrapper.e(
+                            LOG_TAG,
+                            "Collect payment failed: ${collectResult.cause.describeWithCauses()}"
+                        )
                         rejectPayment(
                             request = request,
                             cause = collectResult.cause,
@@ -346,11 +386,16 @@ class CardReaderRemoteSession internal constructor(
                 }
             }
             is CreatePaymentIntentResult.Failed -> {
-                logWrapper.e(LOG_TAG, "Create payment intent failed: ${createResult.cause.describeWithCauses()}")
+                logWrapper.e(
+                    LOG_TAG,
+                    "Create payment intent failed: ${createResult.cause.describeWithCauses()}"
+                )
                 rejectPayment(
                     request = request,
                     cause = createResult.cause,
-                    error = createResult.cause.toCardReaderRemoteError(CardReaderRemoteError.CreateIntentFailed),
+                    error = createResult.cause.toCardReaderRemoteError(
+                        CardReaderRemoteError.CreateIntentFailed
+                    ),
                     accepted = accepted,
                 )
             }

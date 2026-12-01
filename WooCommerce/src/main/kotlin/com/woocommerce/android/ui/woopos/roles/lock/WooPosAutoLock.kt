@@ -34,6 +34,7 @@ class WooPosAutoLock @Inject constructor(
     private val userActivity = MutableStateFlow(0L)
     private val foregrounded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var inactivityDeadline: Long? = null
+    private val activePaymentScreens = mutableSetOf<Any>()
     private val _isPaymentInProgress = MutableStateFlow(false)
     val isPaymentInProgress: StateFlow<Boolean> = _isPaymentInProgress.asStateFlow()
     private val isUnlocked: Boolean get() = accessSession.state.value is WooPosAccessSessionState.Unlocked
@@ -82,8 +83,9 @@ class WooPosAutoLock @Inject constructor(
         userActivity.update { it + 1 }
     }
 
-    fun onPaymentInProgressChanged(isInProgress: Boolean) {
-        _isPaymentInProgress.value = isInProgress
+    fun onPaymentInProgressChanged(screen: Any, isInProgress: Boolean) {
+        if (isInProgress) activePaymentScreens.add(screen) else activePaymentScreens.remove(screen)
+        _isPaymentInProgress.value = activePaymentScreens.isNotEmpty()
     }
 
     suspend fun onAppBackgrounded() {

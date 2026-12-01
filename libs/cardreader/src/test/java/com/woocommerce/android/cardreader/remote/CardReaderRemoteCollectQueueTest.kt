@@ -2,6 +2,7 @@ package com.woocommerce.android.cardreader.remote
 
 import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.internal.CardReaderBaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -14,6 +15,41 @@ import org.mockito.kotlin.verify
 @ExperimentalCoroutinesApi
 class CardReaderRemoteCollectQueueTest : CardReaderBaseUnitTest() {
     private val logWrapper: LogWrapper = mock()
+
+    @Test
+    fun `given queued B, when B locks, then A processing is not cancelled and B stops before collection`() = testBlocking {
+        val queue = CardReaderRemoteCollectQueue(this, logWrapper)
+        val releaseA = CompletableDeferred<Unit>()
+        var bCancelled = false
+        var cancelledSDK = false
+        queue.enqueue("A") { releaseA.await() }
+        queue.enqueue("B") { cancelled -> bCancelled = cancelled() }
+
+        queue.cancelWaitingForInput("B") {
+            cancelledSDK = true
+            true
+        }
+        releaseA.complete(Unit)
+
+        assertThat(cancelledSDK).isFalse()
+        assertThat(bCancelled).isTrue()
+    }
+
+    @Test
+    fun `given processing A, when lock cancel is refused, then the original task keeps its result`() = testBlocking {
+        val queue = CardReaderRemoteCollectQueue(this, logWrapper)
+        val processed = CompletableDeferred<Unit>()
+        var completed = false
+        queue.enqueue("A") {
+            processed.await()
+            completed = true
+        }
+
+        queue.cancelWaitingForInput("A") { false }
+        processed.complete(Unit)
+
+        assertThat(completed).isTrue()
+    }
 
     @Test
     fun `given A runs and queued B is cancelled, when C is enqueued, then C waits for A`() = testBlocking {
