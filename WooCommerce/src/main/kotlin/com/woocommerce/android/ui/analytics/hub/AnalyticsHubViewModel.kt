@@ -864,6 +864,8 @@ class AnalyticsHubViewModel @Inject constructor(
         triggerEvent(AnalyticsViewEvent.OpenSettings)
     }
 
+    fun onScreenCreated() = waitingTimeTracker.start()
+
     fun onScreenStopped() = waitingTimeTracker.abort()
 
     private enum class LoadCondition {

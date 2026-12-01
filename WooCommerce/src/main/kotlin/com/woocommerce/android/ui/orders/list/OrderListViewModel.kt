@@ -755,6 +755,8 @@ class OrderListViewModel @Inject constructor(
         triggerEvent(ShowErrorSnack(R.string.offline_error))
     }
 
+    fun onScreenCreated() = waitingTimeTracker.start()
+
     fun onScreenStopped() = waitingTimeTracker.abort()
 
     override fun onCleared() {

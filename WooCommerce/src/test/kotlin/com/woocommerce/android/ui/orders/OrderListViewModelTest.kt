@@ -1721,6 +1721,41 @@ class OrderListViewModelTest : BaseUnitTest() {
         verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED), any())
     }
 
+    @Test
+    fun `given the screen is stopped mid-load, when the screen is created again and the first page is fetched, then order list waiting time is tracked once`() {
+        // given
+        val isFetchingFirstPage = MutableLiveData(true)
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(isFetchingFirstPage)
+        viewModel.loadOrders()
+        viewModel.onScreenStopped()
+
+        // when
+        viewModel.onScreenCreated()
+        isFetchingFirstPage.value = false
+
+        // then
+        verify(analyticsTracker, times(1)).track(
+            eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED),
+            argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+        )
+    }
+
+    @Test
+    fun `given the first page is fetched, when the screen is created again and the list is refreshed, then order list waiting time is not tracked again`() {
+        // given
+        val isFetchingFirstPage = MutableLiveData(false)
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(isFetchingFirstPage)
+        viewModel.loadOrders()
+
+        // when
+        viewModel.onScreenCreated()
+        isFetchingFirstPage.value = true
+        isFetchingFirstPage.value = false
+
+        // then
+        verify(analyticsTracker, times(1)).track(eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED), any())
+    }
+
     private fun givenActiveSearchQuery(query: String) {
         viewModel.onSearchOpened()
         viewModel.onSearchQueryChanged(query)

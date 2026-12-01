@@ -10,6 +10,7 @@ class ScreenLoadTimeTracker<T>(
     private var startedTimestamp: Long? = null
 
     fun start() {
+        if (pendingConditions.isEmpty()) return
         startedTimestamp = currentTimeInMillis()
     }
 

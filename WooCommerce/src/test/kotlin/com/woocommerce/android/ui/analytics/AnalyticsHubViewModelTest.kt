@@ -667,6 +667,48 @@ class AnalyticsHubViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the screen is stopped mid-load, when the screen is created again and the last card loads, then analytics hub waiting time is tracked once`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            val sessionState = MutableStateFlow<SessionState>(SessionState.Available(SessionStat.EMPTY))
+            updateStats.stub { on { this.sessionState } doReturn sessionState }
+            sut = givenAViewModel()
+            sut.onScreenStopped()
+
+            // when
+            sut.onScreenCreated()
+            sessionState.value = SessionState.Available(testSessionStat)
+
+            // then
+            verify(tracker, times(1)).track(
+                eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED),
+                argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+            )
+        }
+
+    @Test
+    fun `given all cards loaded, when the screen is created again and a card reloads, then analytics hub waiting time is not tracked again`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            val sessionState = MutableStateFlow<SessionState>(SessionState.Available(SessionStat.EMPTY))
+            updateStats.stub { on { this.sessionState } doReturn sessionState }
+            sut = givenAViewModel()
+            sessionState.value = SessionState.Available(testSessionStat)
+
+            // when
+            sut.onScreenCreated()
+            sessionState.value = SessionState.Loading
+            sessionState.value = SessionState.Available(SessionStat.EMPTY)
+
+            // then
+            verify(tracker, times(1)).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
     fun `given a date range selected, then has expected visitors values`() = testBlocking {
         configureVisibleCards()
         configureSuccessfulStatsResponse()

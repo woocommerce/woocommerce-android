@@ -85,6 +85,42 @@ class ScreenLoadTimeTrackerTest {
         verify(analyticsTracker, times(1)).track(any<AnalyticsEvent>(), any<Map<String, *>>())
     }
 
+    @Test
+    fun `given aborted mid-load, when started again and all conditions load, then event is tracked from restart`() {
+        // GIVEN
+        sut.start()
+        sut.onLoaded(Condition.FIRST)
+        sut.abort()
+        currentTime = START_TIME + 5000
+        sut.start()
+        currentTime = START_TIME + 5500
+
+        // WHEN
+        sut.onLoaded(Condition.SECOND)
+
+        // THEN
+        verify(analyticsTracker).track(
+            AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED,
+            mapOf(AnalyticsTracker.KEY_WAITING_TIME to 0.5)
+        )
+    }
+
+    @Test
+    fun `given event tracked, when started again and conditions load again, then event is not tracked again`() {
+        // GIVEN
+        sut.start()
+        sut.onLoaded(Condition.FIRST)
+        sut.onLoaded(Condition.SECOND)
+
+        // WHEN
+        sut.start()
+        sut.onLoaded(Condition.FIRST)
+        sut.onLoaded(Condition.SECOND)
+
+        // THEN
+        verify(analyticsTracker, times(1)).track(any<AnalyticsEvent>(), any<Map<String, *>>())
+    }
+
     private enum class Condition { FIRST, SECOND }
 
     private companion object {
