@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.home.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -29,6 +30,7 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +108,7 @@ internal fun WooPosPhoneCartSheet(
                 content()
             }
             CartSheetScrim(isOpen = isOpen, onClick = onDismissRequest)
+            key(isOpen) { BackHandler(enabled = isOpen, onBack = onDismissRequest) }
         }
 
         WooPosHomePhonePersistentButton(
