@@ -55,8 +55,6 @@ class WooPosSplashViewModel @Inject constructor(
     private val _state = MutableStateFlow<WooPosSplashState>(WooPosSplashState.Loading)
     val state: StateFlow<WooPosSplashState> = _state
 
-    private var opensAfterOnboardingGuide = false
-
     init {
         val splashScreenStartTime = System.currentTimeMillis()
         viewModelScope.launch {
@@ -69,29 +67,27 @@ class WooPosSplashViewModel @Inject constructor(
                 return@launch
             }
 
-            // POS waits behind the guide: nothing syncs until the merchant taps Start selling.
             if (shouldShowOnboardingGuide()) {
                 _state.value = WooPosSplashState.OnboardingGuide
                 return@launch
             }
 
-            loadPos(splashScreenStartTime)
+            loadPos(splashScreenStartTime, afterOnboardingGuide = false)
         }
     }
 
     fun onOnboardingGuideCompleted() {
         if (_state.value != WooPosSplashState.OnboardingGuide) return
-        opensAfterOnboardingGuide = true
         _state.value = WooPosSplashState.Loading
-        viewModelScope.launch { loadPos(startTime = System.currentTimeMillis()) }
+        viewModelScope.launch { loadPos(startTime = System.currentTimeMillis(), afterOnboardingGuide = true) }
     }
 
-    private suspend fun loadPos(startTime: Long) = coroutineScope {
+    private suspend fun loadPos(startTime: Long, afterOnboardingGuide: Boolean) = coroutineScope {
         refreshReceiptInfo()
         joinAll(
             launch {
                 productsDataSource.prepopulateCache()
-                    .collect(syncStateCollector(startTime))
+                    .collect(syncStateCollector(startTime, afterOnboardingGuide))
             },
             launch { popularProductsProvider.fetchAndCachePopularProducts() },
             launch { ordersCache.clear() }
@@ -103,7 +99,8 @@ class WooPosSplashViewModel @Inject constructor(
         viewModelScope.launch {
             analyticsTracker.track(SplashScreenRetryTapped)
             val retryStartTime = System.currentTimeMillis()
-            productsDataSource.prepopulateCache().collect(syncStateCollector(retryStartTime))
+            productsDataSource.prepopulateCache()
+                .collect(syncStateCollector(retryStartTime, afterOnboardingGuide = false))
         }
     }
 
@@ -127,7 +124,8 @@ class WooPosSplashViewModel @Inject constructor(
     }
 
     private fun syncStateCollector(
-        startTime: Long
+        startTime: Long,
+        afterOnboardingGuide: Boolean,
     ) = FlowCollector<WooPosPrepopulatingDataStatus> { state ->
         when (state) {
             WooPosPrepopulatingDataStatus.Syncing -> {
@@ -148,7 +146,7 @@ class WooPosSplashViewModel @Inject constructor(
 
             WooPosPrepopulatingDataStatus.Completed -> {
                 _state.value = WooPosSplashState.Loaded
-                trackPosLoaded(startTime)
+                trackPosLoaded(startTime, afterOnboardingGuide)
             }
 
             is WooPosPrepopulatingDataStatus.Failed -> {
@@ -156,7 +154,7 @@ class WooPosSplashViewModel @Inject constructor(
                     // A blocked catalog file always falls back to basic (remote) sync so POS keeps
                     // working. On Woo < 11 we just enter POS; on Woo >= 11 we first surface the host
                     // issue, which the user dismisses with "Got it".
-                    fallBackToRemoteForBlockedCatalog(startTime, blockedError = state.error)
+                    fallBackToRemoteForBlockedCatalog(startTime, afterOnboardingGuide, blockedError = state.error)
                 } else {
                     analyticsTracker.track(SplashScreenErrorShown)
                     _state.value = WooPosSplashState.SyncFailed(state.error)
@@ -165,13 +163,17 @@ class WooPosSplashViewModel @Inject constructor(
         }
     }
 
-    private suspend fun fallBackToRemoteForBlockedCatalog(startTime: Long, blockedError: String) {
+    private suspend fun fallBackToRemoteForBlockedCatalog(
+        startTime: Long,
+        afterOnboardingGuide: Boolean,
+        blockedError: String,
+    ) {
         analyticsTracker.track(LocalCatalogBlockedFellBackToRemote(getWooCoreVersion()))
         val mustAcknowledgeHostIssue = !isWooBelowCatalogFixVersion()
         productsDataSource.fallBackToRemoteDueToCatalogBlock().collect { status ->
             when (status) {
                 WooPosPrepopulatingDataStatus.Completed -> {
-                    trackPosLoaded(startTime)
+                    trackPosLoaded(startTime, afterOnboardingGuide)
                     if (mustAcknowledgeHostIssue) {
                         analyticsTracker.track(SplashScreenErrorShown)
                         _state.value = WooPosSplashState.SyncFailed(blockedError, isServerPermissionsError = true)
@@ -190,10 +192,10 @@ class WooPosSplashViewModel @Inject constructor(
         }
     }
 
-    private suspend fun trackPosLoaded(startTime: Long) {
+    private suspend fun trackPosLoaded(startTime: Long, afterOnboardingGuide: Boolean) {
         val syncStrategy = productsDataSource.getCurrentSyncStrategy()
 
-        val event = Loaded(syncStrategy, afterOnboardingGuide = opensAfterOnboardingGuide).apply {
+        val event = Loaded(syncStrategy, afterOnboardingGuide = afterOnboardingGuide).apply {
             val waitingTimeSeconds = TimeUnit.MILLISECONDS.toSeconds(
                 System.currentTimeMillis() - startTime
             ).toFloat()

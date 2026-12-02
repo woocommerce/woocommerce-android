@@ -536,6 +536,32 @@ class WooPosSplashViewModelTest {
     }
 
     @Test
+    fun `given the sync after the guide failed, when retry succeeds, then loaded is tracked as not after the guide`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            whenever(productsDataSource.prepopulateCache()).thenReturn(
+                flowOf(WooPosPrepopulatingDataStatus.Failed(""))
+            )
+            val sut = createSut()
+            sut.onOnboardingGuideCompleted()
+            whenever(productsDataSource.prepopulateCache()).thenReturn(
+                flowOf(WooPosPrepopulatingDataStatus.Completed)
+            )
+
+            // WHEN
+            sut.onRetrySync()
+
+            // THEN
+            verify(analyticsTracker).track(
+                WooPosAnalyticsEvent.Event.Loaded(
+                    WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
+                    afterOnboardingGuide = false,
+                )
+            )
+        }
+
+    @Test
     fun `given the guide is not showing, when it is completed, then POS doesn't load again`() = runTest {
         // GIVEN
         val sut = createSut()
