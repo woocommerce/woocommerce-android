@@ -16,6 +16,8 @@ import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -26,9 +28,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -379,29 +381,55 @@ class WooPosBuildThermalReceiptTest {
         }
 
     @Test
-    fun `given cached settings, when building the receipt, then they are used without a fetch`() = runTest {
-        // GIVEN
-        whenever(receiptRepository.getCachedReceiptInfo(SITE)).thenReturn(RECEIPT_INFO.copy(storeName = "Cached Pay"))
+    fun `given stale cached settings, when building the receipt, then the freshly fetched settings are used`() =
+        runTest {
+            // GIVEN
+            whenever(receiptRepository.getCachedReceiptInfo(SITE)).thenReturn(STALE_RECEIPT_INFO)
 
-        // WHEN
-        val receipt = sut(ORDER_ID, null)
+            // WHEN
+            val receipt = sut(ORDER_ID, null)
 
-        // THEN
-        assertThat(receipt?.storeName).isEqualTo("Cached Pay")
-        assertThat(receipt?.storePhone).isEqualTo("05555 465 5556")
-        assertThat(receipt?.refundPolicy).isEqualTo("Returns accepted within 30 days with the original receipt.")
-        verify(receiptRepository, never()).getReceiptInfo(SITE)
-    }
+            // THEN
+            assertThat(receipt?.storePhone).isEqualTo("05555 465 5556")
+            assertThat(receipt?.storeEmail).isEqualTo("shop@everyday-pay.example")
+            assertThat(receipt?.refundPolicy).isEqualTo("Returns accepted within 30 days with the original receipt.")
+            verify(receiptRepository).getReceiptInfo(SITE)
+        }
 
     @Test
-    fun `given nothing is cached, when building the receipt, then the settings are fetched`() = runTest {
-        // WHEN
-        val receipt = sut(ORDER_ID, null)
+    fun `given cached settings and the fetch fails, when building the receipt, then the cached settings are used`() =
+        runTest {
+            // GIVEN
+            whenever(receiptRepository.getCachedReceiptInfo(SITE)).thenReturn(STALE_RECEIPT_INFO)
+            whenever(receiptRepository.getReceiptInfo(SITE)).thenReturn(WooPosReceiptDataResult.Error)
 
-        // THEN
-        assertThat(receipt?.storeName).isEqualTo("Everyday Pay")
-        verify(receiptRepository).getReceiptInfo(SITE)
-    }
+            // WHEN
+            val receipt = sut(ORDER_ID, null)
+
+            // THEN
+            assertThat(receipt?.storeName).isEqualTo("Cached Pay")
+            assertThat(receipt?.storePhone).isEqualTo("01111 111 1111")
+            assertThat(receipt?.storeEmail).isEqualTo("old@everyday-pay.example")
+            assertThat(receipt?.refundPolicy).isEqualTo("No returns.")
+        }
+
+    @Test
+    fun `given cached settings and a fetch slower than the timeout, when building the receipt, then the cached settings are used`() =
+        runTest {
+            // GIVEN
+            whenever(receiptRepository.getCachedReceiptInfo(SITE)).thenReturn(STALE_RECEIPT_INFO)
+            whenever(receiptRepository.getReceiptInfo(SITE)).doSuspendableAnswer {
+                delay(10_000L)
+                WooPosReceiptDataResult.Success(RECEIPT_INFO)
+            }
+
+            // WHEN
+            val receipt = sut(ORDER_ID, null)
+
+            // THEN
+            assertThat(receipt?.storePhone).isEqualTo("01111 111 1111")
+            assertThat(currentTime).isEqualTo(5_000L)
+        }
 
     @Test
     fun `given nothing is cached and the fetch fails, when building the receipt, then the store info is used`() =
@@ -509,6 +537,13 @@ class WooPosBuildThermalReceiptTest {
             phone = "05555 465 5556",
             email = "shop@everyday-pay.example",
             refundPolicy = "Returns accepted within 30 days with the original receipt.",
+        )
+
+        val STALE_RECEIPT_INFO = RECEIPT_INFO.copy(
+            storeName = "Cached Pay",
+            phone = "01111 111 1111",
+            email = "old@everyday-pay.example",
+            refundPolicy = "No returns.",
         )
 
         val STORE_INFO = StoreInfo(storeName = "Site Title", address = "1 Site Road, Springfield, CA 90000, US")
