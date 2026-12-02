@@ -1968,6 +1968,16 @@ class WooPosTotalsViewModelTest {
     fun `given OrderSuccessfullyPaid event arrives via parentToChildrenEventReceiver, when payment method is CARD, then PaymentSuccess state`() =
         runTest {
             // GIVEN & WHEN
+            givenCardReaderConnectedAndNetworkAvailable()
+            val controller: CardReaderPaymentController = mock {
+                on { paymentState }.thenReturn(
+                    MutableStateFlow<CardReaderPaymentOrRefundState>(
+                        CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
+                    )
+                )
+            }
+            val factory: WooPosCardReaderPaymentControllerFactory = mock()
+            whenever(factory.create(any(), any(), any(), any())).thenReturn(controller)
             whenever(resourceProvider.getString(R.string.woopos_totals_success_payment_card, "5.00$"))
                 .thenReturn("Paid 5.00$ in Card")
             val parentToChildrenEventFlow = MutableStateFlow<ParentToChildrenEvent>(
@@ -1988,13 +1998,17 @@ class WooPosTotalsViewModelTest {
 
             val viewModel = createViewModelAndSetupForSuccessfulOrderCreation(
                 parentToChildrenEventFlow = parentToChildrenEventFlow,
+                controllerFactory = factory,
             )
+            verify(autoLock).onPaymentInProgressChanged(true)
+            clearInvocations(autoLock)
             parentToChildrenEventFlow.value = ParentToChildrenEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
 
             // THEN
             assertThat(viewModel.state.value).isInstanceOf(WooPosTotalsViewState.PaymentSuccess::class.java)
             val successState = viewModel.state.value as WooPosTotalsViewState.PaymentSuccess
             assertThat(successState.orderTotalText).isEqualTo("Paid 5.00$ in Card")
+            verify(autoLock).onPaymentInProgressChanged(false)
         }
 
     @Test
