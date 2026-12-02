@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -231,6 +232,9 @@ class LoginActivity :
     internal lateinit var qrLoginAvailability: QrLoginAvailability
 
     @Inject
+    internal lateinit var accountRepository: AccountRepository
+
+    @Inject
     internal lateinit var buildConfigWrapper: BuildConfigWrapper
 
     @Inject
@@ -270,8 +274,11 @@ class LoginActivity :
                 handleLoginActivityAction(requireNotNull(intent))
             }
 
-            intent?.action == Intent.ACTION_VIEW && intent.data?.authority == APP_LOGIN_AUTHORITY -> {
-                intent.data?.let { uri -> handleAppLoginUri(uri) }
+            savedInstanceState == null &&
+                intent?.action == Intent.ACTION_VIEW &&
+                intent.data?.authority == APP_LOGIN_AUTHORITY -> {
+                handleAppLoginUri(requireNotNull(intent.data))
+                setIntent(Intent())
             }
 
             savedInstanceState == null &&
@@ -428,6 +435,17 @@ class LoginActivity :
     override fun onQrLoginAppLoginWpComEmail(siteUrl: String, wpComEmail: String) {
         disableDynamicEdgeToEdge()
         showAppLoginWpComEmail(siteUrl = siteUrl, wpComEmail = wpComEmail)
+    }
+
+    override fun onSessionReplacedForAppLoginLink(link: String) {
+        startActivity(
+            Intent(this, LoginActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = link.toUri()
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+        )
+        finish()
     }
 
     override fun onQrLoginHelpClicked() {
@@ -1234,6 +1252,10 @@ class LoginActivity :
     }
 
     private fun handleAppLoginUri(uri: Uri) {
+        if (accountRepository.isUserLoggedIn() && qrLoginAvailability.isAvailableForDeepLink()) {
+            handleQrLoginUri(uri)
+            return
+        }
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)
         val siteUrl = uri.getQueryParameter(SITE_URL_PARAMETER) ?: ""
         val wpComEmail = uri.getQueryParameter(WP_COM_EMAIL_PARAMETER) ?: ""

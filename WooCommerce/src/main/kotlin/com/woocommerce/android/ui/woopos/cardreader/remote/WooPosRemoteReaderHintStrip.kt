@@ -13,15 +13,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 
 @Composable
 fun WooPosRemoteReaderHintStrip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) return
     WooPosText(
         text = stringResource(R.string.woopos_remote_ttp_hint_strip_text),
         style = WooPosTypography.BodyMedium,

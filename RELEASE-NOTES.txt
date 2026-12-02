@@ -5,6 +5,8 @@
 26.3
 -----
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
+- [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
+- [Internal] Opening a store's login link while logged in to another store now asks to log out first, like scanning a login QR code does [https://github.com/woocommerce/woocommerce-android/pull/16968]
 
 
 26.2

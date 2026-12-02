@@ -86,7 +86,6 @@ class WooPosCardReaderConnectionController(
 
     private var selectedReader: CardReader? = null
     private var latestDiscoveredPhones: List<WooPosDiscoveredReader.Phone> = emptyList()
-    private var showUpdateCancelWarning = false
     private var isRequiredUpdate = true
     private var isBluetoothPermissionPermanentlyDenied = false
     private var isLocationPermissionPermanentlyDenied = false
@@ -182,9 +181,7 @@ class WooPosCardReaderConnectionController(
         isRequiredUpdate = false
         _state.value = WooPosCardReaderConnectionState.UpdateAvailable(
             progress = 0f,
-            showCancelWarning = false,
             onCancelClicked = { cancelUpdate() },
-            onBackClicked = { onUpdateBackClicked() }
         )
         initializeCardReaderManagerIfNeeded()
         listenToSoftwareUpdateStatus()
@@ -498,7 +495,12 @@ class WooPosCardReaderConnectionController(
         _state.value is WooPosCardReaderConnectionState.Connecting ||
             _state.value is WooPosCardReaderConnectionState.ConnectingFailed ||
             _state.value is WooPosCardReaderConnectionState.MissingLocalNetworkPermission ||
-            _state.value is Connected
+            _state.value is Connected ||
+            _state.value is WooPosCardReaderConnectionState.UpdateRequired ||
+            _state.value is WooPosCardReaderConnectionState.UpdateAvailable ||
+            _state.value is WooPosCardReaderConnectionState.UpdateCompleted ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailed ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailedBatteryLow
 
     private fun handleReadersFound(
         bluetoothReaders: List<CardReader>,
@@ -804,52 +806,32 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatus.InstallationStarted -> {
                 logger.d("Software update started")
                 tracker.trackSoftwareUpdateStarted(requiredUpdate = isRequiredUpdate)
-                showUpdateCancelWarning = false
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = 0f,
-                    showCancelWarning = showUpdateCancelWarning,
-                    onCancelClicked = { cancelUpdate() },
-                    onBackClicked = { onUpdateBackClicked() }
-                )
+                _state.value = updateInProgressState(progress = 0f)
             }
             is SoftwareUpdateStatus.Installing -> {
                 logger.d("Software update progress - ${status.progress}")
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = status.progress,
-                    showCancelWarning = showUpdateCancelWarning,
-                    onCancelClicked = { cancelUpdate() },
-                    onBackClicked = { onUpdateBackClicked() }
-                )
+                _state.value = updateInProgressState(progress = status.progress)
             }
             is SoftwareUpdateStatus.Success -> {
                 logger.d("Software update completed")
                 tracker.trackSoftwareUpdateSucceeded(requiredUpdate = isRequiredUpdate)
-                showUpdateCancelWarning = false
                 _state.value = WooPosCardReaderConnectionState.UpdateCompleted
             }
             is SoftwareUpdateStatus.Failed -> {
-                showUpdateCancelWarning = false
                 handleSoftwareUpdateFailed(status)
             }
             is SoftwareUpdateStatus.Unknown -> {
-                showUpdateCancelWarning = false
                 logger.d("Software update status unknown")
             }
         }
     }
 
-    private fun onUpdateBackClicked() {
-        showUpdateCancelWarning = true
-        when (val currentState = _state.value) {
-            is WooPosCardReaderConnectionState.UpdateRequired -> {
-                _state.value = currentState.copy(showCancelWarning = true)
-            }
-            is WooPosCardReaderConnectionState.UpdateAvailable -> {
-                _state.value = currentState.copy(showCancelWarning = true)
-            }
-            else -> error("Invalid state ${currentState::class.simpleName} for update back button clicked")
+    private fun updateInProgressState(progress: Float): WooPosCardReaderConnectionState =
+        if (isRequiredUpdate) {
+            WooPosCardReaderConnectionState.UpdateRequired(progress = progress, onCancelClicked = { cancelUpdate() })
+        } else {
+            WooPosCardReaderConnectionState.UpdateAvailable(progress = progress, onCancelClicked = { cancelUpdate() })
         }
-    }
 
     private fun cancelUpdate() {
         tracker.trackSoftwareUpdateCancelled(requiredUpdate = isRequiredUpdate)

@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.onboarding
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
@@ -51,6 +55,34 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import kotlinx.coroutines.launch
 
+@Composable
+fun WooPosOnboardingGuideScreen(
+    onStartPos: () -> Unit,
+    onExitPos: () -> Unit,
+    viewModel: WooPosOnboardingGuideViewModel = hiltViewModel(),
+) {
+    val currentOnStartPos by rememberUpdatedState(onStartPos)
+    val currentOnExitPos by rememberUpdatedState(onExitPos)
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                WooPosOnboardingGuideEvent.StartPos -> currentOnStartPos()
+                WooPosOnboardingGuideEvent.ExitPos -> currentOnExitPos()
+            }
+        }
+    }
+
+    BackHandler { viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.ExitPosClicked) }
+
+    WooPosOnboardingGuideScreen(
+        onStartSellingClicked = { viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.StartSellingClicked) },
+        onExitPosClicked = { viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.ExitPosClicked) },
+        onLearnMoreClicked = { viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.LearnMoreClicked) },
+        onStepViewed = { step -> viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.StepViewed(step)) },
+    )
+}
+
 /**
  * Full-screen POS onboarding guide for phones. It has no close button: the merchant either starts selling or exits POS.
  */
@@ -59,6 +91,7 @@ internal fun WooPosOnboardingGuideScreen(
     onStartSellingClicked: () -> Unit,
     onExitPosClicked: () -> Unit,
     onLearnMoreClicked: () -> Unit,
+    onStepViewed: (WooPosOnboardingGuideStep) -> Unit,
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
 ) {
@@ -76,6 +109,12 @@ internal fun WooPosOnboardingGuideScreen(
 
     if (isShowingVideo) {
         WooPosOnboardingVideoDialog(player = videoPlayer, onDismiss = { isShowingVideo = false })
+    }
+
+    val currentOnStepViewed by rememberUpdatedState(onStepViewed)
+    LaunchedEffect(pagerState) {
+        // The settled page, so a swipe that's let go halfway doesn't count as a view.
+        snapshotFlow { pagerState.settledPage }.collect { page -> currentOnStepViewed(steps[page]) }
     }
 
     Column(
@@ -146,7 +185,7 @@ private fun OnboardingGuideStep(
             ) {
                 WooPosText(
                     text = stringResource(step.title),
-                    style = WooPosTypography.Heading,
+                    style = WooPosTypography.BodyLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -154,7 +193,7 @@ private fun OnboardingGuideStep(
                 )
                 WooPosText(
                     text = stringResource(step.message),
-                    style = WooPosTypography.BodyLarge,
+                    style = WooPosTypography.BodyMedium,
                     color = WooPosTheme.colors.onSurfaceVariantHighest,
                     textAlign = TextAlign.Center,
                 )
@@ -185,7 +224,7 @@ private fun LearnMoreButton(onClick: () -> Unit) {
         )
         WooPosText(
             text = stringResource(R.string.woopos_onboarding_guide_learn_more),
-            style = WooPosTypography.BodyLarge,
+            style = WooPosTypography.BodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .padding(start = WooPosSpacing.Small.value)
@@ -234,6 +273,7 @@ private fun OnboardingGuidePreview(page: Int) {
             onStartSellingClicked = {},
             onExitPosClicked = {},
             onLearnMoreClicked = {},
+            onStepViewed = {},
             initialPage = page,
         )
     }

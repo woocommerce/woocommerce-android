@@ -9,6 +9,7 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -144,13 +145,22 @@ internal fun WooPosOnboardingVideoDialog(
                     onClick = onDismiss,
                 )
             }
-            AndroidView(
-                // The web view outlives the dialog, so it's moved over from the last time the video was shown.
-                factory = { player.webView.apply { (parent as? ViewGroup)?.removeView(this) } },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                AndroidView(
+                    // The web view outlives the dialog, so it's moved over from the last time the video was shown.
+                    factory = { player.webView.apply { (parent as? ViewGroup)?.removeView(this) } },
+                    // Sized to the video, so the player doesn't letterbox it with black bars.
+                    modifier = Modifier
+                        .aspectRatio(VIDEO_ASPECT_RATIO)
+                        .background(Color.Black),
+                )
+            }
         }
     }
 }
+
+// The sale video is a vertical YouTube Short.
+private const val VIDEO_ASPECT_RATIO = 9f / 16f
