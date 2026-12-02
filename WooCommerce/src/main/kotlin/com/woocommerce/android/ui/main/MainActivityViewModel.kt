@@ -24,8 +24,10 @@ import com.woocommerce.android.notifications.push.NotificationMessageHandler
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.tools.connectionType
+import com.woocommerce.android.tools.connectionTypeOrNull
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.feedback.SurveyType
+import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.main.MainActivityViewModel.MoreMenuBadgeState.Hidden
 import com.woocommerce.android.ui.main.MainActivityViewModel.MoreMenuBadgeState.NewFeature
 import com.woocommerce.android.ui.main.MainActivityViewModel.MoreMenuBadgeState.UnseenReviews
@@ -45,6 +47,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -85,6 +88,7 @@ class MainActivityViewModel @Inject constructor(
     moreMenuNewFeatureHandler: MoreMenuNewFeatureHandler,
     unseenReviewsCountHandler: UnseenReviewsCountHandler,
     determineTrialStatusBarState: DetermineTrialStatusBarState,
+    private val accountRepository: AccountRepository,
 ) : ScopedViewModel(savedState) {
 
     val startDestination = if (selectedSite.exists()) R.id.dashboard else R.id.nav_graph_site_picker
@@ -123,8 +127,9 @@ class MainActivityViewModel @Inject constructor(
     // Snoozes the dialog when the merchant taps Dismiss. Reset when the app goes to the background
     // (see [onAppBackgrounded]) so a still-unreachable store reminds the merchant again next session.
     private val connectionErrorSnoozed = MutableStateFlow(false)
-    private val _showStoreConnectionErrorDialog = MutableStateFlow(false)
-    val showStoreConnectionErrorDialog = _showStoreConnectionErrorDialog.asLiveData()
+    private var logoutJob: Job? = null
+    private val _storeConnectionErrorDialogState = MutableStateFlow<StoreConnectionErrorDialogState?>(null)
+    val storeConnectionErrorDialogState = _storeConnectionErrorDialogState.asLiveData()
 
     init {
         observeStoreConnectionError()
@@ -135,13 +140,24 @@ class MainActivityViewModel @Inject constructor(
             combine(
                 selectedSite.observe(),
                 storeConnectionErrorMonitor.invalidSignatureDetected,
+                storeConnectionErrorMonitor.applicationPasswordRejected,
                 connectionErrorSnoozed
-            ) { site, affectedSiteId, snoozed ->
-                val isAffected = site != null && site.siteId == affectedSiteId
-                isAffected to snoozed
-            }.collect { (isAffected, snoozed) ->
-                _showStoreConnectionErrorDialog.value = isAffected && !snoozed
-                if (!isAffected) {
+            ) { site, affectedSiteId, rejection, snoozed ->
+                val dialogState = when {
+                    site == null -> null
+                    site.siteId == affectedSiteId -> StoreConnectionErrorDialogState.InvalidSignature
+                    rejection != null && rejection.localSiteId == site.id &&
+                        site.connectionTypeOrNull == SiteConnectionType.ApplicationPasswords ->
+                        StoreConnectionErrorDialogState.ApplicationPasswordRejected(
+                            serverMessage = rejection.serverMessage,
+                            apiErrorCode = rejection.apiErrorCode,
+                        )
+                    else -> null
+                }
+                dialogState to snoozed
+            }.collect { (dialogState, snoozed) ->
+                _storeConnectionErrorDialogState.value = dialogState.takeUnless { snoozed }
+                if (dialogState == null) {
                     connectionErrorSnoozed.value = false
                 }
             }
@@ -149,7 +165,21 @@ class MainActivityViewModel @Inject constructor(
     }
 
     fun onStoreConnectionErrorContactSupportClicked() {
-        triggerEvent(ContactSupportForStoreConnection)
+        when (val state = _storeConnectionErrorDialogState.value) {
+            is StoreConnectionErrorDialogState.ApplicationPasswordRejected ->
+                triggerEvent(ContactSupportForApplicationPasswordRejected(state.apiErrorCode))
+            else -> triggerEvent(ContactSupportForStoreConnection)
+        }
+    }
+
+    fun onStoreConnectionErrorLogOutClicked() {
+        if (logoutJob?.isActive == true) return
+        connectionErrorSnoozed.value = true
+        logoutJob = launch {
+            if (accountRepository.logout()) {
+                triggerEvent(ShowLoginScreen)
+            }
+        }
     }
 
     fun onStoreConnectionErrorDismissed() {
@@ -477,6 +507,8 @@ class MainActivityViewModel @Inject constructor(
     data class ViewSurvey(val surveyType: SurveyType) : Event()
 
     object ContactSupportForStoreConnection : Event()
+    data class ContactSupportForApplicationPasswordRejected(val apiErrorCode: String?) : Event()
+    object ShowLoginScreen : Event()
     object ShortcutOpenPayments : Event()
     object ShortcutOpenOrderCreation : Event()
     object LaunchBlazeCampaignCreation : Event()
@@ -499,6 +531,14 @@ class MainActivityViewModel @Inject constructor(
     data class ShowPrivacyPreferenceUpdatedFailed(val analyticsEnabled: Boolean) : Event()
     object ShowPrivacySettings : Event()
     data class ShowPrivacySettingsWithError(val requestedAnalyticsValue: RequestedAnalyticsValue) : Event()
+    sealed interface StoreConnectionErrorDialogState {
+        data object InvalidSignature : StoreConnectionErrorDialogState
+        data class ApplicationPasswordRejected(
+            val serverMessage: String?,
+            val apiErrorCode: String?,
+        ) : StoreConnectionErrorDialogState
+    }
+
     sealed class MoreMenuBadgeState {
         data class UnseenReviews(val count: Int) : MoreMenuBadgeState()
         object NewFeature : MoreMenuBadgeState()

@@ -6,8 +6,8 @@ package com.woocommerce.android.ui.login.qrlogin.flow
  * Flow producers:
  *
  *  - **Shared** — both site and wp.com flows can produce these.
- *  - **Site-only** ([NotAWooSite], [UserNotEligible], [SiteAuthFailure]) — produced only during
- *    the post-exchange site fetch + Application-Password save + eligibility check. The wp.com
+ *  - **Site-only** ([NotAWooSite], [UserNotEligible], [SiteAuthFailure], [ApplicationPasswordRejected]) —
+ *    produced only during the post-exchange site fetch + Application-Password save + eligibility check. The wp.com
  *    flow ends at "open magic link" and never inspects a specific site, so it cannot produce
  *    these.
  *
@@ -43,6 +43,7 @@ sealed interface ErrorReason {
     data object NotAWooSite : ErrorReason
     data object UserNotEligible : ErrorReason
     data object SiteAuthFailure : ErrorReason
+    data object ApplicationPasswordRejected : ErrorReason
 }
 
 internal fun ErrorReason.isRetryable(): Boolean = when (this) {

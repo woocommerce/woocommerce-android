@@ -160,6 +160,11 @@ private fun ErrorReason.toErrorContent(): QrLoginErrorContent = when (this) {
         R.string.login_qr_scanner_error_user_role_body,
         R.string.login_qr_error_primary_retry,
     )
+    ErrorReason.ApplicationPasswordRejected -> errorContent(
+        R.string.application_password_rejected_dialog_title,
+        R.string.login_qr_scanner_error_app_password_rejected_body,
+        R.string.login_qr_error_primary_scan,
+    )
     ErrorReason.MatchRejected -> errorContent(
         R.string.login_qr_scanner_error_match_rejected_title,
         R.string.login_qr_scanner_error_match_rejected_body,

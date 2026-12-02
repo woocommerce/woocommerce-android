@@ -1984,6 +1984,64 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given the store rejects the app password with a message, when logging in, then show the sanitized message`() =
+        testBlocking {
+            val rejection = wooError(apiErrorCode = "custom_plugin_code").copy(
+                message = "<b>Blocked</b> by a plugin",
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            val exception = WooException(rejection)
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(exception))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            val authError = viewModel.viewState.value?.authenticationError
+            assertThat(authError?.errorMessage).isEqualTo(
+                UiStringRes(
+                    R.string.login_application_password_rejected_with_message,
+                    listOf(UiStringText("Blocked by a plugin"))
+                )
+            )
+            assertThat(authError?.showWpAdminFallbackOption).isFalse()
+            verify(analytics).track(
+                stat = AnalyticsEvent.LOGIN_SITE_CREDENTIALS_LOGIN_FAILED,
+                properties = mapOf(
+                    AnalyticsTracker.KEY_STEP to "user_role",
+                    AnalyticsTracker.KEY_NETWORK_STATUS_CODE to "401",
+                    AnalyticsTracker.KEY_URL_WAS_NORMALIZED_TO_HTTPS to "false"
+                ),
+                errorContext = WooError::class.java.simpleName,
+                errorType = WooErrorType.GENERIC_ERROR.name,
+                errorDescription = exception.message
+            )
+        }
+
+    @Test
+    fun `given the store rejects the app password without a message, when logging in, then show the generic rejection`() =
+        testBlocking {
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(rejection)))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            assertThat(viewModel.viewState.value?.authenticationError?.errorMessage)
+                .isEqualTo(UiStringRes(R.string.login_application_password_rejected))
+        }
+
+    @Test
     fun `given app password generation gets an unexpected response, when logging in, then show the alert`() =
         testBlocking {
             val networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.UNKNOWN)).apply {

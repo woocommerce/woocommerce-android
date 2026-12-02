@@ -226,6 +226,22 @@ class SiteQrLoginFlowTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given completeLogin fails with ApplicationPasswordRejected, when reached, then it is not retryable`() =
+        testBlocking {
+            stubHappyPath(
+                authResult = Result.failure(QrLoginAuthenticationException.ApplicationPasswordRejected)
+            )
+            val flow = newFlow()
+
+            flow.start()
+            advanceUntilIdle()
+
+            val failed = flow.state.value as FlowState.Failed
+            assertThat(failed.reason).isEqualTo(ErrorReason.ApplicationPasswordRejected)
+            assertThat(failed.retryable).isFalse()
+        }
+
+    @Test
     fun `given completeLogin fails with UserNotEligible, when reached, then state is UserNotEligible`() = testBlocking {
         stubHappyPath(
             authResult = Result.failure(QrLoginAuthenticationException.UserNotEligible(original = null))
