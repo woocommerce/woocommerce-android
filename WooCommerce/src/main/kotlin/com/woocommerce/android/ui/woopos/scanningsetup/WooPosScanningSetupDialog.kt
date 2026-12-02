@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
@@ -276,6 +277,7 @@ private fun ScannerModeSetupContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -334,6 +336,7 @@ private fun TestScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -386,6 +389,7 @@ private fun TestYourScannerScanFailedContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -435,6 +439,7 @@ private fun PairYourScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -500,6 +505,7 @@ private fun DeviceSelectionContent(
     Column(
         modifier = Modifier
             .fillMaxWidth(),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -588,6 +594,19 @@ private fun SetupButtonsRow(
     }
 }
 
+private object ContentCenteredActionsAtBottom : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        if (sizes.isEmpty()) return
+        val actionsIndex = sizes.lastIndex
+        var position = ((totalSize - sizes.sum()) / 2).coerceAtLeast(0)
+        for (index in 0 until actionsIndex) {
+            outPositions[index] = position
+            position += sizes[index]
+        }
+        outPositions[actionsIndex] = maxOf(position, totalSize - sizes[actionsIndex])
+    }
+}
+
 @Composable
 private fun ScannerSetupSuccessContent(
     step: ScanningSetupStep.ScannerSetupSuccess,
@@ -597,6 +616,7 @@ private fun ScannerSetupSuccessContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScannerSetupSuccessIcon()
@@ -660,6 +680,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -744,6 +765,7 @@ private fun ScannerSetupInfoContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -929,9 +951,11 @@ private fun SoftwareKeyboardSetupContent(
                 } else {
                     top.linkTo(inputField.bottom, margin = marginLarge)
                 }
+                bottom.linkTo(parent.bottom)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
+                verticalBias = 1f
             },
             state = if (isInputFieldFocused) WooPosButtonState.ENABLED else WooPosButtonState.DISABLED
         )
