@@ -76,13 +76,15 @@ class WooPosAppPinningGuideDialogTest {
         setGuide(TABLET)
 
         // WHEN
-        composeTestRule.onNode(step(1)).performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_search_caption))
+            .performTouchInput { swipeLeft() }
 
         // THEN
         composeTestRule.runOnIdle { assertThat(slide).isEqualTo(TURN_ON) }
 
         // WHEN
-        composeTestRule.onNode(step(2)).performTouchInput { swipeRight() }
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_turn_on_caption))
+            .performTouchInput { swipeRight() }
 
         // THEN
         composeTestRule.runOnIdle { assertThat(slide).isEqualTo(SEARCH_SETTINGS) }
