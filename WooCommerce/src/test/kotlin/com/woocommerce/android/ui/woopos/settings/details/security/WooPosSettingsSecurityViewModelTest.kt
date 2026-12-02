@@ -120,7 +120,8 @@ class WooPosSettingsSecurityViewModelTest {
         val savedPreferences = MutableStateFlow(WooPosLockPreferences())
         whenever(lockSettings.preferences(1)).thenReturn(savedPreferences)
         whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
-            savedPreferences.value = changed
+            val change = it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)
+            savedPreferences.value = change(savedPreferences.value)
         }
         val viewModel = createViewModel()
         advanceUntilIdle()
