@@ -1,7 +1,9 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
@@ -80,7 +83,9 @@ class WooPosPageIndicatorTest {
     fun dotsKeepTheExistingCompactSize() {
         composeTestRule.setContent {
             WooPosTheme {
-                Box { WooPosPageIndicator(pageCount = 3, currentPage = 0, onPageSelected = {}) }
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    Box { WooPosPageIndicator(pageCount = 3, currentPage = 0, onPageSelected = {}) }
+                }
             }
         }
 
@@ -94,12 +99,14 @@ class WooPosPageIndicatorTest {
         val page = mutableIntStateOf(0)
         composeTestRule.setContent {
             WooPosTheme {
-                Box {
-                    WooPosPageIndicator(
-                        pageCount = 3,
-                        currentPage = page.intValue,
-                        onPageSelected = { page.intValue = it },
-                    )
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    Box {
+                        WooPosPageIndicator(
+                            pageCount = 3,
+                            currentPage = page.intValue,
+                            onPageSelected = { page.intValue = it },
+                        )
+                    }
                 }
             }
         }
