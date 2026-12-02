@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -68,6 +69,7 @@ import com.woocommerce.android.ui.compose.component.BarcodeEAN13Code
 import com.woocommerce.android.ui.compose.component.getText
 import com.woocommerce.android.ui.compose.preview.FontScalePreviews
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBrightnessControl
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
@@ -91,6 +93,7 @@ import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.delay
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 fun WooPosScanningSetupDialog(
     isVisible: Boolean,
@@ -144,12 +147,15 @@ fun WooPosScanningSetupDialog(
         WooPosBrightnessControl(temporarilyIncreaseToMax = true)
 
         val state by viewModel.state.collectAsState()
+        val isFullScreen = LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen
         Column(
-            modifier = Modifier.listenForBarcodes(
-                { barcodeResult ->
-                    viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
-                }
-            )
+            modifier = (if (isFullScreen) Modifier.fillMaxSize() else Modifier)
+                .listenForBarcodes(
+                    { barcodeResult ->
+                        viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
+                    }
+                ),
+            verticalArrangement = Arrangement.Center,
         ) {
             AnimatedContent(
                 targetState = state.currentStep,
