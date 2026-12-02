@@ -339,6 +339,7 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
             }
 
             else -> {
+                binding.customerInfoShippingSection.show()
                 binding.customerInfoShippingAddr.setText(shippingAddress, R.string.order_detail_add_shipping_address)
                 binding.customerInfoShippingMethodSection.isVisible = order.shippingMethods.firstOrNull()?.let {
                     binding.customerInfoShippingMethod.text = it.title
