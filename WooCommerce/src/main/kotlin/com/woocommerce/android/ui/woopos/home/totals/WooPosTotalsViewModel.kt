@@ -198,6 +198,10 @@ class WooPosTotalsViewModel @Inject constructor(
             uiState.map { it.isPaymentInProgress }.distinctUntilChanged()
                 .collect { autoLock.onPaymentInProgressChanged(this@WooPosTotalsViewModel, it) }
         }
+        viewModelScope.launch {
+            uiState.map { (it as? WooPosTotalsViewState.Checkout)?.tapToPayProgress != null }.distinctUntilChanged()
+                .collect(autoLock::onTapToPayActiveChanged)
+        }
     }
 
     private fun observeLock() {
@@ -1106,6 +1110,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     override fun onCleared() {
         autoLock.onPaymentInProgressChanged(this, false)
+        autoLock.onTapToPayActiveChanged(false)
         if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()

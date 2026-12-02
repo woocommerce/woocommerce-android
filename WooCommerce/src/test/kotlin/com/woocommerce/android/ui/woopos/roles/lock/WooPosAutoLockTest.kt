@@ -289,6 +289,31 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given Tap to Pay is active, when the app goes to background, then POS stays unlocked`() = runTest {
+        // GIVEN
+        autoLock.onTapToPayActiveChanged(true)
+
+        // WHEN
+        autoLock.onAppBackgrounded()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given Tap to Pay ended, when the app goes to background, then POS locks`() = runTest {
+        // GIVEN
+        autoLock.onTapToPayActiveChanged(true)
+        autoLock.onTapToPayActiveChanged(false)
+
+        // WHEN
+        autoLock.onAppBackgrounded()
+
+        // THEN
+        verify(accessSession).lock()
+    }
+
+    @Test
     fun `given POS is already locked, when the app goes to background, then the lock is not restarted`() = runTest {
         // GIVEN
         sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Wait(30))

@@ -3450,6 +3450,7 @@ class WooPosTotalsViewModelTest {
         // THEN
         val state = vm.state.value as WooPosTotalsViewState.Checkout
         assertThat(state.tapToPayProgress).isEqualTo(WooPosTotalsViewState.TapToPayProgress.SdkActive)
+        verify(autoLock).onTapToPayActiveChanged(true)
     }
 
     @Test
