@@ -3516,12 +3516,15 @@ class WooPosTotalsViewModelTest {
         )
         advanceUntilIdle()
 
+        clearInvocations(autoLock)
+
         // WHEN
         vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
         advanceUntilIdle()
 
         // THEN
         assertThat(retryCalled).isTrue()
+        verify(autoLock).onTapToPayActiveChanged(true)
     }
 
     @Test
@@ -3952,6 +3955,42 @@ class WooPosTotalsViewModelTest {
         // THEN
         verify(childrenToParentEventSender, never()).sendToParent(BackFromCheckoutToCartClicked)
         assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+    }
+
+    @Test
+    fun `given capture is starting, when POS locks, then payment continues`() = runTest {
+        // GIVEN
+        val collection = givenExternalReaderCollecting()
+        collection.state.value = CardReaderPaymentState.PaymentCapturing.ExternalReaderPaymentCapturing("")
+        runCurrent()
+        assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+
+        // WHEN
+        lockPos()
+        runCurrent()
+
+        // THEN
+        verify(childrenToParentEventSender, never()).sendToParent(BackFromCheckoutToCartClicked)
+        advanceUntilIdle()
+        assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentInProgress::class.java)
+    }
+
+    @Test
+    fun `given checkout waits for a reader, when POS locks, then checkout returns to cart`() = runTest {
+        // GIVEN
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        whenever(cardReaderFacade.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation()
+        advanceUntilIdle()
+        val state = vm.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.readerStatus).isInstanceOf(WooPosTotalsViewState.ReaderStatus.Disconnected::class.java)
+
+        // WHEN
+        lockPos()
+        advanceUntilIdle()
+
+        // THEN
+        verify(childrenToParentEventSender).sendToParent(BackFromCheckoutToCartClicked)
     }
 
     private class ReaderCollection {

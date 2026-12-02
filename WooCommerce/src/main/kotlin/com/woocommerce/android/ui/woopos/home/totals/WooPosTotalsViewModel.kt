@@ -166,7 +166,13 @@ class WooPosTotalsViewModel @Inject constructor(
 
     // Persisted ViewModel-side flag covering the entire TTP flow (connect → SDK overlay → terminal).
     // Drives the `listenToPaymentState` mode dispatch and silences the reader-status observer.
-    private var isTapToPayPayment: Boolean by TTPPaymentProgressDelegate(savedState, KEY_IS_TAP_TO_PAY_PAYMENT)
+    private var isTapToPayPaymentSaved: Boolean by TTPPaymentProgressDelegate(savedState, KEY_IS_TAP_TO_PAY_PAYMENT)
+    private var isTapToPayPayment: Boolean
+        get() = isTapToPayPaymentSaved
+        set(value) {
+            isTapToPayPaymentSaved = value
+            autoLock.onTapToPayActiveChanged(value)
+        }
 
     // Country can't change for the lifetime of the VM, so resolve once and reuse.
     private var cardPaymentEnabledForCountry: Boolean? = null
@@ -198,18 +204,20 @@ class WooPosTotalsViewModel @Inject constructor(
             uiState.map { it.isPaymentInProgress }.distinctUntilChanged()
                 .collect { autoLock.onPaymentInProgressChanged(this@WooPosTotalsViewModel, it) }
         }
-        viewModelScope.launch {
-            uiState.map { (it as? WooPosTotalsViewState.Checkout)?.tapToPayProgress != null }.distinctUntilChanged()
-                .collect(autoLock::onTapToPayActiveChanged)
-        }
+        autoLock.onTapToPayActiveChanged(isTapToPayPayment)
     }
 
     private fun observeLock() {
         viewModelScope.launch {
             accessSession.state.map { it.isLocked }.distinctUntilChanged().filter { it }.collect {
                 // Locking leaves card checkout as Back does, so a locked POS never waits for a card.
+                // A capture that has started continues, and Cash or Scan to Pay keeps its screen.
+                val isCapturing = isCaptureStarting ||
+                    cardReaderPaymentController?.paymentState?.value is CardReaderPaymentState.PaymentCapturing
+                if (isCapturing) return@collect
                 val state = uiState.value
-                val isCardCheckout = state is WooPosTotalsViewState.Checkout && state.isPaymentInProgress
+                val isCardCheckout = state is WooPosTotalsViewState.Checkout &&
+                    (state.isPaymentInProgress || state.readerStatus !is WooPosTotalsViewState.ReaderStatus.Unavailable)
                 if (isCardCheckout || state is WooPosTotalsViewState.Loading) handleBackPress()
             }
         }
