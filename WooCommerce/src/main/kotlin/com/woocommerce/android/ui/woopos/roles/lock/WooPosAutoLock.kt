@@ -7,6 +7,7 @@ import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -30,6 +32,7 @@ class WooPosAutoLock @Inject constructor(
     private val clock: WooPosElapsedTime,
 ) {
     private val userActivity = MutableStateFlow(0L)
+    private val foregrounded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var inactivityDeadline: Long? = null
     private val _isPaymentInProgress = MutableStateFlow(false)
     val isPaymentInProgress: StateFlow<Boolean> = _isPaymentInProgress.asStateFlow()
@@ -48,17 +51,23 @@ class WooPosAutoLock @Inject constructor(
                     }
                 }
             }
-            .collectLatest { timeout ->
-                inactivityDeadline = timeout?.let { clock.milliseconds() + it.inWholeMilliseconds }
-                if (timeout == null) return@collectLatest
-                delay(timeout)
+            .map { timeout -> timeout?.let { clock.milliseconds() + it.inWholeMilliseconds } }
+            .combine(foregrounded.onStart { emit(Unit) }) { deadline, _ -> deadline }
+            .collectLatest { deadline ->
+                inactivityDeadline = deadline
+                if (deadline == null) return@collectLatest
+                delay((deadline - clock.milliseconds()).coerceAtLeast(0))
                 lockAfterDeadline()
             }
     }
 
     // The timer's delay pauses in deep sleep, so the deadline is checked again when the app returns.
     suspend fun onAppForegrounded() {
-        if (inactivityDeadline?.let { clock.milliseconds() >= it } == true) lockAfterDeadline()
+        if (inactivityDeadline?.let { clock.milliseconds() >= it } == true) {
+            lockAfterDeadline()
+        } else {
+            foregrounded.emit(Unit)
+        }
     }
 
     private suspend fun lockAfterDeadline() {

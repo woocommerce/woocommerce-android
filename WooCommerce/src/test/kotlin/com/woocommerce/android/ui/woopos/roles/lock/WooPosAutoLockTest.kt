@@ -121,6 +121,27 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given the device slept before the deadline, when it returns, then only the remaining interval is used`() =
+        runTest {
+            // GIVEN
+            startInactivityTimer()
+            advanceTimeBy(10_000)
+            whenever(clock.milliseconds()).thenReturn(50_000)
+
+            // WHEN
+            autoLock.onAppForegrounded()
+            runCurrent()
+            advanceTimeBy(9_999)
+            runCurrent()
+
+            // THEN
+            verify(accessSession, never()).lock()
+            advanceTimeBy(1)
+            runCurrent()
+            verify(accessSession).lock()
+        }
+
+    @Test
     fun `given a payment in progress, when the timeout passes, then POS stays unlocked`() = runTest {
         // GIVEN
         startInactivityTimer()
