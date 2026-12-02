@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -477,6 +478,75 @@ class WooPosAccessSessionTest {
         assertThat(session.state.value.activeRole).isNull()
         assertThat(session.state.value.isLocked).isTrue()
         assertThat(fixture.records).isEqualTo(previous)
+    }
+
+    @Test
+    fun `given an Admin guide, when locking then unlocking as Admin, then presentation can remain without lock authority`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+        session.unlock("1234")
+        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+
+        // WHEN
+        session.lock()
+
+        // THEN
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+        assertThat(session.allows(capability)).isFalse()
+
+        // WHEN
+        session.unlock("1234")
+
+        // THEN
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+        assertThat(session.allows(capability)).isTrue()
+    }
+
+    @Test
+    fun `given a retained guide during lock, when a Cashier unlocks, then it cannot remain`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+
+        // WHEN
+        session.unlock("5678")
+
+        // THEN
+        assertThat(session.canRetainProtectedState(capability)).isFalse()
+        assertThat(session.allows(capability)).isFalse()
+    }
+
+    @Test
+    fun `given a retained guide during lock, when the store changes, then it cannot remain`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+
+        // THEN
+        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
+    }
+
+    @Test
+    fun `given a retained guide during lock, when logout invalidates authority before site clearing, then it cannot remain`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val limiter = fixture.rateLimiter()
+        val session = session(fixture, limiter)
+        session.initialize()
+
+        // WHEN
+        limiter.onLogout()
+
+        // THEN
+        assertThat(selectedSite.getOrNull()?.id).isEqualTo(1)
+        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
     }
 
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
