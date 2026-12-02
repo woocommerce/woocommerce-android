@@ -70,6 +70,7 @@ fun WooPosAppPinningGuideDialog(
     var shownSlide by remember { mutableStateOf(WooPosAppPinningGuideSlide.SEARCH_SETTINGS) }
     if (slide != null) shownSlide = slide
     WooPosDialogWrapper(
+        widthFraction = 0.55f,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
         phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
