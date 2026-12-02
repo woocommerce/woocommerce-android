@@ -51,15 +51,31 @@ class GetDeletedOrderItemsTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given a product check fails for another reason, when checking items, then return null`() = testBlocking {
-        val item = Order.Item.EMPTY.copy(productId = 2, name = "Beanie")
-        whenever(productStore.fetchSingleProduct(argThat { remoteProductId == 2L }))
-            .thenReturn(productChangedWithError(ProductErrorType.GENERIC_ERROR))
+    fun `given a product check fails for another reason, when checking items, then don't return it`() =
+        testBlocking {
+            val item = Order.Item.EMPTY.copy(productId = 2, name = "Beanie")
+            whenever(productStore.fetchSingleProduct(argThat { remoteProductId == 2L }))
+                .thenReturn(productChangedWithError(ProductErrorType.GENERIC_ERROR))
 
-        val result = sut(listOf(item))
+            val result = sut(listOf(item))
 
-        assertThat(result).isNull()
-    }
+            assertThat(result).isEmpty()
+        }
+
+    @Test
+    fun `given one check fails and another product was deleted, when checking items, then return the deleted one`() =
+        testBlocking {
+            val unknown = Order.Item.EMPTY.copy(productId = 1, name = "Hoodie")
+            val deleted = Order.Item.EMPTY.copy(productId = 2, name = "Beanie")
+            whenever(productStore.fetchSingleProduct(argThat { remoteProductId == 1L }))
+                .thenReturn(productChangedWithError(ProductErrorType.GENERIC_ERROR))
+            whenever(productStore.fetchSingleProduct(argThat { remoteProductId == 2L }))
+                .thenReturn(productChangedWithError(ProductErrorType.INVALID_PRODUCT_ID))
+
+            val result = sut(listOf(unknown, deleted))
+
+            assertThat(result).containsExactly(deleted)
+        }
 
     private fun productChangedWithError(type: ProductErrorType) =
         OnProductChanged().apply { error = ProductError(type) }

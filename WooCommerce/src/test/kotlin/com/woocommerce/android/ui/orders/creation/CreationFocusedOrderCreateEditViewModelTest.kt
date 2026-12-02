@@ -1397,7 +1397,7 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
         testBlocking {
             val newItem = Order.Item.EMPTY.copy(productId = 555, name = "Beanie", quantity = 1f)
             whenever(createOrderItemUseCase.invoke(555, null)).thenReturn(newItem)
-            whenever(getDeletedOrderItems.invoke(listOf(newItem))).thenReturn(null)
+            whenever(getDeletedOrderItems.invoke(listOf(newItem))).thenReturn(emptyList())
             createUpdateOrderUseCase = rejectingUnsyncedItems()
             createSut()
             var orderDraft: Order? = null
@@ -1408,6 +1408,24 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
             assertThat(orderDraft?.items?.map { it.productId }).contains(555L)
             assertThat(sut.viewStateData.liveData.value?.showOrderUpdateSnackbar).isTrue
         }
+
+    @Test
+    fun `given no new items, when the store rejects a product, then show sync failure`() = testBlocking {
+        whenever(getDeletedOrderItems.invoke(emptyList())).thenReturn(emptyList())
+        createUpdateOrderUseCase = mock {
+            on { invoke(any(), any()) } doReturn flowOf(
+                Failed(
+                    WooException(WooError(WooErrorType.INVALID_PRODUCT_ID, BaseRequest.GenericErrorType.UNKNOWN))
+                )
+            )
+        }
+        createSut()
+        var viewState: ViewState? = null
+        sut.viewStateData.observeForever { _, new -> viewState = new }
+
+        assertThat(viewState?.isUpdatingOrderDraft).isFalse
+        assertThat(viewState?.showOrderUpdateSnackbar).isTrue
+    }
 
     private fun rejectingUnsyncedItems(): CreateUpdateOrder = mock {
         on { invoke(any(), any()) } doAnswer { invocation ->
