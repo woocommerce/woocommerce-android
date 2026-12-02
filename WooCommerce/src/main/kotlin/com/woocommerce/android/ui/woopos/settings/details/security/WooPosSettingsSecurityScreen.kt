@@ -402,14 +402,11 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
 @Composable
 private fun LockSettingsCard() {
     // TODO WOOMOB-4603: Persist these choices and apply the lock triggers.
-    var onLaunch by rememberSaveable { mutableStateOf(true) }
     var onBackground by rememberSaveable { mutableStateOf(true) }
     var afterSale by rememberSaveable { mutableStateOf(false) }
     var inactivityMinutes by rememberSaveable { mutableIntStateOf(5) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
-        SecurityToggle(stringResource(R.string.woopos_security_lock_on_launch), onLaunch, { onLaunch = it })
-        SecurityDivider()
         SecurityToggle(stringResource(R.string.woopos_security_lock_on_background), onBackground, { onBackground = it })
         SecurityDivider()
         SecurityToggle(stringResource(R.string.woopos_security_lock_after_sale), afterSale, { afterSale = it })
