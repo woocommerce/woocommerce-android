@@ -1,16 +1,13 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -42,7 +39,6 @@ fun WooPosPageIndicator(
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     pageName: ((Int) -> String)? = null,
-    style: WooPosPageIndicatorStyle = WooPosPageIndicatorStyle.FilledDots,
 ) {
     val label = stringResource(R.string.woopos_page_indicator_label)
     val position = stringResource(R.string.woopos_page_indicator_position, currentPage + 1, pageCount)
@@ -79,46 +75,30 @@ fun WooPosPageIndicator(
         }
     ) {
         repeat(pageCount) { page ->
-            PageDot(isSelected = page == currentPage, style = style)
+            PageDot(isSelected = page == currentPage)
         }
     }
 }
 
 @Composable
-private fun PageDot(isSelected: Boolean, style: WooPosPageIndicatorStyle) {
+private fun PageDot(isSelected: Boolean) {
     val color by animateColorAsState(
         targetValue = if (isSelected) {
-            when (style) {
-                WooPosPageIndicatorStyle.FilledDots -> MaterialTheme.colorScheme.primary
-                WooPosPageIndicatorStyle.OutlinedPill -> WooPosTheme.colors.onSurfaceVariantHighest
-            }
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.onSurface.copy(alpha = UNSELECTED_DOT_ALPHA)
         },
         label = "PageDotColor"
     )
-    val width by animateDpAsState(
-        targetValue = if (isSelected && style == WooPosPageIndicatorStyle.OutlinedPill) PILL_WIDTH else DOT_SIZE,
-        label = "PageDotWidth",
-    )
     Box(
         modifier = Modifier
-            .width(width)
-            .height(DOT_SIZE)
-            .then(
-                if (!isSelected && style == WooPosPageIndicatorStyle.OutlinedPill) {
-                    Modifier.border(DOT_BORDER, WooPosTheme.colors.outline, CircleShape)
-                } else {
-                    Modifier.background(color, CircleShape)
-                }
-            )
+            .size(DOT_SIZE)
+            .background(color, CircleShape)
     )
 }
 
 private val DOT_SIZE = 8.dp
 private val DOT_SPACING = 8.dp
-private val PILL_WIDTH = 40.dp
-private val DOT_BORDER = 1.dp
 private const val UNSELECTED_DOT_ALPHA = 0.2f
 
 @WooPosPreview
@@ -137,12 +117,6 @@ fun WooPosPageIndicatorPreview() {
             WooPosPageIndicator(pageCount = 5, currentPage = 0, onPageSelected = {})
             WooPosPageIndicator(pageCount = 5, currentPage = 2, onPageSelected = {})
             WooPosPageIndicator(pageCount = 5, currentPage = 4, onPageSelected = {})
-            WooPosPageIndicator(
-                pageCount = 3,
-                currentPage = 0,
-                onPageSelected = {},
-                style = WooPosPageIndicatorStyle.OutlinedPill,
-            )
         }
     }
 }

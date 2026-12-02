@@ -49,7 +49,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseB
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicatorStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -137,7 +136,6 @@ private fun GuideContent(
                 pageCount = WooPosAppPinningGuideSlide.entries.size,
                 currentPage = slide.ordinal,
                 onPageSelected = { onSlideChange(WooPosAppPinningGuideSlide.entries[it]) },
-                style = WooPosPageIndicatorStyle.OutlinedPill,
             )
             SlideCaption(slide)
         }

@@ -77,7 +77,7 @@ class WooPosPageIndicatorTest {
     }
 
     @Test
-    fun filledDotsKeepTheExistingCompactSize() {
+    fun dotsKeepTheExistingCompactSize() {
         composeTestRule.setContent {
             WooPosTheme {
                 Box { WooPosPageIndicator(pageCount = 3, currentPage = 0, onPageSelected = {}) }
@@ -90,7 +90,7 @@ class WooPosPageIndicatorTest {
     }
 
     @Test
-    fun outlinedPillKeepsItsSizeWhenTheAccessibleControlChangesThePage() {
+    fun dotsKeepTheirSizeWhenTheAccessibleControlChangesThePage() {
         val page = mutableIntStateOf(0)
         composeTestRule.setContent {
             WooPosTheme {
@@ -99,14 +99,13 @@ class WooPosPageIndicatorTest {
                         pageCount = 3,
                         currentPage = page.intValue,
                         onPageSelected = { page.intValue = it },
-                        style = WooPosPageIndicatorStyle.OutlinedPill,
                     )
                 }
             }
         }
         val indicator = composeTestRule.onNodeWithContentDescription("Page")
         val originalBounds = indicator.getUnclippedBoundsInRoot()
-        assertThat(originalBounds.right - originalBounds.left).isEqualTo(72.dp)
+        assertThat(originalBounds.right - originalBounds.left).isEqualTo(40.dp)
 
         indicator.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
 
