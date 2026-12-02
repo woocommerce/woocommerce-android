@@ -163,9 +163,8 @@ internal class TerminalWrapper(
      * The collection reports the outcome itself: a cancelled error, or its result when the reader refuses.
      */
     fun cancelPaymentWaitingForInput(): Boolean {
-        val command = collection?.takeUnless { it.isCompleted } ?: return false
         if (terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
-        return command.cancelUnlessCompleted { /* The collection continues and reports its own result. */ }
+        return collection?.cancelUnlessCompleted { /* The collection continues and reports its own result. */ } == true
     }
 
     private fun Cancelable.cancelUnlessCompleted(onFailure: (TerminalException) -> Unit): Boolean {

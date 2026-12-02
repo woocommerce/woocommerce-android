@@ -16,37 +16,17 @@ internal class CardReaderRemoteCollectQueue(
 ) {
     private val oneCollectAtATime = Mutex()
     private val jobs = ConcurrentHashMap<String, Job>()
-    private val cancelWhenWaiting = ConcurrentHashMap.newKeySet<String>()
-
-    @Volatile private var activeRequestId: String? = null
 
     private val stripeCancellationFailureHandler = CoroutineExceptionHandler { _, throwable ->
         logWrapper.e(TAG, "Stripe failed to cancel the collect: ${throwable.describeWithCauses()}")
     }
 
-    fun enqueue(requestId: String, collect: suspend (() -> Boolean) -> Unit) {
+    fun enqueue(requestId: String, collect: suspend () -> Unit) {
         val job = scope.launch(stripeCancellationFailureHandler) {
-            oneCollectAtATime.withLock {
-                activeRequestId = requestId
-                try {
-                    collect { requestId in cancelWhenWaiting }
-                } finally {
-                    if (activeRequestId == requestId) activeRequestId = null
-                    cancelWhenWaiting.remove(requestId)
-                }
-            }
+            oneCollectAtATime.withLock { collect() }
         }
         jobs[requestId] = job
-        job.invokeOnCompletion {
-            jobs.remove(requestId, job)
-            cancelWhenWaiting.remove(requestId)
-        }
-    }
-
-    suspend fun cancelWaitingForInput(requestId: String, cancel: suspend () -> Boolean) {
-        if (jobs[requestId]?.isActive != true) return
-        cancelWhenWaiting.add(requestId)
-        if (activeRequestId == requestId) cancel()
+        job.invokeOnCompletion { jobs.remove(requestId, job) }
     }
 
     fun cancel(requestId: String) {

@@ -66,7 +66,6 @@ import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -80,7 +79,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
@@ -174,9 +172,9 @@ class WooPosTotalsViewModel @Inject constructor(
     // Drives the `listenToPaymentState` mode dispatch and silences the reader-status observer.
     private var isTapToPayPayment: Boolean by TTPPaymentProgressDelegate(savedState, KEY_IS_TAP_TO_PAY_PAYMENT)
 
-    // A lock asks the reader to stop a collection that waits for a card. The request is recorded before it is
-    // made, because the reader's result can arrive first. Only that Canceled result confirms the stop.
-    private var lockCancellation: LockCancellation? = null
+    // Set when a lock asks the current collection to stop waiting for a card. Its Canceled result then restarts
+    // the same sale after unlock instead of showing a failure. Other results end the request.
+    private var lockStop: LockStop? = null
 
     // Country can't change for the lifetime of the VM, so resolve once and reuse.
     private var cardPaymentEnabledForCountry: Boolean? = null
@@ -190,7 +188,7 @@ class WooPosTotalsViewModel @Inject constructor(
         orderId: Long,
         cardReaderType: CardReaderType = CardReaderType.EXTERNAL,
     ) {
-        lockCancellation = null
+        lockStop = null
         cardReaderPaymentController = cardReaderPaymentControllerFactory.create(
             orderId = orderId,
             paymentType = PaymentOrRefund.Payment.PaymentType.WOO_POS,
@@ -206,117 +204,68 @@ class WooPosTotalsViewModel @Inject constructor(
         observeLock()
         trackTapToPayUnavailableReasonIfNeeded()
         viewModelScope.launch {
-            uiState.map {
-                it.isPaymentInProgress
-            }.distinctUntilChanged().collect { autoLock.onPaymentInProgressChanged(this@WooPosTotalsViewModel, it) }
+            uiState.map { it.isPaymentInProgress }.distinctUntilChanged()
+                .collect { autoLock.onPaymentInProgressChanged(this@WooPosTotalsViewModel, it) }
         }
     }
 
     private fun observeLock() {
         viewModelScope.launch {
             accessSession.state.map { it.isLocked }.distinctUntilChanged().collectLatest { isLocked ->
-                if (!isLocked) {
-                    restartPaymentStoppedForLock()
-                    return@collectLatest
-                }
-                cancelWaitingCollectionForLock()
-                cardReaderFacade.readerWaitingForInput.collect {
-                    // Stripe can report waiting before the collection's command is stored.
-                    yield()
-                    cancelWaitingCollectionForLock()
-                }
-            }
-        }
-    }
-
-    private fun cancelWaitingCollectionForLock() {
-        val remotePayment = remotePaymentJob?.takeIf { activePaymentMode == PaymentMode.REMOTE && it.isActive }
-        val attempt: Any = when (activePaymentMode) {
-            PaymentMode.REMOTE -> remotePayment
-            PaymentMode.BLUETOOTH -> cardReaderPaymentController
-            null -> null
-        } ?: return
-        // One request for each collection, however many times the POS locks.
-        if (lockCancellation?.attempt === attempt) return
-        val cancellation = LockCancellation(
-            attempt = attempt,
-            orderId = dataState.value.orderId,
-            siteId = selectedSite.getOrNull()?.id,
-            isTapToPay = isTapToPayPayment,
-        )
-        lockCancellation = cancellation
-        // Runs on its own so an unlock cannot leave a Canceled result waiting for this answer.
-        viewModelScope.launch {
-            var isRequested = false
-            try {
-                if (lockCancellation !== cancellation || !accessSession.state.value.isLocked) return@launch
-                isRequested = if (remotePayment != null) {
-                    remoteReaderPaymentFlow.cancelWaitingForInput()
+                if (isLocked) {
+                    stopWaitingCollectionForLock()
+                    cardReaderFacade.readerWaitingForInput.collect {
+                        // Stripe can report waiting before the collection's command is stored.
+                        yield()
+                        stopWaitingCollectionForLock()
+                    }
                 } else {
-                    cardReaderFacade.cancelPaymentWaitingForInput()
+                    restartPaymentStoppedForLock()
                 }
-            } finally {
-                if (!isRequested && lockCancellation === cancellation) lockCancellation = null
-                cancellation.isRequested.complete(isRequested)
             }
         }
     }
 
-    private suspend fun isStoppedForLock(
-        controller: CardReaderPaymentController,
-        paymentState: CardReaderPaymentOrRefundState,
-    ): Boolean = when (paymentState) {
-        is CardReaderPaymentState.PaymentFailed ->
-            endLockCancellation(controller, isCanceled = paymentState.errorType == PaymentFlowError.Canceled)
-        is CardReaderPaymentState.PaymentCapturing,
-        is CardReaderPaymentState.PaymentSuccessful -> endLockCancellation(controller, isCanceled = false)
-        else -> false
+    private fun stopWaitingCollectionForLock() {
+        val mode = activePaymentMode ?: return
+        if (lockStop != null) return
+        val stop = LockStop(dataState.value.orderId, selectedSite.getOrNull()?.id, isTapToPayPayment)
+        lockStop = stop
+        viewModelScope.launch {
+            val isRequested = when (mode) {
+                PaymentMode.REMOTE -> remoteReaderPaymentFlow.cancelWaitingForInput()
+                PaymentMode.BLUETOOTH -> cardReaderFacade.cancelPaymentWaitingForInput()
+            }
+            // A Canceled result that arrived first already counts as the stop.
+            if (!isRequested && lockStop === stop && !stop.isCanceled) lockStop = null
+        }
     }
 
-    // Ends the lock's request with the collection's result. Only a Canceled result that this POS asked for
-    // counts as the lock's stop. Any other result, or a customer who cancels without that request, is
-    // handled as usual.
-    private suspend fun endLockCancellation(attempt: Any, isCanceled: Boolean): Boolean {
-        val cancellation = lockCancellation?.takeIf { it.attempt === attempt } ?: return false
-        val isStopped = isCanceled && cancellation.isRequested.await()
-        if (lockCancellation !== cancellation) return false
-        if (isStopped) {
-            if (cancellation.isTapToPay) returnToCheckoutAfterTapToPayFailed()
-            if (lockCancellation === cancellation) {
-                cancellation.isStopped = true
-                restartPaymentStoppedForLock()
-            }
-        } else {
-            lockCancellation = null
-        }
-        return isStopped
+    private fun isStoppedForLock(isCanceled: Boolean): Boolean {
+        val stop = lockStop ?: return false
+        if (isCanceled) stop.isCanceled = true else lockStop = null
+        return isCanceled
     }
 
     private fun restartPaymentStoppedForLock() {
-        val stopped = lockCancellation?.takeIf { it.isStopped } ?: return
-        if (accessSession.state.value.isLocked) return
+        val stop = lockStop?.takeIf { it.isCanceled && isRestartDue(it) } ?: return
+        if (stop.isTapToPay) {
+            lockStop = null
+            launchTapToPayConnect(stop.orderId)
+            return
+        }
+        // The stop stays recorded while the checkout loads, so Cash, Back, a store change or a relock cancels it.
         viewModelScope.launch {
-            val order = totalsRepository.getOrderById(stopped.orderId) ?: return@launch
-            if (!isRestartDue(stopped)) return@launch
-            if (stopped.isTapToPay) {
-                launchTapToPayConnect(stopped.orderId, restart = stopped)
-                return@launch
-            }
+            val order = totalsRepository.getOrderById(stop.orderId) ?: return@launch
             val checkout = buildWooPosTotalsViewState(order)
-            if (!isRestartDue(stopped)) return@launch
+            if (!isRestartDue(stop)) return@launch
             cancelPaymentAction()
             showCheckoutAndCollectPayment(order, checkout)
         }
     }
 
-    // The stop stays recorded until the restart starts, so a payment method switch, a new sale or a relock
-    // while the restart suspends cancels or postpones it.
-    private fun isRestartDue(stopped: LockCancellation): Boolean {
-        if (lockCancellation !== stopped || accessSession.state.value.isLocked) return false
-        if (stopped.orderId == dataState.value.orderId && stopped.siteId == selectedSite.getOrNull()?.id) return true
-        lockCancellation = null
-        return false
-    }
+    private fun isRestartDue(stop: LockStop): Boolean = lockStop === stop && !accessSession.state.value.isLocked &&
+        stop.orderId == dataState.value.orderId && stop.siteId == selectedSite.getOrNull()?.id
 
     private fun trackTapToPayUnavailableReasonIfNeeded() {
         if (!isTapToPayAvailable.isFeatureFlagEnabled()) return
@@ -389,7 +338,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun stopPaymentCollection() {
-        lockCancellation = null
+        lockStop = null
         cardReaderPaymentController?.stop()
         if (isTapToPayPayment) {
             isTTPPaymentInProgress = false
@@ -547,17 +496,16 @@ class WooPosTotalsViewModel @Inject constructor(
         launchTapToPayConnect(orderId)
     }
 
-    private fun launchTapToPayConnect(orderId: Long, restart: LockCancellation? = null) {
+    private fun launchTapToPayConnect(orderId: Long) {
         if (cardPaymentEnabledForCountry == false) return
         if (isTapToPayPayment) return
         isTapToPayPayment = true
         setTapToPayInProgress(true)
-        viewModelScope.launch { attemptTapToPayConnect(orderId, restart) }
+        viewModelScope.launch { attemptTapToPayConnect(orderId) }
     }
 
-    private suspend fun attemptTapToPayConnect(orderId: Long, restart: LockCancellation?) {
+    private suspend fun attemptTapToPayConnect(orderId: Long) {
         if (!networkStatus.isConnected()) {
-            if (restart != null && lockCancellation === restart) lockCancellation = null
             childrenToParentEventSender.sendToParent(
                 ToastMessageDisplayed(resourceProvider.getString(R.string.woopos_no_internet_message))
             )
@@ -569,13 +517,6 @@ class WooPosTotalsViewModel @Inject constructor(
         val result = connection.await()
         if (tapToPayConnectJob !== connection) return
         tapToPayConnectJob = null
-        if (restart != null && result.isSuccess && !isRestartDue(restart)) {
-            // Relocked while connecting: no collection starts behind the lock. The next unlock restarts it.
-            builtInReaderConnector.disconnectIfConnected()
-            resetTapToPayProgress()
-            restartPaymentStoppedForLock()
-            return
-        }
         result.fold(
             onSuccess = {
                 activePaymentMode = PaymentMode.BLUETOOTH
@@ -585,7 +526,6 @@ class WooPosTotalsViewModel @Inject constructor(
             },
             onFailure = { error ->
                 wooPosLogWrapper.e("Tap to Pay connection failed", error)
-                if (restart != null && lockCancellation === restart) lockCancellation = null
                 resetTapToPayProgress()
                 when (error) {
                     is MissingFineLocationPermissionException ->
@@ -910,7 +850,7 @@ class WooPosTotalsViewModel @Inject constructor(
         if (orderId == EMPTY_ORDER_ID) return
         if (dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) != 1) return
 
-        lockCancellation = null
+        lockStop = null
         activePaymentMode = PaymentMode.REMOTE
         remotePaymentJob = viewModelScope.launch {
             val order = orderOverride ?: totalsRepository.getOrderById(orderId) ?: run {
@@ -931,23 +871,20 @@ class WooPosTotalsViewModel @Inject constructor(
                 )
                 childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentCollecting)
             }
-            val payment = coroutineContext.job
             val result = remoteReaderPaymentFlow.collect(
                 order = order,
-                onCaptureStarting = {
-                    endLockCancellation(payment, isCanceled = false)
-                    handleCapturingPaymentState()
-                },
+                onCaptureStarting = { handleCapturingPaymentState() },
             )
             when (result) {
                 WooPosRemoteReaderPaymentFlow.Result.Completed -> {
-                    endLockCancellation(payment, isCanceled = false)
                     notifyOrderPaidByCard(orderId, cardDetails = null)
                 }
                 is WooPosRemoteReaderPaymentFlow.Result.Failed -> {
-                    val isCanceled = result.errorType == CardPaymentStatusErrorType.Canceled
-                    if (endLockCancellation(payment, isCanceled)) return@launch
-                    showRemotePaymentFailed(result.message)
+                    if (isStoppedForLock(isCanceled = result.errorType == CardPaymentStatusErrorType.Canceled)) {
+                        restartPaymentStoppedForLock()
+                    } else {
+                        showRemotePaymentFailed(result.message)
+                    }
                 }
             }
         }
@@ -955,9 +892,13 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private suspend fun showRemotePaymentFailed(message: String) {
         uiState.value = PaymentFailed(
-            title = resourceProvider.getString(R.string.woopos_success_totals_payment_failed_title),
+            title = resourceProvider.getString(
+                R.string.woopos_success_totals_payment_failed_title
+            ),
             subtitle = message,
-            retryPaymentButtonLabel = resourceProvider.getString(R.string.woo_pos_payment_failed_try_again),
+            retryPaymentButtonLabel = resourceProvider.getString(
+                R.string.woo_pos_payment_failed_try_again
+            ),
             isReturnToCheckoutButtonVisible = true,
         )
         childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
@@ -1039,7 +980,6 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun onCartDataReceived(newCartData: List<WooPosItemsViewModel.ItemClickedData>) {
-        lockCancellation = null
         deletedVariationFromApiError = null
         dataState.value = dataState.value.copy(itemClickedDataList = newCartData)
         createOrderDraft(dataState.value.itemClickedDataList)
@@ -1050,13 +990,14 @@ class WooPosTotalsViewModel @Inject constructor(
         viewModelScope.launch {
             controller?.paymentState?.collect { paymentState ->
                 if (controller !== cardReaderPaymentController) return@collect
-                if (isStoppedForLock(controller, paymentState)) return@collect
-                if (controller !== cardReaderPaymentController) return@collect
+                val isStoppedForLock = paymentState is CardReaderPaymentState.PaymentFailed &&
+                    isStoppedForLock(isCanceled = paymentState.errorType == PaymentFlowError.Canceled)
                 if (isTapToPayPayment) {
                     handleTapToPayPaymentState(paymentState, orderId)
-                } else {
+                } else if (!isStoppedForLock) {
                     handleExternalReaderPaymentState(paymentState, orderId)
                 }
+                if (isStoppedForLock) restartPaymentStoppedForLock()
             }
         }
         paymentAnalyticsJob?.cancel()
@@ -1549,14 +1490,8 @@ class WooPosTotalsViewModel @Inject constructor(
         REMOTE,
     }
 
-    private class LockCancellation(
-        val attempt: Any,
-        val orderId: Long,
-        val siteId: Int?,
-        val isTapToPay: Boolean,
-    ) {
-        val isRequested = CompletableDeferred<Boolean>()
-        var isStopped = false
+    private class LockStop(val orderId: Long, val siteId: Int?, val isTapToPay: Boolean) {
+        var isCanceled = false
     }
 
     private enum class OtherPaymentMethod {

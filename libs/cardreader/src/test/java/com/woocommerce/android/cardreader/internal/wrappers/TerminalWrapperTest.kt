@@ -125,39 +125,6 @@ class TerminalWrapperTest : CardReaderBaseUnitTest() {
     }
 
     @Test
-    fun `given command completes between checks, when asked to stop, then no cancellation request is reported`() =
-        testBlocking {
-            // GIVEN
-            givenProcessStarted(PaymentStatus.WAITING_FOR_INPUT)
-            val collecting = async { runCatching { wrapper.processPaymentIntent(intent) } }
-            whenever(command.isCompleted).thenReturn(false, true)
-
-            // WHEN
-            val isRequested = wrapper.cancelPaymentWaitingForInput()
-            val canceled = TerminalException(TerminalErrorCode.CANCELED, "cancelled")
-            result.firstValue.onFailure(canceled)
-
-            // THEN
-            verify(command, never()).cancel(any())
-            assertThat(collecting.await().exceptionOrNull()).isSameAs(canceled)
-            assertThat(isRequested).isFalse()
-        }
-
-    @Test
-    fun `given collection in progress, when its coroutine is cancelled, then the SDK command is cancelled`() =
-        testBlocking {
-            // GIVEN
-            givenProcessStarted(PaymentStatus.PROCESSING)
-            val collecting = async { wrapper.processPaymentIntent(intent) }
-
-            // WHEN
-            collecting.cancel()
-
-            // THEN
-            verify(command).cancel(any())
-        }
-
-    @Test
     fun `given cancelled coroutine, when Stripe fails to cancel, then the failure is rethrown as Stripe's extensions do`() =
         testBlocking {
             // GIVEN

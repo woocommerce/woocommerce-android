@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -85,6 +86,7 @@ class CardReaderRemoteSession internal constructor(
     private var siteHash: String = ""
     private var siteUrlHash: String? = null
     private var deviceId: String = ""
+    private val waitingCancelRequestId = MutableStateFlow<String?>(null)
 
     fun start(
         parentScope: CoroutineScope,
@@ -230,13 +232,11 @@ class CardReaderRemoteSession internal constructor(
     ) {
         when (message) {
             is ConnectRequest -> handleConnectRequest(message, accepted, tokenProvider)
-            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) { isWaitingCancelRequested ->
-                handleCollectPaymentRequest(message, accepted, isWaitingCancelRequested)
+            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) {
+                withWaitingCancellation(message.requestId) { handleCollectPaymentRequest(message, accepted) }
             }
             is CancelPayment -> if (message.waitingForInputOnly) {
-                collectQueue.cancelWaitingForInput(message.requestId) {
-                    cardReaderManager.cancelPaymentWaitingForInput()
-                }
+                waitingCancelRequestId.value = message.requestId
             } else {
                 collectQueue.cancel(message.requestId)
             }
@@ -322,32 +322,23 @@ class CardReaderRemoteSession internal constructor(
         CardReaderDiscoveryEvents.Succeeded -> error("Unexpected discovery event $this")
     }
 
+    // The tablet's request to stop applies when it arrives or when this reader starts waiting for a card later.
+    private suspend fun withWaitingCancellation(requestId: String, collect: suspend () -> Unit) = coroutineScope {
+        val waitingObserver = launch(start = CoroutineStart.UNDISPATCHED) {
+            merge(cardReaderManager.readerWaitingForInput, waitingCancelRequestId).collect {
+                if (waitingCancelRequestId.value != requestId) return@collect
+                // Stripe can report waiting before the collection's command is stored.
+                yield()
+                cardReaderManager.cancelPaymentWaitingForInput()
+            }
+        }
+        collect()
+        waitingObserver.cancel()
+    }
+
     private suspend fun handleCollectPaymentRequest(
         request: CollectPaymentRequest,
         accepted: CardReaderRemoteConnection,
-        isWaitingCancelRequested: () -> Boolean,
-    ) = coroutineScope {
-        // The tablet can lock before this reader waits for a card. Its request to stop then applies here.
-        val waitingObserver = launch(start = CoroutineStart.UNDISPATCHED) {
-            cardReaderManager.readerWaitingForInput.collect {
-                if (isWaitingCancelRequested()) {
-                    // Stripe can report waiting before the collection's command is stored.
-                    yield()
-                    cardReaderManager.cancelPaymentWaitingForInput()
-                }
-            }
-        }
-        try {
-            collectPaymentOnReader(request, accepted, isWaitingCancelRequested)
-        } finally {
-            waitingObserver.cancel()
-        }
-    }
-
-    private suspend fun collectPaymentOnReader(
-        request: CollectPaymentRequest,
-        accepted: CardReaderRemoteConnection,
-        isWaitingCancelRequested: () -> Boolean,
     ) {
         val paymentInfo = request.toPaymentInfo()
         when (val createResult = cardReaderManager.createPaymentIntent(paymentInfo)) {
@@ -355,8 +346,7 @@ class CardReaderRemoteSession internal constructor(
                 when (
                     val collectResult = cardReaderManager.retrieveAndCollectPayment(
                         createResult.clientSecret,
-                        paymentInfo,
-                        canCollect = { !isWaitingCancelRequested() },
+                        paymentInfo
                     )
                 ) {
                     is RetrieveAndCollectResult.Success -> accepted.send(

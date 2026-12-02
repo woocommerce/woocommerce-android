@@ -36,8 +36,7 @@ open class WooCommerce : Application(), HasAndroidInjector, Configuration.Provid
         //  > Caused by: java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process
         //  > com.woocommerce.android:stripetaptopay Make sure to call FirebaseApp.initializeApp(Context) first.
         // In this case we don't want to initialize any Firebase (or any at all) features of the app in their process.
-        val isPaymentProcess = getCurrentProcessName() == "$packageName:$TAP_TO_PAY_STRIPE_PROCESS_NAME_SUFFIX"
-        if (isPaymentProcess) {
+        if (getCurrentProcessName() == "${BuildConfig.APPLICATION_ID}:$TAP_TO_PAY_STRIPE_PROCESS_NAME_SUFFIX") {
             WooPosPaymentActivityMonitor.register(this)
             return
         }

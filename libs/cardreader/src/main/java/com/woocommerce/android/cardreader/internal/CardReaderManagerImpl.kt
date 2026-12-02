@@ -161,12 +161,11 @@ internal class CardReaderManagerImpl(
 
     override suspend fun retrieveAndCollectPayment(
         clientSecret: String,
-        paymentInfo: PaymentInfo,
-        canCollect: () -> Boolean,
+        paymentInfo: PaymentInfo
     ): RetrieveAndCollectResult {
         if (!terminal.isInitialized()) error("Terminal not initialized")
         resetBluetoothDisplayMessage()
-        return paymentManager.retrieveAndCollectPayment(clientSecret, paymentInfo, canCollect)
+        return paymentManager.retrieveAndCollectPayment(clientSecret, paymentInfo)
     }
 
     override suspend fun refundInteracPayment(

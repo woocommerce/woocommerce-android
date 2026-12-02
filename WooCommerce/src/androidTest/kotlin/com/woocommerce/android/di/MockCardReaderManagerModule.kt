@@ -106,8 +106,7 @@ class MockCardReaderManagerModule {
 
         override suspend fun retrieveAndCollectPayment(
             clientSecret: String,
-            paymentInfo: PaymentInfo,
-            canCollect: () -> Boolean,
+            paymentInfo: PaymentInfo
         ): RetrieveAndCollectResult =
             RetrieveAndCollectResult.Failed(IllegalStateException("Not used in instrumented tests"))
 
