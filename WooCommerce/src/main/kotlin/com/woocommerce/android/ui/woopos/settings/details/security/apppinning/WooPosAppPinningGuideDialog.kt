@@ -70,8 +70,6 @@ fun WooPosAppPinningGuideDialog(
     var shownSlide by remember { mutableStateOf(WooPosAppPinningGuideSlide.SEARCH_SETTINGS) }
     if (slide != null) shownSlide = slide
     WooPosDialogWrapper(
-        modifier = Modifier.widthIn(max = GUIDE_MAX_WIDTH),
-        widthFraction = 1f,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
         phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
@@ -247,7 +245,6 @@ private val WooPosAppPinningGuideSlide.caption: Int
     }
 
 private const val HALF_TURN_DEGREES = 180f
-private val GUIDE_MAX_WIDTH = 720.dp
 private val TABLET_ILLUSTRATION_MAX_WIDTH = 336.dp
 private val PHONE_ILLUSTRATION_MAX_WIDTH = 200.dp
 private val SWIPE_DISTANCE = 24.dp
