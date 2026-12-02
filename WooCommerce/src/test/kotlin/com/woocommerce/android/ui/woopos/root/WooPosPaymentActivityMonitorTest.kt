@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.root
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
@@ -13,6 +14,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -23,6 +25,7 @@ import org.robolectric.annotation.Config
 class WooPosPaymentActivityMonitorTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val receiver = WooPosPaymentActivityMonitor.Receiver()
+    private var deliveredBroadcasts = 0
 
     @Before
     fun reset() {
@@ -65,6 +68,48 @@ class WooPosPaymentActivityMonitorTest {
 
         assertThat(WooPosPaymentActivityMonitor.isVisible.value).isTrue()
         receiver.onReceive(context, visibility(false))
+    }
+
+    @Test
+    fun `given SDK process is registered, when its screen starts and stops, then main process sees visible then hidden`() {
+        WooPosPaymentActivityMonitor.register(context)
+        val screen = Robolectric.buildActivity(Activity::class.java).create().start()
+
+        deliverSdkBroadcasts()
+        assertThat(WooPosPaymentActivityMonitor.isVisible.value).isTrue()
+
+        screen.stop()
+        deliverSdkBroadcasts()
+
+        assertThat(WooPosPaymentActivityMonitor.isVisible.value).isFalse()
+    }
+
+    @Test
+    fun `given SDK screen is visible, when another SDK screen takes over, then SDK foreground never drops`() {
+        WooPosPaymentActivityMonitor.register(context)
+        val first = Robolectric.buildActivity(Activity::class.java).create().start()
+        val second = Robolectric.buildActivity(Activity::class.java).create().start()
+
+        first.stop()
+
+        assertThat(sdkBroadcasts().map { it.getBooleanExtra("visible", false) }).containsExactly(true, true, true)
+        assertThat(sdkBroadcasts().map { it.extras?.getBinder("process") }.distinct()).hasSize(1).doesNotContainNull()
+        deliverSdkBroadcasts()
+        assertThat(WooPosPaymentActivityMonitor.isVisible.value).isTrue()
+
+        second.stop()
+        deliverSdkBroadcasts()
+        assertThat(WooPosPaymentActivityMonitor.isVisible.value).isFalse()
+    }
+
+    private fun sdkBroadcasts() = shadowOf(context).broadcastIntents.filter { it.action == ACTION }
+
+    // Stands in for cross-process delivery to the manifest receiver in the main process.
+    private fun deliverSdkBroadcasts() {
+        shadowOf(Looper.getMainLooper()).idle()
+        val pending = sdkBroadcasts().drop(deliveredBroadcasts)
+        deliveredBroadcasts += pending.size
+        pending.forEach { receiver.onReceive(context, it) }
     }
 
     private fun visibility(visible: Boolean, process: IBinder? = null) = Intent(ACTION).apply {
