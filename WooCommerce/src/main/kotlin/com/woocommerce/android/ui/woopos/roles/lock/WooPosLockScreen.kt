@@ -206,10 +206,21 @@ private fun BoxWithConstraintsScope.LockContent(
                     )
                 },
             )
+            if (!isCompactHeight) {
+                ForgotPINButton(
+                    enabled = !intro.isActive,
+                    onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
+                    modifier = contentModifier.padding(top = metrics.keySpacing),
+                )
+            }
+        }
+        if (isCompactHeight) {
+            // A short landscape window has no height to spare below the keys, but has room beside them.
             ForgotPINButton(
                 enabled = !intro.isActive,
                 onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                modifier = contentModifier.padding(top = metrics.keySpacing),
+                modifier = contentModifier.align(Alignment.BottomEnd)
+                    .padding(end = metrics.horizontalPadding, bottom = layout.verticalPadding),
             )
         }
         if (layout.showsIllustration) {
@@ -263,7 +274,11 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
             constraints = textConstraints,
         ).size.height.toDp()
     }
-    val footerHeight = metrics.keySpacing + max(FORGOT_PIN_MIN_HEIGHT, forgotPINTextHeight)
+    val footerHeight = if (isCompactHeight) {
+        0.dp
+    } else {
+        metrics.keySpacing + max(FORGOT_PIN_MIN_HEIGHT, forgotPINTextHeight)
+    }
     val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
         PIN_PAD_PHONE_KEY_SIZE
     } else {
