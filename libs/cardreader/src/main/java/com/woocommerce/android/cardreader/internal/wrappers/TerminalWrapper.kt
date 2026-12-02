@@ -165,16 +165,16 @@ internal class TerminalWrapper(
     fun cancelPaymentWaitingForInput(): Boolean {
         val command = collection?.takeUnless { it.isCompleted } ?: return false
         if (terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
-        command.cancelUnlessCompleted { /* The collection continues and reports its own result. */ }
-        return true
+        return command.cancelUnlessCompleted { /* The collection continues and reports its own result. */ }
     }
 
-    private fun Cancelable.cancelUnlessCompleted(onFailure: (TerminalException) -> Unit) {
-        if (isCompleted) return
+    private fun Cancelable.cancelUnlessCompleted(onFailure: (TerminalException) -> Unit): Boolean {
+        if (isCompleted) return false
         cancel(object : Callback {
             override fun onSuccess() = Unit
             override fun onFailure(e: TerminalException) = onFailure(e)
         })
+        return true
     }
 
     suspend fun confirmPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
