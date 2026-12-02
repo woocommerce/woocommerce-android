@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -50,9 +51,12 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosFullScreenActionButton
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import kotlinx.coroutines.launch
 
 @Composable
@@ -84,7 +88,7 @@ fun WooPosOnboardingGuideScreen(
 }
 
 /**
- * Full-screen POS onboarding guide for phones. It has no close button: the merchant either starts selling or exits POS.
+ * Full-screen POS onboarding guide. It has no close button: the merchant either starts selling or exits POS.
  */
 @Composable
 internal fun WooPosOnboardingGuideScreen(
@@ -101,6 +105,7 @@ internal fun WooPosOnboardingGuideScreen(
     val coroutineScope = rememberCoroutineScope()
     val videoPlayer = rememberWooPosOnboardingVideoPlayer()
     var isShowingVideo by rememberSaveable { mutableStateOf(false) }
+    val sizes = onboardingGuideSizes()
 
     // From step 2, so merchants who leave on step 1 never load YouTube, and it's ready by the last step.
     LaunchedEffect(pagerState.currentPage) {
@@ -130,6 +135,7 @@ internal fun WooPosOnboardingGuideScreen(
         ) { page ->
             OnboardingGuideStep(
                 step = steps[page],
+                sizes = sizes,
                 // Only the last step links to the video of a sale.
                 onLearnMoreClicked = {
                     onLearnMoreClicked()
@@ -144,12 +150,13 @@ internal fun WooPosOnboardingGuideScreen(
             onPageSelected = { page -> coroutineScope.launch { pagerState.animateScrollToPage(page) } },
             pageName = { page -> stepTitles[page] },
             // The top gap keeps scrolled text from running into the dots.
-            modifier = Modifier.padding(top = WooPosSpacing.Medium.value, bottom = WooPosSpacing.XLarge.value),
+            modifier = Modifier.padding(top = WooPosSpacing.Medium.value, bottom = sizes.bottomSpacing.value),
         )
 
         OnboardingGuideButtons(
             onStartSellingClicked = onStartSellingClicked,
             onExitPosClicked = onExitPosClicked,
+            bottomPadding = sizes.bottomSpacing.value,
         )
     }
 }
@@ -157,15 +164,16 @@ internal fun WooPosOnboardingGuideScreen(
 @Composable
 private fun OnboardingGuideStep(
     step: WooPosOnboardingGuideStep,
+    sizes: OnboardingGuideSizes,
     onLearnMoreClicked: (() -> Unit)?,
 ) {
     // Keeps the illustrations at the same height on every step, whatever the length of the text.
-    val textMinHeight = with(LocalDensity.current) { TEXT_MIN_HEIGHT_SP.sp.toDp() }
+    val textMinHeight = with(LocalDensity.current) { sizes.textMinHeightSp.sp.toDp() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.XXLarge.value, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(sizes.illustrationSpacing.value, Alignment.CenterVertically),
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
@@ -175,17 +183,17 @@ private fun OnboardingGuideStep(
             Image(
                 painter = painterResource(step.illustration),
                 contentDescription = null,
-                modifier = Modifier.height(ILLUSTRATION_HEIGHT),
+                modifier = Modifier.height(sizes.illustrationHeight),
             )
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
+                verticalArrangement = Arrangement.spacedBy(sizes.textSpacing.value),
                 modifier = Modifier.heightIn(min = textMinHeight),
             ) {
                 WooPosText(
                     text = stringResource(step.title),
-                    style = WooPosTypography.BodyLarge,
+                    style = sizes.titleStyle,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -193,12 +201,12 @@ private fun OnboardingGuideStep(
                 )
                 WooPosText(
                     text = stringResource(step.message),
-                    style = WooPosTypography.BodyMedium,
+                    style = sizes.messageStyle,
                     color = WooPosTheme.colors.onSurfaceVariantHighest,
                     textAlign = TextAlign.Center,
                 )
                 if (onLearnMoreClicked != null) {
-                    LearnMoreButton(onClick = onLearnMoreClicked)
+                    LearnMoreButton(sizes = sizes, onClick = onLearnMoreClicked)
                 }
             }
         }
@@ -206,10 +214,10 @@ private fun OnboardingGuideStep(
 }
 
 @Composable
-private fun LearnMoreButton(onClick: () -> Unit) {
+private fun LearnMoreButton(sizes: OnboardingGuideSizes, onClick: () -> Unit) {
     val contentDescription = stringResource(R.string.woopos_onboarding_guide_learn_more_content_description)
     // Scales with the font size, like the text next to it.
-    val iconSize = with(LocalDensity.current) { LEARN_MORE_ICON_SIZE_SP.sp.toDp() }
+    val iconSize = with(LocalDensity.current) { sizes.learnMoreIconSizeSp.sp.toDp() }
     TextButton(
         onClick = onClick,
         modifier = Modifier
@@ -224,7 +232,8 @@ private fun LearnMoreButton(onClick: () -> Unit) {
         )
         WooPosText(
             text = stringResource(R.string.woopos_onboarding_guide_learn_more),
-            style = WooPosTypography.BodyMedium,
+            style = sizes.learnMoreStyle,
+            fontWeight = sizes.learnMoreFontWeight,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .padding(start = WooPosSpacing.Small.value)
@@ -237,34 +246,49 @@ private fun LearnMoreButton(onClick: () -> Unit) {
 private fun OnboardingGuideButtons(
     onStartSellingClicked: () -> Unit,
     onExitPosClicked: () -> Unit,
+    bottomPadding: Dp,
 ) {
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
         modifier = Modifier
             .fillMaxWidth()
             .padding(
                 start = WooPosSpacing.XLarge.value,
                 end = WooPosSpacing.XLarge.value,
-                bottom = WooPosSpacing.XLarge.value,
+                bottom = bottomPadding,
             ),
     ) {
         WooPosButton(
             text = stringResource(R.string.woopos_onboarding_guide_start_selling_button),
             onClick = onStartSellingClicked,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.wooPosFullScreenActionButton(),
         )
         WooPosOutlinedButton(
             text = stringResource(R.string.woopos_onboarding_guide_exit_button),
             onClick = onExitPosClicked,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.wooPosFullScreenActionButton(),
         )
     }
 }
 
-private val ILLUSTRATION_HEIGHT = 120.dp
-private const val TEXT_MIN_HEIGHT_SP = 144
+/** Phones and tablets use different Figma text styles and sizes, not just the scaled-down tablet ones. */
+private class OnboardingGuideSizes(isPhone: Boolean) {
+    val titleStyle = if (isPhone) WooPosTypography.BodyLarge else WooPosTypography.Heading
+    val messageStyle = if (isPhone) WooPosTypography.BodyMedium else WooPosTypography.BodyLarge
+    val learnMoreStyle = if (isPhone) WooPosTypography.BodyMedium else WooPosTypography.BodySmall
+    val learnMoreFontWeight = if (isPhone) null else FontWeight.Bold
+    val learnMoreIconSizeSp = if (isPhone) 16 else 20
+    val illustrationHeight = if (isPhone) 120.dp else 154.dp
+    val illustrationSpacing = if (isPhone) WooPosSpacing.XXLarge else WooPosSpacing.XLarge
+    val textSpacing = if (isPhone) WooPosSpacing.Large else WooPosSpacing.Small
+    val textMinHeightSp = if (isPhone) 144 else 152
+    val bottomSpacing = if (isPhone) WooPosSpacing.XLarge else WooPosSpacing.XXLarge
+}
+
+@Composable
+private fun onboardingGuideSizes() = OnboardingGuideSizes(isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone)
 private val LEARN_MORE_MIN_HEIGHT = 48.dp
-private const val LEARN_MORE_ICON_SIZE_SP = 16
 
 @Composable
 private fun OnboardingGuidePreview(page: Int) {
@@ -295,5 +319,23 @@ private fun WooPosOnboardingGuideStep3DarkPreview() = OnboardingGuidePreview(pag
 @Composable
 private fun WooPosOnboardingGuideLargestFontPreview() = OnboardingGuidePreview(page = 2)
 
+@Preview(name = "Step 1, tablet", device = TABLET)
+@Composable
+private fun WooPosOnboardingGuideTabletStep1Preview() = OnboardingGuidePreview(page = 0)
+
+@Preview(name = "Step 2, small tablet", device = SMALL_TABLET)
+@Composable
+private fun WooPosOnboardingGuideSmallTabletStep2Preview() = OnboardingGuidePreview(page = 1)
+
+@Preview(name = "Step 3, tablet, dark", device = TABLET, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WooPosOnboardingGuideTabletStep3DarkPreview() = OnboardingGuidePreview(page = 2)
+
+@Preview(name = "Step 3, tablet, largest font", device = TABLET, fontScale = 2f)
+@Composable
+private fun WooPosOnboardingGuideTabletLargestFontPreview() = OnboardingGuidePreview(page = 2)
+
 private const val SMALL_PHONE = "spec:width=360dp,height=640dp,dpi=420"
 private const val LARGE_PHONE = "spec:width=411dp,height=891dp,dpi=420"
+private const val SMALL_TABLET = "spec:width=1024dp,height=600dp,dpi=240"
+private const val TABLET = "spec:width=1280dp,height=800dp,dpi=240"
