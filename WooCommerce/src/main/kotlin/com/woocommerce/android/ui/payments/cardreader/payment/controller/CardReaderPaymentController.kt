@@ -77,25 +77,19 @@ import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CompletionHandlerException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import kotlin.reflect.KMutableProperty0
 
@@ -130,7 +124,6 @@ class CardReaderPaymentController(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val crashLogging: CrashLogging,
     private val allowCancelledStatus: Boolean = false,
-    private val lockState: Flow<Boolean>? = null,
 ) {
     @OptIn(InternalCoroutinesApi::class)
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -162,9 +155,6 @@ class CardReaderPaymentController(
     private val _readerReadyForCardInput = MutableSharedFlow<Unit>(extraBufferCapacity = Channel.UNLIMITED)
     val readerReadyForCardInput: Flow<Unit> = _readerReadyForCardInput
     private var hasSignalledReaderReadyForCardInput = false
-    private var isLocked = false
-    private var lockCancellation: Deferred<Boolean>? = null
-    private var readerCancelledDuringLock = false
 
     private fun triggerEvent(event: CardReaderPaymentEvent) = scope.launch {
         _event.emit(event)
@@ -184,23 +174,6 @@ class CardReaderPaymentController(
             exitWithSnackbar(R.string.card_reader_payment_reader_not_connected)
         }
 
-        if (lockState != null) {
-            scope.launch {
-                val siteId = selectedSite.getOrNull()?.id
-                lockState.collectLatest { locked ->
-                    isLocked = locked
-                    if (locked) cancelCardPaymentForLock() else restartCardPaymentAfterUnlock(siteId)
-                }
-            }
-            scope.launch {
-                cardReaderManager.readerWaitingForInput.collect {
-                    if (isLocked) {
-                        yield()
-                        cancelCardPaymentForLock()
-                    }
-                }
-            }
-        }
         scope.launch {
             listenToCardReaderBatteryChanges()
         }
@@ -444,12 +417,6 @@ class CardReaderPaymentController(
             WaitingForInput -> Unit
 
             is PaymentFailed -> {
-                if (paymentStatus.type == CardPaymentStatus.CardPaymentStatusErrorType.Canceled &&
-                    lockCancellation != null
-                ) {
-                    readerCancelledDuringLock = true
-                    return
-                }
                 paymentDataForRetry = paymentStatus.paymentDataForRetry
                 tracker.trackPaymentFailed(paymentStatus.errorMessage, paymentStatus.type)
                 emitFailedPaymentState(orderId, billingEmail, paymentStatus, amountLabel, onPaymentSucceeded)
@@ -888,41 +855,6 @@ class CardReaderPaymentController(
                 STARTED -> tracker.trackPrintReceiptSucceeded()
             }
         }
-    }
-
-    private fun cancelCardPaymentForLock() {
-        if (!isLocked || lockCancellation != null) return
-        val attempt = paymentFlowJob ?: return
-        val state = paymentState.value
-        if (state !is CardReaderPaymentState.LoadingData && state !is CardReaderPaymentState.ProcessingPayment) return
-        if (state is CardReaderPaymentState.LoadingData && paymentDataForRetry != null) return
-        readerCancelledDuringLock = false
-        val cancellation = scope.async(start = CoroutineStart.LAZY) {
-            val cancelled = state is CardReaderPaymentState.LoadingData ||
-                cardReaderManager.cancelPaymentWaitingForInput()
-            val sameCollection = paymentFlowJob === attempt &&
-                paymentState.value !is CardReaderPaymentState.PaymentCapturing &&
-                paymentState.value !is CardReaderPaymentState.PaymentSuccessful
-            if ((cancelled || readerCancelledDuringLock) && sameCollection) {
-                attempt.cancelAndJoin()
-                paymentFlowJob = null
-                isTTPPaymentInProgress.set(false)
-                true
-            } else {
-                lockCancellation = null
-                false
-            }
-        }
-        lockCancellation = cancellation
-        cancellation.start()
-    }
-
-    private suspend fun restartCardPaymentAfterUnlock(siteId: Int?) {
-        val cancellation = lockCancellation ?: return
-        val cancelled = cancellation.await()
-        if (isLocked || lockCancellation !== cancellation) return
-        lockCancellation = null
-        if (cancelled && siteId != null && selectedSite.getOrNull()?.id == siteId) initPaymentFlow(isRetry = false)
     }
 
     fun stop() {

@@ -16,7 +16,7 @@ internal class CardReaderRemoteCollectQueue(
 ) {
     private val oneCollectAtATime = Mutex()
     private val jobs = ConcurrentHashMap<String, Job>()
-    private val cancelBeforeCollect = ConcurrentHashMap.newKeySet<String>()
+    private val cancelWhenWaiting = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile private var activeRequestId: String? = null
 
@@ -29,23 +29,23 @@ internal class CardReaderRemoteCollectQueue(
             oneCollectAtATime.withLock {
                 activeRequestId = requestId
                 try {
-                    collect { requestId in cancelBeforeCollect }
+                    collect { requestId in cancelWhenWaiting }
                 } finally {
                     if (activeRequestId == requestId) activeRequestId = null
-                    cancelBeforeCollect.remove(requestId)
+                    cancelWhenWaiting.remove(requestId)
                 }
             }
         }
         jobs[requestId] = job
         job.invokeOnCompletion {
             jobs.remove(requestId, job)
-            cancelBeforeCollect.remove(requestId)
+            cancelWhenWaiting.remove(requestId)
         }
     }
 
     suspend fun cancelWaitingForInput(requestId: String, cancel: suspend () -> Boolean) {
         if (jobs[requestId]?.isActive != true) return
-        cancelBeforeCollect.add(requestId)
+        cancelWhenWaiting.add(requestId)
         if (activeRequestId == requestId) cancel()
     }
 

@@ -194,7 +194,7 @@ internal class CardReaderManagerImpl(
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)
 
-    override suspend fun cancelPaymentWaitingForInput(): Boolean = terminal.cancelPaymentWaitingForInput()
+    override fun cancelPaymentWaitingForInput(): Boolean = terminal.cancelPaymentWaitingForInput()
 
     private fun initStripeTerminal(logLevel: LogLevel) {
         terminal.initTerminal(application, logLevel, tokenProvider, terminalListener)

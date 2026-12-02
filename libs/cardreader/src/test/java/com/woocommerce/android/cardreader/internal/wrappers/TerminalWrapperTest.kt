@@ -13,6 +13,7 @@ import com.woocommerce.android.cardreader.internal.CardReaderBaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -29,73 +30,145 @@ class TerminalWrapperTest : CardReaderBaseUnitTest() {
 
     @Suppress("DoNotMockDataClass") // Stripe's PaymentIntent constructor is internal.
     private val intent: PaymentIntent = mock()
+    private val result = argumentCaptor<PaymentIntentCallback>()
 
-    private val wrapper = TerminalWrapper(mock()) { terminal }
+    private val wrapper = TerminalWrapper { terminal }
 
     @Test
-    fun `given collection before server preparation, when collecting, then updates the server payment intent`() = testBlocking {
-        val config = argumentCaptor<CollectPaymentIntentConfiguration>()
-        val callback = argumentCaptor<PaymentIntentCallback>()
-        whenever(terminal.collectPaymentMethod(any(), callback.capture(), config.capture())).thenReturn(command)
-        val collecting = async { wrapper.collectPaymentMethod(intent) }
+    fun `given collection before server preparation, when collecting, then updates the server payment intent`() =
+        testBlocking {
+            // GIVEN
+            val config = argumentCaptor<CollectPaymentIntentConfiguration>()
+            whenever(terminal.collectPaymentMethod(any(), result.capture(), config.capture())).thenReturn(command)
 
-        assertThat(config.firstValue.updatePaymentIntent).isTrue()
-        callback.firstValue.onSuccess(intent)
+            // WHEN
+            val collecting = async { wrapper.collectPaymentMethod(intent) }
+            result.firstValue.onSuccess(intent)
+
+            // THEN
+            assertThat(config.firstValue.updatePaymentIntent).isTrue()
+            assertThat(collecting.await()).isSameAs(intent)
+        }
+
+    @Test
+    fun `given waiting collection, when asked to stop, then the collection stays observed until Stripe cancels it`() =
+        testBlocking {
+            // GIVEN
+            givenProcessStarted(PaymentStatus.WAITING_FOR_INPUT)
+            val collecting = async { runCatching { wrapper.processPaymentIntent(intent) } }
+
+            // WHEN
+            val isRequested = wrapper.cancelPaymentWaitingForInput()
+
+            // THEN
+            assertThat(isRequested).isTrue()
+            verify(command).cancel(any())
+            assertThat(collecting.isCompleted).isFalse()
+
+            // WHEN
+            val canceled = TerminalException(TerminalErrorCode.CANCELED, "cancelled")
+            result.firstValue.onFailure(canceled)
+
+            // THEN
+            assertThat(collecting.await().exceptionOrNull()).isSameAs(canceled)
+        }
+
+    @Test
+    fun `given Stripe refuses to stop, when the payment succeeds, then the collection returns its result`() =
+        testBlocking {
+            // GIVEN
+            givenProcessStarted(PaymentStatus.WAITING_FOR_INPUT)
+            doAnswer {
+                it.getArgument<Callback>(0).onFailure(TerminalException(TerminalErrorCode.CANCEL_FAILED, "busy"))
+            }.whenever(command).cancel(any())
+            val collecting = async { wrapper.processPaymentIntent(intent) }
+
+            // WHEN
+            val isRequested = wrapper.cancelPaymentWaitingForInput()
+            result.firstValue.onSuccess(intent)
+
+            // THEN
+            assertThat(isRequested).isTrue()
+            assertThat(collecting.await()).isSameAs(intent)
+        }
+
+    @Test
+    fun `given processing collection, when asked to stop, then the SDK command continues`() = testBlocking {
+        // GIVEN
+        givenProcessStarted(PaymentStatus.PROCESSING)
+        val collecting = async { wrapper.processPaymentIntent(intent) }
+
+        // WHEN
+        val isRequested = wrapper.cancelPaymentWaitingForInput()
+
+        // THEN
+        assertThat(isRequested).isFalse()
+        verify(command, never()).cancel(any())
+        result.firstValue.onSuccess(intent)
         assertThat(collecting.await()).isSameAs(intent)
     }
 
     @Test
-    fun `given waiting collection, when cancelling, then success waits for SDK confirmation`() = testBlocking {
-        whenever(terminal.processPaymentIntent(any(), any(), any(), any())).thenReturn(command)
-        whenever(terminal.paymentStatus).thenReturn(PaymentStatus.WAITING_FOR_INPUT)
+    fun `given completed collection, when asked to stop, then a finished command is not cancelled`() = testBlocking {
+        // GIVEN
+        givenProcessStarted(PaymentStatus.WAITING_FOR_INPUT)
         val collecting = async { wrapper.processPaymentIntent(intent) }
-        val cancellation = async { wrapper.cancelPaymentWaitingForInput() }
-        val callback = argumentCaptor<Callback>()
-        verify(command).cancel(callback.capture())
-        assertThat(cancellation.isCompleted).isFalse()
-
-        callback.firstValue.onSuccess()
-
-        assertThat(cancellation.await()).isTrue()
-        whenever(command.isCompleted).thenReturn(true)
-        collecting.cancel()
-    }
-
-    @Test
-    fun `given processing collection, when cancelling, then SDK command continues`() = testBlocking {
-        whenever(terminal.processPaymentIntent(any(), any(), any(), any())).thenReturn(command)
-        whenever(terminal.paymentStatus).thenReturn(PaymentStatus.PROCESSING)
-        val collecting = async { wrapper.processPaymentIntent(intent) }
-
-        assertThat(wrapper.cancelPaymentWaitingForInput()).isFalse()
-        verify(command, never()).cancel(any())
-        whenever(command.isCompleted).thenReturn(true)
-        collecting.cancel()
-    }
-
-    @Test
-    fun `given SDK rejects cancellation, when cancelling, then does not report success`() = testBlocking {
-        whenever(terminal.processPaymentIntent(any(), any(), any(), any())).thenReturn(command)
-        whenever(terminal.paymentStatus).thenReturn(PaymentStatus.WAITING_FOR_INPUT)
-        doAnswer {
-            it.getArgument<Callback>(0).onFailure(TerminalException(TerminalErrorCode.CANCEL_FAILED, "busy"))
-        }.whenever(command).cancel(any())
-        val collecting = async { wrapper.processPaymentIntent(intent) }
-
-        assertThat(wrapper.cancelPaymentWaitingForInput()).isFalse()
-        whenever(command.isCompleted).thenReturn(true)
-        collecting.cancel()
-    }
-
-    @Test
-    fun `given completed command, when cancelling, then does not cancel a later payment`() = testBlocking {
-        val callbacks = argumentCaptor<PaymentIntentCallback>()
-        whenever(terminal.processPaymentIntent(any(), any(), any(), callbacks.capture())).thenReturn(command)
-        val collecting = async { wrapper.processPaymentIntent(intent) }
-        callbacks.firstValue.onSuccess(intent)
+        result.firstValue.onSuccess(intent)
         collecting.await()
 
-        assertThat(wrapper.cancelPaymentWaitingForInput()).isFalse()
+        // WHEN
+        val isRequested = wrapper.cancelPaymentWaitingForInput()
+
+        // THEN
+        assertThat(isRequested).isFalse()
         verify(command, never()).cancel(any())
+    }
+
+    @Test
+    fun `given collection in progress, when its coroutine is cancelled, then the SDK command is cancelled`() =
+        testBlocking {
+            // GIVEN
+            givenProcessStarted(PaymentStatus.PROCESSING)
+            val collecting = async { wrapper.processPaymentIntent(intent) }
+
+            // WHEN
+            collecting.cancel()
+
+            // THEN
+            verify(command).cancel(any())
+        }
+
+    @Test
+    fun `given cancelled coroutine, when Stripe fails to cancel, then the failure is rethrown as Stripe's extensions do`() =
+        testBlocking {
+            // GIVEN
+            givenProcessStarted(PaymentStatus.PROCESSING)
+            val collecting = async { wrapper.processPaymentIntent(intent) }
+            collecting.cancel()
+            val cancellation = argumentCaptor<Callback>()
+            verify(command).cancel(cancellation.capture())
+            val failure = TerminalException(TerminalErrorCode.CANCEL_FAILED, "busy")
+
+            // WHEN / THEN
+            assertThatThrownBy { cancellation.firstValue.onFailure(failure) }.isSameAs(failure)
+        }
+
+    @Test
+    fun `given Stripe reports twice, when collecting, then only the first result is used`() = testBlocking {
+        // GIVEN
+        givenProcessStarted(PaymentStatus.WAITING_FOR_INPUT)
+        val collecting = async { wrapper.processPaymentIntent(intent) }
+
+        // WHEN
+        result.firstValue.onSuccess(intent)
+        result.firstValue.onFailure(TerminalException(TerminalErrorCode.CANCELED, "cancelled"))
+
+        // THEN
+        assertThat(collecting.await()).isSameAs(intent)
+    }
+
+    private fun givenProcessStarted(status: PaymentStatus) {
+        whenever(terminal.processPaymentIntent(any(), any(), any(), result.capture())).thenReturn(command)
+        whenever(terminal.paymentStatus).thenReturn(status)
     }
 }

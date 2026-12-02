@@ -66,7 +66,11 @@ import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptCoord
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptEvent
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
+import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -86,6 +90,7 @@ import com.woocommerce.android.viewmodel.ResourceProvider
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -95,11 +100,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -117,6 +124,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.BaseRequest
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
@@ -145,9 +153,7 @@ class WooPosTotalsViewModelTest {
     private val resourceProvider: ResourceProvider = mock {
         on { getString(any()) }.thenReturn("")
     }
-    private val cardReaderManager: CardReaderManager = mock {
-        on { readerWaitingForInput }.thenReturn(kotlinx.coroutines.flow.emptyFlow())
-    }
+    private val cardReaderManager: CardReaderManager = mock()
     private val orderRepository: OrderDetailRepository = mock()
     private val selectedSite: SelectedSite = mock()
     private val appPrefs: AppPrefs = mock()
@@ -178,13 +184,6 @@ class WooPosTotalsViewModelTest {
     private val refreshProductsSignal: RefreshProductsSignal = mock()
     private val crashLogging: CrashLogging = mock()
     private val paymentControllerFactory = WooPosCardReaderPaymentControllerFactory(
-        accessSession = mock {
-            on { state }.thenReturn(
-                MutableStateFlow(
-                    com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState.Unprotected
-                )
-            )
-        },
         cardReaderManager = cardReaderManager,
         orderRepository = orderRepository,
         selectedSite = selectedSite,
@@ -218,7 +217,14 @@ class WooPosTotalsViewModelTest {
         )
     }
 
-    private val cardReaderFacade: WooPosCardReaderFacade = mock()
+    private val readerWaitingForInput = MutableSharedFlow<Unit>()
+    private val cardReaderFacade: WooPosCardReaderFacade = mock {
+        on { readerWaitingForInput }.thenReturn(readerWaitingForInput)
+    }
+    private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
+    private val accessSession: WooPosAccessSession = mock {
+        on { state }.thenReturn(accessState)
+    }
     private val autoLock: WooPosAutoLock = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val performIncrementalSyncUseCase: WooPosPerformLocalCatalogIncrementalSync = mock()
@@ -3905,6 +3911,625 @@ class WooPosTotalsViewModelTest {
             )
         }
 
+    @Test
+    fun `given reader waits for card, when lock stop is confirmed, then collection restarts only after unlock`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+
+            // WHEN
+            lockPos()
+            collection.state.value = externalReaderCanceled()
+            advanceUntilIdle()
+
+            // THEN
+            verify(cardReaderFacade).cancelPaymentWaitingForInput()
+            verify(collection.controller, never()).stop()
+            assertThat(collection.restarts).isZero()
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isEqualTo(1)
+            verify(collection.controller).start()
+        }
+
+    @Test
+    fun `given lock stop requested, when POS unlocks before reader confirms, then restart waits for Canceled result`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isZero()
+
+            // WHEN
+            collection.state.value = externalReaderCanceled()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isEqualTo(1)
+        }
+
+    @Test
+    fun `given lock stop requested, when POS unlocks and locks again, then nothing restarts while locked`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+
+            // WHEN
+            unlockPos()
+            lockPos()
+            collection.state.value = externalReaderCanceled()
+            advanceUntilIdle()
+
+            // THEN
+            verify(cardReaderFacade).cancelPaymentWaitingForInput()
+            assertThat(collection.restarts).isZero()
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isEqualTo(1)
+        }
+
+    @Test
+    fun `given reader refuses lock stop, when payment succeeds, then sale completes and nothing restarts`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+
+            // WHEN
+            collection.state.value = CardReaderPaymentState.PaymentSuccessful.ExternalReaderPaymentSuccessful(
+                amountWithCurrencyLabel = "",
+                onPrintReceiptClicked = {},
+                onSendReceiptClicked = {},
+                onSaveUserClicked = {},
+            )
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            verify(childrenToParentEventSender).sendToParent(
+                ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
+            )
+            assertThat(collection.restarts).isZero()
+        }
+
+    @Test
+    fun `given reader refuses lock stop, when payment is declined, then failure is shown and nothing restarts`() =
+        runTest {
+            // GIVEN
+            mockPaymentFailedTexts()
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+
+            // WHEN
+            collection.state.value = externalReaderFailed(PaymentFlowError.Generic)
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentFailed::class.java)
+            assertThat(collection.restarts).isZero()
+        }
+
+    @Test
+    fun `given no lock stop was requested, when customer cancels on reader, then ordinary failure is shown`() =
+        runTest {
+            // GIVEN
+            mockPaymentFailedTexts()
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(false)
+            lockPos()
+
+            // WHEN
+            collection.state.value = externalReaderCanceled()
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentFailed::class.java)
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.PaymentFailed)
+            assertThat(collection.restarts).isZero()
+        }
+
+    @Test
+    fun `given POS locked before reader waits, when reader starts waiting, then stop is requested then`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(false, true)
+            lockPos()
+
+            // WHEN
+            readerWaitingForInput.emit(Unit)
+            collection.state.value = externalReaderCanceled()
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            verify(cardReaderFacade, times(2)).cancelPaymentWaitingForInput()
+            assertThat(collection.restarts).isEqualTo(1)
+        }
+
+    @Test
+    fun `given Canceled result arrives before stop request returns, when POS unlocks, then collection restarts`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenAnswer {
+                collection.state.value = externalReaderCanceled()
+                true
+            }
+
+            // WHEN
+            lockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+            assertThat(collection.restarts).isZero()
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isEqualTo(1)
+        }
+
+    @Test
+    fun `given Canceled awaits lock decision, when controller is replaced before decision, then new checkout stays active`() =
+        runTest {
+            // GIVEN
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val collection = givenExternalReaderCollecting()
+            val oldController = collection.controller
+            val oldState = collection.state
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenAnswer {
+                oldState.value = externalReaderCanceled()
+                runCurrent()
+                collection.events.value = ParentToChildrenEvent.CouponsRemoved(collection.items)
+                runCurrent()
+                assertThat(collection.controller).isNotSameAs(oldController)
+                assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+                true
+            }
+
+            // WHEN
+            lockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+            verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.PaymentFailed)
+        }
+
+    @Test
+    fun `given collection stopped for lock, when store changes before unlock, then nothing restarts`() = runTest {
+        // GIVEN
+        val collection = givenExternalReaderCollecting()
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 1 })
+        whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+        lockPos()
+        collection.state.value = externalReaderCanceled()
+        advanceUntilIdle()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+        unlockPos()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(collection.restarts).isZero()
+    }
+
+    @Test
+    fun `given collection stopped for lock, when checkout switches to cash, then unlock does not restart cards`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+            collection.state.value = externalReaderCanceled()
+            advanceUntilIdle()
+
+            // WHEN
+            collection.vm.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isZero()
+        }
+
+    @Test
+    fun `given lock cancellation pending, when checkout stops before confirmation, then unlock does not restart`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+
+            // WHEN
+            collection.vm.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
+            collection.state.value = externalReaderCanceled()
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.restarts).isZero()
+        }
+
+    @Test
+    fun `given collection restarted after lock, when old controller emits Canceled, then current checkout stays active`() =
+        runTest {
+            // GIVEN
+            val collection = givenExternalReaderCollecting()
+            val oldState = collection.state
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+            lockPos()
+            oldState.value = externalReaderCanceled()
+            unlockPos()
+            advanceUntilIdle()
+            assertThat(collection.restarts).isEqualTo(1)
+
+            // WHEN
+            oldState.value = CardReaderPaymentState.LoadingData {}
+            oldState.value = externalReaderCanceled()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+            verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.PaymentFailed)
+            assertThat(collection.restarts).isEqualTo(1)
+        }
+
+    @Test
+    fun `given collection stopped for lock, when order changes, then unlock does not restart the old sale`() = runTest {
+        // GIVEN
+        val collection = givenExternalReaderCollecting(nextOrderIds = listOf(CREATED_ORDER_ID + 1))
+        whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+        lockPos()
+        collection.state.value = externalReaderCanceled()
+        advanceUntilIdle()
+
+        // WHEN
+        collection.events.value = ParentToChildrenEvent.CouponsRemoved(collection.items)
+        advanceUntilIdle()
+        val attemptsAfterOrderChange = collection.controllers.size
+        unlockPos()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(collection.controllers.size).isEqualTo(attemptsAfterOrderChange)
+    }
+
+    @Test
+    fun `given unlock restart awaits order lookup, when store changes, then no collection starts`() = runTest {
+        // GIVEN
+        var lookup: Deferred<Unit> = CompletableDeferred(Unit)
+        val collection = givenExternalReaderCollecting(beforeOrderLookup = { lookup.await() })
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 1 })
+        whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+        lockPos()
+        collection.state.value = externalReaderCanceled()
+        advanceUntilIdle()
+        val pendingLookup = CompletableDeferred<Unit>()
+        lookup = pendingLookup
+        unlockPos()
+        advanceUntilIdle()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+        pendingLookup.complete(Unit)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(collection.restarts).isZero()
+    }
+
+    @Test
+    fun `given unlock restart awaits order lookup, when checkout stops, then no collection starts`() = runTest {
+        // GIVEN
+        var lookup: Deferred<Unit> = CompletableDeferred(Unit)
+        val collection = givenExternalReaderCollecting(beforeOrderLookup = { lookup.await() })
+        whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+        lockPos()
+        collection.state.value = externalReaderCanceled()
+        advanceUntilIdle()
+        val pendingLookup = CompletableDeferred<Unit>()
+        lookup = pendingLookup
+        unlockPos()
+        advanceUntilIdle()
+
+        // WHEN
+        collection.vm.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
+        pendingLookup.complete(Unit)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(collection.restarts).isZero()
+    }
+
+    @Test
+    fun `given capture retry is loading, when POS locks and unlocks, then the retry is left alone`() = runTest {
+        // GIVEN
+        val collection = givenExternalReaderCollecting()
+        collection.state.value = CardReaderPaymentState.LoadingData {}
+        whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(false)
+
+        // WHEN
+        lockPos()
+        unlockPos()
+        advanceUntilIdle()
+
+        // THEN
+        verify(collection.controller, never()).stop()
+        assertThat(collection.restarts).isZero()
+    }
+
+    @Test
+    fun `given Tap to Pay waits for card, when lock stop is confirmed, then reader reconnects only after unlock`() =
+        runTest {
+            // GIVEN
+            whenever(builtInReaderConnector.connect()).thenReturn(Result.success(Unit))
+            val collection = givenExternalReaderCollecting()
+            collection.vm.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
+            advanceUntilIdle()
+            val tapToPay = collection.controller
+            whenever(cardReaderFacade.cancelPaymentWaitingForInput()).thenReturn(true)
+
+            // WHEN
+            lockPos()
+            collection.state.value = CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment.Cancelable(
+                errorType = PaymentFlowError.Canceled,
+                amountWithCurrencyLabel = "",
+                onCancel = {},
+            )
+            advanceUntilIdle()
+
+            // THEN
+            verify(tapToPay).stop()
+            verify(builtInReaderConnector).disconnectIfConnected()
+            verify(builtInReaderConnector).connect()
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            verify(builtInReaderConnector, times(2)).connect()
+            assertThat(collection.controller).isNotSameAs(tapToPay)
+            verify(collection.controller).start()
+        }
+
+    @Test
+    fun `given remote Canceled arrives before stop request is sent, when sent and unlocked, then collection restarts`() =
+        runTest {
+            // GIVEN
+            val sent = CompletableDeferred<Boolean>()
+            val firstResult = CompletableDeferred<WooPosRemoteReaderPaymentFlow.Result>()
+            whenever(remoteReaderPaymentFlow.cancelWaitingForInput()).doSuspendableAnswer { sent.await() }
+            val vm = givenRemoteReaderCollecting(firstResult)
+
+            // WHEN
+            lockPos()
+            firstResult.complete(remoteCanceled())
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+
+            // WHEN
+            sent.complete(true)
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).cancelWaitingForInput()
+            verify(remoteReaderPaymentFlow, times(2)).collect(any(), any())
+        }
+
+    @Test
+    fun `given remote Canceled arrives while sending stop, when sending fails, then ordinary failure is shown`() =
+        runTest {
+            // GIVEN
+            mockPaymentFailedTexts()
+            val sent = CompletableDeferred<Boolean>()
+            val firstResult = CompletableDeferred<WooPosRemoteReaderPaymentFlow.Result>()
+            whenever(remoteReaderPaymentFlow.cancelWaitingForInput()).doSuspendableAnswer { sent.await() }
+            val vm = givenRemoteReaderCollecting(firstResult)
+            lockPos()
+            firstResult.complete(remoteCanceled())
+            unlockPos()
+            advanceUntilIdle()
+
+            // WHEN
+            sent.complete(false)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentFailed::class.java)
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.PaymentFailed)
+        }
+
+    @Test
+    fun `given remote stop request still sending, when payment succeeds, then sale completes without waiting`() =
+        runTest {
+            // GIVEN
+            val sent = CompletableDeferred<Boolean>()
+            val firstResult = CompletableDeferred<WooPosRemoteReaderPaymentFlow.Result>()
+            whenever(remoteReaderPaymentFlow.cancelWaitingForInput()).doSuspendableAnswer { sent.await() }
+            givenRemoteReaderCollecting(firstResult)
+
+            // WHEN
+            lockPos()
+            firstResult.complete(WooPosRemoteReaderPaymentFlow.Result.Completed)
+            advanceUntilIdle()
+
+            // THEN
+            verify(childrenToParentEventSender).sendToParent(
+                ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
+            )
+
+            // WHEN
+            sent.complete(true)
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+        }
+
+    @Test
+    fun `given remote collection stopped for lock, when POS unlocks, then the same sale is collected again`() =
+        runTest {
+            // GIVEN
+            val firstResult = CompletableDeferred<WooPosRemoteReaderPaymentFlow.Result>()
+            whenever(remoteReaderPaymentFlow.cancelWaitingForInput()).thenReturn(true)
+            givenRemoteReaderCollecting(firstResult)
+
+            // WHEN
+            lockPos()
+            lockPos(WooPosPINEntryStatus.Incorrect)
+            firstResult.complete(remoteCanceled())
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).cancelWaitingForInput()
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+
+            // WHEN
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow, times(2)).collect(any(), any())
+        }
+
+    @Test
+    fun `given an older phone, when its reader cancels after a lock, then failure is shown and nothing restarts`() =
+        runTest {
+            // GIVEN
+            mockPaymentFailedTexts()
+            val firstResult = CompletableDeferred<WooPosRemoteReaderPaymentFlow.Result>()
+            whenever(remoteReaderPaymentFlow.cancelWaitingForInput()).thenReturn(false)
+            val vm = givenRemoteReaderCollecting(firstResult)
+
+            // WHEN
+            lockPos()
+            firstResult.complete(remoteCanceled())
+            unlockPos()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentFailed::class.java)
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+        }
+
+    // Each collection gets its own controller, as in the app. `controller` and `state` are the latest one.
+    private class ReaderCollection {
+        val items = listOf(1L, 2L, 3L).map { WooPosItemsViewModel.ItemClickedData.Product.Simple(id = it) }
+        val events = MutableStateFlow<ParentToChildrenEvent>(ParentToChildrenEvent.CheckoutClicked(items))
+        lateinit var vm: WooPosTotalsViewModel
+        val controllers = mutableListOf<CardReaderPaymentController>()
+        val states = mutableListOf<MutableStateFlow<CardReaderPaymentOrRefundState>>()
+        var checkoutCollections = 0
+        val controller get() = controllers.last()
+        val state get() = states.last()
+        val restarts get() = controllers.size - checkoutCollections
+    }
+
+    private suspend fun TestScope.givenExternalReaderCollecting(
+        nextOrderIds: List<Long> = emptyList(),
+        beforeOrderLookup: suspend () -> Unit = {},
+    ): ReaderCollection {
+        givenCardReaderConnectedAndNetworkAvailable()
+        val collection = ReaderCollection()
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenAnswer {
+            val state = MutableStateFlow<CardReaderPaymentOrRefundState>(
+                CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
+            )
+            collection.states += state
+            val controller = mock<CardReaderPaymentController>()
+            whenever(controller.paymentState).thenReturn(state)
+            collection.controllers += controller
+            controller
+        }
+        collection.vm = createViewModelAndSetupForSuccessfulOrderCreation(
+            controllerFactory = factory,
+            itemClickedData = collection.items,
+            parentToChildrenEventFlow = collection.events,
+            nextOrderIds = nextOrderIds,
+            beforeOrderLookup = beforeOrderLookup,
+        )
+        advanceUntilIdle()
+        collection.checkoutCollections = collection.controllers.size
+        return collection
+    }
+
+    private suspend fun TestScope.givenRemoteReaderCollecting(
+        firstResult: Deferred<WooPosRemoteReaderPaymentFlow.Result>,
+    ): WooPosTotalsViewModel {
+        givenCardReaderConnectedAndNetworkAvailable()
+        whenever(cardReaderFacade.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+        whenever(remoteReaderSession.state).thenReturn(
+            MutableStateFlow(WooPosRemoteReaderSession.State.Connected(simulatedRemoteReader(), "SIM-1"))
+        )
+        var collections = 0
+        whenever(remoteReaderPaymentFlow.collect(any(), any())).doSuspendableAnswer {
+            if (++collections == 1) firstResult.await() else awaitCancellation()
+        }
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation()
+        runCurrent()
+        return vm
+    }
+
+    private fun lockPos(status: WooPosPINEntryStatus = WooPosPINEntryStatus.Idle) {
+        accessState.value = WooPosAccessSessionState.Locked(status)
+    }
+
+    private fun unlockPos() {
+        accessState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
+    }
+
+    private fun externalReaderCanceled() = externalReaderFailed(PaymentFlowError.Canceled)
+
+    private fun externalReaderFailed(errorType: PaymentFlowError) =
+        CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.Cancelable(
+            errorType = errorType,
+            amountWithCurrencyLabel = "",
+            onCancel = {},
+            onRetry = {},
+        )
+
+    private fun remoteCanceled() = WooPosRemoteReaderPaymentFlow.Result.Failed(
+        message = "cancelled",
+        errorType = CardPaymentStatus.CardPaymentStatusErrorType.Canceled,
+    )
+
     private suspend fun TestScope.collectAfterRemoteReconnect(confirmRetry: Boolean): WooPosAnalyticsEvent {
         givenCardReaderConnectedAndNetworkAvailable()
         whenever(cardReaderFacade.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
@@ -4033,6 +4658,7 @@ class WooPosTotalsViewModelTest {
         orderFetchFinished: Deferred<Unit> = CompletableDeferred(Unit),
         isFetchFailing: Boolean = false,
         nextOrderIds: List<Long> = emptyList(),
+        beforeOrderLookup: suspend () -> Unit = {},
     ): WooPosTotalsViewModel {
         whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title))
             .thenReturn("Reader not connected")
@@ -4087,7 +4713,10 @@ class WooPosTotalsViewModelTest {
         val parentToChildrenEventReceiver: WooPosParentToChildrenEventReceiver = mock {
             on { events }.thenReturn(parentToChildrenEventFlow)
         }
-        whenever(totalsRepository.getOrderById(orderId)).thenReturn(order)
+        whenever(totalsRepository.getOrderById(orderId)).doSuspendableAnswer {
+            beforeOrderLookup()
+            order
+        }
         whenever(totalsRepository.fetchOrderById(orderId)).doSuspendableAnswer {
             orderFetchFinished.await()
             when (isFetchFailing) {
@@ -4171,6 +4800,8 @@ class WooPosTotalsViewModelTest {
         remoteReaderPaymentFlow = remoteReaderPaymentFlow,
         effectiveReaderStatusProvider = WooPosEffectiveReaderStatusProvider(cardReaderFacade, remoteReaderSession),
         autoLock = autoLock,
+        accessSession = accessSession,
+        selectedSite = selectedSite,
         printReceiptCoordinatorFactory = printReceiptCoordinatorFactory,
     )
 }

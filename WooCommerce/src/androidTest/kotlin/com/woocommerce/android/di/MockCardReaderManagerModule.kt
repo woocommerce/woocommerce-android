@@ -123,7 +123,7 @@ class MockCardReaderManagerModule {
 
         override fun cancelPayment(paymentData: PaymentData) {}
 
-        override suspend fun cancelPaymentWaitingForInput(): Boolean = false
+        override fun cancelPaymentWaitingForInput(): Boolean = false
 
         override fun cancelReconnection() {}
 

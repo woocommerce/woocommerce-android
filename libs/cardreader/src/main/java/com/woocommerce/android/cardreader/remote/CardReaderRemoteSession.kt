@@ -230,8 +230,8 @@ class CardReaderRemoteSession internal constructor(
     ) {
         when (message) {
             is ConnectRequest -> handleConnectRequest(message, accepted, tokenProvider)
-            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) { cancelledBeforeCollect ->
-                handleCollectPaymentRequest(message, accepted, cancelledBeforeCollect)
+            is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) { isWaitingCancelRequested ->
+                handleCollectPaymentRequest(message, accepted, isWaitingCancelRequested)
             }
             is CancelPayment -> if (message.waitingForInputOnly) {
                 collectQueue.cancelWaitingForInput(message.requestId) {
@@ -325,18 +325,20 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun handleCollectPaymentRequest(
         request: CollectPaymentRequest,
         accepted: CardReaderRemoteConnection,
-        cancelledBeforeCollect: () -> Boolean,
+        isWaitingCancelRequested: () -> Boolean,
     ) = coroutineScope {
+        // The tablet can lock before this reader waits for a card. Its request to stop then applies here.
         val waitingObserver = launch(start = CoroutineStart.UNDISPATCHED) {
             cardReaderManager.readerWaitingForInput.collect {
-                if (cancelledBeforeCollect()) {
+                if (isWaitingCancelRequested()) {
+                    // Stripe can report waiting before the collection's command is stored.
                     yield()
                     cardReaderManager.cancelPaymentWaitingForInput()
                 }
             }
         }
         try {
-            collectPaymentOnReader(request, accepted, cancelledBeforeCollect)
+            collectPaymentOnReader(request, accepted)
         } finally {
             waitingObserver.cancel()
         }
@@ -345,18 +347,10 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun collectPaymentOnReader(
         request: CollectPaymentRequest,
         accepted: CardReaderRemoteConnection,
-        cancelledBeforeCollect: () -> Boolean,
     ) {
         val paymentInfo = request.toPaymentInfo()
         when (val createResult = cardReaderManager.createPaymentIntent(paymentInfo)) {
             is CreatePaymentIntentResult.Success -> {
-                if (cancelledBeforeCollect()) {
-                    accepted.send(
-                        ErrorMessage(request.requestId, CardReaderRemoteError.Canceled.code, "Cancelled")
-                    )
-                    _state.value = CardReaderRemoteSessionState.WaitingForPayment(tabletName = null)
-                    return
-                }
                 when (
                     val collectResult = cardReaderManager.retrieveAndCollectPayment(
                         createResult.clientSecret,
@@ -372,32 +366,22 @@ class CardReaderRemoteSession internal constructor(
                         )
                     )
                     is RetrieveAndCollectResult.Failed -> {
-                        logWrapper.e(
-                            LOG_TAG,
-                            "Collect payment failed: ${collectResult.cause.describeWithCauses()}"
-                        )
+                        logWrapper.e(LOG_TAG, "Collect payment failed: ${collectResult.cause.describeWithCauses()}")
                         rejectPayment(
                             request = request,
                             cause = collectResult.cause,
                             error = collectResult.cause.toCollectRemoteError(),
                             accepted = accepted,
-                            reportFailure = !cancelledBeforeCollect() ||
-                                collectResult.cause.toCollectRemoteError() != CardReaderRemoteError.Canceled,
                         )
                     }
                 }
             }
             is CreatePaymentIntentResult.Failed -> {
-                logWrapper.e(
-                    LOG_TAG,
-                    "Create payment intent failed: ${createResult.cause.describeWithCauses()}"
-                )
+                logWrapper.e(LOG_TAG, "Create payment intent failed: ${createResult.cause.describeWithCauses()}")
                 rejectPayment(
                     request = request,
                     cause = createResult.cause,
-                    error = createResult.cause.toCardReaderRemoteError(
-                        CardReaderRemoteError.CreateIntentFailed
-                    ),
+                    error = createResult.cause.toCardReaderRemoteError(CardReaderRemoteError.CreateIntentFailed),
                     accepted = accepted,
                 )
             }
@@ -410,7 +394,6 @@ class CardReaderRemoteSession internal constructor(
         cause: Throwable,
         error: CardReaderRemoteError,
         accepted: CardReaderRemoteConnection,
-        reportFailure: Boolean = true,
     ) {
         val rejection = PaymentRejection(
             error = error,
@@ -425,7 +408,7 @@ class CardReaderRemoteSession internal constructor(
                 stripeErrorCode = rejection.stripeErrorCode,
             )
         )
-        if (reportFailure) _paymentRejections.tryEmit(rejection)
+        _paymentRejections.tryEmit(rejection)
     }
 
     private fun CollectPaymentRequest.toPaymentInfo(): PaymentInfo = PaymentInfo(

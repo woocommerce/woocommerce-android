@@ -37,11 +37,11 @@ import com.stripe.stripeterminal.ktx.discoverReaders
 import com.stripe.stripeterminal.ktx.processRefund
 import com.stripe.stripeterminal.log.LogLevel
 import com.woocommerce.android.cardreader.CardReaderManager
-import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderImpl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -49,9 +49,10 @@ import kotlin.coroutines.resumeWithException
  * Injectable wrapper for Stripe's Terminal object.
  */
 internal class TerminalWrapper(
-    private val logWrapper: LogWrapper,
     private val terminal: () -> Terminal = Terminal::getInstance,
 ) {
+    @Volatile private var collection: Cancelable? = null
+
     fun isInitialized() = Terminal.isInitialized()
     fun getLifecycleObserver() = TerminalApplicationDelegateWrapper()
     fun initTerminal(
@@ -75,30 +76,30 @@ internal class TerminalWrapper(
         ],
     )
     fun discoverReaders(config: DiscoveryConfiguration): Flow<List<Reader>> =
-        terminal().discoverReaders(config)
+        Terminal.getInstance().discoverReaders(config)
 
     suspend fun connectToReader(
         reader: Reader,
         configuration: ConnectionConfiguration
-    ): Reader = terminal().connectReader(reader, configuration)
+    ): Reader = Terminal.getInstance().connectReader(reader, configuration)
 
     suspend fun connectToMobile(
         reader: Reader,
         configuration: ConnectionConfiguration.TapToPayConnectionConfiguration
-    ): Reader = terminal().connectReader(reader, configuration)
+    ): Reader = Terminal.getInstance().connectReader(reader, configuration)
 
-    suspend fun disconnectReader() = terminal().disconnectReader()
+    suspend fun disconnectReader() = Terminal.getInstance().disconnectReader()
 
     fun clearCachedCredentials() {
-        terminal().clearCachedCredentials()
+        Terminal.getInstance().clearCachedCredentials()
     }
 
     suspend fun createPaymentIntent(params: PaymentIntentParameters): PaymentIntent =
-        terminal().createPaymentIntent(params, null)
+        Terminal.getInstance().createPaymentIntent(params, null)
 
     suspend fun retrievePaymentIntent(clientSecret: String): PaymentIntent =
         suspendCancellableCoroutine { cont ->
-            terminal().retrievePaymentIntent(
+            Terminal.getInstance().retrievePaymentIntent(
                 clientSecret,
                 object : PaymentIntentCallback {
                     override fun onSuccess(paymentIntent: PaymentIntent) {
@@ -111,8 +112,6 @@ internal class TerminalWrapper(
                 }
             )
         }
-
-    @Volatile private var collection: Cancelable? = null
 
     suspend fun processPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent = collect { callback ->
         terminal().processPaymentIntent(
@@ -127,78 +126,80 @@ internal class TerminalWrapper(
         terminal().collectPaymentMethod(
             paymentIntent,
             callback,
-            CollectPaymentIntentConfiguration.Builder().updatePaymentIntent(true).build(),
+            CollectPaymentIntentConfiguration.Builder()
+                .updatePaymentIntent(true)
+                .build(),
         )
     }
 
+    // Stripe's coroutine extensions hide the command. It is kept so a waiting collection can be asked to
+    // stop while this call still receives the result. Cancelling the coroutine behaves as the extensions do:
+    // it cancels the command and rethrows a failed cancellation.
     private suspend fun collect(start: (PaymentIntentCallback) -> Cancelable): PaymentIntent {
         var command: Cancelable? = null
         try {
             return suspendCancellableCoroutine { continuation ->
-                command = start(object : PaymentIntentCallback {
+                val isResumed = AtomicBoolean(false)
+                val started = start(object : PaymentIntentCallback {
                     override fun onSuccess(paymentIntent: PaymentIntent) {
-                        continuation.resume(paymentIntent)
+                        if (isResumed.compareAndSet(false, true)) continuation.resume(paymentIntent)
                     }
 
                     override fun onFailure(e: TerminalException) {
-                        continuation.resumeWithException(e)
+                        if (isResumed.compareAndSet(false, true)) continuation.resumeWithException(e)
                     }
                 })
-                collection = command
-                val activeCommand = command
-                continuation.invokeOnCancellation {
-                    activeCommand.takeUnless { it.isCompleted }?.cancel(object : Callback {
-                        override fun onSuccess() = Unit
-                        override fun onFailure(e: TerminalException) {
-                            logWrapper.e("CardReader", "Failed to cancel the collection: ${e.errorCode}")
-                        }
-                    })
-                }
+                command = started
+                collection = started
+                continuation.invokeOnCancellation { started.cancelUnlessCompleted { throw it } }
             }
         } finally {
             if (collection === command) collection = null
         }
     }
 
-    suspend fun cancelPaymentWaitingForInput(): Boolean {
-        val command = collection ?: return false
-        if (command.isCompleted || terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
-        return suspendCancellableCoroutine { continuation ->
-            command.cancel(object : Callback {
-                override fun onSuccess() {
-                    continuation.resume(true)
-                }
+    /**
+     * Asks the reader to stop a collection that still waits for a card. Returns whether the request was made.
+     * The collection reports the outcome itself: a cancelled error, or its result when the reader refuses.
+     */
+    fun cancelPaymentWaitingForInput(): Boolean {
+        val command = collection?.takeUnless { it.isCompleted } ?: return false
+        if (terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
+        command.cancelUnlessCompleted { /* The collection continues and reports its own result. */ }
+        return true
+    }
 
-                override fun onFailure(e: TerminalException) {
-                    continuation.resume(false)
-                }
-            })
-        }
+    private fun Cancelable.cancelUnlessCompleted(onFailure: (TerminalException) -> Unit) {
+        if (isCompleted) return
+        cancel(object : Callback {
+            override fun onSuccess() = Unit
+            override fun onFailure(e: TerminalException) = onFailure(e)
+        })
     }
 
     suspend fun confirmPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
-        terminal().confirmPaymentIntent(
+        Terminal.getInstance().confirmPaymentIntent(
             paymentIntent,
             ConfirmPaymentIntentConfiguration.Builder().build()
         )
 
     suspend fun cancelPayment(paymentIntent: PaymentIntent): PaymentIntent =
-        terminal().cancelPaymentIntent(paymentIntent)
+        Terminal.getInstance().cancelPaymentIntent(paymentIntent)
 
     suspend fun processRefund(
         refundParameters: ProcessRefundParameters,
         refundConfiguration: CollectRefundConfiguration
-    ): Refund = terminal().processRefund(refundParameters, refundConfiguration)
+    ): Refund = Terminal.getInstance().processRefund(refundParameters, refundConfiguration)
 
-    fun installSoftwareUpdate() = terminal().installAvailableUpdate()
+    fun installSoftwareUpdate() = Terminal.getInstance().installAvailableUpdate()
 
-    fun getConnectedReader(): CardReader? = terminal().connectedReader?.let { CardReaderImpl(it) }
+    fun getConnectedReader(): CardReader? = Terminal.getInstance().connectedReader?.let { CardReaderImpl(it) }
 
     fun setupSimulator(
         useInterac: Boolean,
         useEftpos: Boolean,
     ) {
-        terminal().simulatorConfiguration = SimulatorConfiguration(
+        Terminal.getInstance().simulatorConfiguration = SimulatorConfiguration(
             simulatedCard = SimulatedCard(
                 when {
                     useEftpos -> SimulatedCardType.EFTPOS_AU_DEBIT
@@ -212,7 +213,7 @@ internal class TerminalWrapper(
     fun supportsReadersOfType(
         deviceType: DeviceType,
         discoveryConfiguration: DiscoveryConfiguration,
-    ): ReaderSupportResult = terminal().supportsReadersOfType(deviceType, discoveryConfiguration)
+    ): ReaderSupportResult = Terminal.getInstance().supportsReadersOfType(deviceType, discoveryConfiguration)
 
     fun setupTapToPayUx(config: CardReaderManager.TapToPayUxConfig) {
         val uxConfig = TapToPayUxConfiguration.Builder()
@@ -233,6 +234,6 @@ internal class TerminalWrapper(
             )
             .build()
 
-        terminal().setTapToPayUxConfiguration(uxConfig)
+        Terminal.getInstance().setTapToPayUxConfiguration(uxConfig)
     }
 }

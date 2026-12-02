@@ -91,7 +91,8 @@ interface CardReaderManager {
     suspend fun retryCollectPayment(orderId: Long, paymentData: PaymentData): Flow<CardPaymentStatus>
     fun cancelPayment(paymentData: PaymentData)
 
-    suspend fun cancelPaymentWaitingForInput(): Boolean
+    /** Asks the reader to stop a collection that waits for a card; the collection reports the outcome. */
+    fun cancelPaymentWaitingForInput(): Boolean
 
     suspend fun startAsyncSoftwareUpdate()
     suspend fun clearCachedCredentials()

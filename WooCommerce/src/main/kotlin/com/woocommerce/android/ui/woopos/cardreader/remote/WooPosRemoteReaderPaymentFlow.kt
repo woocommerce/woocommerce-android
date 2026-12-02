@@ -26,15 +26,8 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CardReaderTransport
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
@@ -60,7 +53,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         trackingInfoKeeper.setPaymentMethodType(PaymentMethodType.UNKNOWN.stringRepresentation)
         trackingInfoKeeper.setCardReaderModel(TAP_TO_PAY_READER_MODEL)
         trackingInfoKeeper.setTransport(CardReaderTransport.WIFI_LAN.value)
-        val result = collectWithLock(order, onCaptureStarting)
+        val result = collectInternal(order, onCaptureStarting)
         when (result) {
             Result.Completed -> paymentsFlowTracker.trackPaymentSucceeded(order)
             is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(
@@ -70,39 +63,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             )
         }
         return result
-    }
-
-    private suspend fun collectWithLock(order: Order, onCaptureStarting: suspend () -> Unit): Result = coroutineScope {
-        val siteId = selectedSite.get().id
-        var lockCancellation: Deferred<Boolean>? = null
-        val lockObserver = launch {
-            accessSession.state.map { it.isLocked }.distinctUntilChanged().collect { isLocked ->
-                if (isLocked && lockCancellation == null) {
-                    val cancellation = async(start = CoroutineStart.LAZY) {
-                        remoteReaderSession.cancelPaymentWaitingForInput()
-                    }
-                    lockCancellation = cancellation
-                    cancellation.start()
-                }
-            }
-        }
-        try {
-            var result: Result
-            do {
-                accessSession.state.first { !it.isLocked }
-                if (selectedSite.getOrNull()?.id != siteId) {
-                    return@coroutineScope Result.Failed(genericFailureMessage(), "store_changed")
-                }
-                lockCancellation = null
-                result = collectInternal(order, onCaptureStarting)
-            } while (result is Result.Failed && result.errorType == CardPaymentStatusErrorType.Canceled &&
-                lockCancellation?.await() == true
-            )
-            result
-        } finally {
-            lockObserver.cancel()
-            lockCancellation?.cancel()
-        }
     }
 
     private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
@@ -151,6 +111,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             ),
         )
 
+        // A locked POS must not make the phone start waiting for a card.
         accessSession.state.first { !it.isLocked }
         return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)
     }
@@ -249,6 +210,8 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         delay(SIMULATED_PAYMENT_DELAY_MS)
         return Result.Completed
     }
+
+    suspend fun cancelWaitingForInput(): Boolean = remoteReaderSession.cancelPaymentWaitingForInput()
 
     sealed class Result {
         data object Completed : Result()

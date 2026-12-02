@@ -24,11 +24,8 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptShare
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.RefreshProductsSignal
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.CurrencyFormatter
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -57,7 +54,6 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache,
     private val crashLogging: CrashLogging,
-    private val accessSession: WooPosAccessSession,
 ) {
     fun create(
         orderId: Long,
@@ -93,7 +89,6 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
         isTTPPaymentInProgress = isTTPPaymentInProgress,
         refreshProductsSignal = refreshProductsSignal,
         crashLogging = crashLogging,
-        lockState = accessSession.state.map { it.isLocked }.distinctUntilChanged(),
     )
 
     fun createRefund(
