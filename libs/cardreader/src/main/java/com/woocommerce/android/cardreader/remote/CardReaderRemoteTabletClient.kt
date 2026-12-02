@@ -40,8 +40,6 @@ interface CardReaderRemoteTabletClient {
         timeoutMillis: Long = DEFAULT_COLLECT_PAYMENT_TIMEOUT_MILLIS,
     ): CollectPaymentOutcome
 
-    suspend fun cancelPaymentWaitingForInput(): Boolean
-
     fun disconnect()
 
     companion object {
@@ -87,8 +85,6 @@ internal class DefaultCardReaderRemoteTabletClient(
     private var closedBridgeJob: Job? = null
     private var heartbeatJob: Job? = null
     private var phoneSupportsCancelPayment = false
-    private var phoneSupportsCancelWaitingForInput = false
-    private var collectingRequestId: String? = null
     private val _connectionClosed = MutableStateFlow(true)
     override val connectionClosed: StateFlow<Boolean> = _connectionClosed.asStateFlow()
 
@@ -114,7 +110,6 @@ internal class DefaultCardReaderRemoteTabletClient(
                 when (reply) {
                     is ConnectAck -> {
                         phoneSupportsCancelPayment = reply.supportsCancelPayment
-                        phoneSupportsCancelWaitingForInput = reply.supportsCancelWaitingForInput
                         bridgeClosedSignal(opened)
                         startHeartbeat(opened)
                         ConnectOutcome.Success(reply.readerSerial)
@@ -181,7 +176,6 @@ internal class DefaultCardReaderRemoteTabletClient(
             IllegalStateException("Not connected to a remote reader"),
         )
         val requestId = UUID.randomUUID().toString()
-        collectingRequestId = requestId
         return try {
             active.send(paymentInfo.toCollectPaymentRequest(requestId))
             val reply = withTimeout(timeoutMillis) {
@@ -216,21 +210,6 @@ internal class DefaultCardReaderRemoteTabletClient(
             throw cancel
         } catch (@Suppress("TooGenericExceptionCaught") cause: Exception) {
             CollectPaymentOutcome.Failed(cause)
-        } finally {
-            if (collectingRequestId == requestId) collectingRequestId = null
-        }
-    }
-
-    override suspend fun cancelPaymentWaitingForInput(): Boolean {
-        if (!phoneSupportsCancelWaitingForInput) return false
-        val active = connection ?: return false
-        val requestId = collectingRequestId ?: return false
-        return try {
-            active.send(CancelPayment(requestId, waitingForInputOnly = true))
-            true
-        } catch (failure: IOException) {
-            logWrapper.w(TAG, "Could not cancel the collect: ${failure::class.java.simpleName}")
-            false
         }
     }
 

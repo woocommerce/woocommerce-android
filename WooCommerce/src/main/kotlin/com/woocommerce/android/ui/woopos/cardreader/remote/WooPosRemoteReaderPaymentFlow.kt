@@ -22,18 +22,15 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CardReaderTransport
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
 class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private val cardReaderStore: CardReaderStore,
-    private val accessSession: WooPosAccessSession,
     private val remoteReaderSession: WooPosRemoteReaderSession,
     private val selectedSite: SelectedSite,
     private val cardReaderPaymentOrderHelper: CardReaderPaymentOrderHelper,
@@ -111,8 +108,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             ),
         )
 
-        // A locked POS must not make the phone start waiting for a card.
-        accessSession.state.first { !it.isLocked }
         return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)
     }
 
@@ -210,8 +205,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         delay(SIMULATED_PAYMENT_DELAY_MS)
         return Result.Completed
     }
-
-    suspend fun cancelWaitingForInput(): Boolean = remoteReaderSession.cancelPaymentWaitingForInput()
 
     sealed class Result {
         data object Completed : Result()

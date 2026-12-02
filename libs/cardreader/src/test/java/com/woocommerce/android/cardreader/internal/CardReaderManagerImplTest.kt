@@ -3,7 +3,6 @@ package com.woocommerce.android.cardreader.internal
 import android.app.Application
 import com.stripe.stripeterminal.external.models.DeviceType
 import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
-import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
 import com.stripe.stripeterminal.external.models.TerminalErrorCode
 import com.stripe.stripeterminal.external.models.TerminalException
@@ -59,7 +58,6 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
     private val softwareUpdateManager: SoftwareUpdateManager = mock()
     private val terminalListener: TerminalListenerImpl = mock {
         on { readerStatus }.thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
-        on { paymentStatus }.thenReturn(MutableStateFlow(PaymentStatus.NOT_READY))
     }
 
     private val supportedReaders =

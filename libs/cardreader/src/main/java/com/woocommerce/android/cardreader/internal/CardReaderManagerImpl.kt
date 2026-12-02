@@ -3,7 +3,6 @@ package com.woocommerce.android.cardreader.internal
 import android.app.Application
 import com.stripe.stripeterminal.external.models.DeviceType
 import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
-import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
 import com.stripe.stripeterminal.log.LogLevel
 import com.woocommerce.android.cardreader.CardReaderManager
@@ -33,8 +32,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -62,9 +59,6 @@ internal class CardReaderManagerImpl(
         }
 
     override val readerStatus = terminalListener.readerStatus
-    override val readerWaitingForInput = terminalListener.paymentStatus.filter {
-        it == PaymentStatus.WAITING_FOR_INPUT
-    }.map { Unit }
 
     override val softwareUpdateStatus = connectionManager.softwareUpdateStatus
 
@@ -193,8 +187,6 @@ internal class CardReaderManagerImpl(
     }.buffer(Channel.RENDEZVOUS)
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)
-
-    override fun cancelPaymentWaitingForInput(): Boolean = terminal.cancelPaymentWaitingForInput()
 
     private fun initStripeTerminal(logLevel: LogLevel) {
         terminal.initTerminal(application, logLevel, tokenProvider, terminalListener)

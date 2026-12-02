@@ -16,11 +16,8 @@ class WooPosCardReaderFacade @Inject constructor(
     val readerStatus: StateFlow<CardReaderStatus> = cardReaderManager.readerStatus
     val softwareUpdateAvailability: Flow<SoftwareUpdateAvailability> = cardReaderManager.softwareUpdateAvailability
     val batteryStatus: Flow<CardReaderBatteryStatus> = cardReaderManager.batteryStatus
-    val readerWaitingForInput: Flow<Unit> = cardReaderManager.readerWaitingForInput
 
     fun cancelReconnection() {
         cardReaderManager.cancelReconnection()
     }
-
-    fun cancelPaymentWaitingForInput(): Boolean = cardReaderManager.cancelPaymentWaitingForInput()
 }

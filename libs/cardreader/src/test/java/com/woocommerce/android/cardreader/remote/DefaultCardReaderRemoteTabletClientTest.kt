@@ -138,45 +138,6 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
     }
 
     @Test
-    fun `given phone supports waiting cancel, when asked to stop a waiting reader, then collect stays open`() {
-        runBlocking {
-            // GIVEN
-            val phone = connectToPhone(supportsCancelPayment = true, supportsCancelWaitingForInput = true)
-            val collect = async(Dispatchers.IO) { client.collectPayment(aPaymentInfo()) }
-            val request = withTimeout(WAIT_MILLIS) { phone.receive().first() }
-
-            // WHEN
-            val isRequested = client.cancelPaymentWaitingForInput()
-
-            // THEN
-            val received = withTimeout(WAIT_MILLIS) { phone.receive().first() }
-            assertThat(isRequested).isTrue()
-            assertThat(received)
-                .isEqualTo(CardReaderRemoteMessage.CancelPayment(request.requestId, waitingForInputOnly = true))
-            assertThat(collect.isActive).isTrue()
-            collect.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun `given an older phone, when asked to stop a waiting reader, then nothing is sent to the phone`() {
-        runBlocking {
-            // GIVEN
-            val phone = connectToPhone(supportsCancelPayment = true)
-            val collect = launch(Dispatchers.IO) { client.collectPayment(aPaymentInfo()) }
-            withTimeout(WAIT_MILLIS) { phone.receive().first() }
-
-            // WHEN
-            val isRequested = client.cancelPaymentWaitingForInput()
-
-            // THEN
-            assertThat(isRequested).isFalse()
-            assertThat(withTimeoutOrNull(SILENCE_MILLIS) { phone.receive().first() }).isNull()
-            collect.cancelAndJoin()
-        }
-    }
-
-    @Test
     fun `given the phone rejects the collect with a stripe code, when collect, then Rejected carries both codes`() {
         runBlocking {
             // GIVEN
@@ -205,10 +166,7 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
         }
     }
 
-    private suspend fun connectToPhone(
-        supportsCancelPayment: Boolean,
-        supportsCancelWaitingForInput: Boolean = false,
-    ): CardReaderRemoteConnection = coroutineScope {
+    private suspend fun connectToPhone(supportsCancelPayment: Boolean): CardReaderRemoteConnection = coroutineScope {
         val (tablet, phone) = openConnectionPair()
         whenever(tlsClient.connect(any(), any(), any())).thenAnswer { tablet }
         launch(Dispatchers.IO) {
@@ -218,7 +176,6 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
                     requestId = request.requestId,
                     readerSerial = "S1",
                     supportsCancelPayment = supportsCancelPayment,
-                    supportsCancelWaitingForInput = supportsCancelWaitingForInput,
                 )
             )
         }

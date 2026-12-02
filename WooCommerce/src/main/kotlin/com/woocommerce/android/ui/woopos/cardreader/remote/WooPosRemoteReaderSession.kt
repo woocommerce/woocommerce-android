@@ -200,8 +200,6 @@ class WooPosRemoteReaderSession @Inject constructor(
         return activeClient.collectPayment(paymentInfo, timeoutMillis)
     }
 
-    suspend fun cancelPaymentWaitingForInput(): Boolean = client?.cancelPaymentWaitingForInput() == true
-
     private fun disconnectInternal() {
         monitorScope?.cancel()
         monitorScope = null

@@ -23,7 +23,6 @@ import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.Payment
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.Ping
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -38,10 +37,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
 import java.net.SocketException
 import java.net.SocketTimeoutException
 
@@ -86,7 +83,6 @@ class CardReaderRemoteSession internal constructor(
     private var siteHash: String = ""
     private var siteUrlHash: String? = null
     private var deviceId: String = ""
-    private val waitingCancelRequestId = MutableStateFlow<String?>(null)
 
     fun start(
         parentScope: CoroutineScope,
@@ -233,13 +229,9 @@ class CardReaderRemoteSession internal constructor(
         when (message) {
             is ConnectRequest -> handleConnectRequest(message, accepted, tokenProvider)
             is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) {
-                withWaitingCancellation(message.requestId) { handleCollectPaymentRequest(message, accepted) }
+                handleCollectPaymentRequest(message, accepted)
             }
-            is CancelPayment -> if (message.waitingForInputOnly) {
-                waitingCancelRequestId.value = message.requestId
-            } else {
-                collectQueue.cancel(message.requestId)
-            }
+            is CancelPayment -> collectQueue.cancel(message.requestId)
             is Ping,
             is ConnectAck,
             is PaymentIntentResult,
@@ -270,7 +262,6 @@ class CardReaderRemoteSession internal constructor(
                         requestId = request.requestId,
                         readerSerial = reader.id,
                         supportsCancelPayment = true,
-                        supportsCancelWaitingForInput = true,
                     )
                 )
                 logWrapper.d(LOG_TAG, "ConnectAck sent, transitioning to WaitingForPayment")
@@ -320,20 +311,6 @@ class CardReaderRemoteSession internal constructor(
         CardReaderDiscoveryEvents.Started,
         is CardReaderDiscoveryEvents.ReadersFound,
         CardReaderDiscoveryEvents.Succeeded -> error("Unexpected discovery event $this")
-    }
-
-    // The tablet's request to stop applies when it arrives or when this reader starts waiting for a card later.
-    private suspend fun withWaitingCancellation(requestId: String, collect: suspend () -> Unit) = coroutineScope {
-        val waitingObserver = launch(start = CoroutineStart.UNDISPATCHED) {
-            merge(cardReaderManager.readerWaitingForInput, waitingCancelRequestId).collect {
-                if (waitingCancelRequestId.value != requestId) return@collect
-                // Stripe can report waiting before the collection's command is stored.
-                yield()
-                cardReaderManager.cancelPaymentWaitingForInput()
-            }
-        }
-        collect()
-        waitingObserver.cancel()
     }
 
     private suspend fun handleCollectPaymentRequest(

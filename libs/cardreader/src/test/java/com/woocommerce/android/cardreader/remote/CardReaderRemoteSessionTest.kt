@@ -15,13 +15,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -30,8 +27,6 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -39,67 +34,8 @@ import java.math.BigDecimal
 @ExperimentalCoroutinesApi
 class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
 
-    private val cardReaderManager: CardReaderManager = mock {
-        on { readerWaitingForInput }.thenReturn(emptyFlow())
-    }
+    private val cardReaderManager: CardReaderManager = mock()
     private val logWrapper: LogWrapper = mock()
-
-    @Test
-    fun `given tablet asks to stop before the reader waits, when the reader starts waiting, then the collect is cancelled`() =
-        testBlocking {
-            // GIVEN
-            val waiting = MutableSharedFlow<Unit>()
-            whenever(cardReaderManager.readerWaitingForInput).thenReturn(waiting)
-            val result = CompletableDeferred<RetrieveAndCollectResult>()
-            whenever(cardReaderManager.createPaymentIntent(any()))
-                .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
-            whenever(cardReaderManager.retrieveAndCollectPayment(any(), any())).doSuspendableAnswer { result.await() }
-            whenever(cardReaderManager.cancelPaymentWaitingForInput()).thenReturn(false, true)
-            val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
-            val connection = aConnection(messages)
-            val loop = launch { aSession().runProtocolLoop(connection, mock()) }
-            messages.send(aCollectRequest("collect-1"))
-            messages.send(CardReaderRemoteMessage.CancelPayment("collect-1", waitingForInputOnly = true))
-            runCurrent()
-
-            // WHEN
-            waiting.emit(Unit)
-            runCurrent()
-            result.complete(RetrieveAndCollectResult.Failed(TerminalException(TerminalErrorCode.CANCELED, "cancelled")))
-            messages.close()
-            loop.join()
-
-            // THEN
-            verify(cardReaderManager, times(2)).cancelPaymentWaitingForInput()
-            assertThat(sentErrorMessage(connection).code).isEqualTo(CardReaderRemoteError.Canceled.code)
-        }
-
-    @Test
-    fun `given another request waits for a card, when a delayed stop for an older request arrives, then it keeps waiting`() =
-        testBlocking {
-            // GIVEN
-            val waiting = MutableSharedFlow<Unit>()
-            whenever(cardReaderManager.readerWaitingForInput).thenReturn(waiting)
-            whenever(cardReaderManager.createPaymentIntent(any()))
-                .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
-            whenever(cardReaderManager.retrieveAndCollectPayment(any(), any()))
-                .doSuspendableAnswer { awaitCancellation() }
-            val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
-            val loop = launch { aSession().runProtocolLoop(aConnection(messages), mock()) }
-            messages.send(aCollectRequest("collect-2"))
-            runCurrent()
-
-            // WHEN
-            messages.send(CardReaderRemoteMessage.CancelPayment("collect-1", waitingForInputOnly = true))
-            runCurrent()
-            waiting.emit(Unit)
-            runCurrent()
-
-            // THEN
-            verify(cardReaderManager, never()).cancelPaymentWaitingForInput()
-            messages.close()
-            loop.join()
-        }
 
     @Test
     fun `given ConnectRequest arrives, when reader connect succeeds, then state transitions to WaitingForPayment`() =

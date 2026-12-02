@@ -3,8 +3,6 @@ package com.woocommerce.android.cardreader.internal.wrappers
 import android.app.Application
 import androidx.annotation.RequiresPermission
 import com.stripe.stripeterminal.Terminal
-import com.stripe.stripeterminal.external.callable.Callback
-import com.stripe.stripeterminal.external.callable.Cancelable
 import com.stripe.stripeterminal.external.callable.ConnectionTokenProvider
 import com.stripe.stripeterminal.external.callable.PaymentIntentCallback
 import com.stripe.stripeterminal.external.callable.TerminalListener
@@ -17,7 +15,6 @@ import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
 import com.stripe.stripeterminal.external.models.LocaleConfig
 import com.stripe.stripeterminal.external.models.PaymentIntent
 import com.stripe.stripeterminal.external.models.PaymentIntentParameters
-import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ProcessRefundParameters
 import com.stripe.stripeterminal.external.models.Reader
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
@@ -29,11 +26,13 @@ import com.stripe.stripeterminal.external.models.TapToPayUxConfiguration
 import com.stripe.stripeterminal.external.models.TapToPayUxConfiguration.Color
 import com.stripe.stripeterminal.external.models.TerminalException
 import com.stripe.stripeterminal.ktx.cancelPaymentIntent
+import com.stripe.stripeterminal.ktx.collectPaymentMethod
 import com.stripe.stripeterminal.ktx.confirmPaymentIntent
 import com.stripe.stripeterminal.ktx.connectReader
 import com.stripe.stripeterminal.ktx.createPaymentIntent
 import com.stripe.stripeterminal.ktx.disconnectReader
 import com.stripe.stripeterminal.ktx.discoverReaders
+import com.stripe.stripeterminal.ktx.processPaymentIntent
 import com.stripe.stripeterminal.ktx.processRefund
 import com.stripe.stripeterminal.log.LogLevel
 import com.woocommerce.android.cardreader.CardReaderManager
@@ -41,18 +40,13 @@ import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderImpl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
  * Injectable wrapper for Stripe's Terminal object.
  */
-internal class TerminalWrapper(
-    private val terminal: () -> Terminal = Terminal::getInstance,
-) {
-    @Volatile private var collection: Cancelable? = null
-
+internal class TerminalWrapper {
     fun isInitialized() = Terminal.isInitialized()
     fun getLifecycleObserver() = TerminalApplicationDelegateWrapper()
     fun initTerminal(
@@ -113,68 +107,20 @@ internal class TerminalWrapper(
             )
         }
 
-    suspend fun processPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent = collect { callback ->
-        terminal().processPaymentIntent(
+    suspend fun processPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
+        Terminal.getInstance().processPaymentIntent(
             paymentIntent,
             CollectPaymentIntentConfiguration.Builder().build(),
-            ConfirmPaymentIntentConfiguration.Builder().build(),
-            callback,
+            ConfirmPaymentIntentConfiguration.Builder().build()
         )
-    }
 
-    suspend fun collectPaymentMethod(paymentIntent: PaymentIntent): PaymentIntent = collect { callback ->
-        terminal().collectPaymentMethod(
+    suspend fun collectPaymentMethod(paymentIntent: PaymentIntent): PaymentIntent =
+        Terminal.getInstance().collectPaymentMethod(
             paymentIntent,
-            callback,
             CollectPaymentIntentConfiguration.Builder()
                 .updatePaymentIntent(true)
-                .build(),
+                .build()
         )
-    }
-
-    // Stripe's coroutine extensions hide the command. It is kept so a waiting collection can be asked to
-    // stop while this call still receives the result. Cancelling the coroutine behaves as the extensions do:
-    // it cancels the command and rethrows a failed cancellation.
-    private suspend fun collect(start: (PaymentIntentCallback) -> Cancelable): PaymentIntent {
-        var command: Cancelable? = null
-        try {
-            return suspendCancellableCoroutine { continuation ->
-                val isResumed = AtomicBoolean(false)
-                val started = start(object : PaymentIntentCallback {
-                    override fun onSuccess(paymentIntent: PaymentIntent) {
-                        if (isResumed.compareAndSet(false, true)) continuation.resume(paymentIntent)
-                    }
-
-                    override fun onFailure(e: TerminalException) {
-                        if (isResumed.compareAndSet(false, true)) continuation.resumeWithException(e)
-                    }
-                })
-                command = started
-                collection = started
-                continuation.invokeOnCancellation { started.cancelUnlessCompleted { throw it } }
-            }
-        } finally {
-            if (collection === command) collection = null
-        }
-    }
-
-    /**
-     * Asks the reader to stop a collection that still waits for a card. Returns whether the request was made.
-     * The collection reports the outcome itself: a cancelled error, or its result when the reader refuses.
-     */
-    fun cancelPaymentWaitingForInput(): Boolean {
-        if (terminal().paymentStatus != PaymentStatus.WAITING_FOR_INPUT) return false
-        return collection?.cancelUnlessCompleted { /* The collection continues and reports its own result. */ } == true
-    }
-
-    private fun Cancelable.cancelUnlessCompleted(onFailure: (TerminalException) -> Unit): Boolean {
-        if (isCompleted) return false
-        cancel(object : Callback {
-            override fun onSuccess() = Unit
-            override fun onFailure(e: TerminalException) = onFailure(e)
-        })
-        return true
-    }
 
     suspend fun confirmPaymentIntent(paymentIntent: PaymentIntent): PaymentIntent =
         Terminal.getInstance().confirmPaymentIntent(
