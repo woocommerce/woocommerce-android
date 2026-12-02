@@ -43,7 +43,7 @@ private const val ANIMATION_DURATION_MS = 300
 @Composable
 fun WooPosFullScreenModal(
     isVisible: Boolean,
-    title: String,
+    title: String?,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
@@ -105,7 +105,7 @@ fun WooPosFullScreenModal(
 
 @Composable
 private fun FullScreenModalHeader(
-    title: String,
+    title: String?,
     onBackClick: (() -> Unit)?,
     onCloseClick: (() -> Unit)?,
 ) {
@@ -126,17 +126,25 @@ private fun FullScreenModalHeader(
         } else {
             Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
         }
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
+        if (title == null) {
+            Spacer(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = WooPosIconSize.XLarge.value)
+            )
+        } else {
+            WooPosText(
+                text = title,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+        }
         if (onCloseClick != null) {
             WooPosCloseButton(
                 contentDescription = stringResource(R.string.close),
