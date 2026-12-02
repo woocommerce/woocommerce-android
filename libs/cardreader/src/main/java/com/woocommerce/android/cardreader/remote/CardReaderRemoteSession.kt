@@ -338,7 +338,7 @@ class CardReaderRemoteSession internal constructor(
             }
         }
         try {
-            collectPaymentOnReader(request, accepted)
+            collectPaymentOnReader(request, accepted, isWaitingCancelRequested)
         } finally {
             waitingObserver.cancel()
         }
@@ -347,6 +347,7 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun collectPaymentOnReader(
         request: CollectPaymentRequest,
         accepted: CardReaderRemoteConnection,
+        isWaitingCancelRequested: () -> Boolean,
     ) {
         val paymentInfo = request.toPaymentInfo()
         when (val createResult = cardReaderManager.createPaymentIntent(paymentInfo)) {
@@ -354,7 +355,8 @@ class CardReaderRemoteSession internal constructor(
                 when (
                     val collectResult = cardReaderManager.retrieveAndCollectPayment(
                         createResult.clientSecret,
-                        paymentInfo
+                        paymentInfo,
+                        canCollect = { !isWaitingCancelRequested() },
                     )
                 ) {
                     is RetrieveAndCollectResult.Success -> accepted.send(

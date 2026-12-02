@@ -5,6 +5,8 @@ import com.stripe.stripeterminal.external.models.PaymentIntent
 import com.stripe.stripeterminal.external.models.PaymentIntentStatus
 import com.stripe.stripeterminal.external.models.PaymentIntentStatus.CANCELED
 import com.stripe.stripeterminal.external.models.PaymentMethod
+import com.stripe.stripeterminal.external.models.TerminalErrorCode
+import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.CardReaderStore.PreparePaymentResponse
@@ -87,9 +89,16 @@ internal class PaymentManager(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    suspend fun retrieveAndCollectPayment(clientSecret: String, paymentInfo: PaymentInfo): RetrieveAndCollectResult =
+    suspend fun retrieveAndCollectPayment(
+        clientSecret: String,
+        paymentInfo: PaymentInfo,
+        canCollect: () -> Boolean,
+    ): RetrieveAndCollectResult =
         try {
             val retrieved = terminalWrapper.retrievePaymentIntent(clientSecret)
+            if (!canCollect()) {
+                throw TerminalException(TerminalErrorCode.CANCELED, "Collection cancelled before card input")
+            }
             val processed = processPaymentIntentForRemoteReader(paymentInfo, retrieved)
             val id = processed.id
             val status = processed.status?.name?.lowercase()

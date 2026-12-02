@@ -12,6 +12,8 @@ import com.stripe.stripeterminal.external.models.PaymentIntentStatus.REQUIRES_PA
 import com.stripe.stripeterminal.external.models.PaymentIntentStatus.SUCCEEDED
 import com.stripe.stripeterminal.external.models.PaymentMethod
 import com.stripe.stripeterminal.external.models.PaymentMethodDetails
+import com.stripe.stripeterminal.external.models.TerminalErrorCode
+import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.CardReaderStore.PreparePaymentResponse
@@ -887,13 +889,36 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         whenever(terminalWrapper.processPaymentIntent(intent)).thenReturn(intent)
 
         // WHEN
-        val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo())
+        val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo(), canCollect = { true })
 
         // THEN
         assertThat(result).isEqualTo(
             RetrieveAndCollectResult.Success("dummyId", "succeeded", PaymentMethodType.INTERAC_PRESENT)
         )
     }
+
+    @Test
+    fun `given collection is cancelled during intent retrieval, when retrieval returns, then card input never starts`() =
+        testBlocking {
+            // GIVEN
+            val intent = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
+            var canCollect = true
+            whenever(terminalWrapper.retrievePaymentIntent("secret")).thenAnswer {
+                canCollect = false
+                intent
+            }
+
+            // WHEN
+            val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo(), canCollect = { canCollect })
+
+            // THEN
+            assertThat(result).isInstanceOf(RetrieveAndCollectResult.Failed::class.java)
+            val cause = (result as RetrieveAndCollectResult.Failed).cause
+            assertThat(cause).isInstanceOf(TerminalException::class.java)
+            assertThat((cause as TerminalException).errorCode).isEqualTo(TerminalErrorCode.CANCELED)
+            verify(terminalWrapper, never()).processPaymentIntent(any())
+            verify(terminalWrapper, never()).collectPaymentMethod(any())
+        }
 
     private suspend fun captureFailingWith(
         error: CapturePaymentResponse.Error,

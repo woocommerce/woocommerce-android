@@ -81,7 +81,11 @@ interface CardReaderManager {
      * Tap-to-Pay flow. The returned status is the PaymentIntent's status after processing —
      * typically `requires_capture`.
      */
-    suspend fun retrieveAndCollectPayment(clientSecret: String, paymentInfo: PaymentInfo): RetrieveAndCollectResult
+    suspend fun retrieveAndCollectPayment(
+        clientSecret: String,
+        paymentInfo: PaymentInfo,
+        canCollect: () -> Boolean,
+    ): RetrieveAndCollectResult
 
     suspend fun refundInteracPayment(
         refundParams: RefundParams,
