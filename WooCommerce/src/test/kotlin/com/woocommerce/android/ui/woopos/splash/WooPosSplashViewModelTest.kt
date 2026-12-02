@@ -1,10 +1,13 @@
 package com.woocommerce.android.ui.woopos.splash
 
+import com.woocommerce.android.analytics.IAnalyticsEvent
 import com.woocommerce.android.ui.woopos.common.data.WooPosPopularProductsProvider
 import com.woocommerce.android.ui.woopos.featureflags.WooPosReceiptPrintingEnabled
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.WooPosPrepopulatingDataStatus
+import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIsWooBelowCatalogFixVersion
+import com.woocommerce.android.ui.woopos.onboarding.WooPosShouldShowOnboardingGuide
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersInMemoryCache
 import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsReceiptRepository
@@ -24,6 +27,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -44,6 +49,8 @@ class WooPosSplashViewModelTest {
     private val isWooBelowCatalogFixVersion: WooPosIsWooBelowCatalogFixVersion = mock()
     private val receiptPrintingEnabled: WooPosReceiptPrintingEnabled = mock()
     private val receiptRepository: WooPosSettingsReceiptRepository = mock()
+    private val shouldShowOnboardingGuide: WooPosShouldShowOnboardingGuide = mock()
+    private val time: DateTimeProvider = mock()
 
     @Rule
     @JvmField
@@ -62,6 +69,7 @@ class WooPosSplashViewModelTest {
             .thenReturn(WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE)
         whenever(isWooBelowCatalogFixVersion()).thenReturn(false)
         whenever(ordersDataSource.loadOrders()).thenReturn(emptyFlow())
+        whenever(shouldShowOnboardingGuide()).thenReturn(false)
     }
 
     @Test
@@ -454,6 +462,127 @@ class WooPosSplashViewModelTest {
             )
         }
 
+    @Test
+    fun `given the onboarding guide should show, when vm created, then the guide shows and the catalog is not synced`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+
+            // WHEN
+            val sut = createSut()
+
+            // THEN
+            assertThat(sut.state.value).isEqualTo(WooPosSplashState.OnboardingGuide)
+            verify(productsDataSource, never()).prepopulateCache()
+            verify(popularProductsProvider, never()).fetchAndCachePopularProducts()
+        }
+
+    @Test
+    fun `given site not eligible, when vm created, then the onboarding guide is not checked`() = runTest {
+        // GIVEN
+        whenever(posCanBeLaunchedInTab(UseCacheAndRefresh)).thenReturn(
+            WooPosLaunchability.NotLaunchable(WooPosLaunchability.NonLaunchabilityReason.UnsupportedWooCommerceVersion)
+        )
+        whenever(shouldShowOnboardingGuide()).thenReturn(true)
+
+        // WHEN
+        val sut = createSut()
+
+        // THEN
+        assertThat(sut.state.value).isInstanceOf(WooPosSplashState.NotEligible::class.java)
+        verify(shouldShowOnboardingGuide, never()).invoke()
+    }
+
+    @Test
+    fun `given the onboarding guide shows, when it is completed, then the catalog syncs and POS loads`() = runTest {
+        // GIVEN
+        whenever(shouldShowOnboardingGuide()).thenReturn(true)
+        val sut = createSut()
+
+        // WHEN
+        sut.onOnboardingGuideCompleted()
+
+        // THEN
+        verify(productsDataSource).prepopulateCache()
+        assertThat(sut.state.value).isEqualTo(WooPosSplashState.Loaded)
+    }
+
+    @Test
+    fun `given the onboarding guide was completed, when POS loads, then loaded is tracked as after the guide`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            val sut = createSut()
+
+            // WHEN
+            sut.onOnboardingGuideCompleted()
+
+            // THEN
+            assertThat(trackedLoadedEvent().properties).containsEntry("after_onboarding_guide", "true")
+        }
+
+    @Test
+    fun `given the onboarding guide was completed, when POS loads, then waiting time starts at Start selling`() =
+        runTest {
+            // GIVEN
+            whenever(time.now()).thenReturn(0L, 60_000L, 65_000L)
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            val sut = createSut()
+
+            // WHEN
+            sut.onOnboardingGuideCompleted()
+
+            // THEN
+            assertThat(trackedLoadedEvent().properties).containsEntry("waiting_time", "5.0")
+        }
+
+    @Test
+    fun `given no onboarding guide, when POS loads, then loaded is tracked as not after the guide`() = runTest {
+        // GIVEN
+        whenever(time.now()).thenReturn(0L, 3_000L)
+
+        // WHEN
+        createSut()
+
+        // THEN
+        assertThat(trackedLoadedEvent().properties)
+            .containsEntry("after_onboarding_guide", "false")
+            .containsEntry("waiting_time", "3.0")
+    }
+
+    @Test
+    fun `given the sync after the guide failed, when retry succeeds, then loaded is tracked as not after the guide`() =
+        runTest {
+            // GIVEN
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            whenever(productsDataSource.prepopulateCache()).thenReturn(
+                flowOf(WooPosPrepopulatingDataStatus.Failed(""))
+            )
+            val sut = createSut()
+            sut.onOnboardingGuideCompleted()
+            whenever(productsDataSource.prepopulateCache()).thenReturn(
+                flowOf(WooPosPrepopulatingDataStatus.Completed)
+            )
+
+            // WHEN
+            sut.onRetrySync()
+
+            // THEN
+            assertThat(trackedLoadedEvent().properties).containsEntry("after_onboarding_guide", "false")
+        }
+
+    @Test
+    fun `given the guide is not showing, when it is completed, then POS doesn't load again`() = runTest {
+        // GIVEN
+        val sut = createSut()
+
+        // WHEN
+        sut.onOnboardingGuideCompleted()
+
+        // THEN
+        verify(productsDataSource).prepopulateCache()
+    }
+
     private fun createSut(): WooPosSplashViewModel {
         return WooPosSplashViewModel(
             productsDataSource,
@@ -467,7 +596,15 @@ class WooPosSplashViewModelTest {
             isWooBelowCatalogFixVersion,
             receiptPrintingEnabled,
             receiptRepository,
+            shouldShowOnboardingGuide,
             CoroutineScope(coroutinesTestRule.testDispatcher),
+            time,
         )
+    }
+
+    private suspend fun trackedLoadedEvent(): WooPosAnalyticsEvent.Event.Loaded {
+        val captor = argumentCaptor<IAnalyticsEvent>()
+        verify(analyticsTracker, atLeastOnce()).track(captor.capture())
+        return captor.allValues.filterIsInstance<WooPosAnalyticsEvent.Event.Loaded>().single()
     }
 }

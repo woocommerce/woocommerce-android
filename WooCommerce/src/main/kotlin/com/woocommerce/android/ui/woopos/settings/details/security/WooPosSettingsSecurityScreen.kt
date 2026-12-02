@@ -83,6 +83,8 @@ fun WooPosSettingsSecurityScreen(
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
     onLockPreferencesChanged: ((WooPosLockPreferences) -> WooPosLockPreferences) -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     when (state) {
         WooPosSettingsSecurityState.Loading, WooPosSettingsSecurityState.Restricted -> Unit
@@ -123,6 +125,8 @@ fun WooPosSettingsSecurityScreen(
             onChangePIN,
             onDeleteCashierPIN,
             onLockPreferencesChanged,
+            isAppPinned,
+            onSetUpAppPinning,
         )
     }
 }
@@ -152,6 +156,8 @@ private fun SecurityCards(
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
     onLockPreferencesChanged: ((WooPosLockPreferences) -> WooPosLockPreferences) -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     val changeAdminLabel = stringResource(R.string.woopos_security_change_admin_pin)
     val setUpCashierLabel = stringResource(R.string.woopos_security_set_up_cashier_pin)
@@ -229,14 +235,40 @@ private fun SecurityCards(
                 title = stringResource(R.string.woopos_security_app_pinning),
                 subtitle = stringResource(R.string.woopos_security_app_pinning_detail),
             ) {
-                // TODO WOOMOB-4604: Add the App Pinning guide.
-                WooPosButtonSmall(
-                    modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
-                    text = stringResource(R.string.woopos_security_set_up),
-                    onClick = {},
-                )
+                if (isAppPinned) {
+                    ActiveBadge()
+                } else {
+                    WooPosButtonSmall(
+                        modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
+                        text = stringResource(R.string.woopos_security_set_up),
+                        onClick = onSetUpAppPinning,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ActiveBadge() {
+    Row(
+        modifier = Modifier
+            .background(WooPosTheme.colors.default, RoundedCornerShape(WooPosCornerRadius.Small.value))
+            .padding(horizontal = WooPosSpacing.Small.value, vertical = WooPosSpacing.XSmall.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
+    ) {
+        WooPosText(
+            text = stringResource(R.string.woopos_security_app_pinning_active),
+            style = WooPosTypography.Caption,
+            color = WooPosTheme.colors.onDefault,
+        )
+        Icon(
+            imageVector = WooPosIcons.Check,
+            contentDescription = null,
+            tint = WooPosTheme.colors.onDefault,
+            modifier = Modifier.size(WooPosIconSize.XSmall.value),
+        )
     }
 }
 
@@ -488,12 +520,13 @@ fun WooPosSettingsSecurityScreenCashierSetPreview() {
             hasCashierPIN = true,
             removalFailed = true,
             lockPreferences = WooPosLockPreferences(),
-        )
+        ),
+        isAppPinned = true,
     )
 }
 
 @Composable
-private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
+private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinned: Boolean = false) {
     WooPosTheme {
         WooPosSettingsSecurityScreen(
             state,
@@ -502,6 +535,8 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
             onChangePIN = {},
             onDeleteCashierPIN = {},
             onLockPreferencesChanged = {},
+            isAppPinned = isAppPinned,
+            onSetUpAppPinning = {},
         )
     }
 }

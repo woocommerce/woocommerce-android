@@ -30,6 +30,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadin
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideScreen
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 
 @Composable
@@ -45,6 +46,12 @@ fun WooPosSplashScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit) {
     when (val currentState = state.value) {
         is WooPosSplashState.Loading -> {
             WooPosLoadingScreen()
+        }
+        is WooPosSplashState.OnboardingGuide -> {
+            WooPosOnboardingGuideScreen(
+                onStartPos = viewModel::onOnboardingGuideCompleted,
+                onExitPos = { onNavigationEvent(WooPosNavigationEvent.BackFromSplashClicked) },
+            )
         }
         is WooPosSplashState.Syncing,
         is WooPosSplashState.SyncPreparing,
@@ -97,6 +104,7 @@ internal fun WooPosSplashNavigationEffect(
             is WooPosSplashState.NotEligible ->
                 onNavigationEvent(WooPosNavigationEvent.OpenEligibilityScreenFromSplash(state.reason))
             is WooPosSplashState.Loading,
+            is WooPosSplashState.OnboardingGuide,
             is WooPosSplashState.Syncing,
             is WooPosSplashState.SyncPreparing,
             is WooPosSplashState.SyncProgress,

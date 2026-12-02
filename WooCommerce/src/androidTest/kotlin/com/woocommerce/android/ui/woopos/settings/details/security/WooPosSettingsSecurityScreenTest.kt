@@ -134,6 +134,8 @@ class WooPosSettingsSecurityScreenTest {
                                 onChangePIN = {},
                                 onDeleteCashierPIN = {},
                                 onLockPreferencesChanged = {},
+                                isAppPinned = false,
+                                onSetUpAppPinning = {},
                             )
                         }
                     }
@@ -161,6 +163,55 @@ class WooPosSettingsSecurityScreenTest {
         assertThat(action.getUnclippedBoundsInRoot()).isEqualTo(initialBounds)
         action.performClick()
         composeTestRule.runOnIdle { assertThat(requestedRoles).containsExactly(WooPosLocalRole.ADMIN) }
+    }
+
+    @Test
+    fun appPinningSetUpOpensTheGuideWhileAndroidHasNotPinnedPOS() {
+        var guideRequests = 0
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = { guideRequests++ })
+
+        // WHEN
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_security_set_up_app_pinning))
+            .performScrollTo()
+            .performClick()
+
+        // THEN
+        composeTestRule.runOnIdle { assertThat(guideRequests).isEqualTo(1) }
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_app_pinning_active))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun appPinningShowsActiveInsteadOfSetUpWhileAndroidPinsPOS() {
+        setProtectedScreen(isAppPinned = true, onSetUpAppPinning = {})
+
+        // THEN
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_app_pinning_active))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_security_set_up_app_pinning))
+            .assertDoesNotExist()
+    }
+
+    private fun setProtectedScreen(isAppPinned: Boolean, onSetUpAppPinning: () -> Unit) {
+        composeTestRule.setContent {
+            WooPosTheme {
+                WooPosSettingsSecurityScreen(
+                    state = WooPosSettingsSecurityState.Protected(
+                        hasCashierPIN = false,
+                        removalFailed = false,
+                        lockPreferences = WooPosLockPreferences(),
+                    ),
+                    onSetUpPIN = {},
+                    onProtectionTurnedOff = {},
+                    onChangePIN = {},
+                    onDeleteCashierPIN = {},
+                    onLockPreferencesChanged = {},
+                    isAppPinned = isAppPinned,
+                    onSetUpAppPinning = onSetUpAppPinning,
+                )
+            }
+        }
     }
 
     private fun renderSecurity(
@@ -207,6 +258,8 @@ class WooPosSettingsSecurityScreenTest {
                             onChangePIN = onChangePIN,
                             onDeleteCashierPIN = onDeleteCashierPIN,
                             onLockPreferencesChanged = { preferences = it(preferences) },
+                            isAppPinned = false,
+                            onSetUpAppPinning = {},
                         )
                     }
                 }

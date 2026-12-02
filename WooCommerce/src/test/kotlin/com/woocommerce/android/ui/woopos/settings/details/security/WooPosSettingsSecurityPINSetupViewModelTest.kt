@@ -10,9 +10,11 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AccessUnavailable
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AppPinningOffer
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Choose
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Confirm
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Error
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.FirstAdminSaved
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Page
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Rejected
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Saved
@@ -218,7 +220,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             runCurrent()
 
             // THEN
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
             verify(store).createPIN(any(), any(), any(), any())
         }
 
@@ -246,7 +248,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         runCurrent()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+        assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         verify(session).unlock("1234")
     }
 
@@ -275,7 +277,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             advanceUntilIdle()
 
             // THEN
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
             verify(session).unlock("1234")
         }
 
@@ -340,7 +342,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             verify(store).createPIN(eq(1), eq(ADMIN), eq("1234"), any())
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         }
 
     @Test
@@ -536,7 +538,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             verify(store).createPIN(any(), any(), any(), any())
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         }
 
     @Test
@@ -921,7 +923,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
         verify(store).createPIN(eq(2), eq(ADMIN), any(), any())
         verify(store, never()).createPIN(eq(1), any(), any(), any())
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
+        assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
     }
 
     @Test
@@ -969,6 +971,44 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         verify(store).replacePIN(eq(1), eq(CASHIER), any(), any())
         verify(store, never()).createPIN(any(), any(), any(), any())
         assertThat(viewModel.state.value).isEqualTo(AccessUnavailable)
+    }
+
+    @Test
+    fun `given the first Admin PIN is saved, when Continue is tapped, then App Pinning is offered`() = runTest {
+        // GIVEN
+        givenNoPINs()
+        whenever(store.createPIN(eq(1), eq(ADMIN), eq("1234"), any())).thenReturn(Result.success(Unit))
+        chooseAndConfirm("1234")
+
+        // WHEN
+        viewModel.onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(AppPinningOffer)
+    }
+
+    @Test
+    fun `given a Cashier PIN is saved, when Continue is tapped, then setup stays on the saved PIN`() = runTest {
+        // GIVEN
+        givenAdminPIN()
+        whenever(store.createPIN(eq(1), eq(CASHIER), eq("5678"), any())).thenReturn(Result.success(Unit))
+        viewModel.start(CASHIER, changingPIN = false)
+        chooseAndConfirm("5678")
+
+        // WHEN
+        viewModel.onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
+    }
+
+    @Test
+    fun `given PIN entry, when Continue is tapped, then App Pinning is not offered`() = runTest {
+        // WHEN
+        viewModel.onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Choose(ADMIN))
     }
 
     private suspend fun givenAdminPIN() {

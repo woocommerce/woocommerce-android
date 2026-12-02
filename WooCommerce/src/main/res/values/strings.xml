@@ -4184,6 +4184,37 @@
     <string name="woopos_security_app_pinning">App Pinning</string>
     <string name="woopos_security_app_pinning_detail">Keep POS on screen and prevent switching to other apps.</string>
     <string name="woopos_security_set_up">Set up</string>
+    <string name="woopos_security_app_pinning_active">Active</string>
+    <string name="woopos_app_pinning_offer_title">Keep your device on POS</string>
+    <string name="woopos_app_pinning_offer_message">Turn on App Pinning to prevent switching to other apps.</string>
+    <string name="woopos_app_pinning_offer_maybe_later">Maybe later</string>
+    <string name="woopos_app_pinning_guide_search_caption">Open Settings and search for “App pinning”.</string>
+    <string name="woopos_app_pinning_guide_turn_on_caption">Open App pinning and turn it on. Unpinning may require your device PIN, pattern or password. Some devices offer “Lock after unpinning”. This is separate from your POS PIN.</string>
+    <string name="woopos_app_pinning_guide_pin_caption">Open recent apps, tap the Woo icon and choose Pin.</string>
+    <string name="woopos_app_pinning_guide_open_settings">Open Settings</string>
+    <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
+    <string name="woopos_app_pinning_guide_previous">Previous step</string>
+    <string name="woopos_app_pinning_guide_next">Next step</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_settings">Settings</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_app_pinning">App pinning</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_search_results">Search results</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_more_security">More security &amp; privacy</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_use_app_pinning">Use app pinning</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_on">On</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_off">Off</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_app_info">App info</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_split_screen">Split screen</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_pin">Pin</string>
     <string name="woopos_role_admin">Admin</string>
     <string name="woopos_role_cashier">Cashier</string>
     <string name="woopos_role_active">Current role: %1$s</string>
@@ -4609,7 +4640,6 @@
     <string name="woopos_card_reader_update_progress">%d%% complete</string>
     <string name="woopos_card_reader_update_required_message">Your card reader software needs to be updated to collect payments. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_update_optional_message">Your card reader\'s software needs to be updated to keep running smoothly</string>
-    <string name="woopos_card_reader_update_optional_cancel_warning">Canceling an ongoing software update is not recommended. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_cancel_anyway_button">Cancel anyway</string>
     <string name="woopos_card_reader_update_completed_title">Software updated</string>
     <string name="woopos_card_reader_update_failed_title">Update failed</string>

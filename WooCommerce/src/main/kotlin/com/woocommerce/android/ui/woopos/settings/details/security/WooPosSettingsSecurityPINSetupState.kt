@@ -37,7 +37,17 @@ sealed interface WooPosSettingsSecurityPINSetupState {
         override val canClose: Boolean get() = false
     }
 
-    data class Saved(override val role: WooPosLocalRole) : WooPosSettingsSecurityPINSetupState
+    sealed interface Completion : WooPosSettingsSecurityPINSetupState
+
+    data object FirstAdminSaved : Completion {
+        override val role: WooPosLocalRole get() = WooPosLocalRole.ADMIN
+    }
+
+    data class Saved(override val role: WooPosLocalRole) : Completion
+
+    data object AppPinningOffer : Completion {
+        override val role: WooPosLocalRole get() = WooPosLocalRole.ADMIN
+    }
 
     data object AccessUnavailable : WooPosSettingsSecurityPINSetupState {
         override val role: WooPosLocalRole get() = WooPosLocalRole.ADMIN
@@ -53,4 +63,5 @@ sealed interface WooPosSettingsSecurityPINSetupUIEvent {
     data class DigitTapped(val digit: Int) : WooPosSettingsSecurityPINSetupUIEvent
     data object DeleteTapped : WooPosSettingsSecurityPINSetupUIEvent
     data object BackTapped : WooPosSettingsSecurityPINSetupUIEvent
+    data object ContinueTapped : WooPosSettingsSecurityPINSetupUIEvent
 }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -64,6 +63,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackBu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -84,10 +84,13 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadLayout
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPhoneLayout
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AccessUnavailable
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.AppPinningOffer
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Choose
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Completion
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Confirm
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Entry
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Error
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.FirstAdminSaved
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Page
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Rejected
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Saved
@@ -100,10 +103,10 @@ fun WooPosSettingsSecurityPINSetupDialog(
     isVisible: Boolean,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
+    onSetUpAppPinning: () -> Unit,
     isFullScreen: Boolean = currentWooPosBreakpoint() == WooPosBreakpoint.Phone,
     chooseTitle: String? = null,
     confirmTitle: String? = null,
-    savedActionLabel: String,
 ) {
     val shouldDismiss = isVisible && state == AccessUnavailable
     LaunchedEffect(shouldDismiss) {
@@ -121,37 +124,32 @@ fun WooPosSettingsSecurityPINSetupDialog(
             if (shown.canGoBack) goBack() else close()
         }
         AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut()) {
-            val shownSavedActionLabel = remember { savedActionLabel }
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceBright) {
                 PINSetupPhoneContent(
                     shown,
                     resolvedChooseTitle,
                     resolvedConfirmTitle,
-                    shownSavedActionLabel,
                     sendEvent,
                     close,
+                    onSetUpAppPinning,
                 )
             }
         }
     } else {
         WooPosDialogWrapper(
-            modifier = Modifier.widthIn(
-                max = DIALOG_MAX_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f),
-            ),
-            widthFraction = 1f,
+            widthFraction = 0.55f,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
             onDismissRequest = close,
         ) {
-            val shownSavedActionLabel = remember { savedActionLabel }
             BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
             PINSetupDialogContent(
                 shown,
                 resolvedChooseTitle,
                 resolvedConfirmTitle,
-                shownSavedActionLabel,
                 sendEvent,
                 close,
+                onSetUpAppPinning,
             )
         }
     }
@@ -162,17 +160,17 @@ private fun PINSetupPhoneContent(
     state: WooPosSettingsSecurityPINSetupState,
     chooseTitle: String,
     confirmTitle: String,
-    savedActionLabel: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
+    onSetUpAppPinning: () -> Unit,
 ) {
     WooPosPINPhoneLayout(header = { PINSetupHeader(state, onUIEvent, onClose) }) {
         val bodyHeight = maxHeight
         when (state) {
             is Entry -> PINSetupPhoneEntry(state, chooseTitle, confirmTitle, onUIEvent)
             is Saving, AccessUnavailable -> PINSetupProgress()
-            is Saved -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                PINSetupSaved(state.role, savedActionLabel, onContinue = onClose, minHeight = bodyHeight)
+            is Completion -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                PINSetupCompletion(state, onUIEvent, onClose, onSetUpAppPinning, bodyHeight)
             }
         }
     }
@@ -240,9 +238,9 @@ private fun PINSetupDialogContent(
     state: WooPosSettingsSecurityPINSetupState,
     chooseTitle: String,
     confirmTitle: String,
-    savedActionLabel: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
+    onSetUpAppPinning: () -> Unit,
 ) {
     val density = LocalDensity.current
     // Loading and success keep the height the entry had, so the dialog does not resize between steps.
@@ -268,10 +266,11 @@ private fun PINSetupDialogContent(
                     },
                 )
                 is Saving, AccessUnavailable -> Spacer(Modifier.height(entryHeight.dp))
-                is Saved -> PINSetupSaved(
-                    state.role,
-                    savedActionLabel,
-                    onContinue = onClose,
+                is Completion -> PINSetupCompletion(
+                    state,
+                    onUIEvent,
+                    onClose,
+                    onSetUpAppPinning,
                     minHeight = entryHeight.dp,
                 )
             }
@@ -460,27 +459,72 @@ private val Error.messageRes: Int
         Error.SAVE_FAILED -> R.string.woopos_security_save_failed
     }
 
+/** The saved PIN and the App Pinning offer after it fade into each other in the same place of the dialog. */
 @Composable
-private fun PINSetupSaved(role: WooPosLocalRole, actionLabel: String, onContinue: () -> Unit, minHeight: Dp) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = minHeight),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Spacer(Modifier)
-        WooPosSettingsSecurityProtectedMessage(
-            role = role,
+private fun PINSetupCompletion(
+    state: Completion,
+    onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
+    onClose: () -> Unit,
+    onSetUpAppPinning: () -> Unit,
+    minHeight: Dp,
+) {
+    AnimatedContent(
+        targetState = state,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        contentKey = { it is AppPinningOffer },
+        label = "pinSetupCompletion",
+    ) { shown ->
+        Column(
             modifier = Modifier
-                .padding(vertical = WooPosSpacing.Large.value)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        WooPosButton(
-            text = actionLabel,
-            onClick = onContinue,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                .fillMaxWidth()
+                .heightIn(min = minHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Spacer(Modifier)
+            when (shown) {
+                FirstAdminSaved, is Saved -> {
+                    WooPosSettingsSecurityProtectedMessage(
+                        role = shown.role,
+                        modifier = Modifier
+                            .padding(vertical = WooPosSpacing.Large.value)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                    WooPosButton(
+                        text = stringResource(
+                            if (shown == FirstAdminSaved) R.string.continue_button else R.string.done
+                        ),
+                        onClick = {
+                            if (shown == FirstAdminSaved) {
+                                onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
+                            } else {
+                                onClose()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                AppPinningOffer -> {
+                    WooPosSettingsSecurityAppPinningOfferMessage(
+                        modifier = Modifier
+                            .padding(vertical = WooPosSpacing.Large.value)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
+                        WooPosButton(
+                            text = stringResource(R.string.woopos_security_set_up_app_pinning),
+                            onClick = onSetUpAppPinning,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        WooPosOutlinedButton(
+                            text = stringResource(R.string.woopos_app_pinning_offer_maybe_later),
+                            onClick = onClose,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -535,7 +579,13 @@ fun WooPosSettingsSecurityPINSetupSavingPreview() {
 @WooPosPreview
 @Composable
 fun WooPosSettingsSecurityPINSetupSavedPreview() {
-    PINSetupDialogPreview(Saved(WooPosLocalRole.ADMIN))
+    PINSetupDialogPreview(FirstAdminSaved)
+}
+
+@WooPosPreview
+@Composable
+fun WooPosSettingsSecurityPINSetupAppPinningOfferPreview() {
+    PINSetupDialogPreview(AppPinningOffer)
 }
 
 @Composable
@@ -546,7 +596,7 @@ private fun PINSetupDialogPreview(state: WooPosSettingsSecurityPINSetupState) {
             isVisible = true,
             onUIEvent = {},
             onClose = {},
-            savedActionLabel = stringResource(R.string.continue_button),
+            onSetUpAppPinning = {},
         )
     }
 }
@@ -567,7 +617,6 @@ private const val PAGE_MILLIS = 300
 private const val PAGE_TRAVEL = 1.27f
 private const val MESSAGE_FADE_MILLIS = 120
 private const val MISMATCH_MESSAGE_DELAY_MILLIS = 500L
-private val DIALOG_MAX_WIDTH = 520.dp
 private val STATUS_MIN_HEIGHT = 84.dp
 private val PHONE_COMPACT_STATUS_HEIGHT = 28.dp
 private val PHONE_STATUS_HEIGHT = 48.dp
