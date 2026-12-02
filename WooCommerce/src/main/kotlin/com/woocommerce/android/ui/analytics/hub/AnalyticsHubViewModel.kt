@@ -1,16 +1,17 @@
 package com.woocommerce.android.ui.analytics.hub
 
 import androidx.annotation.VisibleForTesting
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.AppUrls.GOOGLE_ADMIN_CAMPAIGN_CREATION_SUFFIX
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
+import com.woocommerce.android.analytics.AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_GOOGLEADS_SOURCE
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_GOOGLEADS_ENTRY_POINT_TYPE_ANALYTICS_HUB
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.analytics.ScreenLoadTimeTracker
 import com.woocommerce.android.extensions.adminUrlOrDefault
 import com.woocommerce.android.model.AnalyticCardConfiguration
 import com.woocommerce.android.model.AnalyticsCards
@@ -91,7 +92,6 @@ import com.woocommerce.android.ui.analytics.hub.AnalyticsHubListViewState.NoData
 class AnalyticsHubViewModel @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val currencyFormatter: CurrencyFormatter,
-    private val transactionLauncher: AnalyticsHubTransactionLauncher,
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     private val updateStats: UpdateAnalyticsHubStats,
     private val observeLastUpdate: ObserveLastUpdate,
@@ -108,7 +108,11 @@ class AnalyticsHubViewModel @Inject constructor(
 
     private val navArgs: AnalyticsHubFragmentArgs by savedState.navArgs()
 
-    val performanceObserver: LifecycleObserver = transactionLauncher
+    private val waitingTimeTracker = ScreenLoadTimeTracker(
+        event = ANALYTICS_HUB_WAITING_TIME_LOADED,
+        conditions = LoadCondition.entries.toSet(),
+        analyticsTracker = tracker
+    )
 
     private val rangeSelectionState: MutableStateFlow<StatsTimeRangeSelection> = savedState.getStateFlow(
         scope = viewModelScope,
@@ -161,6 +165,7 @@ class AnalyticsHubViewModel @Inject constructor(
     var googleAdsObservationJob: Job? = null
 
     init {
+        waitingTimeTracker.start()
         observeConfigurationChanges()
         observeRangeSelectionChanges()
         observeLastUpdateTimestamp()
@@ -355,7 +360,7 @@ class AnalyticsHubViewModel @Inject constructor(
         }
             .drop(1)
             .filter { state -> state is OrdersState.Available }
-            .onEach { transactionLauncher.onOrdersFetched() }
+            .onEach { waitingTimeTracker.onLoaded(LoadCondition.ORDERS) }
             .launchIn(viewModelScope)
     }
 
@@ -388,7 +393,7 @@ class AnalyticsHubViewModel @Inject constructor(
         }
             .drop(1)
             .filter { state -> state is SessionState.Available }
-            .onEach { transactionLauncher.onSessionFetched() }
+            .onEach { waitingTimeTracker.onLoaded(LoadCondition.SESSION) }
             .launchIn(viewModelScope)
     }
 
@@ -411,7 +416,7 @@ class AnalyticsHubViewModel @Inject constructor(
         }
             .drop(1)
             .filter { state -> state is ProductsState.Available }
-            .onEach { transactionLauncher.onProductsFetched() }
+            .onEach { waitingTimeTracker.onLoaded(LoadCondition.PRODUCTS) }
             .launchIn(viewModelScope)
     }
 
@@ -435,7 +440,7 @@ class AnalyticsHubViewModel @Inject constructor(
         }
             .drop(1)
             .filter { state -> state is RevenueState.Available }
-            .onEach { transactionLauncher.onRevenueFetched() }
+            .onEach { waitingTimeTracker.onLoaded(LoadCondition.REVENUE) }
             .launchIn(viewModelScope)
     }
 
@@ -857,6 +862,17 @@ class AnalyticsHubViewModel @Inject constructor(
     fun onOpenSettings() {
         tracker.track(AnalyticsEvent.ANALYTICS_HUB_SETTINGS_OPENED)
         triggerEvent(AnalyticsViewEvent.OpenSettings)
+    }
+
+    fun onScreenCreated() = waitingTimeTracker.start()
+
+    fun onScreenStopped() = waitingTimeTracker.abort()
+
+    private enum class LoadCondition {
+        REVENUE,
+        ORDERS,
+        PRODUCTS,
+        SESSION,
     }
 }
 

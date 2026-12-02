@@ -4,6 +4,7 @@
 
 26.3
 -----
+- [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [https://github.com/woocommerce/woocommerce-android/pull/16948]
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
 - [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
 - [Internal] Opening a store's login link while logged in to another store now asks to log out first, like scanning a login QR code does [https://github.com/woocommerce/woocommerce-android/pull/16968]

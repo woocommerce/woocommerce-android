@@ -62,8 +62,8 @@ class AnalyticsHubFragment : BaseFragment(R.layout.fragment_analytics) {
     override fun getFragmentTitle() = getString(R.string.analytics)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        lifecycle.addObserver(viewModel.performanceObserver)
         super.onCreate(savedInstanceState)
+        viewModel.onScreenCreated()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -85,6 +85,11 @@ class AnalyticsHubFragment : BaseFragment(R.layout.fragment_analytics) {
         binding.scrollView.scrollStartEvents()
             .onEach { viewModel.onTrackableUIInteraction() }
             .launchIn(viewLifecycleOwner.lifecycleScope)
+    }
+
+    override fun onStop() {
+        viewModel.onScreenStopped()
+        super.onStop()
     }
 
     override fun onDestroyView() {

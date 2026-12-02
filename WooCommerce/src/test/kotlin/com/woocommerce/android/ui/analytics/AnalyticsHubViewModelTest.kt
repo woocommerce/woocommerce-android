@@ -20,7 +20,6 @@ import com.woocommerce.android.ui.analytics.hub.AnalyticsHubCardViewState
 import com.woocommerce.android.ui.analytics.hub.AnalyticsHubFragmentArgs
 import com.woocommerce.android.ui.analytics.hub.AnalyticsHubInformationViewState
 import com.woocommerce.android.ui.analytics.hub.AnalyticsHubListViewState
-import com.woocommerce.android.ui.analytics.hub.AnalyticsHubTransactionLauncher
 import com.woocommerce.android.ui.analytics.hub.AnalyticsHubViewModel
 import com.woocommerce.android.ui.analytics.hub.AnalyticsViewEvent
 import com.woocommerce.android.ui.analytics.hub.AnalyticsViewState
@@ -54,6 +53,7 @@ import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -63,6 +63,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
@@ -72,6 +73,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.text.SimpleDateFormat
@@ -104,7 +106,6 @@ class AnalyticsHubViewModelTest : BaseUnitTest() {
     private val updateStats: UpdateAnalyticsHubStats = mock()
     private val observeLastUpdate: ObserveLastUpdate = mock()
     private lateinit var savedState: SavedStateHandle
-    private val transactionLauncher = mock<AnalyticsHubTransactionLauncher>()
     private val feedbackRepository: FeedbackRepository = mock()
     private val tracker: AnalyticsTrackerWrapper = mock()
     private val dateUtils: DateUtils = mock()
@@ -571,81 +572,141 @@ class AnalyticsHubViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when all data is fetched successfully then all transaction conditions are satisfied`() = testBlocking {
-        configureVisibleCards()
-        configureSuccessfulStatsResponse()
+    fun `given all cards load, when the view model is created, then analytics hub waiting time is tracked once`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
 
-        sut = givenAViewModel()
+            // when
+            sut = givenAViewModel()
 
-        verify(transactionLauncher).onRevenueFetched()
-        verify(transactionLauncher).onOrdersFetched()
-        verify(transactionLauncher).onProductsFetched()
-        verify(transactionLauncher).onSessionFetched()
-    }
-
-    @Test
-    fun `when fetch revenue fails then performance transaction revenue condition is not satisfied`() = testBlocking {
-        configureVisibleCards()
-        configureSuccessfulStatsResponse()
-        updateStats.stub {
-            on { revenueState } doReturn flowOf(RevenueState.Error)
+            // then
+            verify(tracker, times(1)).track(
+                eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED),
+                argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+            )
         }
 
-        sut = givenAViewModel()
-
-        verify(transactionLauncher, never()).onRevenueFetched()
-        verify(transactionLauncher).onOrdersFetched()
-        verify(transactionLauncher).onProductsFetched()
-        verify(transactionLauncher).onSessionFetched()
-    }
-
     @Test
-    fun `when fetch orders fails then performance transaction order condition is not satisfied`() = testBlocking {
-        configureVisibleCards()
-        configureSuccessfulStatsResponse()
-        updateStats.stub {
-            on { ordersState } doReturn flowOf(OrdersState.Error)
+    fun `given revenue fails, when the view model is created, then analytics hub waiting time is not tracked`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            updateStats.stub { on { revenueState } doReturn flowOf(RevenueState.Error) }
+
+            // when
+            sut = givenAViewModel()
+
+            // then
+            verify(tracker, never()).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
         }
 
-        sut = givenAViewModel()
-
-        verify(transactionLauncher).onRevenueFetched()
-        verify(transactionLauncher, never()).onOrdersFetched()
-        verify(transactionLauncher).onProductsFetched()
-        verify(transactionLauncher).onSessionFetched()
-    }
-
     @Test
-    fun `when fetch products fails then performance transaction products condition is not satisfied`() = testBlocking {
-        configureVisibleCards()
-        configureSuccessfulStatsResponse()
-        updateStats.stub {
-            on { productsState } doReturn flowOf(ProductsState.Error)
+    fun `given orders fail, when the view model is created, then analytics hub waiting time is not tracked`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            updateStats.stub { on { ordersState } doReturn flowOf(OrdersState.Error) }
+
+            // when
+            sut = givenAViewModel()
+
+            // then
+            verify(tracker, never()).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
         }
 
-        sut = givenAViewModel()
-
-        verify(transactionLauncher).onRevenueFetched()
-        verify(transactionLauncher).onOrdersFetched()
-        verify(transactionLauncher, never()).onProductsFetched()
-        verify(transactionLauncher).onSessionFetched()
-    }
-
     @Test
-    fun `when fetch visitors fails then performance transaction visitors condition is not satisfied`() = testBlocking {
-        configureVisibleCards()
-        configureSuccessfulStatsResponse()
-        updateStats.stub {
-            on { sessionState } doReturn flowOf(SessionState.Error)
+    fun `given products fail, when the view model is created, then analytics hub waiting time is not tracked`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            updateStats.stub { on { productsState } doReturn flowOf(ProductsState.Error) }
+
+            // when
+            sut = givenAViewModel()
+
+            // then
+            verify(tracker, never()).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
         }
 
-        sut = givenAViewModel()
+    @Test
+    fun `given session fails, when the view model is created, then analytics hub waiting time is not tracked`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            updateStats.stub { on { sessionState } doReturn flowOf(SessionState.Error) }
 
-        verify(transactionLauncher).onRevenueFetched()
-        verify(transactionLauncher).onOrdersFetched()
-        verify(transactionLauncher).onProductsFetched()
-        verify(transactionLauncher, never()).onSessionFetched()
-    }
+            // when
+            sut = givenAViewModel()
+
+            // then
+            verify(tracker, never()).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
+    fun `given the screen is stopped, when the last card loads, then analytics hub waiting time is not tracked`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            val sessionState = MutableStateFlow<SessionState>(SessionState.Available(SessionStat.EMPTY))
+            updateStats.stub { on { this.sessionState } doReturn sessionState }
+            sut = givenAViewModel()
+            sut.onScreenStopped()
+
+            // when
+            sessionState.value = SessionState.Available(testSessionStat)
+
+            // then
+            verify(tracker, never()).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
+    fun `given the screen is stopped mid-load, when the screen is created again and the last card loads, then analytics hub waiting time is tracked once`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            val sessionState = MutableStateFlow<SessionState>(SessionState.Available(SessionStat.EMPTY))
+            updateStats.stub { on { this.sessionState } doReturn sessionState }
+            sut = givenAViewModel()
+            sut.onScreenStopped()
+
+            // when
+            sut.onScreenCreated()
+            sessionState.value = SessionState.Available(testSessionStat)
+
+            // then
+            verify(tracker, times(1)).track(
+                eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED),
+                argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+            )
+        }
+
+    @Test
+    fun `given all cards loaded, when the screen is created again and a card reloads, then analytics hub waiting time is not tracked again`() =
+        testBlocking {
+            // given
+            configureVisibleCards()
+            configureSuccessfulStatsResponse()
+            val sessionState = MutableStateFlow<SessionState>(SessionState.Available(SessionStat.EMPTY))
+            updateStats.stub { on { this.sessionState } doReturn sessionState }
+            sut = givenAViewModel()
+            sessionState.value = SessionState.Available(testSessionStat)
+
+            // when
+            sut.onScreenCreated()
+            sessionState.value = SessionState.Loading
+            sessionState.value = SessionState.Available(SessionStat.EMPTY)
+
+            // then
+            verify(tracker, times(1)).track(eq(AnalyticsEvent.ANALYTICS_HUB_WAITING_TIME_LOADED), any())
+        }
 
     @Test
     fun `given a date range selected, then has expected visitors values`() = testBlocking {
@@ -1078,7 +1139,6 @@ class AnalyticsHubViewModelTest : BaseUnitTest() {
         return AnalyticsHubViewModel(
             resourceProvider,
             currencyFormatter,
-            transactionLauncher,
             trackerEventEmitter,
             updateStats,
             observeLastUpdate,
