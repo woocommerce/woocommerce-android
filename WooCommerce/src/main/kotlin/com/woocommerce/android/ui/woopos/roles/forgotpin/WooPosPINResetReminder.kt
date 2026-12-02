@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
 import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,17 +61,25 @@ class WooPosPINResetReminder @Inject constructor(
 
     // WordPress.com logins match by account and site ID; site credential logins by login name and store URL.
     private fun SiteModel.reminderKey(): String? {
-        val identity = pairingIdentity() ?: return null
         val wpComAccount = accountRepository.getUserAccount()
         val key = if (wpComAccount != null) {
-            "wpcom:${wpComAccount.userId}:${identity.siteHash}"
+            val store = pairingIdentity()?.siteHash ?: return null
+            "wpcom:${wpComAccount.userId}:$store"
         } else {
             val login = username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-            val store = identity.siteUrlHash ?: return null
+            val store = canonicalStoreUrl(url) ?: return null
             "site:$login:$store"
         }
         return sha256("$KEY_PREFIX$key")
     }
+
+    private fun canonicalStoreUrl(url: String?): String? = runCatching {
+        val uri = URI(url?.trim().orEmpty())
+        val scheme = uri.scheme?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val port = if (uri.port == -1) "" else ":${uri.port}"
+        "$scheme://$host$port${uri.path.orEmpty().trimEnd('/')}"
+    }.getOrNull()
 
     private suspend fun read(): Set<String> = mutex.withLock {
         withContext(dispatchers.io) {

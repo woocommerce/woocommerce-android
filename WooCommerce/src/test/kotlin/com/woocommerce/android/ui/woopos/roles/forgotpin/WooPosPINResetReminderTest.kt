@@ -234,15 +234,33 @@ class WooPosPINResetReminderTest {
             assertThat(reminder.isDue()).isTrue()
         }
 
+    @Test
+    fun `given a site credentials login, when the store address differs by scheme www or path, then it is not due`() =
+        runTest {
+            // GIVEN
+            account = null
+            site = site(remoteId = 0, username = "shop-manager", url = "https://Store.example/")
+            val reminder = reminder()
+            reminder.record()
+
+            // THEN
+            site = site(remoteId = 0, username = "shop-manager", url = "https://store.example")
+            assertThat(reminder.isDue()).isTrue()
+            listOf("http://store.example", "https://www.store.example", "https://store.example/shop").forEach {
+                site = site(remoteId = 0, username = "shop-manager", url = it)
+                assertThat(reminder.isDue()).isFalse()
+            }
+        }
+
     private suspend fun reminder(): WooPosPINResetReminder {
         whenever(pinStore.getPINs(any())).doAnswer { pins }
         return WooPosPINResetReminder(context, selectedSite, accountRepository, pinStore, coroutineRule.testDispatchers)
     }
 
-    private fun site(remoteId: Long, username: String) = SiteModel().apply {
+    private fun site(remoteId: Long, username: String, url: String = "https://store.example") = SiteModel().apply {
         id = 1
         siteId = remoteId
-        url = "https://store.example"
+        this.url = url
         this.username = username
     }
 }
