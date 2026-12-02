@@ -35,7 +35,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosSettingsSecurityViewModelTest {
@@ -122,7 +121,6 @@ class WooPosSettingsSecurityViewModelTest {
         whenever(lockSettings.preferences(1)).thenReturn(savedPreferences)
         whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
             savedPreferences.value = changed
-            Result.success(changed)
         }
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -155,20 +153,21 @@ class WooPosSettingsSecurityViewModelTest {
         }
 
     @Test
-    fun `given saving fails, when a lock choice changes, then the saved choice stays shown`() = runTest {
-        // GIVEN
-        givenAdminSession(ADMIN)
-        whenever(lockSettings.update(any(), any())).thenReturn(Result.failure(IOException()))
-        val viewModel = createViewModel()
-        advanceUntilIdle()
+    fun `given a save that does not change storage, when a lock choice changes, then the saved choice stays shown`() =
+        runTest {
+            // GIVEN
+            givenAdminSession(ADMIN)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
 
-        // WHEN
-        viewModel.updateLockPreferences { it.copy(locksAfterSale = true) }
-        advanceUntilIdle()
+            // WHEN
+            viewModel.updateLockPreferences { it.copy(locksAfterSale = true) }
+            advanceUntilIdle()
 
-        // THEN
-        assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(WooPosLockPreferences())
-    }
+            // THEN
+            verify(lockSettings).update(eq(1), any())
+            assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(WooPosLockPreferences())
+        }
 
     @Test
     fun `given Cashier on Security, when a lock choice changes, then nothing is saved`() = runTest {

@@ -33,6 +33,7 @@ class WooPosAutoLock @Inject constructor(
     private var inactivityDeadline: Long? = null
     private val _isPaymentInProgress = MutableStateFlow(false)
     val isPaymentInProgress: StateFlow<Boolean> = _isPaymentInProgress.asStateFlow()
+    private val isUnlocked: Boolean get() = accessSession.state.value is WooPosAccessSessionState.Unlocked
 
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun lockAfterInactivity() {
@@ -75,11 +76,11 @@ class WooPosAutoLock @Inject constructor(
     }
 
     suspend fun onAppBackgrounded() {
-        if (preferences().locksInBackground) lockUnlockedSession()
+        if (isUnlocked && preferences().locksInBackground) lockUnlockedSession()
     }
 
     suspend fun onNewOrderStarted() {
-        if (preferences().locksAfterSale) lockUnlockedSession()
+        if (isUnlocked && preferences().locksAfterSale) lockUnlockedSession()
     }
 
     suspend fun lockManually() {
@@ -90,6 +91,6 @@ class WooPosAutoLock @Inject constructor(
         selectedSite.getOrNull()?.id?.let { lockSettings.preferences(it).first() } ?: WooPosLockPreferences()
 
     private suspend fun lockUnlockedSession() {
-        if (accessSession.state.value is WooPosAccessSessionState.Unlocked) accessSession.lock()
+        if (isUnlocked) accessSession.lock()
     }
 }

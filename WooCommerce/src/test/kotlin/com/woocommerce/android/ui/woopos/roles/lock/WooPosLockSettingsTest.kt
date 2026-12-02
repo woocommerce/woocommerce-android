@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
@@ -54,10 +55,9 @@ class WooPosLockSettingsTest {
         )
 
         // WHEN
-        val result = lockSettings.update(SITE_ID) { saved }
+        lockSettings.update(SITE_ID) { saved }
 
         // THEN
-        assertThat(result.getOrNull()).isEqualTo(saved)
         assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(saved)
         assertThat(lockSettings.preferences(SITE_ID + 1).first()).isEqualTo(WooPosLockPreferences())
     }
@@ -72,6 +72,25 @@ class WooPosLockSettingsTest {
         assertThat(lockSettings.preferences(SITE_ID).first())
             .isEqualTo(WooPosLockPreferences(locksAfterSale = true, locksInBackground = false))
     }
+
+    @Test
+    fun `given storage cannot be written, when preferences are saved, then the failure does not reach the caller`() =
+        runTest {
+            // GIVEN
+            val failingDataStore = object : DataStore<Preferences> {
+                override val data = emptyFlow<Preferences>()
+                override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                    throw IOException()
+            }
+
+            // WHEN
+            val result = runCatching {
+                WooPosLockSettings(failingDataStore).update(SITE_ID) { it.copy(locksAfterSale = true) }
+            }
+
+            // THEN
+            assertThat(result.isSuccess).isTrue()
+        }
 
     @Test
     fun `given a transient read failure, when storage recovers, then the same observer receives saved settings`() =

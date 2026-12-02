@@ -5,9 +5,12 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -234,6 +237,56 @@ class WooPosAutoLockTest {
         // THEN
         verify(accessSession, never()).lock()
     }
+
+    @Test
+    fun `given POS is already locked and settings never load, when the app goes to background, then it does not wait`() =
+        runTest {
+            // GIVEN
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Wait(30))
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { awaitCancellation() })
+
+            // WHEN
+            val backgrounding = backgroundScope.launch { autoLock.onAppBackgrounded() }
+            runCurrent()
+
+            // THEN
+            assertThat(backgrounding.isCompleted).isTrue()
+            verify(accessSession, never()).lock()
+        }
+
+    @Test
+    fun `given POS locks while settings load, when the app goes to background, then the lock is not restarted`() =
+        runTest {
+            // GIVEN
+            val saved = CompletableDeferred<WooPosLockPreferences>()
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { emit(saved.await()) })
+            backgroundScope.launch { autoLock.onAppBackgrounded() }
+            runCurrent()
+
+            // WHEN
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            saved.complete(WooPosLockPreferences(locksInBackground = true))
+            runCurrent()
+
+            // THEN
+            verify(accessSession, never()).lock()
+        }
+
+    @Test
+    fun `given PIN protection is off and settings never load, when a new order starts, then it does not wait`() =
+        runTest {
+            // GIVEN
+            sessionState.value = WooPosAccessSessionState.Unprotected
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { awaitCancellation() })
+
+            // WHEN
+            val newOrder = backgroundScope.launch { autoLock.onNewOrderStarted() }
+            runCurrent()
+
+            // THEN
+            assertThat(newOrder.isCompleted).isTrue()
+            verify(accessSession, never()).lock()
+        }
 
     @Test
     fun `given after-sale locking is on, when a new order starts, then POS locks`() = runTest {
