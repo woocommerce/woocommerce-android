@@ -4477,6 +4477,9 @@
     <string name="woopos_search_recent_searches_title">Recent searches</string>
     <string name="woopos_search_items_empty_title">No products found</string>
     <string name="woopos_search_coupons_empty_title">No coupons found</string>
+    <string name="woopos_search_coupons_pre_search_title">Find a coupon</string>
+    <string name="woopos_search_coupons_pre_search_description">Type a coupon code to search.</string>
+    <string name="woopos_search_coupons_pre_search_image_content_description">Coupon</string>
     <string name="woopos_search_empty_description">We couldn\'t find any matching products. Try adjusting your search term.</string>
     <string name="woopos_search_empty_coupons_description">We couldn\'t find any matching coupons. Try adjusting your search term.</string>
     <string name="woopos_search_orders_empty_title">No orders found</string>
@@ -4678,6 +4681,19 @@
     <string name="woopos_receipt_taxes">Taxes</string>
     <string name="woopos_receipt_amount_paid">Amount Paid</string>
     <string name="woopos_receipt_notes">Notes</string>
+    <string name="woopos_page_indicator_label">Page</string>
+    <string name="woopos_page_indicator_position">%1$d of %2$d</string>
+    <string name="woopos_page_indicator_named_position">%1$s, %2$s</string>
+    <string name="woopos_onboarding_guide_sell_in_person_title">Sell in person with Point of Sale</string>
+    <string name="woopos_onboarding_guide_sell_in_person_message">Take payments with Tap to Pay on Android, a card reader, or cash.</string>
+    <string name="woopos_onboarding_guide_same_store_title">Same store, more ways to sell</string>
+    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in&#8209;person sales.</string>
+    <string name="woopos_onboarding_guide_simple_sale_title">Selling in person is simple</string>
+    <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
+    <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>
+    <string name="woopos_onboarding_guide_exit_button">Exit POS</string>
+    <string name="woopos_onboarding_guide_learn_more">Learn more</string>
+    <string name="woopos_onboarding_guide_learn_more_content_description">Learn more: watch a video of a sale</string>
 
     <string name="customers_details_customer_section">Customer</string>
     <string name="customers_details_orders_section">Orders</string>

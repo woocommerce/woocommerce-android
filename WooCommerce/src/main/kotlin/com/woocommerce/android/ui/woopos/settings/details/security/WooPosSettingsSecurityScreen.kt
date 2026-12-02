@@ -349,11 +349,17 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
         WooPosOverflowMenu(
             contentDescription = stringResource(R.string.woopos_security_cashier_pin_actions),
             items = listOf(
-                WooPosOverflowMenuItem(label = change, contentDescription = changeLabel, onClick = onChange),
+                WooPosOverflowMenuItem(
+                    label = change,
+                    contentDescription = changeLabel,
+                    icon = R.drawable.ic_edit_filled_24dp,
+                    onClick = onChange,
+                ),
                 WooPosOverflowMenuItem(
                     label = delete,
                     color = deleteColor,
                     contentDescription = deleteLabel,
+                    icon = R.drawable.ic_delete_24dp,
                     onClick = onDelete,
                 ),
             )
