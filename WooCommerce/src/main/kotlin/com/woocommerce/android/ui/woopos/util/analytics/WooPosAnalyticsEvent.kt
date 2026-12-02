@@ -555,13 +555,17 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
             }
         }
 
-        data class Loaded(val syncStrategy: SyncStrategy) : Event() {
+        data class Loaded(
+            val syncStrategy: SyncStrategy,
+            val afterOnboardingGuide: Boolean,
+        ) : Event() {
             override val name: String = "loaded"
 
             init {
                 addProperties(
                     mapOf(
-                        "sync_strategy" to syncStrategy.toAnalyticsValue()
+                        "sync_strategy" to syncStrategy.toAnalyticsValue(),
+                        "after_onboarding_guide" to afterOnboardingGuide.toString(),
                     )
                 )
             }
