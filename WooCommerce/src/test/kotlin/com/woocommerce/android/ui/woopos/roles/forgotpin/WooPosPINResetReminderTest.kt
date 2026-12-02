@@ -218,6 +218,22 @@ class WooPosPINResetReminderTest {
             assertThat(unreadable.isDirectory).isTrue()
         }
 
+    @Test
+    fun `given a site credentials login, when the site ID appears on return, then the store still matches by URL`() =
+        runTest {
+            // GIVEN
+            account = null
+            site = site(remoteId = 0, username = "shop-manager")
+            val reminder = reminder()
+            reminder.record()
+
+            // WHEN
+            site = site(remoteId = 300, username = "shop-manager")
+
+            // THEN
+            assertThat(reminder.isDue()).isTrue()
+        }
+
     private suspend fun reminder(): WooPosPINResetReminder {
         whenever(pinStore.getPINs(any())).doAnswer { pins }
         return WooPosPINResetReminder(context, selectedSite, accountRepository, pinStore, coroutineRule.testDispatchers)

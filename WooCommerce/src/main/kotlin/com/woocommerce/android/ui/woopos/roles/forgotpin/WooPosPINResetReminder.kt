@@ -58,12 +58,18 @@ class WooPosPINResetReminder @Inject constructor(
         selectedSite.getOrNull()?.reminderKey()?.let { withdraw(it) }
     }
 
+    // WordPress.com logins match by account and site ID; site credential logins by login name and store URL.
     private fun SiteModel.reminderKey(): String? {
-        val store = pairingIdentity()?.siteHash ?: return null
-        val account = accountRepository.getUserAccount()?.let { "wpcom:${it.userId}" }
-            ?: username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { "site:$it" }
-            ?: return null
-        return sha256("$KEY_PREFIX$account:$store")
+        val identity = pairingIdentity() ?: return null
+        val wpComAccount = accountRepository.getUserAccount()
+        val key = if (wpComAccount != null) {
+            "wpcom:${wpComAccount.userId}:${identity.siteHash}"
+        } else {
+            val login = username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+            val store = identity.siteUrlHash ?: return null
+            "site:$login:$store"
+        }
+        return sha256("$KEY_PREFIX$key")
     }
 
     private suspend fun read(): Set<String> = mutex.withLock {
