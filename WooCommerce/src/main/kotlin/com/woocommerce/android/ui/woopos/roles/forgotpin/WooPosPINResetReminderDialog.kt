@@ -16,6 +16,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
@@ -37,7 +38,7 @@ fun WooPosPINResetReminderDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosText(
-                text = stringResource(R.string.woopos_pin_reset_reminder_title),
+                text = stringResource(R.string.woopos_pin_reset_reminder_set_up_title),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -45,14 +46,20 @@ fun WooPosPINResetReminderDialog(
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
             WooPosText(
-                text = stringResource(R.string.woopos_pin_reset_reminder_message),
+                text = stringResource(R.string.woopos_pin_reset_reminder_logged_out_message),
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
             WooPosButton(
-                text = stringResource(R.string.woopos_pin_reset_reminder_okay),
+                text = stringResource(R.string.woopos_pin_reset_reminder_set_up),
                 onClick = onConfirm,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosOutlinedButton(
+                text = stringResource(R.string.woopos_pin_reset_reminder_later),
+                onClick = onDismissRequest,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

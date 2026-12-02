@@ -39,7 +39,7 @@ internal fun WooPosForgotPINDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosText(
-                text = stringResource(R.string.woopos_forgot_pin_title),
+                text = stringResource(R.string.woopos_forgot_pin_log_out_title),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -47,21 +47,21 @@ internal fun WooPosForgotPINDialog(
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
             WooPosText(
-                text = stringResource(R.string.woopos_forgot_pin_message),
+                text = stringResource(R.string.woopos_forgot_pin_log_out_message),
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (state == WooPosForgotPINState.FAILED) {
                 Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
                 WooPosText(
-                    text = stringResource(R.string.woopos_forgot_pin_sign_out_failed),
+                    text = stringResource(R.string.woopos_forgot_pin_log_out_failed),
                     style = WooPosTypography.BodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
             WooPosButton(
-                text = stringResource(R.string.woopos_forgot_pin_sign_out),
+                text = stringResource(R.string.signout),
                 state = if (isSigningOut) WooPosButtonState.LOADING else WooPosButtonState.ENABLED,
                 onClick = { onUIEvent(WooPosLockScreenUIEvent.SignOutConfirmed) },
                 modifier = Modifier.fillMaxWidth(),
