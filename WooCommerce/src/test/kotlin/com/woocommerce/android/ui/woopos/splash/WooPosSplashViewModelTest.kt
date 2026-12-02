@@ -1,9 +1,11 @@
 package com.woocommerce.android.ui.woopos.splash
 
+import com.woocommerce.android.analytics.IAnalyticsEvent
 import com.woocommerce.android.ui.woopos.common.data.WooPosPopularProductsProvider
 import com.woocommerce.android.ui.woopos.featureflags.WooPosReceiptPrintingEnabled
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.WooPosPrepopulatingDataStatus
+import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIsWooBelowCatalogFixVersion
 import com.woocommerce.android.ui.woopos.onboarding.WooPosShouldShowOnboardingGuide
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
@@ -25,6 +27,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Rule
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -46,6 +50,7 @@ class WooPosSplashViewModelTest {
     private val receiptPrintingEnabled: WooPosReceiptPrintingEnabled = mock()
     private val receiptRepository: WooPosSettingsReceiptRepository = mock()
     private val shouldShowOnboardingGuide: WooPosShouldShowOnboardingGuide = mock()
+    private val time: DateTimeProvider = mock()
 
     @Rule
     @JvmField
@@ -513,26 +518,36 @@ class WooPosSplashViewModelTest {
             sut.onOnboardingGuideCompleted()
 
             // THEN
-            verify(analyticsTracker).track(
-                WooPosAnalyticsEvent.Event.Loaded(
-                    WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
-                    afterOnboardingGuide = true,
-                )
-            )
+            assertThat(trackedLoadedEvent().properties).containsEntry("after_onboarding_guide", "true")
+        }
+
+    @Test
+    fun `given the onboarding guide was completed, when POS loads, then waiting time starts at Start selling`() =
+        runTest {
+            // GIVEN
+            whenever(time.now()).thenReturn(0L, 60_000L, 65_000L)
+            whenever(shouldShowOnboardingGuide()).thenReturn(true)
+            val sut = createSut()
+
+            // WHEN
+            sut.onOnboardingGuideCompleted()
+
+            // THEN
+            assertThat(trackedLoadedEvent().properties).containsEntry("waiting_time", "5.0")
         }
 
     @Test
     fun `given no onboarding guide, when POS loads, then loaded is tracked as not after the guide`() = runTest {
+        // GIVEN
+        whenever(time.now()).thenReturn(0L, 3_000L)
+
         // WHEN
         createSut()
 
         // THEN
-        verify(analyticsTracker).track(
-            WooPosAnalyticsEvent.Event.Loaded(
-                WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
-                afterOnboardingGuide = false,
-            )
-        )
+        assertThat(trackedLoadedEvent().properties)
+            .containsEntry("after_onboarding_guide", "false")
+            .containsEntry("waiting_time", "3.0")
     }
 
     @Test
@@ -553,12 +568,7 @@ class WooPosSplashViewModelTest {
             sut.onRetrySync()
 
             // THEN
-            verify(analyticsTracker).track(
-                WooPosAnalyticsEvent.Event.Loaded(
-                    WooPosProductsDataSource.SyncStrategy.LOCAL_CATALOG_FILE,
-                    afterOnboardingGuide = false,
-                )
-            )
+            assertThat(trackedLoadedEvent().properties).containsEntry("after_onboarding_guide", "false")
         }
 
     @Test
@@ -588,6 +598,13 @@ class WooPosSplashViewModelTest {
             receiptRepository,
             shouldShowOnboardingGuide,
             CoroutineScope(coroutinesTestRule.testDispatcher),
+            time,
         )
+    }
+
+    private suspend fun trackedLoadedEvent(): WooPosAnalyticsEvent.Event.Loaded {
+        val captor = argumentCaptor<IAnalyticsEvent>()
+        verify(analyticsTracker, atLeastOnce()).track(captor.capture())
+        return captor.allValues.filterIsInstance<WooPosAnalyticsEvent.Event.Loaded>().single()
     }
 }

@@ -7,6 +7,7 @@ import com.woocommerce.android.ui.woopos.common.data.WooPosPopularProductsProvid
 import com.woocommerce.android.ui.woopos.featureflags.WooPosReceiptPrintingEnabled
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.WooPosPrepopulatingDataStatus
+import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIsWooBelowCatalogFixVersion
 import com.woocommerce.android.ui.woopos.onboarding.WooPosShouldShowOnboardingGuide
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
@@ -51,12 +52,13 @@ class WooPosSplashViewModel @Inject constructor(
     private val receiptRepository: WooPosSettingsReceiptRepository,
     private val shouldShowOnboardingGuide: WooPosShouldShowOnboardingGuide,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+    private val time: DateTimeProvider,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSplashState>(WooPosSplashState.Loading)
     val state: StateFlow<WooPosSplashState> = _state
 
     init {
-        val splashScreenStartTime = System.currentTimeMillis()
+        val splashScreenStartTime = time.now()
         viewModelScope.launch {
             preferencesRepository.setLastUsedTimestamp()
 
@@ -79,7 +81,7 @@ class WooPosSplashViewModel @Inject constructor(
     fun onOnboardingGuideCompleted() {
         if (_state.value != WooPosSplashState.OnboardingGuide) return
         _state.value = WooPosSplashState.Loading
-        viewModelScope.launch { loadPos(startTime = System.currentTimeMillis(), afterOnboardingGuide = true) }
+        viewModelScope.launch { loadPos(startTime = time.now(), afterOnboardingGuide = true) }
     }
 
     private suspend fun loadPos(startTime: Long, afterOnboardingGuide: Boolean) = coroutineScope {
@@ -98,7 +100,7 @@ class WooPosSplashViewModel @Inject constructor(
     fun onRetrySync() {
         viewModelScope.launch {
             analyticsTracker.track(SplashScreenRetryTapped)
-            val retryStartTime = System.currentTimeMillis()
+            val retryStartTime = time.now()
             productsDataSource.prepopulateCache()
                 .collect(syncStateCollector(retryStartTime, afterOnboardingGuide = false))
         }
@@ -197,7 +199,7 @@ class WooPosSplashViewModel @Inject constructor(
 
         val event = Loaded(syncStrategy, afterOnboardingGuide = afterOnboardingGuide).apply {
             val waitingTimeSeconds = TimeUnit.MILLISECONDS.toSeconds(
-                System.currentTimeMillis() - startTime
+                time.now() - startTime
             ).toFloat()
             addProperties(mapOf("waiting_time" to waitingTimeSeconds.toString()))
         }
