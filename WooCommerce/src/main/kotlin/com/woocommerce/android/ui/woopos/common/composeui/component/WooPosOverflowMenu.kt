@@ -1,9 +1,11 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -17,12 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
@@ -81,6 +85,16 @@ private fun OverflowDropdown(items: List<WooPosOverflowMenuItem>, contentDescrip
                             color = item.color
                         )
                     },
+                    leadingIcon = item.icon?.let { icon ->
+                        {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(icon),
+                                contentDescription = null,
+                                tint = item.color.takeOrElse { MaterialTheme.colorScheme.onSurface },
+                                modifier = Modifier.size(WooPosIconSize.Small.value),
+                            )
+                        }
+                    },
                     onClick = {
                         showMenu = false
                         item.onClick()
@@ -100,5 +114,6 @@ data class WooPosOverflowMenuItem(
     val label: String,
     val color: Color = Color.Unspecified,
     val contentDescription: String? = null,
+    @DrawableRes val icon: Int? = null,
     val onClick: () -> Unit,
 )

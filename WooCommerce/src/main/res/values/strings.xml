@@ -247,6 +247,7 @@
     <string name="login_qr_prologue_camera_blocked_settings_button">Open Permissions Settings</string>
     <string name="login_qr_scanner_visit_url">Visit %1$s</string>
     <string name="login_qr_scanner_authenticating">Signing you in…</string>
+    <string name="login_qr_scanner_signing_out">Signing you out…</string>
     <string name="login_qr_endpoint_missing_title">This store can\'t complete QR login</string>
     <string name="login_qr_endpoint_missing_body">Your WooCommerce plugin doesn\'t support QR login. Please update WooCommerce on your store and try again, or sign in by entering your site URL.</string>
     <string name="login_qr_endpoint_missing_enter_url">Enter site URL instead</string>
@@ -4613,7 +4614,6 @@
     <string name="woopos_card_reader_update_progress">%d%% complete</string>
     <string name="woopos_card_reader_update_required_message">Your card reader software needs to be updated to collect payments. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_update_optional_message">Your card reader\'s software needs to be updated to keep running smoothly</string>
-    <string name="woopos_card_reader_update_optional_cancel_warning">Canceling an ongoing software update is not recommended. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_cancel_anyway_button">Cancel anyway</string>
     <string name="woopos_card_reader_update_completed_title">Software updated</string>
     <string name="woopos_card_reader_update_failed_title">Update failed</string>
@@ -4697,6 +4697,8 @@
     <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
     <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>
     <string name="woopos_onboarding_guide_exit_button">Exit POS</string>
+    <string name="woopos_onboarding_guide_learn_more">Learn more</string>
+    <string name="woopos_onboarding_guide_learn_more_content_description">Learn more: watch a video of a sale</string>
 
     <string name="customers_details_customer_section">Customer</string>
     <string name="customers_details_orders_section">Orders</string>

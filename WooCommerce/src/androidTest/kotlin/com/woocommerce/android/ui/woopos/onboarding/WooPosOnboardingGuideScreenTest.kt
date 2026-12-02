@@ -24,13 +24,18 @@ class WooPosOnboardingGuideScreenTest {
 
     private var startSellingClicks = 0
     private var exitPosClicks = 0
+    private var learnMoreClicks = 0
+    private val viewedSteps = mutableListOf<WooPosOnboardingGuideStep>()
 
-    private fun setContent() {
+    private fun setContent(initialPage: Int = 0) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosOnboardingGuideScreen(
+                    initialPage = initialPage,
                     onStartSellingClicked = { startSellingClicks++ },
                     onExitPosClicked = { exitPosClicks++ },
+                    onLearnMoreClicked = { learnMoreClicks++ },
+                    onStepViewed = { viewedSteps += it },
                 )
             }
         }
@@ -54,6 +59,32 @@ class WooPosOnboardingGuideScreenTest {
 
         assertThat(exitPosClicks).isEqualTo(1)
         assertThat(startSellingClicks).isEqualTo(0)
+    }
+
+    @Test
+    fun learnMoreIsNotShownOnTheFirstStep() {
+        setContent()
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).assertDoesNotExist()
+    }
+
+    @Test
+    fun learnMoreOnTheLastStepCallsItsCallback() {
+        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+
+        assertThat(learnMoreClicks).isEqualTo(1)
+    }
+
+    @Test
+    fun learnMoreOpensTheVideoAndCloseClosesIt() {
+        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+
+        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+        composeTestRule.onNodeWithContentDescription(CLOSE).performClick()
+
+        composeTestRule.onNodeWithContentDescription(CLOSE).assertDoesNotExist()
     }
 
     @Test
@@ -83,5 +114,33 @@ class WooPosOnboardingGuideScreenTest {
                     "Same store, more ways to sell, 2 of 3"
                 )
             )
+    }
+
+    @Test
+    fun theFirstStepIsReportedAsViewed() {
+        setContent()
+
+        composeTestRule.waitForIdle()
+
+        assertThat(viewedSteps).containsExactly(WooPosOnboardingGuideStep.SellInPerson)
+    }
+
+    @Test
+    fun movingToTheNextStepReportsItAsViewed() {
+        setContent()
+
+        composeTestRule.onNodeWithContentDescription("Page")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        composeTestRule.waitForIdle()
+
+        assertThat(viewedSteps).containsExactly(
+            WooPosOnboardingGuideStep.SellInPerson,
+            WooPosOnboardingGuideStep.SameStore,
+        )
+    }
+
+    private companion object {
+        const val LEARN_MORE = "Learn more: watch a video of a sale"
+        const val CLOSE = "Close"
     }
 }

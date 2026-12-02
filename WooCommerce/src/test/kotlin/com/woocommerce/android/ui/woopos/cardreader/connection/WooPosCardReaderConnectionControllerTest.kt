@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.cardreader.CardReaderManager
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
+import com.woocommerce.android.cardreader.connection.event.SoftwareUpdateStatus
 import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
@@ -15,6 +16,7 @@ import com.woocommerce.android.ui.prefs.developer.DeveloperOptionsRepository
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveredReader
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveryTransport
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderSession
+import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosUnifiedDiscoveryEvent
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosUnifiedDiscoveryStream
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -22,8 +24,10 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.util.LocationUtils
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -256,6 +260,69 @@ class WooPosCardReaderConnectionControllerTest {
 
         // THEN
         assertThat(refreshed).isEqualTo(knownPhone)
+    }
+
+    @Test
+    fun `given an optional update, when cancel is clicked, then the firmware update is cancelled`() = runTest {
+        // GIVEN
+        whenever(cardReaderManager.softwareUpdateStatus)
+            .thenReturn(flowOf(SoftwareUpdateStatus.Installing(progress = 0.3f)))
+        val controller = createController(this)
+        controller.startUpdateFlow()
+        advanceUntilIdle()
+
+        // WHEN
+        (controller.state.value as WooPosCardReaderConnectionState.UpdateAvailable).onCancelClicked()
+
+        // THEN
+        verify(cardReaderManager).cancelOngoingFirmwareUpdate()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `given a reader update is installing, when discovery finds a reader, then the update stays on screen`() =
+        runTest {
+            mockStatic(BluetoothAdapter::class.java).use { bluetoothAdapter ->
+                // GIVEN
+                bluetoothAdapter.`when`<BluetoothAdapter?> { BluetoothAdapter.getDefaultAdapter() }.thenReturn(null)
+                whenever(cardReaderManager.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+                whenever(cardReaderManager.softwareUpdateStatus)
+                    .thenReturn(flowOf(SoftwareUpdateStatus.Installing(progress = 0.3f)))
+                val discoveryEvents = MutableSharedFlow<WooPosUnifiedDiscoveryEvent>()
+                whenever(unifiedDiscoveryStream.discover(any(), any(), any())).thenReturn(discoveryEvents)
+                val controller = createController(this)
+                controller.onBluetoothEnabled()
+                advanceUntilIdle()
+                controller.startUpdateFlow()
+                advanceUntilIdle()
+
+                // WHEN
+                discoveryEvents.emit(
+                    WooPosUnifiedDiscoveryEvent.ReadersFound(listOf(phone(deviceId = "phone", port = 1)))
+                )
+                advanceUntilIdle()
+
+                // THEN
+                assertThat(controller.state.value)
+                    .isInstanceOf(WooPosCardReaderConnectionState.UpdateAvailable::class.java)
+                controller.cancel()
+            }
+        }
+
+    @Test
+    fun `given optional update started, when installing progress arrives, then the update stays optional`() = runTest {
+        // GIVEN
+        whenever(cardReaderManager.softwareUpdateStatus)
+            .thenReturn(flowOf(SoftwareUpdateStatus.Installing(progress = 0.3f)))
+        val controller = createController(this)
+
+        // WHEN
+        controller.startUpdateFlow()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(controller.state.value).isInstanceOf(WooPosCardReaderConnectionState.UpdateAvailable::class.java)
+        assertThat((controller.state.value as WooPosCardReaderConnectionState.UpdateAvailable).progress).isEqualTo(0.3f)
     }
 
     private fun phone(
