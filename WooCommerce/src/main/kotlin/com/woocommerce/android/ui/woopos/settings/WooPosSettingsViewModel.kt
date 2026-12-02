@@ -3,12 +3,16 @@ package com.woocommerce.android.ui.woopos.settings
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventReceiver
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventSender
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.HardwareTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.HelpTapped
@@ -24,6 +28,7 @@ import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,6 +38,8 @@ class WooPosSettingsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver,
     private val parentToChildEventSender: WooPosParentToChildrenEventSender,
+    private val accessSession: WooPosAccessSession,
+    private val selectedSite: SelectedSite,
     savedState: SavedStateHandle,
     featureFlagRepository: FeatureFlagRepository,
 ) : ViewModel() {
@@ -47,13 +54,31 @@ class WooPosSettingsViewModel @Inject constructor(
     val state: StateFlow<WooPosSettingsState> = _state
 
     init {
-        if (_state.value.currentDestination is WooPosSettingsDetailDestination.Security &&
-            !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)
-        ) {
+        val isSecurityOpen = _state.value.currentDestination is WooPosSettingsDetailDestination.Security ||
+            _state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
+        if (isSecurityOpen && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
             _state.value = WooPosSettingsState()
         }
         if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
         listenToChildEvents()
+        closeAppPinningGuideWithoutAccess()
+    }
+
+    private fun closeAppPinningGuideWithoutAccess() {
+        viewModelScope.launch {
+            combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
+                .collect { siteId ->
+                    _state.update { current ->
+                        val guide = current.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
+                        val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
+                        if (guide != null && (guide.siteId != siteId || !canResume)) {
+                            WooPosSettingsState()
+                        } else {
+                            current
+                        }
+                    }
+                }
+        }
     }
 
     private fun listenToChildEvents() {
@@ -136,6 +161,26 @@ class WooPosSettingsViewModel @Inject constructor(
 
     fun showPinSetupDialog(role: WooPosLocalRole, changingPIN: Boolean) {
         _state.update { it.copy(dialogState = WooPosSettingsDialogState.PinSetupDialog(role, changingPIN)) }
+    }
+
+    fun showAppPinningGuide() {
+        val siteId = selectedSite.getOrNull()?.id
+        val dialog = if (siteId != null && accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)) {
+            WooPosSettingsDialogState.AppPinningGuideDialog(WooPosAppPinningGuideSlide.SEARCH_SETTINGS, siteId)
+        } else {
+            WooPosSettingsDialogState.Hidden
+        }
+        _state.update { it.copy(dialogState = dialog) }
+    }
+
+    fun showAppPinningGuideSlide(slide: WooPosAppPinningGuideSlide) {
+        _state.update {
+            if (it.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog) {
+                it.copy(dialogState = it.dialogState.copy(slide = slide))
+            } else {
+                it
+            }
+        }
     }
 
     fun showProductInfoDialog() {

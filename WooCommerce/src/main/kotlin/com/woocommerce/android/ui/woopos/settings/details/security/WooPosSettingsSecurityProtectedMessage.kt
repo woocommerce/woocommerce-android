@@ -1,5 +1,7 @@
 package com.woocommerce.android.ui.woopos.settings.details.security
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,13 +32,33 @@ fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modi
         WooPosLocalRole.CASHIER ->
             R.string.woopos_security_cashier_success to R.string.woopos_security_cashier_success_message
     }
+    SecurityMessage(R.drawable.woopos_check_circle, title, message, modifier)
+}
+
+@Composable
+fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) {
+    SecurityMessage(
+        R.drawable.woopos_access_control,
+        R.string.woopos_app_pinning_offer_title,
+        R.string.woopos_app_pinning_offer_message,
+        modifier,
+    )
+}
+
+@Composable
+private fun SecurityMessage(
+    @DrawableRes image: Int,
+    @StringRes title: Int,
+    @StringRes message: Int,
+    modifier: Modifier,
+) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
     ) {
         Image(
-            painter = painterResource(R.drawable.woopos_check_circle),
+            painter = painterResource(image),
             contentDescription = null,
             modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value),
         )

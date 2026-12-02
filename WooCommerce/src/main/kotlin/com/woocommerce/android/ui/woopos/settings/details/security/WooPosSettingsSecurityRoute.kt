@@ -8,11 +8,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.rememberIsAppPinned
 
 @Composable
 internal fun WooPosSettingsSecurityRoute(
     state: WooPosSettingsSecurityState,
     onShowPINEditor: (WooPosLocalRole, Boolean) -> Unit,
+    onShowAppPinningGuide: () -> Unit,
     viewModel: WooPosSettingsSecurityViewModel = hiltViewModel(),
     approval: WooPosApprovalViewModel = hiltViewModel(key = SECURITY_APPROVAL_VIEW_MODEL_KEY),
     pinEditor: WooPosSettingsSecurityPINSetupViewModel = hiltViewModel(),
@@ -38,6 +40,8 @@ internal fun WooPosSettingsSecurityRoute(
             }
         },
         onDeleteCashierPIN = viewModel::deleteCashierPIN,
+        isAppPinned = state is WooPosSettingsSecurityState.Protected && rememberIsAppPinned(),
+        onSetUpAppPinning = onShowAppPinningGuide,
         onProtectionTurnedOff = {
             approval.requestFreshApproval(WooPosApprovalAction.DisablePINProtection, viewModel::removeProtection)
         },

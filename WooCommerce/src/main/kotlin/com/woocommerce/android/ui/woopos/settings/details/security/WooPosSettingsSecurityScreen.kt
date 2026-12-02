@@ -81,6 +81,8 @@ fun WooPosSettingsSecurityScreen(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     when (state) {
         WooPosSettingsSecurityState.Loading, WooPosSettingsSecurityState.Restricted -> Unit
@@ -120,6 +122,8 @@ fun WooPosSettingsSecurityScreen(
             onProtectionTurnedOff,
             onChangePIN,
             onDeleteCashierPIN,
+            isAppPinned,
+            onSetUpAppPinning,
         )
     }
 }
@@ -148,6 +152,8 @@ private fun SecurityCards(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     val changeAdminLabel = stringResource(R.string.woopos_security_change_admin_pin)
     val setUpCashierLabel = stringResource(R.string.woopos_security_set_up_cashier_pin)
@@ -225,14 +231,40 @@ private fun SecurityCards(
                 title = stringResource(R.string.woopos_security_app_pinning),
                 subtitle = stringResource(R.string.woopos_security_app_pinning_detail),
             ) {
-                // TODO WOOMOB-4604: Add the App Pinning guide.
-                WooPosButtonSmall(
-                    modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
-                    text = stringResource(R.string.woopos_security_set_up),
-                    onClick = {},
-                )
+                if (isAppPinned) {
+                    ActiveBadge()
+                } else {
+                    WooPosButtonSmall(
+                        modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
+                        text = stringResource(R.string.woopos_security_set_up),
+                        onClick = onSetUpAppPinning,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ActiveBadge() {
+    Row(
+        modifier = Modifier
+            .background(WooPosTheme.colors.default, RoundedCornerShape(WooPosCornerRadius.Small.value))
+            .padding(horizontal = WooPosSpacing.Small.value, vertical = WooPosSpacing.XSmall.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
+    ) {
+        WooPosText(
+            text = stringResource(R.string.woopos_security_app_pinning_active),
+            style = WooPosTypography.Caption,
+            color = WooPosTheme.colors.onDefault,
+        )
+        Icon(
+            imageVector = WooPosIcons.Check,
+            contentDescription = null,
+            tint = WooPosTheme.colors.onDefault,
+            modifier = Modifier.size(WooPosIconSize.XSmall.value),
+        )
     }
 }
 
@@ -349,11 +381,17 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
         WooPosOverflowMenu(
             contentDescription = stringResource(R.string.woopos_security_cashier_pin_actions),
             items = listOf(
-                WooPosOverflowMenuItem(label = change, contentDescription = changeLabel, onClick = onChange),
+                WooPosOverflowMenuItem(
+                    label = change,
+                    contentDescription = changeLabel,
+                    icon = R.drawable.ic_edit_filled_24dp,
+                    onClick = onChange,
+                ),
                 WooPosOverflowMenuItem(
                     label = delete,
                     color = deleteColor,
                     contentDescription = deleteLabel,
+                    icon = R.drawable.ic_delete_24dp,
                     onClick = onDelete,
                 ),
             )
@@ -364,14 +402,11 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
 @Composable
 private fun LockSettingsCard() {
     // TODO WOOMOB-4603: Persist these choices and apply the lock triggers.
-    var onLaunch by rememberSaveable { mutableStateOf(true) }
     var onBackground by rememberSaveable { mutableStateOf(true) }
     var afterSale by rememberSaveable { mutableStateOf(false) }
     var inactivityMinutes by rememberSaveable { mutableIntStateOf(5) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
-        SecurityToggle(stringResource(R.string.woopos_security_lock_on_launch), onLaunch, { onLaunch = it })
-        SecurityDivider()
         SecurityToggle(stringResource(R.string.woopos_security_lock_on_background), onBackground, { onBackground = it })
         SecurityDivider()
         SecurityToggle(stringResource(R.string.woopos_security_lock_after_sale), afterSale, { afterSale = it })
@@ -462,11 +497,17 @@ fun WooPosSettingsSecurityScreenProtectedPreview() {
 @WooPosPreview
 @Composable
 fun WooPosSettingsSecurityScreenCashierSetPreview() {
-    SecurityScreenPreview(WooPosSettingsSecurityState.Protected(hasCashierPIN = true, removalFailed = true))
+    SecurityScreenPreview(
+        WooPosSettingsSecurityState.Protected(
+            hasCashierPIN = true,
+            removalFailed = true,
+        ),
+        isAppPinned = true,
+    )
 }
 
 @Composable
-private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
+private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinned: Boolean = false) {
     WooPosTheme {
         WooPosSettingsSecurityScreen(
             state,
@@ -474,6 +515,8 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
             onProtectionTurnedOff = {},
             onChangePIN = {},
             onDeleteCashierPIN = {},
+            isAppPinned = isAppPinned,
+            onSetUpAppPinning = {},
         )
     }
 }

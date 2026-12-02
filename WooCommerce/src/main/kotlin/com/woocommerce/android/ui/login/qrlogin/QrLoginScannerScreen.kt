@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.login.qrlogin
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.camera.core.ImageProxy
 import androidx.compose.foundation.background
@@ -75,6 +76,10 @@ fun QrLoginScannerScreen(
                 onSecondaryClicked = onFallbackClicked,
             )
             is UiState.Authenticating -> QrLoginAuthenticatingScreen()
+            UiState.SigningOut -> {
+                BackHandler {}
+                QrLoginAuthenticatingScreen(message = R.string.login_qr_scanner_signing_out)
+            }
             UiState.Idle -> Unit
         }
 

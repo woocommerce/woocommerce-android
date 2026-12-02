@@ -46,6 +46,11 @@ class WooPosAccessSession @Inject constructor(
     fun allows(capability: WooPosCapability): Boolean =
         !flagEnabled || (isSessionCurrent && _state.value.allows(capability))
 
+    /** Retains presentation state through a lock; this does not authorize actions while locked. */
+    @AnyThread
+    internal fun canRetainProtectedState(capability: WooPosCapability): Boolean =
+        isSessionCurrent && (_state.value.isLocked || allows(capability))
+
     @get:AnyThread
     private val isSessionCurrent: Boolean
         get() = initialLogoutVersion == logoutVersion.value && localSiteId == selectedSite.getOrNull()?.id
