@@ -25,7 +25,7 @@ class WooPosLockSettings @Inject constructor(
         .retryWhen { error, attempt ->
             if (error !is IOException) return@retryWhen false
             if (attempt == 0L) WooLog.e(WooLog.T.POS, "Unable to read POS lock settings")
-            emit(WooPosLockPreferences())
+            emit(WooPosLockPreferences(locksAfterSale = true))
             delay(READ_RETRY_DELAY_MS)
             true
         }

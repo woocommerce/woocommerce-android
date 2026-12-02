@@ -112,10 +112,24 @@ class WooPosLockSettingsTest {
 
             // THEN
             assertThat(observed).containsExactly(
-                WooPosLockPreferences(),
+                WooPosLockPreferences(locksAfterSale = true),
                 WooPosLockPreferences(inactivityTimeout = WooPosInactivityLockTimeout.ONE_MINUTE),
             )
         }
+
+    @Test
+    fun `given settings cannot be read, when checking after-sale protection, then it stays enabled`() = runTest {
+        // GIVEN
+        val failingDataStore = mock<DataStore<Preferences>> {
+            on { data }.thenReturn(flow { throw IOException() })
+        }
+
+        // WHEN
+        val preferences = WooPosLockSettings(failingDataStore).preferences(SITE_ID).first()
+
+        // THEN
+        assertThat(preferences.locksAfterSale).isTrue()
+    }
 
     @Test
     fun `given an unknown saved timeout, when reading, then the default timeout applies`() = runTest {
