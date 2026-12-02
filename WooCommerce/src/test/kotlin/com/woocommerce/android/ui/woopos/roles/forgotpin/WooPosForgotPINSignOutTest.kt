@@ -67,16 +67,46 @@ class WooPosForgotPINSignOutTest {
     }
 
     @Test
-    fun `given logout throws, when signing out, then the reminder is withdrawn`() = runTest {
+    fun `given logout throws, when signing out, then it fails and keeps the reminder for possibly cleared PINs`() =
+        runTest {
+            // GIVEN
+            whenever(accountRepository.logout()).thenThrow(IllegalStateException())
+
+            // WHEN
+            val result = signOut()
+
+            // THEN
+            assertThat(result).isFalse()
+            verify(reminder, never()).withdraw(any())
+        }
+
+    @Test
+    fun `given the reminder can't be recorded, when signing out, then sign-out still completes`() = runTest {
         // GIVEN
-        whenever(accountRepository.logout()).thenThrow(IllegalStateException())
+        whenever(reminder.record()).thenReturn(null)
+        whenever(accountRepository.logout()).thenReturn(true)
 
         // WHEN
         val result = signOut()
 
         // THEN
-        assertThat(result).isFalse()
-        verify(reminder).withdraw(KEY)
+        assertThat(result).isTrue()
+        verify(accountRepository).logout()
+    }
+
+    @Test
+    fun `given a post sign-out step fails, when signing out, then sign-out still succeeds`() = runTest {
+        // GIVEN
+        whenever(accountRepository.logout()).thenReturn(true)
+        whenever(clearCardReaderData.invoke()).thenThrow(IllegalStateException())
+
+        // WHEN
+        val result = signOut()
+
+        // THEN
+        assertThat(result).isTrue()
+        verify(notificationMessageHandler).removeAllNotificationsFromSystemsBar()
+        verify(statsWidgetUpdaters).updateTodayWidget()
     }
 
     private companion object {

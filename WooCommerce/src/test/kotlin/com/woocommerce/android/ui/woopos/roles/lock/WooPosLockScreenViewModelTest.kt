@@ -375,6 +375,9 @@ class WooPosLockScreenViewModelTest {
         assertThat(session.state.value.activeRole).isNull()
         assertThat(fixture.records).isEqualTo(attempts)
         verify(forgotPINSignOut, never()).invoke()
+        fixture.elapsed += 30_000
+        advanceTimeBy(30_000)
+        runCurrent()
     }
 
     @Test

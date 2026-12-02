@@ -62,11 +62,7 @@ class WooPosHomeViewModel @Inject constructor(
         viewModelScope.launch {
             soundHelper.preloadChaChing()
         }
-        viewModelScope.launch {
-            if (pinResetReminder.isDue() && _state.value.dialogState == DialogState.Hidden) {
-                _state.value = _state.value.copy(dialogState = DialogState.PINResetReminderDialog)
-            }
-        }
+        viewModelScope.launch { syncPINResetReminder() }
     }
 
     override fun onCleared() {
@@ -136,12 +132,24 @@ class WooPosHomeViewModel @Inject constructor(
         }
     }
 
+    private suspend fun syncPINResetReminder() {
+        val isDue = pinResetReminder.isDue()
+        val dialogState = _state.value.dialogState
+        _state.value = when {
+            isDue && dialogState == DialogState.Hidden ->
+                _state.value.copy(dialogState = DialogState.PINResetReminderDialog)
+            !isDue && dialogState == DialogState.PINResetReminderDialog ->
+                _state.value.copy(dialogState = DialogState.Hidden)
+            else -> return
+        }
+    }
+
     private fun acknowledgePINResetReminder(openSecurity: Boolean) {
         if (_state.value.dialogState != DialogState.PINResetReminderDialog) return
         _state.value = _state.value.copy(dialogState = DialogState.Hidden)
         viewModelScope.launch {
-            pinResetReminder.acknowledge()
             if (openSecurity) _navigationEvent.emit(NavigationEvent.ToSecuritySettings)
+            pinResetReminder.acknowledge()
         }
     }
 

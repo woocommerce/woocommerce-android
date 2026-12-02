@@ -61,12 +61,21 @@ class WooPosPINResetReminder @Inject constructor(
     private fun SiteModel.reminderKey(): String? {
         val store = pairingIdentity()?.siteHash ?: return null
         val account = accountRepository.getUserAccount()?.let { "wpcom:${it.userId}" }
-            ?: username?.takeIf { it.isNotBlank() }?.let { "site:$it" }
+            ?: username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { "site:$it" }
             ?: return null
         return sha256("$KEY_PREFIX$account:$store")
     }
 
-    private suspend fun read(): Set<String> = mutex.withLock { withContext(dispatchers.io) { readFile() } }
+    private suspend fun read(): Set<String> = mutex.withLock {
+        withContext(dispatchers.io) {
+            try {
+                readFile()
+            } catch (e: IOException) {
+                WooLog.e(WooLog.T.POS, "Unable to read the PIN reset reminder: ${e.javaClass.simpleName}")
+                emptySet()
+            }
+        }
+    }
 
     private suspend fun update(transform: (Set<String>) -> Set<String>): Boolean = mutex.withLock {
         withContext(dispatchers.io) {
@@ -83,12 +92,9 @@ class WooPosPINResetReminder @Inject constructor(
         }
     }
 
-    private fun readFile(): Set<String> = try {
+    // A failed read must fail the update too, so other stores' reminders are not overwritten.
+    private fun readFile(): Set<String> =
         if (file.exists()) file.readLines().filter { it.isNotBlank() }.toSet() else emptySet()
-    } catch (e: IOException) {
-        WooLog.e(WooLog.T.POS, "Unable to read the PIN reset reminder: ${e.javaClass.simpleName}")
-        emptySet()
-    }
 
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))

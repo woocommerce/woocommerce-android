@@ -4199,7 +4199,7 @@
     <string name="woopos_forgot_pin_message">Sign out and sign in again to reset PIN protection. Signing out clears the current cart, and removes POS PINs and lock settings for all stores on this device.</string>
     <string name="woopos_forgot_pin_sign_out">Sign out</string>
     <string name="woopos_forgot_pin_sign_out_failed">Couldn’t sign out. Try again.</string>
-    <string name="woopos_roles_dialog_background">Dimmed background. Tap to dismiss the dialog.</string>
+    <string name="woopos_roles_dialog_background">Dialog background</string>
     <string name="woopos_pin_reset_reminder_title">Set up PIN protection again</string>
     <string name="woopos_pin_reset_reminder_message">PIN protection was cleared when you signed out. Set up an Admin PIN in Security settings to protect POS again.</string>
     <string name="woopos_pin_reset_reminder_okay">Okay</string>

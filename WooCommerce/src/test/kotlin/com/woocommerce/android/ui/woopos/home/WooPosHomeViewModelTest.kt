@@ -819,6 +819,47 @@ class WooPosHomeViewModelTest {
         verify(pinResetReminder).acknowledge()
     }
 
+    @Test
+    fun `given a restored reminder that is no longer due, when POS home is recreated, then it is hidden`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        val savedState = SavedStateHandle(
+            mapOf(
+                "home_state" to WooPosHomeState(
+                    screenPositionState = WooPosHomeState.ScreenPositionState.Products,
+                    dialogState = WooPosHomeState.DialogState.PINResetReminderDialog,
+                )
+            )
+        )
+
+        // WHEN
+        val viewModel = createViewModel(savedState)
+
+        // THEN
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+    }
+
+    @Test
+    fun `given another dialog is restored, when the reminder is due, then the other dialog stays`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        whenever(pinResetReminder.isDue()).thenReturn(true)
+        val savedState = SavedStateHandle(
+            mapOf(
+                "home_state" to WooPosHomeState(
+                    screenPositionState = WooPosHomeState.ScreenPositionState.Products,
+                    dialogState = WooPosHomeState.DialogState.ScanningSetupDialog,
+                )
+            )
+        )
+
+        // WHEN
+        val viewModel = createViewModel(savedState)
+
+        // THEN
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.ScanningSetupDialog)
+    }
+
     private fun createViewModelWithPrintFailureDialog(): WooPosHomeViewModel {
         whenever(childrenToParentEventReceiver.events).thenReturn(
             flowOf(
@@ -829,7 +870,7 @@ class WooPosHomeViewModelTest {
         return createViewModel()
     }
 
-    private fun createViewModel(): WooPosHomeViewModel {
+    private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()): WooPosHomeViewModel {
         return WooPosHomeViewModel(
             childrenToParentEventReceiver,
             parentToChildrenEventSender,
@@ -837,7 +878,7 @@ class WooPosHomeViewModelTest {
             soundHelper,
             preferencesRepository,
             pinResetReminder,
-            SavedStateHandle()
+            savedState,
         ).also { viewModel = it }
     }
 }

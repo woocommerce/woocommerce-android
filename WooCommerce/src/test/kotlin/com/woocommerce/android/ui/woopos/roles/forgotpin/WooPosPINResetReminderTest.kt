@@ -188,6 +188,36 @@ class WooPosPINResetReminderTest {
         assertThat(stored).doesNotContain("merchant", "store.example")
     }
 
+    @Test
+    fun `given a site credentials login, when the username differs only in case, then the reminder is due`() =
+        runTest {
+            // GIVEN
+            account = null
+            site = site(remoteId = 0, username = "Shop-Manager")
+            val reminder = reminder()
+            reminder.record()
+
+            // WHEN
+            site = site(remoteId = 0, username = "shop-manager ")
+
+            // THEN
+            assertThat(reminder.isDue()).isTrue()
+        }
+
+    @Test
+    fun `given the reminder file can't be read, when recording, then nothing is recorded or overwritten`() =
+        runTest {
+            // GIVEN
+            val unreadable = temporaryFolder.root.resolve("woopos-pin-reset-reminder").apply { mkdirs() }
+
+            // WHEN
+            val key = reminder().record()
+
+            // THEN
+            assertThat(key).isNull()
+            assertThat(unreadable.isDirectory).isTrue()
+        }
+
     private suspend fun reminder(): WooPosPINResetReminder {
         whenever(pinStore.getPINs(any())).doAnswer { pins }
         return WooPosPINResetReminder(context, selectedSite, accountRepository, pinStore, coroutineRule.testDispatchers)
