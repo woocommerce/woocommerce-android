@@ -20,6 +20,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosPaymentSuccessProperties
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.check
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -85,6 +87,29 @@ class WooPosScanToPayViewModelTest {
         paymentSuccessProperties = paymentSuccessProperties,
         savedState = SavedStateHandle(mapOf(SCAN_TO_PAY_ROUTE_ORDER_ID_KEY to orderId)),
     )
+
+    @Test
+    fun `given QR preparation is pending, when it fails, then auto-lock stays paused until the failure`() = runTest {
+        // GIVEN
+        val preparing = CompletableDeferred<Result<Unit>>()
+        whenever(repository.promoteOrderToPending(orderId)).doSuspendableAnswer { preparing.await() }
+
+        // WHEN
+        val viewModel = createViewModel()
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(WooPosScanToPayState.Loading)
+        verify(autoLock).onPaymentInProgressChanged(viewModel, true)
+
+        // WHEN
+        preparing.complete(Result.failure(IllegalStateException("Preparation failed")))
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isInstanceOf(WooPosScanToPayState.Failed::class.java)
+        verify(autoLock).onPaymentInProgressChanged(viewModel, false)
+    }
 
     @Test
     fun `given promote succeeds and paymentUrl available, when VM initializes, then state ShowingQR`() = runTest {

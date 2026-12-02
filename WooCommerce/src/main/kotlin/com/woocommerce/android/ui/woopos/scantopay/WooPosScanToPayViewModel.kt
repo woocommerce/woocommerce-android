@@ -62,7 +62,9 @@ class WooPosScanToPayViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            state.map { it is WooPosScanToPayState.ShowingQR }.distinctUntilChanged()
+            state.map {
+                it is WooPosScanToPayState.Loading || it is WooPosScanToPayState.ShowingQR
+            }.distinctUntilChanged()
                 .collect { autoLock.onPaymentInProgressChanged(this@WooPosScanToPayViewModel, it) }
         }
         viewModelScope.launch {
