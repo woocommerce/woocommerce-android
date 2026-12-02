@@ -40,14 +40,19 @@ class CardReaderRemoteCollectQueueTest : CardReaderBaseUnitTest() {
         val queue = CardReaderRemoteCollectQueue(this, logWrapper)
         val processed = CompletableDeferred<Unit>()
         var completed = false
+        var sdkCancelRequests = 0
         queue.enqueue("A") {
             processed.await()
             completed = true
         }
 
-        queue.cancelWaitingForInput("A") { false }
+        queue.cancelWaitingForInput("A") {
+            sdkCancelRequests++
+            false
+        }
         processed.complete(Unit)
 
+        assertThat(sdkCancelRequests).isEqualTo(1)
         assertThat(completed).isTrue()
     }
 
