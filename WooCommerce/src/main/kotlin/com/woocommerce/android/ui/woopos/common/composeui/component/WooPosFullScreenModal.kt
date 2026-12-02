@@ -84,7 +84,7 @@ fun WooPosFullScreenModal(
                         onBackClick = onBackClick,
                         onCloseClick = onCloseClick,
                     )
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -94,6 +94,7 @@ fun WooPosFullScreenModal(
                                 end = WooPosSpacing.XLarge.value,
                                 bottom = WooPosSpacing.XLarge.value,
                             ),
+                        propagateMinConstraints = true,
                     ) {
                         content()
                     }
