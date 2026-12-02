@@ -164,21 +164,21 @@ private fun rememberInks(): Map<Ink, Color> {
  */
 @Stable
 private class AppPinningIllustrationState(frame: Frame, private val layout: Layout) {
-    val scene = Animatable(frame.levels[0])
-    val searchFocus = Animatable(frame.levels[1])
-    val typed = Animatable(frame.levels[2])
-    val results = Animatable(frame.levels[3])
-    val resultHighlight = Animatable(frame.levels[4])
-    val securityPage = Animatable(frame.levels[5])
-    val scroll = Animatable(frame.levels[6])
-    val rowBlink = Animatable(frame.levels[7])
-    val appPinningPage = Animatable(frame.levels[8])
-    val toggle = Animatable(frame.levels[9])
-    val overview = Animatable(frame.levels[10])
-    val carousel = Animatable(frame.levels[11])
-    val menu = Animatable(frame.levels[12])
-    val pinHighlight = Animatable(frame.levels[13])
-    val pinned = Animatable(frame.levels[14])
+    val scene = Animatable(frame.scene)
+    val searchFocus = Animatable(frame.searchFocus)
+    val typed = Animatable(frame.typed)
+    val results = Animatable(frame.results)
+    val resultHighlight = Animatable(frame.resultHighlight)
+    val securityPage = Animatable(frame.securityPage)
+    val scroll = Animatable(frame.scroll)
+    val rowBlink = Animatable(frame.rowBlink)
+    val appPinningPage = Animatable(frame.appPinningPage)
+    val toggle = Animatable(frame.toggle)
+    val overview = Animatable(frame.overview)
+    val carousel = Animatable(frame.carousel)
+    val menu = Animatable(frame.menu)
+    val pinHighlight = Animatable(frame.pinHighlight)
+    val pinned = Animatable(frame.pinned)
 
     val touch = Animatable(Offset.Zero, Offset.VectorConverter)
     val touchAlpha = Animatable(0f)
@@ -188,8 +188,21 @@ private class AppPinningIllustrationState(frame: Frame, private val layout: Layo
     private var timeScale = 1f
 
     private val channels = listOf(
-        scene, searchFocus, typed, results, resultHighlight, securityPage, scroll, rowBlink, appPinningPage, toggle,
-        overview, carousel, menu, pinHighlight, pinned,
+        scene to Frame::scene,
+        searchFocus to Frame::searchFocus,
+        typed to Frame::typed,
+        results to Frame::results,
+        resultHighlight to Frame::resultHighlight,
+        securityPage to Frame::securityPage,
+        scroll to Frame::scroll,
+        rowBlink to Frame::rowBlink,
+        appPinningPage to Frame::appPinningPage,
+        toggle to Frame::toggle,
+        overview to Frame::overview,
+        carousel to Frame::carousel,
+        menu to Frame::menu,
+        pinHighlight to Frame::pinHighlight,
+        pinned to Frame::pinned,
     )
 
     /** Shows a still frame, without the ring, for devices with animations turned off. */
@@ -199,7 +212,7 @@ private class AppPinningIllustrationState(frame: Frame, private val layout: Layo
     }
 
     private suspend fun snapTo(frame: Frame) {
-        channels.forEachIndexed { index, channel -> channel.snapTo(frame.levels[index]) }
+        channels.forEach { (channel, level) -> channel.snapTo(level(frame)) }
     }
 
     /** Plays [slide] in a loop. Pauses follow [timeScale], the device animation scale that tweens already follow. */
@@ -302,8 +315,8 @@ private class AppPinningIllustrationState(frame: Frame, private val layout: Layo
     }
 
     private suspend fun moveTo(frame: Frame, duration: Int) = coroutineScope {
-        channels.forEachIndexed { index, channel ->
-            launch { channel.animateTo(frame.levels[index], tween(duration)) }
+        channels.forEach { (channel, level) ->
+            launch { channel.animateTo(level(frame), tween(duration)) }
         }
     }
 
@@ -660,21 +673,109 @@ private data class Word(
 
 private data class Glyph(val x: Float, val y: Float, val size: Float, val icon: Icon, val ink: Ink) : Mark
 
-/**
- * The moments the scripts move between. The levels follow the order of the channels of
- * [AppPinningIllustrationState]: scene, search focus, typed, results, result highlight, security page, scroll,
- * row blink, App pinning page, toggle, overview, carousel, menu, pin highlight, pinned.
- */
-private enum class Frame(vararg val levels: Float) {
-    SETTINGS_IDLE(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
-    SEARCH_RESULTS(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
-    SECURITY_LIST(0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
-    APP_PINNING_ON(0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f),
-    SETTINGS_IN_FRONT(1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f),
-    RECENTS(1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 1f, 0f, 0f, 0f, 0f),
-    RECENTS_ON_POS(1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f),
-    PIN_MENU(1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f),
-    PINNED(1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f),
+/** The named target of each animated part at the moments the scripts move between. */
+private enum class Frame(
+    val scene: Float = 0f,
+    val searchFocus: Float = 0f,
+    val typed: Float = 0f,
+    val results: Float = 0f,
+    val resultHighlight: Float = 0f,
+    val securityPage: Float = 0f,
+    val scroll: Float = 0f,
+    val rowBlink: Float = 0f,
+    val appPinningPage: Float = 0f,
+    val toggle: Float = 0f,
+    val overview: Float = 0f,
+    val carousel: Float = 0f,
+    val menu: Float = 0f,
+    val pinHighlight: Float = 0f,
+    val pinned: Float = 0f,
+) {
+    SETTINGS_IDLE(),
+    SEARCH_RESULTS(searchFocus = 1f, typed = 1f, results = 1f, resultHighlight = 1f),
+    SECURITY_LIST(
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+    ),
+    APP_PINNING_ON(
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+    ),
+    SETTINGS_IN_FRONT(
+        scene = 1f,
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+    ),
+    RECENTS(
+        scene = 1f,
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+        overview = 1f,
+    ),
+    RECENTS_ON_POS(
+        scene = 1f,
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+        overview = 1f,
+        carousel = 1f,
+    ),
+    PIN_MENU(
+        scene = 1f,
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+        overview = 1f,
+        carousel = 1f,
+        menu = 1f,
+        pinHighlight = 1f,
+    ),
+    PINNED(
+        scene = 1f,
+        searchFocus = 1f,
+        typed = 1f,
+        results = 1f,
+        resultHighlight = 1f,
+        securityPage = 1f,
+        scroll = 1f,
+        appPinningPage = 1f,
+        toggle = 1f,
+        overview = 1f,
+        carousel = 1f,
+        pinned = 1f,
+    ),
 }
 
 private val WooPosAppPinningGuideSlide.openingFrame: Frame

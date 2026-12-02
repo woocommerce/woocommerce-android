@@ -117,17 +117,30 @@ class WooPosAppPinningGuideDialogTest {
     }
 
     @Test
-    fun closeAndStepsStayInPlaceBetweenSlides() {
+    fun closeStepsAndCaptionTopStayInPlaceBetweenSlides() {
         setGuide(TABLET)
         val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close))
         val closeBounds = close.getUnclippedBoundsInRoot()
         val stepsBounds = composeTestRule.onNode(step(1)).getUnclippedBoundsInRoot()
+        val captions = listOf(
+            R.string.woopos_app_pinning_guide_search_caption,
+            R.string.woopos_app_pinning_guide_turn_on_caption,
+            R.string.woopos_app_pinning_guide_pin_caption,
+        )
+        val captionTop = composeTestRule.onNodeWithText(context.getString(captions.first()))
+            .getUnclippedBoundsInRoot().top
+        val title = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_set_up_app_pinning))
+        assertThat(title.getUnclippedBoundsInRoot().top.value).isGreaterThan(closeBounds.bottom.value)
 
         WooPosAppPinningGuideSlide.entries.drop(1).forEach { page ->
             // WHEN
             composeTestRule.runOnIdle { slide = page }
 
             // THEN
+            assertThat(
+                composeTestRule.onNodeWithText(context.getString(captions[page.ordinal]))
+                    .getUnclippedBoundsInRoot().top
+            ).isEqualTo(captionTop)
             assertThat(close.getUnclippedBoundsInRoot()).isEqualTo(closeBounds)
             assertThat(composeTestRule.onNode(step(page.ordinal + 1)).getUnclippedBoundsInRoot())
                 .isEqualTo(stepsBounds)

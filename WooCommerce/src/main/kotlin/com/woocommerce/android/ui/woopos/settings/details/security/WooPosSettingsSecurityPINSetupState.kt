@@ -37,12 +37,15 @@ sealed interface WooPosSettingsSecurityPINSetupState {
         override val canClose: Boolean get() = false
     }
 
-    data class Saved(
-        override val role: WooPosLocalRole,
-        val offersAppPinning: Boolean,
-    ) : WooPosSettingsSecurityPINSetupState
+    sealed interface Completion : WooPosSettingsSecurityPINSetupState
 
-    data object AppPinningOffer : WooPosSettingsSecurityPINSetupState {
+    data object FirstAdminSaved : Completion {
+        override val role: WooPosLocalRole get() = WooPosLocalRole.ADMIN
+    }
+
+    data class Saved(override val role: WooPosLocalRole) : Completion
+
+    data object AppPinningOffer : Completion {
         override val role: WooPosLocalRole get() = WooPosLocalRole.ADMIN
     }
 

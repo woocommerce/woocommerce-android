@@ -67,9 +67,7 @@ class WooPosSettingsViewModel @Inject constructor(
                 .collect { siteId ->
                     _state.update { current ->
                         val guide = current.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                        val canManageSettings = accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
-                        val canResume = accessSession.isSessionCurrent &&
-                            (accessSession.state.value.isLocked || canManageSettings)
+                        val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
                         if (guide != null && (guide.siteId != siteId || !canResume)) {
                             WooPosSettingsState()
                         } else {

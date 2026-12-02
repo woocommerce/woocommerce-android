@@ -94,7 +94,7 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
     }
 
     private fun offerAppPinning() {
-        if ((_state.value as? WooPosSettingsSecurityPINSetupState.Saved)?.offersAppPinning == true) {
+        if (_state.value == WooPosSettingsSecurityPINSetupState.FirstAdminSaved) {
             _state.value = WooPosSettingsSecurityPINSetupState.AppPinningOffer
         }
     }
@@ -164,10 +164,11 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
         }
         val outcome = if (editor === request && isSelected(request.siteId)) result else SaveResult.STALE
         when (outcome) {
-            SaveResult.SAVED -> _state.value = WooPosSettingsSecurityPINSetupState.Saved(
-                role = request.role,
-                offersAppPinning = request.createsAdmin,
-            )
+            SaveResult.SAVED -> _state.value = if (request.createsAdmin) {
+                WooPosSettingsSecurityPINSetupState.FirstAdminSaved
+            } else {
+                WooPosSettingsSecurityPINSetupState.Saved(request.role)
+            }
             SaveResult.ACCESS_UNAVAILABLE, SaveResult.STALE -> invalidate()
             SaveResult.PIN_TAKEN -> _state.value = Choose(request.role, error = Error.PIN_TAKEN)
             SaveResult.FAILED -> _state.value = Choose(request.role, error = Error.SAVE_FAILED)

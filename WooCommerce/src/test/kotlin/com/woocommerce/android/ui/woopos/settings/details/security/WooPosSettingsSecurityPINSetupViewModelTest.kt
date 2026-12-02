@@ -14,6 +14,7 @@ import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSetting
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Choose
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Confirm
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Error
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.FirstAdminSaved
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Page
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Rejected
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Saved
@@ -77,7 +78,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         // THEN
         verify(store).replacePIN(eq(1), eq(CASHIER), any(), any())
         verify(store, never()).createPIN(any(), any(), any(), any())
-        assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER, offersAppPinning = false))
+        assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
     }
 
     @Test
@@ -219,7 +220,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             runCurrent()
 
             // THEN
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
             verify(store).createPIN(any(), any(), any(), any())
         }
 
@@ -247,7 +248,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         runCurrent()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+        assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         verify(session).unlock("1234")
     }
 
@@ -276,7 +277,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             advanceUntilIdle()
 
             // THEN
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
             verify(session).unlock("1234")
         }
 
@@ -341,7 +342,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             verify(store).createPIN(eq(1), eq(ADMIN), eq("1234"), any())
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         }
 
     @Test
@@ -537,7 +538,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             verify(store).createPIN(any(), any(), any(), any())
-            assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+            assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
         }
 
     @Test
@@ -570,7 +571,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             verify(store).createPIN(eq(1), eq(CASHIER), eq("5678"), any())
             verify(store, never()).getPINs(1)
             verify(session, never()).unlock(any())
-            assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER, offersAppPinning = false))
+            assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
         }
 
     @Test
@@ -595,7 +596,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             // THEN
             verify(session, never()).unlock(any())
             assertThat(sessionState.value).isEqualTo(WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle))
-            assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER, offersAppPinning = false))
+            assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
         }
 
     @Test
@@ -759,7 +760,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         // THEN
         verify(store).replacePIN(eq(1), eq(ADMIN), eq("9012"), any())
         verify(store, never()).createPIN(any(), any(), any(), any())
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = false))
+        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
     }
 
     @Test
@@ -858,7 +859,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         chooseAndConfirm("3456")
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = false))
+        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
         verify(store).replacePIN(eq(1), eq(ADMIN), eq("3456"), any())
     }
 
@@ -922,7 +923,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
         verify(store).createPIN(eq(2), eq(ADMIN), any(), any())
         verify(store, never()).createPIN(eq(1), any(), any(), any())
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = true))
+        assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
     }
 
     @Test
@@ -954,7 +955,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
         verify(store).replacePIN(eq(1), eq(ADMIN), any(), any())
         verify(store, never()).createPIN(any(), any(), any(), any())
-        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN, offersAppPinning = false))
+        assertThat(viewModel.state.value).isEqualTo(Saved(ADMIN))
     }
 
     @Test
@@ -998,7 +999,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         viewModel.onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.ContinueTapped)
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER, offersAppPinning = false))
+        assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
     }
 
     @Test

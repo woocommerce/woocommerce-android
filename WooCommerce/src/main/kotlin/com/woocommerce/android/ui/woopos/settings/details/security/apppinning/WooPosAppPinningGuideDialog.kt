@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +44,6 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
@@ -77,8 +75,7 @@ fun WooPosAppPinningGuideDialog(
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
         phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
-        // The full-screen modal of phones has its own title and close button.
-        onCloseClick = onDismissRequest.takeIf { isPhone },
+        onCloseClick = onDismissRequest,
         onDismissRequest = onDismissRequest,
     ) {
         GuideContent(
@@ -107,7 +104,7 @@ private fun GuideContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
-        if (!isPhone) GuideHeader(title, onClose)
+        if (!isPhone) GuideHeader(title)
         Column(
             modifier = Modifier
                 .weight(1f, fill = isPhone)
@@ -193,23 +190,14 @@ private fun Context.openDeviceSettings() {
 }
 
 @Composable
-private fun GuideHeader(title: String, onClose: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = WooPosSpacing.XXXLarge.value)
-                .semantics { heading() },
-        )
-        WooPosCloseButton(
-            contentDescription = stringResource(R.string.close),
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.CenterEnd),
-        )
-    }
+private fun GuideHeader(title: String) {
+    WooPosText(
+        text = title,
+        style = WooPosTypography.Heading,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { heading() },
+    )
 }
 
 /** Both arrows always take their place, so the illustration stays where it is on the first and last slides. */
@@ -224,7 +212,7 @@ private fun SlideArrow(
         modifier = if (target != null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
         contentDescription = stringResource(label),
         iconModifier = Modifier
-            .size(WooPosIconSize.Small.value)
+            .size(WooPosIconSize.Medium.value)
             .rotate(if (isForward) HALF_TURN_DEGREES else 0f),
         enabled = target != null,
         onClick = { target?.let(onSlideChange) },
@@ -234,7 +222,7 @@ private fun SlideArrow(
 /** Every caption takes its place, so the guide keeps its height between slides. */
 @Composable
 private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
-    Box(contentAlignment = Alignment.Center) {
+    Box(contentAlignment = Alignment.TopCenter) {
         WooPosAppPinningGuideSlide.entries.forEach { page ->
             WooPosText(
                 text = stringResource(page.caption),

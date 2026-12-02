@@ -40,7 +40,7 @@ internal fun WooPosSettingsSecurityRoute(
             }
         },
         onDeleteCashierPIN = viewModel::deleteCashierPIN,
-        isAppPinned = rememberIsAppPinned(),
+        isAppPinned = state is WooPosSettingsSecurityState.Protected && rememberIsAppPinned(),
         onSetUpAppPinning = onShowAppPinningGuide,
         onProtectionTurnedOff = {
             approval.requestFreshApproval(WooPosApprovalAction.DisablePINProtection, viewModel::removeProtection)

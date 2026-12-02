@@ -68,7 +68,9 @@ class WooPosSettingsViewModelTest {
     private val sessionCurrent = MutableStateFlow(true)
     private val accessSession: WooPosAccessSession = mock {
         on { state }.thenReturn(sessionState)
-        on { isSessionCurrent }.thenAnswer { sessionCurrent.value }
+        on { canRetainProtectedState(any()) }.thenAnswer {
+            sessionCurrent.value && (sessionState.value.isLocked || sessionState.value.allows(it.getArgument(0)))
+        }
         on { approvalScopeChanges }.thenReturn(combine(sessionState, sessionCurrent) { _, _ -> Unit })
         on { allows(any()) }.thenAnswer { sessionCurrent.value && sessionState.value.allows(it.getArgument(0)) }
     }
