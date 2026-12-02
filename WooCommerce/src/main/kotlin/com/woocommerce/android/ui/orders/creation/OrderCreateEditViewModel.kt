@@ -1504,13 +1504,10 @@ class OrderCreateEditViewModel @Inject constructor(
                                     triggerEvent(OnCouponRejectedByBackend)
                                 }
 
-                                updateStatus.isInvalidProductFailure() && handleDeletedProductsFailure() -> Unit
+                                updateStatus.isInvalidProductFailure() && mode is Mode.Creation ->
+                                    removeDeletedNewItems()
 
-                                else -> viewState = viewState.copy(
-                                    isUpdatingOrderDraft = false,
-                                    showOrderUpdateSnackbar = true,
-                                    isRecalculateNeeded = viewState.isTwoPaneLayout
-                                )
+                                else -> showOrderUpdateFailure()
                             }
                             trackOrderSyncFailed(updateStatus.throwable)
                         }
@@ -1519,7 +1516,7 @@ class OrderCreateEditViewModel @Inject constructor(
                             viewState = viewState.copy(
                                 isUpdatingOrderDraft = false,
                                 showOrderUpdateSnackbar = false,
-                                isEditable = isOrderEditable(updateStatus)
+                                isEditable = isOrderEditable(updateStatus.order)
                             )
                             try {
                                 ignoreIfOrderJustUpdatedFromRemote = true
@@ -1588,45 +1585,47 @@ class OrderCreateEditViewModel @Inject constructor(
     private fun OrderUpdateStatus.Failed.isInvalidProductFailure() =
         (this.throwable as? WooException)?.error?.type == WooErrorType.INVALID_PRODUCT_ID
 
-    // The store rejects new items whose product was deleted without saying which one, and the user can't remove
-    // items that aren't synced yet, so find the deleted ones and remove them here. The store only checks new items,
-    // so with none left the failure is from an older draft. Returns false when the failure is unexplained.
-    private suspend fun handleDeletedProductsFailure(): Boolean {
-        val newItems = _orderDraft.value.items.filterNot { it.isSynced() }
-        val deletedItems = if (newItems.isEmpty()) emptyList() else getDeletedOrderItems(newItems) ?: return false
-        if (newItems.isNotEmpty() && deletedItems.isEmpty()) return false
-
+    private fun showOrderUpdateFailure() {
         viewState = viewState.copy(
             isUpdatingOrderDraft = false,
-            isEditable = (_orderDraft.value.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
+            showOrderUpdateSnackbar = true,
+            isRecalculateNeeded = viewState.isTwoPaneLayout
         )
-        if (deletedItems.isEmpty()) return true
+    }
 
-        _orderDraft.update { draft ->
-            draft.updateItems(
-                draft.items.filterNot { item ->
-                    !item.isSynced() && deletedItems.any { it.uniqueId == item.uniqueId }
-                }
-            )
+    // The store rejects a new item whose product was deleted without saying which one,
+    // and the user can't remove items that aren't synced yet, so find and remove them here.
+    private suspend fun removeDeletedNewItems() {
+        val deletedIds = getDeletedOrderItems(_orderDraft.value.items.filterNot { it.isSynced() })
+            .map { it.uniqueId }
+            .toSet()
+        fun Order.Item.isDeletedNewItem() = !isSynced() && uniqueId in deletedIds
+
+        val removedItems = _orderDraft.value.items.filter { it.isDeletedNewItem() }
+        if (removedItems.isEmpty()) {
+            showOrderUpdateFailure()
+            return
         }
+
+        viewState = viewState.copy(isUpdatingOrderDraft = false, isEditable = isOrderEditable(_orderDraft.value))
+        _orderDraft.update { draft -> draft.updateItems(draft.items.filterNot { it.isDeletedNewItem() }) }
         _pendingSelectedItems.value = _orderDraft.value.selectedItems()
-        val names = deletedItems.joinToString { item ->
+        val names = removedItems.joinToString { item ->
             item.attributesDescription.takeIf { it.isNotEmpty() }?.let { "${item.name} ($it)" } ?: item.name
         }
         triggerEvent(
             OnDeletedProductsRemoved(
                 resourceProvider.getPluralString(
                     R.plurals.order_sync_deleted_products_removed,
-                    deletedItems.size,
+                    removedItems.size,
                     names
                 )
             )
         )
-        return true
     }
 
-    private fun isOrderEditable(updateStatus: OrderUpdateStatus.Succeeded) =
-        (updateStatus.order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
+    private fun isOrderEditable(order: Order) =
+        (order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
 
     private fun trackOrderCreationFailure(it: Throwable) {
         tracker.track(
