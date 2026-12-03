@@ -9,6 +9,8 @@ import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentOwner
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromScanToPay
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ScanToPayCollectPaymentSuccess
@@ -58,14 +60,18 @@ class WooPosScanToPayViewModel @Inject constructor(
     )
     val state: StateFlow<WooPosScanToPayState> = _state
 
+    private val paymentOwner = PaymentOwner()
     private var pollingJob: Job? = null
 
     init {
         viewModelScope.launch {
             state.map {
-                it is WooPosScanToPayState.Loading || it is WooPosScanToPayState.ShowingQR
+                when (it) {
+                    WooPosScanToPayState.Loading, is WooPosScanToPayState.ShowingQR -> PaymentActivity.Collecting
+                    else -> PaymentActivity.Idle
+                }
             }.distinctUntilChanged()
-                .collect { autoLock.onPaymentInProgressChanged(this@WooPosScanToPayViewModel, it) }
+                .collect { autoLock.onPaymentActivityChanged(paymentOwner, it) }
         }
         viewModelScope.launch {
             when (_state.value) {
@@ -180,7 +186,7 @@ class WooPosScanToPayViewModel @Inject constructor(
     )
 
     override fun onCleared() {
-        autoLock.onPaymentInProgressChanged(this, false)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
         pollingJob?.cancel()
         super.onCleared()
     }

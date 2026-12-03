@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentOwner
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
@@ -47,22 +49,23 @@ class WooPosAutoLockTest {
         on { getOrNull() }.thenReturn(site)
     }
     private val clock: WooPosElapsedTime = mock { on { milliseconds() }.thenReturn(0) }
+    private val paymentOwner = PaymentOwner()
     private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
     fun `given two payment screens, when the old screen clears, then the active payment still pauses inactivity`() = runTest {
-        val oldScreen = Any()
-        val currentScreen = Any()
+        val oldScreen = PaymentOwner()
+        val currentScreen = PaymentOwner()
         startInactivityTimer()
-        autoLock.onPaymentInProgressChanged(oldScreen, true)
-        autoLock.onPaymentInProgressChanged(currentScreen, true)
+        autoLock.onPaymentActivityChanged(oldScreen, PaymentActivity.Collecting)
+        autoLock.onPaymentActivityChanged(currentScreen, PaymentActivity.Collecting)
 
-        autoLock.onPaymentInProgressChanged(oldScreen, false)
+        autoLock.onPaymentActivityChanged(oldScreen, PaymentActivity.Idle)
         advanceTimeBy(ONE_MINUTE + 1)
 
         assertThat(autoLock.isPaymentInProgress.value).isTrue()
         verify(accessSession, never()).lock()
-        autoLock.onPaymentInProgressChanged(currentScreen, false)
+        autoLock.onPaymentActivityChanged(currentScreen, PaymentActivity.Idle)
         runCurrent()
         advanceTimeBy(ONE_MINUTE + 1)
         verify(accessSession).lock()
@@ -186,7 +189,7 @@ class WooPosAutoLockTest {
     fun `given a payment in progress, when the timeout passes, then POS stays unlocked`() = runTest {
         // GIVEN
         startInactivityTimer()
-        autoLock.onPaymentInProgressChanged(this, true)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Collecting)
 
         // WHEN
         advanceTimeBy(ONE_MINUTE * 2)
@@ -196,11 +199,11 @@ class WooPosAutoLockTest {
     }
 
     @Test
-    fun `given an almost expired timeout, when a payment ends, then a full interval starts`() = runTest {
+    fun `given an almost expired timeout, when Tap to Pay ends, then a full interval starts`() = runTest {
         // GIVEN
         startInactivityTimer()
         advanceTimeBy(ONE_MINUTE - 1_000)
-        autoLock.onPaymentInProgressChanged(this, true)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.TapToPay)
         runCurrent()
         advanceTimeBy(ONE_MINUTE * 2)
         whenever(clock.milliseconds()).thenReturn(ONE_MINUTE * 3)
@@ -208,7 +211,7 @@ class WooPosAutoLockTest {
         verify(accessSession, never()).lock()
 
         // WHEN
-        autoLock.onPaymentInProgressChanged(this, false)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
         runCurrent()
         advanceTimeBy(ONE_MINUTE - 1)
         runCurrent()
@@ -291,7 +294,7 @@ class WooPosAutoLockTest {
     @Test
     fun `given Tap to Pay is active, when the app goes to background, then POS stays unlocked`() = runTest {
         // GIVEN
-        autoLock.onTapToPayActiveChanged(true)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.TapToPay)
 
         // WHEN
         autoLock.onAppBackgrounded()
@@ -301,10 +304,28 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given Tap to Pay is active, when another owner clears, then Tap to Pay keeps both lock guards`() = runTest {
+        // GIVEN
+        val otherOwner = PaymentOwner()
+        startInactivityTimer()
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.TapToPay)
+        autoLock.onPaymentActivityChanged(otherOwner, PaymentActivity.Collecting)
+
+        // WHEN
+        autoLock.onPaymentActivityChanged(otherOwner, PaymentActivity.Idle)
+        advanceTimeBy(ONE_MINUTE * 2)
+        autoLock.onAppBackgrounded()
+        autoLock.lockManually()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
     fun `given Tap to Pay ended, when the app goes to background, then POS locks`() = runTest {
         // GIVEN
-        autoLock.onTapToPayActiveChanged(true)
-        autoLock.onTapToPayActiveChanged(false)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.TapToPay)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
 
         // WHEN
         autoLock.onAppBackgrounded()
@@ -399,7 +420,7 @@ class WooPosAutoLockTest {
     @Test
     fun `given a payment in progress, when locking manually, then POS stays unlocked`() = runTest {
         // GIVEN
-        autoLock.onPaymentInProgressChanged(this, true)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Collecting)
 
         // WHEN
         autoLock.lockManually()

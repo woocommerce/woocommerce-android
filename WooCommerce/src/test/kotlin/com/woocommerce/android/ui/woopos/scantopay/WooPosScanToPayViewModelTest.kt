@@ -10,6 +10,8 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromScanToPay
@@ -75,7 +77,7 @@ class WooPosScanToPayViewModelTest {
         whenever(priceFormat(BigDecimal("42.00"))).thenReturn("$42.00")
     }
 
-    private val autoLock = mock<com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock>()
+    private val autoLock = mock<WooPosAutoLock>()
 
     private fun createViewModel() = WooPosScanToPayViewModel(
         repository = repository,
@@ -100,7 +102,7 @@ class WooPosScanToPayViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(WooPosScanToPayState.Loading)
-        verify(autoLock).onPaymentInProgressChanged(viewModel, true)
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Collecting))
 
         // WHEN
         preparing.complete(Result.failure(IllegalStateException("Preparation failed")))
@@ -108,7 +110,7 @@ class WooPosScanToPayViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isInstanceOf(WooPosScanToPayState.Failed::class.java)
-        verify(autoLock).onPaymentInProgressChanged(viewModel, false)
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Idle))
     }
 
     @Test
@@ -133,7 +135,7 @@ class WooPosScanToPayViewModelTest {
         val showing = state as WooPosScanToPayState.ShowingQR
         assertThat(showing.paymentUrl).isEqualTo("https://example.com/pay/abc")
         assertThat(showing.totalText).isEqualTo("Order total: $42.00")
-        verify(autoLock).onPaymentInProgressChanged(viewModel, true)
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Collecting))
     }
 
     @Test
