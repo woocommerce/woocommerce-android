@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -83,16 +84,18 @@ fun WooPosFullScreenModal(
                         onBackClick = onBackClick,
                         onCloseClick = onCloseClick,
                     )
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            .imePadding()
                             .padding(
                                 start = WooPosSpacing.XLarge.value,
                                 end = WooPosSpacing.XLarge.value,
                                 bottom = WooPosSpacing.XLarge.value,
                             ),
+                        propagateMinConstraints = true,
                     ) {
                         content()
                     }
