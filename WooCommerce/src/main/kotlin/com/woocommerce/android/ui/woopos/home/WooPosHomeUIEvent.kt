@@ -16,6 +16,7 @@ sealed class WooPosHomeUIEvent {
     ) : WooPosHomeUIEvent()
     data object OnPaymentCompletedViaCash : WooPosHomeUIEvent()
     data object ExitPosClicked : WooPosHomeUIEvent()
+    data object PINResetReminderShown : WooPosHomeUIEvent()
     data object PINResetReminderConfirmed : WooPosHomeUIEvent()
     data object PINResetReminderDismissed : WooPosHomeUIEvent()
     data object PhoneOpenCartClicked : WooPosHomeUIEvent()

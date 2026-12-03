@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
@@ -54,8 +55,13 @@ fun WooPosHomeDialogs(
         )
     }
 
+    val isPINResetReminderVisible = dialogState is WooPosHomeState.DialogState.PINResetReminderDialog
+    if (isPINResetReminderVisible) {
+        // The reminder shows once: it is acknowledged when presented, however it is then closed.
+        LaunchedEffect(Unit) { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderShown) }
+    }
     WooPosPINResetReminderDialog(
-        isVisible = dialogState is WooPosHomeState.DialogState.PINResetReminderDialog,
+        isVisible = isPINResetReminderVisible,
         onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderDismissed) },
         onConfirm = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderConfirmed) },
     )

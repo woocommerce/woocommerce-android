@@ -126,7 +126,9 @@ class WooPosHomeViewModel @Inject constructor(
                 sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
             }
 
-            WooPosHomeUIEvent.PINResetReminderConfirmed -> acknowledgePINResetReminder()
+            WooPosHomeUIEvent.PINResetReminderShown -> viewModelScope.launch { pinResetReminder.acknowledge() }
+
+            WooPosHomeUIEvent.PINResetReminderConfirmed -> openSecurityFromPINResetReminder()
         }
     }
 
@@ -142,13 +144,10 @@ class WooPosHomeViewModel @Inject constructor(
         }
     }
 
-    private fun acknowledgePINResetReminder() {
+    private fun openSecurityFromPINResetReminder() {
         if (_state.value.dialogState != DialogState.PINResetReminderDialog) return
         _state.value = _state.value.copy(dialogState = DialogState.Hidden)
-        viewModelScope.launch {
-            _navigationEvent.emit(NavigationEvent.ToSecuritySettings)
-            pinResetReminder.acknowledge()
-        }
+        viewModelScope.launch { _navigationEvent.emit(NavigationEvent.ToSecuritySettings) }
     }
 
     private fun showExitConfirmation() {

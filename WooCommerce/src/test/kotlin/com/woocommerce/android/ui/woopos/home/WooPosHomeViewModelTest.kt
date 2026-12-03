@@ -784,7 +784,23 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
-    fun `given the PIN reset reminder, when Okay is tapped, then it is acknowledged and Security opens`() = runTest {
+    fun `given the PIN reset reminder, when it is presented, then it is acknowledged`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        whenever(pinResetReminder.isDue()).thenReturn(true)
+        val viewModel = createViewModel()
+        verify(pinResetReminder, never()).acknowledge()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosHomeUIEvent.PINResetReminderShown)
+
+        // THEN
+        verify(pinResetReminder).acknowledge()
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.PINResetReminderDialog)
+    }
+
+    @Test
+    fun `given the PIN reset reminder, when Set up PINs is tapped, then it closes and Security opens`() = runTest {
         // GIVEN
         whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
         whenever(pinResetReminder.isDue()).thenReturn(true)
@@ -798,27 +814,24 @@ class WooPosHomeViewModelTest {
             assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToSecuritySettings)
         }
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
-        verify(pinResetReminder).acknowledge()
     }
 
     @Test
-    fun `given the PIN reset reminder, when dismissed, then it hides without acknowledging or opening Security`() =
-        runTest {
-            // GIVEN
-            whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
-            whenever(pinResetReminder.isDue()).thenReturn(true)
-            val viewModel = createViewModel()
+    fun `given the PIN reset reminder, when dismissed, then it closes without opening Security`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        whenever(pinResetReminder.isDue()).thenReturn(true)
+        val viewModel = createViewModel()
 
-            viewModel.navigationEvent.test {
-                // WHEN
-                viewModel.onUIEvent(WooPosHomeUIEvent.PINResetReminderDismissed)
+        viewModel.navigationEvent.test {
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.PINResetReminderDismissed)
 
-                // THEN
-                expectNoEvents()
-            }
-            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
-            verify(pinResetReminder, never()).acknowledge()
+            // THEN
+            expectNoEvents()
         }
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+    }
 
     @Test
     fun `given a restored reminder that is no longer due, when POS home is recreated, then it is hidden`() = runTest {
