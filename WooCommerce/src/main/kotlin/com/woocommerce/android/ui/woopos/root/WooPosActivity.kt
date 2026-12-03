@@ -173,12 +173,13 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
-        accessSession.end()
+        if (!accessSession.end()) return@withContext false
         if (current?.get() === this@WooPosActivity) current = null
         if (returnToMain && (isTaskRoot || accessSession.isEnabled)) {
             packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
         if (accessSession.isEnabled) finishAndRemoveTask() else finish()
+        true
     }
 
     private fun protectWindow(activity: Activity, protected: Boolean) {
@@ -301,9 +302,9 @@ class WooPosActivity : AppCompatActivity() {
             val owner = activeSaleOwner() ?: return !restorePOS()
             if (!owner.accessSession.isEnabled) return true
             if (!owner.accessSession.allows(WooPosCapability.EXIT_POS)) return false
-            owner.exitPOS(returnToMain = false)
+            val exited = owner.exitPOS(returnToMain = false)
             currentCoroutineContext().ensureActive()
-            return true
+            return exited
         }
     }
 }

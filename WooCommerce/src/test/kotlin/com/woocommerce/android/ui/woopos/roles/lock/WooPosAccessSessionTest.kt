@@ -24,6 +24,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.never
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -602,6 +603,54 @@ class WooPosAccessSessionTest {
         verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
         assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
         assertThat(session.approvalScope()).isNull()
+    }
+
+    @Test
+    fun `given marker clear fails, when exiting POS, then authority stays blocked`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        session.unlock("1234")
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(false)
+
+        // WHEN
+        val exited = session.end()
+
+        // THEN
+        assertThat(exited).isFalse()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+    }
+
+    @Test
+    fun `given a departing POS owner, when the store changes, then it cannot mark the new store active`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+        session.initialize()
+
+        // THEN
+        verify(fixture.lockSettings, never()).setPOSActive(eq(2), any(), any())
+        assertThat(session.state.value.isLocked).isTrue()
+    }
+
+    @Test
+    fun `given PIN storage fails, when POS initializes, then its next launch still requires containment`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.failure(IllegalStateException()) }
+        val session = session(fixture)
+
+        // WHEN
+        session.initialize()
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
     }
 
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)

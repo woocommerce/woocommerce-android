@@ -13,8 +13,10 @@ class WooPosRestorePOS @Inject constructor(
     suspend operator fun invoke(): Boolean {
         featureFlags.awaitRemoteFlagsLoaded()
         if (!featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)) return false
-        val id = selectedSite.getOrNull()?.id ?: return false
-        val reopen = lockSettings.shouldReopenPOS(id)
-        return reopen && selectedSite.getOrNull()?.id == id
+        while (true) {
+            val id = selectedSite.getOrNull()?.id ?: return false
+            val reopen = lockSettings.shouldReopenPOS(id)
+            if (selectedSite.getOrNull()?.id == id) return reopen
+        }
     }
 }
