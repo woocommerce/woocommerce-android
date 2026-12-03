@@ -28,8 +28,10 @@ import kotlinx.coroutines.flow.map
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -43,6 +45,7 @@ class DashboardViewModelTest : BaseUnitTest() {
         }
         on { get() } doReturn site
         on { getIfExists() } doReturn site
+        on { observe() } doReturn flowOf(site)
     }
     private val appPrefsWrapper: AppPrefsWrapper = mock()
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter = mock()
@@ -327,6 +330,29 @@ class DashboardViewModelTest : BaseUnitTest() {
             viewState.widgets.first { it is DashboardViewModel.DashboardWidgetUiModel.ShareStoreWidget }
         assertThat(shareStoreCard.isVisible).isFalse()
     }
+
+    @Test
+    fun `given the selected site is reset, when widgets change, then the selected site is not read`() =
+        testBlocking {
+            // GIVEN
+            val siteFlow = MutableStateFlow<SiteModel?>(SiteModel().apply { url = "https://example.com" })
+            val widgetsFlow = MutableStateFlow(DEFAULT_WIDGETS_WITHOUT_AI)
+            setup {
+                whenever(selectedSite.observe()).thenReturn(siteFlow)
+                whenever(dashboardRepository.widgets).thenReturn(widgetsFlow)
+            }
+            val states = viewModel.dashboardCardsState.captureValues()
+            val stateBeforeReset = states.last()
+            clearInvocations(selectedSite)
+
+            // WHEN
+            siteFlow.value = null
+            widgetsFlow.value = DEFAULT_WIDGETS_WITHOUT_AI.reversed()
+
+            // THEN
+            verify(selectedSite, never()).get()
+            assertThat(states.last()).isEqualTo(stateBeforeReset)
+        }
 
     @Test
     fun `when feedback is due, then show the feedback card`() = testBlocking {
