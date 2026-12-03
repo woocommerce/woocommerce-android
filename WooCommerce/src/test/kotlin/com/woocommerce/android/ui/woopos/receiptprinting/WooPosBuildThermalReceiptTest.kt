@@ -390,6 +390,8 @@ class WooPosBuildThermalReceiptTest {
             val receipt = sut(ORDER_ID, null)
 
             // THEN
+            assertThat(receipt?.storeName).isEqualTo("Everyday Pay")
+            assertThat(receipt?.storeAddress).isEqualTo("12345 Example Street S, Springfield Heights, CA 90000")
             assertThat(receipt?.storePhone).isEqualTo("05555 465 5556")
             assertThat(receipt?.storeEmail).isEqualTo("shop@everyday-pay.example")
             assertThat(receipt?.refundPolicy).isEqualTo("Returns accepted within 30 days with the original receipt.")
@@ -408,6 +410,7 @@ class WooPosBuildThermalReceiptTest {
 
             // THEN
             assertThat(receipt?.storeName).isEqualTo("Cached Pay")
+            assertThat(receipt?.storeAddress).isEqualTo("1 Old Road, Springfield, CA 90000")
             assertThat(receipt?.storePhone).isEqualTo("01111 111 1111")
             assertThat(receipt?.storeEmail).isEqualTo("old@everyday-pay.example")
             assertThat(receipt?.refundPolicy).isEqualTo("No returns.")
@@ -541,6 +544,7 @@ class WooPosBuildThermalReceiptTest {
 
         val STALE_RECEIPT_INFO = RECEIPT_INFO.copy(
             storeName = "Cached Pay",
+            address = "1 Old Road, Springfield, CA 90000",
             phone = "01111 111 1111",
             email = "old@everyday-pay.example",
             refundPolicy = "No returns.",
