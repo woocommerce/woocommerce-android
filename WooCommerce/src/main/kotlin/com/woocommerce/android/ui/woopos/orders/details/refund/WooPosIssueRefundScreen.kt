@@ -756,7 +756,6 @@ private fun RefundContentStepButtons(
             )
         }
         WooPosRefundState.Content.RefundStep.ConfirmRefund -> {
-            // Cancel takes the place of Continue, so a double tap on Continue must not reach it.
             val buttonState by rememberTapGuardedButtonState()
             WooPosButton(
                 text = stringResource(R.string.woopos_orders_yes_proceed),
