@@ -34,17 +34,17 @@ class WooPosLockSettings @Inject constructor(
     suspend fun update(
         localSiteId: Int,
         change: (WooPosLockPreferences) -> WooPosLockPreferences,
-    ) {
-        try {
-            dataStore.edit {
-                val saved = change(it.lockPreferences(localSiteId))
-                it[locksInBackgroundKey(localSiteId)] = saved.locksInBackground
-                it[locksAfterSaleKey(localSiteId)] = saved.locksAfterSale
-                it[inactivityTimeoutKey(localSiteId)] = saved.inactivityTimeout.minutes
-            }
-        } catch (e: IOException) {
-            WooLog.e(WooLog.T.POS, "Unable to save POS lock settings: ${e.javaClass.simpleName}")
+    ): Boolean = try {
+        dataStore.edit {
+            val saved = change(it.lockPreferences(localSiteId))
+            it[locksInBackgroundKey(localSiteId)] = saved.locksInBackground
+            it[locksAfterSaleKey(localSiteId)] = saved.locksAfterSale
+            it[inactivityTimeoutKey(localSiteId)] = saved.inactivityTimeout.minutes
         }
+        true
+    } catch (e: IOException) {
+        WooLog.e(WooLog.T.POS, "Unable to save POS lock settings: ${e.javaClass.simpleName}")
+        false
     }
 
     private fun Preferences.lockPreferences(localSiteId: Int): WooPosLockPreferences {

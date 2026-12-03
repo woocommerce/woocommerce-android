@@ -30,6 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.data.WOO_POS_ONBOARDING_VIDEO_URL
 
 /**
@@ -131,6 +132,7 @@ internal fun WooPosOnboardingVideoDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .reportWooPosUserActivity()
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .systemBarsPadding(),
         ) {

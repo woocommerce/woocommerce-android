@@ -27,6 +27,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,9 +61,14 @@ fun WooPosBottomSheet(
                 topEnd = WooPosCornerRadius.Large.value,
             ),
             containerColor = MaterialTheme.colorScheme.surfaceBright,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            dragHandle = { BottomSheetDefaults.DragHandle(modifier = Modifier.reportWooPosUserActivity()) },
         ) {
-            AnimatedVisibility(visible = true, enter = EnterTransition.None, exit = ExitTransition.None) {
+            AnimatedVisibility(
+                visible = true,
+                modifier = Modifier.reportWooPosUserActivity(),
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
+            ) {
                 content()
             }
         }

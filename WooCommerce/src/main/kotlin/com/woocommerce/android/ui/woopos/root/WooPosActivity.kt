@@ -3,9 +3,11 @@ package com.woocommerce.android.ui.woopos.root
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
@@ -52,8 +54,10 @@ class WooPosActivity : AppCompatActivity() {
         lifecycle.addObserver(wooPosPeriodicSyncFacade)
 
         setContent {
-            WooPosTheme {
-                WooPosRootScreen(modifier = Modifier.gesturesOrButtonsNavigationPadding())
+            CompositionLocalProvider(LocalWooPosUserActivity provides autoLock::onUserActivity) {
+                WooPosTheme {
+                    WooPosRootScreen(modifier = Modifier.gesturesOrButtonsNavigationPadding())
+                }
             }
         }
     }

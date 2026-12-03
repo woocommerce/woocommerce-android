@@ -55,9 +55,10 @@ class WooPosLockSettingsTest {
         )
 
         // WHEN
-        lockSettings.update(SITE_ID) { saved }
+        val result = lockSettings.update(SITE_ID) { saved }
 
         // THEN
+        assertThat(result).isTrue()
         assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(saved)
         assertThat(lockSettings.preferences(SITE_ID + 1).first()).isEqualTo(WooPosLockPreferences())
     }
@@ -74,7 +75,7 @@ class WooPosLockSettingsTest {
     }
 
     @Test
-    fun `given storage cannot be written, when preferences are saved, then the failure does not reach the caller`() =
+    fun `given storage cannot be written, when preferences are saved, then the caller receives a failed result`() =
         runTest {
             // GIVEN
             val failingDataStore = object : DataStore<Preferences> {
@@ -84,12 +85,10 @@ class WooPosLockSettingsTest {
             }
 
             // WHEN
-            val result = runCatching {
-                WooPosLockSettings(failingDataStore).update(SITE_ID) { it.copy(locksAfterSale = true) }
-            }
+            val result = WooPosLockSettings(failingDataStore).update(SITE_ID) { it.copy(locksAfterSale = true) }
 
             // THEN
-            assertThat(result.isSuccess).isTrue()
+            assertThat(result).isFalse()
         }
 
     @Test

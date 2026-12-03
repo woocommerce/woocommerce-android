@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition
@@ -63,7 +63,7 @@ fun WooPosMoneyInputField(
     preselectText: Boolean = false,
     fillWidth: Boolean = false,
 ) {
-    val activity = LocalActivity.current
+    val onUserActivity = LocalWooPosUserActivity.current
     val visualTransformation = remember(currencySymbol, currencyPosition) {
         CurrencyVisualTransformation(
             currencySymbol = currencySymbol,
@@ -144,7 +144,7 @@ fun WooPosMoneyInputField(
         BasicTextField(
             value = textFieldValue,
             onValueChange = onValueChange@{ updatedValue ->
-                activity?.onUserInteraction()
+                onUserActivity()
                 if (updatedValue.text == textFieldValue.text) {
                     textFieldValue = updatedValue
                     return@onValueChange
@@ -202,7 +202,7 @@ fun WooPosInputField(
     fillWidth: Boolean = false,
     preselectText: Boolean = false,
 ) {
-    val activity = LocalActivity.current
+    val onUserActivity = LocalWooPosUserActivity.current
     var labelWidth by remember { mutableIntStateOf(0) }
 
     // Mirrors the String overload of BasicTextField, but lets the initial selection cover the whole text.
@@ -252,7 +252,7 @@ fun WooPosInputField(
         BasicTextField(
             value = textFieldValue,
             onValueChange = { newValue ->
-                activity?.onUserInteraction()
+                onUserActivity()
                 textFieldValueState = newValue
                 if (value != newValue.text) onValueChange(newValue.text)
             },

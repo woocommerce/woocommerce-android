@@ -14,7 +14,6 @@ import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderFacade
 import com.woocommerce.android.ui.woopos.common.data.WooPosRetrieveOrderRefunds
 import com.woocommerce.android.ui.woopos.orders.WooPosGetPaymentMethod
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundPreconditionReason
@@ -60,7 +59,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
     private val refundSubmissionProcessor: WooPosRefundSubmissionProcessor,
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val cardReaderFacade: WooPosCardReaderFacade,
-    private val autoLock: WooPosAutoLock,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -255,7 +253,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
     }
 
     fun onUIEvent(event: WooPosRefundUIEvent) {
-        autoLock.onUserActivity()
         when (event) {
             WooPosRefundUIEvent.RefundFlowOpened -> loadRefundableItems()
             WooPosRefundUIEvent.RefundFlowDismissed -> handleRefundFlowDismissed()

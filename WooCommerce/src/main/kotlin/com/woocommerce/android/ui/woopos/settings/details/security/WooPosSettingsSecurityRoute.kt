@@ -40,7 +40,9 @@ internal fun WooPosSettingsSecurityRoute(
             }
         },
         onDeleteCashierPIN = viewModel::deleteCashierPIN,
-        onLockPreferencesChanged = viewModel::updateLockPreferences,
+        onBackgroundLockChanged = viewModel::updateBackgroundLock,
+        onAfterSaleLockChanged = viewModel::updateAfterSaleLock,
+        onInactivityTimeoutChanged = viewModel::updateInactivityTimeout,
         isAppPinned = state is WooPosSettingsSecurityState.Protected && rememberIsAppPinned(),
         onSetUpAppPinning = onShowAppPinningGuide,
         onProtectionTurnedOff = {

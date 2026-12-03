@@ -70,6 +70,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIco
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
@@ -82,7 +83,9 @@ fun WooPosSettingsSecurityScreen(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
-    onLockPreferencesChanged: ((WooPosLockPreferences) -> WooPosLockPreferences) -> Unit,
+    onBackgroundLockChanged: (Boolean) -> Unit,
+    onAfterSaleLockChanged: (Boolean) -> Unit,
+    onInactivityTimeoutChanged: (WooPosInactivityLockTimeout) -> Unit,
     isAppPinned: Boolean,
     onSetUpAppPinning: () -> Unit,
 ) {
@@ -124,9 +127,17 @@ fun WooPosSettingsSecurityScreen(
             onProtectionTurnedOff,
             onChangePIN,
             onDeleteCashierPIN,
-            onLockPreferencesChanged,
-            isAppPinned,
-            onSetUpAppPinning,
+            lockSettings = {
+                LockSettingsCard(
+                    preferences = state.lockPreferences,
+                    saveFailed = state.lockPreferencesSaveFailed,
+                    onBackgroundLockChanged = onBackgroundLockChanged,
+                    onAfterSaleLockChanged = onAfterSaleLockChanged,
+                    onInactivityTimeoutChanged = onInactivityTimeoutChanged,
+                )
+            },
+            isAppPinned = isAppPinned,
+            onSetUpAppPinning = onSetUpAppPinning,
         )
     }
 }
@@ -155,7 +166,7 @@ private fun SecurityCards(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
-    onLockPreferencesChanged: ((WooPosLockPreferences) -> WooPosLockPreferences) -> Unit,
+    lockSettings: @Composable () -> Unit,
     isAppPinned: Boolean,
     onSetUpAppPinning: () -> Unit,
 ) {
@@ -229,7 +240,7 @@ private fun SecurityCards(
                 )
             }
         }
-        LockSettingsCard(state.lockPreferences, onLockPreferencesChanged)
+        lockSettings()
         SecurityCard(stringResource(R.string.woopos_security_device_security)) {
             SecurityRow(
                 title = stringResource(R.string.woopos_security_app_pinning),
@@ -406,21 +417,31 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
 @Composable
 private fun LockSettingsCard(
     preferences: WooPosLockPreferences,
-    onChanged: ((WooPosLockPreferences) -> WooPosLockPreferences) -> Unit,
+    saveFailed: Boolean,
+    onBackgroundLockChanged: (Boolean) -> Unit,
+    onAfterSaleLockChanged: (Boolean) -> Unit,
+    onInactivityTimeoutChanged: (WooPosInactivityLockTimeout) -> Unit,
 ) {
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val inactivityTimeout = preferences.inactivityTimeout
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
+        if (saveFailed) {
+            WooPosText(
+                text = stringResource(R.string.woopos_security_lock_settings_save_failed),
+                style = WooPosTypography.BodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         SecurityToggle(
             stringResource(R.string.woopos_security_lock_on_background),
             preferences.locksInBackground,
-            { value -> onChanged { it.copy(locksInBackground = value) } },
+            onBackgroundLockChanged,
         )
         SecurityDivider()
         SecurityToggle(
             stringResource(R.string.woopos_security_lock_after_sale),
             preferences.locksAfterSale,
-            { value -> onChanged { it.copy(locksAfterSale = value) } },
+            onAfterSaleLockChanged,
         )
         SecurityDivider()
         val selectionLabel = stringResource(
@@ -452,7 +473,9 @@ private fun LockSettingsCard(
                     )
                 }
                 DropdownMenu(
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    modifier = Modifier
+                        .reportWooPosUserActivity()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
                     expanded = pickerOpen,
                     onDismissRequest = { pickerOpen = false },
                 ) {
@@ -461,7 +484,7 @@ private fun LockSettingsCard(
                             modifier = Modifier.semantics { selected = timeout == inactivityTimeout },
                             text = { WooPosText(inactivityLabel(timeout), style = WooPosTypography.BodyMedium) },
                             onClick = {
-                                onChanged { it.copy(inactivityTimeout = timeout) }
+                                onInactivityTimeoutChanged(timeout)
                                 pickerOpen = false
                             },
                             trailingIcon = if (timeout == inactivityTimeout) {
@@ -534,7 +557,9 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinne
             onProtectionTurnedOff = {},
             onChangePIN = {},
             onDeleteCashierPIN = {},
-            onLockPreferencesChanged = {},
+            onBackgroundLockChanged = {},
+            onAfterSaleLockChanged = {},
+            onInactivityTimeoutChanged = {},
             isAppPinned = isAppPinned,
             onSetUpAppPinning = {},
         )

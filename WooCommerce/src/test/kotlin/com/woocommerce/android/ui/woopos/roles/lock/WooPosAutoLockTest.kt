@@ -62,6 +62,28 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given POS is unprotected, when observing inactivity, then settings are not read until unlock`() = runTest {
+        // GIVEN
+        sessionState.value = WooPosAccessSessionState.Unprotected
+        startInactivityTimer()
+
+        // WHEN
+        advanceTimeBy(ONE_MINUTE + 1)
+
+        // THEN
+        verify(lockSettings, never()).preferences(SITE_ID)
+        verify(accessSession, never()).lock()
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+        advanceTimeBy(ONE_MINUTE + 1)
+
+        // THEN
+        verify(lockSettings).preferences(SITE_ID)
+        verify(accessSession).lock()
+    }
+
+    @Test
     fun `given unlocked staff, when they interact before the timeout, then the full timeout restarts`() = runTest {
         // GIVEN
         startInactivityTimer()

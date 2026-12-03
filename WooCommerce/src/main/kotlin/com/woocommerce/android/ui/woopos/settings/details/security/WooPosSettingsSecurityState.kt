@@ -11,5 +11,6 @@ sealed interface WooPosSettingsSecurityState {
         val hasCashierPIN: Boolean,
         val removalFailed: Boolean,
         val lockPreferences: WooPosLockPreferences,
+        val lockPreferencesSaveFailed: Boolean = false,
     ) : WooPosSettingsSecurityState
 }

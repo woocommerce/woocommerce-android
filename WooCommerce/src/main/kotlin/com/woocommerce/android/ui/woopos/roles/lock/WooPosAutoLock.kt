@@ -14,9 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -40,14 +40,16 @@ class WooPosAutoLock @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun lockAfterInactivity() {
-        selectedSite.observe()
-            .map { it?.id }
+        combine(selectedSite.observe(), accessSession.state) { site, session ->
+            site?.id?.takeIf { session is WooPosAccessSessionState.Unlocked }
+        }
             .distinctUntilChanged()
-            .flatMapLatest { id -> if (id == null) emptyFlow() else lockSettings.preferences(id) }
-            .flatMapLatest { preferences ->
-                combine(accessSession.state, isPaymentInProgress, userActivity) { session, isPaying, _ ->
-                    preferences.inactivityTimeout.duration.takeIf {
-                        session is WooPosAccessSessionState.Unlocked && !isPaying
+            .flatMapLatest { id ->
+                if (id == null) {
+                    flowOf(null)
+                } else {
+                    combine(lockSettings.preferences(id), isPaymentInProgress, userActivity) { preferences, paying, _ ->
+                        preferences.inactivityTimeout.duration.takeUnless { paying }
                     }
                 }
             }

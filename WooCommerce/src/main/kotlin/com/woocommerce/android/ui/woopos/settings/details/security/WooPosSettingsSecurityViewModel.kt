@@ -7,6 +7,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -64,10 +66,24 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
         readJob = viewModelScope.launch { read()?.let { _state.value = it } }
     }
 
-    fun updateLockPreferences(change: (WooPosLockPreferences) -> WooPosLockPreferences) {
+    fun updateBackgroundLock(enabled: Boolean) = updateLockPreferences { it.copy(locksInBackground = enabled) }
+
+    fun updateAfterSaleLock(enabled: Boolean) = updateLockPreferences { it.copy(locksAfterSale = enabled) }
+
+    fun updateInactivityTimeout(timeout: WooPosInactivityLockTimeout) =
+        updateLockPreferences { it.copy(inactivityTimeout = timeout) }
+
+    private fun updateLockPreferences(change: (WooPosLockPreferences) -> WooPosLockPreferences) {
         val id = selectedSite.getOrNull()?.id ?: return
         if (_state.value !is Protected || !canManagePINs()) return
-        viewModelScope.launch { lockSettings.update(id, change) }
+        viewModelScope.launch {
+            val saved = lockSettings.update(id, change)
+            if (isSelected(id) && canManagePINs()) {
+                _state.update { state ->
+                    if (state is Protected) state.copy(lockPreferencesSaveFailed = !saved) else state
+                }
+            }
+        }
     }
 
     suspend fun removeProtection(): Boolean = removePIN(WooPosLocalRole.ADMIN)

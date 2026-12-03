@@ -122,12 +122,13 @@ class WooPosSettingsSecurityViewModelTest {
         whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
             val change = it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)
             savedPreferences.value = change(savedPreferences.value)
+            true
         }
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         // WHEN
-        viewModel.updateLockPreferences { it.copy(locksAfterSale = true) }
+        viewModel.updateAfterSaleLock(true)
         advanceUntilIdle()
 
         // THEN
@@ -154,21 +155,41 @@ class WooPosSettingsSecurityViewModelTest {
         }
 
     @Test
-    fun `given a save that does not change storage, when a lock choice changes, then the saved choice stays shown`() =
+    fun `given a save fails, when a lock choice changes, then Security reports the error and shows the saved value`() =
         runTest {
             // GIVEN
             givenAdminSession(ADMIN)
+            whenever(lockSettings.update(eq(1), any())).thenReturn(false)
             val viewModel = createViewModel()
             advanceUntilIdle()
 
             // WHEN
-            viewModel.updateLockPreferences { it.copy(locksAfterSale = true) }
+            viewModel.updateAfterSaleLock(true)
             advanceUntilIdle()
 
             // THEN
-            verify(lockSettings).update(eq(1), any())
-            assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(WooPosLockPreferences())
+            val state = viewModel.state.value as Protected
+            assertThat(state.lockPreferencesSaveFailed).isTrue()
+            assertThat(state.lockPreferences).isEqualTo(WooPosLockPreferences())
         }
+
+    @Test
+    fun `given a save failed, when a retry succeeds, then Security clears the error`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        whenever(lockSettings.update(eq(1), any())).thenReturn(false, true)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat((viewModel.state.value as Protected).lockPreferencesSaveFailed).isFalse()
+    }
 
     @Test
     fun `given Cashier on Security, when a lock choice changes, then nothing is saved`() = runTest {
@@ -179,7 +200,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // WHEN
-        viewModel.updateLockPreferences { it.copy(locksAfterSale = true) }
+        viewModel.updateAfterSaleLock(true)
         advanceUntilIdle()
 
         // THEN
