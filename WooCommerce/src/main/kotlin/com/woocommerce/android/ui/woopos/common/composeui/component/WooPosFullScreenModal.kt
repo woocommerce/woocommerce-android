@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -114,7 +113,12 @@ private fun FullScreenModalHeader(
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = WooPosIconSize.XLarge.value)
-            .padding(horizontal = WooPosSpacing.Small.value, vertical = WooPosSpacing.Small.value),
+            .padding(
+                start = if (onBackClick != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
+                end = WooPosSpacing.Small.value,
+                top = WooPosSpacing.Small.value,
+                bottom = WooPosSpacing.Small.value,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
@@ -123,8 +127,6 @@ private fun FullScreenModalHeader(
                 contentDescription = stringResource(R.string.back),
                 onClick = onBackClick,
             )
-        } else {
-            Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
         }
         if (title == null) {
             Spacer(

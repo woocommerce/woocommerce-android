@@ -25,9 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
@@ -51,20 +53,23 @@ fun WooPosRefundDetailsDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_orders_details_refund_details_background
         ),
+        phoneStyle = WooPosPhoneModalStyle.FullScreen(title = dialogState.label),
         onCloseClick = onDismissRequest,
         onDismissRequest = onDismissRequest,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            WooPosText(
-                text = dialogState.label,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = WooPosSpacing.XLarge.value),
-            )
+            if (LocalWooPosModalStyle.current !is WooPosPhoneModalStyle.FullScreen) {
+                WooPosText(
+                    text = dialogState.label,
+                    style = WooPosTypography.Heading,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = WooPosSpacing.XLarge.value),
+                )
+            }
 
             WooPosLazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
@@ -176,7 +181,7 @@ private fun TotalRowLine(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WooPosText(
@@ -184,6 +189,7 @@ private fun TotalRowLine(
             style = if (boldLabel) WooPosTypography.BodyLarge else WooPosTypography.BodyMedium,
             fontWeight = if (boldLabel) FontWeight.Bold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
         WooPosText(
             text = value,
