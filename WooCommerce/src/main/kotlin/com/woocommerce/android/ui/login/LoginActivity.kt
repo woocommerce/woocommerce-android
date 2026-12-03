@@ -82,6 +82,8 @@ import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
 import dagger.android.HasAndroidInjector
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.greenrobot.eventbus.Subscribe
@@ -252,8 +254,8 @@ class LoginActivity :
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
 
-    internal var resolvingPOSEntry = true
-        private set
+    private val _resolvingPOSEntry = MutableStateFlow(true)
+    internal val resolvingPOSEntry = _resolvingPOSEntry.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -261,7 +263,7 @@ class LoginActivity :
         if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
         if (!SelectedSite.hasSelectedSiteId(this)) {
             initializeLogin(savedInstanceState)
-            resolvingPOSEntry = false
+            _resolvingPOSEntry.value = false
             return
         }
         lifecycleScope.launch {
@@ -269,10 +271,10 @@ class LoginActivity :
                 if (!isFinishing) initializeLogin(savedInstanceState)
             } else {
                 setIntent(Intent(this@LoginActivity, LoginActivity::class.java))
-                WooPosActivity.showPOS(this@LoginActivity)
-                finish()
+                WooPosActivity.showPOS(this@LoginActivity, finishEntry = true)
+                return@launch
             }
-            resolvingPOSEntry = false
+            _resolvingPOSEntry.value = false
         }
     }
 

@@ -518,81 +518,72 @@ class WooPosCartViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            if (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES)) {
-                return@launch
-            }
+            if (!canApplyScan(scope)) return@launch
             barcodeEventTracker.trackBarcodeEvent(result)
-            if (scope != accessSession.approvalScope() || !accessSession.allows(WooPosCapability.PROCESS_SALES)) {
-                return@launch
-            }
+            if (!canApplyScan(scope)) return@launch
 
+            handleNewTransactionIfNeeded()
             when (result) {
-                is BarcodeInputDetector.BarcodeResult.Success -> {
-                    processBarcodeSuccess(result.barcode)
-                }
-
-                is BarcodeInputDetector.BarcodeResult.Error -> {
-                    processBarcodeError(result)
-                }
+                is BarcodeInputDetector.BarcodeResult.Success -> processBarcodeSuccess(result.barcode, scope)
+                is BarcodeInputDetector.BarcodeResult.Error -> processBarcodeError(result, scope)
             }
         }
     }
 
-    private suspend fun processBarcodeSuccess(barcode: String) {
-        handleNewTransactionIfNeeded()
-        val itemNumber = getItemNumber()
+    private fun canApplyScan(scope: WooPosAccessSession.ApprovalScope?): Boolean =
+        scope == accessSession.approvalScope() && accessSession.allows(WooPosCapability.PROCESS_SALES)
 
-        WooPosCartItemViewState.Loading(itemNumber = itemNumber, name = barcode).let { loadingItem ->
+    private suspend fun processBarcodeSuccess(barcode: String, scope: WooPosAccessSession.ApprovalScope?) {
+        if (!canApplyScan(scope)) return
+        val loadingItem = WooPosCartItemViewState.Loading(itemNumber = getItemNumber(), name = barcode)
+        updateCartItem(loadingItem)
+
+        try {
             analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = loadingItem))
-            updateCartItem(loadingItem)
+            if (!canApplyScan(scope)) return
+            val result = searchByIdentifier(barcode)
+            if (pendingScanItems(loadingItem) == null) {
+                wooPosLogWrapper.w("Item no longer in the cart. Ignoring barcode scan result.")
+                return
+            }
+            val cartItem = result.mapToCartItem(identifier = barcode, itemNumber = loadingItem.itemNumber)
+            if (!canApplyScan(scope) || pendingScanItems(loadingItem) == null) return
+            updateCartItem(cartItem)
+
+            if (cartItem is WooPosCartItemViewState.Error) soundHelper.playBarcodeScanFailure()
+            analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = cartItem))
+        } finally {
+            pendingScanItems(loadingItem)?.let { body ->
+                val remaining = body.itemsInCart.filterNot { it === loadingItem }
+                _state.value = _state.value.copy(
+                    body = if (remaining.isEmpty()) WooPosCartState.Body.Empty else body.copy(itemsInCart = remaining)
+                )
+                if (remaining.isEmpty()) sendEventToParent(ChildToParentEvent.CartEmptied)
+            }
         }
-
-        val searchResult = searchByIdentifier(barcode)
-
-        if (!isItemStillInCart(itemNumber)) {
-            wooPosLogWrapper.w("Item no longer in the cart. Ignoring barcode scan result.")
-            return
-        }
-
-        val cartItem = searchResult.mapToCartItem(identifier = barcode, itemNumber = itemNumber)
-        if (cartItem is WooPosCartItemViewState.Error) {
-            soundHelper.playBarcodeScanFailure()
-        }
-
-        analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = cartItem))
-        updateCartItem(cartItem)
     }
 
-    private suspend fun processBarcodeError(result: BarcodeInputDetector.BarcodeResult.Error) {
-        handleNewTransactionIfNeeded()
-        val itemNumber = getItemNumber()
-        val errorMessage = when (result.failureReason) {
-            BarcodeInputDetector.FailureReason.TOO_SHORT -> {
-                resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_too_short)
-            }
-
-            BarcodeInputDetector.FailureReason.NO_TERMINATOR -> {
-                resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_no_terminator)
-            }
+    private fun pendingScanItems(loadingItem: WooPosCartItemViewState.Loading): WooPosCartState.Body.WithItems? =
+        (_state.value.body as? WooPosCartState.Body.WithItems)?.takeIf { body ->
+            body.itemsInCart.any { it === loadingItem }
         }
 
-        val errorItem = WooPosCartItemViewState.Error(
-            itemNumber = itemNumber,
-            name = result.barcode,
-            message = errorMessage
-        )
+    private suspend fun processBarcodeError(
+        result: BarcodeInputDetector.BarcodeResult.Error,
+        scope: WooPosAccessSession.ApprovalScope?,
+    ) {
+        val errorMessage = when (result.failureReason) {
+            BarcodeInputDetector.FailureReason.TOO_SHORT ->
+                resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_too_short)
 
+            BarcodeInputDetector.FailureReason.NO_TERMINATOR ->
+                resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_no_terminator)
+        }
+        if (!canApplyScan(scope)) return
+        val errorItem = WooPosCartItemViewState.Error(getItemNumber(), result.barcode, errorMessage)
+        updateCartItem(errorItem)
         soundHelper.playBarcodeScanFailure()
         analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = errorItem))
-        updateCartItem(errorItem)
-    }
-
-    private fun isItemStillInCart(itemNumber: Int): Boolean {
-        val body = _state.value.body
-        return when (body) {
-            is WooPosCartState.Body.Empty -> false
-            is WooPosCartState.Body.WithItems -> body.itemsInCart.any { it.itemNumber == itemNumber }
-        }
     }
 
     private fun getItemNumber(): Int {

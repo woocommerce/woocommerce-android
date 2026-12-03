@@ -11,6 +11,7 @@ class WooPosRestorePOS @Inject constructor(
     private val lockSettings: WooPosLockSettings,
 ) {
     suspend operator fun invoke(): Boolean {
+        if (selectedSite.getOrNull() == null) return false
         featureFlags.awaitRemoteFlagsLoaded()
         if (!featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)) return false
         while (true) {

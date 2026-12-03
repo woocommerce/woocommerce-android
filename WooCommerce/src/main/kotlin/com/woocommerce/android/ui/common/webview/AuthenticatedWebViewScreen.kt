@@ -13,21 +13,20 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
 import com.woocommerce.android.ui.compose.component.web.WCWebView
+import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WithWooPosWebSession
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosIsolatedWebView
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import org.wordpress.android.fluxc.network.UserAgent
 
 @Composable
 fun AuthenticatedWebViewScreen(
     viewViewModel: AuthenticatedWebViewViewModel,
-    posSessionState: WooPosAccessSessionState?,
-    canAuthenticate: () -> Boolean,
+    posSession: WooPosAccessSession?,
 ) {
     AuthenticatedWebViewScreen(
         viewState = viewViewModel.viewState,
-        posSessionState = posSessionState,
-        canAuthenticate = canAuthenticate,
+        posSession = posSession,
         wpcomWebViewAuthenticator = viewViewModel.webViewAuthenticator,
         userAgent = viewViewModel.userAgent,
         onUrlLoaded = viewViewModel::onUrlLoaded,
@@ -38,8 +37,7 @@ fun AuthenticatedWebViewScreen(
 @Composable
 private fun AuthenticatedWebViewScreen(
     viewState: AuthenticatedWebViewViewModel.ViewState,
-    posSessionState: WooPosAccessSessionState?,
-    canAuthenticate: () -> Boolean,
+    posSession: WooPosAccessSession?,
     wpcomWebViewAuthenticator: WebViewAuthenticator,
     userAgent: UserAgent,
     onUrlLoaded: (String) -> Unit,
@@ -69,30 +67,30 @@ private fun AuthenticatedWebViewScreen(
         }
     ) { paddingValues ->
         val contentModifier = Modifier.padding(paddingValues).fillMaxSize()
-        val protected = posSessionState != null && posSessionState != WooPosAccessSessionState.Unprotected
-        if (protected && !canAuthenticate()) {
-            WooPosTheme {
-                if (!posSessionState.isLocked) {
+        WithWooPosWebSession(posSession) { protected, canAuthenticate, isCurrent ->
+            val onCurrentUrlLoaded: (String) -> Unit = { url -> if (isCurrent()) onUrlLoaded(url) }
+            if (protected && !canAuthenticate()) {
+                WooPosTheme {
                     WooPosIsolatedWebView(
                         url = viewState.urlToLoad,
                         userAgent = userAgent,
                         modifier = contentModifier,
-                        onUrlLoaded = onUrlLoaded,
+                        onUrlLoaded = onCurrentUrlLoaded,
                     )
                 }
+            } else {
+                WCWebView(
+                    url = viewState.urlToLoad,
+                    userAgent = userAgent,
+                    authenticator = wpcomWebViewAuthenticator,
+                    canAuthenticate = canAuthenticate,
+                    disablePopups = protected,
+                    onRelease = { if (protected) it.destroy() },
+                    onUrlLoaded = onCurrentUrlLoaded,
+                    captureBackPresses = viewState.captureBackButton,
+                    modifier = contentModifier,
+                )
             }
-        } else if (posSessionState?.isLocked != true) {
-            WCWebView(
-                url = viewState.urlToLoad,
-                userAgent = userAgent,
-                authenticator = wpcomWebViewAuthenticator,
-                canAuthenticate = canAuthenticate,
-                disablePopups = protected,
-                onRelease = { if (protected) it.destroy() },
-                onUrlLoaded = onUrlLoaded,
-                captureBackPresses = viewState.captureBackButton,
-                modifier = contentModifier,
-            )
         }
     }
 }

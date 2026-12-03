@@ -146,6 +146,8 @@ import com.woocommerce.android.widgets.AppRatingDialog
 import com.woocommerce.android.widgets.DisabledAppBarLayoutBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.login.LoginAnalyticsListener
@@ -374,9 +376,10 @@ class MainActivity :
     }
 
     @Inject lateinit var restorePOS: WooPosRestorePOS
-    internal var resolvingPOSLaunch = true
-        private set
+    private val _resolvingPOSLaunch = MutableStateFlow(true)
+    internal val resolvingPOSLaunch = _resolvingPOSLaunch.asStateFlow()
     private var posLaunchJob: Job? = null
+    private var resumePending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -403,7 +406,7 @@ class MainActivity :
 
     private fun resolvePOSEntry(savedInstanceState: Bundle?) {
         posLaunchJob?.cancel()
-        resolvingPOSLaunch = true
+        _resolvingPOSLaunch.value = true
         if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
             val keepPOS = if (isLauncherEntry()) {
@@ -412,25 +415,18 @@ class MainActivity :
                 !WooPosActivity.canNavigateOutsidePOS(restorePOS)
             }
             if (keepPOS) {
-                val launcherEntry = isLauncherEntry()
                 setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                if (launcherEntry) {
-                    startActivity(
-                        WooPosActivity.createIntent(this@MainActivity, true)
-                    )
-                } else {
-                    WooPosActivity.showPOS(this@MainActivity)
-                }
-                finish()
+                WooPosActivity.showPOS(this@MainActivity, finishEntry = true)
             } else {
                 WooPosActivity.protectMainTaskRecents(this@MainActivity, hide = false)
-                resolvingPOSLaunch = false
                 if (!::binding.isInitialized) {
                     initializeMainContent(savedInstanceState)
                 } else {
                     binding.root.isVisible = true
                     if (savedInstanceState == null) handleMainIntent()
                 }
+                _resolvingPOSLaunch.value = false
+                if (resumePending && ::binding.isInitialized) onMainContentResumed()
             }
         }
     }
@@ -510,7 +506,6 @@ class MainActivity :
         }
 
         viewModel.showFeatureAnnouncementIfNeeded()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onMainContentResumed()
     }
 
     private fun handleIncomingImages() {
@@ -537,10 +532,12 @@ class MainActivity :
 
     override fun onResume() {
         super.onResume()
-        if (::binding.isInitialized && !resolvingPOSLaunch) onMainContentResumed()
+        resumePending = true
+        if (::binding.isInitialized && !resolvingPOSLaunch.value) onMainContentResumed()
     }
 
     private fun onMainContentResumed() {
+        resumePending = false
         AnalyticsTracker.trackViewShown(this)
 
         // Track if App was opened from a widget
@@ -565,6 +562,7 @@ class MainActivity :
     }
 
     override fun onPause() {
+        resumePending = false
         if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         super.onPause()
     }

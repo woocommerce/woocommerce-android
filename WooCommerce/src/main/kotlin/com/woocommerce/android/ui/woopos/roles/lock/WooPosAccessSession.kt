@@ -110,6 +110,13 @@ class WooPosAccessSession @Inject constructor(
         if (_state.value.isLocked) refreshWait()
     }
 
+    internal suspend fun preparePINActivation(canCommit: () -> Boolean): Boolean {
+        val id = localSiteId ?: return false
+        return lockSettings.setPOSActive(id, true) {
+            isSessionCurrent && state.value == WooPosAccessSessionState.Unprotected && canCommit()
+        }
+    }
+
     internal suspend fun end(): Boolean {
         if (retired) return false
         if (!isEnabled) return true

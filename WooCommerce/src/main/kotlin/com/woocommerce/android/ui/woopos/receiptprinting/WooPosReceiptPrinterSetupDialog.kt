@@ -118,6 +118,7 @@ fun WooPosReceiptPrinterSetupDialog(
 
     WooPosReceiptPrinterSetupDialogContent(
         state = state,
+        keepBehindLock = source == ReceiptPrinterSetupSource.PRINT_RECEIPT,
         onDismiss = onDismiss,
         onGrantPermissionClicked = requestBluetoothPermission,
         onOpenAppSettingsClicked = viewModel::onOpenAppSettingsClicked,
@@ -134,6 +135,7 @@ fun WooPosReceiptPrinterSetupDialog(
 @Composable
 private fun WooPosReceiptPrinterSetupDialogContent(
     state: WooPosReceiptPrinterConnectionState,
+    keepBehindLock: Boolean,
     onDismiss: () -> Unit,
     onGrantPermissionClicked: () -> Unit,
     onOpenAppSettingsClicked: () -> Unit,
@@ -151,6 +153,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
         widthFraction = 0.55f,
         onCloseClick = if (state.showsCloseButton()) onDismiss else null,
         onDismissRequest = onDismiss,
+        keepBehindLock = keepBehindLock,
     ) {
         AnimatedContent(
             targetState = state,
@@ -451,6 +454,7 @@ private fun SetupDialogPreview(state: WooPosReceiptPrinterConnectionState) {
     WooPosTheme {
         WooPosReceiptPrinterSetupDialogContent(
             state = state,
+            keepBehindLock = false,
             onDismiss = {},
             onGrantPermissionClicked = {},
             onOpenAppSettingsClicked = {},

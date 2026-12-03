@@ -2003,6 +2003,29 @@ class WooPosCartViewModelTest {
         verifyNoInteractions(searchByIdentifier)
     }
 
+    @Test
+    fun `given a scan lookup is pending, when the operator changes, then its placeholder is removed`() = runTest {
+        // GIVEN
+        val barcode = "fixture"
+        val lookup = CompletableDeferred<WooPosSearchByIdentifierResult>()
+        whenever(searchByIdentifier(barcode)).doSuspendableAnswer { lookup.await() }
+        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+        val subject = createSut()
+        val states = subject.state.captureValues()
+        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success(barcode, 0)))
+        advanceUntilIdle()
+        assertThat(getItemsInCart(states)).containsExactly(WooPosCartItemViewState.Loading(1, barcode))
+
+        // WHEN
+        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 2))
+        val product = generateWooPosProduct(productId = 23L, productName = "Scanned Product")
+        lookup.complete(WooPosSearchByIdentifierResult.Success(product))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
+    }
+
     private fun createSut(): WooPosCartViewModel {
         return WooPosCartViewModel(
             childrenToParentEventSender,

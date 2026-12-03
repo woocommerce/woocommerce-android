@@ -35,6 +35,8 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.wordpress.android.login.LoginAnalyticsListener
 import org.wordpress.android.login.LoginMode
@@ -59,14 +61,14 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     private var retryButton: Button? = null
     private var retryContainer: ScrollView? = null
 
-    internal var resolvingPOSEntry = true
-        private set
+    private val _resolvingPOSEntry = MutableStateFlow(true)
+    internal val resolvingPOSEntry = _resolvingPOSEntry.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!SelectedSite.hasSelectedSiteId(this)) {
             initializeMagicLink(savedInstanceState)
-            resolvingPOSEntry = false
+            _resolvingPOSEntry.value = false
             return
         }
         lifecycleScope.launch {
@@ -74,10 +76,10 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
                 if (!isFinishing) initializeMagicLink(savedInstanceState)
             } else {
                 setIntent(Intent(this@MagicLinkInterceptActivity, MagicLinkInterceptActivity::class.java))
-                WooPosActivity.showPOS(this@MagicLinkInterceptActivity)
-                finish()
+                WooPosActivity.showPOS(this@MagicLinkInterceptActivity, finishEntry = true)
+                return@launch
             }
-            resolvingPOSEntry = false
+            _resolvingPOSEntry.value = false
         }
     }
 

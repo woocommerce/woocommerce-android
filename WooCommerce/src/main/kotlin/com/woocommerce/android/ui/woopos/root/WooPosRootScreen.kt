@@ -8,8 +8,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -40,17 +43,31 @@ import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
 fun WooPosRootScreen(
     modifier: Modifier = Modifier,
     lockViewModel: WooPosLockScreenViewModel = hiltViewModel(),
+) {
+    val lockState by lockViewModel.state.collectAsState()
+    val hasOpenedPOS = rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START, ProcessLifecycleOwner.get()) { lockViewModel.onAppForegrounded() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { lockViewModel.onAppBackgrounded() }
+
+    WooPosRootScreen(state = lockState, onUIEvent = lockViewModel::onUIEvent, modifier = modifier) {
+        if (hasOpenedPOS.value || !lockState.isLocked) {
+            SideEffect { hasOpenedPOS.value = true }
+            WooPosContent(lockViewModel)
+        }
+    }
+}
+
+@Composable
+private fun WooPosContent(
+    lockViewModel: WooPosLockScreenViewModel,
     approvalViewModel: WooPosApprovalViewModel = hiltViewModel(),
 ) {
     val rootController = rememberNavController()
     val activity = LocalActivity.current as WooPosActivity
     val homeViewModel: WooPosHomeViewModel = hiltViewModel()
-    val lockState by lockViewModel.state.collectAsState()
     val approvalState by approvalViewModel.state.collectAsState()
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approvalViewModel.dismiss() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START, ProcessLifecycleOwner.get()) { lockViewModel.onAppForegrounded() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { lockViewModel.onAppBackgrounded() }
     DisposableEffect(rootController, approvalViewModel) {
         val listener = NavController.OnDestinationChangedListener { _, _, _ -> approvalViewModel.dismiss() }
         rootController.addOnDestinationChangedListener(listener)
@@ -60,41 +77,39 @@ fun WooPosRootScreen(
         }
     }
 
-    WooPosRootScreen(state = lockState, onUIEvent = lockViewModel::onUIEvent, modifier = modifier) {
-        // Gate the default Activity finish when no destination handles Back.
-        BackHandler {
-            approvalViewModel.requestApproval(WooPosApprovalAction.Exit) {
-                activity.finishAuthorizedExit(returnToMain = true)
-            }
+    // Gate the default Activity finish when no destination handles Back.
+    BackHandler {
+        approvalViewModel.requestApproval(WooPosApprovalAction.Exit) {
+            activity.finishAuthorizedExit(returnToMain = true)
         }
-        CompositionLocalProvider(
-            LocalWooPosRequestApproval provides { action, perform ->
-                approvalViewModel.requestApproval(action, perform)
-            },
-        ) {
-            WooPosRootHost(
-                modifier = Modifier.fillMaxSize(),
-                rootController = rootController,
-                homeViewModel = homeViewModel,
-                onNavigationEvent = { event ->
-                    rootController.handleNavigationEvent(event, isLocked = lockViewModel.state.value.isLocked) { exit ->
-                        approvalViewModel.requestExit(
-                            event = exit,
-                            onExitFromHome = {
-                                if (!activity.isFinishing) {
-                                    homeViewModel.onExitConfirmed()
-                                    activity.finishAuthorizedExit(returnToMain = true)
-                                }
-                            },
-                            onExit = { activity.finishAuthorizedExit(returnToMain = true) },
-                        )
-                    }
+    }
+    CompositionLocalProvider(
+        LocalWooPosRequestApproval provides { action, perform ->
+            approvalViewModel.requestApproval(action, perform)
+        },
+    ) {
+        WooPosRootHost(
+            modifier = Modifier.fillMaxSize(),
+            rootController = rootController,
+            homeViewModel = homeViewModel,
+            onNavigationEvent = { event ->
+                rootController.handleNavigationEvent(event, isLocked = lockViewModel.state.value.isLocked) { exit ->
+                    approvalViewModel.requestExit(
+                        event = exit,
+                        onExitFromHome = {
+                            if (!activity.isFinishing) {
+                                homeViewModel.onExitConfirmed()
+                                activity.finishAuthorizedExit(returnToMain = true)
+                            }
+                        },
+                        onExit = { activity.finishAuthorizedExit(returnToMain = true) },
+                    )
                 }
-            )
-        }
-        if (!lockState.isLocked) {
-            WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
-        }
+            }
+        )
+    }
+    if (!LocalWooPosLocked.current) {
+        WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
     }
 }
 

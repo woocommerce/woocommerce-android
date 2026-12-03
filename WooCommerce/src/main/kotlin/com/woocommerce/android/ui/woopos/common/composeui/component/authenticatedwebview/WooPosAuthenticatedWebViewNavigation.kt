@@ -2,9 +2,6 @@ package com.woocommerce.android.ui.woopos.common.composeui.component.authenticat
 
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -54,15 +51,12 @@ fun NavGraphBuilder.webViewScreen(
             "UTF-8"
         )
         val viewModel: WooPosAuthenticatedWebViewViewModel = hiltViewModel()
-        val session by viewModel.sessionState.collectAsState()
-        val canAuthenticate = remember(session) { viewModel.webAuthenticationGuard() }
         WooPosAuthenticatedWebView(
             url = url,
             title = title,
             authenticator = viewModel.webViewAuthenticator,
             userAgent = viewModel.userAgent,
-            sessionState = session,
-            canAuthenticate = canAuthenticate,
+            session = viewModel.accessSession,
             onBackClick = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
         )
     }

@@ -12,11 +12,8 @@ import javax.inject.Inject
 class WooPosAuthenticatedWebViewViewModel @Inject constructor(
     val webViewAuthenticator: WebViewAuthenticator,
     val userAgent: UserAgent,
-    private val accessSession: WooPosAccessSession,
-) : ViewModel() {
-    val sessionState = accessSession.state
-    fun webAuthenticationGuard(): () -> Boolean = accessSession.webAuthenticationGuard()
-}
+    internal val accessSession: WooPosAccessSession,
+) : ViewModel()
 
 internal fun WooPosAccessSession.canReuseAppWebAuthentication(): Boolean =
     allows(WooPosCapability.MANAGE_STORE_SETTINGS)

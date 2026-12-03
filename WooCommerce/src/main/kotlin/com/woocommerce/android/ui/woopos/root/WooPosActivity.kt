@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.woopos.root
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -10,6 +12,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,19 +22,19 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
+import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.login.MagicLinkInterceptActivity
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webAuthenticationGuard
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
@@ -39,13 +42,14 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPoin
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
+import com.woocommerce.android.util.WooLog
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
@@ -81,6 +85,10 @@ class WooPosActivity : AppCompatActivity() {
         saleSiteId = selectedSite.getOrNull()?.id
         // The facade registers an Activity result before STARTED.
         lifecycle.addObserver(wooPosCouponCreationFacade)
+        val blockStartupBack = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = Unit
+        }
+        onBackPressedDispatcher.addCallback(this, blockStartupBack)
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             if (featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) && !isTaskRoot) {
@@ -93,7 +101,10 @@ class WooPosActivity : AppCompatActivity() {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             lockWooPosOrientation()
             lifecycle.addObserver(wooPosGetSupportFacade)
-            lifecycle.addObserver(wooPosPeriodicSyncFacade)
+            lifecycleScope.launch {
+                accessSession.state.first { !it.isLocked }
+                lifecycle.addObserver(wooPosPeriodicSyncFacade)
+            }
             setContent {
                 CompositionLocalProvider(LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity) {
                     WooPosTheme {
@@ -107,7 +118,9 @@ class WooPosActivity : AppCompatActivity() {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
-                if (site?.id != saleSiteId) finish()
+                if (site?.id != saleSiteId) {
+                    if (isTaskRoot) finishAndRemoveTask() else finish()
+                }
             }
         }
         lifecycleScope.launch {
@@ -211,15 +224,8 @@ class WooPosActivity : AppCompatActivity() {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
 
-        internal fun webAuthenticationGuard(activity: Activity): () -> Boolean {
-            val owner = activeSaleOwner()?.takeIf { it.taskId == activity.taskId } ?: return { false }
-            val session = owner.accessSession
-            val permission = session.webAuthenticationGuard()
-            return { activeSaleOwner()?.accessSession === session && permission() }
-        }
-
-        internal fun sessionStateFor(activity: Activity): StateFlow<WooPosAccessSessionState>? =
-            activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession?.state
+        internal fun sessionFor(activity: Activity): WooPosAccessSession? =
+            activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
         internal fun protectMainTaskRecents(context: Context, hide: Boolean) {
             context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
@@ -229,7 +235,19 @@ class WooPosActivity : AppCompatActivity() {
             }
         }
 
-        fun showPOS(activity: Activity) {
+        fun showPOS(activity: Activity, finishEntry: Boolean = false) {
+            if (openPOSTask(activity)) {
+                if (finishEntry) activity.finish()
+            } else {
+                AlertDialog.Builder(activity)
+                    .setMessage(R.string.woopos_launch_retry_message)
+                    .setCancelable(false)
+                    .setPositiveButton(R.string.retry) { _, _ -> showPOS(activity, finishEntry) }
+                    .show()
+            }
+        }
+
+        private fun openPOSTask(activity: Activity): Boolean {
             val owner = activeSaleOwner()
             val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
                 val info = it.taskInfo ?: return@firstOrNull false
@@ -238,7 +256,24 @@ class WooPosActivity : AppCompatActivity() {
                 val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
                 id == owner?.taskId
             }
-            if (task != null) task.moveToFront() else activity.startActivity(createIntent(activity, true))
+            if (task != null) {
+                try {
+                    task.moveToFront()
+                    return true
+                } catch (_: IllegalArgumentException) {
+                    // Android may remove the task between the lookup and the move.
+                }
+            }
+            return try {
+                activity.startActivity(createIntent(activity, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                true
+            } catch (e: ActivityNotFoundException) {
+                WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
+                false
+            } catch (e: SecurityException) {
+                WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
+                false
+            }
         }
 
         fun createIntent(context: Context, separateTask: Boolean): Intent =
@@ -248,8 +283,8 @@ class WooPosActivity : AppCompatActivity() {
 
         fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
             lastStarted = WeakReference(activity)
-            if (activity is WooPosActivity) return
-            if (isResolvingEntry(activity) || activity.isFinishing || !SelectedSite.hasSelectedSiteId(activity)) return
+            if (activity is WooPosActivity || activity.isFinishing) return
+            if (entryResolution(activity)?.value == true || !SelectedSite.hasSelectedSiteId(activity)) return
             val owner = activeSaleOwner()
             if (owner != null) {
                 if (owner.accessSession.isEnabled) {
@@ -268,18 +303,35 @@ class WooPosActivity : AppCompatActivity() {
             lifecycleOwner.lifecycleScope.launch {
                 if (!restorePOS()) {
                     removeCover()
-                } else if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    activity.startActivity(createIntent(activity, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                    activity.finish()
+                } else {
+                    lifecycleOwner.lifecycle.withStarted {
+                        if (!activity.isFinishing) {
+                            showPOS(activity, finishEntry = true)
+                        }
+                    }
                 }
             }
         }
 
-        private fun isResolvingEntry(activity: Activity): Boolean = when (activity) {
+        private fun entryResolution(activity: Activity) = when (activity) {
             is MainActivity -> activity.resolvingPOSLaunch
             is LoginActivity -> activity.resolvingPOSEntry
             is MagicLinkInterceptActivity -> activity.resolvingPOSEntry
-            else -> false
+            else -> null
+        }
+
+        internal suspend fun awaitStartupAdmission(activity: Activity, restorePOS: WooPosRestorePOS): Boolean {
+            if (activity is WooPosActivity) {
+                activity.featureFlags.awaitRemoteFlagsLoaded()
+                activity.accessSession.state.first { !it.isLocked }
+                return !activity.isFinishing
+            }
+            val entry = entryResolution(activity)
+            if (entry != null) {
+                entry.first { !it }
+                return !activity.isFinishing
+            }
+            return !activity.isFinishing && !shouldKeepPOS(restorePOS)
         }
 
         private fun coverUntilStopped(activity: Activity): () -> Unit {

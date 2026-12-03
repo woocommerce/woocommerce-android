@@ -156,6 +156,24 @@ class WooPosWebAuthenticationTest {
         assertThat(canAuthenticate()).isFalse()
     }
 
+    @Test
+    fun `given a Cashier web page, when POS locks and unlocks as Cashier, then the page scope changes`() = runTest {
+        // GIVEN
+        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+        val session = session(fixture, mock { on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 }) })
+        session.initialize()
+        session.unlock("5678")
+        val previous = session.webScope()
+
+        // WHEN
+        session.lock()
+        session.unlock("5678")
+
+        // THEN
+        assertThat(previous).isInstanceOf(WooPosWebScope.Protected::class.java)
+        assertThat(session.webScope()).isInstanceOf(WooPosWebScope.Protected::class.java).isNotEqualTo(previous)
+    }
+
     private fun session(fixture: WooPosLocalRateLimiterTestFixture, site: SelectedSite): WooPosAccessSession {
         val flags: FeatureFlagRepository = mock { on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true) }
         return WooPosAccessSession(

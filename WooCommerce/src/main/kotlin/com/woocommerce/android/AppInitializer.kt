@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -80,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -377,7 +379,11 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     }
 
     override fun onActivityResumed(activity: Activity) {
-        (activity as? LifecycleOwner)?.lifecycleScope?.launch {
+        val owner = activity as? LifecycleOwner ?: return
+        owner.lifecycleScope.launch {
+            owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
+            if (!WooPosActivity.awaitStartupAdmission(activity, restorePOS.get())) return@launch
+            if (owner.lifecycle.currentState != RESUMED) return@launch
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
             ageEligibilityChecker.get().retryAfterReturningFromPlayStore(activity)
         }
