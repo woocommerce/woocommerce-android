@@ -2042,6 +2042,70 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the store rejects the app password, when logging in, then delete the local application password`() =
+        testBlocking {
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(rejection)))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            verify(repository).deleteLocalApplicationPassword(site)
+        }
+
+    @Test
+    fun `given the user info check fails for another reason, when logging in, then keep the local application password`() =
+        testBlocking {
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(wooError())))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            verify(repository).checkIfUserIsEligible(site)
+            verify(repository, never()).deleteLocalApplicationPassword(site)
+        }
+
+    @Test
+    fun `given the store rejects a browser approved password, when the merchant continues, then log in again`() =
+        testBlocking {
+            site.username = USERNAME
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(
+                Result.failure(WooException(rejection)),
+                Result.success(true)
+            )
+            setup()
+
+            viewModel.onUsernameChanged(USERNAME)
+            viewModel.onPasswordChanged(PASSWORD)
+            viewModel.viewState.observeForTesting {
+                viewModel.onStartWebAuthorizationClick()
+                advanceUntilIdle()
+                viewModel.onWebAuthorizationUrlLoaded(WEB_SUCCESS_URL)
+                advanceUntilIdle()
+                viewModel.onContinueClick()
+                advanceUntilIdle()
+            }
+
+            verify(repository).deleteLocalApplicationPassword(site)
+            verify(repository).login(SITE_URL, USERNAME, PASSWORD, DEFAULT_ENDPOINTS)
+        }
+
+    @Test
     fun `given app password generation gets an unexpected response, when logging in, then show the alert`() =
         testBlocking {
             val networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.UNKNOWN)).apply {

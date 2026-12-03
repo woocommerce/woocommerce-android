@@ -863,7 +863,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     private suspend fun checkEligibilityAndCompleteLogin(site: SiteModel): Result<Boolean> {
         val applicationPasswordException = wpApiSiteRepository.ensureApplicationPassword(site).exceptionOrNull()
         if (applicationPasswordException != null) {
-            handleUserInfoFailure(applicationPasswordException)
+            handleUserInfoFailure(site, applicationPasswordException)
             return Result.failure(applicationPasswordException)
         }
 
@@ -885,7 +885,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
                 selectedSite.set(site)
                 triggerEvent(LoggedIn(selectedSite.getSelectedSiteId()))
             },
-            onFailure = ::handleUserInfoFailure
+            onFailure = { handleUserInfoFailure(site, it) }
         )
         return result
     }
@@ -902,9 +902,11 @@ class LoginSiteCredentialsViewModel @Inject constructor(
         )
     }
 
-    private fun handleUserInfoFailure(exception: Throwable) {
+    private fun handleUserInfoFailure(site: SiteModel, exception: Throwable) {
         val wooError = (exception as? WooException)?.error
         if (wooError?.isApplicationPasswordRejected == true) {
+            wpApiSiteRepository.deleteLocalApplicationPassword(site)
+            fetchedSiteId.value = -1
             showApplicationPasswordRejected(wooError)
             trackLoginFailure(
                 step = Step.USER_ROLE,
