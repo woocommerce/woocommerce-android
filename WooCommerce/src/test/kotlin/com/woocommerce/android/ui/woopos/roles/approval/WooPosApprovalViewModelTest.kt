@@ -4,6 +4,8 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
@@ -14,6 +16,7 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -38,9 +41,13 @@ class WooPosApprovalViewModelTest {
     }
     private val site: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
+        on { observe() }.thenReturn(flowOf(SiteModel().apply { id = 1 }))
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private val rateLimiter = fixture.rateLimiter()
+    private val lockSettings: WooPosLockSettings = mock {
+        on { preferences(1) }.thenReturn(flowOf(WooPosLockPreferences()))
+    }
     private val access = WooPosAccessSession(flags, site, rateLimiter, fixture.recovery)
 
     @Test
@@ -423,7 +430,7 @@ class WooPosApprovalViewModelTest {
         runTest {
             // GIVEN
             val approval = signIn(ADMIN_PIN)
-            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access)
+            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access, lockSettings)
             val removal = CompletableDeferred<Unit>()
             whenever(fixture.store.removePIN(eq(1), eq(WooPosLocalRole.ADMIN), any())).doSuspendableAnswer {
                 removal.await()
@@ -462,7 +469,7 @@ class WooPosApprovalViewModelTest {
         runTest {
             // GIVEN
             val approval = signIn(ADMIN_PIN)
-            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access)
+            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access, lockSettings)
             val removal = CompletableDeferred<Unit>()
             whenever(fixture.store.removePIN(eq(1), eq(WooPosLocalRole.CASHIER), any())).doSuspendableAnswer {
                 removal.await()
@@ -490,7 +497,11 @@ class WooPosApprovalViewModelTest {
             assertThat(approval.state.value?.status).isEqualTo(WooPosPINEntryStatus.Idle)
             assertThat(openedEditor).isFalse()
             assertThat(security.state.value).isEqualTo(
-                WooPosSettingsSecurityState.Protected(hasCashierPIN = false, removalFailed = false),
+                WooPosSettingsSecurityState.Protected(
+                    hasCashierPIN = false,
+                    removalFailed = false,
+                    lockPreferences = WooPosLockPreferences(),
+                ),
             )
             approval.enter(ADMIN_PIN)
             runCurrent()

@@ -91,6 +91,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWo
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
@@ -325,6 +326,7 @@ fun WooPosIssueRefundScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .reportWooPosUserActivity()
                     .background(MaterialTheme.colorScheme.surface)
             ) {
                 MatchDialogSystemBarsAppearanceToTheme()

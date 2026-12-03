@@ -16,6 +16,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,8 +39,11 @@ class WooPosHomeViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val soundHelper: WooPosSoundHelper,
     private val preferencesRepository: WooPosPreferencesRepository,
+    private val autoLock: WooPosAutoLock,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    private val newTransactionMutex = Mutex()
 
     private val _state = savedStateHandle.getStateFlow(
         scope = viewModelScope,
@@ -161,6 +167,8 @@ class WooPosHomeViewModel @Inject constructor(
                 sendEventToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
             }
 
+            ScreenPositionState.Checkout.Receipt -> viewModelScope.launch { startNewTransaction() }
+
             ScreenPositionState.Products,
             is ScreenPositionState.Cart -> {
                 when (_state.value.dialogState) {
@@ -178,6 +186,10 @@ class WooPosHomeViewModel @Inject constructor(
     private fun handlePhoneBackFromCheckout() {
         val screenPositionState = _state.value.screenPositionState
         if (screenPositionState !is ScreenPositionState.Checkout) return
+        if (screenPositionState == ScreenPositionState.Checkout.Receipt) {
+            viewModelScope.launch { startNewTransaction() }
+            return
+        }
 
         _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
         sendEventToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
@@ -220,13 +232,7 @@ class WooPosHomeViewModel @Inject constructor(
                         )
                     }
 
-                    is ChildToParentEvent.OnNewTransactionStarted -> {
-                        if (_state.value.screenPositionState !is ScreenPositionState.Products) {
-                            _state.value = _state.value.copy(
-                                screenPositionState = ScreenPositionState.Products
-                            )
-                        }
-                    }
+                    ChildToParentEvent.OnNewTransactionStarted -> startNewTransaction()
 
                     is ChildToParentEvent.OrderSuccessfullyPaid -> onOrderSuccessfullyPaid(event.paymentMethod)
 
@@ -325,9 +331,10 @@ class WooPosHomeViewModel @Inject constructor(
                     }
 
                     is ChildToParentEvent.ShowPrintReceiptFailureDialog -> {
-                        if (_state.value.screenPositionState is ScreenPositionState.Checkout.FullScreenTotals &&
-                            _state.value.dialogState == DialogState.Hidden
-                        ) {
+                        val position = _state.value.screenPositionState
+                        val showsFullScreenTotals = position == ScreenPositionState.Checkout.FullScreenTotals ||
+                            position == ScreenPositionState.Checkout.Receipt
+                        if (showsFullScreenTotals && _state.value.dialogState == DialogState.Hidden) {
                             _state.value = _state.value.copy(
                                 dialogState = DialogState.PrintReceiptFailureDialog(event.failure)
                             )
@@ -362,6 +369,14 @@ class WooPosHomeViewModel @Inject constructor(
         }
     }
 
+    private suspend fun startNewTransaction() = newTransactionMutex.withLock {
+        val previousPosition = _state.value.screenPositionState
+        if (previousPosition == ScreenPositionState.Products) return@withLock
+
+        if (previousPosition == ScreenPositionState.Checkout.Receipt) autoLock.onNewOrderStarted()
+        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
+    }
+
     private suspend fun handleNavigationEvent(event: NavigationEvent) {
         if (event == NavigationEvent.ToOrders) {
             cancelCheckoutBeforeOpeningOrders()
@@ -370,7 +385,8 @@ class WooPosHomeViewModel @Inject constructor(
     }
 
     private suspend fun cancelCheckoutBeforeOpeningOrders() {
-        if (_state.value.screenPositionState !is ScreenPositionState.Checkout) return
+        val position = _state.value.screenPositionState
+        if (position !is ScreenPositionState.Checkout || position == ScreenPositionState.Checkout.Receipt) return
 
         _state.value = _state.value.copy(
             screenPositionState = ScreenPositionState.Cart
@@ -385,7 +401,7 @@ class WooPosHomeViewModel @Inject constructor(
             }
         }
         _state.value = _state.value.copy(
-            screenPositionState = ScreenPositionState.Checkout.FullScreenTotals
+            screenPositionState = ScreenPositionState.Checkout.Receipt
         )
         sendEventToChildren(ParentToChildrenEvent.OrderSuccessfullyPaid(paymentMethod))
     }

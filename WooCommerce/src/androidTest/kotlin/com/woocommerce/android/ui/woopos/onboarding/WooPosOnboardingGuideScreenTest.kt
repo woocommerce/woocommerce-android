@@ -1,16 +1,20 @@
 package com.woocommerce.android.ui.woopos.onboarding
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -25,18 +29,21 @@ class WooPosOnboardingGuideScreenTest {
     private var startSellingClicks = 0
     private var exitPosClicks = 0
     private var learnMoreClicks = 0
+    private var activityReports = 0
     private val viewedSteps = mutableListOf<WooPosOnboardingGuideStep>()
 
     private fun setContent(initialPage: Int = 0) {
         composeTestRule.setContent {
-            WooPosTheme {
-                WooPosOnboardingGuideScreen(
-                    initialPage = initialPage,
-                    onStartSellingClicked = { startSellingClicks++ },
-                    onExitPosClicked = { exitPosClicks++ },
-                    onLearnMoreClicked = { learnMoreClicks++ },
-                    onStepViewed = { viewedSteps += it },
-                )
+            CompositionLocalProvider(LocalWooPosUserActivity provides { activityReports++ }) {
+                WooPosTheme {
+                    WooPosOnboardingGuideScreen(
+                        initialPage = initialPage,
+                        onStartSellingClicked = { startSellingClicks++ },
+                        onExitPosClicked = { exitPosClicks++ },
+                        onLearnMoreClicked = { learnMoreClicks++ },
+                        onStepViewed = { viewedSteps += it },
+                    )
+                }
             }
         }
     }
@@ -78,12 +85,13 @@ class WooPosOnboardingGuideScreenTest {
     }
 
     @Test
-    fun learnMoreOpensTheVideoAndCloseClosesIt() {
+    fun learnMoreOpensTheVideoAndCloseReportsActivityAndClosesIt() {
         setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
 
         composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
-        composeTestRule.onNodeWithContentDescription(CLOSE).performClick()
+        composeTestRule.onNodeWithContentDescription(CLOSE).performTouchInput { click() }
 
+        composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(1) }
         composeTestRule.onNodeWithContentDescription(CLOSE).assertDoesNotExist()
     }
 

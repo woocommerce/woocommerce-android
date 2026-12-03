@@ -100,6 +100,7 @@ class WooPosLockScreenViewModelTest {
         }
         val viewModel = WooPosLockScreenViewModel(
             WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery),
+            mock(),
             selectedSite
         )
         repeat(5) {
@@ -146,7 +147,7 @@ class WooPosLockScreenViewModelTest {
             }
             val access = fixture.rateLimiter()
             val session = WooPosAccessSession(flags, selectedSite, access, fixture.recovery)
-            val viewModel = WooPosLockScreenViewModel(session, selectedSite)
+            val viewModel = WooPosLockScreenViewModel(session, mock(), selectedSite)
             session.unlock("5678")
             assertThat(session.state.value.activeRole).isEqualTo(fixture.cashier)
             repeat(5) { access.authenticate(1, "0000", WooPosCapability.ISSUE_REFUNDS) }
@@ -353,6 +354,6 @@ class WooPosLockScreenViewModelTest {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
         val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery)
-        return WooPosLockScreenViewModel(session, selectedSite) to session
+        return WooPosLockScreenViewModel(session, mock(), selectedSite) to session
     }
 }

@@ -4178,6 +4178,7 @@
     <string name="woopos_security_lock_after_selection">Lock POS after: %1$s</string>
     <string name="woopos_security_learn_more">Learn more about roles</string>
     <string name="woopos_security_lock_settings">Lock settings</string>
+    <string name="woopos_security_lock_settings_save_failed">Couldn’t save lock settings. Try again.</string>
     <string name="woopos_security_lock_on_background">Lock POS when app goes to background</string>
     <string name="woopos_security_lock_after_sale">Lock POS after each sale</string>
     <string name="woopos_security_lock_after">After a period of inactivity</string>

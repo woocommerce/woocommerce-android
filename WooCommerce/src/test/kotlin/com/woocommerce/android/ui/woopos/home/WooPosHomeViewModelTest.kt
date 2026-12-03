@@ -12,11 +12,13 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemCli
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,6 +29,7 @@ import org.junit.After
 import org.junit.Rule
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -48,6 +51,7 @@ class WooPosHomeViewModelTest {
     private val parentToChildrenEventSender: WooPosParentToChildrenEventSender = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val soundHelper: WooPosSoundHelper = mock()
+    private val autoLock: WooPosAutoLock = mock()
     private val preferencesRepository: WooPosPreferencesRepository = mock {
         on { isPaymentSuccessSoundEnabled } doReturn flowOf(true)
     }
@@ -143,7 +147,7 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
-    fun `given state checkout is paid, when SystemBackClicked passed, then OrderSuccessfullyPaid event should be sent`() =
+    fun `given a receipt is shown, when SystemBackClicked, then starts a new order and notifies auto-lock`() =
         runTest {
             // GIVEN
             whenever(childrenToParentEventReceiver.events).thenReturn(
@@ -155,14 +159,89 @@ class WooPosHomeViewModelTest {
             viewModel.onUIEvent(SystemBackClicked)
 
             // THEN
-            verify(parentToChildrenEventSender).sendToChildren(
-                ParentToChildrenEvent.OrderSuccessfullyPaid(
-                    PaymentMethod.CARD
-                )
-            )
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+            verify(autoLock).onNewOrderStarted()
         }
+
+    @Test
+    fun `given a receipt is shown, when a new transaction starts, then notifies auto-lock once`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        events.emit(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+
+        // WHEN
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock).onNewOrderStarted()
+    }
+
+    @Test
+    fun `given a delayed after-sale lock, when Back is repeated, then the receipt stays until one lock completes`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+            )
+            val gate = CompletableDeferred<Unit>()
+            whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(SystemBackClicked)
+            viewModel.onUIEvent(SystemBackClicked)
+
+            // THEN
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+            gate.complete(Unit)
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+            verify(autoLock).onNewOrderStarted()
+        }
+
+    @Test
+    fun `given a receipt, when phone Back is repeated, then Products waits for one after-sale lock`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(
+            flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+        )
+        val gate = CompletableDeferred<Unit>()
+        whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+        val viewModel = createViewModel()
+
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+        gate.complete(Unit)
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock).onNewOrderStarted()
+    }
+
+    @Test
+    fun `given a failed payment, when a new transaction starts, then does not notify after-sale auto-lock`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        events.emit(ChildToParentEvent.PaymentFailed)
+
+        // WHEN
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock, never()).onNewOrderStarted()
+    }
 
     @Test
     fun `when OrderSuccessfullyPaid with EXTERNAL received, then event forwarded and sound played`() =
@@ -181,7 +260,7 @@ class WooPosHomeViewModelTest {
             )
             verify(soundHelper).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -201,7 +280,7 @@ class WooPosHomeViewModelTest {
             )
             verify(soundHelper).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -396,7 +475,7 @@ class WooPosHomeViewModelTest {
             ParentToChildrenEvent.OrderSuccessfullyPaid(PaymentMethod.CASH)
         )
         assertThat(viewModel.state.value.screenPositionState)
-            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
     }
 
     @Test
@@ -429,7 +508,7 @@ class WooPosHomeViewModelTest {
             // THEN
             verify(soundHelper, never()).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -491,6 +570,32 @@ class WooPosHomeViewModelTest {
                 .isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
         }
     }
+
+    @Test
+    fun `given a receipt, when opening orders, then the receipt still requires after-sale lock on the next order`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val viewModel = createViewModel()
+            events.emit(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+
+            // WHEN
+            viewModel.navigationEvent.test {
+                events.emit(ChildToParentEvent.NavigationEvent.ToOrders)
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToOrders)
+                assertThat(viewModel.state.value.screenPositionState)
+                    .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+                verify(autoLock, never()).onNewOrderStarted()
+            }
+            verify(parentToChildrenEventSender, never()).sendToChildren(
+                ParentToChildrenEvent.BackFromCheckoutToCartClicked
+            )
+            events.emit(ChildToParentEvent.OnNewTransactionStarted)
+            verify(autoLock).onNewOrderStarted()
+        }
 
     @Test
     fun `given home outside Checkout, when opening orders, then checkout is not cancelled`() = runTest {
@@ -771,6 +876,7 @@ class WooPosHomeViewModelTest {
             analyticsTracker,
             soundHelper,
             preferencesRepository,
+            autoLock,
             SavedStateHandle()
         ).also { viewModel = it }
     }
