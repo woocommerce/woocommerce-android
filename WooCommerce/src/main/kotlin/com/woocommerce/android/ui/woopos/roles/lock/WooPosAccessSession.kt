@@ -104,7 +104,9 @@ class WooPosAccessSession @Inject constructor(
         }
         val saved = lockSettings.setPOSActive(id, protection.getOrDefault(true)) { isCurrent(request, id) }
         if (!isCurrent(request, id)) return
-        if (!saved) _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+        if (!saved && protection.getOrDefault(true)) {
+            _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+        }
         if (_state.value.isLocked) refreshWait()
     }
 

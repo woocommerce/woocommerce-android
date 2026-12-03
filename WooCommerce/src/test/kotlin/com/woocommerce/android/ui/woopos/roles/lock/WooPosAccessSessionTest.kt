@@ -653,6 +653,21 @@ class WooPosAccessSessionTest {
         assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
     }
 
+    @Test
+    fun `given protection is off, when mode cleanup fails, then POS does not require a nonexistent PIN`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(false)
+        val session = session(fixture)
+
+        // WHEN
+        session.initialize()
+
+        // THEN
+        assertThat(session.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
+        assertThat(session.isEnabled).isFalse()
+    }
+
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private fun session(
         fixture: WooPosLocalRateLimiterTestFixture,
