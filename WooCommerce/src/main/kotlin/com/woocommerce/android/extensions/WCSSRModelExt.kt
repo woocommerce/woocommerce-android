@@ -283,7 +283,7 @@ private fun formatThemeData(data: JSONObject): String {
     val latestVersion = data.optString("version_latest", MISSING_VALUE)
 
     sb.append("Version: $currentVersion")
-    val latestVersionExists = latestVersion != MISSING_VALUE && latestVersion != "0"
+    val latestVersionExists = isKnownLatestVersion(latestVersion)
     if (latestVersionExists &&
         currentVersion != MISSING_VALUE &&
         currentVersion != latestVersion
@@ -301,7 +301,7 @@ private fun formatThemeData(data: JSONObject): String {
         val parentCurrentVersion = data.optString("parent_version", MISSING_VALUE)
         val parentLatestVersion = data.optString("parent_version_latest", MISSING_VALUE)
         sb.append("Parent Theme Version: $currentVersion")
-        val parentLatestVersionExists = parentLatestVersion != MISSING_VALUE && parentLatestVersion != "0"
+        val parentLatestVersionExists = isKnownLatestVersion(parentLatestVersion)
         if (parentLatestVersionExists &&
             parentCurrentVersion != MISSING_VALUE &&
             parentCurrentVersion != parentLatestVersion
@@ -351,6 +351,10 @@ private fun formatStatusReportInformationData(): String {
 private fun formattedHeading(text: String): String {
     return "\n ### $text ### \n\n"
 }
+
+// WooCommerce reports an unknown latest theme version as 0 in older releases and as "" in newer ones.
+private fun isKnownLatestVersion(version: String) =
+    version != MISSING_VALUE && version != "0" && version.isNotEmpty()
 
 private fun checkIfTrue(check: Boolean) = if (check) CHECK else NO_CHECK
 
