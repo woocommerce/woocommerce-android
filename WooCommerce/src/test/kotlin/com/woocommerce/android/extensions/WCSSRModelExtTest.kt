@@ -1,6 +1,7 @@
 package com.woocommerce.android.extensions
 
 import org.assertj.core.api.Assertions.assertThat
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -10,11 +11,12 @@ import org.wordpress.android.fluxc.model.WCSSRModel
 class WCSSRModelExtTest {
     @Test
     fun `given an unknown latest theme version, when formatting the report, then no update is offered`() {
-        listOf("\"\"", "0", "\"0\"").forEach { unknown ->
-            val report = reportFor("""{"name":"Storefront","version":"4.6.2","version_latest":$unknown}""")
+        listOf<Any?>("", 0, "0", null).forEach { latest ->
+            val theme = JSONObject().put("name", "Storefront").put("version", "4.6.2").putOpt("version_latest", latest)
 
-            assertThat(report).contains("Version: 4.6.2\n")
-            assertThat(report).doesNotContain("update to version")
+            assertThat(reportFor(theme.toString())).`as`("version_latest = %s", latest ?: "missing")
+                .contains("Version: 4.6.2\n")
+                .doesNotContain("update to version")
         }
     }
 
