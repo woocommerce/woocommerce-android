@@ -6,6 +6,7 @@
 -----
 - [*] [POS] A double tap on Continue in Review refund no longer cancels the refund [https://github.com/woocommerce/woocommerce-android/pull/16987]
 - [*] [POS] Tablets show a short onboarding guide the first time POS is opened [https://github.com/woocommerce/woocommerce-android/pull/16982]
+- [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
 - [*] Orders: a product or variation that was deleted from the store is now removed from a new order with a message naming it, instead of "Unable to save changes" [https://github.com/woocommerce/woocommerce-android/pull/16961]
 - [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
