@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.prefs.notifications
 
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.R
+import com.woocommerce.android.analytics.AnalyticsEvent
+import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.notifications.NotificationChannelType
 import com.woocommerce.android.notifications.NotificationChannelsHandler
@@ -35,6 +37,8 @@ class NotificationSettingsViewModelTest : BaseUnitTest() {
 
     fun setup(prepareMocks: () -> Unit = {}) {
         whenever(wooNotificationBuilder.isNotificationsEnabled()).thenReturn(true)
+        whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+            .thenReturn(NotificationChannelsHandler.NewOrderNotificationSoundStatus.DEFAULT)
         prepareMocks()
         viewModel = NotificationSettingsViewModel(
             savedStateHandle = SavedStateHandle(),
@@ -131,6 +135,21 @@ class NotificationSettingsViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `when device notification settings may have changed, then update cha ching sound state`() = testBlocking {
+        setup {
+            whenever(notificationChannelsHandler.checkNewOrderNotificationSound()).thenReturn(
+                NotificationChannelsHandler.NewOrderNotificationSoundStatus.DEFAULT,
+                NotificationChannelsHandler.NewOrderNotificationSoundStatus.DISABLED
+            )
+        }
+
+        viewModel.refreshNotificationSettings()
+        val soundStatus = viewModel.newOrderNotificationSoundStatus.captureValues().last()
+
+        assertThat(soundStatus).isEqualTo(NotificationChannelsHandler.NewOrderNotificationSoundStatus.DISABLED)
+    }
+
+    @Test
     fun `when enable cha ching sound is clicked, then recreate notification channel`() = testBlocking {
         setup()
 
@@ -153,6 +172,57 @@ class NotificationSettingsViewModelTest : BaseUnitTest() {
                 it.actionText == resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar_action)
         }
     }
+
+    @Test
+    fun `when enable cha ching sound is clicked and sound is restored, then track fix as restored`() = testBlocking {
+        setup()
+
+        viewModel.onEnableChaChingSoundClicked()
+
+        verify(analyticsTracker).track(
+            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
+            mapOf(
+                AnalyticsTracker.KEY_SOURCE to "settings",
+                AnalyticsTracker.KEY_RESULT to AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_RESTORED
+            )
+        )
+    }
+
+    @Test
+    fun `given cha ching sound is still off after turning it on, when enable is clicked, then show settings fallback`() =
+        testBlocking {
+            setup {
+                whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+                    .thenReturn(NotificationChannelsHandler.NewOrderNotificationSoundStatus.DISABLED)
+                with(notificationChannelsHandler) {
+                    whenever(NotificationChannelType.NEW_ORDER.getChannelId()).thenReturn("order-1")
+                }
+            }
+
+            val events = viewModel.event.runAndCaptureValues {
+                viewModel.onEnableChaChingSoundClicked()
+            }
+
+            verify(analyticsTracker).track(
+                AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
+                mapOf(
+                    AnalyticsTracker.KEY_SOURCE to "settings",
+                    AnalyticsTracker.KEY_RESULT to AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_FAILED
+                )
+            )
+            assertThat(viewModel.newOrderNotificationSoundStatus.captureValues().last())
+                .isEqualTo(NotificationChannelsHandler.NewOrderNotificationSoundStatus.DISABLED)
+            assertThat(events).noneMatch { it is Event.ShowActionStringSnackbar }
+            val fallbackDialog = events.last() as Event.ShowDialog
+            assertThat(fallbackDialog.titleId).isEqualTo(R.string.cha_ching_sound_fallback_dialog_title)
+
+            val settingsEvents = viewModel.event.runAndCaptureValues {
+                checkNotNull(fallbackDialog.positiveBtnAction).onClick(null, 0)
+            }
+
+            assertThat(settingsEvents.last())
+                .isEqualTo(NotificationSettingsViewModel.OpenNotificationChannelSettings(channelId = "order-1"))
+        }
 
     @Test
     fun `when test sound is clicked, then show test notification`() = testBlocking {
