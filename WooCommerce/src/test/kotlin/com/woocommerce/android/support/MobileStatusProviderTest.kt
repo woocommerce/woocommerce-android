@@ -745,7 +745,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             woo_pos_all_countries: true (remote)
             woo_pos_local_catalog_m1: true (remote)
             woo_pos_mark_order_as_complete: true (remote)
-            woo_pos_onboarding_guide: true (remote)
             woo_pos_phone: true (remote)
             woo_pos_receipt_printing: true (remote)
             woo_pos_roles: true (remote)

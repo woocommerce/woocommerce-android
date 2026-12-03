@@ -3,7 +3,7 @@ package com.woocommerce.android.ui.woopos.settings.details.security
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.ADMIN
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Choose
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Confirm
-import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Saved
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.FirstAdminSaved
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Saving
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -36,6 +36,6 @@ class WooPosSettingsSecurityPINSetupStateTest {
     @Test
     fun `when saving, then close is unavailable until the PIN is saved`() {
         assertThat(Saving(ADMIN).canClose).isFalse()
-        assertThat(Saved(ADMIN).canClose).isTrue()
+        assertThat(FirstAdminSaved.canClose).isTrue()
     }
 }
