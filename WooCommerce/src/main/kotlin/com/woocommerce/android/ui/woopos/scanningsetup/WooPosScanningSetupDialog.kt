@@ -889,6 +889,7 @@ private fun SoftwareKeyboardSetupContent(
                     onValueChange = { testText = it },
                     label = stringResource(step.hintRes),
                     textStyle = WooPosTypography.Heading,
+                    labelMaxLines = 2,
                     textColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .onFocusChanged { focusState ->
