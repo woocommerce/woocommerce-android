@@ -12,8 +12,6 @@ import com.stripe.stripeterminal.external.models.PaymentIntentStatus.REQUIRES_PA
 import com.stripe.stripeterminal.external.models.PaymentIntentStatus.SUCCEEDED
 import com.stripe.stripeterminal.external.models.PaymentMethod
 import com.stripe.stripeterminal.external.models.PaymentMethodDetails
-import com.stripe.stripeterminal.external.models.TerminalErrorCode
-import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.CardReaderStore.PreparePaymentResponse
@@ -27,6 +25,7 @@ import com.woocommerce.android.cardreader.internal.payments.actions.CreatePaymen
 import com.woocommerce.android.cardreader.internal.payments.actions.ProcessPaymentIntentAction
 import com.woocommerce.android.cardreader.internal.payments.actions.ProcessPaymentIntentAction.ProcessPaymentIntentStatus
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
@@ -39,9 +38,7 @@ import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
 import com.woocommerce.android.cardreader.payments.StatementDescriptor
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -57,7 +54,6 @@ import org.junit.Test
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -261,7 +257,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given interac payment, when processing payment finishes successfully, then capture payment is emitted`() =
         testBlocking {
-            val succeededInteracIntent = createPaymentIntent(SUCCEEDED, interacPresentDetails = CardDetails())
+            val succeededInteracIntent = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
             whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(succeededInteracIntent))
 
@@ -276,7 +272,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         testBlocking {
             val succeededCardPresentIntent = createPaymentIntent(
                 SUCCEEDED,
-                cardPresentDetails = CardDetails(brand = "eftpos_au")
+                cardPresentDetails = StripeCard(brand = "eftpos_au")
             )
             whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(succeededCardPresentIntent))
@@ -292,7 +288,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         testBlocking {
             val succeededCardPresentIntent = createPaymentIntent(
                 SUCCEEDED,
-                cardPresentDetails = CardDetails(brand = "visa")
+                cardPresentDetails = StripeCard(brand = "visa")
             )
             whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(succeededCardPresentIntent))
@@ -310,7 +306,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given interac payment, when processing payment finishes with canceled status, then flow terminates`() =
         testBlocking {
-            val canceledInteracIntent = createPaymentIntent(CANCELED, interacPresentDetails = CardDetails())
+            val canceledInteracIntent = createPaymentIntent(CANCELED, interacPresentDetails = StripeCard())
             whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(canceledInteracIntent))
 
@@ -398,9 +394,9 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given AU terminal payment preparation, when payment method is collected, then payment is prepared before confirmation`() =
         testBlocking {
-            val eftposDetails = CardDetails(availableNetworks = listOf("eftpos_au"))
+            val eftposDetails = StripeCard(availableNetworks = listOf("eftpos_au"))
             val collectedIntent = createPaymentIntent(REQUIRES_CONFIRMATION, cardPresentDetails = eftposDetails)
-            val confirmedIntent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = CardDetails())
+            val confirmedIntent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = StripeCard())
             whenever(processPaymentIntentAction.collectPaymentMethod(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(collectedIntent))
             whenever(processPaymentIntentAction.confirmPaymentIntent(anyOrNull()))
@@ -421,7 +417,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given AU terminal payment preparation, when selected card network is eftpos, then payment is prepared`() =
         testBlocking {
-            val eftposDetails = CardDetails(brand = "visa", network = "eftpos_au")
+            val eftposDetails = StripeCard(brand = "visa", network = "eftpos_au")
             val collectedIntent = createPaymentIntent(REQUIRES_CONFIRMATION, cardPresentDetails = eftposDetails)
             val confirmedIntent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = eftposDetails)
             whenever(processPaymentIntentAction.collectPaymentMethod(anyOrNull()))
@@ -442,7 +438,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given AU terminal payment preparation, when visa card present is collected, then prepare is skipped`() =
         testBlocking {
-            val visaDetails = CardDetails(
+            val visaDetails = StripeCard(
                 brand = "visa",
                 availableNetworks = listOf("visa")
             )
@@ -466,8 +462,8 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given CA interac preparation, when card present is collected, then prepare is skipped`() =
         testBlocking {
-            val collectedIntent = createPaymentIntent(REQUIRES_CONFIRMATION, cardPresentDetails = CardDetails())
-            val confirmedIntent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = CardDetails())
+            val collectedIntent = createPaymentIntent(REQUIRES_CONFIRMATION, cardPresentDetails = StripeCard())
+            val confirmedIntent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = StripeCard())
             whenever(processPaymentIntentAction.collectPaymentMethod(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(collectedIntent))
             whenever(processPaymentIntentAction.confirmPaymentIntent(anyOrNull()))
@@ -498,7 +494,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     }
 
     @Test
-    fun `when receiptUrl is empty, then the original intent is retained with an unknown outcome`() = testBlocking {
+    fun `when receiptUrl is empty, then PaymentData for retry are empty`() = testBlocking {
         val noReceiptIntent = createPaymentIntent(REQUIRES_CAPTURE, receiptUrl = null)
         whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
             .thenReturn(ProcessPaymentIntentStatus.Success(noReceiptIntent))
@@ -506,8 +502,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         val result = manager
             .acceptPayment(createPaymentInfo()).toList()
 
-        assertThat((result.last() as PaymentFailed).type).isEqualTo(CardPaymentStatusErrorType.CaptureOutcomeUnknown)
-        assertThat((result.last() as PaymentFailed).paymentDataForRetry).isNotNull()
+        assertThat((result.last() as PaymentFailed).paymentDataForRetry).isNull()
     }
 
     @Test
@@ -538,6 +533,50 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
 
         assertThat((result.last() as PaymentCompleted).receiptUrl).isEqualTo(expectedReceiptUrl)
     }
+
+    @Test
+    fun `given card present charge, when capturing payment succeeds, then PaymentCompleted contains card details`() =
+        testBlocking {
+            val intent = createPaymentIntent(
+                REQUIRES_CAPTURE,
+                cardPresentDetails = StripeCard(brand = "visa", last4 = "4242"),
+            )
+            whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
+                .thenReturn(ProcessPaymentIntentStatus.Success(intent))
+
+            val result = manager.acceptPayment(createPaymentInfo()).toList()
+
+            assertThat((result.last() as PaymentCompleted).cardDetails)
+                .isEqualTo(CardPaymentStatus.CardDetails(brand = "visa", last4 = "4242"))
+        }
+
+    @Test
+    fun `given interac charge, when capturing payment succeeds, then PaymentCompleted contains card details`() =
+        testBlocking {
+            val intent = createPaymentIntent(
+                SUCCEEDED,
+                interacPresentDetails = StripeCard(brand = "interac", last4 = "1234"),
+            )
+            whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
+                .thenReturn(ProcessPaymentIntentStatus.Success(intent))
+
+            val result = manager.acceptPayment(createPaymentInfo()).toList()
+
+            assertThat((result.last() as PaymentCompleted).cardDetails)
+                .isEqualTo(CardPaymentStatus.CardDetails(brand = "interac", last4 = "1234"))
+        }
+
+    @Test
+    fun `given charge without last 4, when capturing payment succeeds, then PaymentCompleted has no card details`() =
+        testBlocking {
+            val intent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = StripeCard(brand = "visa"))
+            whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
+                .thenReturn(ProcessPaymentIntentStatus.Success(intent))
+
+            val result = manager.acceptPayment(createPaymentInfo()).toList()
+
+            assertThat((result.last() as PaymentCompleted).cardDetails).isNull()
+        }
 
     @Test
     fun `given payment already captured, when capturing payment, then PaymentCompleted is emitted`() = testBlocking {
@@ -689,7 +728,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given succeeded interac intent and capture error, when capturing payment, then outcome unknown emitted`() =
         testBlocking {
-            val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = CardDetails())
+            val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
             whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
                 .thenReturn(ProcessPaymentIntentStatus.Success(intent))
             whenever(cardReaderStore.capturePaymentIntent(any(), anyString()))
@@ -843,7 +882,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given remote Interac payment, when collected, then result contains detected method`() = testBlocking {
         // GIVEN
-        val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = CardDetails())
+        val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
         whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
         whenever(terminalWrapper.processPaymentIntent(intent)).thenReturn(intent)
 
@@ -871,243 +910,11 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         return (manager.acceptPayment(createPaymentInfo()).toList().last() as PaymentFailed).type
     }
 
-    @Test
-    fun `given creation was cancelled before collection, when the owner cancels, then it resolves without SDK collection`() = testBlocking {
-        // GIVEN
-        val created = CompletableDeferred<CreatePaymentStatus>()
-        whenever(createPaymentAction.createPaymentIntent(any())).doSuspendableAnswer { created.await() }
-        val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-        // WHEN
-        collection.cancel()
-        collection.join()
-
-        // THEN
-        assertThat(manager.cancelActivePaymentAndAwait()).isTrue()
-        verify(processPaymentIntentAction, never()).processPaymentIntent(any())
-        verify(terminalWrapper, never()).cancelPaymentCommandAndAwait()
-    }
-
-    @Test
-    fun `given disconnect before card presentation, when intent retrieval confirms no payment method, then normal failure is retained`() = testBlocking {
-        // GIVEN
-        val original = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
-        whenever(original.clientSecret).thenReturn("secret")
-        whenever(createPaymentAction.createPaymentIntent(any())).thenReturn(CreatePaymentStatus.Success(original))
-        val error = TerminalException(TerminalErrorCode.BLUETOOTH_DISCONNECTED, "Disconnected")
-        whenever(
-            processPaymentIntentAction.processPaymentIntent(any())
-        ).thenReturn(ProcessPaymentIntentStatus.Failure(error))
-        val refreshed = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
-        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(refreshed)
-
-        // WHEN
-        val result = manager.acceptPayment(createPaymentInfo()).toList()
-
-        // THEN
-        assertThat((result.last() as PaymentFailed).type).isEqualTo(CardPaymentStatusErrorType.Generic)
-        verify(paymentErrorMapper).mapTerminalError(refreshed, error)
-        verify(cardReaderStore, never()).capturePaymentIntent(any(), any())
-    }
-
-    @Test
-    fun `given intent creation is pending, when cancellation starts, then it waits for a confirmed canceled intent`() =
-        testBlocking {
-            // GIVEN
-            val created = CompletableDeferred<CreatePaymentStatus>()
-            val intent = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
-            whenever(createPaymentAction.createPaymentIntent(any())).doSuspendableAnswer { created.await() }
-            whenever(terminalWrapper.cancelPaymentCommandAndAwait()).thenReturn(true)
-            val cancelledIntent = createPaymentIntent(CANCELED)
-            whenever(terminalWrapper.cancelPayment(intent)).thenReturn(cancelledIntent)
-            val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-            // WHEN
-            val cancellation = async { manager.cancelActivePaymentAndAwait() }
-
-            // THEN
-            assertThat(cancellation.isCompleted).isFalse()
-            created.complete(CreatePaymentStatus.Success(intent))
-            assertThat(cancellation.await()).isTrue()
-            collection.await()
-            verify(processPaymentIntentAction, never()).processPaymentIntent(any())
-        }
-
-    @Test
-    fun `given SDK cancellation fails, when protection asks to cancel, then it does not report confirmation`() =
-        testBlocking {
-            // GIVEN
-            val processing = CompletableDeferred<ProcessPaymentIntentStatus>()
-            whenever(processPaymentIntentAction.processPaymentIntent(any())).doSuspendableAnswer { processing.await() }
-            whenever(terminalWrapper.cancelPaymentCommandAndAwait()).thenReturn(false)
-            val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-            // THEN
-            assertThat(manager.cancelActivePaymentAndAwait()).isFalse()
-            verify(terminalWrapper, never()).cancelPayment(any())
-            collection.cancel()
-        }
-
-    @Test
-    fun `given SDK command ends but intent remains pending, when cancelling, then it does not confirm cancellation`() =
-        testBlocking {
-            // GIVEN
-            val processing = CompletableDeferred<ProcessPaymentIntentStatus>()
-            whenever(processPaymentIntentAction.processPaymentIntent(any())).doSuspendableAnswer { processing.await() }
-            whenever(terminalWrapper.cancelPaymentCommandAndAwait()).thenReturn(true)
-            val pendingIntent = createPaymentIntent(REQUIRES_CONFIRMATION)
-            whenever(terminalWrapper.cancelPayment(any())).thenReturn(pendingIntent)
-            val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-            // THEN
-            assertThat(manager.cancelActivePaymentAndAwait()).isFalse()
-            collection.cancel()
-        }
-
-    @Test
-    fun `given capture is pending, when background cancellation is requested, then capture continues without a second charge`() =
-        testBlocking {
-            // GIVEN
-            val capture = CompletableDeferred<CapturePaymentResponse>()
-            whenever(cardReaderStore.capturePaymentIntent(any(), anyString())).doSuspendableAnswer { capture.await() }
-            val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-            // THEN
-            assertThat(manager.cancelActivePaymentAndAwait()).isFalse()
-            verify(terminalWrapper, never()).cancelPaymentCommandAndAwait()
-            assertThat(collection.isCompleted).isFalse()
-
-            // WHEN
-            capture.complete(CapturePaymentResponse.Successful.Success)
-
-            // THEN
-            assertThat(collection.await().last()).isInstanceOf(PaymentCompleted::class.java)
-        }
-
-    @Test
-    fun `given timeout has an updated processing intent, when processing fails, then its outcome stays unknown`() = testBlocking {
-        // GIVEN
-        val updated = createPaymentIntent(com.stripe.stripeterminal.external.models.PaymentIntentStatus.PROCESSING)
-        val error: TerminalException = mock {
-            on { errorMessage }.thenReturn("Unknown")
-            on { paymentIntent }.thenReturn(updated)
-        }
-        whenever(
-            processPaymentIntentAction.processPaymentIntent(any())
-        ).thenReturn(ProcessPaymentIntentStatus.Failure(error))
-
-        // WHEN
-        val result = manager.acceptPayment(createPaymentInfo()).toList()
-
-        // THEN
-        assertThat((result.last() as PaymentFailed).type).isEqualTo(CardPaymentStatusErrorType.CaptureOutcomeUnknown)
-        verify(cardReaderStore, never()).capturePaymentIntent(any(), any())
-    }
-
-    @Test
-    fun `given an API timeout without an updated intent, when processing fails, then the outcome stays unknown`() = testBlocking {
-        // GIVEN
-        whenever(processPaymentIntentAction.processPaymentIntent(any())).thenReturn(
-            ProcessPaymentIntentStatus.Failure(TerminalException(TerminalErrorCode.REQUEST_TIMED_OUT, "Unknown"))
-        )
-
-        // WHEN
-        val result = manager.acceptPayment(createPaymentInfo()).toList()
-
-        // THEN
-        assertThat((result.last() as PaymentFailed).type).isEqualTo(CardPaymentStatusErrorType.CaptureOutcomeUnknown)
-        verify(cardReaderStore, never()).capturePaymentIntent(any(), any())
-    }
-
-    @Test
-    fun `given SDK success races cancellation, when cancellation fails, then the same sale still completes`() = testBlocking {
-        // GIVEN
-        val processing = CompletableDeferred<ProcessPaymentIntentStatus>()
-        whenever(processPaymentIntentAction.processPaymentIntent(any())).doSuspendableAnswer { processing.await() }
-        val completed = createPaymentIntent(REQUIRES_CAPTURE)
-        whenever(terminalWrapper.cancelPaymentCommandAndAwait()).doSuspendableAnswer {
-            processing.complete(ProcessPaymentIntentStatus.Success(completed))
-            false
-        }
-        val collection = async { manager.acceptPayment(createPaymentInfo()).toList() }
-
-        // WHEN
-        assertThat(manager.cancelActivePaymentAndAwait()).isFalse()
-
-        // THEN
-        assertThat(collection.await().last()).isInstanceOf(PaymentCompleted::class.java)
-        verify(createPaymentAction).createPaymentIntent(any())
-        verify(cardReaderStore).capturePaymentIntent(any(), any())
-    }
-
-    @Test
-    fun `given remote SDK cancellation arrives first, when intent cancellation is pending, then no canceled result is returned early`() = testBlocking {
-        // GIVEN
-        val intent = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
-        whenever(intent.clientSecret).thenReturn("secret")
-        whenever(createPaymentAction.createPaymentIntent(any())).thenReturn(CreatePaymentStatus.Success(intent))
-        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
-        val commandStopped = CompletableDeferred<Unit>()
-        val callbackConfirmed = CompletableDeferred<Boolean>()
-        whenever(terminalWrapper.processPaymentIntent(intent)).doSuspendableAnswer {
-            commandStopped.await()
-            throw TerminalException(TerminalErrorCode.CANCELED, "Command stopped")
-        }
-        whenever(terminalWrapper.cancelPaymentCommandAndAwait()).doSuspendableAnswer {
-            commandStopped.complete(Unit)
-            callbackConfirmed.await()
-        }
-        val cancelled = createPaymentIntent(CANCELED)
-        whenever(terminalWrapper.cancelPayment(intent)).thenReturn(cancelled)
-        manager.createPaymentIntentOnly(createPaymentInfo())
-        val collection = async { manager.retrieveAndCollectPayment("secret", createPaymentInfo()) }
-        val cancellation = async { manager.cancelActivePaymentAndAwait() }
-
-        // THEN
-        assertThat(collection.isCompleted).isFalse()
-        assertThat(cancellation.isCompleted).isFalse()
-
-        // WHEN
-        callbackConfirmed.complete(true)
-
-        // THEN
-        assertThat(cancellation.await()).isTrue()
-        val failure = collection.await() as RetrieveAndCollectResult.Failed
-        assertThat((failure.cause as TerminalException).errorCode).isEqualTo(TerminalErrorCode.CANCELED)
-    }
-
-    @Test
-    fun `given remote preparation is pending, when intent cancellation is confirmed, then preparation cannot start confirmation`() = testBlocking {
-        // GIVEN
-        val intent = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
-        whenever(intent.clientSecret).thenReturn("secret")
-        val collected = createPaymentIntent(REQUIRES_CONFIRMATION, interacPresentDetails = CardDetails())
-        val cancelled = createPaymentIntent(CANCELED)
-        whenever(createPaymentAction.createPaymentIntent(any())).thenReturn(CreatePaymentStatus.Success(intent))
-        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
-        whenever(terminalWrapper.collectPaymentMethod(intent)).thenReturn(collected)
-        whenever(terminalWrapper.cancelPaymentCommandAndAwait()).thenReturn(true)
-        whenever(terminalWrapper.cancelPayment(intent)).thenReturn(cancelled)
-        val preparation = CompletableDeferred<PreparePaymentResponse>()
-        whenever(cardReaderStore.preparePaymentIntent(any(), any())).doSuspendableAnswer { preparation.await() }
-        val info = createPaymentInfo(terminalPaymentPreparation = PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
-        manager.createPaymentIntentOnly(info)
-        val collection = async { manager.retrieveAndCollectPayment("secret", info) }
-
-        // WHEN
-        assertThat(manager.cancelActivePaymentAndAwait()).isTrue()
-        preparation.complete(PreparePaymentResponse.Success)
-
-        // THEN
-        assertThat(collection.await()).isInstanceOf(RetrieveAndCollectResult.Failed::class.java)
-        verify(terminalWrapper, never()).confirmPaymentIntent(any())
-    }
-
     private fun createPaymentIntent(
         status: PaymentIntentStatus,
         receiptUrl: String? = "test url",
-        interacPresentDetails: CardDetails? = null,
-        cardPresentDetails: CardDetails? = null,
+        interacPresentDetails: StripeCard? = null,
+        cardPresentDetails: StripeCard? = null,
     ): PaymentIntent =
         mock<PaymentIntent>().also {
             whenever(it.status).thenReturn(status)
@@ -1129,10 +936,11 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
             whenever(it.latestCharge).thenReturn(charge)
         }
 
-    private data class CardDetails(
+    private data class StripeCard(
         val brand: String? = null,
         val network: String? = null,
         val availableNetworks: List<String>? = null,
+        val last4: String? = null,
     ) {
         fun toPaymentMethodCardPresent(): PaymentMethod.CardPresent =
             mock<PaymentMethod.CardPresent>().also {
@@ -1148,6 +956,7 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
             mock<Charge.CardPresent>().also {
                 whenever(it.brand).thenReturn(brand)
                 whenever(it.network).thenReturn(network)
+                whenever(it.last4).thenReturn(last4)
             }
     }
 

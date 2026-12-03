@@ -4,6 +4,7 @@ import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccess
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ sealed class ChildToParentEvent {
     ) : ChildToParentEvent()
 
     data object BackFromCheckoutToCartClicked : ChildToParentEvent()
+    data object CartEmptied : ChildToParentEvent()
     data class ItemClickedInItemsList(
         val itemData: WooPosItemsViewModel.ItemClickedData,
         val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?
@@ -57,6 +59,8 @@ sealed class ChildToParentEvent {
     data class ToastMessageDisplayed(val message: String) : ChildToParentEvent()
     data object RefreshProductList : ChildToParentEvent()
     data object ShowCardReaderConnectionDialog : ChildToParentEvent()
+    data object ShowReceiptPrinterSetupDialog : ChildToParentEvent()
+    data class ShowPrintReceiptFailureDialog(val failure: WooPosPrintReceiptFailure) : ChildToParentEvent()
 
     data class CustomAmountFormRequested(
         val editing: WooPosCartItemViewState.CustomAmount? = null,
@@ -77,7 +81,6 @@ sealed class ChildToParentEvent {
         data class ToCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : NavigationEvent()
         data object ReturnHomeFromCashWhenCardPaymentStarted : NavigationEvent()
         data object ExitConfirmed : NavigationEvent()
-        data object RequestExitPos : NavigationEvent()
         data object ToSettings : NavigationEvent()
         data object ToOrders : NavigationEvent()
     }

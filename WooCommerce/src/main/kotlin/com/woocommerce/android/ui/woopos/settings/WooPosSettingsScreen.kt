@@ -32,7 +32,10 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolba
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.scanningsetup.WooPosScanningSetupDialog
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategoriesPaneScreen
@@ -40,16 +43,23 @@ import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCateg
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailPaneScreen
 import com.woocommerce.android.ui.woopos.settings.details.localcatalog.WooPosSyncErrorDialog
+import com.woocommerce.android.ui.woopos.settings.details.security.SECURITY_APPROVAL_VIEW_MODEL_KEY
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupDialog
+import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupViewModel
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideDialog
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
 import com.woocommerce.android.ui.woopos.settings.productinfo.WooPosSettingsProductInfoDialog
 import com.woocommerce.android.ui.woopos.settings.productinfo.WooPosSettingsProductInfoDialogState
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 
 @Composable
 fun WooPosSettingsScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit) {
     val containerViewModel: WooPosSettingsViewModel = hiltViewModel()
     val state by containerViewModel.state.collectAsState()
+    val approval: WooPosApprovalViewModel = hiltViewModel(key = SECURITY_APPROVAL_VIEW_MODEL_KEY)
+    val approvalState by approval.state.collectAsState()
 
     LaunchedEffect(Unit) {
         containerViewModel.onSettingsOpened()
@@ -62,37 +72,50 @@ fun WooPosSettingsScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit) {
 
     val isPhoneLayout = LocalContext.current.isWooPosPhoneLayout()
 
-    if (isPhoneLayout) {
-        WooPosSettingsPhoneContent(
-            state = state,
-            onBackClicked = backHandler,
-            onCategorySelected = containerViewModel::onCategorySelected,
-            onNavigate = containerViewModel::navigateToDetail,
-            onBack = containerViewModel::navigateBack,
-            onDismissDetail = containerViewModel::dismissDetail,
-            onShowProductInfoDialog = containerViewModel::showProductInfoDialog,
-            onShowPinSetupDialog = containerViewModel::showPinSetupDialog,
-            onShowScanningSetupDialog = containerViewModel::showScanningSetupDialog,
-            onRetrySync = containerViewModel::onRetrySyncFromDialogClicked,
-            onDismissDialog = containerViewModel::hideDialog,
-            onNavigationEvent = onNavigationEvent
-        )
-    } else {
-        BackHandler { backHandler() }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().then(
+                if (approvalState != null) Modifier.clearAndSetSemantics {} else Modifier,
+            ),
+        ) {
+            if (isPhoneLayout) {
+                WooPosSettingsPhoneContent(
+                    state = state,
+                    onBackClicked = backHandler,
+                    onCategorySelected = containerViewModel::onCategorySelected,
+                    onNavigate = containerViewModel::navigateToDetail,
+                    onBack = containerViewModel::navigateBack,
+                    onDismissDetail = containerViewModel::dismissDetail,
+                    onShowProductInfoDialog = containerViewModel::showProductInfoDialog,
+                    onShowPinSetupDialog = containerViewModel::showPinSetupDialog,
+                    onShowAppPinningGuide = containerViewModel::showAppPinningGuide,
+                    onShowAppPinningGuideSlide = containerViewModel::showAppPinningGuideSlide,
+                    onShowScanningSetupDialog = containerViewModel::showScanningSetupDialog,
+                    onRetrySync = containerViewModel::onRetrySyncFromDialogClicked,
+                    onDismissDialog = containerViewModel::hideDialog,
+                    onNavigationEvent = onNavigationEvent
+                )
+            } else {
+                BackHandler { backHandler() }
 
-        WooPosSettingsTabletContent(
-            state = state,
-            onBackClicked = backHandler,
-            onCategorySelected = containerViewModel::onCategorySelected,
-            onNavigate = containerViewModel::navigateToDetail,
-            onBack = containerViewModel::navigateBack,
-            onShowProductInfoDialog = containerViewModel::showProductInfoDialog,
-            onShowPinSetupDialog = containerViewModel::showPinSetupDialog,
-            onShowScanningSetupDialog = containerViewModel::showScanningSetupDialog,
-            onRetrySync = containerViewModel::onRetrySyncFromDialogClicked,
-            onDismissDialog = containerViewModel::hideDialog,
-            onNavigationEvent = onNavigationEvent
-        )
+                WooPosSettingsTabletContent(
+                    state = state,
+                    onBackClicked = backHandler,
+                    onCategorySelected = containerViewModel::onCategorySelected,
+                    onNavigate = containerViewModel::navigateToDetail,
+                    onBack = containerViewModel::navigateBack,
+                    onShowProductInfoDialog = containerViewModel::showProductInfoDialog,
+                    onShowPinSetupDialog = containerViewModel::showPinSetupDialog,
+                    onShowAppPinningGuide = containerViewModel::showAppPinningGuide,
+                    onShowAppPinningGuideSlide = containerViewModel::showAppPinningGuideSlide,
+                    onShowScanningSetupDialog = containerViewModel::showScanningSetupDialog,
+                    onRetrySync = containerViewModel::onRetrySyncFromDialogClicked,
+                    onDismissDialog = containerViewModel::hideDialog,
+                    onNavigationEvent = onNavigationEvent
+                )
+            }
+        }
+        WooPosApprovalDialog(approvalState, approval::onUIEvent)
     }
 }
 
@@ -106,6 +129,8 @@ private fun WooPosSettingsPhoneContent(
     onDismissDetail: () -> Unit,
     onShowProductInfoDialog: () -> Unit,
     onShowPinSetupDialog: (WooPosLocalRole, Boolean) -> Unit,
+    onShowAppPinningGuide: () -> Unit,
+    onShowAppPinningGuideSlide: (WooPosAppPinningGuideSlide) -> Unit,
     onShowScanningSetupDialog: () -> Unit,
     onRetrySync: () -> Unit,
     onDismissDialog: () -> Unit,
@@ -123,7 +148,7 @@ private fun WooPosSettingsPhoneContent(
         targetState = state.showingDetail,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "settings_phone_transition",
-        modifier = Modifier.hiddenBehindPinSetup(state.dialogState),
+        modifier = Modifier.hiddenBehindSecurityModal(state.dialogState),
     ) { showingDetail ->
         if (!showingDetail) {
             Column(
@@ -152,6 +177,7 @@ private fun WooPosSettingsPhoneContent(
                 onBack = handleDetailBack,
                 onShowProductInfoDialog = onShowProductInfoDialog,
                 onShowPinSetupDialog = onShowPinSetupDialog,
+                onShowAppPinningGuide = onShowAppPinningGuide,
                 onShowScanningSetupDialog = onShowScanningSetupDialog,
                 onNavigationEvent = onNavigationEvent,
                 modifier = Modifier
@@ -165,7 +191,8 @@ private fun WooPosSettingsPhoneContent(
 
     SettingsDialogs(
         dialogState = state.dialogState,
-        isPhoneLayout = true,
+        onShowAppPinningGuide = onShowAppPinningGuide,
+        onShowAppPinningGuideSlide = onShowAppPinningGuideSlide,
         onRetrySync = onRetrySync,
         onDismissDialog = onDismissDialog,
     )
@@ -180,6 +207,8 @@ private fun WooPosSettingsTabletContent(
     onBack: () -> Unit,
     onShowProductInfoDialog: () -> Unit,
     onShowPinSetupDialog: (WooPosLocalRole, Boolean) -> Unit,
+    onShowAppPinningGuide: () -> Unit,
+    onShowAppPinningGuideSlide: (WooPosAppPinningGuideSlide) -> Unit,
     onShowScanningSetupDialog: () -> Unit,
     onRetrySync: () -> Unit,
     onDismissDialog: () -> Unit,
@@ -188,7 +217,7 @@ private fun WooPosSettingsTabletContent(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .hiddenBehindPinSetup(state.dialogState)
+            .hiddenBehindSecurityModal(state.dialogState)
     ) {
         Column(
             modifier = Modifier
@@ -213,6 +242,7 @@ private fun WooPosSettingsTabletContent(
             onBack = onBack,
             onShowProductInfoDialog = onShowProductInfoDialog,
             onShowPinSetupDialog = onShowPinSetupDialog,
+            onShowAppPinningGuide = onShowAppPinningGuide,
             onShowScanningSetupDialog = onShowScanningSetupDialog,
             onNavigationEvent = onNavigationEvent,
             modifier = Modifier
@@ -223,20 +253,31 @@ private fun WooPosSettingsTabletContent(
 
     SettingsDialogs(
         dialogState = state.dialogState,
-        isPhoneLayout = false,
+        onShowAppPinningGuide = onShowAppPinningGuide,
+        onShowAppPinningGuideSlide = onShowAppPinningGuideSlide,
         onRetrySync = onRetrySync,
         onDismissDialog = onDismissDialog,
     )
 }
 
-/** PIN setup draws over Settings in the same window, so accessibility services must not reach Settings behind it. */
-private fun Modifier.hiddenBehindPinSetup(dialogState: WooPosSettingsDialogState): Modifier =
-    if (dialogState is WooPosSettingsDialogState.PinSetupDialog) clearAndSetSemantics {} else this
+/**
+ * PIN setup and the App Pinning guide draw over Settings in the same window, so accessibility services must not
+ * reach Settings behind them.
+ */
+private fun Modifier.hiddenBehindSecurityModal(dialogState: WooPosSettingsDialogState): Modifier =
+    if (dialogState is WooPosSettingsDialogState.PinSetupDialog ||
+        dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
+    ) {
+        clearAndSetSemantics {}
+    } else {
+        this
+    }
 
 @Composable
 private fun SettingsDialogs(
     dialogState: WooPosSettingsDialogState,
-    isPhoneLayout: Boolean,
+    onShowAppPinningGuide: () -> Unit,
+    onShowAppPinningGuideSlide: (WooPosAppPinningGuideSlide) -> Unit,
     onRetrySync: () -> Unit,
     onDismissDialog: () -> Unit,
 ) {
@@ -253,20 +294,20 @@ private fun SettingsDialogs(
     LaunchedEffect(editor) {
         if (editor == null) pinSetup.reset()
     }
-    val isPinSetupVisible = pinSetupRole != null && pinSetupState.role == pinSetupRole
+    val isPinSetupVisible = pinSetupRole != null &&
+        (pinSetupState.role == pinSetupRole || pinSetupState == WooPosSettingsSecurityPINSetupState.AccessUnavailable)
     WooPosSettingsSecurityPINSetupDialog(
         state = pinSetupState,
         isVisible = isPinSetupVisible,
-        isFullScreen = isPhoneLayout,
         onUIEvent = pinSetup::onUIEvent,
         onClose = onDismissDialog,
-        savedActionLabel = stringResource(
-            if (editor?.changingPIN == true || pinSetupRole == WooPosLocalRole.CASHIER) {
-                R.string.done
-            } else {
-                R.string.continue_button
-            }
-        ),
+        onSetUpAppPinning = onShowAppPinningGuide,
+    )
+
+    WooPosAppPinningGuideDialog(
+        slide = (dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog)?.slide,
+        onSlideChange = onShowAppPinningGuideSlide,
+        onDismissRequest = onDismissDialog,
     )
 
     WooPosScanningSetupDialog(
@@ -293,6 +334,14 @@ private fun SettingsDialogs(
         WooPosCardReaderUpdateDialog(
             onDismiss = onDismissDialog,
             onUpdateComplete = onDismissDialog
+        )
+    }
+
+    if (dialogState is WooPosSettingsDialogState.ReceiptPrinterSetupDialog) {
+        WooPosReceiptPrinterSetupDialog(
+            source = ReceiptPrinterSetupSource.SETTINGS,
+            onDismiss = onDismissDialog,
+            onConnectionSuccess = onDismissDialog
         )
     }
 }

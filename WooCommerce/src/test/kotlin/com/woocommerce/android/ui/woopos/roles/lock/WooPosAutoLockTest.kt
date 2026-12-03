@@ -1,290 +1,376 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
-import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderFacade
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosAutoLockTest {
-    @get:Rule val coroutineRule = WooPosCoroutineTestRule()
-    private val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
-    private val site = SiteModel().apply { id = 1 }
+    @get:Rule
+    val coroutineRule = WooPosCoroutineTestRule(StandardTestDispatcher())
+
+    private val sessionState = MutableStateFlow<WooPosAccessSessionState>(
+        WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+    )
+    private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(sessionState) }
+    private val preferences = MutableStateFlow(
+        WooPosLockPreferences(inactivityTimeout = WooPosInactivityLockTimeout.ONE_MINUTE)
+    )
+    private val lockSettings: WooPosLockSettings = mock { on { preferences(SITE_ID) }.thenReturn(preferences) }
+    private val site = SiteModel().apply { id = SITE_ID }
     private val selectedSite: SelectedSite = mock {
+        on { observe() }.thenReturn(flowOf(site))
         on { getOrNull() }.thenReturn(site)
-        on { observe() }.thenReturn(MutableStateFlow(site))
     }
-    private val flags: FeatureFlagRepository = mock {
-        on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
-    }
-    private val settings = MutableStateFlow(Result.success(WooPosAutoLockSettings(inactivityMinutes = 1)))
+    private val clock: WooPosElapsedTime = mock { on { milliseconds() }.thenReturn(0) }
+    private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
-    fun `given a one minute interval, when interaction restarts it, then POS locks only after the new interval`() = runTest {
+    fun `given unlocked staff, when the timeout passes without activity, then POS locks`() = runTest {
         // GIVEN
-        val (viewModel, session) = create()
-        viewModel.onForeground()
-        advanceTimeBy(40_000)
-        fixture.elapsed += 40_000
+        startInactivityTimer()
 
         // WHEN
-        viewModel.onUserInteraction()
-        advanceTimeBy(40_000)
-        runCurrent()
+        advanceTimeBy(ONE_MINUTE + 1)
 
         // THEN
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
-        advanceTimeBy(20_000)
-        runCurrent()
-        assertThat(session.state.value.isLocked).isTrue()
-        viewModel.viewModelScope.cancel()
+        verify(accessSession).lock()
     }
 
     @Test
-    fun `given background locking off, when the monotonic deadline passes away from POS, then resume locks it`() = runTest {
+    fun `given POS is unprotected, when observing inactivity, then settings are not read until unlock`() = runTest {
         // GIVEN
-        settings.value = Result.success(WooPosAutoLockSettings(onBackground = false, inactivityMinutes = 1))
-        val (viewModel, session) = create()
-        viewModel.onForeground()
-        advanceTimeBy(30_000)
-        fixture.elapsed += 30_000
+        sessionState.value = WooPosAccessSessionState.Unprotected
+        startInactivityTimer()
 
         // WHEN
-        viewModel.onBackground()
-        fixture.elapsed += 40_000
-        viewModel.onForeground()
-        runCurrent()
+        advanceTimeBy(ONE_MINUTE + 1)
 
         // THEN
-        assertThat(session.state.value.isLocked).isTrue()
-        viewModel.viewModelScope.cancel()
-    }
-
-    @Test
-    fun `given Never, when time passes, then inactivity does not lock POS`() = runTest {
-        // GIVEN
-        settings.value = Result.success(WooPosAutoLockSettings(inactivityMinutes = 0))
-        val (viewModel, session) = create()
-        viewModel.onForeground()
+        verify(lockSettings, never()).preferences(SITE_ID)
+        verify(accessSession, never()).lock()
 
         // WHEN
-        advanceTimeBy(20 * 60_000)
-        runCurrent()
+        sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+        advanceTimeBy(ONE_MINUTE + 1)
 
         // THEN
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
-        viewModel.viewModelScope.cancel()
+        verify(lockSettings).preferences(SITE_ID)
+        verify(accessSession).lock()
     }
 
     @Test
-    fun `given background locking on, when POS stops, then its operator is cleared immediately`() = runTest {
+    fun `given unlocked staff, when they interact before the timeout, then the full timeout restarts`() = runTest {
         // GIVEN
-        val (viewModel, session) = create()
-        viewModel.onForeground()
+        startInactivityTimer()
+        advanceTimeBy(ONE_MINUTE - 1_000)
 
         // WHEN
-        viewModel.onBackground()
+        autoLock.onUserActivity()
+        advanceTimeBy(ONE_MINUTE - 1_000)
 
         // THEN
-        assertThat(session.state.value.isLocked).isTrue()
-        assertThat(session.state.value.activeRole).isNull()
-        viewModel.viewModelScope.cancel()
+        verify(accessSession, never()).lock()
+        advanceTimeBy(1_001)
+        verify(accessSession).lock()
     }
 
     @Test
-    fun `given launch locking off, when an existing POS receives the launcher intent, then its current operator remains`() = runTest {
-        // GIVEN
-        settings.value = Result.success(WooPosAutoLockSettings(onLaunch = false))
-        val (viewModel, session) = create()
+    fun `given a new timeout is chosen, when the old timeout passes, then the new timeout counts from the change`() =
+        runTest {
+            // GIVEN
+            startInactivityTimer()
+            advanceTimeBy(ONE_MINUTE - 1_000)
 
-        // WHEN
-        viewModel.onLauncherEntry()
-        runCurrent()
+            // WHEN
+            preferences.value = preferences.value.copy(inactivityTimeout = WooPosInactivityLockTimeout.TWO_MINUTES)
+            advanceTimeBy(ONE_MINUTE)
 
-        // THEN
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
-        viewModel.viewModelScope.cancel()
-    }
-
-    @Test
-    fun `given a preference read fails, when its result arrives, then protection stays closed`() = runTest {
-        // GIVEN
-        val (viewModel, session) = create()
-
-        // WHEN
-        settings.value = Result.failure(IllegalStateException())
-        runCurrent()
-
-        // THEN
-        assertThat(session.state.value.isLocked).isTrue()
-        assertThat(
-            session.state.value.status
-        ).isEqualTo(com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus.StorageUnavailable)
-        viewModel.viewModelScope.cancel()
-    }
-
-    @Test
-    fun `given a pending payment, when terminal confirmation arrives, then inactivity starts a full interval`() = runTest {
-        // GIVEN
-        val payment = MutableStateFlow<WooPosCardReaderFacade.PaymentState>(WooPosCardReaderFacade.PaymentState.Idle)
-        whenever(fixture.cardReaderFacade.paymentState).thenReturn(payment)
-        whenever(fixture.cardReaderFacade.isPaymentPending).thenAnswer {
-            payment.value is WooPosCardReaderFacade.PaymentState.Pending
+            // THEN
+            verify(accessSession, never()).lock()
+            advanceTimeBy(ONE_MINUTE + 1)
+            verify(accessSession).lock()
         }
-        val (viewModel, session) = create()
-        viewModel.onForeground()
-        fixture.elapsed += 40_000
-        advanceTimeBy(40_000)
-        val owner = WooPosCardReaderFacade.PaymentOwner { false }
-        payment.value = WooPosCardReaderFacade.PaymentState.Active(owner)
-        runCurrent()
+
+    @Test
+    fun `given the device slept past the timeout, when the app returns, then POS locks`() = runTest {
+        // GIVEN
+        startInactivityTimer()
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE)
 
         // WHEN
-        fixture.elapsed += 120_000
-        advanceTimeBy(120_000)
-        payment.value = WooPosCardReaderFacade.PaymentState.Unresolved(owner)
+        autoLock.onAppForegrounded()
+
+        // THEN
+        verify(accessSession).lock()
+    }
+
+    @Test
+    fun `given the timeout has not passed, when the app returns, then POS stays unlocked`() = runTest {
+        // GIVEN
+        startInactivityTimer()
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE - 1)
+
+        // WHEN
+        autoLock.onAppForegrounded()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given the device slept before the deadline, when it returns, then only the remaining interval is used`() =
+        runTest {
+            // GIVEN
+            startInactivityTimer()
+            advanceTimeBy(10_000)
+            whenever(clock.milliseconds()).thenReturn(50_000)
+
+            // WHEN
+            autoLock.onAppForegrounded()
+            runCurrent()
+            advanceTimeBy(9_999)
+            runCurrent()
+
+            // THEN
+            verify(accessSession, never()).lock()
+            advanceTimeBy(1)
+            runCurrent()
+            verify(accessSession).lock()
+        }
+
+    @Test
+    fun `given a payment in progress, when the timeout passes, then POS stays unlocked`() = runTest {
+        // GIVEN
+        startInactivityTimer()
+        autoLock.onPaymentInProgressChanged(true)
+
+        // WHEN
+        advanceTimeBy(ONE_MINUTE * 2)
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given an almost expired timeout, when a payment ends, then a full interval starts`() = runTest {
+        // GIVEN
+        startInactivityTimer()
+        advanceTimeBy(ONE_MINUTE - 1_000)
+        autoLock.onPaymentInProgressChanged(true)
+        runCurrent()
+        advanceTimeBy(ONE_MINUTE * 2)
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE * 3)
+        autoLock.onAppForegrounded()
+        verify(accessSession, never()).lock()
+
+        // WHEN
+        autoLock.onPaymentInProgressChanged(false)
+        runCurrent()
+        advanceTimeBy(ONE_MINUTE - 1)
         runCurrent()
 
         // THEN
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
-
-        // WHEN
-        payment.value = WooPosCardReaderFacade.PaymentState.Idle
-        runCurrent()
-        advanceTimeBy(59_999)
-        runCurrent()
-
-        // THEN
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
+        verify(accessSession, never()).lock()
         advanceTimeBy(1)
         runCurrent()
-        assertThat(session.state.value.isLocked).isTrue()
-        viewModel.viewModelScope.cancel()
+        verify(accessSession).lock()
     }
 
     @Test
-    fun `given no PIN at startup, when background arrives before the PIN read, then initialization still disables protection`() = runTest {
+    fun `given a running timeout, when Never is selected, then its deadline no longer locks POS`() = runTest {
         // GIVEN
-        fixture.pins = Result.success(emptyMap())
-        fixture.pinReadGate = CompletableDeferred()
-        val session = WooPosAccessSession(
-            flags,
-            selectedSite,
-            fixture.rateLimiter(),
-            fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade
-        )
-        val viewModel = WooPosLockScreenViewModel(session, selectedSite, fixture.lockPreferences, fixture.elapsedTime)
-        runCurrent()
+        startInactivityTimer()
+        advanceTimeBy(ONE_MINUTE - 1_000)
 
         // WHEN
-        viewModel.onBackground()
-        fixture.pinReadGate?.complete(Unit)
+        preferences.value = preferences.value.copy(inactivityTimeout = WooPosInactivityLockTimeout.NEVER)
         runCurrent()
+        advanceTimeBy(ONE_MINUTE * 20)
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE * 20)
+        autoLock.onAppForegrounded()
 
         // THEN
-        assertThat(session.state.value.isLocked).isFalse()
-        assertThat(session.state.value.activeRole).isNull()
-        viewModel.viewModelScope.cancel()
+        verify(accessSession, never()).lock()
     }
 
     @Test
-    fun `given first PIN activation finishes in background, when background locking is on, then it cannot restore an operator`() = runTest {
+    fun `given the timeout is Never, when time passes, then POS stays unlocked`() = runTest {
         // GIVEN
-        val configured = fixture.pins
-        fixture.pins = Result.success(emptyMap())
-        val session = WooPosAccessSession(
-            flags,
-            selectedSite,
-            fixture.rateLimiter(),
-            fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade
-        )
-        val viewModel = WooPosLockScreenViewModel(session, selectedSite, fixture.lockPreferences, fixture.elapsedTime)
-        runCurrent()
-        viewModel.onBackground()
-        fixture.pins = configured
-        fixture.pinReadGate = CompletableDeferred()
-        val activation = async { session.unlock("1234") }
-        runCurrent()
+        preferences.value = preferences.value.copy(inactivityTimeout = WooPosInactivityLockTimeout.NEVER)
+        startInactivityTimer()
 
         // WHEN
-        fixture.pinReadGate?.complete(Unit)
-        activation.await()
-        runCurrent()
+        advanceTimeBy(ONE_MINUTE * 20)
 
         // THEN
-        assertThat(session.state.value.isLocked).isTrue()
-        assertThat(session.state.value.activeRole).isNull()
-        viewModel.viewModelScope.cancel()
+        verify(accessSession, never()).lock()
     }
 
     @Test
-    fun `given activation is pending, when app backgrounds and returns, then the old PIN cannot restore Admin`() = runTest {
+    fun `given the timeout fires, when locking changes the session, then the lock still finishes`() = runTest {
         // GIVEN
-        val configured = fixture.pins
-        fixture.pins = Result.success(emptyMap())
-        val session = WooPosAccessSession(
-            flags,
-            selectedSite,
-            fixture.rateLimiter(),
-            fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade,
-        )
-        val viewModel = WooPosLockScreenViewModel(session, selectedSite, fixture.lockPreferences, fixture.elapsedTime)
-        runCurrent()
-        viewModel.onForeground()
-        fixture.pins = configured
-        fixture.pinReadGate = CompletableDeferred()
-        val activation = async { session.unlock("1234") }
-        runCurrent()
+        whenever { accessSession.lock() }.doSuspendableAnswer {
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+            delay(1)
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        }
+        startInactivityTimer()
 
         // WHEN
-        viewModel.onBackground()
-        viewModel.onForeground()
-        fixture.pinReadGate?.complete(Unit)
-        activation.await()
-        runCurrent()
+        advanceTimeBy(ONE_MINUTE + 10)
 
         // THEN
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(session.state.value.isLocked).isTrue()
-        viewModel.viewModelScope.cancel()
+        assertThat(sessionState.value).isEqualTo(WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle))
     }
 
-    private suspend fun create(): Pair<WooPosLockScreenViewModel, WooPosAccessSession> {
-        whenever(fixture.lockPreferences.settings(1)).thenReturn(settings)
-        val session = WooPosAccessSession(
-            flags,
-            selectedSite,
-            fixture.rateLimiter(),
-            fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade,
-        )
-        session.initialize()
-        session.unlock("1234")
-        val viewModel = WooPosLockScreenViewModel(session, selectedSite, fixture.lockPreferences, fixture.elapsedTime)
-        return viewModel to session
+    @Test
+    fun `given background locking is on, when the app goes to background, then POS locks`() = runTest {
+        // WHEN
+        autoLock.onAppBackgrounded()
+
+        // THEN
+        verify(accessSession).lock()
+    }
+
+    @Test
+    fun `given background locking is off, when the app goes to background, then POS stays unlocked`() = runTest {
+        // GIVEN
+        preferences.value = preferences.value.copy(locksInBackground = false)
+
+        // WHEN
+        autoLock.onAppBackgrounded()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given POS is already locked, when the app goes to background, then the lock is not restarted`() = runTest {
+        // GIVEN
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Wait(30))
+
+        // WHEN
+        autoLock.onAppBackgrounded()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given POS is already locked and settings never load, when the app goes to background, then it does not wait`() =
+        runTest {
+            // GIVEN
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Wait(30))
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { awaitCancellation() })
+
+            // WHEN
+            val backgrounding = backgroundScope.launch { autoLock.onAppBackgrounded() }
+            runCurrent()
+
+            // THEN
+            assertThat(backgrounding.isCompleted).isTrue()
+            verify(accessSession, never()).lock()
+        }
+
+    @Test
+    fun `given POS locks while settings load, when the app goes to background, then the lock is not restarted`() =
+        runTest {
+            // GIVEN
+            val saved = CompletableDeferred<WooPosLockPreferences>()
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { emit(saved.await()) })
+            backgroundScope.launch { autoLock.onAppBackgrounded() }
+            runCurrent()
+
+            // WHEN
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            saved.complete(WooPosLockPreferences(locksInBackground = true))
+            runCurrent()
+
+            // THEN
+            verify(accessSession, never()).lock()
+        }
+
+    @Test
+    fun `given PIN protection is off and settings never load, when a new order starts, then it does not wait`() =
+        runTest {
+            // GIVEN
+            sessionState.value = WooPosAccessSessionState.Unprotected
+            whenever(lockSettings.preferences(SITE_ID)).thenReturn(flow { awaitCancellation() })
+
+            // WHEN
+            val newOrder = backgroundScope.launch { autoLock.onNewOrderStarted() }
+            runCurrent()
+
+            // THEN
+            assertThat(newOrder.isCompleted).isTrue()
+            verify(accessSession, never()).lock()
+        }
+
+    @Test
+    fun `given after-sale locking is on, when a new order starts, then POS locks`() = runTest {
+        // GIVEN
+        preferences.value = preferences.value.copy(locksAfterSale = true)
+
+        // WHEN
+        autoLock.onNewOrderStarted()
+
+        // THEN
+        verify(accessSession).lock()
+    }
+
+    @Test
+    fun `given after-sale locking is off, when a new order starts, then POS stays unlocked`() = runTest {
+        // WHEN
+        autoLock.onNewOrderStarted()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    @Test
+    fun `given a payment in progress, when locking manually, then POS stays unlocked`() = runTest {
+        // GIVEN
+        autoLock.onPaymentInProgressChanged(true)
+
+        // WHEN
+        autoLock.lockManually()
+
+        // THEN
+        verify(accessSession, never()).lock()
+    }
+
+    private fun TestScope.startInactivityTimer() {
+        backgroundScope.launch { autoLock.lockAfterInactivity() }
+        runCurrent()
+    }
+
+    private companion object {
+        const val SITE_ID = 1
+        const val ONE_MINUTE = 60_000L
     }
 }

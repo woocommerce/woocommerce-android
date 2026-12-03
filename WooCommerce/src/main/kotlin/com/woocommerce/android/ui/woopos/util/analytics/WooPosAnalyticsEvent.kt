@@ -4,6 +4,7 @@ import com.woocommerce.android.analytics.IAnalyticsEvent
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.SyncStrategy
+import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideStep
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 import com.woocommerce.android.ui.woopos.util.ConnectionType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CartSource
@@ -12,6 +13,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventCons
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListProductType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListSourceType
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundPreconditionReason
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SyncErrorType
@@ -41,6 +43,14 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
             override val errorDescription: String?,
         ) : Error() {
             override val name: String = "order_creation_failed"
+        }
+
+        data class ReceiptPrintFailed(
+            override val errorContext: KClass<out Any>,
+            override val errorType: String?,
+            override val errorDescription: String?,
+        ) : Error() {
+            override val name: String = "receipt_print_failed"
         }
     }
 
@@ -217,6 +227,38 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
                     )
                 )
             }
+        }
+
+        data object ReceiptPrintTapped : Event() {
+            override val name: String = "receipt_print_tapped"
+        }
+
+        data object ReceiptPrintSuccess : Event() {
+            override val name: String = "receipt_print_success"
+        }
+
+        data object ReceiptPrintRetryTapped : Event() {
+            override val name: String = "receipt_print_retry_tapped"
+        }
+
+        data class ReceiptPrinterSetupStarted(val source: ReceiptPrinterSetupSource) : Event() {
+            override val name: String = "receipt_printer_setup_started"
+
+            init {
+                addProperties(mapOf(ReceiptPrinterSetupSource.SOURCE to source.value))
+            }
+        }
+
+        data class ReceiptPrinterConnected(val source: ReceiptPrinterSetupSource) : Event() {
+            override val name: String = "receipt_printer_connected"
+
+            init {
+                addProperties(mapOf(ReceiptPrinterSetupSource.SOURCE to source.value))
+            }
+        }
+
+        data object ReceiptPrinterDisconnectTapped : Event() {
+            override val name: String = "receipt_printer_disconnect_tapped"
         }
 
         data class TabVisibilityChecked(val isVisible: Result<Boolean>) : Event() {
@@ -513,15 +555,55 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
             }
         }
 
-        data class Loaded(val syncStrategy: SyncStrategy) : Event() {
+        data class Loaded(
+            val syncStrategy: SyncStrategy,
+            val afterOnboardingGuide: Boolean,
+        ) : Event() {
             override val name: String = "loaded"
 
             init {
                 addProperties(
                     mapOf(
-                        "sync_strategy" to syncStrategy.toAnalyticsValue()
+                        "sync_strategy" to syncStrategy.toAnalyticsValue(),
+                        "after_onboarding_guide" to afterOnboardingGuide.toString(),
                     )
                 )
+            }
+        }
+
+        data object OnboardingShown : Event() {
+            override val name: String = "onboarding_shown"
+        }
+
+        data class OnboardingStepViewed(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_step_viewed"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingStartSellingTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_start_selling_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingExitTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_exit_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
+            }
+        }
+
+        data class OnboardingVideoTapped(val step: WooPosOnboardingGuideStep) : Event() {
+            override val name: String = "onboarding_video_tapped"
+
+            init {
+                addProperties(mapOf(ONBOARDING_STEP_KEY to step.analyticsValue))
             }
         }
 
@@ -1494,3 +1576,5 @@ internal fun SyncStrategy.toAnalyticsValue(): String {
         SyncStrategy.LOCAL_CATALOG_FILE -> "local_catalog_file"
     }
 }
+
+private const val ONBOARDING_STEP_KEY = "step"

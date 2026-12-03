@@ -5,35 +5,55 @@ import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
-import com.woocommerce.android.ui.woopos.roles.approval.WooPosManagerApprovalAction
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLockSettings
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState.Protected
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Shows the saved PINs, so the toggle only turns off after storage confirms that they are gone. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WooPosSettingsSecurityViewModel @Inject constructor(
     private val selectedSite: SelectedSite,
     private val store: WooPosLocalPINStore,
     private val accessSession: WooPosAccessSession,
-    private val lockPreferences: WooPosLockPreferences,
+    private val lockSettings: WooPosLockSettings,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSettingsSecurityState>(WooPosSettingsSecurityState.Loading)
-    val state: StateFlow<WooPosSettingsSecurityState> = _state.asStateFlow()
+    val state: StateFlow<WooPosSettingsSecurityState> = combine(
+        _state,
+        selectedSite.observe().map { it?.id }.distinctUntilChanged(),
+    ) { security, siteId -> security to siteId }
+        .flatMapLatest { (security, siteId) ->
+            when {
+                security !is Protected -> flowOf(security)
+                siteId == null -> flowOf(WooPosSettingsSecurityState.Unavailable)
+                else -> lockSettings.preferences(siteId).map { security.copy(lockPreferences = it) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WooPosSettingsSecurityState.Loading)
     private var readJob: Job? = null
     private var removalJob: Job? = null
 
@@ -46,24 +66,30 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
         readJob = viewModelScope.launch { read()?.let { _state.value = it } }
     }
 
-    fun updateLockSettings(update: (WooPosAutoLockSettings) -> WooPosAutoLockSettings) {
+    fun updateBackgroundLock(enabled: Boolean) = updateLockPreferences { it.copy(locksInBackground = enabled) }
+
+    fun updateAfterSaleLock(enabled: Boolean) = updateLockPreferences { it.copy(locksAfterSale = enabled) }
+
+    fun updateInactivityTimeout(timeout: WooPosInactivityLockTimeout) =
+        updateLockPreferences { it.copy(inactivityTimeout = timeout) }
+
+    private fun updateLockPreferences(change: (WooPosLockPreferences) -> WooPosLockPreferences) {
+        val id = selectedSite.getOrNull()?.id ?: return
+        if (_state.value !is Protected || !canManagePINs()) return
         viewModelScope.launch {
-            val scope = accessSession.approvalScope() ?: return@launch
-            val saved = lockPreferences.updateSettings(scope.siteId, {
-                accessSession.approvalScope() == scope && canManagePINs()
-            }, update)
-            currentCoroutineContext().ensureActive()
-            if (accessSession.approvalScope() != scope) return@launch
-            read()?.let { current ->
-                _state.value = if (current is Protected) current.copy(settingsSaveFailed = saved.isFailure) else current
+            val saved = lockSettings.update(id, change)
+            if (isSelected(id) && canManagePINs()) {
+                _state.update { state ->
+                    if (state is Protected) state.copy(lockPreferencesSaveFailed = !saved) else state
+                }
             }
         }
     }
 
     suspend fun removeProtection(): Boolean = removePIN(WooPosLocalRole.ADMIN)
 
-    internal fun approvalForPINChange(role: WooPosLocalRole): WooPosManagerApprovalAction? = when (role) {
-        WooPosLocalRole.ADMIN -> WooPosManagerApprovalAction.ChangeAdminPIN
+    internal fun approvalForPINChange(role: WooPosLocalRole): WooPosApprovalAction? = when (role) {
+        WooPosLocalRole.ADMIN -> WooPosApprovalAction.ChangeAdminPIN
         WooPosLocalRole.CASHIER -> null
     }
 
@@ -79,15 +105,22 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
         removalJob = requestJob
         readJob?.cancel()
         val removed = persistRemoval(role, scope, requestJob)
-        currentCoroutineContext().ensureActive()
-        read()?.let { current ->
-            _state.value = if (!removed && isSelected(scope.siteId) && current is Protected) {
-                current.copy(removalFailed = true)
-            } else {
-                current
+        val protectionRemoved = removed && role == WooPosLocalRole.ADMIN
+        try {
+            currentCoroutineContext().ensureActive()
+            read()?.let { current ->
+                _state.value = if (!removed && isSelected(scope.siteId) && current is Protected) {
+                    current.copy(removalFailed = true)
+                } else {
+                    current
+                }
+            }
+            return removed && isSelected(scope.siteId)
+        } finally {
+            if (protectionRemoved && !requestJob.isActive && isSelected(scope.siteId)) {
+                withContext(NonCancellable) { accessSession.initialize() }
             }
         }
-        return removed && isSelected(scope.siteId)
     }
 
     private fun canRemovePINs(requestJob: Job): Boolean {
@@ -102,27 +135,24 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
     ): Boolean = withContext(NonCancellable) {
         store.removePIN(scope.siteId, role) {
             requestJob.isActive && accessSession.approvalScope() == scope && canManagePINs()
-        }.also { if (it.isSuccess && isSelected(scope.siteId)) accessSession.initialize() }.isSuccess
+        }.isSuccess
     }
 
-    @Suppress("ReturnCount")
     private suspend fun read(): WooPosSettingsSecurityState? {
         if (!canManagePINs()) return WooPosSettingsSecurityState.Restricted
         val id = selectedSite.getOrNull()?.id ?: return WooPosSettingsSecurityState.Unavailable
         val pins = store.getPINs(id)
         currentCoroutineContext().ensureActive()
         if (!isSelected(id)) return null
-        val settings = lockPreferences.settings(id).first().getOrNull()
-        if (!isSelected(id)) return null
         val saved = pins.getOrNull()
         return when {
             !canManagePINs() -> WooPosSettingsSecurityState.Restricted
-            saved == null || settings == null -> WooPosSettingsSecurityState.Unavailable
+            saved == null -> WooPosSettingsSecurityState.Unavailable
             saved.isEmpty() -> WooPosSettingsSecurityState.Off
             else -> Protected(
                 hasCashierPIN = WooPosLocalRole.CASHIER in saved,
                 removalFailed = false,
-                lockSettings = settings,
+                lockPreferences = WooPosLockPreferences(),
             )
         }
     }

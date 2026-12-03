@@ -1,12 +1,12 @@
 package com.woocommerce.android.ui.woopos.settings.details.security
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -33,10 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,9 +49,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDropdownMenu
@@ -57,14 +63,17 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlin
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosFullScreenActionButton
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.wooPosUserInteraction
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLockSettings
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
 
 @Composable
@@ -74,23 +83,36 @@ fun WooPosSettingsSecurityScreen(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
-    onLockSettingsChanged: ((WooPosAutoLockSettings) -> WooPosAutoLockSettings) -> Unit,
+    onBackgroundLockChanged: (Boolean) -> Unit,
+    onAfterSaleLockChanged: (Boolean) -> Unit,
+    onInactivityTimeoutChanged: (WooPosInactivityLockTimeout) -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     when (state) {
         WooPosSettingsSecurityState.Loading, WooPosSettingsSecurityState.Restricted -> Unit
-        WooPosSettingsSecurityState.Off -> WooPosEmptyScreen(
+        WooPosSettingsSecurityState.Off -> Column(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .padding(WooPosSpacing.Large.value),
-            title = stringResource(R.string.woopos_security_setup),
-            message = stringResource(R.string.woopos_security_description),
-            image = {
-                Image(painter = painterResource(R.drawable.woopos_access_control), contentDescription = null)
-            },
-            bottomActionLabel = stringResource(R.string.woopos_security_get_started),
-            onActionClicked = { onSetUpPIN(WooPosLocalRole.ADMIN) },
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val illustration = ImageVector.vectorResource(R.drawable.woopos_access_control)
+            WooPosEmptyScreen(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.woopos_security_setup),
+                message = stringResource(R.string.woopos_security_description),
+                contentDescription = null,
+                icon = illustration,
+                iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),
+            )
+            WooPosButton(
+                text = stringResource(R.string.woopos_security_get_started),
+                onClick = { onSetUpPIN(WooPosLocalRole.ADMIN) },
+                modifier = Modifier.wooPosFullScreenActionButton(),
+            )
+        }
         WooPosSettingsSecurityState.Unavailable -> CenteredContent {
             WooPosText(
                 text = stringResource(R.string.woopos_lock_unavailable),
@@ -105,7 +127,17 @@ fun WooPosSettingsSecurityScreen(
             onProtectionTurnedOff,
             onChangePIN,
             onDeleteCashierPIN,
-            onLockSettingsChanged,
+            lockSettings = {
+                LockSettingsCard(
+                    preferences = state.lockPreferences,
+                    saveFailed = state.lockPreferencesSaveFailed,
+                    onBackgroundLockChanged = onBackgroundLockChanged,
+                    onAfterSaleLockChanged = onAfterSaleLockChanged,
+                    onInactivityTimeoutChanged = onInactivityTimeoutChanged,
+                )
+            },
+            isAppPinned = isAppPinned,
+            onSetUpAppPinning = onSetUpAppPinning,
         )
     }
 }
@@ -134,7 +166,9 @@ private fun SecurityCards(
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
     onDeleteCashierPIN: () -> Unit,
-    onLockSettingsChanged: ((WooPosAutoLockSettings) -> WooPosAutoLockSettings) -> Unit,
+    lockSettings: @Composable () -> Unit,
+    isAppPinned: Boolean,
+    onSetUpAppPinning: () -> Unit,
 ) {
     val changeAdminLabel = stringResource(R.string.woopos_security_change_admin_pin)
     val setUpCashierLabel = stringResource(R.string.woopos_security_set_up_cashier_pin)
@@ -191,36 +225,61 @@ private fun SecurityCards(
                     CashierActions(stacked, { onChangePIN(WooPosLocalRole.CASHIER) }, onDeleteCashierPIN)
                 }
             }
-            // WOOMOB-4623 intentionally leaves the roles link inactive.
-            TextButton(onClick = {}, colors = securityTextButtonColors()) {
+            SecurityDivider()
+            TextButton(
+                onClick = {},
+                colors = securityTextButtonColors(),
+                shape = RoundedCornerShape(WooPosCornerRadius.None.value),
+                contentPadding = PaddingValues(WooPosSpacing.None.value),
+            ) {
                 WooPosText(
                     text = stringResource(R.string.woopos_security_learn_more),
                     style = WooPosTypography.BodyMedium,
+                    textDecoration = TextDecoration.Underline,
+                    textAlign = TextAlign.Start,
                 )
             }
         }
-        LockSettingsCard(state.lockSettings, onLockSettingsChanged)
-        if (state.settingsSaveFailed) {
-            WooPosText(
-                text = stringResource(R.string.woopos_security_save_failed),
-                style = WooPosTypography.BodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        lockSettings()
         SecurityCard(stringResource(R.string.woopos_security_device_security)) {
             SecurityRow(
                 title = stringResource(R.string.woopos_security_app_pinning),
                 subtitle = stringResource(R.string.woopos_security_app_pinning_detail),
             ) {
-                // TODO WOOMOB-4604: Add the App Pinning guide.
-                WooPosButtonSmall(
-                    modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
-                    text = stringResource(R.string.woopos_security_set_up),
-                    onClick = {},
-                )
+                if (isAppPinned) {
+                    ActiveBadge()
+                } else {
+                    WooPosButtonSmall(
+                        modifier = Modifier.semantics { contentDescription = setUpAppPinningLabel },
+                        text = stringResource(R.string.woopos_security_set_up),
+                        onClick = onSetUpAppPinning,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ActiveBadge() {
+    Row(
+        modifier = Modifier
+            .background(WooPosTheme.colors.default, RoundedCornerShape(WooPosCornerRadius.Small.value))
+            .padding(horizontal = WooPosSpacing.Small.value, vertical = WooPosSpacing.XSmall.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
+    ) {
+        WooPosText(
+            text = stringResource(R.string.woopos_security_app_pinning_active),
+            style = WooPosTypography.Caption,
+            color = WooPosTheme.colors.onDefault,
+        )
+        Icon(
+            imageVector = WooPosIcons.Check,
+            contentDescription = null,
+            tint = WooPosTheme.colors.onDefault,
+            modifier = Modifier.size(WooPosIconSize.XSmall.value),
+        )
     }
 }
 
@@ -275,11 +334,12 @@ private fun SecurityToggle(
 @Composable
 private fun SecurityRow(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     action: @Composable (stacked: Boolean) -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val stacked = maxWidth < ROW_MIN_WIDTH * fontScale
         if (stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
@@ -305,7 +365,7 @@ private fun SecurityRowText(title: String, subtitle: String?, modifier: Modifier
             modifier = modifier,
             title = title,
             subtitle = subtitle,
-            subtitleColor = MaterialTheme.colorScheme.onSurface,
+            subtitleColor = WooPosTheme.colors.secondaryText,
         )
     } else {
         WooPosText(title, style = WooPosTypography.BodyMedium, modifier = modifier)
@@ -318,7 +378,7 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
     val delete = stringResource(R.string.woopos_security_delete)
     val changeLabel = stringResource(R.string.woopos_security_change_cashier_pin)
     val deleteLabel = stringResource(R.string.woopos_security_delete_cashier_pin)
-    val deleteColor = if (isSystemInDarkTheme()) WooPosTheme.colors.errorLowest else MaterialTheme.colorScheme.error
+    val deleteColor = WooPosTheme.colors.onSurfaceError
     if (stacked) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
             WooPosOutlinedButtonSmall(
@@ -336,11 +396,17 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
         WooPosOverflowMenu(
             contentDescription = stringResource(R.string.woopos_security_cashier_pin_actions),
             items = listOf(
-                WooPosOverflowMenuItem(label = change, contentDescription = changeLabel, onClick = onChange),
+                WooPosOverflowMenuItem(
+                    label = change,
+                    contentDescription = changeLabel,
+                    icon = R.drawable.ic_edit_filled_24dp,
+                    onClick = onChange,
+                ),
                 WooPosOverflowMenuItem(
                     label = delete,
                     color = deleteColor,
                     contentDescription = deleteLabel,
+                    icon = R.drawable.ic_delete_24dp,
                     onClick = onDelete,
                 ),
             )
@@ -350,63 +416,83 @@ private fun CashierActions(stacked: Boolean, onChange: () -> Unit, onDelete: () 
 
 @Composable
 private fun LockSettingsCard(
-    settings: WooPosAutoLockSettings,
-    onChanged: ((WooPosAutoLockSettings) -> WooPosAutoLockSettings) -> Unit,
+    preferences: WooPosLockPreferences,
+    saveFailed: Boolean,
+    onBackgroundLockChanged: (Boolean) -> Unit,
+    onAfterSaleLockChanged: (Boolean) -> Unit,
+    onInactivityTimeoutChanged: (WooPosInactivityLockTimeout) -> Unit,
 ) {
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val inactivityTimeout = preferences.inactivityTimeout
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
-        SecurityToggle(
-            stringResource(R.string.woopos_security_lock_on_launch),
-            settings.onLaunch,
-            { value -> onChanged { it.copy(onLaunch = value) } },
-        )
-        SecurityDivider()
+        if (saveFailed) {
+            WooPosText(
+                text = stringResource(R.string.woopos_security_lock_settings_save_failed),
+                style = WooPosTypography.BodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         SecurityToggle(
             stringResource(R.string.woopos_security_lock_on_background),
-            settings.onBackground,
-            { value -> onChanged { it.copy(onBackground = value) } },
+            preferences.locksInBackground,
+            onBackgroundLockChanged,
         )
         SecurityDivider()
         SecurityToggle(
             stringResource(R.string.woopos_security_lock_after_sale),
-            settings.afterSale,
-            { value -> onChanged { it.copy(afterSale = value) } },
+            preferences.locksAfterSale,
+            onAfterSaleLockChanged,
         )
         SecurityDivider()
-        SecurityRow(stringResource(R.string.woopos_security_lock_after)) {
-            val selectionLabel = stringResource(
-                R.string.woopos_security_lock_after_selection,
-                inactivityLabel(settings.inactivityMinutes),
-            )
+        val selectionLabel = stringResource(
+            R.string.woopos_security_lock_after_selection,
+            inactivityLabel(inactivityTimeout),
+        )
+        SecurityRow(
+            title = stringResource(R.string.woopos_security_lock_after),
+            modifier = Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = selectionLabel,
+                onClick = { pickerOpen = true },
+            ).padding(vertical = WooPosSpacing.Small.value),
+        ) {
             Column {
-                TextButton(
-                    modifier = Modifier.semantics { contentDescription = selectionLabel },
-                    onClick = { pickerOpen = true },
-                    colors = securityTextButtonColors(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
                 ) {
-                    WooPosText(inactivityLabel(settings.inactivityMinutes), style = WooPosTypography.BodyMedium)
+                    WooPosText(
+                        inactivityLabel(inactivityTimeout),
+                        style = WooPosTypography.BodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_drop_down),
+                        contentDescription = null,
+                        modifier = Modifier.size(WooPosIconSize.XSmall.value),
+                    )
                 }
                 WooPosDropdownMenu(
-                    modifier = Modifier.wooPosUserInteraction().background(
-                        MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
+                    modifier = Modifier
+                        .reportWooPosUserActivity()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
                     expanded = pickerOpen,
                     onDismissRequest = { pickerOpen = false },
                 ) {
-                    WooPosAutoLockSettings.INACTIVITY_OPTIONS.forEach { minutes ->
+                    WooPosInactivityLockTimeout.entries.forEach { timeout ->
                         DropdownMenuItem(
-                            modifier = Modifier.semantics { selected = minutes == settings.inactivityMinutes },
-                            text = { WooPosText(inactivityLabel(minutes), style = WooPosTypography.BodyMedium) },
+                            modifier = Modifier.semantics { selected = timeout == inactivityTimeout },
+                            text = { WooPosText(inactivityLabel(timeout), style = WooPosTypography.BodyMedium) },
                             onClick = {
-                                onChanged { it.copy(inactivityMinutes = minutes) }
+                                onInactivityTimeoutChanged(timeout)
                                 pickerOpen = false
                             },
-                            trailingIcon = if (minutes == settings.inactivityMinutes) {
+                            trailingIcon = if (timeout == inactivityTimeout) {
                                 {
                                     Icon(
                                         imageVector = WooPosIcons.Check,
                                         contentDescription = null,
-                                        modifier = Modifier.size(WooPosIconSize.Small.value),
+                                        modifier = Modifier.size(WooPosIconSize.XSmall.value),
                                     )
                                 }
                             } else {
@@ -422,17 +508,13 @@ private fun LockSettingsCard(
 
 @Composable
 private fun securityTextButtonColors() = ButtonDefaults.textButtonColors(
-    contentColor = if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.secondary
-    } else {
-        MaterialTheme.colorScheme.primary
-    },
+    contentColor = WooPosTheme.colors.textLink,
 )
 
 @Composable
-private fun inactivityLabel(minutes: Int): String = when (minutes) {
-    0 -> stringResource(R.string.woopos_security_never)
-    else -> pluralStringResource(R.plurals.woopos_security_minutes, minutes, minutes)
+private fun inactivityLabel(timeout: WooPosInactivityLockTimeout): String = when (timeout) {
+    WooPosInactivityLockTimeout.NEVER -> stringResource(R.string.woopos_security_never)
+    else -> pluralStringResource(R.plurals.woopos_security_minutes, timeout.minutes, timeout.minutes)
 }
 
 @WooPosPreview
@@ -444,17 +526,30 @@ fun WooPosSettingsSecurityScreenPreview() {
 @WooPosPreview
 @Composable
 fun WooPosSettingsSecurityScreenProtectedPreview() {
-    SecurityScreenPreview(WooPosSettingsSecurityState.Protected(hasCashierPIN = false, removalFailed = false))
+    SecurityScreenPreview(
+        WooPosSettingsSecurityState.Protected(
+            hasCashierPIN = false,
+            removalFailed = false,
+            lockPreferences = WooPosLockPreferences(),
+        )
+    )
 }
 
 @WooPosPreview
 @Composable
 fun WooPosSettingsSecurityScreenCashierSetPreview() {
-    SecurityScreenPreview(WooPosSettingsSecurityState.Protected(hasCashierPIN = true, removalFailed = true))
+    SecurityScreenPreview(
+        WooPosSettingsSecurityState.Protected(
+            hasCashierPIN = true,
+            removalFailed = true,
+            lockPreferences = WooPosLockPreferences(),
+        ),
+        isAppPinned = true,
+    )
 }
 
 @Composable
-private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
+private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinned: Boolean = false) {
     WooPosTheme {
         WooPosSettingsSecurityScreen(
             state,
@@ -462,7 +557,11 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState) {
             onProtectionTurnedOff = {},
             onChangePIN = {},
             onDeleteCashierPIN = {},
-            onLockSettingsChanged = {},
+            onBackgroundLockChanged = {},
+            onAfterSaleLockChanged = {},
+            onInactivityTimeoutChanged = {},
+            isAppPinned = isAppPinned,
+            onSetUpAppPinning = {},
         )
     }
 }

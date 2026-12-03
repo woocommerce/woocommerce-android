@@ -4,11 +4,11 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.ADMIN
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.CASHIER
-import com.woocommerce.android.ui.woopos.roles.approval.WooPosManagerApprovalAction
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLockSettings
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
@@ -42,10 +42,11 @@ class WooPosSettingsSecurityViewModelTest {
     val coroutineRule = WooPosCoroutineTestRule()
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
+        on { observe() }.thenReturn(flowOf(SiteModel().apply { id = 1 }))
     }
     private val store: WooPosLocalPINStore = mock()
-    private val lockPreferences: WooPosLockPreferences = mock {
-        on { settings(any()) }.thenReturn(flowOf(Result.success(WooPosAutoLockSettings())))
+    private val lockSettings: WooPosLockSettings = mock {
+        on { preferences(any()) }.thenReturn(flowOf(WooPosLockPreferences()))
     }
     private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val session: WooPosAccessSession = mock {
@@ -58,7 +59,7 @@ class WooPosSettingsSecurityViewModelTest {
     fun `given an Admin change, when approval is requested, then a fresh Admin challenge is required`() = runTest {
         givenAdminSession(ADMIN)
         assertThat(createViewModel().approvalForPINChange(ADMIN))
-            .isEqualTo(WooPosManagerApprovalAction.ChangeAdminPIN)
+            .isEqualTo(WooPosApprovalAction.ChangeAdminPIN)
     }
 
     @Test
@@ -81,7 +82,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = true, removalFailed = true))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = true, removalFailed = true))
         verify(session, never()).initialize()
     }
 
@@ -108,7 +109,102 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = false, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = false, removalFailed = false))
+    }
+
+    @Test
+    fun `given Admin on Security, when a lock choice changes, then it is saved and shown`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        val changed = WooPosLockPreferences(locksAfterSale = true)
+        val savedPreferences = MutableStateFlow(WooPosLockPreferences())
+        whenever(lockSettings.preferences(1)).thenReturn(savedPreferences)
+        whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
+            val change = it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)
+            savedPreferences.value = change(savedPreferences.value)
+            true
+        }
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(changed)
+    }
+
+    @Test
+    fun `given temporary default settings, when saved values arrive, then open Security updates without refresh`() =
+        runTest {
+            // GIVEN
+            givenAdminSession(ADMIN)
+            val preferences = MutableStateFlow(WooPosLockPreferences())
+            whenever(lockSettings.preferences(1)).thenReturn(preferences)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            val saved = WooPosLockPreferences(locksInBackground = false, locksAfterSale = true)
+            preferences.value = saved
+            advanceUntilIdle()
+
+            // THEN
+            assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(saved)
+        }
+
+    @Test
+    fun `given a save fails, when a lock choice changes, then Security reports the error and shows the saved value`() =
+        runTest {
+            // GIVEN
+            givenAdminSession(ADMIN)
+            whenever(lockSettings.update(eq(1), any())).thenReturn(false)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.updateAfterSaleLock(true)
+            advanceUntilIdle()
+
+            // THEN
+            val state = viewModel.state.value as Protected
+            assertThat(state.lockPreferencesSaveFailed).isTrue()
+            assertThat(state.lockPreferences).isEqualTo(WooPosLockPreferences())
+        }
+
+    @Test
+    fun `given a save failed, when a retry succeeds, then Security clears the error`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        whenever(lockSettings.update(eq(1), any())).thenReturn(false, true)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat((viewModel.state.value as Protected).lockPreferencesSaveFailed).isFalse()
+    }
+
+    @Test
+    fun `given Cashier on Security, when a lock choice changes, then nothing is saved`() = runTest {
+        // GIVEN
+        givenPINs(ADMIN, CASHIER)
+        sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        verify(lockSettings, never()).update(any(), any())
     }
 
     @Test
@@ -121,7 +217,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = true, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = true, removalFailed = false))
     }
 
     @Test
@@ -163,7 +259,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = false, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = false, removalFailed = false))
     }
 
     @Test
@@ -179,7 +275,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = true, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = true, removalFailed = false))
     }
 
     @Test
@@ -199,7 +295,7 @@ class WooPosSettingsSecurityViewModelTest {
 
         // THEN
         verify(store).removePIN(eq(1), eq(ADMIN), any())
-        verify(session).initialize()
+        verify(session, never()).initialize()
         assertThat(viewModel.state.value).isEqualTo(WooPosSettingsSecurityState.Off)
     }
 
@@ -216,7 +312,7 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = true, removalFailed = true))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = true, removalFailed = true))
     }
 
     @Test
@@ -351,7 +447,7 @@ class WooPosSettingsSecurityViewModelTest {
 
         // THEN
         assertThat(committed).isFalse()
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = true, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = true, removalFailed = false))
         verify(session, never()).initialize()
     }
 
@@ -421,11 +517,12 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(Protected(hasCashierPIN = false, removalFailed = false))
+        assertThat(viewModel.state.value).isEqualTo(protected(hasCashierPIN = false, removalFailed = false))
         verify(store, never()).removePIN(eq(1), eq(ADMIN), any())
+        verify(session, never()).initialize()
     }
 
-    private fun createViewModel() = WooPosSettingsSecurityViewModel(selectedSite, store, session, lockPreferences)
+    private fun createViewModel() = WooPosSettingsSecurityViewModel(selectedSite, store, session, lockSettings)
 
     private suspend fun givenAdminSession(vararg pins: WooPosLocalRole) {
         givenPINs(*pins)
@@ -435,6 +532,9 @@ class WooPosSettingsSecurityViewModelTest {
     private suspend fun givenPINs(vararg roles: WooPosLocalRole) {
         whenever(store.getPINs(1)).thenReturn(Result.success(roles.associateWith { HASH }))
     }
+
+    private fun protected(hasCashierPIN: Boolean, removalFailed: Boolean) =
+        Protected(hasCashierPIN, removalFailed, WooPosLockPreferences())
 
     private companion object {
         val HASH: WooPosPINHash = WooPosPINHash.create("1234")

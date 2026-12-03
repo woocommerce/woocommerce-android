@@ -103,7 +103,8 @@ private fun GenericErrorType?.getWooErrorType(apiError: String?) = when (this) {
             "rest_no_route" -> WooErrorType.API_NOT_FOUND
             "woocommerce_rest_invalid_coupon" -> WooErrorType.INVALID_COUPON
             "order_item_product_invalid_variation_id" -> WooErrorType.INVALID_VARIATION_ID
-            "woocommerce_rest_invalid_product_id" -> WooErrorType.INVALID_PRODUCT_ID
+            "woocommerce_rest_invalid_product_id",
+            "woocommerce_rest_invalid_bundle" -> WooErrorType.INVALID_PRODUCT_ID
             WooError.REST_INVALID_SIGNATURE_CODE -> WooErrorType.REST_INVALID_SIGNATURE
             else -> WooErrorType.GENERIC_ERROR
         }

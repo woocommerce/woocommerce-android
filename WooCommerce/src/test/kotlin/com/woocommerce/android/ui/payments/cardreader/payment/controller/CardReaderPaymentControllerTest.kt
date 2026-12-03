@@ -23,6 +23,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.NoNetwork
@@ -239,28 +240,6 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             refreshProductsSignal = refreshProductsSignal,
             crashLogging = crashLogging,
         )
-    }
-
-    @Test
-    fun `given lock cancellation fails, when a definite failure arrives, then the actual retry can collect again`() = testBlocking {
-        // GIVEN
-        val states = MutableStateFlow<CardPaymentStatus>(InitializingPayment)
-        whenever(cardReaderManager.collectPayment(any())).thenReturn(states)
-        whenever(cardReaderManager.cancelActivePaymentAndAwait()).thenReturn(false)
-        whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
-        controller.start()
-        assertThat(controller.cancelForLock()).isFalse()
-
-        // WHEN
-        states.value = paymentFailedWithValidDataForRetry
-        val failure = controller.paymentState.value as ExternalReaderFailedPayment
-        requireNotNull(failure.onRetry).invoke()
-        advanceUntilIdle()
-
-        // THEN
-        verify(
-            cardReaderManager
-        ).retryCollectPayment(ORDER_ID, requireNotNull(paymentFailedWithValidDataForRetry.paymentDataForRetry))
     }
 
     @Test
@@ -811,6 +790,33 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             assertThat(controller.paymentState.value)
                 .isInstanceOf(PaymentSuccessful.BuiltInReaderPaymentSuccessful::class.java)
+        }
+
+    @Test
+    fun `given card details, when payment completed, then payment successful state carries them`() =
+        testBlocking {
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow { emit(PaymentCompleted("", cardDetails)) }
+            }
+
+            controller.start()
+
+            assertThat((controller.paymentState.value as PaymentSuccessful).cardDetails).isEqualTo(cardDetails)
+        }
+
+    @Test
+    fun `given billing not empty and card details, when payment completed, then receipt sent state carries them`() =
+        testBlocking {
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+            whenever(mockedAddress.email).thenReturn("nonemptyemail")
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow { emit(PaymentCompleted("", cardDetails)) }
+            }
+
+            controller.start()
+
+            assertThat((controller.paymentState.value as PaymentSuccessful).cardDetails).isEqualTo(cardDetails)
         }
 
     @Test

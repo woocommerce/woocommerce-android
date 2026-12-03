@@ -150,6 +150,7 @@ class WooPosCartViewModel @Inject constructor(
                 _state.value = currentState.copy(
                     body = WooPosCartState.Body.Empty
                 )
+                sendEventToParent(ChildToParentEvent.CartEmptied)
             }
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
@@ -171,6 +172,7 @@ class WooPosCartViewModel @Inject constructor(
     ) {
         val currentState = _state.value
         _state.value = if (currentState.body.amountOfItems == items.size) {
+            sendEventToParent(ChildToParentEvent.CartEmptied)
             currentState.copy(body = WooPosCartState.Body.Empty)
         } else {
             currentState.copy(
@@ -246,6 +248,8 @@ class WooPosCartViewModel @Inject constructor(
                     ParentToChildrenEvent.SearchEvent.Started,
                     ParentToChildrenEvent.RefreshProductList,
                     is ParentToChildrenEvent.CouponsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent -> Unit
 
                     is ParentToChildrenEvent.CouponsValidationFailed -> {

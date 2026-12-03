@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -19,9 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.any
-import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -73,6 +71,25 @@ class WooPosAccessSessionTest {
     }
 
     @Test
+    fun `given a previous unlocked POS visit, when a new session starts, then a PIN is required again`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val limiter = fixture.rateLimiter()
+        val previous = session(fixture, limiter)
+        previous.initialize()
+        previous.unlock("5678")
+        assertThat(previous.state.value.activeRole).isEqualTo(WooPosLocalRole.CASHIER)
+
+        // WHEN
+        val reopened = session(fixture, limiter)
+        reopened.initialize()
+
+        // THEN
+        assertThat(reopened.state.value.isLocked).isTrue()
+        assertThat(reopened.state.value.activeRole).isNull()
+    }
+
+    @Test
     fun `given no credentials, when initializing, then protection and manual lock are off`() = runTest {
         // GIVEN
         val fixture = fixture().apply { pins = Result.success(emptyMap()) }
@@ -85,24 +102,6 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(session.state.value.isLocked).isFalse()
         assertThat(session.isEnabled).isFalse()
-    }
-
-    @Test
-    fun `given first PIN setup, when the new Admin unlocks, then launcher restoration is retained`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val configured = fixture.pins
-        fixture.pins = Result.success(emptyMap())
-        val session = session(fixture)
-        session.initialize()
-        fixture.pins = configured
-
-        // WHEN
-        session.unlock("1234")
-
-        // THEN
-        org.mockito.kotlin.verify(fixture.lockPreferences).retainPOS(eq(1), any())
-        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
     }
 
     @Test
@@ -501,91 +500,72 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `given exit is committing, when background locking runs, then the approved exit completes once`() = runTest {
+    fun `given an Admin guide, when locking then unlocking as Admin, then presentation can remain without lock authority`() = runTest {
         // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
+        val session = session(fixture())
         session.initialize()
         session.unlock("1234")
-        val clear = CompletableDeferred<Result<Unit>>()
-        whenever(fixture.lockPreferences.clearRestoreState(eq(1), any())).doSuspendableAnswer { clear.await() }
-        var exits = 0
-        val exiting = async { session.exitPOS { exits++ } }
-        runCurrent()
+        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
 
         // WHEN
-        session.lockOnBackground()
-        session.exitPOS { exits++ }
-        clear.complete(Result.success(Unit))
-        exiting.await()
+        session.lock()
 
         // THEN
-        assertThat(exits).isEqualTo(1)
-        assertThat(session.state.value.activeRole).isNull()
-    }
-
-    @Test
-    fun `given exit is committing, when a saved PIN editor submits, then it cannot reactivate an operator`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-        session.unlock("1234")
-        val clear = CompletableDeferred<Result<Unit>>()
-        whenever(fixture.lockPreferences.clearRestoreState(eq(1), any())).doSuspendableAnswer { clear.await() }
-        val exiting = async { session.exitPOS {} }
-        runCurrent()
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+        assertThat(session.allows(capability)).isFalse()
 
         // WHEN
         session.unlock("1234")
 
         // THEN
-        assertThat(session.state.value).isEqualTo(WooPosAccessSessionState.Exiting)
-        assertThat(session.state.value.activeRole).isNull()
-        clear.complete(Result.success(Unit))
-        exiting.await()
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+        assertThat(session.allows(capability)).isTrue()
     }
 
     @Test
-    fun `given logout occurs during exit storage, when cleanup returns, then stale navigation is rejected`() = runTest {
+    fun `given a retained guide during lock, when a Cashier unlocks, then it cannot remain`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
+        assertThat(session.canRetainProtectedState(capability)).isTrue()
+
+        // WHEN
+        session.unlock("5678")
+
+        // THEN
+        assertThat(session.canRetainProtectedState(capability)).isFalse()
+        assertThat(session.allows(capability)).isFalse()
+    }
+
+    @Test
+    fun `given a retained guide during lock, when the store changes, then it cannot remain`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+
+        // THEN
+        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
+    }
+
+    @Test
+    fun `given a retained guide during lock, when logout invalidates authority before site clearing, then it cannot remain`() = runTest {
         // GIVEN
         val fixture = fixture()
         val limiter = fixture.rateLimiter()
         val session = session(fixture, limiter)
         session.initialize()
-        session.unlock("1234")
-        whenever(fixture.lockPreferences.clearRestoreState(eq(1), any())).doSuspendableAnswer {
-            limiter.onLogout()
-            Result.success(Unit)
-        }
-        var exited = false
 
         // WHEN
-        session.exitPOS { exited = true }
+        limiter.onLogout()
 
         // THEN
-        assertThat(exited).isFalse()
-        assertThat(session.state.value.activeRole).isNull()
-    }
-
-    @Test
-    fun `given no PIN protection, when stale marker cleanup fails during exit, then it cannot introduce a PIN lock`() = runTest {
-        // GIVEN
-        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
-        val session = session(fixture)
-        session.initialize()
-        whenever(
-            fixture.lockPreferences.clearRestoreState(eq(1), any())
-        ).thenReturn(Result.failure(IllegalStateException()))
-        var exited = false
-
-        // WHEN
-        session.exitPOS { exited = true }
-
-        // THEN
-        assertThat(exited).isTrue()
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(session.state.value.status.canEnterPIN).isFalse()
+        assertThat(selectedSite.getOrNull()?.id).isEqualTo(1)
+        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
     }
 
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
@@ -597,7 +577,6 @@ class WooPosAccessSessionTest {
         selectedSite,
         rateLimiter,
         fixture.recovery,
-        fixture.lockPreferences,
-        fixture.cardReaderFacade,
+        fixture.lockSettings,
     )
 }

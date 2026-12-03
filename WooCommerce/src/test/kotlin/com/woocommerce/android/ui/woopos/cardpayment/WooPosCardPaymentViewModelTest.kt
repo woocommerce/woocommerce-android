@@ -53,10 +53,6 @@ class WooPosCardPaymentViewModelTest {
 
     private val readerStatusFlow = MutableStateFlow<CardReaderStatus>(CardReaderStatus.Connected(mock<CardReader>()))
     private val cardReaderFacade: WooPosCardReaderFacade = mock {
-        on { retryPayment(any(), any()) }.thenAnswer {
-            it.getArgument<() -> Unit>(1).invoke()
-            true
-        }
         on { readerStatus }.thenReturn(readerStatusFlow)
     }
     private val controllerPaymentState =
@@ -119,10 +115,6 @@ class WooPosCardPaymentViewModelTest {
         )
         return WooPosCardPaymentViewModel(
             savedState = savedStateHandle,
-            accessSession = mock { on { allows(any()) }.thenReturn(true) },
-            selectedSite = mock {
-                on { getOrNull() }.thenReturn(org.wordpress.android.fluxc.model.SiteModel().apply { id = 1 })
-            },
             cardReaderPaymentControllerFactory = cardReaderPaymentControllerFactory,
             cardReaderFacade = cardReaderFacade,
             networkStatus = networkStatus,
@@ -373,10 +365,6 @@ class WooPosCardPaymentViewModelTest {
         )
         viewModel = WooPosCardPaymentViewModel(
             savedState = savedStateHandle,
-            accessSession = mock { on { allows(any()) }.thenReturn(true) },
-            selectedSite = mock {
-                on { getOrNull() }.thenReturn(org.wordpress.android.fluxc.model.SiteModel().apply { id = 1 })
-            },
             cardReaderPaymentControllerFactory = cardReaderPaymentControllerFactory,
             cardReaderFacade = cardReaderFacade,
             networkStatus = networkStatus,
@@ -521,7 +509,7 @@ class WooPosCardPaymentViewModelTest {
             reader = simulatedRemoteReader(),
             readerSerial = "SIM-1",
         )
-        whenever(remoteReaderPaymentFlow.collect(any(), any(), any()))
+        whenever(remoteReaderPaymentFlow.collect(any(), any()))
             .doSuspendableAnswer { awaitCancellation() }
 
         viewModel = createViewModel()
@@ -544,7 +532,7 @@ class WooPosCardPaymentViewModelTest {
             reader = simulatedRemoteReader(),
             readerSerial = "SIM-1",
         )
-        whenever(remoteReaderPaymentFlow.collect(any(), any(), any()))
+        whenever(remoteReaderPaymentFlow.collect(any(), any()))
             .doSuspendableAnswer { awaitCancellation() }
 
         viewModel = createViewModel()
@@ -567,7 +555,7 @@ class WooPosCardPaymentViewModelTest {
             reader = simulatedRemoteReader(),
             readerSerial = "SIM-1",
         )
-        whenever(remoteReaderPaymentFlow.collect(any(), any(), any()))
+        whenever(remoteReaderPaymentFlow.collect(any(), any()))
             .thenReturn(WooPosRemoteReaderPaymentFlow.Result.Failed("error"))
 
         viewModel = createViewModel()
@@ -579,7 +567,7 @@ class WooPosCardPaymentViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        verify(remoteReaderPaymentFlow, times(2)).collect(any(), any(), any())
+        verify(remoteReaderPaymentFlow, times(2)).collect(any(), any())
     }
 
     private fun simulatedRemoteReader() =

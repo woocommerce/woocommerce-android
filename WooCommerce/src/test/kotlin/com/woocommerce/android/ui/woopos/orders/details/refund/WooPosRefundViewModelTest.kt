@@ -200,7 +200,7 @@ class WooPosRefundViewModelTest {
             mapRefundFailure = WooPosMapRefundFailure(resourceProvider),
             refundSubmissionProcessor = refundSubmissionProcessor,
             analyticsTracker = analyticsTracker,
-            cardReaderFacade = cardReaderFacade
+            cardReaderFacade = cardReaderFacade,
         )
     }
 

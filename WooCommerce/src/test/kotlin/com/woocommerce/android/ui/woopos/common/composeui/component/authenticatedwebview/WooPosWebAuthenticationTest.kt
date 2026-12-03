@@ -103,7 +103,7 @@ class WooPosWebAuthenticationTest {
         assertThat(canAuthenticate()).isTrue()
 
         // WHEN
-        session.lockOnBackground()
+        session.lock()
         assertThat(canAuthenticate()).isFalse()
         session.unlock("1234")
 
@@ -124,8 +124,7 @@ class WooPosWebAuthenticationTest {
             site,
             limiter,
             fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade,
+            fixture.lockSettings,
         )
         session.initialize()
         session.unlock("1234")
@@ -164,8 +163,7 @@ class WooPosWebAuthenticationTest {
             site,
             fixture.rateLimiter(),
             fixture.recovery,
-            fixture.lockPreferences,
-            fixture.cardReaderFacade,
+            fixture.lockSettings,
         )
     }
 }

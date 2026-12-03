@@ -53,6 +53,7 @@ fun WooPosSettingsDetailPaneScreen(
     onBack: () -> Unit,
     onShowProductInfoDialog: () -> Unit,
     onShowPinSetupDialog: (WooPosLocalRole, Boolean) -> Unit,
+    onShowAppPinningGuide: () -> Unit,
     onShowScanningSetupDialog: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -106,6 +107,7 @@ fun WooPosSettingsDetailPaneScreen(
                     WooPosSettingsSecurityRoute(
                         state = visibleSecurityState,
                         onShowPINEditor = onShowPinSetupDialog,
+                        onShowAppPinningGuide = onShowAppPinningGuide,
                     )
                 }
 

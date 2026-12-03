@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
@@ -160,7 +161,13 @@ sealed class WooPosSettingsDialogState : Parcelable {
     data object ScanningSetupDialog : WooPosSettingsDialogState()
 
     @Parcelize
-    data class PinSetupDialog(val role: WooPosLocalRole, val changingPIN: Boolean = false) : WooPosSettingsDialogState()
+    data class PinSetupDialog(val role: WooPosLocalRole, val changingPIN: Boolean) : WooPosSettingsDialogState()
+
+    @Parcelize
+    data class AppPinningGuideDialog(
+        val slide: WooPosAppPinningGuideSlide,
+        val siteId: Int,
+    ) : WooPosSettingsDialogState()
 
     @Parcelize
     data class SyncErrorDialog(

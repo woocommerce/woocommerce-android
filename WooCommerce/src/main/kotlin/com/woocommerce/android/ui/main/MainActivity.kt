@@ -133,8 +133,6 @@ import com.woocommerce.android.ui.products.details.ProductDetailFragment
 import com.woocommerce.android.ui.products.list.ProductListFragmentDirections
 import com.woocommerce.android.ui.reviews.ReviewListFragmentDirections
 import com.woocommerce.android.ui.sitepicker.SitePickerFragmentArgs
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
-import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.tab.WooPosTabController
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.PackageUtils
@@ -145,7 +143,6 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.widgets.AppRatingDialog
 import com.woocommerce.android.widgets.DisabledAppBarLayoutBehavior
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.login.LoginAnalyticsListener
@@ -379,7 +376,7 @@ class MainActivity :
     private var posLaunchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { resolvingPOSLaunch }
+        installSplashScreen()
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
@@ -392,7 +389,6 @@ class MainActivity :
 
         // Verify authenticated session
         if (!presenter.userIsLoggedIn()) {
-            resolvingPOSLaunch = false
             showLoginScreen()
             return
         }
@@ -408,7 +404,7 @@ class MainActivity :
         if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
             val keepPOS = if (isLauncherEntry()) {
-                restorePOS()
+                WooPosActivity.shouldKeepPOS(restorePOS)
             } else {
                 !WooPosActivity.canNavigateOutsidePOS(restorePOS)
             }
@@ -417,7 +413,7 @@ class MainActivity :
                 setIntent(Intent(this@MainActivity, MainActivity::class.java))
                 if (launcherEntry) {
                     startActivity(
-                        WooPosActivity.markLauncherEntry(WooPosActivity.createIntent(this@MainActivity, true))
+                        WooPosActivity.createIntent(this@MainActivity, true)
                     )
                 } else {
                     WooPosActivity.showPOS(this@MainActivity)
@@ -477,11 +473,9 @@ class MainActivity :
         posTabController.initialize(this, binding, navController)
 
         presenter.takeView(this)
-        if (savedInstanceState != null) {
-            supportFragmentManager.beginTransaction()
-                .setMaxLifecycle(navHostFragment, Lifecycle.State.RESUMED)
-                .commitNowAllowingStateLoss()
-        }
+        supportFragmentManager.beginTransaction()
+            .setMaxLifecycle(navHostFragment, Lifecycle.State.RESUMED)
+            .commitNowAllowingStateLoss()
 
         // fetch the site list if the database has been downgraded - otherwise the site picker will be displayed,
         // which we don't want in this situation
@@ -513,7 +507,6 @@ class MainActivity :
         }
 
         viewModel.showFeatureAnnouncementIfNeeded()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onMainContentResumed()
     }
 
     private fun handleIncomingImages() {
@@ -540,10 +533,6 @@ class MainActivity :
 
     override fun onResume() {
         super.onResume()
-        if (::binding.isInitialized && !resolvingPOSLaunch) onMainContentResumed()
-    }
-
-    private fun onMainContentResumed() {
         AnalyticsTracker.trackViewShown(this)
 
         // Track if App was opened from a widget
@@ -568,7 +557,7 @@ class MainActivity :
     }
 
     override fun onPause() {
-        if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
+        binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         super.onPause()
     }
 
@@ -587,6 +576,7 @@ class MainActivity :
 
     private fun handleMainIntent() {
         initFragment(null)
+
         viewModel.handleIncomingAppLink(intent.data)
         handleIncomingImages()
     }
@@ -599,10 +589,8 @@ class MainActivity :
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        if (::binding.isInitialized) {
-            outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
-            outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
-        }
+        outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
+        outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
         super.onSaveInstanceState(outState)
     }
 

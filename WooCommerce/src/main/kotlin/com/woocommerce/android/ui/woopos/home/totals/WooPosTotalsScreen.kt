@@ -33,8 +33,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,16 +82,21 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Total
 import com.woocommerce.android.ui.woopos.home.totals.payment.failed.WooPosPaymentFailedScreen
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
 import com.woocommerce.android.ui.woopos.home.totals.payment.success.WooPosPaymentSuccessScreen
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
 import com.woocommerce.android.ui.woopos.util.WooPosTestTags
 import com.woocommerce.android.util.WooPermissionUtils
 
 @Composable
 fun WooPosTotalsScreen(
+    isLeaving: Boolean,
     modifier: Modifier = Modifier,
     viewModel: WooPosTotalsViewModel = hiltViewModel(),
     onPhoneBack: (() -> Unit)? = null,
 ) {
-    val state = viewModel.state.collectAsState().value
+    val liveState = viewModel.state.collectAsState().value
+    var state by remember { mutableStateOf(liveState) }
+    if (!isLeaving) state = liveState
+    val printReceiptButtonState by viewModel.printReceiptButtonState.collectAsState()
     val onUIEvent = rememberUpdatedState(viewModel::onUIEvent)
     val fineLocationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -113,6 +120,7 @@ fun WooPosTotalsScreen(
     WooPosTotalsScreen(
         modifier = modifier,
         state = state,
+        printReceiptButtonState = printReceiptButtonState,
         onUIEvent = viewModel::onUIEvent,
         onPhoneBack = onPhoneBack,
     )
@@ -122,6 +130,7 @@ fun WooPosTotalsScreen(
 private fun WooPosTotalsScreen(
     modifier: Modifier = Modifier,
     state: WooPosTotalsViewState,
+    printReceiptButtonState: WooPosPrintReceiptButtonState = WooPosPrintReceiptButtonState.Hidden,
     onUIEvent: (WooPosTotalsUIEvent) -> Unit,
     onPhoneBack: (() -> Unit)? = null,
 ) {
@@ -140,7 +149,9 @@ private fun WooPosTotalsScreen(
             if (state is WooPosTotalsViewState.PaymentSuccess) {
                 WooPosPaymentSuccessScreen(
                     state,
+                    printReceiptButtonState = printReceiptButtonState,
                     onReceiptClicked = { onUIEvent(WooPosTotalsUIEvent.OnStartReceiptFlowClicked) },
+                    onPrintReceiptClicked = { onUIEvent(WooPosTotalsUIEvent.OnPrintReceiptClicked) },
                     onNewTransactionClicked = { onUIEvent(WooPosTotalsUIEvent.OnNewTransactionClicked) },
                     onBackPressed = { onUIEvent(WooPosTotalsUIEvent.OnBackClicked) },
                 )

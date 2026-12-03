@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +46,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBre
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -75,7 +77,7 @@ fun WooPosButton(
     Button(
         modifier = modifier,
         height = WooPosComponentSize.Small.value,
-        loadingIndicatorSize = WooPosIconSize.Medium.value.toAdaptiveIconSize(),
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
         textStyle = WooPosTypography.BodyLarge,
         text = text,
         state = state,
@@ -122,15 +124,15 @@ fun WooPosOutlinedButton(
     textStyle: WooPosTypography = WooPosTypography.BodyLarge,
     onClick: () -> Unit,
 ) {
-    val borderColor = if (state == WooPosButtonState.ENABLED || state == WooPosButtonState.LOADING) {
-        MaterialTheme.colorScheme.inverseSurface
-    } else {
+    val borderColor = if (state == WooPosButtonState.DISABLED) {
         WooPosTheme.colors.disabledContainer
+    } else {
+        MaterialTheme.colorScheme.inverseSurface
     }
     Button(
         modifier = modifier,
         height = WooPosComponentSize.Small.value,
-        loadingIndicatorSize = WooPosIconSize.Medium.value.toAdaptiveIconSize(),
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
         textStyle = textStyle,
         text = text,
         border = BorderStroke(2.dp, borderColor),
@@ -153,10 +155,10 @@ fun WooPosOutlinedButtonSmall(
     text: String,
     onClick: () -> Unit,
 ) {
-    val borderColor = if (state == WooPosButtonState.ENABLED) {
-        MaterialTheme.colorScheme.inverseSurface
-    } else {
+    val borderColor = if (state == WooPosButtonState.DISABLED) {
         WooPosTheme.colors.disabledContainer
+    } else {
+        MaterialTheme.colorScheme.inverseSurface
     }
     Button(
         modifier = modifier,
@@ -277,7 +279,7 @@ private fun Button(
     Button(
         onClick = onClickLocal,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
-        enabled = state == WooPosButtonState.ENABLED || state == WooPosButtonState.LOADING,
+        enabled = state != WooPosButtonState.DISABLED,
         border = border,
         colors = colors,
         modifier = modifier
@@ -291,7 +293,8 @@ private fun Button(
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Always include the text. When loading, hide it with alpha to keep the width
+            // Always include the text. When loading or showing success, hide it with alpha to keep the width
+            val isTextVisible = state == WooPosButtonState.ENABLED || state == WooPosButtonState.DISABLED
             WooPosText(
                 text = text,
                 style = textStyle,
@@ -299,7 +302,9 @@ private fun Button(
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.alpha(if (state == WooPosButtonState.LOADING) 0f else 1f)
+                modifier = Modifier
+                    .alpha(if (isTextVisible) 1f else 0f)
+                    .then(if (state is WooPosButtonState.Success) Modifier.clearAndSetSemantics {} else Modifier)
             )
             when (state) {
                 WooPosButtonState.ENABLED,
@@ -307,7 +312,15 @@ private fun Button(
                 }
 
                 WooPosButtonState.LOADING -> {
-                    ButtonsLoadingIndicator(size = loadingIndicatorSize)
+                    ButtonsLoadingIndicator(size = loadingIndicatorSize, isOutlined = border != null)
+                }
+
+                is WooPosButtonState.Success -> {
+                    Icon(
+                        imageVector = WooPosIcons.Check,
+                        contentDescription = state.contentDescription,
+                        modifier = Modifier.size(loadingIndicatorSize),
+                    )
                 }
             }
         }
@@ -315,10 +328,12 @@ private fun Button(
 }
 
 @Composable
-private fun ButtonsLoadingIndicator(size: Dp) {
-    WooPosButtonLoadingIndicator(
-        modifier = Modifier.size(size),
-    )
+private fun ButtonsLoadingIndicator(size: Dp, isOutlined: Boolean) {
+    if (isOutlined) {
+        WooPosCircularLoadingIndicator(modifier = Modifier.size(size))
+    } else {
+        WooPosButtonLoadingIndicator(modifier = Modifier.size(size))
+    }
 }
 
 @Composable
@@ -370,6 +385,12 @@ fun WooPosButtonsPreview() {
             WooPosOutlinedButton(
                 text = "Button Outlined",
                 state = WooPosButtonState.LOADING,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {}
+            )
+            WooPosOutlinedButton(
+                text = "Button Outlined",
+                state = WooPosButtonState.Success(contentDescription = "Done"),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {}
             )
@@ -484,6 +505,9 @@ fun WooPosSmallButtonsPreview() {
     }
 }
 
-enum class WooPosButtonState {
-    ENABLED, DISABLED, LOADING
+sealed interface WooPosButtonState {
+    data object ENABLED : WooPosButtonState
+    data object DISABLED : WooPosButtonState
+    data object LOADING : WooPosButtonState
+    data class Success(val contentDescription: String) : WooPosButtonState
 }

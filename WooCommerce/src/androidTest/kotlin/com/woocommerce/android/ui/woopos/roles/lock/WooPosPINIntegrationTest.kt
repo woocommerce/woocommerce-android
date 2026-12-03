@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.security.keystore.KeyInfo
 import android.util.Log
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.AppPrefs
@@ -47,10 +48,6 @@ class WooPosPINIntegrationTest {
     @get:Rule
     val hiltRule = HiltAndroidRule(this)
 
-    @Inject lateinit var lockPreferences: WooPosLockPreferences
-
-    @Inject lateinit var cardReaderFacade: com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderFacade
-
     @Inject
     lateinit var siteStore: SiteStore
 
@@ -73,6 +70,9 @@ class WooPosPINIntegrationTest {
             super.getSharedPreferences(PREFERENCES, mode)
     }
     private val dispatchers = CoroutineDispatchers()
+    private val lockSettings = WooPosLockSettings(
+        PreferenceDataStoreFactory.create { File(directory, "containment.preferences_pb") }
+    )
     private val encrypted = WooPosEncryptedPINStorage(context, KEY_ALIAS)
     private val attempts = WooPosFilePINAttemptStorage(context)
     private lateinit var selectedSite: SelectedSite
@@ -268,7 +268,7 @@ class WooPosPINIntegrationTest {
     }
 
     private fun createSession(limiter: WooPosLocalRateLimiter) =
-        WooPosAccessSession(flags, selectedSite, limiter, WooPosPendingPINRecovery(), lockPreferences, cardReaderFacade)
+        WooPosAccessSession(flags, selectedSite, limiter, WooPosPendingPINRecovery(), lockSettings)
 
     @Suppress("DEPRECATION")
     private fun reportKeySecurity() {
