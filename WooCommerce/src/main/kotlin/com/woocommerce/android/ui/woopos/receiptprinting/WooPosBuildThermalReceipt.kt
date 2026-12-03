@@ -32,10 +32,10 @@ class WooPosBuildThermalReceipt @Inject constructor(
     suspend operator fun invoke(orderId: Long, cardDetails: CardDetails?): WooPosThermalReceipt? {
         val site = selectedSite.get()
         val order = totalsRepository.getOrderById(orderId, site) ?: return null
-        val fetchedReceiptInfo = withTimeoutOrNull(RECEIPT_INFO_FETCH_TIMEOUT_MS) {
+        val fetchResult = withTimeoutOrNull(RECEIPT_INFO_FETCH_TIMEOUT_MS) {
             receiptRepository.getReceiptInfo(site)
         } as? WooPosReceiptDataResult.Success
-        val receiptInfo = fetchedReceiptInfo?.receiptInfo ?: receiptRepository.getCachedReceiptInfo(site)
+        val receiptInfo = fetchResult?.receiptInfo ?: receiptRepository.getCachedReceiptInfo(site)
         val storeInfo = storeRepository.getStoreInfo(site)
         return WooPosThermalReceipt(
             storeName = receiptInfo?.storeName.nullIfBlank() ?: storeInfo.storeName,
