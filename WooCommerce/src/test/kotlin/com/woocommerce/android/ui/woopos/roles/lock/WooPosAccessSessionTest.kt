@@ -21,6 +21,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -566,6 +569,39 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(selectedSite.getOrNull()?.id).isEqualTo(1)
         assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
+    }
+
+    @Test
+    fun `given first protected unlock, when PIN succeeds, then the next launch must reopen POS`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+
+        // WHEN
+        session.unlock("1234")
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
+    }
+
+    @Test
+    fun `given an initialized session, when it ends, then old authority cannot return`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        session.unlock("1234")
+
+        // WHEN
+        session.end()
+        session.initialize()
+        session.unlock("1234")
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+        assertThat(session.approvalScope()).isNull()
     }
 
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)

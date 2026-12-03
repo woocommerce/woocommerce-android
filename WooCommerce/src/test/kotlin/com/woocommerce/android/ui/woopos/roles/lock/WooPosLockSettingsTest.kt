@@ -35,6 +35,32 @@ class WooPosLockSettingsTest {
     }
 
     @Test
+    fun `given active POS, when its marker is cleared, then only that store stops reopening`() = runTest {
+        // GIVEN
+        lockSettings.setPOSActive(SITE_ID, true) { true }
+        lockSettings.setPOSActive(SITE_ID + 1, true) { true }
+
+        // WHEN
+        lockSettings.setPOSActive(SITE_ID, false) { true }
+
+        // THEN
+        assertThat(lockSettings.shouldReopenPOS(SITE_ID)).isFalse()
+        assertThat(lockSettings.shouldReopenPOS(SITE_ID + 1)).isTrue()
+    }
+
+    @Test
+    fun `given retired authority, when an old marker write reaches storage, then POS stays cleared`() = runTest {
+        // GIVEN
+        lockSettings.setPOSActive(SITE_ID, false) { true }
+
+        // WHEN
+        lockSettings.setPOSActive(SITE_ID, true) { false }
+
+        // THEN
+        assertThat(lockSettings.shouldReopenPOS(SITE_ID)).isFalse()
+    }
+
+    @Test
     fun `given nothing saved, when reading, then the iOS defaults apply`() = runTest {
         assertThat(lockSettings.preferences(SITE_ID).first()).isEqualTo(
             WooPosLockPreferences(

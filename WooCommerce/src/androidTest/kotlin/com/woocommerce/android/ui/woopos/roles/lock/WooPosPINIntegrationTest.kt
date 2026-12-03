@@ -17,6 +17,7 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosEncryptedPINStorage
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINAuthenticator
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
@@ -24,7 +25,9 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -70,8 +73,11 @@ class WooPosPINIntegrationTest {
             super.getSharedPreferences(PREFERENCES, mode)
     }
     private val dispatchers = CoroutineDispatchers()
+    private val containmentStoreJob = SupervisorJob()
     private val lockSettings = WooPosLockSettings(
-        PreferenceDataStoreFactory.create { File(directory, "containment.preferences_pb") }
+        PreferenceDataStoreFactory.create(scope = CoroutineScope(containmentStoreJob + Dispatchers.IO)) {
+            File(directory, "containment.preferences_pb")
+        }
     )
     private val encrypted = WooPosEncryptedPINStorage(context, KEY_ALIAS)
     private val attempts = WooPosFilePINAttemptStorage(context)
@@ -93,7 +99,8 @@ class WooPosPINIntegrationTest {
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
+        containmentStoreJob.cancelAndJoin()
         try {
             encrypted.clearAll()
             attempts.clearAll()
@@ -183,6 +190,40 @@ class WooPosPINIntegrationTest {
         recreated.unlock(ADMIN_PIN)
         assertThat(recreated.state.value.isLocked).isFalse()
         assertThat(attempts.read(SITE_ID)).isEqualTo(WooPosPINAttemptState.NO_FAILURES)
+    }
+
+    @Test
+    fun tapToPayKeepsPOSUnlockedUntilItsPaymentOwnerClears(): Unit = runBlocking(Dispatchers.Main) {
+        val session = createSession(createLimiter())
+        session.initialize()
+        session.unlock(ADMIN_PIN)
+        val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val lockPreferences = PreferenceDataStoreFactory.create(scope = storeScope) {
+            File(directory, "auto-lock.preferences_pb")
+        }
+        try {
+            val autoLock = WooPosAutoLock(
+                session,
+                WooPosLockSettings(lockPreferences),
+                selectedSite,
+                WooPosElapsedTime(),
+            )
+            val tapToPayOwner = WooPosAutoLock.PaymentOwner()
+            val scanToPayOwner = WooPosAutoLock.PaymentOwner()
+
+            autoLock.onPaymentActivityChanged(tapToPayOwner, WooPosAutoLock.PaymentActivity.TapToPay)
+            autoLock.onPaymentActivityChanged(scanToPayOwner, WooPosAutoLock.PaymentActivity.Collecting)
+            autoLock.onPaymentActivityChanged(scanToPayOwner, WooPosAutoLock.PaymentActivity.Idle)
+            autoLock.lockManually()
+            autoLock.onAppBackgrounded()
+            assertThat(session.state.value.isLocked).isFalse()
+
+            autoLock.onPaymentActivityChanged(tapToPayOwner, WooPosAutoLock.PaymentActivity.Idle)
+            autoLock.onAppBackgrounded()
+            assertThat(session.state.value.isLocked).isTrue()
+        } finally {
+            storeScope.cancel()
+        }
     }
 
     @Test
