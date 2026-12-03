@@ -181,7 +181,7 @@ private fun TotalRowLine(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WooPosText(
@@ -189,6 +189,7 @@ private fun TotalRowLine(
             style = if (boldLabel) WooPosTypography.BodyLarge else WooPosTypography.BodyMedium,
             fontWeight = if (boldLabel) FontWeight.Bold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
         WooPosText(
             text = value,
