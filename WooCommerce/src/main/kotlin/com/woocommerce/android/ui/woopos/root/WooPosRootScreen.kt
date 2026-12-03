@@ -62,7 +62,11 @@ fun WooPosRootScreen(
 
     WooPosRootScreen(state = lockState, onUIEvent = lockViewModel::onUIEvent, modifier = modifier) {
         // Gate the default Activity finish when no destination handles Back.
-        BackHandler { approvalViewModel.requestApproval(WooPosApprovalAction.Exit, { activity.finishAuthorizedExit(returnToMain = true) }) }
+        BackHandler {
+            approvalViewModel.requestApproval(WooPosApprovalAction.Exit) {
+                activity.finishAuthorizedExit(returnToMain = true)
+            }
+        }
         CompositionLocalProvider(
             LocalWooPosRequestApproval provides { action, perform ->
                 approvalViewModel.requestApproval(action, perform)

@@ -39,7 +39,9 @@ class WooPosAccessSession @Inject constructor(
 
     // Store commit guards read the session off main; mutations stay on main.
     private val localSiteId: Int? = selectedSite.getOrNull()?.id
+
     @Volatile private var retired = false
+
     private val generation = MutableStateFlow(0L)
     private val logoutVersion = rateLimiter.logoutVersion
     private val initialLogoutVersion = logoutVersion.value
@@ -217,6 +219,10 @@ class WooPosAccessSession @Inject constructor(
         }
         currentCoroutineContext().ensureActive()
         if (!isCurrent(request, id)) return
+        completeAuthentication(id, request, result)
+    }
+
+    private suspend fun completeAuthentication(id: Int, request: Long, result: WooPosLocalRateLimiterResult) {
         if (result is WooPosLocalRateLimiterResult.Authenticated ||
             result == WooPosLocalRateLimiterResult.ProtectionOff
         ) {

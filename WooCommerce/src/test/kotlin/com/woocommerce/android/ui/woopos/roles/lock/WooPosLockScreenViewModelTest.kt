@@ -353,7 +353,13 @@ class WooPosLockScreenViewModelTest {
         val flags: FeatureFlagRepository = mock {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
-        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.recovery, fixture.lockSettings)
+        val session = WooPosAccessSession(
+            flags,
+            selectedSite,
+            fixture.rateLimiter(),
+            fixture.recovery,
+            fixture.lockSettings,
+        )
         return WooPosLockScreenViewModel(session, mock(), selectedSite) to session
     }
 }

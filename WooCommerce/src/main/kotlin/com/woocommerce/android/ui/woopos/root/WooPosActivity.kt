@@ -44,22 +44,30 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class WooPosActivity : AppCompatActivity() {
+
     @Inject lateinit var wooPosGetSupportFacade: WooPosGetSupportFacade
+
     @Inject lateinit var wooPosCouponCreationFacade: WooPosCouponCreationFacade
+
     @Inject lateinit var wooPosPeriodicSyncFacade: WooPosPeriodicSyncFacade
+
     @Inject lateinit var analyticsEntryPointKeeper: WooPosAnalyticsEntryPointKeeper
+
     @Inject lateinit var selectedSite: SelectedSite
+
     @Inject lateinit var featureFlags: FeatureFlagRepository
+
     @Inject lateinit var accessSessionProvider: Lazy<WooPosAccessSession>
+
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
 
     private val accessSession get() = accessSessionProvider.get()
@@ -196,6 +204,7 @@ class WooPosActivity : AppCompatActivity() {
     companion object {
         private var hasInitializedSession = false
         private var current: WeakReference<WooPosActivity>? = null
+
         private var lastStarted: WeakReference<Activity>? = null
 
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
@@ -224,6 +233,7 @@ class WooPosActivity : AppCompatActivity() {
             val owner = activeSaleOwner()
             val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
                 val info = it.taskInfo ?: return@firstOrNull false
+
                 @Suppress("DEPRECATION")
                 val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
                 id == owner?.taskId
@@ -238,24 +248,18 @@ class WooPosActivity : AppCompatActivity() {
 
         fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
             lastStarted = WeakReference(activity)
-            val decidingEntry = when (activity) {
-                is MainActivity -> activity.resolvingPOSLaunch
-                is LoginActivity -> activity.resolvingPOSEntry
-                is MagicLinkInterceptActivity -> activity.resolvingPOSEntry
-                else -> false
-            }
-            if (activity is WooPosActivity || decidingEntry || activity.isFinishing ||
-                !SelectedSite.hasSelectedSiteId(activity)
-            ) return
+            if (activity is WooPosActivity) return
+            if (isResolvingEntry(activity) || activity.isFinishing || !SelectedSite.hasSelectedSiteId(activity)) return
             val owner = activeSaleOwner()
             if (owner != null) {
-                if (!owner.accessSession.isEnabled) return
-                if (activity.taskId == owner.taskId) {
-                    owner.protectWindow(activity, true)
-                    owner.coverPresentation(activity)
-                } else {
-                    coverUntilStopped(activity)
-                    showPOS(activity)
+                if (owner.accessSession.isEnabled) {
+                    if (activity.taskId == owner.taskId) {
+                        owner.protectWindow(activity, true)
+                        owner.coverPresentation(activity)
+                    } else {
+                        coverUntilStopped(activity)
+                        showPOS(activity)
+                    }
                 }
                 return
             }
@@ -269,6 +273,13 @@ class WooPosActivity : AppCompatActivity() {
                     activity.finish()
                 }
             }
+        }
+
+        private fun isResolvingEntry(activity: Activity): Boolean = when (activity) {
+            is MainActivity -> activity.resolvingPOSLaunch
+            is LoginActivity -> activity.resolvingPOSEntry
+            is MagicLinkInterceptActivity -> activity.resolvingPOSEntry
+            else -> false
         }
 
         private fun coverUntilStopped(activity: Activity): () -> Unit {

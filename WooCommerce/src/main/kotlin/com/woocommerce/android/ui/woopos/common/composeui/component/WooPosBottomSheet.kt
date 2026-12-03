@@ -27,8 +27,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
