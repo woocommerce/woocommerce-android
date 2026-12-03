@@ -1,7 +1,5 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
-import android.app.Activity
-import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -14,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -30,14 +29,9 @@ class WooPosInputActivityTest {
     fun textEditsReportActivityWithoutAnActivityWindowTouch() {
         var interactions = 0
         composeTestRule.setContent {
-            val activity = remember {
-                object : Activity() {
-                    override fun onUserInteraction() { interactions++ }
-                }
-            }
             var value by remember { mutableStateOf("") }
             WooPosTheme {
-                CompositionLocalProvider(LocalActivity provides activity) {
+                CompositionLocalProvider(LocalWooPosUserActivity provides { interactions++ }) {
                     WooPosInputField(
                         value = value,
                         onValueChange = { value = it },
@@ -59,14 +53,9 @@ class WooPosInputActivityTest {
     fun moneyEditsReportActivityWithoutAnActivityWindowTouch() {
         var interactions = 0
         composeTestRule.setContent {
-            val activity = remember {
-                object : Activity() {
-                    override fun onUserInteraction() { interactions++ }
-                }
-            }
             var value by remember { mutableStateOf<BigDecimal?>(null) }
             WooPosTheme {
-                CompositionLocalProvider(LocalActivity provides activity) {
+                CompositionLocalProvider(LocalWooPosUserActivity provides { interactions++ }) {
                     WooPosMoneyInputField(
                         value = value,
                         onValueChange = { value = it },
