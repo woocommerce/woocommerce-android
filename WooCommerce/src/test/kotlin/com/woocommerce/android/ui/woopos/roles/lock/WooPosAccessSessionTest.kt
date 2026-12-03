@@ -69,6 +69,25 @@ class WooPosAccessSessionTest {
     }
 
     @Test
+    fun `given a previous unlocked POS visit, when a new session starts, then a PIN is required again`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val limiter = fixture.rateLimiter()
+        val previous = session(fixture, limiter)
+        previous.initialize()
+        previous.unlock("5678")
+        assertThat(previous.state.value.activeRole).isEqualTo(WooPosLocalRole.CASHIER)
+
+        // WHEN
+        val reopened = session(fixture, limiter)
+        reopened.initialize()
+
+        // THEN
+        assertThat(reopened.state.value.isLocked).isTrue()
+        assertThat(reopened.state.value.activeRole).isNull()
+    }
+
+    @Test
     fun `given no credentials, when initializing, then protection and manual lock are off`() = runTest {
         // GIVEN
         val fixture = fixture().apply { pins = Result.success(emptyMap()) }

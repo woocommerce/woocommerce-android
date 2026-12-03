@@ -898,6 +898,10 @@
     <string name="order_editing_add_content_description">Add product</string>
     <string name="order_sync_failed">Unable to save changes</string>
     <string name="order_sync_coupon_removed">Coupon could not be applied and was removed from the order</string>
+    <plurals name="order_sync_deleted_products_removed">
+        <item quantity="one">%1$s no longer exists in your store</item>
+        <item quantity="other">%1$s no longer exist in your store</item>
+    </plurals>
     <!--
         Order Filters
     -->
@@ -2767,6 +2771,8 @@
     <string name="login_magic_link_email_requesting">Requesting log-in email</string>
     <string name="login_magic_link_token_updating">Connecting to your site…</string>
     <string name="magic_link_unavailable_error_message">Currently unavailable. Please enter your password</string>
+    <string name="magic_link_ignored_logged_in">You\'re already logged in, so this login link wasn\'t used.</string>
+    <string name="magic_link_ignored_expired">This login link has expired. Please request a new one.</string>
     <string name="magic_link_update_error">An error has occurred. Please login to continue</string>
     <string name="magic_link_fetch_account_error">There was some trouble fetching your account. You can retry now or close and try again later.</string>
     <string name="enter_wpcom_password">Enter your WordPress.com password.</string>
@@ -4172,6 +4178,7 @@
     <string name="woopos_security_lock_after_selection">Lock POS after: %1$s</string>
     <string name="woopos_security_learn_more">Learn more about roles</string>
     <string name="woopos_security_lock_settings">Lock settings</string>
+    <string name="woopos_security_lock_settings_save_failed">Couldn’t save lock settings. Try again.</string>
     <string name="woopos_security_lock_on_background">Lock POS when app goes to background</string>
     <string name="woopos_security_lock_after_sale">Lock POS after each sale</string>
     <string name="woopos_security_lock_after">After a period of inactivity</string>

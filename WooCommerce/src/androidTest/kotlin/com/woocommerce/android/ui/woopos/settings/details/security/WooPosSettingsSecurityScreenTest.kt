@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
@@ -37,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
@@ -49,7 +54,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBre
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.data.Offset.offset
 import org.junit.Rule
@@ -76,6 +83,27 @@ class WooPosSettingsSecurityScreenTest {
     @Test
     fun tabletInactivityPickerOpensFromItsTitle() =
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun inactivityPickerTouchReportsActivityAndSelectsTimeout() {
+        var activityReports = 0
+        renderSecurity(
+            size = DpSize(1024.dp, 680.dp),
+            fontScale = 1f,
+            dark = false,
+            breakpoint = WooPosBreakpoint.SmallTablet,
+            onUserActivity = { activityReports++ },
+        )
+
+        val never = context.getString(R.string.woopos_security_never)
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_after))
+            .performScrollTo()
+            .performClick()
+        composeTestRule.onNodeWithText(never).performTouchInput { click() }
+
+        composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(1) }
+        composeTestRule.onNodeWithText(never).assertIsDisplayed()
+    }
 
     @Test
     fun phoneCashierActionsNormalTextLightInvokeEachCallbackOnce() =
@@ -129,6 +157,9 @@ class WooPosSettingsSecurityScreenTest {
                                 onProtectionTurnedOff = {},
                                 onChangePIN = {},
                                 onDeleteCashierPIN = {},
+                                onBackgroundLockChanged = {},
+                                onAfterSaleLockChanged = {},
+                                onInactivityTimeoutChanged = {},
                                 isAppPinned = false,
                                 onSetUpAppPinning = {},
                             )
@@ -188,18 +219,37 @@ class WooPosSettingsSecurityScreenTest {
             .assertDoesNotExist()
     }
 
-    private fun setProtectedScreen(isAppPinned: Boolean, onSetUpAppPinning: () -> Unit) {
+    @Test
+    fun failedLockSettingsSaveShowsAnError() {
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, lockPreferencesSaveFailed = true)
+
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_settings_save_failed))
+            .performScrollTo()
+            .assertIsDisplayed()
+        saveImage("settings-save-error")
+    }
+
+    private fun setProtectedScreen(
+        isAppPinned: Boolean,
+        onSetUpAppPinning: () -> Unit,
+        lockPreferencesSaveFailed: Boolean = false,
+    ) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosSettingsSecurityScreen(
                     state = WooPosSettingsSecurityState.Protected(
                         hasCashierPIN = false,
                         removalFailed = false,
+                        lockPreferences = WooPosLockPreferences(),
+                        lockPreferencesSaveFailed = lockPreferencesSaveFailed,
                     ),
                     onSetUpPIN = {},
                     onProtectionTurnedOff = {},
                     onChangePIN = {},
                     onDeleteCashierPIN = {},
+                    onBackgroundLockChanged = {},
+                    onAfterSaleLockChanged = {},
+                    onInactivityTimeoutChanged = {},
                     isAppPinned = isAppPinned,
                     onSetUpAppPinning = onSetUpAppPinning,
                 )
@@ -214,6 +264,7 @@ class WooPosSettingsSecurityScreenTest {
         breakpoint: WooPosBreakpoint,
         onChangePIN: (WooPosLocalRole) -> Unit = {},
         onDeleteCashierPIN: () -> Unit = {},
+        onUserActivity: () -> Unit = {},
     ) {
         var observedBreakpoint: WooPosBreakpoint? = null
         composeTestRule.setContent {
@@ -235,16 +286,28 @@ class WooPosSettingsSecurityScreenTest {
                         override val containerDpSize = size
                     }
                 }
-                CompositionLocalProvider(LocalContext provides themedContext, LocalWindowInfo provides window) {
+                CompositionLocalProvider(
+                    LocalContext provides themedContext,
+                    LocalWindowInfo provides window,
+                    LocalWooPosUserActivity provides onUserActivity,
+                ) {
                     val currentBreakpoint = currentWooPosBreakpoint()
                     SideEffect { observedBreakpoint = currentBreakpoint }
                     WooPosTheme {
+                        var preferences by remember { mutableStateOf(WooPosLockPreferences()) }
                         WooPosSettingsSecurityScreen(
-                            state = WooPosSettingsSecurityState.Protected(hasCashierPIN = true, removalFailed = false),
+                            state = WooPosSettingsSecurityState.Protected(
+                                hasCashierPIN = true,
+                                removalFailed = false,
+                                lockPreferences = preferences,
+                            ),
                             onSetUpPIN = {},
                             onProtectionTurnedOff = {},
                             onChangePIN = onChangePIN,
                             onDeleteCashierPIN = onDeleteCashierPIN,
+                            onBackgroundLockChanged = { preferences = preferences.copy(locksInBackground = it) },
+                            onAfterSaleLockChanged = { preferences = preferences.copy(locksAfterSale = it) },
+                            onInactivityTimeoutChanged = { preferences = preferences.copy(inactivityTimeout = it) },
                             isAppPinned = false,
                             onSetUpAppPinning = {},
                         )

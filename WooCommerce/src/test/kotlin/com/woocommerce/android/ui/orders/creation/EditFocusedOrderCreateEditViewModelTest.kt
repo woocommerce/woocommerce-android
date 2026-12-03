@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.orders.creation
 
 import com.woocommerce.android.R
+import com.woocommerce.android.WooException
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_DEVICE_TYPE_COMPACT
@@ -9,6 +10,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_FLOW_E
 import com.woocommerce.android.model.GiftCardSummary
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.CurrencyMatchResult
+import com.woocommerce.android.ui.orders.creation.CreateUpdateOrder.OrderUpdateStatus.Failed
 import com.woocommerce.android.ui.orders.creation.CreateUpdateOrder.OrderUpdateStatus.Succeeded
 import com.woocommerce.android.ui.orders.creation.GoogleBarcodeFormatMapper.BarcodeFormat
 import com.woocommerce.android.ui.orders.creation.OrderCreateEditViewModel.Mode
@@ -37,6 +39,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.network.BaseRequest
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import java.math.BigDecimal
 import java.util.Date
 
@@ -140,6 +145,25 @@ class EditFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTest() 
         }
         assertThat(lastReceivedState?.isEditable).isEqualTo(false)
     }
+
+    @Test
+    fun `given edit mode, when the store rejects a product, then show sync failure without removing items`() =
+        testBlocking {
+            initMocksForAnalyticsWithOrder(defaultOrderValue)
+            createUpdateOrderUseCase = mock {
+                on { invoke(any(), any()) } doReturn flowOf(
+                    Failed(
+                        WooException(WooError(WooErrorType.INVALID_PRODUCT_ID, BaseRequest.GenericErrorType.UNKNOWN))
+                    )
+                )
+            }
+            createSut()
+            var viewState: OrderCreateEditViewModel.ViewState? = null
+            sut.viewStateData.observeForever { _, new -> viewState = new }
+
+            assertThat(viewState?.showOrderUpdateSnackbar).isTrue
+            verify(getDeletedOrderItems, never()).invoke(any())
+        }
 
     @Test
     fun `when done button tapped, then don't send the track event`() {

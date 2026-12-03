@@ -23,6 +23,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.extensions.doOnApplyWindowInsets
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.CancelJetpackActivation
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.ContinueJetpackActivation
+import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.IgnoreMagicLink
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenLogin
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenSitePicker
 import com.woocommerce.android.ui.login.jetpack.dispatcher.JetpackActivationDispatcherFragmentArgs
@@ -32,6 +33,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.wordpress.android.login.LoginAnalyticsListener
 import org.wordpress.android.login.LoginMode
+import org.wordpress.android.util.ToastUtils
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -39,6 +41,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     companion object {
         private const val TOKEN_PARAMETER = "token"
         private const val FLOW_PARAMETER = "flow"
+        private const val KEY_LINK_ADMITTED = "key_link_admitted"
     }
 
     @Inject
@@ -79,19 +82,33 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.login_magic_link_fallback_button).visibility = View.GONE
 
-        initializeViewModel()
+        // Keep this flag in Activity state; Hilt seeds SavedStateHandle from launch intent extras.
+        initializeViewModel(wasLinkAdmittedBeforeRestart = savedInstanceState?.getBoolean(KEY_LINK_ADMITTED) == true)
     }
 
-    private fun initializeViewModel() {
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_LINK_ADMITTED, viewModel.isLinkAdmitted)
+    }
+
+    private fun initializeViewModel(wasLinkAdmittedBeforeRestart: Boolean) {
         setupObservers()
 
-        val uri = requireNotNull(intent.data)
-        val authToken = uri.getQueryParameter(TOKEN_PARAMETER)
-        val flow = uri.getQueryParameter(FLOW_PARAMETER)?.let {
+        val authToken = intent.data?.getQueryParameter(TOKEN_PARAMETER)
+        val flow = intent.data?.getQueryParameter(FLOW_PARAMETER)?.let {
             MagicLinkFlow.fromString(it)
         }
 
-        authToken?.let { viewModel.handleMagicLink(authToken = it, flow = flow) }
+        if (authToken.isNullOrBlank()) {
+            leaveWithoutChanges()
+            return
+        }
+
+        viewModel.handleMagicLink(
+            authToken = authToken,
+            flow = flow,
+            wasLinkAdmittedBeforeRestart = wasLinkAdmittedBeforeRestart
+        )
     }
 
     private fun setupObservers() {
@@ -102,6 +119,10 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
         viewModel.event.observe(this) { event ->
             when (event) {
                 OpenSitePicker, CancelJetpackActivation -> openMainActivity()
+                is IgnoreMagicLink -> {
+                    ToastUtils.showToast(this, event.message, ToastUtils.Duration.LONG)
+                    leaveWithoutChanges()
+                }
                 OpenLogin -> showLoginScreen()
                 is ContinueJetpackActivation -> continueJetpackActivation(event)
                 is ShowSnackbar -> showSnackBar(event.message)
@@ -152,6 +173,11 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
         val intent = Intent(this, MainActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)
+        finish()
+    }
+
+    private fun leaveWithoutChanges() {
+        if (isTaskRoot) startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 
