@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
+import org.wordpress.android.fluxc.model.SiteModel
 import java.util.Calendar
 import java.util.Date
 import javax.inject.Inject
@@ -124,12 +126,18 @@ class DashboardViewModel @Inject constructor(
             jetpackBenefitsBannerState(site.connectionType)
         }.asLiveData()
 
-    private val dashboardWidgets = combine(
-        dashboardRepository.widgets,
-        dashboardRepository.hasNewWidgets,
-        feedbackPrefs.userFeedbackIsDueObservable
-    ) { configurableWidgets, hasNewWidgets, userFeedbackIsDue ->
-        mapWidgetsToUiModels(configurableWidgets, hasNewWidgets, userFeedbackIsDue)
+    private val dashboardWidgets = selectedSite.observe().flatMapLatest { site ->
+        if (site == null) {
+            emptyFlow()
+        } else {
+            combine(
+                dashboardRepository.widgets,
+                dashboardRepository.hasNewWidgets,
+                feedbackPrefs.userFeedbackIsDueObservable
+            ) { configurableWidgets, hasNewWidgets, userFeedbackIsDue ->
+                mapWidgetsToUiModels(site, configurableWidgets, hasNewWidgets, userFeedbackIsDue)
+            }
+        }
     }
 
     val hasNewWidgets = dashboardRepository.hasNewWidgets.asLiveData()
@@ -298,6 +306,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun mapWidgetsToUiModels(
+        site: SiteModel,
         widgets: List<DashboardWidget>,
         hasNewWidgets: Boolean,
         userFeedbackIsDue: Boolean
@@ -310,8 +319,8 @@ class DashboardViewModel @Inject constructor(
         // of the cards is animated properly
 
         val shouldShowShareCard = !widgets.first { it.type == DashboardWidget.Type.STATS }.isAvailable &&
-            selectedSite.get().isSitePublic &&
-            selectedSite.get().url != null
+            site.isSitePublic &&
+            site.url != null
         add(DashboardWidgetUiModel.ShareStoreWidget(shouldShowShareCard, ::onShareStoreClicked))
 
         add(
