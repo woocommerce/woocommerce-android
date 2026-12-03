@@ -59,8 +59,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.WooCommerce
@@ -843,8 +841,7 @@ private fun SoftwareKeyboardSetupContent(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    @Suppress("DestructuringDeclarationWithTooManyEntries")
-    ConstraintLayout(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
@@ -857,82 +854,71 @@ private fun SoftwareKeyboardSetupContent(
                     focusManager.clearFocus()
                 }
             },
+        verticalArrangement = ContentCenteredActionsAtBottom,
     ) {
-        val (title, message, inputField, bulletPoints, button) = createRefs()
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.constrainAs(title) {
-                top.linkTo(parent.top)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-            }
-        )
-
-        val marginMedium = WooPosSpacing.Medium.value
-        val marginLarge = WooPosSpacing.Large.value
-        val marginSmall = WooPosSpacing.Small.value
-        WooPosText(
-            text = stringResource(step.messageRes),
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.constrainAs(message) {
-                top.linkTo(title.bottom, margin = marginMedium)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-            }
-        )
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .constrainAs(inputField) {
-                    top.linkTo(message.bottom, margin = marginLarge)
-                    start.linkTo(parent.start, margin = marginSmall)
-                    end.linkTo(parent.end, margin = marginSmall)
-                    width = Dimension.fillToConstraints
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            WooPosInputField(
-                value = testText,
-                onValueChange = { testText = it },
-                label = stringResource(step.hintRes),
-                textStyle = WooPosTypography.Heading,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .onFocusChanged { focusState ->
-                        if (!isInputFieldFocused && focusState.isFocused) {
-                            isInputFieldFocused = true
-                        }
-                    }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            WooPosText(
+                text = stringResource(step.titleRes),
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        if (isInputFieldFocused) {
-            Column(
+            WooPosText(
+                text = stringResource(step.messageRes),
+                style = WooPosTypography.BodyLarge,
+                textAlign = TextAlign.Start,
                 modifier = Modifier
-                    .constrainAs(bulletPoints) {
-                        top.linkTo(inputField.bottom, margin = marginLarge)
-                        start.linkTo(parent.start, margin = marginMedium)
-                        end.linkTo(parent.end, margin = marginMedium)
-                        width = Dimension.fillToConstraints
-                    },
-                verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
-            ) {
-                WooPosText(
-                    text = stringResource(step.messageTwoRes),
-                    style = WooPosTypography.BodyLarge,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    .fillMaxWidth()
+                    .padding(top = WooPosSpacing.Medium.value)
+            )
 
-                step.bulletPointsRes.forEach { bulletPointRes ->
-                    BulletPointItem(text = stringResource(bulletPointRes))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = WooPosSpacing.Large.value,
+                        start = WooPosSpacing.Small.value,
+                        end = WooPosSpacing.Small.value,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                WooPosInputField(
+                    value = testText,
+                    onValueChange = { testText = it },
+                    label = stringResource(step.hintRes),
+                    textStyle = WooPosTypography.Heading,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .onFocusChanged { focusState ->
+                            if (!isInputFieldFocused && focusState.isFocused) {
+                                isInputFieldFocused = true
+                            }
+                        }
+                )
+            }
+
+            if (isInputFieldFocused) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = WooPosSpacing.Large.value,
+                            start = WooPosSpacing.Medium.value,
+                            end = WooPosSpacing.Medium.value,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
+                ) {
+                    WooPosText(
+                        text = stringResource(step.messageTwoRes),
+                        style = WooPosTypography.BodyLarge,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    step.bulletPointsRes.forEach { bulletPointRes ->
+                        BulletPointItem(text = stringResource(bulletPointRes))
+                    }
                 }
             }
         }
@@ -940,18 +926,9 @@ private fun SoftwareKeyboardSetupContent(
         WooPosButton(
             onClick = onPrimaryClick,
             text = stringResource(step.primaryButtonTextRes),
-            modifier = Modifier.constrainAs(button) {
-                if (isInputFieldFocused) {
-                    top.linkTo(bulletPoints.bottom, margin = marginLarge)
-                } else {
-                    top.linkTo(inputField.bottom, margin = marginLarge)
-                }
-                bottom.linkTo(parent.bottom)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-                verticalBias = 1f
-            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = WooPosSpacing.Large.value),
             state = if (isInputFieldFocused) WooPosButtonState.ENABLED else WooPosButtonState.DISABLED
         )
     }
