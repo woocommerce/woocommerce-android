@@ -23,6 +23,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.login.MagicLinkInterceptActivity
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webAuthenticationGuard
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
@@ -40,6 +41,10 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
@@ -112,11 +117,17 @@ class WooPosActivity : AppCompatActivity() {
 
     private fun coverPresentation(activity: Activity) {
         if (!accessSession.state.value.isLocked || activity.isFinishing || activity.isDestroyed) return
-        coveredActivity = WeakReference(activity)
+        val presentationFlag = if (activity is WooPosCardReaderOnboardingActivity) {
+            coveredActivity = WeakReference(activity)
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+        } else {
+            activity.finish()
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         protectWindow(activity, true)
         startActivity(
             Intent(this, WooPosActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .addFlags(presentationFlag or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
     }
 
@@ -158,14 +169,16 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     internal fun finishAuthorizedExit(returnToMain: Boolean) {
-        lifecycleScope.launch {
-            accessSession.end()
-            if (current?.get() === this@WooPosActivity) current = null
-            if (returnToMain && (isTaskRoot || accessSession.isEnabled)) {
-                packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
-            }
-            if (accessSession.isEnabled) finishAndRemoveTask() else finish()
+        lifecycleScope.launch { exitPOS(returnToMain) }
+    }
+
+    private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
+        accessSession.end()
+        if (current?.get() === this@WooPosActivity) current = null
+        if (returnToMain && (isTaskRoot || accessSession.isEnabled)) {
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
+        if (accessSession.isEnabled) finishAndRemoveTask() else finish()
     }
 
     private fun protectWindow(activity: Activity, protected: Boolean) {
@@ -288,9 +301,8 @@ class WooPosActivity : AppCompatActivity() {
             val owner = activeSaleOwner() ?: return !restorePOS()
             if (!owner.accessSession.isEnabled) return true
             if (!owner.accessSession.allows(WooPosCapability.EXIT_POS)) return false
-            owner.accessSession.end()
-            if (current?.get() === owner) current = null
-            if (owner.accessSession.isEnabled) owner.finishAndRemoveTask() else owner.finish()
+            owner.exitPOS(returnToMain = false)
+            currentCoroutineContext().ensureActive()
             return true
         }
     }

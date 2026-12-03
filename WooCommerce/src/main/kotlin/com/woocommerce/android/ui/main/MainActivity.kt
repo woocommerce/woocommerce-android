@@ -507,6 +507,7 @@ class MainActivity :
         }
 
         viewModel.showFeatureAnnouncementIfNeeded()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onMainContentResumed()
     }
 
     private fun handleIncomingImages() {
@@ -533,6 +534,10 @@ class MainActivity :
 
     override fun onResume() {
         super.onResume()
+        if (::binding.isInitialized && !resolvingPOSLaunch) onMainContentResumed()
+    }
+
+    private fun onMainContentResumed() {
         AnalyticsTracker.trackViewShown(this)
 
         // Track if App was opened from a widget
@@ -557,7 +562,7 @@ class MainActivity :
     }
 
     override fun onPause() {
-        binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
+        if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         super.onPause()
     }
 
@@ -589,8 +594,10 @@ class MainActivity :
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
-        outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
+        if (::binding.isInitialized) {
+            outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
+            outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -704,7 +711,7 @@ class MainActivity :
     }
 
     private fun removeSubtitle() {
-        binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
+        if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         if (binding.toolbarSubtitle.isGone) return
         binding.toolbarSubtitle.clearAnimation()
         if (binding.collapsingToolbar.isVisible) {

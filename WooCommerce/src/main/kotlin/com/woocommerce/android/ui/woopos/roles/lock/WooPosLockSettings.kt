@@ -56,10 +56,14 @@ class WooPosLockSettings @Inject constructor(
     }
 
     internal suspend fun setPOSActive(localSiteId: Int, active: Boolean, canCommit: () -> Boolean): Boolean = try {
+        var committed = false
         dataStore.edit {
-            if (canCommit()) it[activePOSKey(localSiteId)] = active
+            if (canCommit()) {
+                it[activePOSKey(localSiteId)] = active
+                committed = true
+            }
         }
-        true
+        committed
     } catch (e: IOException) {
         WooLog.e(WooLog.T.POS, "Unable to save active POS mode")
         false
