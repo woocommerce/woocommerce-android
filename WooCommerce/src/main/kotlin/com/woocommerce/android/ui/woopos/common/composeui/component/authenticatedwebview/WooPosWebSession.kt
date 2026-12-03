@@ -20,14 +20,13 @@ internal fun WithWooPosWebSession(
 
     val scopes = remember(session) { session.approvalScopeChanges.map { session.webScope() } }
     val scope by scopes.collectAsState(initial = session.webScope())
-    if (scope == WooPosWebScope.Blocked) return
+    val expected = scope
+    if (expected == WooPosWebScope.Blocked || expected != session.webScope()) return
 
-    key(session, scope) {
-        val expected = scope
+    key(session, expected) {
         val isCurrent = { expected == session.webScope() }
-        if (!isCurrent()) return@key
         val canAuthenticate = remember(session, expected) { session.webAuthenticationGuard() }
-        content(scope is WooPosWebScope.Protected, canAuthenticate, isCurrent)
+        content(expected is WooPosWebScope.Protected, canAuthenticate, isCurrent)
     }
 }
 
