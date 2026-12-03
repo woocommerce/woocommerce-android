@@ -33,6 +33,8 @@ import com.woocommerce.android.ui.orders.OrderNavigationTarget.StartWooShippingL
 import com.woocommerce.android.ui.orders.creation.shipping.GetShippingMethodsWithOtherValue
 import com.woocommerce.android.ui.orders.creation.shipping.RefreshShippingMethods
 import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
+import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
+import com.woocommerce.android.ui.orders.details.AdditionalCheckoutFields
 import com.woocommerce.android.ui.orders.details.FetchMissingStateNames
 import com.woocommerce.android.ui.orders.details.GetOrderSubscriptions
 import com.woocommerce.android.ui.orders.details.GetShippingLabelSupport
@@ -2049,6 +2051,46 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         val attributionState = viewModel.orderAttributionInfo.getOrAwaitValue()
 
         assertThat(attributionState).isEqualTo(attribution)
+    }
+
+    @Test
+    fun `when additional checkout fields are loaded, then update state`() = testBlocking {
+        val fields = AdditionalCheckoutFields(
+            billing = emptyList(),
+            shipping = emptyList(),
+            other = listOf(
+                AdditionalCheckoutField("Gift message", "Happy birthday")
+            )
+        )
+        whenever(orderDetailRepository.getOrderById(any())).thenReturn(order)
+        whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
+
+        createViewModel()
+        viewModel.start()
+
+        val fieldsState = viewModel.additionalCheckoutFields.value
+
+        assertThat(fieldsState).isEqualTo(fields)
+    }
+
+    @Test
+    fun `given fields were loaded, when refresh returns no fields, then state becomes null`() = testBlocking {
+        val fields = AdditionalCheckoutFields(
+            billing = listOf(AdditionalCheckoutField("VAT number", "PL123")),
+            shipping = emptyList(),
+            other = emptyList()
+        )
+        whenever(orderDetailRepository.getOrderById(any())).thenReturn(order)
+        whenever(orderDetailRepository.fetchOrderById(any())).thenReturn(order)
+        whenever(orderDetailRepository.fetchOrderNotes(any())).thenReturn(true)
+        whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
+        viewModel.start()
+        assertThat(viewModel.additionalCheckoutFields.value).isEqualTo(fields)
+
+        whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(null)
+        viewModel.onRefreshRequested()
+
+        assertThat(viewModel.additionalCheckoutFields.value).isNull()
     }
 
     @Test
