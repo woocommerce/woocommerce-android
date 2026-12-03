@@ -95,11 +95,14 @@ import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPa
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import java.math.BigDecimal
 
+private const val REFUND_FADE_IN_DELAY_MS = 200
+private const val REFUND_FADE_IN_DURATION_MS = 250
+
 private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): ContentTransform =
     fadeIn(
         animationSpec = tween(
-            durationMillis = 250,
-            delayMillis = 200,
+            durationMillis = REFUND_FADE_IN_DURATION_MS,
+            delayMillis = REFUND_FADE_IN_DELAY_MS,
             easing = FastOutSlowInEasing
         )
     ) togetherWith fadeOut(
