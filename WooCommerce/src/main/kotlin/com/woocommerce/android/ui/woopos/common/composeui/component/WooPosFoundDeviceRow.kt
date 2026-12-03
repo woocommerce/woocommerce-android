@@ -36,18 +36,16 @@ fun WooPosFoundDeviceRow(
     name: String,
     suffix: String?,
     icon: Painter,
-    iconContentDescription: String,
+    label: WooPosFoundDeviceRowLabel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String? = null,
 ) {
-    val semanticsModifier = if (contentDescription != null) {
-        Modifier.clearAndSetSemantics {
-            this.contentDescription = contentDescription
+    val semanticsModifier = when (label) {
+        is WooPosFoundDeviceRowLabel.MergedChildren -> Modifier
+        is WooPosFoundDeviceRowLabel.WholeRow -> Modifier.clearAndSetSemantics {
+            contentDescription = label.contentDescription
             role = Role.Button
         }
-    } else {
-        Modifier
     }
     Surface(
         modifier = modifier.clickable(onClick = onClick)
@@ -70,7 +68,7 @@ fun WooPosFoundDeviceRow(
         ) {
             Icon(
                 painter = icon,
-                contentDescription = iconContentDescription,
+                contentDescription = (label as? WooPosFoundDeviceRowLabel.MergedChildren)?.iconContentDescription,
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(WooPosIconSize.Small.value),
             )

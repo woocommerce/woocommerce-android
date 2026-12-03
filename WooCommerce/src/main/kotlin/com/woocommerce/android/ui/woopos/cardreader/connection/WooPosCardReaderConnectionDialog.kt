@@ -67,6 +67,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircul
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnectionDialogContent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -617,7 +618,7 @@ private fun FoundReaderRow(
         name = reader.name,
         suffix = reader.fingerprintSuffix,
         icon = painterResource(iconRes),
-        iconContentDescription = iconContentDescription,
+        label = WooPosFoundDeviceRowLabel.MergedChildren(iconContentDescription),
         onClick = reader.onConnectClicked,
         modifier = modifier,
     )

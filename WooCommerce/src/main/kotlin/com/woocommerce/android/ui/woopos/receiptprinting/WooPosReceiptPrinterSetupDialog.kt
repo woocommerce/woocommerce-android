@@ -34,11 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +51,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnectionDialogContent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -178,26 +175,26 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     message = stringResource(R.string.woopos_receipt_printer_setup_searching_message),
                 )
 
-                is FoundOne -> {
-                    val connectLabel = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button)
-                    MessageContent(
-                        title = stringResource(
-                            R.string.woopos_receipt_printer_setup_found_title,
-                            "${currentState.device.name} · ${currentState.device.idSuffix()}",
-                        ),
-                        message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
-                        icon = WooPosIcons.ReceiptPrinter,
-                        primaryButton = SetupButton(
-                            text = connectLabel,
-                            onClick = { onConnectClicked(currentState.device) },
-                            contentDescription = "$connectLabel, ${currentState.device.label()}",
-                        ),
-                        secondaryButton = SetupButton(
-                            text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
-                            onClick = onKeepSearchingClicked,
-                        ),
-                    )
-                }
+                is FoundOne -> MessageContent(
+                    title = stringResource(
+                        R.string.woopos_receipt_printer_setup_found_title,
+                        "${currentState.device.name} · ${currentState.device.idSuffix()}",
+                    ),
+                    message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
+                    icon = WooPosIcons.ReceiptPrinter,
+                    primaryButton = SetupButton(
+                        text = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button),
+                        onClick = { onConnectClicked(currentState.device) },
+                    ),
+                    primaryButtonContentDescription = stringResource(
+                        R.string.woopos_receipt_printer_setup_connect_to_found_printer_content_description,
+                        currentState.device.label(),
+                    ),
+                    secondaryButton = SetupButton(
+                        text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
+                        onClick = onKeepSearchingClicked,
+                    ),
+                )
 
                 is FoundMultiple -> MultiplePrintersFoundContent(
                     devices = currentState.devices,
@@ -277,7 +274,6 @@ private fun WooPosReceiptPrinterConnectionState.showsCloseButton(): Boolean = wh
 internal data class SetupButton(
     val text: String,
     val onClick: () -> Unit,
-    val contentDescription: String? = null,
 )
 
 @Composable
@@ -309,6 +305,7 @@ internal fun MessageContent(
     icon: ImageVector,
     primaryButton: SetupButton,
     modifier: Modifier = Modifier,
+    primaryButtonContentDescription: String? = null,
     secondaryButton: SetupButton? = null,
     link: SetupButton? = null,
     onCancelClicked: (() -> Unit)? = null,
@@ -350,10 +347,9 @@ internal fun MessageContent(
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
         WooPosButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .setupButtonSemantics(primaryButton),
+            modifier = Modifier.fillMaxWidth(),
             text = primaryButton.text,
+            contentDescription = primaryButtonContentDescription,
             onClick = primaryButton.onClick,
         )
 
@@ -375,18 +371,6 @@ internal fun MessageContent(
                 text = stringResource(R.string.woopos_receipt_printer_setup_cancel_button),
                 onClick = onCancelClicked,
             )
-        }
-    }
-}
-
-private fun Modifier.setupButtonSemantics(button: SetupButton): Modifier {
-    val description = button.contentDescription ?: return this
-    return clearAndSetSemantics {
-        contentDescription = description
-        role = Role.Button
-        onClick {
-            button.onClick()
-            true
         }
     }
 }
@@ -458,12 +442,9 @@ private fun MultiplePrintersFoundContent(
                 name = device.name,
                 suffix = device.idSuffix(),
                 icon = painterResource(R.drawable.ic_bluetooth_24dp),
-                iconContentDescription = stringResource(
-                    R.string.woopos_receipt_printer_setup_printer_icon_content_description
-                ),
+                label = WooPosFoundDeviceRowLabel.WholeRow(device.connectContentDescription()),
                 onClick = { onConnectClicked(device) },
                 modifier = Modifier.fillMaxWidth(),
-                contentDescription = device.connectContentDescription(),
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
         }

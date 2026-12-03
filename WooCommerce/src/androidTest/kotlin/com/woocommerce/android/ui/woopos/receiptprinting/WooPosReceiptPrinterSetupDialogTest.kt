@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.receiptprinting
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -34,10 +35,14 @@ class WooPosReceiptPrinterSetupDialogTest {
         composeTestRule
             .onNodeWithText(title)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        val connectLabel = context.getString(R.string.woopos_receipt_printer_setup_connect_to_printer_button)
+        val connectDescription = context.getString(
+            R.string.woopos_receipt_printer_setup_connect_to_found_printer_content_description,
+            "Star mC-Print3 73F0",
+        )
         composeTestRule
-            .onNodeWithContentDescription("$connectLabel, Star mC-Print3 73F0")
+            .onNodeWithContentDescription(connectDescription)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
 
         assertThat(connectedDevices).containsExactly(MC_PRINT3)
