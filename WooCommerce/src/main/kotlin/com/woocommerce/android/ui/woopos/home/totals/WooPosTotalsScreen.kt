@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.home.totals
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -450,7 +451,7 @@ private fun PhonePayWithTapToPayButton(state: WooPosButtonState, onUIEvent: (Woo
 }
 
 @Composable
-private fun PhoneCardReaderButton(labelRes: Int, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
+private fun PhoneCardReaderButton(@StringRes labelRes: Int, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
     WooPosButton(
         modifier = Modifier
             .fillMaxWidth()
