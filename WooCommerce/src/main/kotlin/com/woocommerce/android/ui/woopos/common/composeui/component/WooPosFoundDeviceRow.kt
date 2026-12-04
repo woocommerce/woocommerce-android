@@ -17,6 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,12 +36,20 @@ fun WooPosFoundDeviceRow(
     name: String,
     suffix: String?,
     icon: Painter,
-    iconContentDescription: String,
+    label: WooPosFoundDeviceRowLabel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val semanticsModifier = when (label) {
+        is WooPosFoundDeviceRowLabel.MergedChildren -> Modifier
+        is WooPosFoundDeviceRowLabel.WholeRow -> Modifier.clearAndSetSemantics {
+            contentDescription = label.contentDescription
+            role = Role.Button
+        }
+    }
     Surface(
         modifier = modifier.clickable(onClick = onClick)
+            .then(semanticsModifier)
             .height(WooPosComponentSize.Small.value),
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
         color = WooPosTheme.colors.transparent,
@@ -56,7 +68,7 @@ fun WooPosFoundDeviceRow(
         ) {
             Icon(
                 painter = icon,
-                contentDescription = iconContentDescription,
+                contentDescription = (label as? WooPosFoundDeviceRowLabel.MergedChildren)?.iconContentDescription,
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(WooPosIconSize.Small.value),
             )
