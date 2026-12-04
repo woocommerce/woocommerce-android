@@ -271,6 +271,37 @@ private fun Button(
     maxLines: Int = Int.MAX_VALUE,
     onClick: () -> Unit,
 ) {
+    ButtonFrame(
+        modifier = modifier,
+        height = height,
+        loadingIndicatorSize = loadingIndicatorSize,
+        colors = colors,
+        border = border,
+        state = state,
+        onClick = onClick,
+    ) {
+        WooPosText(
+            text = text,
+            style = textStyle,
+            fontWeight = FontWeight.Bold,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ButtonFrame(
+    modifier: Modifier,
+    height: Dp,
+    loadingIndicatorSize: Dp,
+    colors: ButtonColors,
+    border: BorderStroke?,
+    state: WooPosButtonState,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     val onClickLocal = if (state == WooPosButtonState.ENABLED) {
         onClick
     } else {
@@ -295,17 +326,14 @@ private fun Button(
         Box(contentAlignment = Alignment.Center) {
             // Always include the text. When loading or showing success, hide it with alpha to keep the width
             val isTextVisible = state == WooPosButtonState.ENABLED || state == WooPosButtonState.DISABLED
-            WooPosText(
-                text = text,
-                style = textStyle,
-                fontWeight = FontWeight.Bold,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .alpha(if (isTextVisible) 1f else 0f)
                     .then(if (state is WooPosButtonState.Success) Modifier.clearAndSetSemantics {} else Modifier)
-            )
+            ) {
+                content()
+            }
             when (state) {
                 WooPosButtonState.ENABLED,
                 WooPosButtonState.DISABLED -> {
