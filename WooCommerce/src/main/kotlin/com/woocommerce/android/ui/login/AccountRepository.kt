@@ -8,6 +8,8 @@ import com.woocommerce.android.OnChangedException
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteFeatureFlagRepository
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
 import com.woocommerce.android.di.AppCoroutineScope
@@ -57,6 +59,8 @@ class AccountRepository @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val posDataStore: DataStore<Preferences>,
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val clearLocalPINData: WooPosClearLocalPINData,
+    private val remoteFeatureFlagRepository: WPComRemoteFeatureFlagRepository,
+    private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
     private val notificationMessageHandler: NotificationMessageHandler,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
@@ -142,6 +146,12 @@ class AccountRepository @Inject constructor(
 
         selectedSite.reset()
         notificationMessageHandler.removeAllNotificationsFromSystemsBar()
+
+        // Launched separately so logout doesn't wait for an in-flight flags fetch to release the cache lock.
+        appCoroutineScope.launch {
+            remoteFeatureFlagRepository.clearCachedFeatureFlags()
+            loggedOutFeatureFlagsFetcher.fetchInBackground()
+        }
 
         // Delete sites
         dispatcher.dispatch(SiteActionBuilder.newRemoveAllSitesAction())

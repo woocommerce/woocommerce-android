@@ -1,5 +1,6 @@
 package com.woocommerce.android
 
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
 import com.woocommerce.android.config.WPComRemoteFeatureFlagRepository
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.common.environment.EnvironmentRepository
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -36,6 +38,7 @@ class SiteObserverTest : BaseUnitTest() {
     }
     private val wearableConnectionRepository: WearableConnectionRepository = mock()
     private val featureFlagRepository: WPComRemoteFeatureFlagRepository = mock()
+    private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher = mock()
     private val siteStore: SiteStore = mock()
     private val appPrefs: AppPrefsWrapper = mock()
     private val dispatcher: FakeDispatcher = FakeDispatcher()
@@ -50,6 +53,7 @@ class SiteObserverTest : BaseUnitTest() {
         environmentRepository = environmentRepository,
         wearableConnectionRepository = wearableConnectionRepository,
         featureFlagRepository = featureFlagRepository,
+        loggedOutFeatureFlagsFetcher = loggedOutFeatureFlagsFetcher,
         siteStore = siteStore,
         appPrefs = appPrefs,
         analyticsTracker = mock(),
@@ -65,7 +69,8 @@ class SiteObserverTest : BaseUnitTest() {
             origin = SiteModel.ORIGIN_WPAPI
         }
         whenever(selectedSite.observe()).thenReturn(flowOf(site))
-        whenever(siteStore.fetchConnectSiteInfoSync(site.url)).thenReturn(mock())
+        whenever(siteStore.fetchConnectSiteInfoSync(site.url))
+            .thenReturn(SiteStore.ConnectSiteInfoPayload(url = site.url))
 
         val job = launch {
             siteObserver.observeAndUpdateSelectedSiteData()
@@ -221,7 +226,8 @@ class SiteObserverTest : BaseUnitTest() {
             origin = SiteModel.ORIGIN_WPAPI
         }
         whenever(selectedSite.observe()).thenReturn(flowOf(site))
-        whenever(siteStore.fetchConnectSiteInfoSync(site.url)).thenReturn(mock())
+        whenever(siteStore.fetchConnectSiteInfoSync(site.url))
+            .thenReturn(SiteStore.ConnectSiteInfoPayload(url = site.url))
         whenever(appVersionName()).thenReturn("1.0.0")
 
         // WHEN
@@ -235,4 +241,32 @@ class SiteObserverTest : BaseUnitTest() {
 
         job.cancel()
     }
+
+    @Test
+    fun `given a site is selected, when observing site data, then the logged-out fetch is cancelled before fetching flags`() =
+        testBlocking {
+            // GIVEN
+            val site = SiteModel().apply {
+                url = "https://example.com"
+                origin = SiteModel.ORIGIN_WPAPI
+            }
+            whenever(selectedSite.observe()).thenReturn(flowOf(site))
+            whenever(siteStore.fetchConnectSiteInfoSync(site.url))
+                .thenReturn(SiteStore.ConnectSiteInfoPayload(url = site.url))
+            whenever(appVersionName()).thenReturn("1.0.0")
+
+            // WHEN
+            val job = launch {
+                siteObserver.observeAndUpdateSelectedSiteData()
+            }
+            advanceUntilIdle()
+
+            // THEN
+            inOrder(loggedOutFeatureFlagsFetcher, featureFlagRepository) {
+                verify(loggedOutFeatureFlagsFetcher).cancel()
+                verify(featureFlagRepository).fetchAndCacheFeatureFlags("1.0.0")
+            }
+
+            job.cancel()
+        }
 }
