@@ -92,6 +92,29 @@ fun WooPosButton(
 }
 
 @Composable
+fun WooPosButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    ButtonFrame(
+        modifier = modifier,
+        height = WooPosComponentSize.Small.value,
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = WooPosTheme.colors.disabledContainer,
+            disabledContentColor = WooPosTheme.colors.onDisabledContainer,
+        ),
+        border = null,
+        state = WooPosButtonState.ENABLED,
+        onClick = onClick,
+        content = content,
+    )
+}
+
+@Composable
 fun WooPosButtonSmall(
     modifier: Modifier = Modifier,
     text: String,
