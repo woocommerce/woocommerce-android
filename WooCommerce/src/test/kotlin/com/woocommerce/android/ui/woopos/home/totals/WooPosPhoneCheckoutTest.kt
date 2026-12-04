@@ -175,7 +175,8 @@ class WooPosPhoneCheckoutTest {
 
     @Test
     fun `given TTP available and reader connected, when building rows, then card reader is already selected`() {
-        val rows = buildPhoneOtherPaymentMethodRows(checkout(readerStatus = readyForPayment, isTapToPayAvailable = true))
+        val rows =
+            buildPhoneOtherPaymentMethodRows(checkout(readerStatus = readyForPayment, isTapToPayAvailable = true))
 
         assertThat(rows).containsExactly(
             WooPosOtherPaymentMethodRow(WooPosPaymentMethod.TAP_TO_PAY, Availability.Enabled),

@@ -70,7 +70,12 @@ internal fun buildPhoneOtherPaymentMethodRows(
         add(WooPosOtherPaymentMethodRow(WooPosPaymentMethod.CARD_READER, availability(isReaderConnected)))
     }
     if (state.isScanToPayEnabled) {
-        add(WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, WooPosOtherPaymentMethodRow.Availability.Enabled))
+        add(
+            WooPosOtherPaymentMethodRow(
+                WooPosPaymentMethod.SCAN_TO_PAY,
+                WooPosOtherPaymentMethodRow.Availability.Enabled
+            )
+        )
     }
     if (state.isMarkOrderAsPaidEnabled) {
         add(
