@@ -976,8 +976,52 @@ class OrderListViewModel @Inject constructor(
     }
 
     private fun checkChaChingSoundSettings() {
-        fun recreateNotificationChannel() {
-            notificationChannelsHandler.recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
+        if (notificationChannelsHandler.checkNewOrderNotificationSound() == NewOrderNotificationSoundStatus.DISABLED &&
+            !appPrefs.chaChingSoundIssueDialogDismissed
+        ) {
+            var shouldShowFallbackDialog = false
+            analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_SHOWN)
+            triggerEvent(
+                Event.ShowDialog(
+                    titleId = R.string.cha_ching_sound_issue_dialog_title,
+                    messageId = R.string.cha_ching_sound_issue_dialog_message,
+                    positiveButtonId = R.string.cha_ching_sound_issue_dialog_turn_on_sound,
+                    negativeButtonId = R.string.cha_ching_sound_issue_dialog_keep_silent,
+                    positiveBtnAction = { _, _ ->
+                        shouldShowFallbackDialog = !recreateOrderNotificationChannel()
+                    },
+                    negativeBtnAction = { _, _ ->
+                        analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
+                        appPrefs.chaChingSoundIssueDialogDismissed = true
+                    },
+                    cancelable = false,
+                    // WooDialog ignores a second dialog while the first one is still registered, so the fallback
+                    // is shown once the first dialog has been dismissed
+                    onDismiss = {
+                        if (shouldShowFallbackDialog) showChaChingSoundFallbackDialog()
+                    }
+                )
+            )
+        }
+    }
+
+    private fun recreateOrderNotificationChannel(): Boolean {
+        appPrefs.chaChingSoundIssueDialogDismissed = true
+        notificationChannelsHandler.recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
+        val isSoundRestored = notificationChannelsHandler.checkNewOrderNotificationSound() ==
+            NewOrderNotificationSoundStatus.DEFAULT
+        analyticsTracker.track(
+            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
+            mapOf(
+                AnalyticsTracker.KEY_SOURCE to "order_list",
+                AnalyticsTracker.KEY_RESULT to if (isSoundRestored) {
+                    AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_RESTORED
+                } else {
+                    AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_FAILED
+                }
+            )
+        )
+        if (isSoundRestored) {
             triggerEvent(
                 Event.ShowActionStringSnackbar(
                     message = resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar),
@@ -997,32 +1041,25 @@ class OrderListViewModel @Inject constructor(
                 )
             )
         }
+        return isSoundRestored
+    }
 
-        if (notificationChannelsHandler.checkNewOrderNotificationSound() == NewOrderNotificationSoundStatus.DISABLED &&
-            !appPrefs.chaChingSoundIssueDialogDismissed
-        ) {
-            analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_SHOWN)
-            triggerEvent(
-                Event.ShowDialog(
-                    titleId = R.string.cha_ching_sound_issue_dialog_title,
-                    messageId = R.string.cha_ching_sound_issue_dialog_message,
-                    positiveButtonId = R.string.cha_ching_sound_issue_dialog_turn_on_sound,
-                    negativeButtonId = R.string.cha_ching_sound_issue_dialog_keep_silent,
-                    positiveBtnAction = { _, _ ->
-                        analyticsTracker.track(
-                            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
-                            mapOf(AnalyticsTracker.KEY_SOURCE to "order_list")
+    private fun showChaChingSoundFallbackDialog() {
+        triggerEvent(
+            Event.ShowDialog(
+                titleId = R.string.cha_ching_sound_fallback_dialog_title,
+                messageId = R.string.cha_ching_sound_fallback_dialog_message,
+                positiveButtonId = R.string.cha_ching_sound_fallback_dialog_open_settings,
+                negativeButtonId = R.string.cancel,
+                positiveBtnAction = { _, _ ->
+                    triggerEvent(
+                        OrderListEvent.OpenNotificationChannelSettings(
+                            with(notificationChannelsHandler) { NotificationChannelType.NEW_ORDER.getChannelId() }
                         )
-                        recreateNotificationChannel()
-                    },
-                    negativeBtnAction = { _, _ ->
-                        analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
-                        appPrefs.chaChingSoundIssueDialogDismissed = true
-                    },
-                    cancelable = false
-                )
+                    )
+                }
             )
-        }
+        )
     }
 
     fun trashOrder(orderId: Long) {
@@ -1296,6 +1333,8 @@ class OrderListViewModel @Inject constructor(
         data class VMKilledWhenScanningInProgress(@StringRes val message: Int) : Event()
 
         data object RetryLoadingOrders : OrderListEvent()
+
+        data class OpenNotificationChannelSettings(val channelId: String) : OrderListEvent()
 
         data class ShowUpdateStatusDialog(
             val currentStatus: String,

@@ -42,6 +42,7 @@ import com.woocommerce.android.ui.barcodescanner.listenForHardwareBarcodes
 import com.woocommerce.android.ui.base.TopLevelFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.setDesignSystemContent
+import com.woocommerce.android.ui.dialog.WooDialog
 import com.woocommerce.android.ui.jitm.JitmViewModel
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.main.MainActivity
@@ -59,6 +60,7 @@ import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowOrderFilters
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.CurrencyFormatter
+import com.woocommerce.android.util.WooPermissionUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.widgets.WCEmptyView.EmptyViewType
 import dagger.hilt.android.AndroidEntryPoint
@@ -103,6 +105,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
     override fun onStop() {
         snackBar?.dismiss()
         super.onStop()
+        WooDialog.onCleared()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -420,6 +423,8 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
                 is OrderListViewModel.OrderListEvent.RetryLoadingOrders ->
                     viewModel.fetchOrdersAndOrderDependencies()
+                is OrderListViewModel.OrderListEvent.OpenNotificationChannelSettings ->
+                    WooPermissionUtils.showNotificationChannelSettings(requireContext(), event.channelId)
                 is OrderListViewModel.OrderListEvent.ShowUpdateStatusDialog -> {
                     showBulkUpdateStatusDialog(event.currentStatus, event.orderStatusList)
                 }

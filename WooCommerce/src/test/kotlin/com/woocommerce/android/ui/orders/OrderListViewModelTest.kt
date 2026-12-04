@@ -1313,16 +1313,91 @@ class OrderListViewModelTest : BaseUnitTest() {
             .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
         whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
         whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
-
-        // when
-        val event = viewModel.event.runAndCaptureValues {
+        val dialog = viewModel.event.runAndCaptureValues {
             viewModel.loadOrders()
         }.first { it is Event.ShowDialog } as Event.ShowDialog
-        event.positiveBtnAction!!.onClick(null, 0)
+        whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+            .thenReturn(NewOrderNotificationSoundStatus.DEFAULT)
+
+        // when
+        val events = viewModel.event.runAndCaptureValues {
+            checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
+            checkNotNull(dialog.onDismiss).invoke()
+        }
 
         // then
         verify(notificationChannelsHandler).recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
+        verify(appPrefs).chaChingSoundIssueDialogDismissed = true
+        verify(analyticsTracker).track(
+            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
+            mapOf(
+                AnalyticsTracker.KEY_SOURCE to "order_list",
+                AnalyticsTracker.KEY_RESULT to AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_RESTORED
+            )
+        )
+        assertThat(events).anyMatch { it is Event.ShowActionStringSnackbar }
+        assertThat(events).noneMatch {
+            it is Event.ShowDialog && it.titleId == R.string.cha_ching_sound_fallback_dialog_title
+        }
     }
+
+    @Test
+    fun `given cha-ching sound is still off after turning it on, when dialog is dismissed, then show settings fallback`() =
+        testBlocking {
+            // given
+            whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+                .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
+            whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
+            whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+            with(notificationChannelsHandler) {
+                whenever(NotificationChannelType.NEW_ORDER.getChannelId()).thenReturn("order-1")
+            }
+            val dialog = viewModel.event.runAndCaptureValues {
+                viewModel.loadOrders()
+            }.first { it is Event.ShowDialog } as Event.ShowDialog
+
+            // when
+            val clickEvents = viewModel.event.runAndCaptureValues {
+                checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
+            }
+
+            // then
+            verify(appPrefs).chaChingSoundIssueDialogDismissed = true
+            verify(analyticsTracker).track(
+                AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
+                mapOf(
+                    AnalyticsTracker.KEY_SOURCE to "order_list",
+                    AnalyticsTracker.KEY_RESULT to AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_FAILED
+                )
+            )
+            assertThat(clickEvents).noneMatch {
+                it is Event.ShowDialog && it.titleId == R.string.cha_ching_sound_fallback_dialog_title
+            }
+            assertThat(clickEvents).noneMatch { it is Event.ShowActionStringSnackbar }
+
+            // when
+            val dismissEvents = viewModel.event.runAndCaptureValues {
+                checkNotNull(dialog.onDismiss).invoke()
+            }
+
+            // then
+            assertThat(dismissEvents).noneMatch { it is Event.ShowActionStringSnackbar }
+            val fallbackDialog = dismissEvents.last() as Event.ShowDialog
+            assertThat(fallbackDialog.titleId).isEqualTo(R.string.cha_ching_sound_fallback_dialog_title)
+            assertThat(fallbackDialog.messageId).isEqualTo(R.string.cha_ching_sound_fallback_dialog_message)
+            assertThat(fallbackDialog.positiveButtonId)
+                .isEqualTo(R.string.cha_ching_sound_fallback_dialog_open_settings)
+            assertThat(fallbackDialog.negativeButtonId).isEqualTo(R.string.cancel)
+
+            // when
+            val settingsEvents = viewModel.event.runAndCaptureValues {
+                checkNotNull(fallbackDialog.positiveBtnAction).onClick(null, 0)
+            }
+
+            // then
+            assertThat(settingsEvents.last())
+                .isEqualTo(OrderListEvent.OpenNotificationChannelSettings(channelId = "order-1"))
+        }
 
     @Test
     fun `when cha-ching dialog is shown, then clicking turn keep silent should mark dialog as dismissed`() = testBlocking {

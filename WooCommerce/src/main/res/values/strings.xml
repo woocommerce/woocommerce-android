@@ -1973,6 +1973,9 @@
     <string name="cha_ching_sound_succcess_snackbar_action">TEST SOUND</string>
     <string name="cha_ching_sound_test_notification_title">Test notification</string>
     <string name="cha_ching_sound_test_notification_message">This is just a test notification to check the Cha-Ching sound.\nYou can swipe it away.</string>
+    <string name="cha_ching_sound_fallback_dialog_title">Turn on sound in device settings</string>
+    <string name="cha_ching_sound_fallback_dialog_message">Your device settings are keeping the new order sound off. Open notification settings to turn on sound for New order alerts.</string>
+    <string name="cha_ching_sound_fallback_dialog_open_settings">Open settings</string>
     <!--
         Product Review Detail
     -->
