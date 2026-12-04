@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -562,6 +564,7 @@ private fun CheckoutPaymentButtons(
 private enum class ScrollEdge { Top, Bottom }
 
 private const val PHONE_BUTTONS_MAX_HEIGHT_RATIO = 0.5f
+private val PHONE_TAP_TO_PAY_HERO_ICON_SIZE = 96.dp
 
 private val SCROLL_EDGE_SHADOW_HEIGHT = 1.dp
 private const val SCROLL_EDGE_SHADOW_ALPHA = 0.12f
@@ -788,7 +791,7 @@ private fun PhoneTapToPayHero() {
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
         Icon(
-            modifier = Modifier.size(WooPosComponentSize.Medium.value),
+            modifier = Modifier.size(PHONE_TAP_TO_PAY_HERO_ICON_SIZE),
             painter = painterResource(id = R.drawable.woopos_ic_contactless_filled),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
@@ -798,6 +801,7 @@ private fun PhoneTapToPayHero() {
             verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
         ) {
             WooPosText(
+                modifier = Modifier.semantics { heading() },
                 text = stringResource(R.string.woopos_phone_tap_to_pay_hero_title),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
@@ -827,6 +831,7 @@ private fun PhoneReaderDisconnected(status: WooPosTotalsViewState.ReaderStatus.D
         )
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
         WooPosText(
+            modifier = Modifier.semantics { heading() },
             text = status.title,
             style = WooPosTypography.Heading,
             fontWeight = FontWeight.Bold,

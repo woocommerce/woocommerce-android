@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
@@ -54,7 +56,9 @@ internal fun WooPosPhoneOtherPaymentMethodsBottomSheet(
                 .padding(bottom = WooPosSpacing.Medium.value),
         ) {
             WooPosText(
-                modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value),
+                modifier = Modifier
+                    .padding(bottom = WooPosSpacing.Medium.value)
+                    .semantics { heading() },
                 text = stringResource(R.string.woopos_payment_method_other_methods_label),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
