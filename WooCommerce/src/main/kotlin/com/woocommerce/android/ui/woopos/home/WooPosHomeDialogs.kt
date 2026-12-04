@@ -1,11 +1,13 @@
 package com.woocommerce.android.ui.woopos.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderDialog
 import com.woocommerce.android.ui.woopos.scanningsetup.WooPosScanningSetupDialog
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 
@@ -52,4 +54,15 @@ fun WooPosHomeDialogs(
             onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissPrintReceiptFailureDialog) },
         )
     }
+
+    val isPINResetReminderVisible = dialogState is WooPosHomeState.DialogState.PINResetReminderDialog
+    if (isPINResetReminderVisible) {
+        // The reminder shows once: it is acknowledged when presented, however it is then closed.
+        LaunchedEffect(Unit) { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderShown) }
+    }
+    WooPosPINResetReminderDialog(
+        isVisible = isPINResetReminderVisible,
+        onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderDismissed) },
+        onConfirm = { onHomeUIEvent(WooPosHomeUIEvent.PINResetReminderConfirmed) },
+    )
 }

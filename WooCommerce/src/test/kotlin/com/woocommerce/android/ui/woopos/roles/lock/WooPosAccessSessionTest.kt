@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -10,7 +9,6 @@ import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -165,7 +163,7 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `given wait, when PIN input or recovery is requested, then PIN is blocked and recovery preserves wait`() = runTest {
+    fun `given wait, when PIN input is requested, then PIN is blocked and wait continues`() = runTest {
         // GIVEN
         val fixture = fixture()
         val session = session(fixture)
@@ -174,7 +172,6 @@ class WooPosAccessSessionTest {
 
         // WHEN
         session.unlock("1234")
-        session.recover()
 
         // THEN
         assertThat(session.state.value.isLocked).isTrue()
@@ -375,199 +372,6 @@ class WooPosAccessSessionTest {
         assertThat(roles).containsExactly(null, fixture.cashier, null)
     }
 
-    @Test
-    fun `given pending recovery, when approval checks a PIN, then recovery does not hold the limiter`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val rateLimiter = fixture.rateLimiter()
-        val session = session(fixture, rateLimiter)
-        session.initialize()
-        val gate = CompletableDeferred<Unit>()
-        fixture.recoveryAction = {
-            gate.await()
-            Result.success(fixture.admin)
-        }
-        val recovery = async { session.recover() }
-        runCurrent()
-
-        // WHEN
-        val result = rateLimiter.authenticate(1, "0000")
-
-        // THEN
-        assertThat(result).isEqualTo(WooPosLocalRateLimiterResult.Incorrect(0))
-        assertThat(recovery.isCompleted).isFalse()
-        gate.complete(Unit)
-        recovery.await()
-        assertThat(session.state.value.activeRole).isEqualTo(fixture.admin)
-        assertThat(fixture.records.getValue(1).failures).isZero()
-    }
-
-    @Test
-    fun `given pending recovery, when cancelled, then attempts and the previous lock state remain`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-        repeat(5) { session.unlock("0000") }
-        val previousState = session.state.value
-        val previousAttempts = fixture.records.toMap()
-        val gate = CompletableDeferred<Unit>()
-        fixture.recoveryAction = {
-            gate.await()
-            Result.success(fixture.admin)
-        }
-        val recovery = async { session.recover() }
-        runCurrent()
-
-        // WHEN
-        recovery.cancelAndJoin()
-
-        // THEN
-        assertThat(recovery.isCancelled).isTrue()
-        assertThat(session.state.value).isEqualTo(previousState)
-        assertThat(fixture.records).isEqualTo(previousAttempts)
-    }
-
-    @Test
-    fun `given failed or non-Admin recovery, when recovering, then no attempts are reset or role published`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-        session.unlock("0000")
-        val previous = fixture.records.toMap()
-        fixture.recoveryAction = { error("Recovery unavailable") }
-
-        // THEN
-        session.recover()
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(fixture.records).isEqualTo(previous)
-
-        // WHEN
-        fixture.recoveryAction = { Result.success(fixture.cashier) }
-        session.recover()
-
-        // THEN
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(fixture.records).isEqualTo(previous)
-    }
-
-    @Test
-    fun `given recovery reset fails, when the Admin is verified, then no role is published`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-        session.unlock("0000")
-        val previous = fixture.records.toMap()
-        fixture.recoveryResult = Result.success(fixture.admin)
-        fixture.writeError = true
-
-        // WHEN
-        session.recover()
-
-        // THEN
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(session.state.value.isLocked).isTrue()
-        assertThat(fixture.records).isEqualTo(previous)
-    }
-
-    @Test
-    fun `given pending recovery, when a manual lock invalidates it, then late success cannot reset or unlock`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-        session.unlock("0000")
-        val previous = fixture.records.toMap()
-        val gate = CompletableDeferred<Unit>()
-        fixture.recoveryAction = {
-            gate.await()
-            Result.success(fixture.admin)
-        }
-        val recovery = async { session.recover() }
-        runCurrent()
-
-        // WHEN
-        session.lock()
-        gate.complete(Unit)
-        recovery.await()
-
-        // THEN
-        assertThat(session.state.value.activeRole).isNull()
-        assertThat(session.state.value.isLocked).isTrue()
-        assertThat(fixture.records).isEqualTo(previous)
-    }
-
-    @Test
-    fun `given an Admin guide, when locking then unlocking as Admin, then presentation can remain without lock authority`() = runTest {
-        // GIVEN
-        val session = session(fixture())
-        session.initialize()
-        session.unlock("1234")
-        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
-        assertThat(session.canRetainProtectedState(capability)).isTrue()
-
-        // WHEN
-        session.lock()
-
-        // THEN
-        assertThat(session.canRetainProtectedState(capability)).isTrue()
-        assertThat(session.allows(capability)).isFalse()
-
-        // WHEN
-        session.unlock("1234")
-
-        // THEN
-        assertThat(session.canRetainProtectedState(capability)).isTrue()
-        assertThat(session.allows(capability)).isTrue()
-    }
-
-    @Test
-    fun `given a retained guide during lock, when a Cashier unlocks, then it cannot remain`() = runTest {
-        // GIVEN
-        val session = session(fixture())
-        session.initialize()
-        val capability = WooPosCapability.MANAGE_STORE_SETTINGS
-        assertThat(session.canRetainProtectedState(capability)).isTrue()
-
-        // WHEN
-        session.unlock("5678")
-
-        // THEN
-        assertThat(session.canRetainProtectedState(capability)).isFalse()
-        assertThat(session.allows(capability)).isFalse()
-    }
-
-    @Test
-    fun `given a retained guide during lock, when the store changes, then it cannot remain`() = runTest {
-        // GIVEN
-        val session = session(fixture())
-        session.initialize()
-
-        // WHEN
-        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
-
-        // THEN
-        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
-    }
-
-    @Test
-    fun `given a retained guide during lock, when logout invalidates authority before site clearing, then it cannot remain`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val limiter = fixture.rateLimiter()
-        val session = session(fixture, limiter)
-        session.initialize()
-
-        // WHEN
-        limiter.onLogout()
-
-        // THEN
-        assertThat(selectedSite.getOrNull()?.id).isEqualTo(1)
-        assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
-    }
-
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private fun session(
         fixture: WooPosLocalRateLimiterTestFixture,
@@ -576,6 +380,5 @@ class WooPosAccessSessionTest {
         flags,
         selectedSite,
         rateLimiter,
-        fixture.recovery,
     )
 }

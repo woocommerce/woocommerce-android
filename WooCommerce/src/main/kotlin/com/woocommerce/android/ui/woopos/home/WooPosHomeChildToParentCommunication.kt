@@ -82,6 +82,7 @@ sealed class ChildToParentEvent {
         data object ReturnHomeFromCashWhenCardPaymentStarted : NavigationEvent()
         data object ExitConfirmed : NavigationEvent()
         data object ToSettings : NavigationEvent()
+        data object ToSecuritySettings : NavigationEvent()
         data object ToOrders : NavigationEvent()
     }
 

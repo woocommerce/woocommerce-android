@@ -36,6 +36,7 @@ internal data class WooPosLockScreenLayout(
             preferredKeySize: Dp,
             titleHeight: Dp,
             statusHeight: Dp,
+            footerHeight: Dp,
             isCompactHeight: Boolean,
             metrics: Metrics,
         ): WooPosLockScreenLayout = with(metrics) {
@@ -43,7 +44,7 @@ internal data class WooPosLockScreenLayout(
             val illustratedHeaderHeight = titleHeight + illustrationSize + sectionSpacing
 
             fun contentHeight(keySize: Dp, headerHeight: Dp): Dp {
-                val entryHeight = statusHeight + sectionSpacing + keypadHeight(keySize)
+                val entryHeight = statusHeight + sectionSpacing + keypadHeight(keySize) + footerHeight
                 return headerHeight + sectionSpacing + entryHeight
             }
 
@@ -55,7 +56,7 @@ internal data class WooPosLockScreenLayout(
 
             fun fittedKeySize(headerHeight: Dp): Dp {
                 val headerSpace = headerHeight + sectionSpacing
-                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing
+                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing - footerHeight
                 val widthLimit = (contentWidth - keySpacing * (COLUMNS - 1)) / COLUMNS
                 val heightLimit = (keypadHeight - keySpacing * (ROWS - 1)) / ROWS
                 val minimum = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)

@@ -35,6 +35,7 @@ fun WooPosRootHost(
                 NavigationEvent.ExitConfirmed -> onNavigationEvent(ConfirmExitFromHome)
                 NavigationEvent.ReturnHomeFromCashWhenCardPaymentStarted -> onNavigationEvent(ReturnHomeFromCashPayment)
                 NavigationEvent.ToSettings -> onNavigationEvent(OpenSettings)
+                NavigationEvent.ToSecuritySettings -> onNavigationEvent(WooPosNavigationEvent.OpenSecuritySettings)
                 NavigationEvent.ToOrders -> onNavigationEvent(OpenOrders)
             }
         }
