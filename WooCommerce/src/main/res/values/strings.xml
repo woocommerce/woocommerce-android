@@ -4296,12 +4296,6 @@
     <string name="woopos_phone_tap_to_pay_pay_button_label">Pay with Tap to Pay</string>
     <string name="woopos_phone_connect_card_reader_button_label">Connect card reader</string>
     <string name="woopos_phone_reader_not_connected_subtitle">To process this payment, please connect your reader or choose cash.</string>
-    <string name="woopos_phone_other_payment_methods_tap_to_pay_subtitle">Use this phone to take card payments.</string>
-    <string name="woopos_phone_other_payment_methods_tap_to_pay_selected_subtitle">Tap to Pay is already selected for this payment.</string>
-    <string name="woopos_phone_other_payment_methods_card_reader_subtitle">Connect a Bluetooth reader to take card payments.</string>
-    <string name="woopos_phone_other_payment_methods_card_reader_selected_subtitle">Card reader is already selected for this payment.</string>
-    <string name="woopos_phone_other_payment_methods_scan_to_pay_subtitle">Show a QR code for the customer to pay from their phone.</string>
-    <string name="woopos_phone_other_payment_methods_mark_as_paid_subtitle">Record payment collected outside this device.</string>
     <string name="woopos_tap_to_pay_preparing_title">Getting ready</string>
     <string name="woopos_tap_to_pay_preparing_subtitle">Preparing Tap to Pay</string>
     <string name="woopos_tap_to_pay_payment_failed_message">Tap to Pay couldn\'t start. Please try again.</string>

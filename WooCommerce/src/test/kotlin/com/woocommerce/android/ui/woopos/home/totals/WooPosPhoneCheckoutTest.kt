@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.home.totals
 
-import com.woocommerce.android.ui.woopos.home.totals.WooPosOtherPaymentMethodRow.Availability
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.CardPaymentRail
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentButtonsState
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.ReaderStatus
@@ -141,82 +140,6 @@ class WooPosPhoneCheckoutTest {
         )
 
         assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CardPaymentsUnavailable)
-    }
-
-    @Test
-    fun `given TTP available and reader disconnected, when building rows, then Tap to Pay is already selected`() {
-        val rows = buildPhoneOtherPaymentMethodRows(checkout(readerStatus = disconnected, isTapToPayAvailable = true))
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.TAP_TO_PAY, Availability.AlreadySelected),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.CARD_READER, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
-    }
-
-    @Test
-    fun `given Bluetooth reader selected but disconnected, when building rows, then both card rows are enabled`() {
-        val rows = buildPhoneOtherPaymentMethodRows(
-            checkout(
-                readerStatus = disconnected,
-                isTapToPayAvailable = true,
-                selectedCardRail = CardPaymentRail.BluetoothReader,
-            )
-        )
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.TAP_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.CARD_READER, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
-    }
-
-    @Test
-    fun `given TTP available and reader connected, when building rows, then card reader is already selected`() {
-        val rows =
-            buildPhoneOtherPaymentMethodRows(checkout(readerStatus = readyForPayment, isTapToPayAvailable = true))
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.TAP_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.CARD_READER, Availability.AlreadySelected),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
-    }
-
-    @Test
-    fun `given TTP unavailable and reader disconnected, when building rows, then no card reader row`() {
-        val rows = buildPhoneOtherPaymentMethodRows(checkout(readerStatus = disconnected))
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
-    }
-
-    @Test
-    fun `given TTP unavailable and reader connected, when building rows, then card reader is already selected`() {
-        val rows = buildPhoneOtherPaymentMethodRows(checkout(readerStatus = readyForPayment))
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.CARD_READER, Availability.AlreadySelected),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
-    }
-
-    @Test
-    fun `given card payments unavailable, when building rows, then only scan to pay and mark as paid`() {
-        val rows = buildPhoneOtherPaymentMethodRows(
-            checkout(readerStatus = ReaderStatus.Unavailable, isTapToPayAvailable = true)
-        )
-
-        assertThat(rows).containsExactly(
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.SCAN_TO_PAY, Availability.Enabled),
-            WooPosOtherPaymentMethodRow(WooPosPaymentMethod.MARK_ORDER_AS_PAID, Availability.Enabled),
-        )
     }
 
     private fun checkout(

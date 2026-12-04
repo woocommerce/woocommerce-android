@@ -249,7 +249,6 @@ private fun TotalsLoaded(
         isScanToPayEnabled = state.isScanToPayEnabled,
         isMarkOrderAsPaidEnabled = state.isMarkOrderAsPaidEnabled,
     )
-    val phoneOtherPaymentMethodRows = buildPhoneOtherPaymentMethodRows(state)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val checkoutHeight = maxHeight
         Column(
@@ -315,7 +314,7 @@ private fun TotalsLoaded(
                     state = state,
                     onUIEvent = onUIEvent,
                     showButtonsTopShadow = showButtonsTopShadow,
-                    hasOtherPaymentMethods = phoneOtherPaymentMethodRows.isNotEmpty(),
+                    hasOtherPaymentMethods = otherPaymentMethods.isNotEmpty(),
                     maxHeight = checkoutHeight * PHONE_BUTTONS_MAX_HEIGHT_RATIO,
                 )
             } else {
@@ -331,27 +330,15 @@ private fun TotalsLoaded(
 
     // Sibling of the Column so the phone fullscreen overlays the totals chrome
     // instead of laying out below the bottom bar.
-    if (isPhone) {
-        WooPosPhoneOtherPaymentMethodsBottomSheet(
-            isVisible = state.isAllPaymentMethodsBottomSheetVisible,
-            rows = phoneOtherPaymentMethodRows,
-            onMethodClicked = { method ->
-                onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false))
-                onUIEvent(method.toUIEvent())
-            },
-            onDismissRequest = { onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false)) },
-        )
-    } else {
-        WooPosAllPaymentMethodsBottomSheet(
-            isVisible = state.isAllPaymentMethodsBottomSheetVisible,
-            methods = otherPaymentMethods,
-            onMethodClicked = { method ->
-                onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false))
-                onUIEvent(method.toUIEvent())
-            },
-            onDismissRequest = { onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false)) },
-        )
-    }
+    WooPosAllPaymentMethodsBottomSheet(
+        isVisible = state.isAllPaymentMethodsBottomSheetVisible,
+        methods = otherPaymentMethods,
+        onMethodClicked = { method ->
+            onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false))
+            onUIEvent(method.toUIEvent())
+        },
+        onDismissRequest = { onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false)) },
+    )
 }
 
 @Composable
