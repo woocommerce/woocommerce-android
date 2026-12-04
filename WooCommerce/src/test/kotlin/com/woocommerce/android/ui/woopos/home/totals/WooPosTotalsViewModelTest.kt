@@ -3288,6 +3288,44 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given TTP available and Bluetooth reader connected, when reader disconnects, then Tap to Pay is the selected card rail`() = runTest {
+        // GIVEN
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        whenever(isTapToPayAvailable.invoke()).thenReturn(true)
+        val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
+        whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenReturn(mock())
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+        viewModel.onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked)
+        readerStatus.value = CardReaderStatus.Connected(mock())
+
+        // WHEN
+        readerStatus.value = CardReaderStatus.NotConnected()
+
+        // THEN
+        val state = viewModel.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.selectedCardRail).isEqualTo(WooPosTotalsViewState.CardPaymentRail.TapToPay)
+    }
+
+    @Test
+    fun `given Bluetooth reader selected and never connected, when reader stays disconnected, then Bluetooth reader stays selected`() = runTest {
+        // GIVEN
+        whenever(isTapToPayAvailable.invoke()).thenReturn(true)
+        val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
+        whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked)
+        readerStatus.value = CardReaderStatus.Connecting
+
+        // THEN
+        val state = viewModel.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.selectedCardRail).isEqualTo(WooPosTotalsViewState.CardPaymentRail.BluetoothReader)
+    }
+
+    @Test
     fun `given TTP unavailable, when checkout shown, then state isTapToPayAvailable is false`() = runTest {
         // GIVEN
         whenever(isTapToPayAvailable.invoke()).thenReturn(false)

@@ -296,7 +296,13 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleReaderDisconnected(state: WooPosTotalsViewState.Checkout) {
-        uiState.value = state.copy(readerStatus = buildTotalsReaderNotConnectedError())
+        val rail = if (state.readerStatus.isReaderConnected() && state.isTapToPayAvailable) {
+            WooPosTotalsViewState.CardPaymentRail.TapToPay
+        } else {
+            state.selectedCardRail
+        }
+        selectedCardRail.value = rail
+        uiState.value = state.copy(readerStatus = buildTotalsReaderNotConnectedError(), selectedCardRail = rail)
         cancelPaymentAction()
     }
 
