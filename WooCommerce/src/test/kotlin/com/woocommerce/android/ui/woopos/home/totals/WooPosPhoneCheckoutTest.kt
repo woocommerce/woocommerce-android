@@ -60,12 +60,12 @@ class WooPosPhoneCheckoutTest {
     }
 
     @Test
-    fun `given reader preparing, when building buttons, then buttons are hidden`() {
+    fun `given reader preparing, when building buttons, then Cash and Other stay available`() {
         val buttons = buildPhoneCheckoutButtons(
             checkout(readerStatus = ReaderStatus.Preparing("title", "subtitle"), isTapToPayAvailable = true)
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.Hidden)
+        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
     }
 
     @Test

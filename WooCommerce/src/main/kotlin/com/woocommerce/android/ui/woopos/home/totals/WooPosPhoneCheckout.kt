@@ -36,8 +36,8 @@ internal fun buildPhoneCheckoutButtons(state: WooPosTotalsViewState.Checkout): W
     val hasOtherMethods = state.isTapToPayAvailable || state.hasScanOrMarkAsPaid()
     return when (state.readerStatus) {
         ReaderStatus.Unavailable -> WooPosPhoneCheckoutButtons.CardPaymentsUnavailable
-        is ReaderStatus.Preparing,
         is ReaderStatus.CheckingOrder -> WooPosPhoneCheckoutButtons.Hidden
+        is ReaderStatus.Preparing,
         is ReaderStatus.ReadyForPayment -> if (hasOtherMethods) {
             WooPosPhoneCheckoutButtons.CashAndOther(state.paymentButtonsState)
         } else {
