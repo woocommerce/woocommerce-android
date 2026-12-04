@@ -17,9 +17,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +46,8 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.util.WooPosTestTags
@@ -101,6 +107,7 @@ internal fun WooPosHomePhonePersistentButton(
     }
 }
 
+@Suppress("WooPosDesignSystemButtonUsageRule")
 @Composable
 private fun WooPosPhoneCartButton(
     itemCount: Int,
@@ -108,12 +115,26 @@ private fun WooPosPhoneCartButton(
     modifier: Modifier,
 ) {
     val scale = rememberItemAddedPulseScale(itemCount)
-    WooPosButton(
+    Button(
         onClick = onClick,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-        },
+        shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = WooPosSpacing.None.value,
+            pressedElevation = WooPosSpacing.None.value,
+            disabledElevation = WooPosSpacing.None.value,
+            hoveredElevation = WooPosSpacing.None.value,
+            focusedElevation = WooPosSpacing.None.value,
+        ),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .heightIn(min = WooPosComponentSize.Small.value),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
