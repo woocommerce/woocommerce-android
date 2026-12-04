@@ -119,7 +119,6 @@ class WooPosTotalsViewModel @Inject constructor(
         private const val EMPTY_ORDER_ID = -1L
         private const val KEY_STATE = "woo_pos_totals_data_state"
         private const val KEY_IS_TAP_TO_PAY_PAYMENT = "woo_pos_is_tap_to_pay_payment"
-        private const val KEY_SELECTED_CARD_RAIL = "woo_pos_selected_card_rail"
         private const val TAP_TO_PAY_SOURCE = "woo_pos_checkout"
         private const val TAP_TO_PAY_CONNECT_SETTLE_TIMEOUT_MS = 30_000L
         private val InitialState = WooPosTotalsViewState.Idle
@@ -148,13 +147,6 @@ class WooPosTotalsViewModel @Inject constructor(
         initialValue = TotalsDataState(),
         key = KEY_STATE,
     )
-
-    private val selectedCardRail: MutableStateFlow<WooPosTotalsViewState.CardPaymentRail> =
-        savedState.getStateFlow(
-            scope = viewModelScope,
-            initialValue = WooPosTotalsViewState.CardPaymentRail.TapToPay,
-            key = KEY_SELECTED_CARD_RAIL,
-        )
 
     private val printReceiptCoordinator =
         printReceiptCoordinatorFactory.create(viewModelScope, dataState.map { it.orderId })
@@ -296,13 +288,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleReaderDisconnected(state: WooPosTotalsViewState.Checkout) {
-        val rail = if (state.readerStatus.isReaderConnected() && state.isTapToPayAvailable) {
-            WooPosTotalsViewState.CardPaymentRail.TapToPay
-        } else {
-            state.selectedCardRail
-        }
-        selectedCardRail.value = rail
-        uiState.value = state.copy(readerStatus = buildTotalsReaderNotConnectedError(), selectedCardRail = rail)
+        uiState.value = state.copy(readerStatus = buildTotalsReaderNotConnectedError())
         cancelPaymentAction()
     }
 
@@ -362,10 +348,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
             WooPosTotalsUIEvent.OnCashPaymentClicked -> handleOtherPaymentMethodClicked(OtherPaymentMethod.CASH)
 
-            WooPosTotalsUIEvent.OnTapToPayClicked -> {
-                selectCardRail(WooPosTotalsViewState.CardPaymentRail.TapToPay)
-                startTapToPayPayment()
-            }
+            WooPosTotalsUIEvent.OnTapToPayClicked -> startTapToPayPayment()
 
             WooPosTotalsUIEvent.OnMarkOrderAsPaidClicked ->
                 handleOtherPaymentMethodClicked(OtherPaymentMethod.MARK_ORDER_AS_PAID)
@@ -383,7 +366,6 @@ class WooPosTotalsViewModel @Inject constructor(
             WooPosTotalsUIEvent.RetryFailedTransactionClicked -> handleRetryFailedTransactionClicked()
 
             WooPosTotalsUIEvent.ConnectReaderClicked -> {
-                selectCardRail(WooPosTotalsViewState.CardPaymentRail.BluetoothReader)
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.ShowCardReaderConnectionDialog)
                 }
@@ -463,12 +445,6 @@ class WooPosTotalsViewModel @Inject constructor(
         isOtherPaymentMethodOpen = false
         if (activePaymentMode != null) return
         viewModelScope.launch { handleReaderStatus(effectiveReaderStatusProvider.current(), dataState.value) }
-    }
-
-    private fun selectCardRail(rail: WooPosTotalsViewState.CardPaymentRail) {
-        selectedCardRail.value = rail
-        val checkout = uiState.value as? WooPosTotalsViewState.Checkout ?: return
-        uiState.value = checkout.copy(selectedCardRail = rail)
     }
 
     private fun handleAllPaymentMethodsVisibilityChanged(isVisible: Boolean) {
@@ -1441,7 +1417,6 @@ class WooPosTotalsViewModel @Inject constructor(
             readerStatus = readerStatus,
             isCardPaymentEnabledForCountry = cardEnabled,
             isTapToPayAvailable = cardEnabled && isTapToPayAvailable(),
-            selectedCardRail = selectedCardRail.value,
             isScanToPayEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_SCAN_TO_PAY),
             isMarkOrderAsPaidEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_MARK_ORDER_AS_PAID),
         )

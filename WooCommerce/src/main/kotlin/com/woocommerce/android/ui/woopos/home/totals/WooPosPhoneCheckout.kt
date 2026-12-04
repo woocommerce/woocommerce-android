@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.home.totals
 
-import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.CardPaymentRail
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentButtonsState
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.ReaderStatus
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.TapToPayProgress
@@ -19,7 +18,6 @@ internal sealed interface WooPosPhoneCheckoutButtons {
 internal fun WooPosTotalsViewState.Checkout.isPhoneTapToPayHeroVisible(): Boolean =
     readerStatus is ReaderStatus.Disconnected &&
         isTapToPayAvailable &&
-        selectedCardRail == CardPaymentRail.TapToPay &&
         tapToPayProgress != TapToPayProgress.SdkActive
 
 internal fun buildPhoneCheckoutButtons(state: WooPosTotalsViewState.Checkout): WooPosPhoneCheckoutButtons {
@@ -41,7 +39,6 @@ private fun buildDisconnectedButtons(state: WooPosTotalsViewState.Checkout): Woo
     state.tapToPayProgress == TapToPayProgress.SdkActive -> WooPosPhoneCheckoutButtons.Hidden
     state.tapToPayProgress == TapToPayProgress.Preparing -> WooPosPhoneCheckoutButtons.TapToPayStarting
     state.isPhoneTapToPayHeroVisible() -> WooPosPhoneCheckoutButtons.TapToPayFirst
-    state.isTapToPayAvailable -> WooPosPhoneCheckoutButtons.CashAndOther(state.paymentButtonsState)
     state.hasScanOrMarkAsPaid() -> WooPosPhoneCheckoutButtons.CardReaderFirst
     else -> WooPosPhoneCheckoutButtons.CardReaderAndCash
 }

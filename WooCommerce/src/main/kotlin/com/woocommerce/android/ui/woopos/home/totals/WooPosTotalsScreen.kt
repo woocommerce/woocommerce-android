@@ -1079,7 +1079,6 @@ fun WooPosTotalsScreenPreview(modifier: Modifier = Modifier) {
         WooPosTotalsScreen(
             modifier = modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",
@@ -1104,7 +1103,6 @@ fun WooPosTotalsScreenPhoneBackPreview(modifier: Modifier = Modifier) {
         WooPosTotalsScreen(
             modifier = modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",
@@ -1130,7 +1128,6 @@ fun WooPosTotalsScreenPreviewReaderNotConnected(modifier: Modifier = Modifier) {
         WooPosTotalsScreen(
             modifier = modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",
@@ -1156,7 +1153,6 @@ fun WooPosTotalsScreenPreviewWithTapToPayPromoted() {
         WooPosTotalsScreen(
             modifier = Modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",
@@ -1183,7 +1179,6 @@ fun WooPosTotalsScreenPreviewWithCashPaymentAvailable() {
         WooPosTotalsScreen(
             modifier = Modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",
@@ -1209,7 +1204,6 @@ fun WooPosTotalsScreenPreviewNoCardPaymentSupported() {
         WooPosTotalsScreen(
             modifier = Modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$10.50",
                     orderTotalText = "$12.00",
@@ -1232,7 +1226,6 @@ fun WooPosTotalsScreenPreviewForFreeOrders() {
         WooPosTotalsScreen(
             modifier = Modifier,
             state = WooPosTotalsViewState.Checkout(
-                selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
                 totals = Totals.Visible(
                     orderSubtotalText = "$420.00",
                     orderTotalText = "$462.00",

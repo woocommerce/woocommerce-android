@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.home.totals
 
-import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.CardPaymentRail
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentButtonsState
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.ReaderStatus
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.TapToPayProgress
@@ -46,19 +45,6 @@ class WooPosPhoneCheckoutTest {
     }
 
     @Test
-    fun `given TTP available and Bluetooth reader selected but disconnected, when building buttons, then Cash and Other`() {
-        val buttons = buildPhoneCheckoutButtons(
-            checkout(
-                readerStatus = disconnected,
-                isTapToPayAvailable = true,
-                selectedCardRail = CardPaymentRail.BluetoothReader,
-            )
-        )
-
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
-    }
-
-    @Test
     fun `given reader preparing, when building buttons, then Cash and Other stay available`() {
         val buttons = buildPhoneCheckoutButtons(
             checkout(readerStatus = ReaderStatus.Preparing("title", "subtitle"), isTapToPayAvailable = true)
@@ -81,17 +67,6 @@ class WooPosPhoneCheckoutTest {
         val state = checkout(readerStatus = disconnected, isTapToPayAvailable = true)
 
         assertThat(state.isPhoneTapToPayHeroVisible()).isTrue()
-    }
-
-    @Test
-    fun `given Bluetooth reader selected, when checking hero, then hero is hidden`() {
-        val state = checkout(
-            readerStatus = disconnected,
-            isTapToPayAvailable = true,
-            selectedCardRail = CardPaymentRail.BluetoothReader,
-        )
-
-        assertThat(state.isPhoneTapToPayHeroVisible()).isFalse()
     }
 
     @Test
@@ -148,12 +123,10 @@ class WooPosPhoneCheckoutTest {
         isScanToPayEnabled: Boolean = true,
         isMarkOrderAsPaidEnabled: Boolean = true,
         tapToPayProgress: TapToPayProgress? = null,
-        selectedCardRail: CardPaymentRail = CardPaymentRail.TapToPay,
     ) = WooPosTotalsViewState.Checkout(
         totals = Totals.Hidden,
         readerStatus = readerStatus,
         isTapToPayAvailable = isTapToPayAvailable,
-        selectedCardRail = selectedCardRail,
         isScanToPayEnabled = isScanToPayEnabled,
         isMarkOrderAsPaidEnabled = isMarkOrderAsPaidEnabled,
         tapToPayProgress = tapToPayProgress,

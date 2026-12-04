@@ -37,7 +37,7 @@ internal fun buildAllPaymentMethods(
     if (isMarkOrderAsPaidEnabled) add(WooPosPaymentMethod.MARK_ORDER_AS_PAID)
 }
 
-internal fun WooPosTotalsViewState.ReaderStatus.isReaderConnected(): Boolean = when (this) {
+private fun WooPosTotalsViewState.ReaderStatus.isReaderConnected(): Boolean = when (this) {
     is WooPosTotalsViewState.ReaderStatus.Preparing,
     is WooPosTotalsViewState.ReaderStatus.CheckingOrder,
     is WooPosTotalsViewState.ReaderStatus.ReadyForPayment -> true

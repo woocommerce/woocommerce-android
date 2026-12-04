@@ -89,7 +89,6 @@ class WooPosCheckoutBottomBarTest {
             orderTotalText = "$11.00",
         ),
         readerStatus = WooPosTotalsViewState.ReaderStatus.Unavailable,
-        selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
         isCardPaymentEnabledForCountry = isCardPaymentEnabledForCountry,
     )
 }

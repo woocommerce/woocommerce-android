@@ -47,7 +47,6 @@ class WooPosTotalsViewStateTest {
     ) = WooPosTotalsViewState.Checkout(
         totals = WooPosTotalsViewState.Totals.Hidden,
         readerStatus = readerStatus,
-        selectedCardRail = WooPosTotalsViewState.CardPaymentRail.TapToPay,
         tapToPayProgress = tapToPayProgress,
     )
 }
