@@ -7,7 +7,7 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Total
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
-class WooPosPhoneCheckoutTest {
+class WooPosPhoneCheckoutButtonsTest {
     private val disconnected = ReaderStatus.Disconnected("title", "subtitle", "cta")
     private val readyForPayment = ReaderStatus.ReadyForPayment("ready", "tap")
 
