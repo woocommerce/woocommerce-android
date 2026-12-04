@@ -102,7 +102,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
     override fun onStop() {
         snackBar?.dismiss()
-        viewModel.onScreenStopped()
+        if (!requireActivity().isChangingConfigurations) viewModel.onScreenStopped()
         super.onStop()
     }
 
@@ -118,7 +118,6 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        viewModel.onScreenCreated()
         requireActivity().onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {

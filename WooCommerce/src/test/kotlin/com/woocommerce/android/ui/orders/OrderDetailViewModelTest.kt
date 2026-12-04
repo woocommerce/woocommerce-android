@@ -1813,6 +1813,24 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the screen is stopped before all order data is fetched, when the data finishes fetching, then order detail waiting time is not tracked`() =
+        testBlocking {
+            // GIVEN
+            val orderNotesFetch = CompletableDeferred<Boolean>()
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(orderDetailRepository.fetchOrderNotes(any())).doSuspendableAnswer { orderNotesFetch.await() }
+            viewModel.start()
+            viewModel.onScreenStopped()
+
+            // WHEN
+            orderNotesFetch.complete(true)
+
+            // THEN
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
     fun `when there is no info about the plugins, then optimistically fetch plugin data`() = testBlocking {
         whenever(getShippingLabelSupport()).doReturn(ShippingLabelSupport.WCS_SUPPORTED)
         doReturn(order).whenever(orderDetailRepository).getOrderById(any())

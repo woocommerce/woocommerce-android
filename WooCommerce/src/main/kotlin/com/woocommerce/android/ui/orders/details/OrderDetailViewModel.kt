@@ -1095,6 +1095,8 @@ class OrderDetailViewModel @Inject constructor(
         )
     }
 
+    fun onScreenStopped() = waitingTimeTracker.abort()
+
     private suspend fun isRevampWooShippingEnabled() = shippingPluginSupport.await().isWooShippingSupported()
 
     data class ListInfo<T>(val isVisible: Boolean = true, val list: List<T> = emptyList())

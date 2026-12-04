@@ -8,9 +8,10 @@ class ScreenLoadTimeTracker<T>(
 ) {
     private val pendingConditions = conditions.toMutableSet()
     private var startedTimestamp: Long? = null
+    private var isFinished = false
 
     fun start() {
-        if (pendingConditions.isEmpty()) return
+        if (isFinished) return
         startedTimestamp = currentTimeInMillis()
     }
 
@@ -20,11 +21,12 @@ class ScreenLoadTimeTracker<T>(
         if (pendingConditions.isEmpty()) {
             val waitingTime = (currentTimeInMillis() - started).toDouble() / IN_SECONDS
             analyticsTracker.track(event, mapOf(AnalyticsTracker.KEY_WAITING_TIME to waitingTime))
-            startedTimestamp = null
+            abort()
         }
     }
 
     fun abort() {
+        isFinished = true
         startedTimestamp = null
     }
 

@@ -86,23 +86,32 @@ class ScreenLoadTimeTrackerTest {
     }
 
     @Test
-    fun `given aborted mid-load, when started again and all conditions load, then event is tracked from restart`() {
+    fun `given aborted mid-load, when started again and all conditions load, then event is not tracked`() {
         // GIVEN
         sut.start()
         sut.onLoaded(Condition.FIRST)
         sut.abort()
-        currentTime = START_TIME + 5000
-        sut.start()
-        currentTime = START_TIME + 5500
 
         // WHEN
+        sut.start()
         sut.onLoaded(Condition.SECOND)
 
         // THEN
-        verify(analyticsTracker).track(
-            AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED,
-            mapOf(AnalyticsTracker.KEY_WAITING_TIME to 0.5)
-        )
+        verify(analyticsTracker, never()).track(any<AnalyticsEvent>(), any<Map<String, *>>())
+    }
+
+    @Test
+    fun `given aborted before start, when started and all conditions load, then event is not tracked`() {
+        // GIVEN
+        sut.abort()
+
+        // WHEN
+        sut.start()
+        sut.onLoaded(Condition.FIRST)
+        sut.onLoaded(Condition.SECOND)
+
+        // THEN
+        verify(analyticsTracker, never()).track(any<AnalyticsEvent>(), any<Map<String, *>>())
     }
 
     @Test

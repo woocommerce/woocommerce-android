@@ -161,6 +161,7 @@ class OrderDetailFragment :
 
     override fun onStop() {
         undoSnackbar?.dismiss()
+        if (!requireActivity().isChangingConfigurations) viewModel.onScreenStopped()
         super.onStop()
     }
 
