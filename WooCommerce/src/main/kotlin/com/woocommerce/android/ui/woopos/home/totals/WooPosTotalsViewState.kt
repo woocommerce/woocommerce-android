@@ -25,6 +25,7 @@ sealed class WooPosTotalsViewState : Parcelable {
         val readerStatus: ReaderStatus,
         val isCardPaymentEnabledForCountry: Boolean = true,
         val isTapToPayAvailable: Boolean = false,
+        val selectedCardRail: CardPaymentRail,
         val isScanToPayEnabled: Boolean = false,
         val isMarkOrderAsPaidEnabled: Boolean = false,
         val isAllPaymentMethodsBottomSheetVisible: Boolean = false,
@@ -44,6 +45,12 @@ sealed class WooPosTotalsViewState : Parcelable {
 
         @Parcelize
         data object SdkActive : TapToPayProgress()
+    }
+
+    @Parcelize
+    enum class CardPaymentRail : Parcelable {
+        TapToPay,
+        BluetoothReader,
     }
 
     @Parcelize

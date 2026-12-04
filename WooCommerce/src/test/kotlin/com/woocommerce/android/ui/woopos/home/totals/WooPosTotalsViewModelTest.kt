@@ -3251,6 +3251,43 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `when checkout shown, then Tap to Pay is the selected card rail`() = runTest {
+        // WHEN
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation()
+
+        // THEN
+        val state = viewModel.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.selectedCardRail).isEqualTo(WooPosTotalsViewState.CardPaymentRail.TapToPay)
+    }
+
+    @Test
+    fun `when connect reader clicked, then Bluetooth reader is the selected card rail`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked)
+
+        // THEN
+        val state = viewModel.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.selectedCardRail).isEqualTo(WooPosTotalsViewState.CardPaymentRail.BluetoothReader)
+    }
+
+    @Test
+    fun `given Bluetooth reader selected, when Tap to Pay clicked, then Tap to Pay is the selected card rail`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation()
+        viewModel.onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
+
+        // THEN
+        val state = viewModel.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.selectedCardRail).isEqualTo(WooPosTotalsViewState.CardPaymentRail.TapToPay)
+    }
+
+    @Test
     fun `given TTP unavailable, when checkout shown, then state isTapToPayAvailable is false`() = runTest {
         // GIVEN
         whenever(isTapToPayAvailable.invoke()).thenReturn(false)
