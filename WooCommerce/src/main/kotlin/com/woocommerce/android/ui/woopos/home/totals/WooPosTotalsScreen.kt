@@ -336,7 +336,7 @@ private fun TotalsLoaded(
             rows = phoneOtherPaymentMethodRows,
             onMethodClicked = { method ->
                 onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false))
-                method.toUIEvent()?.let(onUIEvent)
+                onUIEvent(method.toUIEvent())
             },
             onDismissRequest = { onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false)) },
         )
@@ -346,7 +346,7 @@ private fun TotalsLoaded(
             methods = otherPaymentMethods,
             onMethodClicked = { method ->
                 onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false))
-                method.toUIEvent()?.let(onUIEvent)
+                onUIEvent(method.toUIEvent())
             },
             onDismissRequest = { onUIEvent(WooPosTotalsUIEvent.OnAllPaymentMethodsVisibilityChanged(false)) },
         )
@@ -637,7 +637,7 @@ private fun NoCardCheckoutPaymentButtons(
     }
 }
 
-private fun WooPosPaymentMethod.toUIEvent(): WooPosTotalsUIEvent? = when (this) {
+private fun WooPosPaymentMethod.toUIEvent(): WooPosTotalsUIEvent = when (this) {
     WooPosPaymentMethod.CARD_READER -> WooPosTotalsUIEvent.ConnectReaderClicked
     WooPosPaymentMethod.TAP_TO_PAY -> WooPosTotalsUIEvent.OnTapToPayClicked
     WooPosPaymentMethod.SCAN_TO_PAY -> WooPosTotalsUIEvent.OnScanToPayClicked
