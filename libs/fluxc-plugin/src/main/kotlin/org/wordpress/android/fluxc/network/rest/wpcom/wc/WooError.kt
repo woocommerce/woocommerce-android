@@ -26,7 +26,8 @@ data class WooError(
     val message: String? = null,
     val apiErrorCode: String? = null,
     val errorData: JSONObject? = null,
-    val unexpectedStoreResponse: UnexpectedStoreResponse? = null
+    val unexpectedStoreResponse: UnexpectedStoreResponse? = null,
+    val isApplicationPasswordRejected: Boolean = false
 ) : OnChangedError {
     companion object {
         /**
@@ -72,6 +73,7 @@ fun WPAPINetworkError.toWooError() = WooError(
     apiErrorCode = errorCode,
     errorData = errorData,
     unexpectedStoreResponse = unexpectedStoreResponse,
+    isApplicationPasswordRejected = isApplicationPasswordRejected,
 )
 
 @Suppress("CyclomaticComplexMethod")

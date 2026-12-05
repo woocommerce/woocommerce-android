@@ -19,6 +19,7 @@ import com.woocommerce.android.notifications.push.NotificationTestUtils
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityDecision
+import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.main.MainActivityViewModel.MoreMenuBadgeState.Hidden
 import com.woocommerce.android.ui.main.MainActivityViewModel.MoreMenuBadgeState.UnseenReviews
 import com.woocommerce.android.ui.main.MainActivityViewModel.RestartActivityForPushNotification
@@ -42,6 +43,7 @@ import com.woocommerce.android.util.SystemVersionUtilsWrapper
 import com.woocommerce.android.util.advanceTimeAndRun
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +60,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -102,9 +105,13 @@ class MainActivityViewModelTest : BaseUnitTest() {
     }
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
     private val invalidSignatureFlow = MutableStateFlow<Long?>(null)
+    private val applicationPasswordRejectionFlow =
+        MutableStateFlow<StoreConnectionErrorMonitor.ApplicationPasswordRejection?>(null)
     private val storeConnectionErrorMonitor: StoreConnectionErrorMonitor = mock {
         on { invalidSignatureDetected } doReturn invalidSignatureFlow
+        on { applicationPasswordRejected } doReturn applicationPasswordRejectionFlow
     }
+    private val accountRepository: AccountRepository = mock()
 
     private val siteStore: SiteStore = mock()
     private val siteModel: SiteModel = SiteModel().apply {
@@ -879,43 +886,43 @@ class MainActivityViewModelTest : BaseUnitTest() {
         testBlocking {
             whenever(selectedSite.observe()).thenReturn(flowOf(SiteModel().apply { siteId = 42L }))
             createViewModel()
-            var shown: Boolean? = null
-            viewModel.showStoreConnectionErrorDialog.observeForever { shown = it }
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
 
             invalidSignatureFlow.value = 42L
             advanceUntilIdle()
 
-            assertThat(shown).isTrue()
+            assertThat(shown).isEqualTo(MainActivityViewModel.StoreConnectionErrorDialogState.InvalidSignature)
         }
 
     @Test
     fun `given dialog is shown, when the error resolves, then hide the dialog`() = testBlocking {
         whenever(selectedSite.observe()).thenReturn(flowOf(SiteModel().apply { siteId = 42L }))
         createViewModel()
-        var shown: Boolean? = null
-        viewModel.showStoreConnectionErrorDialog.observeForever { shown = it }
+        var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+        viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
 
         invalidSignatureFlow.value = 42L
         advanceUntilIdle()
         invalidSignatureFlow.value = null
         advanceUntilIdle()
 
-        assertThat(shown).isFalse()
+        assertThat(shown).isNull()
     }
 
     @Test
     fun `given dialog is shown, when cancelled, then hide the dialog`() = testBlocking {
         whenever(selectedSite.observe()).thenReturn(flowOf(SiteModel().apply { siteId = 42L }))
         createViewModel()
-        var shown: Boolean? = null
-        viewModel.showStoreConnectionErrorDialog.observeForever { shown = it }
+        var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+        viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
 
         invalidSignatureFlow.value = 42L
         advanceUntilIdle()
         viewModel.onStoreConnectionErrorDismissed()
         advanceUntilIdle()
 
-        assertThat(shown).isFalse()
+        assertThat(shown).isNull()
     }
 
     @Test
@@ -923,8 +930,8 @@ class MainActivityViewModelTest : BaseUnitTest() {
         testBlocking {
             whenever(selectedSite.observe()).thenReturn(flowOf(SiteModel().apply { siteId = 42L }))
             createViewModel()
-            var shown: Boolean? = null
-            viewModel.showStoreConnectionErrorDialog.observeForever { shown = it }
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
 
             invalidSignatureFlow.value = 42L
             advanceUntilIdle()
@@ -933,7 +940,7 @@ class MainActivityViewModelTest : BaseUnitTest() {
             viewModel.onAppBackgrounded()
             advanceUntilIdle()
 
-            assertThat(shown).isTrue()
+            assertThat(shown).isEqualTo(MainActivityViewModel.StoreConnectionErrorDialogState.InvalidSignature)
         }
 
     @Test
@@ -941,8 +948,8 @@ class MainActivityViewModelTest : BaseUnitTest() {
         testBlocking {
             whenever(selectedSite.observe()).thenReturn(flowOf(SiteModel().apply { siteId = 42L }))
             createViewModel()
-            var shown: Boolean? = null
-            viewModel.showStoreConnectionErrorDialog.observeForever { shown = it }
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
             var event: MainActivityViewModel.ContactSupportForStoreConnection? = null
             viewModel.event.observeForever {
                 if (it is MainActivityViewModel.ContactSupportForStoreConnection) event = it
@@ -953,9 +960,190 @@ class MainActivityViewModelTest : BaseUnitTest() {
             viewModel.onStoreConnectionErrorContactSupportClicked()
             advanceUntilIdle()
 
-            assertThat(shown).isTrue()
+            assertThat(shown).isEqualTo(MainActivityViewModel.StoreConnectionErrorDialogState.InvalidSignature)
             assertThat(event).isEqualTo(MainActivityViewModel.ContactSupportForStoreConnection)
         }
+
+    @Test
+    fun `given application password rejected for the selected store, when detected, then show the rejection dialog`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+
+            assertThat(shown).isEqualTo(
+                MainActivityViewModel.StoreConnectionErrorDialogState.ApplicationPasswordRejected(
+                    serverMessage = "Blocked by a plugin",
+                    apiErrorCode = "custom_plugin_code",
+                )
+            )
+        }
+
+    @Test
+    fun `given application password rejected for another store, when detected, then do not show the dialog`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 99)
+            advanceUntilIdle()
+
+            assertThat(shown).isNull()
+        }
+
+    @Test
+    fun `given the application password rejection is cleared, when it resolves, then hide the dialog`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+            applicationPasswordRejectionFlow.value = null
+            advanceUntilIdle()
+
+            assertThat(shown).isNull()
+        }
+
+    @Test
+    fun `given application password rejected, when contact support is tapped, then emit the rejection support event`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var event: MainActivityViewModel.ContactSupportForApplicationPasswordRejected? = null
+            viewModel.event.observeForever {
+                if (it is MainActivityViewModel.ContactSupportForApplicationPasswordRejected) event = it
+            }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+            viewModel.onStoreConnectionErrorContactSupportClicked()
+            advanceUntilIdle()
+
+            assertThat(event).isEqualTo(
+                MainActivityViewModel.ContactSupportForApplicationPasswordRejected(apiErrorCode = "custom_plugin_code")
+            )
+        }
+
+    @Test
+    fun `given application password rejected, when log out is tapped, then log out and show the login screen`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var event: MainActivityViewModel.ShowLoginScreen? = null
+            viewModel.event.observeForever {
+                if (it is MainActivityViewModel.ShowLoginScreen) event = it
+            }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+            whenever(accountRepository.logout()).thenReturn(true)
+            viewModel.onStoreConnectionErrorLogOutClicked()
+            advanceUntilIdle()
+
+            verify(accountRepository).logout()
+            assertThat(event).isNotNull()
+        }
+
+    @Test
+    fun `given log out fails, when log out is tapped, then do not show the login screen`() = testBlocking {
+        whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+        whenever(accountRepository.logout()).thenReturn(false)
+        createViewModel()
+        var event: MainActivityViewModel.ShowLoginScreen? = null
+        viewModel.event.observeForever {
+            if (it is MainActivityViewModel.ShowLoginScreen) event = it
+        }
+
+        applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+        advanceUntilIdle()
+        viewModel.onStoreConnectionErrorLogOutClicked()
+        advanceUntilIdle()
+
+        assertThat(event).isNull()
+    }
+
+    @Test
+    fun `given log out is in progress, when log out is tapped again, then log out only once`() = testBlocking {
+        whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+        val logoutGate = CompletableDeferred<Boolean>()
+        whenever(accountRepository.logout()).doSuspendableAnswer { logoutGate.await() }
+        createViewModel()
+
+        applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+        advanceUntilIdle()
+        viewModel.onStoreConnectionErrorLogOutClicked()
+        advanceUntilIdle()
+        viewModel.onStoreConnectionErrorLogOutClicked()
+        advanceUntilIdle()
+        logoutGate.complete(true)
+        advanceUntilIdle()
+
+        verify(accountRepository).logout()
+    }
+
+    @Test
+    fun `given application password rejection was dismissed, when app goes to background, then show it again`() =
+        testBlocking {
+            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
+            createViewModel()
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+            viewModel.onStoreConnectionErrorDismissed()
+            advanceUntilIdle()
+            assertThat(shown).isNull()
+
+            viewModel.onAppBackgrounded()
+            advanceUntilIdle()
+
+            assertThat(shown).isEqualTo(
+                MainActivityViewModel.StoreConnectionErrorDialogState.ApplicationPasswordRejected(
+                    serverMessage = "Blocked by a plugin",
+                    apiErrorCode = "custom_plugin_code",
+                )
+            )
+        }
+
+    @Test
+    fun `given application password rejection for the previous store, when the selected store changes, then hide it`() =
+        testBlocking {
+            val siteFlow = MutableStateFlow(applicationPasswordsSite().apply { id = 1 })
+            whenever(selectedSite.observe()).thenReturn(siteFlow)
+            createViewModel()
+            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
+            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
+
+            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
+            advanceUntilIdle()
+            assertThat(shown).isEqualTo(
+                MainActivityViewModel.StoreConnectionErrorDialogState.ApplicationPasswordRejected(
+                    serverMessage = "Blocked by a plugin",
+                    apiErrorCode = "custom_plugin_code",
+                )
+            )
+
+            siteFlow.value = applicationPasswordsSite().apply { id = 2 }
+            advanceUntilIdle()
+
+            assertThat(shown).isNull()
+        }
+
+    private fun rejectionFor(localSiteId: Int) = StoreConnectionErrorMonitor.ApplicationPasswordRejection(
+        localSiteId = localSiteId,
+        serverMessage = "Blocked by a plugin",
+        apiErrorCode = "custom_plugin_code",
+    )
 
     private fun createViewModel() {
         viewModel = spy(
@@ -980,6 +1168,7 @@ class MainActivityViewModelTest : BaseUnitTest() {
                     on { invoke(any()) } doReturn emptyFlow()
                 },
                 ageEligibilityChecker = ageEligibilityChecker,
+                accountRepository = accountRepository,
             )
         )
     }

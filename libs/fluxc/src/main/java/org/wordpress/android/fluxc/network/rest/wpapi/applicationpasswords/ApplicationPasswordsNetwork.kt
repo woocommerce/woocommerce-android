@@ -121,46 +121,40 @@ class ApplicationPasswordsNetwork @Inject constructor(
             }
         }
 
-        return if (shouldRetryWithNewPassword(site, credentialsResult, credentials, response)) {
-            AppLog.w(
-                AppLog.T.MAIN,
-                "The application password was revoked, delete the saved one then retry"
-            )
-            mApplicationPasswordsManager.deleteLocalApplicationPassword(site, credentials)
-            executeGsonRequest(
-                site,
-                method,
-                path,
-                clazz,
-                params,
-                body,
-                scenario = ApplicationPasswordGenerationScenario.REGENERATION,
-                readableBodyCheck = readableBodyCheck
-            )
-        } else {
-            response
-        }
-    }
-
-    private suspend fun <T> shouldRetryWithNewPassword(
-        site: SiteModel,
-        credentialsResult: ApplicationPasswordCreationResult,
-        credentials: ApplicationPasswordCredentials,
-        response: WPAPIResponse<T>
-    ): Boolean {
-        if (credentialsResult !is ApplicationPasswordCreationResult.Existing) return false
-        if (response !is WPAPIResponse.Error) return false
-        if (response.error.volleyError?.networkResponse?.statusCode != UNAUTHORIZED) return false
+        val unauthorizedError = (response as? WPAPIResponse.Error)?.error
+            ?.takeIf { credentialsResult is ApplicationPasswordCreationResult.Existing }
+            ?.takeIf { it.volleyError?.networkResponse?.statusCode == UNAUTHORIZED }
+            ?: return response
 
         AppLog.w(AppLog.T.MAIN, "Authentication failure using application password, maybe revoked? Verifying")
-        val shouldRegenerate = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, credentials)
-        if (!shouldRegenerate) {
-            AppLog.w(
-                AppLog.T.MAIN,
-                "Keeping the saved application password, returning the original error"
-            )
+        return when (
+            mApplicationPasswordsManager.evaluateUnauthorizedResponse(site, credentials, path)
+        ) {
+            ApplicationPasswordValidity.Invalid -> {
+                AppLog.w(
+                    AppLog.T.MAIN,
+                    "The application password was revoked, delete the saved one then retry"
+                )
+                mApplicationPasswordsManager.deleteLocalApplicationPassword(site, credentials)
+                executeGsonRequest(
+                    site,
+                    method,
+                    path,
+                    clazz,
+                    params,
+                    body,
+                    scenario = ApplicationPasswordGenerationScenario.REGENERATION,
+                    readableBodyCheck = readableBodyCheck
+                )
+            }
+
+            ApplicationPasswordValidity.Rejected -> {
+                AppLog.w(AppLog.T.MAIN, "Keeping the saved application password, the store rejected the request")
+                WPAPIResponse.Error(unauthorizedError.asApplicationPasswordRejected())
+            }
+
+            else -> response
         }
-        return shouldRegenerate
     }
 
     override suspend fun <T : Any> executeGetGsonRequest(
@@ -209,6 +203,9 @@ class ApplicationPasswordsNetwork @Inject constructor(
         clazz: Class<T>,
         params: Map<String, String>
     ) = executeGsonRequest(site, HttpMethod.DELETE, path, clazz, params)
+
+    private fun WPAPINetworkError.asApplicationPasswordRejected() =
+        WPAPINetworkError(this, errorCode, errorData, isApplicationPasswordRejected = true)
 
     private fun WPAPINetworkError.asGenerationFailure(): WPAPINetworkError {
         val newErrorCode = "$APP_PASSWORDS_GENERATION_FAILURE_ERROR_CODE_PREFIX${errorCode.orEmpty()}"

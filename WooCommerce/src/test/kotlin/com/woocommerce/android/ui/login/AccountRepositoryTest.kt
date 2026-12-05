@@ -48,6 +48,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.AccountError
 import org.wordpress.android.fluxc.store.AccountStore.AccountErrorType
@@ -77,6 +78,7 @@ class AccountRepositoryTest : BaseUnitTest() {
     private val localPINStore: WooPosLocalPINStore = mock {
         on { clearAll() } doReturn Result.success(Unit)
     }
+    private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
     private val rateLimiter: WooPosLocalRateLimiter = mock {
         on { clearAllAttempts() } doReturn Result.success(Unit)
     }
@@ -109,6 +111,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         analyticsTracker = analyticsTracker,
         clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter),
         notificationMessageHandler = notificationMessageHandler,
+        applicationPasswordsStore = applicationPasswordsStore,
     )
 
     @Test
@@ -466,6 +469,30 @@ class AccountRepositoryTest : BaseUnitTest() {
             assertThat(result.isCompleted).isTrue()
             assertThat(result.await()).isTrue()
             verify(selectedSite).reset()
+            deletionGate.complete(Unit)
+        }
+
+    @Test
+    fun `given app password login, when the password deletion times out, then the local credentials are still deleted`() =
+        testBlocking {
+            // GIVEN
+            given(accountStore.hasAccessToken()).willReturn(false)
+            given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+            val selectedSiteModel = SiteModel()
+            given(selectedSite.getOrNull()).willReturn(selectedSiteModel)
+            val deletionGate = CompletableDeferred<Unit>()
+            whenever(siteStore.deleteApplicationPassword(selectedSiteModel)).doSuspendableAnswer {
+                deletionGate.await()
+                OnApplicationPasswordDeleted(selectedSiteModel)
+            }
+
+            // WHEN
+            val result = async { repository.logout() }
+            advanceTimeBy(5_001L)
+            result.await()
+
+            // THEN
+            verify(applicationPasswordsStore).deleteCredentials(selectedSiteModel)
             deletionGate.complete(Unit)
         }
 

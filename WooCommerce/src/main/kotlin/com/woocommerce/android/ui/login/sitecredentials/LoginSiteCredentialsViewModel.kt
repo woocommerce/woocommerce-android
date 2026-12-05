@@ -20,6 +20,7 @@ import com.woocommerce.android.extensions.combine
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.model.UiString.UiStringText
+import com.woocommerce.android.network.sanitizeStoreErrorMessage
 import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
@@ -66,10 +67,12 @@ import org.wordpress.android.fluxc.network.rest.wpapi.Nonce.CookieNonceErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.Nonce.CookieNonceLoginStep
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsConfiguration
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsNetwork
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.store.SiteStore.SiteError
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import org.wordpress.android.login.LoginAnalyticsListener
 import org.wordpress.android.util.UrlUtils
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.URI
 import java.net.URLDecoder
 import javax.inject.Inject
@@ -668,6 +671,20 @@ class LoginSiteCredentialsViewModel @Inject constructor(
         }
     }
 
+    private fun showApplicationPasswordRejected(error: WooError) {
+        val storeMessage = sanitizeStoreErrorMessage(error.message)
+        showNativeAuthenticationError(
+            if (storeMessage != null) {
+                UiStringRes(
+                    R.string.login_application_password_rejected_with_message,
+                    listOf(UiStringText(storeMessage))
+                )
+            } else {
+                UiStringRes(R.string.login_application_password_rejected)
+            }
+        )
+    }
+
     private fun showNativeAuthenticationError(errorMessage: UiString) {
         authError.value = AuthenticationError(
             errorMessage = errorMessage,
@@ -846,7 +863,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     private suspend fun checkEligibilityAndCompleteLogin(site: SiteModel): Result<Boolean> {
         val applicationPasswordException = wpApiSiteRepository.ensureApplicationPassword(site).exceptionOrNull()
         if (applicationPasswordException != null) {
-            handleUserInfoFailure(applicationPasswordException)
+            handleUserInfoFailure(site, applicationPasswordException)
             return Result.failure(applicationPasswordException)
         }
 
@@ -868,7 +885,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
                 selectedSite.set(site)
                 triggerEvent(LoggedIn(selectedSite.getSelectedSiteId()))
             },
-            onFailure = ::handleUserInfoFailure
+            onFailure = { handleUserInfoFailure(site, it) }
         )
         return result
     }
@@ -885,7 +902,22 @@ class LoginSiteCredentialsViewModel @Inject constructor(
         )
     }
 
-    private fun handleUserInfoFailure(exception: Throwable) {
+    private fun handleUserInfoFailure(site: SiteModel, exception: Throwable) {
+        val wooError = (exception as? WooException)?.error
+        if (wooError?.isApplicationPasswordRejected == true) {
+            wpApiSiteRepository.deleteLocalApplicationPassword(site)
+            fetchedSiteId.value = -1
+            showApplicationPasswordRejected(wooError)
+            trackLoginFailure(
+                step = Step.USER_ROLE,
+                errorContext = wooError.javaClass.simpleName,
+                errorType = wooError.type.name,
+                errorDescription = exception.message,
+                statusCode = HTTP_UNAUTHORIZED
+            )
+            return
+        }
+
         val unexpectedResponseFailure = exception.toUserInfoUnexpectedResponseFailure()
         if (unexpectedResponseFailure != null) {
             showUnexpectedResponse(unexpectedResponseFailure)
@@ -901,7 +933,6 @@ class LoginSiteCredentialsViewModel @Inject constructor(
                 errorDescription = exception.message
             )
         } else {
-            val wooError = (exception as? WooException)?.error
             trackLoginFailure(
                 step = Step.USER_ROLE,
                 errorContext = (wooError ?: exception).javaClass.simpleName,

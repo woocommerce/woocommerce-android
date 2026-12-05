@@ -160,30 +160,57 @@ internal class ApplicationPasswordsManager @Inject constructor(
         this == GenericErrorType.NETWORK_ERROR || this == GenericErrorType.TIMEOUT
 
     /**
-     * Decides whether a 401 received from an API endpoint means the saved application password has to be
-     * replaced. A 401 is not proof of that on its own: plugins reuse the status code for their own
-     * authorization failures, so the credentials are verified against the site before being deleted.
+     * Decides what a 401 received from an API endpoint means for the saved application password. A 401 is not
+     * proof of that on its own: plugins reuse the status code for their own authorization failures, so the
+     * credentials are verified against the site before being deleted.
      *
      * When the check can't be completed we fall back to [supportsApplicationPasswordsGeneration], so that a
      * credential we wouldn't be able to replace is never destroyed on an inconclusive signal.
      */
-    suspend fun shouldRegenerateApplicationPassword(
+    suspend fun evaluateUnauthorizedResponse(
         site: SiteModel,
-        credentials: ApplicationPasswordCredentials
-    ): Boolean = when (checkValidity(site, credentials)) {
-        ApplicationPasswordValidity.VALID -> {
-            appLogWrapper.d(MAIN, "The application password is still valid, the 401 came from the endpoint")
-            false
-        }
+        credentials: ApplicationPasswordCredentials,
+        requestPath: String
+    ): ApplicationPasswordValidity {
+        val outcome = checkValidity(site, credentials)
+        return when (val validity = outcome.validity) {
+            ApplicationPasswordValidity.Valid -> {
+                appLogWrapper.d(MAIN, "The application password is still valid, the 401 came from the endpoint")
+                validity
+            }
 
-        ApplicationPasswordValidity.INVALID -> {
-            appLogWrapper.w(MAIN, "The application password was rejected by the site, it needs to be replaced")
-            true
-        }
+            ApplicationPasswordValidity.Invalid -> {
+                appLogWrapper.w(MAIN, "The application password was rejected by the site, it needs to be replaced")
+                validity
+            }
 
-        ApplicationPasswordValidity.UNKNOWN -> {
-            appLogWrapper.w(MAIN, "Couldn't verify the application password")
-            site.supportsApplicationPasswordsGeneration
+            is ApplicationPasswordValidity.FeatureUnavailable -> {
+                appLogWrapper.w(MAIN, "Application passwords are disabled for this user on the site")
+                // A burst of 401s shares one cached verdict, so only the probe that produced it reports it.
+                if (!outcome.fromCache) {
+                    notifyFeatureUnavailable(
+                        site,
+                        validity.error,
+                        requestPath,
+                        ApplicationPasswordGenerationScenario.REGENERATION
+                    )
+                }
+                validity
+            }
+
+            ApplicationPasswordValidity.Rejected -> {
+                appLogWrapper.w(MAIN, "The site rejected the application password with a plugin error, keeping it")
+                validity
+            }
+
+            ApplicationPasswordValidity.Unknown -> {
+                appLogWrapper.w(MAIN, "Couldn't verify the application password")
+                if (site.supportsApplicationPasswordsGeneration) {
+                    ApplicationPasswordValidity.Invalid
+                } else {
+                    ApplicationPasswordValidity.Unknown
+                }
+            }
         }
     }
 
@@ -199,17 +226,18 @@ internal class ApplicationPasswordsManager @Inject constructor(
     private suspend fun checkValidity(
         site: SiteModel,
         credentials: ApplicationPasswordCredentials
-    ): ApplicationPasswordValidity = validationMutex.withLock {
+    ): ValidationOutcome = validationMutex.withLock {
         val now = nowMillis()
         lastValidation
             ?.takeIf { it.matches(site, credentials) && now - it.checkedAt in 0 until VALIDATION_RESULT_TTL_MS }
             ?.let {
                 appLogWrapper.d(MAIN, "Reusing the application password validity checked moments ago")
-                return@withLock it.validity
+                return@withLock ValidationOutcome(it.validity, fromCache = true)
             }
 
-        wpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, credentials)
-            .also { lastValidation = CachedValidation(site.id, credentials, it, checkedAt = nowMillis()) }
+        val validity = wpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, credentials)
+        lastValidation = CachedValidation(site.id, credentials, validity, checkedAt = nowMillis())
+        ValidationOutcome(validity, fromCache = false)
     }
 
     private fun nowMillis() = currentTimeProvider.currentDate().time
@@ -352,7 +380,7 @@ internal class ApplicationPasswordsManager @Inject constructor(
             when (it) {
                 is ApplicationPasswordDeletionResult.Success -> {
                     appLogWrapper.d(AppLog.T.MAIN, "Application password deleted")
-                    applicationPasswordsStore.deleteCredentials(site)
+                    deleteLocalApplicationPassword(site, credentials)
                     forgetCachedValidity()
                 }
 
@@ -440,6 +468,11 @@ internal class ApplicationPasswordsManager @Inject constructor(
         fun matches(site: SiteModel, credentials: ApplicationPasswordCredentials) =
             localSiteId == site.id && this.credentials == credentials
     }
+
+    private data class ValidationOutcome(
+        val validity: ApplicationPasswordValidity,
+        val fromCache: Boolean
+    )
 
     private data class FailedCreation(
         val error: BaseNetworkError,
