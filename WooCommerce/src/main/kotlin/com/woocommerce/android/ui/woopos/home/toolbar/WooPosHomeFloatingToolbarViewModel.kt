@@ -16,6 +16,7 @@ import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarS
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.MenuItemClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnCardReaderStatusClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
@@ -106,14 +107,9 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
 
         when (event) {
-            is OnToolbarMenuClicked -> {
-                _state.value = currentState.copy(
-                    menu = WooPosHomeFloatingToolbarState.Menu.Visible(
-                        items = toolbarMenuItems,
-                        activeRole = accessSession.state.value.activeRole,
-                    )
-                )
-            }
+            is OnToolbarMenuClicked -> showMenu(tabletMenuItems())
+
+            is OnPhoneMenuClicked -> showMenu(phoneMenuItems(event.canCreateCoupon))
 
             OnCardReaderStatusClicked -> handleOnCardReaderStatusClicked()
 
@@ -149,7 +145,19 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.ExitPosClicked)
                     analyticsTracker.track(ExitTapped)
                 }
+
+            // The phone screen starts coupon creation, because it owns the approval flow.
+            Menu.MenuItem.CreateCoupon -> Unit
         }
+    }
+
+    private fun showMenu(items: List<Menu.MenuItem>) {
+        _state.value = _state.value.copy(
+            menu = Menu.Visible(
+                items = items,
+                activeRole = accessSession.state.value.activeRole,
+            )
+        )
     }
 
     private fun hideMenu() {
@@ -198,13 +206,21 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
-    private val toolbarMenuItems: List<Menu.MenuItem>
-        get() = buildList {
-            add(Menu.MenuItem.Orders)
-            add(Menu.MenuItem.Settings)
-            if (accessSession.isEnabled) {
-                add(Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value))
-            }
-            add(Menu.MenuItem.Exit)
-        }
+    private fun tabletMenuItems(): List<Menu.MenuItem> = buildList {
+        add(Menu.MenuItem.Orders)
+        add(Menu.MenuItem.Settings)
+        lockMenuItem()?.let { add(it) }
+        add(Menu.MenuItem.Exit)
+    }
+
+    private fun phoneMenuItems(canCreateCoupon: Boolean): List<Menu.MenuItem> = buildList {
+        if (canCreateCoupon) add(Menu.MenuItem.CreateCoupon)
+        add(Menu.MenuItem.Settings)
+        add(Menu.MenuItem.Orders)
+        lockMenuItem()?.let { add(it) }
+        add(Menu.MenuItem.Exit)
+    }
+
+    private fun lockMenuItem(): Menu.MenuItem.Lock? =
+        if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null
 }

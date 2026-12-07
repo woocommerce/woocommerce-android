@@ -528,6 +528,80 @@ class WooPosHomeFloatingToolbarViewModelTest {
         verify(childrenToParentEventSender, never()).sendToParent(any())
     }
 
+    @Test
+    fun `given coupon creation not allowed, when phone menu opens, then Settings Orders and Exit are shown`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(false)
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = false))
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).containsExactly(
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
+        )
+    }
+
+    @Test
+    fun `given coupon creation allowed, when phone menu opens, then Create coupon is the first item`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(false)
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = true))
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).containsExactly(
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
+        )
+    }
+
+    @Test
+    fun `given lock flag enabled and a payment in progress, when phone menu opens, then disabled Lock is before Exit`() =
+        runTest {
+            // GIVEN
+            whenever(accessSession.isEnabled).thenReturn(true)
+            isPaymentInProgress.value = true
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = false))
+
+            // THEN
+            val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+            assertThat(menu.items).containsExactly(
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Lock(enabled = false),
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
+            )
+        }
+
+    @Test
+    fun `when Create coupon clicked, then menu closes without events to parent`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = true))
+
+        // WHEN
+        viewModel.onUiEvent(
+            WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon)
+        )
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+        verify(childrenToParentEventSender, never()).sendToParent(any())
+    }
+
     private fun createViewModel() = WooPosHomeFloatingToolbarViewModel(
         cardReaderFacade,
         childrenToParentEventSender,
