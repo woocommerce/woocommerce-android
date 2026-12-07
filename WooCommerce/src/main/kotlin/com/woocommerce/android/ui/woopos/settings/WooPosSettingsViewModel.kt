@@ -26,9 +26,12 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,6 +53,9 @@ class WooPosSettingsViewModel @Inject constructor(
     )
     val state: StateFlow<WooPosSettingsState> = _state
 
+    private val closeRequests = Channel<Unit>(Channel.CONFLATED)
+    val closeRequested: Flow<Unit> = closeRequests.receiveAsFlow()
+
     init {
         val isSecurityOpen = _state.value.currentDestination is WooPosSettingsDetailDestination.Security ||
             _state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
@@ -65,14 +71,12 @@ class WooPosSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
                 .collect { siteId ->
-                    _state.update { current ->
-                        val guide = current.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                        val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
-                        if (guide != null && (guide.siteId != siteId || !canResume)) {
-                            WooPosSettingsState()
-                        } else {
-                            current
-                        }
+                    val guide = _state.value.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
+                    val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
+                    if (guide != null && (guide.siteId != siteId || !canResume)) {
+                        _state.value = WooPosSettingsState()
+                        // The guide was the only reason Settings stayed behind the lock.
+                        closeRequests.trySend(Unit)
                     }
                 }
         }

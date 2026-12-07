@@ -184,3 +184,9 @@ sealed class WooPosSettingsDialogState : Parcelable {
     @Parcelize
     data object ReceiptPrinterSetupDialog : WooPosSettingsDialogState()
 }
+
+/** These dialogs stay behind the lock, so their Settings host must stay too. */
+internal val WooPosSettingsDialogState.keepsSettingsBehindLock: Boolean
+    get() = this is WooPosSettingsDialogState.AppPinningGuideDialog ||
+        this is WooPosSettingsDialogState.CardReaderConnectionDialog ||
+        this is WooPosSettingsDialogState.CardReaderUpdateDialog

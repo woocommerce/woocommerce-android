@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +39,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenViewModel
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
+import com.woocommerce.android.ui.woopos.settings.closeSettingsOnLock
 
 @Composable
 fun WooPosRootScreen(
@@ -66,7 +68,9 @@ private fun WooPosContent(
     val activity = LocalActivity.current as WooPosActivity
     val homeViewModel: WooPosHomeViewModel = hiltViewModel()
     val approvalState by approvalViewModel.state.collectAsState()
+    val locked = LocalWooPosLocked.current
 
+    LaunchedEffect(locked) { if (locked) rootController.closeSettingsOnLock() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approvalViewModel.dismiss() }
     DisposableEffect(rootController, approvalViewModel) {
         val listener = NavController.OnDestinationChangedListener { _, _, _ -> approvalViewModel.dismiss() }
@@ -108,7 +112,7 @@ private fun WooPosContent(
             }
         )
     }
-    if (!LocalWooPosLocked.current) {
+    if (!locked) {
         WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
     }
 }

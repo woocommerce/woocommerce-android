@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -533,6 +534,67 @@ class WooPosSettingsViewModelTest {
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
         assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
         assertThat(viewModel.state.value.showingDetail).isFalse()
+    }
+
+    @Test
+    fun `given the guide kept behind the lock, when a Cashier unlocks, then Settings closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        var closeRequests = 0
+        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
+        viewModel.showAppPinningGuide()
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        advanceUntilIdle()
+        val whileLocked = closeRequests
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(whileLocked).isZero()
+        assertThat(closeRequests).isEqualTo(1)
+    }
+
+    @Test
+    fun `given the guide kept behind the lock, when an Admin unlocks, then Settings stays open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        var closeRequests = 0
+        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
+        viewModel.showAppPinningGuide()
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        advanceUntilIdle()
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(closeRequests).isZero()
+        assertThat(viewModel.state.value.dialogState).isEqualTo(guideOn(SEARCH_SETTINGS))
+    }
+
+    @Test
+    fun `when Settings shows each dialog, then only reader and App Pinning dialogs keep Settings behind the lock`() {
+        // GIVEN
+        val kept = listOf(
+            guideOn(SEARCH_SETTINGS),
+            WooPosSettingsDialogState.CardReaderConnectionDialog,
+            WooPosSettingsDialogState.CardReaderUpdateDialog,
+        )
+        val closed = listOf(
+            WooPosSettingsDialogState.Hidden,
+            WooPosSettingsDialogState.ProductsInfoDialog,
+            WooPosSettingsDialogState.ScanningSetupDialog,
+            WooPosSettingsDialogState.PinSetupDialog(ADMIN, changingPIN = false),
+            WooPosSettingsDialogState.SyncErrorDialog("error"),
+            WooPosSettingsDialogState.ReceiptPrinterSetupDialog,
+        )
+
+        // THEN
+        assertThat(kept.map { it.keepsSettingsBehindLock }).containsOnly(true)
+        assertThat(closed.map { it.keepsSettingsBehindLock }).containsOnly(false)
     }
 
     @Test
