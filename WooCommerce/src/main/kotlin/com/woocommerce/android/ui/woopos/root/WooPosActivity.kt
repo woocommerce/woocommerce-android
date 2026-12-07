@@ -57,14 +57,17 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class WooPosActivity : AppCompatActivity() {
+    @Inject
+    lateinit var wooPosGetSupportFacade: WooPosGetSupportFacade
 
-    @Inject lateinit var wooPosGetSupportFacade: WooPosGetSupportFacade
+    @Inject
+    lateinit var wooPosCouponCreationFacade: WooPosCouponCreationFacade
 
-    @Inject lateinit var wooPosCouponCreationFacade: WooPosCouponCreationFacade
+    @Inject
+    lateinit var wooPosPeriodicSyncFacade: WooPosPeriodicSyncFacade
 
-    @Inject lateinit var wooPosPeriodicSyncFacade: WooPosPeriodicSyncFacade
-
-    @Inject lateinit var analyticsEntryPointKeeper: WooPosAnalyticsEntryPointKeeper
+    @Inject
+    lateinit var analyticsEntryPointKeeper: WooPosAnalyticsEntryPointKeeper
 
     @Inject lateinit var selectedSite: SelectedSite
 
@@ -79,9 +82,18 @@ class WooPosActivity : AppCompatActivity() {
     private var coveredActivity: WeakReference<Activity>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // POS is session-based: cart, product cache, order cache, and data source selection
+        // all live in in-memory singletons set up by the splash flow. On a config change
+        // (theme, rotation, font scale) the process stays alive and the singletons survive,
+        // so we preserve savedInstanceState and let Compose Navigation restore the back
+        // stack to the screen the user was on. On process death the OS spawns a fresh
+        // process with empty singletons; restoring the back stack to a non-splash route
+        // would skip initialization and crash in WooPosProductsDataSource — so we discard
+        // savedInstanceState to force a fresh splash. hasInitializedSession is process-
+        // scoped: it's reset to false in a new process, true after the first onCreate.
         super.onCreate(if (hasInitializedSession) savedInstanceState else null)
         hasInitializedSession = true
-        protectWindow(this, true)
+        if (requiresStartupAdmission(featureFlags)) protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
         // The facade registers an Activity result before STARTED.
         lifecycle.addObserver(wooPosCouponCreationFacade)
@@ -223,6 +235,10 @@ class WooPosActivity : AppCompatActivity() {
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
+
+        internal fun requiresStartupAdmission(featureFlags: FeatureFlagRepository): Boolean =
+            !featureFlags.areRemoteFlagsLoaded || featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) ||
+                activeSaleOwner()?.accessSession?.isEnabled == true
 
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession

@@ -2,7 +2,10 @@ package com.woocommerce.android
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle.State.CREATED
+import androidx.lifecycle.Lifecycle.State.DESTROYED
+import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -20,12 +23,16 @@ import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.common.RefreshWPSettings
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.InvoluntaryLogoutReason
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import dagger.Lazy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -36,12 +43,14 @@ import org.mockito.MockedStatic
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.model.AccountModel
@@ -116,6 +125,60 @@ class AppInitializerTest : BaseUnitTest() {
     fun tearDown() {
         processLifecycle.currentState = CREATED
         analyticsTrackerStaticMock.close()
+    }
+
+    @Test
+    fun `given Roles is known off, when an admitted Activity resumes, then run the ordinary startup age checks`() {
+        // GIVEN
+        val activity = mock<ComponentActivity>()
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = STARTED
+        sut.featureFlagRepository = mock {
+            on { areRemoteFlagsLoaded } doReturn true
+            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn false
+        }
+        val restore = mock<WooPosRestorePOS>()
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.restorePOS = Lazy { restore }
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+
+        // THEN
+        verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
+        verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
+        verifyNoInteractions(restore)
+        lifecycle.currentState = DESTROYED
+    }
+
+    @Test
+    fun `given admission is pending, when the Activity stops before admission finishes, then skip the age checks`() {
+        // GIVEN
+        val activity = mock<ComponentActivity>()
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = RESUMED
+        sut.featureFlagRepository = mock {
+            on { areRemoteFlagsLoaded } doReturn true
+            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
+        }
+        val read = CompletableDeferred<Boolean>()
+        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { read.await() } }
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.restorePOS = Lazy { restore }
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+        lifecycle.currentState = CREATED
+        read.complete(false)
+
+        // THEN
+        verifyBlocking(restore) { invoke() }
+        verifyNoInteractions(ageChecker)
+        lifecycle.currentState = DESTROYED
     }
 
     @Test

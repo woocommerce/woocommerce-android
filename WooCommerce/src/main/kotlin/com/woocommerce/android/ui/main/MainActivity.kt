@@ -386,20 +386,20 @@ class MainActivity :
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
-        if (bundle != null) {
-            supportFragmentManager.findFragmentById(R.id.nav_host_fragment_main)?.let { host ->
-                supportFragmentManager.beginTransaction().setMaxLifecycle(host, Lifecycle.State.CREATED).commitNow()
-            }
-        }
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
 
         // Verify authenticated session
         if (!presenter.userIsLoggedIn()) {
             showLoginScreen()
-            return
+        } else {
+            resolvePOSEntry(savedInstanceState)
         }
-
-        resolvePOSEntry(savedInstanceState)
+        // onCreate can finish before admission. Keep a restored host below STARTED in that case.
+        if (bundle != null && resolvingPOSLaunch.value) {
+            supportFragmentManager.findFragmentById(R.id.nav_host_fragment_main)?.let { host ->
+                supportFragmentManager.beginTransaction().setMaxLifecycle(host, Lifecycle.State.CREATED).commitNow()
+            }
+        }
     }
 
     private fun isLauncherEntry() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
@@ -407,7 +407,6 @@ class MainActivity :
     private fun resolvePOSEntry(savedInstanceState: Bundle?) {
         posLaunchJob?.cancel()
         _resolvingPOSLaunch.value = true
-        if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@MainActivity, restorePOS, fromLauncher = isLauncherEntry())) {
                 return@launch
@@ -422,6 +421,7 @@ class MainActivity :
             _resolvingPOSLaunch.value = false
             if (resumePending && ::binding.isInitialized) onMainContentResumed()
         }
+        if (resolvingPOSLaunch.value && ::binding.isInitialized) binding.root.isVisible = false
     }
 
     private fun initializeMainContent(savedInstanceState: Bundle?) {

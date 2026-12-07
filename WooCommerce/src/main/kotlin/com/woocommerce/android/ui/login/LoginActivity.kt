@@ -260,7 +260,6 @@ class LoginActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
-        if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
         if (!SelectedSite.hasSelectedSiteId(this)) {
             initializeLogin(savedInstanceState)
             _resolvingPOSEntry.value = false
@@ -271,6 +270,7 @@ class LoginActivity :
             initializeLogin(savedInstanceState)
             _resolvingPOSEntry.value = false
         }
+        if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
     }
 
     @Inject lateinit var restorePOS: WooPosRestorePOS
@@ -339,7 +339,7 @@ class LoginActivity :
             connectSiteInfo = savedInstanceState.parcelable(KEY_CONNECT_SITE_INFO)
         }
 
-        setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
+        if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
         keepTrackOfAgeEligibility()
     }
 

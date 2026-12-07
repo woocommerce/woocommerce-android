@@ -381,16 +381,18 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     override fun onActivityResumed(activity: Activity) {
         val owner = activity as? LifecycleOwner ?: return
         owner.lifecycleScope.launch {
-            owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
-            if (!WooPosActivity.awaitStartupAdmission(activity, restorePOS.get())) return@launch
-            if (owner.lifecycle.currentState != RESUMED) return@launch
+            if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
+                owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
+                if (!WooPosActivity.awaitStartupAdmission(activity, restorePOS.get())) return@launch
+                if (owner.lifecycle.currentState != RESUMED) return@launch
+            }
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
             ageEligibilityChecker.get().retryAfterReturningFromPlayStore(activity)
         }
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (!featureFlagRepository.areRemoteFlagsLoaded || featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+        if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
             WooPosActivity.containMainTask(activity, restorePOS.get())
         }
     }

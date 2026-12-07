@@ -12,7 +12,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -26,6 +28,42 @@ class WooPosRestorePOSTest {
     }
     private val settings: WooPosLockSettings = mock()
     private val restore = WooPosRestorePOS(flags, selectedSite, settings)
+
+    @Test
+    fun `given Roles is known off, when checking whether to reopen POS, then skip the site and storage reads`() =
+        runTest {
+            // GIVEN
+            whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+
+            // WHEN
+            val reopen = restore()
+
+            // THEN
+            assertThat(reopen).isFalse()
+            verify(flags, never()).awaitRemoteFlagsLoaded()
+            verifyNoInteractions(selectedSite, settings)
+        }
+
+    @Test
+    fun `given flags are loading for a selected site, when Roles resolves on, then honor the saved POS mode`() =
+        runTest {
+            // GIVEN
+            val flagsLoaded = CompletableDeferred<Unit>()
+            whenever(flags.awaitRemoteFlagsLoaded()).doSuspendableAnswer { flagsLoaded.await() }
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+            whenever(settings.shouldReopenPOS(1)).thenReturn(true)
+
+            // WHEN
+            val reopen = async { restore() }
+            runCurrent()
+            assertThat(reopen.isCompleted).isFalse()
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
+            flagsLoaded.complete(Unit)
+
+            // THEN
+            assertThat(reopen.await()).isTrue()
+        }
 
     @Test
     fun `given the store changes during admission, when the old read finishes, then the current store is checked`() =
