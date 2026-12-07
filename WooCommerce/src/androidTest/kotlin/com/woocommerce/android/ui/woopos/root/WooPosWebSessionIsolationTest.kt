@@ -55,8 +55,8 @@ class WooPosWebSessionIsolationTest {
             root = LocalView.current.rootView
             WooPosTheme {
                 if (visible.value) {
-                    WooPosIsolatedWebView(URL, userAgent, onUrlLoaded = { url ->
-                        if (url == COMPLETION_URL) pageFinished.countDown()
+                    WooPosIsolatedWebView(FIRST_PAGE, userAgent, onUrlLoaded = { url ->
+                        if (url == FIRST_PAGE) pageFinished.countDown()
                     })
                 }
             }
@@ -68,7 +68,6 @@ class WooPosWebSessionIsolationTest {
             firstProfile = profile.name
             assertThat(existingProfiles).doesNotContain(firstProfile)
             assertThat(profile.cookieManager.getCookie(URL)).isNull()
-            web.loadDataWithBaseURL(COMPLETION_URL, "<html>Done</html>", "text/html", "UTF-8", null)
         }
         assertThat(pageFinished.await(5, TimeUnit.SECONDS)).isTrue()
         compose.runOnIdle {
@@ -99,7 +98,7 @@ class WooPosWebSessionIsolationTest {
         compose.setContent {
             root = LocalView.current.rootView
             WooPosTheme {
-                WooPosIsolatedWebView(URL, userAgent)
+                WooPosIsolatedWebView(FIRST_PAGE, userAgent)
             }
         }
 
@@ -124,8 +123,6 @@ class WooPosWebSessionIsolationTest {
         assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val userAgent = UserAgent(context, "ContainmentTest")
-        val firstUrl = "${URL}first"
-        val secondUrl = "${URL}second"
         val firstPage = CountDownLatch(1)
         val secondPage = CountDownLatch(1)
         val returned = CountDownLatch(1)
@@ -134,10 +131,10 @@ class WooPosWebSessionIsolationTest {
         compose.setContent {
             root = LocalView.current.rootView
             WooPosTheme {
-                WooPosIsolatedWebView(URL, userAgent, onUrlLoaded = { loaded ->
+                WooPosIsolatedWebView(FIRST_PAGE, userAgent, onUrlLoaded = { loaded ->
                     when (loaded) {
-                        firstUrl -> if (visitedSecond.get()) returned.countDown() else firstPage.countDown()
-                        secondUrl -> {
+                        FIRST_PAGE -> if (visitedSecond.get()) returned.countDown() else firstPage.countDown()
+                        SECOND_PAGE -> {
                             visitedSecond.set(true)
                             secondPage.countDown()
                         }
@@ -147,12 +144,9 @@ class WooPosWebSessionIsolationTest {
             }
         }
 
-        compose.runOnIdle {
-            requireNotNull(findWebView(root)).loadDataWithBaseURL(firstUrl, "First", "text/html", "UTF-8", firstUrl)
-        }
         assertThat(firstPage.await(5, TimeUnit.SECONDS)).isTrue()
         compose.runOnIdle {
-            requireNotNull(findWebView(root)).loadDataWithBaseURL(secondUrl, "Second", "text/html", "UTF-8", secondUrl)
+            requireNotNull(findWebView(root)).loadUrl(SECOND_PAGE)
         }
         assertThat(secondPage.await(5, TimeUnit.SECONDS)).isTrue()
 
@@ -172,7 +166,8 @@ class WooPosWebSessionIsolationTest {
     }
 
     private companion object {
-        const val COMPLETION_URL = "https://pos-web-session.example.invalid/completion"
+        const val FIRST_PAGE = "data:text/html,First"
+        const val SECOND_PAGE = "data:text/html,Second"
         const val URL = "https://pos-web-session.example.invalid/"
         const val COOKIE = "wordpress_logged_in_containment_fixture"
     }
