@@ -158,7 +158,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        onCloseClick = if (isFullScreen || state.showsCloseButton()) onDismiss else null,
+        onCloseClick = if (state.showsCloseButton()) onDismiss else null,
         onDismissRequest = onDismiss,
     ) {
         AnimatedContent(
