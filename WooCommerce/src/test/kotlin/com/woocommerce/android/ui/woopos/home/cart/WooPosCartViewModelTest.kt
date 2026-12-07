@@ -471,6 +471,20 @@ class WooPosCartViewModelTest {
     }
 
     @Test
+    fun `given a coupon no longer exists, when the cart receives it, then the cart remains empty`() = runTest {
+        // GIVEN
+        whenever(getCouponById(1L)).thenReturn(null)
+        val sut = createSut()
+
+        // WHEN
+        simulateCouponClicked()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(sut.state.value.body).isEqualTo(WooPosCartState.Body.Empty)
+    }
+
+    @Test
     fun `given product in cart, when product remove button clicked in cart, then should remove product from cart`() =
         runTest {
             // GIVEN

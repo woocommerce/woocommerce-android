@@ -112,7 +112,6 @@ class WooPosCouponsViewModel @Inject constructor(
 
     private fun createAndAddCoupon() {
         viewModelScope.launch {
-            analyticsTracker.track(WooPosAnalyticsEvent.Event.CouponsCreateTapped)
             val created = couponCreationFacade.createCoupon()
             if (created != null) {
                 val coupon = created.coupon

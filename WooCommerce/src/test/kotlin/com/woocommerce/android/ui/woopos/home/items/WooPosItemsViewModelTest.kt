@@ -298,22 +298,6 @@ class WooPosItemsViewModelTest {
     }
 
     @Test
-    fun `when add coupon icon is tapped, then track analytics event`() = runTest {
-        // GIVEN
-        whenever(couponCreationFacade.createCoupon())
-            .thenReturn(
-                WooPosCouponCreationFacade.CreatedCoupon(CouponTestUtils.generateTestCoupon(1L, "test")) { true }
-            )
-        val viewModel = createViewModel()
-
-        // WHEN
-        viewModel.onUIEvent(WooPosItemsUIEvent.AddCouponIconClicked)
-
-        // THEN
-        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.CouponsCreateTapped)
-    }
-
-    @Test
     fun `given coupon creation returns null, when add coupon icon is tapped, then no event is sent`() = runTest {
         // GIVEN
         whenever(couponCreationFacade.createCoupon()).thenReturn(null)
