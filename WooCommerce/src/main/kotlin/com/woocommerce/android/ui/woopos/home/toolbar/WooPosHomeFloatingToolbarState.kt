@@ -25,7 +25,14 @@ data class WooPosHomeFloatingToolbarState(
 
     sealed class Menu {
         data object Hidden : Menu()
-        data class Visible(val items: List<MenuItem>, val activeRole: WooPosLocalRole?) : Menu()
+        data class Visible(
+            val kind: Kind,
+            val items: List<MenuItem>,
+            val activeRole: WooPosLocalRole?,
+        ) : Menu()
+
+        enum class Kind { TABLET, PHONE }
+
         sealed class MenuItem(
             @StringRes val title: Int,
             @DrawableRes val icon: Int,

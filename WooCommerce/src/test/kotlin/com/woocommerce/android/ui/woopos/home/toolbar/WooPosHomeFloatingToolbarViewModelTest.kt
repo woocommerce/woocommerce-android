@@ -112,6 +112,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(viewModel.state.value.menu)
             .isEqualTo(
                 WooPosHomeFloatingToolbarState.Menu.Visible(
+                    WooPosHomeFloatingToolbarState.Menu.Kind.TABLET,
                     listOf(
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
@@ -625,32 +626,53 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
-    fun `when Create coupon clicked, then menu closes and approval is requested before creating`() =
+    fun `when Create coupon clicked, then menu closes and approval is requested before creating`() = runTest {
+        // GIVEN
+        allowCouponCreation()
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+        var requestedAction: WooPosApprovalAction? = null
+
+        // WHEN
+        viewModel.onUiEvent(createCouponClicked) { action, _ -> requestedAction = action }
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+        assertThat(requestedAction).isEqualTo(WooPosApprovalAction.CreateCoupon)
+        verify(childrenToParentEventSender, never()).sendToParent(any())
+    }
+
+    @Test
+    fun `given approval requested for Create coupon, when approved, then parent is asked to create coupon`() =
         runTest {
             // GIVEN
             allowCouponCreation()
             val viewModel = createViewModel()
-            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
-            var requestedAction: WooPosApprovalAction? = null
-            var onApproved: (() -> Unit)? = null
+            var onApproved: () -> Unit = {}
+            viewModel.onUiEvent(createCouponClicked) { _, onApprovedCallback -> onApproved = onApprovedCallback }
 
             // WHEN
-            viewModel.onUiEvent(
-                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(
-                    WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon
-                )
-            ) { action, onApprovedCallback ->
-                requestedAction = action
-                onApproved = onApprovedCallback
-            }
+            onApproved()
 
             // THEN
-            assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
-            assertThat(requestedAction).isEqualTo(WooPosApprovalAction.CreateCoupon)
-            verify(childrenToParentEventSender, never()).sendToParent(any())
-
-            onApproved?.invoke()
             verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CreateCouponClicked)
+        }
+
+    @Test
+    fun `given approval requested for Create coupon, when coupons tab is left before approval, then no event is sent`() =
+        runTest {
+            // GIVEN
+            allowCouponCreation()
+            val viewModel = createViewModel()
+            var onApproved: () -> Unit = {}
+            viewModel.onUiEvent(createCouponClicked) { _, onApprovedCallback -> onApproved = onApprovedCallback }
+            couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = false)
+
+            // WHEN
+            onApproved()
+
+            // THEN
+            verify(childrenToParentEventSender, never()).sendToParent(any())
         }
 
     @Test
@@ -697,6 +719,22 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
+    fun `given tablet menu is open and coupon creation available, when coupons tab is left, then menu stays open`() =
+        runTest {
+            // GIVEN
+            allowCouponCreation()
+            val viewModel = createViewModel()
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+            // WHEN
+            couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = false)
+
+            // THEN
+            assertThat(viewModel.state.value.menu)
+                .isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+        }
+
+    @Test
     fun `given tablet menu is open, when coupon creation becomes available, then menu stays open`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
@@ -724,6 +762,9 @@ class WooPosHomeFloatingToolbarViewModelTest {
 
     private fun WooPosHomeFloatingToolbarViewModel.onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) =
         onUiEvent(event) { _, onApproved -> onApproved() }
+
+    private val createCouponClicked =
+        WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon)
 
     private fun allowCouponCreation() {
         couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = true)

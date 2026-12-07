@@ -119,9 +119,9 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
 
         when (event) {
-            is OnToolbarMenuClicked -> showMenu(tabletMenuItems())
+            is OnToolbarMenuClicked -> showMenu(Menu.Kind.TABLET)
 
-            OnPhoneMenuClicked -> showMenu(phoneMenuItems())
+            OnPhoneMenuClicked -> showMenu(Menu.Kind.PHONE)
 
             OnCardReaderStatusClicked -> handleOnCardReaderStatusClicked()
 
@@ -171,10 +171,14 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
-    private fun showMenu(items: List<Menu.MenuItem>) {
+    private fun showMenu(kind: Menu.Kind) {
         _state.value = _state.value.copy(
             menu = Menu.Visible(
-                items = items,
+                kind = kind,
+                items = when (kind) {
+                    Menu.Kind.TABLET -> tabletMenuItems()
+                    Menu.Kind.PHONE -> phoneMenuItems()
+                },
                 activeRole = accessSession.state.value.activeRole,
             )
         )
@@ -182,7 +186,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
 
     private fun hidePhoneMenuIfItemsChanged() {
         val menu = _state.value.menu
-        if (menu is Menu.Visible && menu.items != tabletMenuItems() && menu.items != phoneMenuItems()) hideMenu()
+        if (menu is Menu.Visible && menu.kind == Menu.Kind.PHONE && menu.items != phoneMenuItems()) hideMenu()
     }
 
     private fun hideMenu() {
