@@ -41,7 +41,6 @@ import com.woocommerce.android.network.ConnectionChangeReceiver.ConnectionChange
 import com.woocommerce.android.notifications.NotificationChannelType
 import com.woocommerce.android.notifications.NotificationChannelsHandler
 import com.woocommerce.android.notifications.NotificationChannelsHandler.NewOrderNotificationSoundStatus
-import com.woocommerce.android.notifications.ShowTestNotification
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningTracker
@@ -56,6 +55,7 @@ import com.woocommerce.android.ui.orders.filters.domain.GetWCOrderListDescriptor
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.RetryLoadingOrders
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowErrorSnack
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowOrderFilters
+import com.woocommerce.android.ui.prefs.notifications.OrderNotificationSoundFixHandler
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.DateUtils
 import com.woocommerce.android.util.ThrottleLiveData
@@ -92,7 +92,6 @@ import org.wordpress.android.fluxc.store.WCOrderStore
 import org.wordpress.android.fluxc.store.WCOrderStore.OnOrderSummariesFetched
 import java.util.Locale
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 
 private const val EMPTY_VIEW_THROTTLE = 250L
 
@@ -118,7 +117,7 @@ class OrderListViewModel @Inject constructor(
     private val barcodeScanningTracker: BarcodeScanningTracker,
     private val notificationChannelsHandler: NotificationChannelsHandler,
     private val appPrefs: AppPrefsWrapper,
-    private val showTestNotification: ShowTestNotification,
+    private val orderNotificationSoundFixHandler: OrderNotificationSoundFixHandler,
     private val dateUtils: DateUtils,
     private val shouldUpdateOrdersList: ShouldUpdateOrdersList,
     private val observeOrdersListLastUpdate: ObserveOrdersListLastUpdate,
@@ -979,7 +978,7 @@ class OrderListViewModel @Inject constructor(
         if (notificationChannelsHandler.checkNewOrderNotificationSound() == NewOrderNotificationSoundStatus.DISABLED &&
             !appPrefs.chaChingSoundIssueDialogDismissed
         ) {
-            var shouldShowFallbackDialog = false
+            var shouldRestoreSound = false
             analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_SHOWN)
             triggerEvent(
                 Event.ShowDialog(
@@ -988,78 +987,28 @@ class OrderListViewModel @Inject constructor(
                     positiveButtonId = R.string.cha_ching_sound_issue_dialog_turn_on_sound,
                     negativeButtonId = R.string.cha_ching_sound_issue_dialog_keep_silent,
                     positiveBtnAction = { _, _ ->
-                        shouldShowFallbackDialog = !recreateOrderNotificationChannel()
+                        appPrefs.chaChingSoundIssueDialogDismissed = true
+                        shouldRestoreSound = true
                     },
                     negativeBtnAction = { _, _ ->
                         analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
                         appPrefs.chaChingSoundIssueDialogDismissed = true
                     },
                     cancelable = false,
-                    // WooDialog ignores a second dialog while the first one is still registered, so the fallback
-                    // is shown once the first dialog has been dismissed
+                    // WooDialog ignores a second dialog while the first one is still registered, so the sound fix
+                    // (which may show a fallback dialog) runs once the first dialog has been dismissed
                     onDismiss = {
-                        if (shouldShowFallbackDialog) showChaChingSoundFallbackDialog()
-                    }
-                )
-            )
-        }
-    }
-
-    private fun recreateOrderNotificationChannel(): Boolean {
-        appPrefs.chaChingSoundIssueDialogDismissed = true
-        notificationChannelsHandler.recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
-        val isSoundRestored = notificationChannelsHandler.checkNewOrderNotificationSound() ==
-            NewOrderNotificationSoundStatus.DEFAULT
-        analyticsTracker.track(
-            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
-            mapOf(
-                AnalyticsTracker.KEY_SOURCE to "order_list",
-                AnalyticsTracker.KEY_RESULT to if (isSoundRestored) {
-                    AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_RESTORED
-                } else {
-                    AnalyticsTracker.VALUE_NEW_ORDER_SOUND_FIX_FAILED
-                }
-            )
-        )
-        if (isSoundRestored) {
-            triggerEvent(
-                Event.ShowActionStringSnackbar(
-                    message = resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar),
-                    actionText = resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar_action),
-                    action = {
-                        launch {
-                            showTestNotification(
-                                title = resourceProvider.getString(R.string.cha_ching_sound_test_notification_title),
-                                message = resourceProvider.getString(
-                                    R.string.cha_ching_sound_test_notification_message
-                                ),
-                                channelType = NotificationChannelType.NEW_ORDER,
-                                dismissDelay = 10.seconds
+                        if (shouldRestoreSound) {
+                            orderNotificationSoundFixHandler.fix(
+                                source = OrderNotificationSoundFixHandler.Source.ORDER_LIST,
+                                coroutineScope = this,
+                                triggerEvent = ::triggerEvent
                             )
                         }
                     }
                 )
             )
         }
-        return isSoundRestored
-    }
-
-    private fun showChaChingSoundFallbackDialog() {
-        triggerEvent(
-            Event.ShowDialog(
-                titleId = R.string.cha_ching_sound_fallback_dialog_title,
-                messageId = R.string.cha_ching_sound_fallback_dialog_message,
-                positiveButtonId = R.string.cha_ching_sound_fallback_dialog_open_settings,
-                negativeButtonId = R.string.cancel,
-                positiveBtnAction = { _, _ ->
-                    triggerEvent(
-                        OrderListEvent.OpenNotificationChannelSettings(
-                            with(notificationChannelsHandler) { NotificationChannelType.NEW_ORDER.getChannelId() }
-                        )
-                    )
-                }
-            )
-        )
     }
 
     fun trashOrder(orderId: Long) {
@@ -1333,8 +1282,6 @@ class OrderListViewModel @Inject constructor(
         data class VMKilledWhenScanningInProgress(@StringRes val message: Int) : Event()
 
         data object RetryLoadingOrders : OrderListEvent()
-
-        data class OpenNotificationChannelSettings(val channelId: String) : OrderListEvent()
 
         data class ShowUpdateStatusDialog(
             val currentStatus: String,

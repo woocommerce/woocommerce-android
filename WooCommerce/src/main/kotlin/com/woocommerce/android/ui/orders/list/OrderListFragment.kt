@@ -58,6 +58,7 @@ import com.woocommerce.android.ui.orders.filters.data.OrderFiltersRepository
 import com.woocommerce.android.ui.orders.filters.data.OrderListFilterCategory
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowErrorSnack
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowOrderFilters
+import com.woocommerce.android.ui.prefs.notifications.OrderNotificationSoundFixHandler
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.WooPermissionUtils
@@ -423,7 +424,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
                 is OrderListViewModel.OrderListEvent.RetryLoadingOrders ->
                     viewModel.fetchOrdersAndOrderDependencies()
-                is OrderListViewModel.OrderListEvent.OpenNotificationChannelSettings ->
+                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
                     WooPermissionUtils.showNotificationChannelSettings(requireContext(), event.channelId)
                 is OrderListViewModel.OrderListEvent.ShowUpdateStatusDialog -> {
                     showBulkUpdateStatusDialog(event.currentStatus, event.orderStatusList)
