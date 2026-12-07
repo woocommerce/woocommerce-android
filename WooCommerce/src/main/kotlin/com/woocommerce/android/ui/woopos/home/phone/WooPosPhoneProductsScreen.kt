@@ -175,7 +175,7 @@ private fun WooPosPhoneProductsContent(
 @Composable
 private fun PhoneMenuButton(onClick: () -> Unit) {
     WooPosCircularIconButton(
-        icon = ImageVector.vectorResource(R.drawable.ic_more_horiz_24dp),
+        icon = ImageVector.vectorResource(R.drawable.ic_menu_more_vert),
         contentDescription = stringResource(R.string.woopos_menu_toolbar_content_description),
         onClick = onClick,
     )
