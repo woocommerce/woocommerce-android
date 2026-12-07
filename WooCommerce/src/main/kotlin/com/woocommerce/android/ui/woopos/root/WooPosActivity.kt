@@ -213,9 +213,8 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
-        if ((launchedInSeparateTask || accessSession.isEnabled) &&
-            isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)
-        ) {
+        val separateTask = launchedInSeparateTask || accessSession.isEnabled
+        if (separateTask && isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)) {
             ToastUtils.showToast(this@WooPosActivity, R.string.woopos_exit_unpin_first)
             return@withContext false
         }
@@ -224,10 +223,10 @@ class WooPosActivity : AppCompatActivity() {
             current = null
             coveredActivity = null
         }
-        if (returnToMain && (isTaskRoot || accessSession.isEnabled)) {
+        if (returnToMain && (isTaskRoot || separateTask)) {
             packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
-        if (accessSession.isEnabled) finishAndRemoveTask() else finish()
+        if (separateTask) finishAndRemoveTask() else finish()
         true
     }
 
