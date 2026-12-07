@@ -104,7 +104,8 @@ class WooPosActivity : AppCompatActivity() {
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             if (featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) && !isTaskRoot) {
-                showPOS(this@WooPosActivity, finishEntry = true)
+                startActivity(createIntent(this@WooPosActivity, true))
+                finish()
                 return@launch
             }
             current = WeakReference(this@WooPosActivity)
@@ -263,15 +264,13 @@ class WooPosActivity : AppCompatActivity() {
         }
 
         private fun openPOSTask(activity: Activity): Boolean {
-            val relocatingPOS = activity is WooPosActivity
-            val task = activeSaleOwner()?.takeUnless { relocatingPOS }?.let { owner ->
-                activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
-                    val info = it.taskInfo ?: return@firstOrNull false
+            val owner = activeSaleOwner()
+            val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
+                val info = it.taskInfo ?: return@firstOrNull false
 
-                    @Suppress("DEPRECATION")
-                    val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
-                    id == owner.taskId
-                }
+                @Suppress("DEPRECATION")
+                val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+                id == owner?.taskId
             }
             if (task != null) {
                 try {
@@ -282,9 +281,7 @@ class WooPosActivity : AppCompatActivity() {
                 }
             }
             return try {
-                val intent = createIntent(activity, separateTask = true)
-                if (!relocatingPOS) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                activity.startActivity(intent)
+                activity.startActivity(createIntent(activity, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 true
             } catch (e: ActivityNotFoundException) {
                 WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
