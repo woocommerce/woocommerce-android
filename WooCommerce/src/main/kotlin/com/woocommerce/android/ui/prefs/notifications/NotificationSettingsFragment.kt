@@ -73,7 +73,7 @@ class NotificationSettingsFragment : BaseFragment() {
         viewModel.event.observe(viewLifecycleOwner) { event ->
             when (event) {
                 is NotificationSettingsViewModel.OpenDeviceNotificationSettings -> openDeviceNotificationSettings()
-                is NotificationSettingsViewModel.OpenNotificationChannelSettings ->
+                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
                     openNotificationChannelSettings(event.channelId)
                 is MultiLiveEvent.Event.ShowActionStringSnackbar -> uiMessageResolver.showActionSnack(
                     event.message,
