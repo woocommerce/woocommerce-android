@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -9,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -20,14 +22,18 @@ import org.wordpress.android.fluxc.model.SiteModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosRestorePOSTest {
+    @get:Rule
+    val coroutines = WooPosCoroutineTestRule()
+
     private val flags: FeatureFlagRepository = mock {
         on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
     }
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
     }
-    private val settings: WooPosLockSettings = mock()
-    private val restore = WooPosRestorePOS(flags, selectedSite, settings)
+    private val fixture = WooPosLocalRateLimiterTestFixture(coroutines.testDispatchers)
+    private val settings = fixture.lockSettings
+    private val restore = WooPosRestorePOS(flags, selectedSite, settings, fixture.rateLimiter())
 
     @Test
     fun `given Roles is known off, when checking whether to reopen POS, then skip the site and storage reads`() =
@@ -43,6 +49,7 @@ class WooPosRestorePOSTest {
             assertThat(reopen).isFalse()
             verify(flags, never()).awaitRemoteFlagsLoaded()
             verifyNoInteractions(selectedSite, settings)
+            assertThat(fixture.pinReads).isZero()
         }
 
     @Test
@@ -105,4 +112,31 @@ class WooPosRestorePOSTest {
         // THEN
         assertThat(result.await()).isFalse()
     }
+
+    @Test
+    fun `given a reopen marker but no PINs, when checking whether to reopen POS, then allow ordinary entry`() = runTest {
+        // GIVEN
+        whenever(settings.shouldReopenPOS(1)).thenReturn(true)
+        fixture.pins = Result.success(emptyMap())
+
+        // WHEN
+        val reopen = restore()
+
+        // THEN
+        assertThat(reopen).isFalse()
+    }
+
+    @Test
+    fun `given a reopen marker and unreadable PINs, when checking whether to reopen POS, then keep containment`() =
+        runTest {
+            // GIVEN
+            whenever(settings.shouldReopenPOS(1)).thenReturn(true)
+            fixture.pins = Result.failure(IllegalStateException())
+
+            // WHEN
+            val reopen = restore()
+
+            // THEN
+            assertThat(reopen).isTrue()
+        }
 }

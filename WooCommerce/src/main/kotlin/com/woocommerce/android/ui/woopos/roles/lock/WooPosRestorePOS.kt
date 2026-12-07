@@ -9,6 +9,7 @@ class WooPosRestorePOS @Inject constructor(
     private val featureFlags: FeatureFlagRepository,
     private val selectedSite: SelectedSite,
     private val lockSettings: WooPosLockSettings,
+    private val rateLimiter: WooPosLocalRateLimiter,
 ) {
     suspend operator fun invoke(): Boolean {
         if (!featureFlags.areRemoteFlagsLoaded) {
@@ -18,7 +19,7 @@ class WooPosRestorePOS @Inject constructor(
         if (!featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)) return false
         while (true) {
             val id = selectedSite.getOrNull()?.id ?: return false
-            val reopen = lockSettings.shouldReopenPOS(id)
+            val reopen = lockSettings.shouldReopenPOS(id) && rateLimiter.isProtectionEnabled(id).getOrDefault(true)
             if (selectedSite.getOrNull()?.id == id) return reopen
         }
     }
