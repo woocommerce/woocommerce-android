@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector.BarcodeResult
+import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector.FailureReason
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -127,6 +128,15 @@ class WooPosRootScreenLockTest {
         composeTestRule.mainClock.autoAdvance = false
         scan(Key.One)
         composeTestRule.runOnIdle { assertThat(scans.map { it.successfulBarcode() }).containsExactly("111111") }
+
+        scan(Key.Two, terminate = false)
+        composeTestRule.mainClock.advanceTimeBy(1_000)
+        composeTestRule.runOnIdle {
+            assertThat(scans).hasSize(2)
+            val timeout = scans.removeAt(1) as BarcodeResult.Error
+            assertThat(timeout.barcode).isEqualTo("222222")
+            assertThat(timeout.failureReason).isEqualTo(FailureReason.NO_TERMINATOR)
+        }
 
         scan(Key.Two, terminate = false)
         composeTestRule.runOnIdle { assertThat(scans).hasSize(1) }
