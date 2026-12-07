@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.compose.component.web
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -55,8 +54,7 @@ fun WCWebView(
     webViewClient: WCWebViewClient = remember { WCWebViewClient() },
     webChromeClient: WCWebChromeClient = remember { WCWebChromeClient() },
     settings: WCWebViewSettings = WCWebViewSettings(),
-    progressIndicator: WebViewProgressIndicator = Linear(),
-    webViewFactory: (Context) -> WebView = ::WebView,
+    progressIndicator: WebViewProgressIndicator = Linear()
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
@@ -136,7 +134,7 @@ fun WCWebView(
 
         AndroidView(
             factory = { context ->
-                val webView = webViewFactory(context).apply {
+                val webView = WebView(context).apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
