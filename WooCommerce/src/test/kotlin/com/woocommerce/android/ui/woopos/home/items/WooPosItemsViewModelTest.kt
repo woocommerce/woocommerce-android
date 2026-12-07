@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncRequirement
@@ -21,6 +22,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -62,6 +64,7 @@ class WooPosItemsViewModelTest {
     private val preferencesRepository: WooPosPreferencesRepository = mock()
     private val syncStatusChecker: WooPosFullSyncStatusChecker = mock()
     private val dateTimeProvider: DateTimeProvider = mock()
+    private val couponCreationAvailability: WooPosCouponCreationAvailability = mock()
 
     @Before
     fun setup() = runTest {
@@ -554,6 +557,34 @@ class WooPosItemsViewModelTest {
         )
     }
 
+    @Test
+    fun `when products tab is shown, then coupons tab is reported as not selected`() = runTest {
+        // WHEN
+        createViewModel()
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+    }
+
+    @Test
+    fun `when coupons tab clicked, then coupons tab is reported as selected`() = runTest {
+        // GIVEN
+        val couponsTab = WooPosItemsToolbarViewState.Tab.Coupons(
+            "Coupons",
+            WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+        )
+        whenever(tabsHelper.selectTab(any(), eq(couponsTab))).thenReturn(tabs)
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(couponsTab))
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsTabSelectionChanged(true)
+    }
+
     private fun createViewModel(): WooPosItemsViewModel {
         return WooPosItemsViewModel(
             searchHelper = searchHelper,
@@ -565,6 +596,7 @@ class WooPosItemsViewModelTest {
             analyticsTracker = analyticsTracker,
             syncStatusChecker = syncStatusChecker,
             dateTimeProvider = dateTimeProvider,
+            couponCreationAvailability = couponCreationAvailability,
         )
     }
 }
