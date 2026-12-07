@@ -154,7 +154,7 @@ class WooPosCartViewModel @Inject constructor(
             }
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
-                onBarcodeEvent(event.result)
+                onBarcodeEvent(event.result, accessSession.approvalScope())
             }
 
             WooPosCartUIEvent.BarcodeSetupClicked -> {
@@ -513,7 +513,7 @@ class WooPosCartViewModel @Inject constructor(
 
     private fun onBarcodeEvent(
         result: BarcodeInputDetector.BarcodeResult,
-        scope: WooPosAccessSession.ApprovalScope? = accessSession.approvalScope(),
+        scope: WooPosAccessSession.ApprovalScope?,
     ) {
         if (_state.value.cartStatus !in listOf(EDITABLE, EMPTY)) {
             return
@@ -525,9 +525,11 @@ class WooPosCartViewModel @Inject constructor(
             if (!canApplyScan(scope)) return@launch
 
             handleNewTransactionIfNeeded()
+            if (!canApplyScan(scope)) return@launch
+
             when (result) {
                 is BarcodeInputDetector.BarcodeResult.Success -> processBarcodeSuccess(result.barcode, scope)
-                is BarcodeInputDetector.BarcodeResult.Error -> processBarcodeError(result, scope)
+                is BarcodeInputDetector.BarcodeResult.Error -> processBarcodeError(result)
             }
         }
     }
@@ -536,7 +538,6 @@ class WooPosCartViewModel @Inject constructor(
         accessSession.allows(WooPosCapability.PROCESS_SALES, scope)
 
     private suspend fun processBarcodeSuccess(barcode: String, scope: WooPosAccessSession.ApprovalScope?) {
-        if (!canApplyScan(scope)) return
         val loadingItem = WooPosCartItemViewState.Loading(itemNumber = getItemNumber(), name = barcode)
         updateCartItem(loadingItem)
 
@@ -570,19 +571,24 @@ class WooPosCartViewModel @Inject constructor(
             body.itemsInCart.any { it === loadingItem }
         }
 
-    private suspend fun processBarcodeError(
-        result: BarcodeInputDetector.BarcodeResult.Error,
-        scope: WooPosAccessSession.ApprovalScope?,
-    ) {
+    private suspend fun processBarcodeError(result: BarcodeInputDetector.BarcodeResult.Error) {
+        val itemNumber = getItemNumber()
         val errorMessage = when (result.failureReason) {
-            BarcodeInputDetector.FailureReason.TOO_SHORT ->
+            BarcodeInputDetector.FailureReason.TOO_SHORT -> {
                 resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_too_short)
+            }
 
-            BarcodeInputDetector.FailureReason.NO_TERMINATOR ->
+            BarcodeInputDetector.FailureReason.NO_TERMINATOR -> {
                 resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_no_terminator)
+            }
         }
-        if (!canApplyScan(scope)) return
-        val errorItem = WooPosCartItemViewState.Error(getItemNumber(), result.barcode, errorMessage)
+
+        val errorItem = WooPosCartItemViewState.Error(
+            itemNumber = itemNumber,
+            name = result.barcode,
+            message = errorMessage
+        )
+
         updateCartItem(errorItem)
         soundHelper.playBarcodeScanFailure()
         analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = errorItem))

@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemCli
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -22,11 +21,15 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Rule
@@ -60,9 +63,7 @@ class WooPosHomeViewModelTest {
     }
 
     private var viewModel: WooPosHomeViewModel? = null
-    private val accessSession: WooPosAccessSession = mock {
-        on { allows(WooPosCapability.PROCESS_SALES) } doReturn true
-    }
+    private val accessSession: WooPosAccessSession = mock()
 
     @After
     fun tearDown() {
@@ -706,49 +707,37 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
-    fun `given locked session, when a barcode arrives, then it is not sent to the cart`() = runTest {
-        whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
-        whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
-        val subject = createViewModel()
+    fun `given the operator changes before dispatch, when a barcode is sent, then it carries the original scope`() =
+        runTest {
+            // GIVEN
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
+            val scope = WooPosAccessSession.ApprovalScope(1, 1)
+            whenever(accessSession.approvalScope()).thenReturn(scope)
+            val subject = createViewModel()
+            val result = BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0)
 
-        subject.onUIEvent(
-            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
-        )
+            // WHEN
+            subject.onUIEvent(WooPosHomeUIEvent.OnBarcodeEvent(result))
+            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 2))
+            advanceUntilIdle()
 
-        verify(parentToChildrenEventSender, never()).sendToChildren(
-            argThat { this is ParentToChildrenEvent.BarcodeEvent }
-        )
-    }
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BarcodeEvent(result, scope))
+        }
 
     @Test
-    fun `when a barcode is sent, then it carries its originating operator scope`() = runTest {
+    fun `given no approval scope, when a barcode arrives, then it is sent to the cart`() = runTest {
         // GIVEN
         whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
-        val scope = WooPosAccessSession.ApprovalScope(1, 1)
-        whenever(accessSession.approvalScope()).thenReturn(scope)
         val subject = createViewModel()
+        val result = BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0)
 
         // WHEN
-        subject.onUIEvent(
-            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
-        )
+        subject.onUIEvent(WooPosHomeUIEvent.OnBarcodeEvent(result))
 
         // THEN
-        verify(parentToChildrenEventSender).sendToChildren(
-            argThat { this is ParentToChildrenEvent.BarcodeEvent && this.scope == scope }
-        )
-    }
-
-    @Test
-    fun `given current permitted session, when a barcode arrives, then it is sent to the cart`() = runTest {
-        whenever(childrenToParentEventReceiver.events).thenReturn(flowOf())
-        val subject = createViewModel()
-
-        subject.onUIEvent(
-            WooPosHomeUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture-barcode", 0))
-        )
-
-        verify(parentToChildrenEventSender).sendToChildren(argThat { this is ParentToChildrenEvent.BarcodeEvent })
+        verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BarcodeEvent(result, scope = null))
     }
 
     @Test

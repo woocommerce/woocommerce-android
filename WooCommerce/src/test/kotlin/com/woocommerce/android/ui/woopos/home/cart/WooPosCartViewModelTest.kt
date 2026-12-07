@@ -2002,11 +2002,12 @@ class WooPosCartViewModelTest {
     fun `given a locked session, when a barcode reaches the cart, then no lookup starts`() = runTest {
         // GIVEN
         whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
-        val subject = createSut()
+        createSut()
         advanceUntilIdle()
 
         // WHEN
-        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success("fixture", 0)))
+        val result = BarcodeInputDetector.BarcodeResult.Success("fixture", 0)
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BarcodeEvent(result, scope = null))
         advanceUntilIdle()
 
         // THEN
@@ -2018,19 +2019,48 @@ class WooPosCartViewModelTest {
         // GIVEN
         val detection = CompletableDeferred<Unit>()
         val result = BarcodeInputDetector.BarcodeResult.Success("fixture", 0)
+        val scope = WooPosAccessSession.ApprovalScope(1, 1)
+        whenever(accessSession.approvalScope()).thenReturn(scope)
         whenever(barcodeEventTracker.trackBarcodeEvent(result)).doSuspendableAnswer { detection.await() }
-        val subject = createSut()
+        createSut()
         advanceUntilIdle()
 
         // WHEN
-        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(result))
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BarcodeEvent(result, scope))
         advanceUntilIdle()
         whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
         detection.complete(Unit)
         advanceUntilIdle()
 
         // THEN
-        verifyNoInteractions(searchByIdentifier)
+        verifyNoInteractions(childrenToParentEventSender, searchByIdentifier)
+    }
+
+    @Test
+    fun `given a scan fails, when POS locks during the new transaction, then no error row is added`() = runTest {
+        // GIVEN
+        whenever(resourceProvider.getString(R.string.woopos_cart_barcode_scan_result_too_short))
+            .thenReturn("Scanned barcode is too short")
+        val newTransaction = CompletableDeferred<Unit>()
+        whenever(childrenToParentEventSender.sendToParent(ChildToParentEvent.OnNewTransactionStarted))
+            .doSuspendableAnswer { newTransaction.await() }
+        val scope = WooPosAccessSession.ApprovalScope(1, 1)
+        whenever(accessSession.approvalScope()).thenReturn(scope)
+        val states = createSut().state.captureValues()
+        advanceUntilIdle()
+        val result = BarcodeInputDetector.BarcodeResult.Error("fixture", 0, BarcodeInputDetector.FailureReason.TOO_SHORT)
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BarcodeEvent(result, scope))
+        advanceUntilIdle()
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.OnNewTransactionStarted)
+        whenever(accessSession.approvalScope()).thenReturn(null)
+        whenever(accessSession.allows(WooPosCapability.PROCESS_SALES)).thenReturn(false)
+        newTransaction.complete(Unit)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
     }
 
     @Test
@@ -2038,11 +2068,14 @@ class WooPosCartViewModelTest {
         // GIVEN
         val barcode = "fixture"
         val lookup = CompletableDeferred<WooPosSearchByIdentifierResult>()
+        val scope = WooPosAccessSession.ApprovalScope(1, 1)
         whenever(searchByIdentifier(barcode)).doSuspendableAnswer { lookup.await() }
-        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+        whenever(accessSession.approvalScope()).thenReturn(scope)
         val subject = createSut()
         val states = subject.state.captureValues()
-        subject.onUIEvent(WooPosCartUIEvent.OnBarcodeEvent(BarcodeInputDetector.BarcodeResult.Success(barcode, 0)))
+        advanceUntilIdle()
+        val result = BarcodeInputDetector.BarcodeResult.Success(barcode, 0)
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BarcodeEvent(result, scope))
         advanceUntilIdle()
         assertThat(getItemsInCart(states)).containsExactly(WooPosCartItemViewState.Loading(1, barcode))
 
@@ -2054,7 +2087,45 @@ class WooPosCartViewModelTest {
 
         // THEN
         assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CartEmptied)
     }
+
+    @Test
+    fun `given a rescan after clearing the cart, when the first lookup finishes, then it leaves the new row intact`() =
+        runTest {
+            // GIVEN
+            val barcode = "fixture"
+            val firstLookup = CompletableDeferred<WooPosSearchByIdentifierResult>()
+            val secondLookup = CompletableDeferred<WooPosSearchByIdentifierResult>()
+            val lookups = listOf(firstLookup, secondLookup).iterator()
+            whenever(searchByIdentifier(barcode)).doSuspendableAnswer { lookups.next().await() }
+            val subject = createSut()
+            val states = subject.state.captureValues()
+            advanceUntilIdle()
+            val event = ParentToChildrenEvent.BarcodeEvent(
+                BarcodeInputDetector.BarcodeResult.Success(barcode, 0),
+                scope = null,
+            )
+            parentToChildrenMutableSharedFlow.emit(event)
+            advanceUntilIdle()
+            val firstLoadingItem = getItemsInCart(states).single()
+            subject.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+            parentToChildrenMutableSharedFlow.emit(event)
+            advanceUntilIdle()
+            val secondLoadingItem = getItemsInCart(states).single()
+            assertThat(secondLoadingItem).isEqualTo(firstLoadingItem).isNotSameAs(firstLoadingItem)
+
+            // WHEN
+            val product = generateWooPosProduct(productId = 23L, productName = "Scanned Product", amount = "10.0")
+            firstLookup.complete(WooPosSearchByIdentifierResult.Success(product))
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(getItemsInCart(states).single()).isSameAs(secondLoadingItem)
+            secondLookup.complete(WooPosSearchByIdentifierResult.Success(product))
+            advanceUntilIdle()
+            assertThat(getItemsInCart(states).single()).isInstanceOf(WooPosCartItemViewState.Product.Simple::class.java)
+        }
 
     private fun createSut(): WooPosCartViewModel {
         return WooPosCartViewModel(

@@ -16,7 +16,6 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -369,11 +368,6 @@ class WooPosHomeViewModel @Inject constructor(
 
     private fun sendEventToChildren(event: ParentToChildrenEvent) {
         viewModelScope.launch {
-            if (event is ParentToChildrenEvent.BarcodeEvent &&
-                !accessSession.allows(WooPosCapability.PROCESS_SALES)
-            ) {
-                return@launch
-            }
             parentToChildrenEventSender.sendToChildren(event)
         }
     }
