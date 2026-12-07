@@ -179,6 +179,8 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> _viewState.value = initialState()
 
                     is ParentToChildrenEvent.ItemClickedInItemsList -> handleItemClicked(event)
+
+                    ParentToChildrenEvent.CreateCouponClicked -> createAndAddCoupon()
                 }
             }
         }

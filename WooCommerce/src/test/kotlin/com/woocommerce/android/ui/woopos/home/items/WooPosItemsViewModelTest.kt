@@ -249,6 +249,34 @@ class WooPosItemsViewModelTest {
     }
 
     @Test
+    fun `when create coupon clicked event comes from parent, then newly created coupon added to cart`() = runTest {
+        // GIVEN
+        whenever(couponCreationFacade.createCoupon())
+            .thenReturn(CouponTestUtils.generateTestCoupon(1L, "test"))
+        whenever(parentToChildrenEventReceiver.events).thenReturn(
+            flowOf(ParentToChildrenEvent.CreateCouponClicked)
+        )
+
+        // WHEN
+        createViewModel()
+
+        // THEN
+        val item = ItemClickedData.Coupon(1L, "test")
+        verify(fromChildToParentEventSender).sendToParent(
+            eq(
+                ChildToParentEvent.ItemClickedInItemsList(
+                    itemData = item,
+                    eventForTracking = WooPosAnalyticsEvent.Event.ItemAddedToCart(
+                        item = item,
+                        source = WooPosAnalyticsEventConstant.ItemsListSource.COUPON,
+                        sourceType = WooPosAnalyticsEventConstant.ItemsListSourceType.LIST
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
     fun `when add coupon icon is tapped, then newly created coupon added to cart`() = runTest {
         // GIVEN
         whenever(couponCreationFacade.createCoupon())

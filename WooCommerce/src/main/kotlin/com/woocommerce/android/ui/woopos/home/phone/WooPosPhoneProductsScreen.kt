@@ -64,10 +64,10 @@ fun WooPosPhoneProductsScreen(
             toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked)
         },
         onMenuItemClicked = { menuItem ->
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
-            if (menuItem == Menu.MenuItem.CreateCoupon) {
-                itemsViewModel.onUIEventWithApproval(WooPosItemsUIEvent.AddCouponIconClicked, requestApproval)
-            }
+            toolbarViewModel.onUiEventWithApproval(
+                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem),
+                requestApproval,
+            )
         },
         onItemsUIEvent = { event -> itemsViewModel.onUIEventWithApproval(event, requestApproval) },
     )

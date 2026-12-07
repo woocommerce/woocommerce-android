@@ -15,6 +15,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.BatteryState
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
@@ -590,11 +591,29 @@ class WooPosHomeFloatingToolbarViewModelTest {
         }
 
     @Test
-    fun `when Create coupon clicked, then menu closes without events to parent`() = runTest {
+    fun `given coupon creation allowed, when Create coupon clicked, then menu closes and parent is asked to create coupon`() =
+        runTest {
+            // GIVEN
+            allowCouponCreation()
+            val viewModel = createViewModel()
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+
+            // WHEN
+            viewModel.onUiEvent(
+                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(
+                    WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon
+                )
+            )
+
+            // THEN
+            assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CreateCouponClicked)
+        }
+
+    @Test
+    fun `given coupon creation not allowed, when Create coupon clicked, then no event is sent to parent`() = runTest {
         // GIVEN
-        allowCouponCreation()
         val viewModel = createViewModel()
-        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
 
         // WHEN
         viewModel.onUiEvent(
@@ -602,8 +621,52 @@ class WooPosHomeFloatingToolbarViewModelTest {
         )
 
         // THEN
-        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
         verify(childrenToParentEventSender, never()).sendToParent(any())
+    }
+
+    @Test
+    fun `when Create coupon clicked with approval, then menu closes and approval is requested before creating`() =
+        runTest {
+            // GIVEN
+            allowCouponCreation()
+            val viewModel = createViewModel()
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+            var requestedAction: WooPosApprovalAction? = null
+            var onApproved: (() -> Unit)? = null
+
+            // WHEN
+            viewModel.onUiEventWithApproval(
+                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(
+                    WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon
+                )
+            ) { action, onApprovedCallback ->
+                requestedAction = action
+                onApproved = onApprovedCallback
+            }
+
+            // THEN
+            assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+            assertThat(requestedAction).isEqualTo(WooPosApprovalAction.CreateCoupon)
+            verify(childrenToParentEventSender, never()).sendToParent(any())
+
+            onApproved?.invoke()
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CreateCouponClicked)
+        }
+
+    @Test
+    fun `when another menu item clicked with approval, then approval is not requested`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        var approvalRequested = false
+
+        // WHEN
+        viewModel.onUiEventWithApproval(
+            WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings)
+        ) { _, _ -> approvalRequested = true }
+
+        // THEN
+        assertThat(approvalRequested).isFalse()
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToSettings)
     }
 
     @Test

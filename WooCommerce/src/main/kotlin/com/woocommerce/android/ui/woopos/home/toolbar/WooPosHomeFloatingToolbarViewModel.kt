@@ -19,6 +19,7 @@ import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarU
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
@@ -107,6 +108,18 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
+    internal fun onUiEventWithApproval(
+        event: WooPosHomeFloatingToolbarUIEvent,
+        requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
+    ) {
+        if (event is MenuItemClicked && event.menuItem == Menu.MenuItem.CreateCoupon) {
+            hideMenu()
+            requestApproval(WooPosApprovalAction.CreateCoupon) { onUiEvent(event) }
+        } else {
+            onUiEvent(event)
+        }
+    }
+
     fun onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) {
         val currentState = _state.value
         if (currentState.menu is WooPosHomeFloatingToolbarState.Menu.Visible && event !is MenuItemClicked) {
@@ -154,8 +167,13 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                     analyticsTracker.track(ExitTapped)
                 }
 
-            // The phone screen starts coupon creation, because it owns the approval flow.
-            Menu.MenuItem.CreateCoupon -> Unit
+            Menu.MenuItem.CreateCoupon -> {
+                if (canCreateCoupon.value) {
+                    viewModelScope.launch {
+                        childrenToParentEventSender.sendToParent(ChildToParentEvent.CreateCouponClicked)
+                    }
+                }
+            }
         }
     }
 
