@@ -732,7 +732,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             better_customer_search_m2: true (remote)
             logged_out_ff_panel: true (remote)
             order_creation_auto_tax_rate: true (remote)
-            smarter_notifications: true (remote)
             wc_shipping_banner: true (remote)
             woo_app_passwords_for_jetpack_sites: true (remote)
             woo_filter_history: true (remote)
