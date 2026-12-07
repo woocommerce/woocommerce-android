@@ -83,9 +83,7 @@ private fun WooPosContent(
 
     // Gate the default Activity finish when no destination handles Back.
     BackHandler {
-        approvalViewModel.requestApproval(WooPosApprovalAction.Exit) {
-            activity.finishAuthorizedExit(returnToMain = true)
-        }
+        approvalViewModel.requestApproval(WooPosApprovalAction.Exit, activity::finishAuthorizedExit)
     }
     CompositionLocalProvider(
         LocalWooPosRequestApproval provides { action, perform ->
@@ -103,10 +101,10 @@ private fun WooPosContent(
                         onExitFromHome = {
                             if (!activity.isFinishing) {
                                 homeViewModel.onExitConfirmed()
-                                activity.finishAuthorizedExit(returnToMain = true)
+                                activity.finishAuthorizedExit()
                             }
                         },
-                        onExit = { activity.finishAuthorizedExit(returnToMain = true) },
+                        onExit = activity::finishAuthorizedExit,
                     )
                 }
             }
