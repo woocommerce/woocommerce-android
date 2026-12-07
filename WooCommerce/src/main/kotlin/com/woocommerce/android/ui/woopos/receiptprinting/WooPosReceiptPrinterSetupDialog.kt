@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -312,6 +311,13 @@ internal fun MessageContent(
                 modifier = Modifier.size(WooPosComponentSize.XLarge.value),
             )
         },
+        actions = {
+            SetupActions(
+                primaryButton = primaryButton,
+                secondaryButton = secondaryButton,
+                onCancelClicked = onCancelClicked,
+            )
+        },
     ) {
         WooPosText(
             text = message,
@@ -335,7 +341,16 @@ internal fun MessageContent(
                     .padding(horizontal = WooPosSpacing.Large.value, vertical = WooPosSpacing.Small.value),
             )
         }
+    }
+}
 
+@Composable
+private fun SetupActions(
+    primaryButton: SetupButton,
+    secondaryButton: SetupButton?,
+    onCancelClicked: (() -> Unit)?,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
         WooPosButton(
@@ -404,10 +419,7 @@ private fun MultiplePrintersFoundContent(
     devices: List<ReceiptPrinterDevice>,
     onConnectClicked: (ReceiptPrinterDevice) -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    WooPosConnectionDialogContent {
         WooPosText(
             text = stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title),
             style = WooPosTypography.Heading,
