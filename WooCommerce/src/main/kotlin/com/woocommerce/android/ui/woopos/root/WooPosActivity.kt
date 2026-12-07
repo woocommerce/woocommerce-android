@@ -317,7 +317,10 @@ class WooPosActivity : AppCompatActivity() {
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
-                if (!restorePOS()) {
+                val reopenPOS = restorePOS()
+                val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
+                    SelectedSite.hasSelectedSiteId(activity)
+                if (!reopenPOS && !readerNeedsOwner) {
                     removeCover()
                 } else {
                     lifecycleOwner.lifecycle.withStarted {

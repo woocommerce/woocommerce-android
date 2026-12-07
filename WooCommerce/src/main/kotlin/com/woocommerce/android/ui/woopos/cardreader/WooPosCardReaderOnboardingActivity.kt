@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -44,6 +46,7 @@ class WooPosCardReaderOnboardingActivity :
 
     private val posSession get() = WooPosActivity.sessionFor(this)
     private val canUseDefaultWebView get() = !WooPosActivity.requiresStartupAdmission(featureFlags)
+    internal val needsPOSOwner get() = posSession == null && !canUseDefaultWebView
 
     override val webViewRoute: Route
         get() = when (posSession?.webScope()) {
@@ -66,8 +69,12 @@ class WooPosCardReaderOnboardingActivity :
                 viewModel.viewState.captureBackButton,
                 viewModel::onUrlLoaded,
             )
-        } else if (canUseDefaultWebView) {
-            viewModel.DefaultWebContent(modifier)
+        } else {
+            val flagsLoaded by produceState(featureFlags.areRemoteFlagsLoaded) {
+                featureFlags.awaitRemoteFlagsLoaded()
+                value = true
+            }
+            if (flagsLoaded && canUseDefaultWebView) viewModel.DefaultWebContent(modifier)
         }
     }
 
