@@ -10,7 +10,7 @@ data class WooPosLockScreenState(
     val canSetUpPINs: Boolean = false,
 ) {
     val canEnterPIN: Boolean
-        get() = isLocked && status.canEnterPIN
+        get() = isLocked && status.canEnterPIN && forgotPIN == WooPosForgotPINState.HIDDEN
 
     val canUseForgotPIN: Boolean
         get() = isLocked && status != WooPosPINEntryStatus.Initializing && status != WooPosPINEntryStatus.Checking

@@ -382,6 +382,33 @@ class WooPosLockScreenViewModelTest {
     }
 
     @Test
+    fun `given an entered digit, when Forgot PIN is open, then keypad actions are ignored until dismissal`() = runTest {
+        // GIVEN
+        val (viewModel, _) = viewModel(WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers))
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.DigitTapped(1))
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.DigitTapped(2))
+
+        // THEN
+        assertThat(viewModel.state.value.enteredDigits).isEqualTo(1)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.DeleteTapped)
+
+        // THEN
+        assertThat(viewModel.state.value.enteredDigits).isEqualTo(1)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled)
+        viewModel.onUIEvent(WooPosLockScreenUIEvent.DeleteTapped)
+
+        // THEN
+        assertThat(viewModel.state.value.enteredDigits).isZero()
+    }
+
+    @Test
     fun `given Forgot PIN confirmation, when sign out succeeds, then login is requested once`() = runTest {
         // GIVEN
         val (viewModel, _) = viewModel(WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers))
@@ -415,9 +442,11 @@ class WooPosLockScreenViewModelTest {
 
             // THEN
             assertThat(viewModel.state.value.forgotPIN).isEqualTo(WooPosForgotPINState.SIGNING_OUT)
+            assertThat(viewModel.state.value.canEnterPIN).isFalse()
             result.complete(false)
             runCurrent()
             assertThat(viewModel.state.value.forgotPIN).isEqualTo(WooPosForgotPINState.FAILED)
+            assertThat(viewModel.state.value.canEnterPIN).isFalse()
         }
 
     @Test
