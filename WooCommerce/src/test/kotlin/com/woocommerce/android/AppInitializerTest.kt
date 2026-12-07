@@ -27,6 +27,7 @@ import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.common.RefreshWPSettings
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.InvoluntaryLogoutReason
+import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.util.FeatureFlag
@@ -150,6 +151,33 @@ class AppInitializerTest : BaseUnitTest() {
         verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
         verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
         verifyNoInteractions(restore)
+        lifecycle.currentState = DESTROYED
+    }
+
+    @Test
+    fun `given Main was admitted before POS became protected, when it resumes, then skip the age checks`() {
+        // GIVEN
+        val activity = mock<MainActivity> {
+            on { resolvingPOSLaunch } doReturn MutableStateFlow(false)
+        }
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = RESUMED
+        sut.featureFlagRepository = mock {
+            on { areRemoteFlagsLoaded } doReturn true
+            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
+        }
+        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { true } }
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.restorePOS = Lazy { restore }
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+
+        // THEN
+        verifyBlocking(restore) { invoke() }
+        verifyNoInteractions(ageChecker)
         lifecycle.currentState = DESTROYED
     }
 

@@ -342,11 +342,7 @@ class WooPosActivity : AppCompatActivity() {
                 activity.accessSession.state.first { !it.isLocked }
                 return !activity.isFinishing
             }
-            val entry = entryResolution(activity)
-            if (entry != null) {
-                entry.first { !it }
-                return !activity.isFinishing
-            }
+            entryResolution(activity)?.first { !it }
             return !activity.isFinishing && !shouldKeepPOS(restorePOS)
         }
 
