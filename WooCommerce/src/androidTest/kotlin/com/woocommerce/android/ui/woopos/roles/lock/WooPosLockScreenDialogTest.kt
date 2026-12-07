@@ -102,7 +102,10 @@ class WooPosLockScreenDialogTest {
             WooPosTheme {
                 Box {
                     DropdownMenu(expanded = true, onDismissRequest = {}) {
-                        DropdownMenuItem(text = { WooPosText(PROTECTED_TITLE) }, onClick = { itemClicks++ })
+                        DropdownMenuItem(
+                            text = { WooPosText(PROTECTED_TITLE, style = WooPosTypography.BodyMedium) },
+                            onClick = { itemClicks++ },
+                        )
                     }
                 }
                 WooPosLockScreenDialog(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {})
