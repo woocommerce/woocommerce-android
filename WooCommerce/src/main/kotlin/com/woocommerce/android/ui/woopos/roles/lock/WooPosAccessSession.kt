@@ -145,6 +145,12 @@ class WooPosAccessSession @Inject constructor(
         refreshWait()
     }
 
+    internal suspend fun retryStorage() {
+        if (_state.value.status != WooPosPINEntryStatus.StorageUnavailable) return
+        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
+        initialize()
+    }
+
     suspend fun unlock(pin: String) {
         if (!flagEnabled || _state.value is WooPosAccessSessionState.Unlocked) return
         val status = _state.value.status

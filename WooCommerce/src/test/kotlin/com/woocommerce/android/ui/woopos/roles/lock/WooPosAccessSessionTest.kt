@@ -622,7 +622,7 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `given marker clear fails, when exiting POS, then authority stays blocked`() = runTest {
+    fun `given marker clear fails, when exiting POS, then require a fresh PIN before trying again`() = runTest {
         // GIVEN
         val fixture = fixture()
         val session = session(fixture)
@@ -637,6 +637,19 @@ class WooPosAccessSessionTest {
         assertThat(exited).isFalse()
         assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
         assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(false)
+        session.retryStorage()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(true)
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(true)
+        session.retryStorage()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.Idle)
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+        session.unlock("1234")
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isTrue()
+        assertThat(session.end()).isTrue()
     }
 
     @Test

@@ -76,6 +76,7 @@ class WooPosLockScreenViewModel @Inject constructor(
             when (event) {
                 is WooPosLockScreenUIEvent.DigitTapped -> enterDigit(event.digit)
                 WooPosLockScreenUIEvent.DeleteTapped -> deleteDigit()
+                WooPosLockScreenUIEvent.RetryStorage -> accessSession.retryStorage()
             }
         }
     }
@@ -102,4 +103,5 @@ class WooPosLockScreenViewModel @Inject constructor(
 sealed interface WooPosLockScreenUIEvent {
     data class DigitTapped(val digit: Int) : WooPosLockScreenUIEvent
     data object DeleteTapped : WooPosLockScreenUIEvent
+    data object RetryStorage : WooPosLockScreenUIEvent
 }

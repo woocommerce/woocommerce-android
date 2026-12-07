@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -197,16 +198,22 @@ private fun BoxWithConstraintsScope.LockContent(
                 }
             },
             keypad = { keySize ->
-                // TODO WOOMOB-4606: Show Forgot PIN once PIN recovery is available.
-                WooPosPINPad(
-                    enteredDigits = state.enteredDigits,
-                    enabled = state.canEnterPIN && !intro.isActive,
-                    onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
-                    onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
-                    keySize = keySize,
-                    style = if (showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
-                    modifier = contentModifier,
-                )
+                if (state.status == WooPosPINEntryStatus.StorageUnavailable) {
+                    WooPosButton(modifier = contentModifier, text = stringResource(R.string.retry)) {
+                        onUIEvent(WooPosLockScreenUIEvent.RetryStorage)
+                    }
+                } else {
+                    // TODO WOOMOB-4606: Show Forgot PIN once PIN recovery is available.
+                    WooPosPINPad(
+                        enteredDigits = state.enteredDigits,
+                        enabled = state.canEnterPIN && !intro.isActive,
+                        onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
+                        onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
+                        keySize = keySize,
+                        style = if (showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
+                        modifier = contentModifier,
+                    )
+                }
             },
         )
         if (layout.showsIllustration) {
