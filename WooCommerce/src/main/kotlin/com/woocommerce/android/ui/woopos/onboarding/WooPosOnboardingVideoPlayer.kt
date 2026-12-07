@@ -31,14 +31,16 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
-import com.woocommerce.android.ui.woopos.common.data.WOO_POS_ONBOARDING_VIDEO_URL
 
 /**
- * Keeps YouTube's privacy-enhanced embed of the POS sale video loaded while the onboarding guide is open,
+ * Keeps YouTube's privacy-enhanced embed of the POS sale [video] loaded while the onboarding guide is open,
  * so the video is ready when the merchant taps Learn more.
  * Opening youtube.com shows a cookie consent page over the video in some regions; the embed doesn't.
  */
-internal class WooPosOnboardingVideoPlayer(private val context: Context) {
+internal class WooPosOnboardingVideoPlayer(
+    private val context: Context,
+    val video: WooPosOnboardingVideo,
+) {
     private var loadedWebView: WebView? = null
 
     val webView: WebView
@@ -75,11 +77,11 @@ internal class WooPosOnboardingVideoPlayer(private val context: Context) {
 
     private fun loadPlayer(webView: WebView) {
         // YouTube refuses to play embeds without a referrer (player error 153), so the page needs an https origin.
-        webView.loadDataWithBaseURL("https://${context.packageName}", PLAYER_HTML, "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL("https://${context.packageName}", playerHtml(video.url), "text/html", "UTF-8", null)
     }
 
     private companion object {
-        val PLAYER_HTML = """
+        fun playerHtml(videoUrl: String) = """
             <!DOCTYPE html>
             <html>
             <head>
@@ -91,7 +93,7 @@ internal class WooPosOnboardingVideoPlayer(private val context: Context) {
             </style>
             </head>
             <body>
-            <iframe src="$WOO_POS_ONBOARDING_VIDEO_URL"
+            <iframe src="$videoUrl"
                     allow="encrypted-media; picture-in-picture; fullscreen"
                     referrerpolicy="strict-origin-when-cross-origin"
                     allowfullscreen></iframe>
@@ -103,9 +105,9 @@ internal class WooPosOnboardingVideoPlayer(private val context: Context) {
 
 /** Creates the player once per guide and releases its web view when the guide goes away. */
 @Composable
-internal fun rememberWooPosOnboardingVideoPlayer(): WooPosOnboardingVideoPlayer {
+internal fun rememberWooPosOnboardingVideoPlayer(video: WooPosOnboardingVideo): WooPosOnboardingVideoPlayer {
     val context = LocalContext.current
-    val player = remember(context) { WooPosOnboardingVideoPlayer(context) }
+    val player = remember(context, video) { WooPosOnboardingVideoPlayer(context, video) }
     DisposableEffect(player) {
         onDispose { player.destroy() }
     }
@@ -156,13 +158,10 @@ internal fun WooPosOnboardingVideoDialog(
                     factory = { player.webView.apply { (parent as? ViewGroup)?.removeView(this) } },
                     // Sized to the video, so the player doesn't letterbox it with black bars.
                     modifier = Modifier
-                        .aspectRatio(VIDEO_ASPECT_RATIO)
+                        .aspectRatio(player.video.aspectRatio)
                         .background(Color.Black),
                 )
             }
         }
     }
 }
-
-// The sale video is a vertical YouTube Short.
-private const val VIDEO_ASPECT_RATIO = 9f / 16f

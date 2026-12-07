@@ -23,7 +23,7 @@ SEED_SCRIPT="${WOO_MAESTRO_SEED_SCRIPT:-$REPO_ROOT/.maestro/scripts/seed-fixture
 PLAN_SCRIPT="$REPO_ROOT/.maestro/scripts/smoke_plan.py"
 CHECK_TOOLCHAIN_SCRIPT="$REPO_ROOT/.maestro/scripts/check-toolchain.py"
 CHECK_DEVICE_LOCALE_SCRIPT="$REPO_ROOT/.maestro/scripts/device_locale.py"
-ENSURE_RELEASE_APP_SCRIPT="$REPO_ROOT/.maestro/scripts/ensure_release_app.py"
+ENSURE_RELEASE_APP_SCRIPT="${WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT:-$REPO_ROOT/.maestro/scripts/ensure_release_app.py}"
 JN_SSH_SCRIPT="$REPO_ROOT/.maestro/scripts/jn-ssh.exp"
 APP_ID="com.woocommerce.android"
 
@@ -72,16 +72,16 @@ Defaults:
   - one retry per failed non-destructive flow, recorded as flaky
 
 Usage:
-  .maestro/scripts/run-smoke-tests.sh
-  .maestro/scripts/run-smoke-tests.sh --profile core
-  .maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device emulator-5556
-  .maestro/scripts/run-smoke-tests.sh --profile pos --device emulator-5556
-  .maestro/scripts/run-smoke-tests.sh --include-tags smoke_extended --include-quarantine --seed --store lab
-  .maestro/scripts/run-smoke-tests.sh --store shared --include-tags smoke_core
-  .maestro/scripts/run-smoke-tests.sh --device emulator-5554 --apk path/to/app.apk
-  .maestro/scripts/run-smoke-tests.sh --repeat 5 --store shared --include-tags smoke_core
-  .maestro/scripts/run-smoke-tests.sh --rerun-failed path/to/report.xml --store lab
-  .maestro/scripts/run-smoke-tests.sh .maestro/flows/orders_list_and_search.yaml
+  .maestro/scripts/run-smoke-tests.sh --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --profile core --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --profile full --device emulator-5554 --pos-device emulator-5556 --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --profile pos --device emulator-5556 --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --include-tags smoke_extended --include-quarantine --seed --store lab --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --store shared --include-tags smoke_core --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --device emulator-5554 --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --repeat 5 --store shared --include-tags smoke_core --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh --rerun-failed path/to/report.xml --store lab --apk path/to/WooCommerce.apk
+  .maestro/scripts/run-smoke-tests.sh .maestro/flows/orders_list_and_search.yaml --apk path/to/WooCommerce.apk
 
 Options:
   --profile name              Preset: core, full, pos. full and pos skip quarantine and seed fixtures.
@@ -90,7 +90,10 @@ Options:
   --pos-device serial|avd-name
                               Tablet for the POS flows. Needed when the selection also has phone flows.
                               An AVD that isn't running is started when the POS flows begin.
-  --apk path                  Validate and install a production release APK before running.
+  --apk path                  Required unless --plan. Path to a production release APK (non-debuggable
+                              com.woocommerce.android) from `gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk'`
+                              or `./gradlew :WooCommerce:assembleVanillaRelease`. The runner validates it,
+                              uninstalls the installed app, and installs this APK before running flows.
   --repeat N                  Run the selected flow set N times.
   -t, --tag tag               Alias for --include-tags.
   --include-tags a,b          Include flows with any listed tag. Default: smoke_core.
@@ -319,6 +322,11 @@ if [[ "$PLAN" == "yes" ]]; then
     plan_args+=(--seed)
   fi
   exec python3 "$PLAN_SCRIPT" "${plan_args[@]}"
+fi
+
+if [[ -z "$APK_PATH" ]]; then
+  echo "--apk is required. Pass a production release APK (from 'gh release download' or './gradlew :WooCommerce:assembleVanillaRelease')." >&2
+  exit 2
 fi
 
 OUTPUT_ROOT="${OUTPUT_ROOT:-$DEFAULT_OUTPUT_ROOT}"
@@ -885,11 +893,87 @@ collapse_system_ui() {
   adb -s "$DEVICE_SERIAL" shell cmd statusbar collapse >/dev/null 2>&1 || true
 }
 
+# WordPress.com asks for a verification code when the account is flagged, or when it has
+# 2FA on. Maestro writes each failed step's screen hierarchy under its debug output, and the
+# highest-numbered step is the screen the flow stopped on.
+detect_wpcom_verification_challenge() {
+  local debug_dir="$1"
+  local code
+  read -r -d '' code <<'PY' || true
+import pathlib
+import re
+import sys
+
+files = list(pathlib.Path(sys.argv[1]).glob("**/screen-hierarchy/*.json"))
+if not files:
+    raise SystemExit(0)
+
+
+def step_order(path):
+    match = re.search(r"step-(\d+)", path.name)
+    return (int(match.group(1)), path.name) if match else (0, path.name)
+
+
+text = max(files, key=step_order).read_text(encoding="utf-8", errors="replace")
+lower = text.lower()
+two_factor_prompts = (
+    "enter a verification code to continue",
+    "enter the verification code from your authenticator app",
+    "enter the verification code in the sms",
+    "enter the verification code from the message",
+)
+if "check your email for a verification code from wordpress.com" in lower:
+    print("email")
+elif "login_2fa_row" in text or any(prompt in lower for prompt in two_factor_prompts):
+    print("2fa")
+PY
+  python3 -c "$code" "$debug_dir"
+}
+
+wpcom_auth_block_message() {
+  case "$1" in
+    email) echo "WordPress.com requested an email verification code for the $2 store account (account is likely flagged; clear the flag and rerun)" ;;
+    2fa) echo "WordPress.com requested a 2FA verification code for the $2 store account (disable 2FA on the test account)" ;;
+  esac
+}
+
+LAB_AUTH_BLOCK_ERROR=""
+SHARED_AUTH_BLOCK_ERROR=""
+mark_store_auth_blocked() {
+  case "$1" in
+    lab) LAB_AUTH_BLOCK_ERROR="$2" ;;
+    shared) SHARED_AUTH_BLOCK_ERROR="$2" ;;
+  esac
+}
+
+store_auth_block_error() {
+  case "$1" in
+    lab) printf '%s' "$LAB_AUTH_BLOCK_ERROR" ;;
+    shared) printf '%s' "$SHARED_AUTH_BLOCK_ERROR" ;;
+  esac
+}
+
+# Only flows that log in to WordPress.com are skipped once their store is blocked.
+single_flow_uses_wpcom_credentials() {
+  local flow="$1" pattern
+  pattern='\$\{MAESTRO_WOO_(JETPACK_STORE_URL|WPCOM_PASSWORD|WPCOM_USERNAME|LAB_WPCOM_PASSWORD|LAB_WPCOM_USERNAME)\}|subflows/(ensure_logged_in|login)\.yaml'
+  case "$(basename "$flow")" in
+    login_wrong_credentials.yaml) return 1 ;;
+  esac
+  if grep -Eq "$pattern" "$flow" || flow_has_any_tag "$flow" app_locale_de app_upgrade push_new_order; then
+    return 0
+  fi
+  return 1
+}
+
 # Maestro cannot change the app's language, so the runner logs in first, in English,
 # and then sets it for flows tagged app_locale_de.
 APP_LOCALE_SET=""
 set_app_locale() {
   log_in_before_flow "$2" || true
+  if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
+    return 0
+  fi
   # A failure here fails only this flow, not the whole run.
   if adb -s "$DEVICE_SERIAL" shell cmd locale set-app-locales "$APP_ID" --locales "$1" >/dev/null 2>&1; then
     APP_LOCALE_SET="$DEVICE_SERIAL"
@@ -898,13 +982,31 @@ set_app_locale() {
   fi
 }
 
+LAST_PREFLOW_AUTH_BLOCK=""
+LAST_PREFLOW_AUTH_ERROR=""
+ACTIVE_LOGIN_DEBUG_DIR=""
 log_in_before_flow() {
-  local log_file="$LOGS_DIR/${1}_login_before_flow.log" status=0
+  local log_file="$LOGS_DIR/${1}_login_before_flow.log" status=0 auth_block=""
+  local login_debug_dir
+  login_debug_dir="$(mktemp -d "${TMPDIR:-/tmp}/woo-maestro-login.XXXXXX")"
+  ACTIVE_LOGIN_DEBUG_DIR="$login_debug_dir"
+  LAST_PREFLOW_AUTH_BLOCK=""
+  LAST_PREFLOW_AUTH_ERROR=""
   "${MAESTRO_PROCESS_ENV_ARGS[@]}" maestro test "${MAESTRO_DEVICE_ARGS[@]}" "${MAESTRO_ENV_ARGS[@]}" \
+    --debug-output "$login_debug_dir" --flatten-debug-output \
     "$REPO_ROOT/.maestro/subflows/ensure_logged_in.yaml" >"$log_file" 2>&1 || status=$?
   if [[ "$status" -ne 0 ]]; then
     echo "  logging in before the flow failed, see logs/$(basename "$log_file")"
+    auth_block="$(detect_wpcom_verification_challenge "$login_debug_dir" || true)"
+    if [[ -n "$auth_block" ]]; then
+      LAST_PREFLOW_AUTH_BLOCK="$auth_block"
+      LAST_PREFLOW_AUTH_ERROR="$(wpcom_auth_block_message "$auth_block" "$ACTIVE_STORE")"
+      echo "  $LAST_PREFLOW_AUTH_ERROR"
+      mark_store_auth_blocked "$ACTIVE_STORE" "$LAST_PREFLOW_AUTH_ERROR"
+    fi
   fi
+  rm -rf "$login_debug_dir"
+  ACTIVE_LOGIN_DEBUG_DIR=""
   scrub_log "$log_file"
   return "$status"
 }
@@ -914,10 +1016,6 @@ log_in_before_flow() {
 # APP_UPGRADED to know the upgrade happened.
 APP_UPGRADED="no"
 upgrade_app() {
-  if [[ -z "$APK_PATH" ]]; then
-    echo "  no --apk was given, so there is no new build to upgrade to"
-    return 0
-  fi
   if python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$DEVICE_SERIAL" --latest-release \
     && log_in_before_flow "$1" \
     && python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$DEVICE_SERIAL" --upgrade-to "$APK_PATH"; then
@@ -1056,6 +1154,10 @@ cleanup_on_exit() {
       exit_code=1
     fi
   fi
+  if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
+    rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
+    ACTIVE_LOGIN_DEBUG_DIR=""
+  fi
   reset_app_locale
   restore_device_settings
   for serial in ${STARTED_SERIALS[@]+"${STARTED_SERIALS[@]}"}; do
@@ -1071,11 +1173,7 @@ trap 'exit 143' TERM
 prepare_run_device() {
   local serial="$1"
   prepare_device_settings "$serial"
-  release_app_args=(--device "$serial")
-  if [[ -n "$APK_PATH" ]]; then
-    release_app_args+=(--apk "$APK_PATH")
-  fi
-  python3 "$ENSURE_RELEASE_APP_SCRIPT" "${release_app_args[@]}"
+  python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$serial" --apk "$APK_PATH"
 }
 
 start_pos_device() {
@@ -1401,10 +1499,16 @@ run_one_attempt() {
   fi
 
   scrub_log "$log_file"
-  local error_line recovery_count
+  local error_line recovery_count auth_block=""
   error_line="$(grep -E '^\[Failed\]|Assertion|Couldn|Could not find|Timeout|Exception|Error' "$log_file" | head -n 1 | tr '|' '/' || true)"
   recovery_count="$(grep -c '✅.*recovery_' "$log_file" || true)"
-  printf '%s|%s|%s|%s|%s|%s\n' "$exit_code" "$((ended - started))" "$media_rel" "logs/$(basename "$log_file")" "$error_line" "$recovery_count"
+  if [[ "$exit_code" -ne 0 ]]; then
+    auth_block="$(detect_wpcom_verification_challenge "$attempt_debug_dir" || true)"
+    if [[ -n "$auth_block" ]]; then
+      error_line="$(wpcom_auth_block_message "$auth_block" "$ACTIVE_STORE")"
+    fi
+  fi
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$exit_code" "$((ended - started))" "$media_rel" "logs/$(basename "$log_file")" "$error_line" "$recovery_count" "$auth_block"
 }
 
 ACTIVE_STORE=""
@@ -1437,6 +1541,17 @@ forget_store() {
 run_index=0
 for repeat_index in $(seq 1 "$REPEAT"); do
   for flow in "${ORDERED_FLOWS[@]}"; do
+    run_index=$((run_index + 1))
+    base="$(basename "$flow" .yaml)"
+    echo "[$run_index/$TOTAL_RUNS] $base (repeat $repeat_index/$REPEAT)"
+    target_store="$(flow_store "$flow")"
+    block_error="$(store_auth_block_error "$target_store")"
+    if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
+      echo "  FAIL (skipped: $block_error)"
+      RESULTS+=("FAIL|$repeat_index|$base|0|||$block_error|0")
+      FAILED=$((FAILED + 1))
+      continue
+    fi
     flow_device="$PHONE_SERIAL"
     if [[ "$USES_POS_DEVICE" == "yes" ]] && flow_has_any_tag "$flow" pos_tablet; then
       if [[ -z "$POS_DEVICE_SERIAL" ]]; then
@@ -1457,9 +1572,8 @@ for repeat_index in $(seq 1 "$REPEAT"); do
     # A flow that fails or is stopped half way can leave the app signed in to
     # another site, so the marker names a store only between flows.
     forget_store
-    run_index=$((run_index + 1))
-    base="$(basename "$flow" .yaml)"
-    echo "[$run_index/$TOTAL_RUNS] $base (repeat $repeat_index/$REPEAT)"
+    LAST_PREFLOW_AUTH_BLOCK=""
+    LAST_PREFLOW_AUTH_ERROR=""
     reset_app_locale
     if flow_has_any_tag "$flow" app_locale_de; then
       set_app_locale de-DE "$base"
@@ -1485,8 +1599,16 @@ for repeat_index in $(seq 1 "$REPEAT"); do
       disconnect_jetpack_not_connected_store
     fi
 
+    if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
+      RESULTS+=("FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0")
+      echo "  FAIL in 0s"
+      FAILED=$((FAILED + 1))
+      ACTIVE_STORE=""
+      continue
+    fi
+
     first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
-    IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery <<< "$first"
+    IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
     status="PASS"
     duration="$first_duration"
     media="$first_media"
@@ -1495,7 +1617,13 @@ for repeat_index in $(seq 1 "$REPEAT"); do
     recovery="$first_recovery"
 
     if [[ "$first_exit" -ne 0 ]]; then
-      if flow_has_any_tag "$flow" destructive; then
+      if [[ -n "$first_auth_block" ]]; then
+        echo "  WordPress.com verification challenge detected; skipping retry"
+        echo "  $first_error"
+        status="FAIL"
+        FAILED=$((FAILED + 1))
+        mark_store_auth_blocked "$ACTIVE_STORE" "$first_error"
+      elif flow_has_any_tag "$flow" destructive; then
         echo "  destructive flow failed; automatic retry is disabled"
         status="FAIL"
         FAILED=$((FAILED + 1))
@@ -1505,7 +1633,7 @@ for repeat_index in $(seq 1 "$REPEAT"); do
           remove_home_widgets
         fi
         retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
-        IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery <<< "$retry"
+        IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
         duration=$((first_duration + retry_duration))
         if [[ "$retry_exit" -eq 0 ]]; then
           status="FLAKY"
@@ -1517,6 +1645,10 @@ for repeat_index in $(seq 1 "$REPEAT"); do
           media="${retry_media:-$first_media}"
           log_rel="$retry_log"
           error="${retry_error:-$first_error}"
+          if [[ -n "$retry_auth_block" ]]; then
+            echo "  $retry_error"
+            mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
+          fi
         fi
         recovery=$((first_recovery + retry_recovery))
       fi
