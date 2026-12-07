@@ -2048,7 +2048,11 @@ class WooPosCartViewModelTest {
         whenever(accessSession.approvalScope()).thenReturn(scope)
         val states = createSut().state.captureValues()
         advanceUntilIdle()
-        val result = BarcodeInputDetector.BarcodeResult.Error("fixture", 0, BarcodeInputDetector.FailureReason.TOO_SHORT)
+        val result = BarcodeInputDetector.BarcodeResult.Error(
+            "fixture",
+            0,
+            BarcodeInputDetector.FailureReason.TOO_SHORT,
+        )
 
         // WHEN
         parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BarcodeEvent(result, scope))

@@ -268,6 +268,7 @@ class LoginActivity :
         lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@LoginActivity, restorePOS)) return@launch
             initializeLogin(savedInstanceState)
+            if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
             _resolvingPOSEntry.value = false
         }
         if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
@@ -339,7 +340,6 @@ class LoginActivity :
             connectSiteInfo = savedInstanceState.parcelable(KEY_CONNECT_SITE_INFO)
         }
 
-        if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
         keepTrackOfAgeEligibility()
     }
 

@@ -37,7 +37,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WooPosCardReaderOnboardingActivity : AppCompatActivity(R.layout.activity_woo_pos_card_reader_onboarding),
+class WooPosCardReaderOnboardingActivity :
+    AppCompatActivity(R.layout.activity_woo_pos_card_reader_onboarding),
     AuthenticatedWebViewHost {
 
     @Inject lateinit var featureFlags: FeatureFlagRepository
