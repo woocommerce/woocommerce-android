@@ -625,7 +625,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
-    fun `when Create coupon clicked with approval, then menu closes and approval is requested before creating`() =
+    fun `when Create coupon clicked, then menu closes and approval is requested before creating`() =
         runTest {
             // GIVEN
             allowCouponCreation()
@@ -635,7 +635,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             var onApproved: (() -> Unit)? = null
 
             // WHEN
-            viewModel.onUiEventWithApproval(
+            viewModel.onUiEvent(
                 WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(
                     WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon
                 )
@@ -654,13 +654,13 @@ class WooPosHomeFloatingToolbarViewModelTest {
         }
 
     @Test
-    fun `when another menu item clicked with approval, then approval is not requested`() = runTest {
+    fun `when another menu item clicked, then approval is not requested`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
         var approvalRequested = false
 
         // WHEN
-        viewModel.onUiEventWithApproval(
+        viewModel.onUiEvent(
             WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings)
         ) { _, _ -> approvalRequested = true }
 
@@ -708,6 +708,9 @@ class WooPosHomeFloatingToolbarViewModelTest {
         autoLock,
         couponCreationAvailability,
     )
+
+    private fun WooPosHomeFloatingToolbarViewModel.onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) =
+        onUiEvent(event) { _, onApproved -> onApproved() }
 
     private fun allowCouponCreation() {
         couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = true)

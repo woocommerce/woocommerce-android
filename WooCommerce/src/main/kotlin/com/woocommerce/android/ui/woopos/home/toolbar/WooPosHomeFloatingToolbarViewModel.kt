@@ -108,19 +108,10 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
-    internal fun onUiEventWithApproval(
+    internal fun onUiEvent(
         event: WooPosHomeFloatingToolbarUIEvent,
         requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
     ) {
-        if (event is MenuItemClicked && event.menuItem == Menu.MenuItem.CreateCoupon) {
-            hideMenu()
-            requestApproval(WooPosApprovalAction.CreateCoupon) { onUiEvent(event) }
-        } else {
-            onUiEvent(event)
-        }
-    }
-
-    fun onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) {
         val currentState = _state.value
         if (currentState.menu is WooPosHomeFloatingToolbarState.Menu.Visible && event !is MenuItemClicked) {
             hideMenu()
@@ -134,7 +125,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
 
             OnCardReaderStatusClicked -> handleOnCardReaderStatusClicked()
 
-            is MenuItemClicked -> handleMenuItemClicked(event)
+            is MenuItemClicked -> handleMenuItemClicked(event, requestApproval)
 
             is OnOutsideOfToolbarMenuClicked -> {
                 // Do nothing as the menu is hidden already, but we need to pass the event here anyway
@@ -142,7 +133,10 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
-    private fun handleMenuItemClicked(event: MenuItemClicked) {
+    private fun handleMenuItemClicked(
+        event: MenuItemClicked,
+        requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
+    ) {
         hideMenu()
 
         when (event.menuItem) {
@@ -167,7 +161,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                     analyticsTracker.track(ExitTapped)
                 }
 
-            Menu.MenuItem.CreateCoupon -> {
+            Menu.MenuItem.CreateCoupon -> requestApproval(WooPosApprovalAction.CreateCoupon) {
                 if (canCreateCoupon.value) {
                     viewModelScope.launch {
                         childrenToParentEventSender.sendToParent(ChildToParentEvent.CreateCouponClicked)

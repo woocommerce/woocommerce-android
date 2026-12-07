@@ -58,13 +58,16 @@ fun WooPosPhoneProductsScreen(
         itemsState = itemsState,
         menu = toolbarState.menu,
         onMenuClicked = {
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked, requestApproval)
         },
         onMenuDismissed = {
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked)
+            toolbarViewModel.onUiEvent(
+                WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked,
+                requestApproval,
+            )
         },
         onMenuItemClicked = { menuItem ->
-            toolbarViewModel.onUiEventWithApproval(
+            toolbarViewModel.onUiEvent(
                 WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem),
                 requestApproval,
             )

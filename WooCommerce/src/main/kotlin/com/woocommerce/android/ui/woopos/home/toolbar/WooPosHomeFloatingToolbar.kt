@@ -56,6 +56,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.WooPosCardReaderStatus
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 
 private val TOOLBAR_ELEVATION = WooPosElevation.Medium
 
@@ -64,11 +65,12 @@ fun WooPosFloatingToolbar(
     modifier: Modifier = Modifier,
     viewModel: WooPosHomeFloatingToolbarViewModel = hiltViewModel(),
 ) {
+    val requestApproval = LocalWooPosRequestApproval.current
     WooPosFloatingToolbar(
         modifier = modifier,
         state = viewModel.state.collectAsState(),
     ) { uiEvent ->
-        viewModel.onUiEvent(uiEvent)
+        viewModel.onUiEvent(uiEvent, requestApproval)
     }
 }
 
