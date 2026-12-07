@@ -33,5 +33,4 @@ enum class FeatureFlag(
     LOGGED_OUT_FF_PANEL("logged_out_ff_panel", localValue = PackageUtils.isDebugBuild()),
     AI_ASSISTANT("woo_mobile_ai_assistant"),
     QR_LOGIN("woo_qr_code_login"),
-    FILTER_HISTORY("woo_filter_history", localValue = PackageUtils.isDebugBuild()),
 }
