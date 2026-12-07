@@ -98,14 +98,7 @@ class HelpActivity : AppCompatActivity() {
         supportActionBar?.setHomeButtonEnabled(true)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        val isAiSupportChatAvailable = isAiSupportChatAvailable()
-        binding.contactContainer.setOnClickListener {
-            if (HelpAiSupportChatEntryPoint.shouldOpenAiSupportChatFromContactSupport(isAiSupportChatAvailable)) {
-                showAiSupportChat()
-            } else {
-                viewModel.contactSupport(TicketType.MobileApp)
-            }
-        }
+        binding.contactContainer.setOnClickListener { showAiSupportChat() }
         binding.identityContainer.setOnClickListener { showIdentityDialog(TicketType.MobileApp) }
         binding.faqContainer.setOnClickListener {
             val loginFlow = intent.extras?.getString(LOGIN_FLOW_KEY)
@@ -124,10 +117,8 @@ class HelpActivity : AppCompatActivity() {
         }
         binding.mobileStatusReportContainer.setOnClickListener { showMobileStatusReport() }
 
-        if (isAiSupportChatAvailable) {
-            binding.aiSupportChatHistoryContainer.show()
-            binding.aiSupportChatHistoryContainer.setOnClickListener { showAiSupportChatHistory() }
-        }
+        binding.aiSupportChatHistoryContainer.show()
+        binding.aiSupportChatHistoryContainer.setOnClickListener { showAiSupportChatHistory() }
 
         if (!userIsLoggedIn() && featureFlagRepository.isEnabled(FeatureFlag.LOGGED_OUT_FF_PANEL)) {
             binding.developerSection.show()
@@ -259,11 +250,6 @@ class HelpActivity : AppCompatActivity() {
     private fun showMobileStatusReport() {
         startActivity(Intent(this, MobileStatusReportActivity::class.java))
     }
-
-    private fun isAiSupportChatAvailable(): Boolean =
-        HelpAiSupportChatEntryPoint.isAvailable(
-            featureFlagEnabled = featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)
-        )
 
     private fun showAiSupportChat() {
         val preLogin = shouldUsePreLoginAiSupportChat()

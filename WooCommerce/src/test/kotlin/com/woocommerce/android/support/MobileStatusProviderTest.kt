@@ -390,7 +390,7 @@ class MobileStatusProviderTest : BaseUnitTest() {
                     "no fetch has succeeded on this install, none has completed since launch, " +
                     "or the ones that did returned no key listed here)"
             )
-            assertThat(report).contains("ai_support_chat: false (compiled-in default)")
+            assertThat(report).contains("woo_pos_phone: false (compiled-in default)")
         }
 
     @Test
@@ -729,7 +729,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             ## Feature Flags
             Remote values loaded: true
             age_eligibility_checks: true (remote)
-            ai_support_chat: true (remote)
             better_customer_search_m2: true (remote)
             logged_out_ff_panel: true (remote)
             order_creation_auto_tax_rate: true (remote)

@@ -10,14 +10,11 @@ import com.woocommerce.android.ui.troubleshooting.ConnectivityCheckStatus.InProg
 import com.woocommerce.android.ui.troubleshooting.ConnectivityCheckStatus.NotStarted
 import com.woocommerce.android.ui.troubleshooting.ConnectivityCheckStatus.Success
 import com.woocommerce.android.ui.troubleshooting.TroubleshootConnectionViewModel.OpenAiSupportChat
-import com.woocommerce.android.ui.troubleshooting.TroubleshootConnectionViewModel.OpenSupportRequest
 import com.woocommerce.android.ui.troubleshooting.useCases.InternetConnectionCheckUseCase
 import com.woocommerce.android.ui.troubleshooting.useCases.StoreConnectionCheckUseCase
 import com.woocommerce.android.ui.troubleshooting.useCases.StoreOrdersCheckUseCase
 import com.woocommerce.android.ui.troubleshooting.useCases.StoreProductsCheckUseCase
 import com.woocommerce.android.ui.troubleshooting.useCases.WPComConnectionCheckUseCase
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.observeForTesting
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -40,7 +37,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
     private lateinit var storeOrdersCheck: StoreOrdersCheckUseCase
     private lateinit var storeProductsCheck: StoreProductsCheckUseCase
     private lateinit var selectedSite: SelectedSite
-    private lateinit var featureFlagRepository: FeatureFlagRepository
     private lateinit var analyticsTrackerWrapper: AnalyticsTrackerWrapper
 
     @Before
@@ -51,7 +47,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
         storeOrdersCheck = mock()
         storeProductsCheck = mock()
         selectedSite = mock()
-        featureFlagRepository = mock()
         analyticsTrackerWrapper = mock()
         whenever(internetConnectionCheck()).thenReturn(flowOf(Success()))
         whenever(wpComConnectionCheck()).thenReturn(flowOf(Success()))
@@ -59,7 +54,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
         whenever(storeOrdersCheck()).thenReturn(flowOf(Success()))
         whenever(storeProductsCheck()).thenReturn(flowOf(Success()))
         whenever(selectedSite.connectionType).thenReturn(SiteConnectionType.Jetpack)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)).thenReturn(false)
         createViewModel()
     }
 
@@ -72,7 +66,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
             storeProductsCheck = storeProductsCheck,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
             selectedSite = selectedSite,
-            featureFlagRepository = featureFlagRepository,
             savedState = SavedStateHandle()
         )
     }
@@ -95,7 +88,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
             storeProductsCheck = storeProductsCheck,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
             selectedSite = selectedSite,
-            featureFlagRepository = featureFlagRepository,
             savedState = savedStateHandle
         )
 
@@ -236,26 +228,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when onContactSupportClicked is called, then trigger OpenSupportRequest event with diagnostic log`() =
-        testBlocking {
-            // Given
-            sut.viewState.observeForever {}
-            sut.startConnectionChecks()
-            val events = mutableListOf<MultiLiveEvent.Event>()
-            sut.event.observeForever { events.add(it) }
-
-            // When
-            sut.onContactSupportClicked()
-
-            // Then
-            assertThat(events).hasSize(1)
-            assertThat(events.first()).isInstanceOf(OpenSupportRequest::class.java)
-            val log = (events.first() as OpenSupportRequest).diagnosticLog
-            assertThat(log).contains("## 1. Internet Connection")
-            assertThat(log).contains("Result: Success")
-        }
-
-    @Test
     fun `given app password site, when checks run, then WPCom check is skipped`() = testBlocking {
         // GIVEN
         whenever(selectedSite.connectionType).thenReturn(SiteConnectionType.ApplicationPasswords)
@@ -269,54 +241,20 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given AI support chat is available, when state loads, then support CTAs are hidden`() =
+    fun `when state loads, then AI support chat button is hidden`() =
         testBlocking {
             // GIVEN
-            stubAiSupportChatAvailable()
             createViewModel()
             sut.viewState.observeForever {}
 
             // THEN
             assertThat(sut.viewState.value?.shouldDisplayAiSupportChatButton).isFalse()
-            assertThat(sut.viewState.value?.shouldDisplayContactSupportButton).isFalse()
         }
 
     @Test
-    fun `given AI support chat is available, when checks finish, then AI support chat button is visible`() =
+    fun `when checks finish, then AI support chat button is visible`() =
         testBlocking {
             // GIVEN
-            stubAiSupportChatAvailable()
-            createViewModel()
-            sut.viewState.observeForever {}
-
-            // WHEN
-            sut.startConnectionChecks()
-
-            // THEN
-            assertThat(sut.viewState.value?.shouldDisplayAiSupportChatButton).isTrue()
-            assertThat(sut.viewState.value?.shouldDisplayContactSupportButton).isFalse()
-        }
-
-    @Test
-    fun `given AI support chat is not available, when checks finish, then contact support button is visible`() =
-        testBlocking {
-            // GIVEN
-            createViewModel()
-            sut.viewState.observeForever {}
-
-            // WHEN
-            sut.startConnectionChecks()
-
-            // THEN
-            assertThat(sut.viewState.value?.shouldDisplayAiSupportChatButton).isFalse()
-            assertThat(sut.viewState.value?.shouldDisplayContactSupportButton).isTrue()
-        }
-
-    @Test
-    fun `given AI support chat flag is enabled, when checks finish for a non Jetpack-connected site, then button is visible`() =
-        testBlocking {
-            // GIVEN
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)).thenReturn(true)
             createViewModel()
             sut.viewState.observeForever {}
 
@@ -325,26 +263,12 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
 
             // THEN
             assertThat(sut.viewState.value?.shouldDisplayAiSupportChatButton).isTrue()
-            assertThat(sut.viewState.value?.shouldDisplayContactSupportButton).isFalse()
-        }
-
-    @Test
-    fun `given AI support chat flag is disabled, when state loads, then support CTAs are hidden`() =
-        testBlocking {
-            // GIVEN
-            createViewModel()
-            sut.viewState.observeForever {}
-
-            // THEN
-            assertThat(sut.viewState.value?.shouldDisplayAiSupportChatButton).isFalse()
-            assertThat(sut.viewState.value?.shouldDisplayContactSupportButton).isFalse()
         }
 
     @Test
     fun `given checks finished, when AI support chat clicked, then open AI support chat event is emitted`() =
         testBlocking {
             // GIVEN
-            stubAiSupportChatAvailable()
             createViewModel()
             sut.viewState.observeForever {}
             sut.startConnectionChecks()
@@ -364,25 +288,7 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
     fun `given checks are not finished, when AI support chat clicked, then no event is emitted`() =
         testBlocking {
             // GIVEN
-            stubAiSupportChatAvailable()
             createViewModel()
-            val events = mutableListOf<MultiLiveEvent.Event>()
-            sut.event.observeForever { events.add(it) }
-
-            // WHEN
-            sut.onAiSupportChatClicked()
-
-            // THEN
-            assertThat(events).isEmpty()
-        }
-
-    @Test
-    fun `given AI support chat flag is disabled, when AI support chat clicked, then no event is emitted`() =
-        testBlocking {
-            // GIVEN
-            createViewModel()
-            sut.viewState.observeForever {}
-            sut.startConnectionChecks()
             val events = mutableListOf<MultiLiveEvent.Event>()
             sut.event.observeForever { events.add(it) }
 
@@ -405,10 +311,6 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
 
         // THEN
         assertThat(sut.isCheckFinished.value).isTrue()
-    }
-
-    private fun stubAiSupportChatAvailable() {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)).thenReturn(true)
     }
 
     @Test
@@ -460,93 +362,5 @@ class TroubleshootConnectionViewModelTest : BaseUnitTest() {
             // THEN
             assertThat(sut.technicalDetailsToShow.value).isNull()
         }
-    }
-
-    @Test
-    fun `when all checks succeed, then diagnostic log contains all SUCCESS entries`() = testBlocking {
-        // GIVEN
-        sut.viewState.observeForever {}
-        sut.startConnectionChecks()
-        val events = mutableListOf<MultiLiveEvent.Event>()
-        sut.event.observeForever { events.add(it) }
-
-        // WHEN
-        sut.onContactSupportClicked()
-
-        // THEN
-        val log = (events.first() as OpenSupportRequest).diagnosticLog
-        assertThat(log).contains("## 1. Internet Connection")
-        assertThat(log).contains("## 2. Connecting to WordPress.com Servers")
-        assertThat(log).contains("## 3. Connecting to your site")
-        assertThat(log).contains("## 4. Fetching your site orders")
-        assertThat(log).contains("## 5. Fetching products in your store")
-        assertThat(log!!.lines().filter { it == "Result: Success" }).hasSize(5)
-    }
-
-    @Test
-    fun `when a check fails, then diagnostic log contains FAILED entry with error info`() = testBlocking {
-        // GIVEN
-        val failure = Failure(
-            error = FailureType.TIMEOUT,
-            technicalDetails = "Operation: Site Connection\nError Type: TIMEOUT"
-        )
-        whenever(storeConnectionCheck()).thenReturn(flowOf(failure))
-        createViewModel()
-        sut.viewState.observeForever {}
-        sut.startConnectionChecks()
-        val events = mutableListOf<MultiLiveEvent.Event>()
-        sut.event.observeForever { events.add(it) }
-
-        // WHEN
-        sut.onContactSupportClicked()
-
-        // THEN
-        val log = (events.first() as OpenSupportRequest).diagnosticLog
-        assertThat(log).contains("## 3. Connecting to your site")
-        assertThat(log).contains("Result: TIMEOUT")
-        assertThat(log).contains("Operation: Site Connection")
-    }
-
-    @Test
-    fun `given app password site, when all checks succeed, then diagnostic log skips WPCom entry`() = testBlocking {
-        // GIVEN
-        whenever(selectedSite.connectionType).thenReturn(SiteConnectionType.ApplicationPasswords)
-        createViewModel()
-        sut.viewState.observeForever {}
-        sut.startConnectionChecks()
-        val events = mutableListOf<MultiLiveEvent.Event>()
-        sut.event.observeForever { events.add(it) }
-
-        // WHEN
-        sut.onContactSupportClicked()
-
-        // THEN
-        val log = (events.first() as OpenSupportRequest).diagnosticLog
-        assertThat(log).contains("## 1. Internet Connection")
-        assertThat(log).doesNotContain("WordPress.com Servers")
-        assertThat(log).contains("## 2. Connecting to your site")
-        assertThat(log).contains("## 3. Fetching your site orders")
-        assertThat(log).contains("## 4. Fetching products in your store")
-    }
-
-    @Test
-    fun `when check fails early, then diagnostic log only contains completed checks`() = testBlocking {
-        // GIVEN
-        whenever(internetConnectionCheck()).thenReturn(flowOf(Failure()))
-        createViewModel()
-        sut.viewState.observeForever {}
-        sut.startConnectionChecks()
-        val events = mutableListOf<MultiLiveEvent.Event>()
-        sut.event.observeForever { events.add(it) }
-
-        // WHEN
-        sut.onContactSupportClicked()
-
-        // THEN
-        val log = (events.first() as OpenSupportRequest).diagnosticLog
-        assertThat(log).contains("## 1. Internet Connection")
-        assertThat(log).contains("Result: Failed")
-        assertThat(log).doesNotContain("WordPress.com Servers")
-        assertThat(log).doesNotContain("Connecting to your site")
     }
 }
