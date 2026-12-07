@@ -62,6 +62,8 @@ class WooPosHomeFloatingToolbarViewModelTest {
         on { create(any()) }.thenReturn(controller)
     }
     private val couponCreationAvailability = WooPosCouponCreationAvailability()
+    private val createCouponClicked =
+        WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon)
     private val remoteReaderSession: WooPosRemoteReaderSession = mock {
         on { state }.thenReturn(MutableStateFlow(WooPosRemoteReaderSession.State.Idle))
     }
@@ -543,6 +545,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
 
         // THEN
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.kind).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Kind.PHONE)
         assertThat(menu.items).containsExactly(
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
@@ -648,7 +651,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             // GIVEN
             allowCouponCreation()
             val viewModel = createViewModel()
-            var onApproved: () -> Unit = {}
+            lateinit var onApproved: () -> Unit
             viewModel.onUiEvent(createCouponClicked) { _, onApprovedCallback -> onApproved = onApprovedCallback }
 
             // WHEN
@@ -664,7 +667,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             // GIVEN
             allowCouponCreation()
             val viewModel = createViewModel()
-            var onApproved: () -> Unit = {}
+            lateinit var onApproved: () -> Unit
             viewModel.onUiEvent(createCouponClicked) { _, onApprovedCallback -> onApproved = onApprovedCallback }
             couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = false)
 
@@ -762,9 +765,6 @@ class WooPosHomeFloatingToolbarViewModelTest {
 
     private fun WooPosHomeFloatingToolbarViewModel.onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) =
         onUiEvent(event) { _, onApproved -> onApproved() }
-
-    private val createCouponClicked =
-        WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon)
 
     private fun allowCouponCreation() {
         couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = true)
