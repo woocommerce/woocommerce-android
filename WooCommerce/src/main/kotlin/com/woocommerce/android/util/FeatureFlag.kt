@@ -15,7 +15,6 @@ enum class FeatureFlag(
     val remoteFlagKey: String,
     val localValue: Boolean = true
 ) {
-    LOCAL_NOTIFICATION_1D_BEFORE_FREE_TRIAL_EXPIRES("woo_notification_1d_before_free_trial_expires"),
     LOCAL_NOTIFICATION_1D_AFTER_FREE_TRIAL_EXPIRES("woo_notification_1d_after_free_trial_expires"),
     WOO_POS_ALL_COUNTRIES("woo_pos_all_countries", localValue = PackageUtils.isDebugBuild()),
     WOO_POS_PHONE("woo_pos_phone", localValue = PackageUtils.isDebugBuild()),
