@@ -31,6 +31,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -612,6 +613,35 @@ class WooPosItemsViewModelTest {
         // THEN
         verify(couponCreationAvailability).onCouponsTabSelectionChanged(true)
     }
+
+    @Test
+    fun `given coupons tab selected, when products tab clicked, then coupons tab is reported as not selected`() =
+        runTest {
+            // GIVEN
+            val couponsTab = WooPosItemsToolbarViewState.Tab.Coupons(
+                "Coupons",
+                WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+            )
+            val productsTab = WooPosItemsToolbarViewState.Tab.Products(
+                "Products",
+                WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+            )
+            whenever(tabsHelper.selectTab(any(), any())).thenReturn(tabs)
+            val viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(couponsTab))
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(productsTab))
+            advanceUntilIdle()
+
+            // THEN
+            inOrder(couponCreationAvailability) {
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(true)
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+            }
+        }
 
     private fun createViewModel(): WooPosItemsViewModel {
         return WooPosItemsViewModel(
