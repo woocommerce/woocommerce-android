@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -207,7 +208,7 @@ private fun BoxWithConstraintsScope.LockContent(
                     )
                 },
             )
-            if (!isCompactHeight) {
+            if (!layout.showsFooterBesideKeypad) {
                 ForgotPINButton(
                     enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
@@ -215,7 +216,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 )
             }
         }
-        if (isCompactHeight) {
+        if (layout.showsFooterBesideKeypad) {
             ForgotPINButton(
                 enabled = forgotPINEnabled,
                 onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
@@ -267,17 +268,17 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     }
     // Reserves the longest status message so the keys keep their size when it replaces the dots.
     val statusHeight = measureWooPosPINStatusHeight(textMeasurer, textConstraints.maxWidth, STATUS_ROW_HEIGHT)
-    val forgotPINTextHeight = with(density) {
-        textMeasurer.measure(
+    val footerSize = with(density) {
+        val horizontalPadding = WooPosSpacing.Small.value * 2
+        val labelSize = textMeasurer.measure(
             stringResource(R.string.woopos_lock_forgot_pin),
-            FORGOT_PIN_STYLE.style,
-            constraints = textConstraints,
-        ).size.height.toDp()
-    }
-    val footerHeight = if (isCompactHeight) {
-        0.dp
-    } else {
-        metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, forgotPINTextHeight)
+            FORGOT_PIN_STYLE.style.copy(fontWeight = FontWeight.Normal),
+            constraints = Constraints(maxWidth = (contentWidth - horizontalPadding).roundToPx().coerceAtLeast(0)),
+        ).size
+        DpSize(
+            width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
+            height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+        )
     }
     val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
         PIN_PAD_PHONE_KEY_SIZE
@@ -289,7 +290,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         preferredKeySize = preferredKeySize,
         titleHeight = titleHeight,
         statusHeight = statusHeight,
-        footerHeight = footerHeight,
+        footerSize = footerSize,
         isCompactHeight = isCompactHeight,
         metrics = metrics,
     )

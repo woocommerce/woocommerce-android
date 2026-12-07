@@ -136,7 +136,7 @@ class WooPosLockScreenLayoutTest {
         preferredKeySize,
         titleHeight,
         statusHeight,
-        footerHeight,
+        DpSize(width = 0.dp, height = footerHeight),
         isCompactHeight,
         metrics,
     )
