@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -34,7 +33,6 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsUIEvent
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponsScreen
-import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponsViewModel
 import com.woocommerce.android.ui.woopos.home.items.coupons.search.WooPosCouponsSearchScreen
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsScreen
 import com.woocommerce.android.ui.woopos.home.items.search.WooPosItemsSearchScreen
@@ -54,30 +52,20 @@ fun WooPosPhoneProductsScreen(
     val itemsState by itemsViewModel.viewState.collectAsState()
     val toolbarState by toolbarViewModel.state.collectAsState()
     val requestApproval = LocalWooPosRequestApproval.current
-    val canCreateCoupon = if (itemsState is WooPosItemsToolbarViewState.CouponList) {
-        val couponsViewModel: WooPosCouponsViewModel = hiltViewModel()
-        val couponsState by couponsViewModel.viewState.collectAsState()
-        couponsState.canCreateCoupon
-    } else {
-        false
-    }
-    LaunchedEffect(canCreateCoupon) {
-        toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked)
-    }
 
     WooPosPhoneProductsContent(
         modifier = modifier,
         itemsState = itemsState,
         menu = toolbarState.menu,
         onMenuClicked = {
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon))
+            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
         },
         onMenuDismissed = {
             toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked)
         },
         onMenuItemClicked = { menuItem ->
             toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
-            if (menuItem == Menu.MenuItem.CreateCoupon && canCreateCoupon) {
+            if (menuItem == Menu.MenuItem.CreateCoupon) {
                 itemsViewModel.onUIEventWithApproval(WooPosItemsUIEvent.AddCouponIconClicked, requestApproval)
             }
         },

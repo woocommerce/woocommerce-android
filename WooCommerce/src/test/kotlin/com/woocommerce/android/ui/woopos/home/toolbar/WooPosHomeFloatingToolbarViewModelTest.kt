@@ -12,6 +12,7 @@ import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveredReade
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderSession
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.BatteryState
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -59,6 +60,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     private val controllerFactory: WooPosCardReaderConnectionControllerFactory = mock {
         on { create(any()) }.thenReturn(controller)
     }
+    private val couponCreationAvailability = WooPosCouponCreationAvailability()
     private val remoteReaderSession: WooPosRemoteReaderSession = mock {
         on { state }.thenReturn(MutableStateFlow(WooPosRemoteReaderSession.State.Idle))
     }
@@ -535,7 +537,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         val viewModel = createViewModel()
 
         // WHEN
-        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = false))
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
 
         // THEN
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
@@ -550,10 +552,11 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `given coupon creation allowed, when phone menu opens, then Create coupon is the first item`() = runTest {
         // GIVEN
         whenever(accessSession.isEnabled).thenReturn(false)
+        allowCouponCreation()
         val viewModel = createViewModel()
 
         // WHEN
-        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = true))
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
 
         // THEN
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
@@ -574,7 +577,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             val viewModel = createViewModel()
 
             // WHEN
-            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = false))
+            viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
 
             // THEN
             val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
@@ -589,8 +592,9 @@ class WooPosHomeFloatingToolbarViewModelTest {
     @Test
     fun `when Create coupon clicked, then menu closes without events to parent`() = runTest {
         // GIVEN
+        allowCouponCreation()
         val viewModel = createViewModel()
-        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked(canCreateCoupon = true))
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
 
         // WHEN
         viewModel.onUiEvent(
@@ -600,6 +604,33 @@ class WooPosHomeFloatingToolbarViewModelTest {
         // THEN
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
         verify(childrenToParentEventSender, never()).sendToParent(any())
+    }
+
+    @Test
+    fun `given phone menu is open, when coupon creation becomes available, then menu closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+
+        // WHEN
+        allowCouponCreation()
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given phone menu is open with Create coupon, when coupons tab is left, then menu closes`() = runTest {
+        // GIVEN
+        allowCouponCreation()
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+
+        // WHEN
+        couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = false)
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
     }
 
     private fun createViewModel() = WooPosHomeFloatingToolbarViewModel(
@@ -612,5 +643,11 @@ class WooPosHomeFloatingToolbarViewModelTest {
         controllerFactory,
         accessSession,
         autoLock,
+        couponCreationAvailability,
     )
+
+    private fun allowCouponCreation() {
+        couponCreationAvailability.onCouponsTabSelectionChanged(isSelected = true)
+        couponCreationAvailability.onCouponsListReadinessChanged(isReady = true)
+    }
 }

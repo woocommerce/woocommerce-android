@@ -12,6 +12,7 @@ import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderC
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionControllerFactory
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.MenuItemClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnCardReaderStatusClicked
@@ -28,10 +29,12 @@ import com.woocommerce.android.viewmodel.ResourceProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -47,6 +50,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     controllerFactory: WooPosCardReaderConnectionControllerFactory,
     private val accessSession: WooPosAccessSession,
     private val autoLock: WooPosAutoLock,
+    couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
 
     private val controller: WooPosCardReaderConnectionController by lazy {
@@ -61,8 +65,12 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     )
     val state: StateFlow<WooPosHomeFloatingToolbarState> = _state
 
+    private val canCreateCoupon: StateFlow<Boolean> = couponCreationAvailability.isAvailable
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         viewModelScope.launch { accessSession.state.collect { hideMenu() } }
+        viewModelScope.launch { canCreateCoupon.collect { hideMenu() } }
         viewModelScope.launch {
             autoLock.isPaymentInProgress.collect {
                 if (accessSession.isEnabled) hideMenu()
@@ -109,7 +117,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         when (event) {
             is OnToolbarMenuClicked -> showMenu(tabletMenuItems())
 
-            is OnPhoneMenuClicked -> showMenu(phoneMenuItems(event.canCreateCoupon))
+            OnPhoneMenuClicked -> showMenu(phoneMenuItems())
 
             OnCardReaderStatusClicked -> handleOnCardReaderStatusClicked()
 
@@ -213,8 +221,8 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         add(Menu.MenuItem.Exit)
     }
 
-    private fun phoneMenuItems(canCreateCoupon: Boolean): List<Menu.MenuItem> = buildList {
-        if (canCreateCoupon) add(Menu.MenuItem.CreateCoupon)
+    private fun phoneMenuItems(): List<Menu.MenuItem> = buildList {
+        if (canCreateCoupon.value) add(Menu.MenuItem.CreateCoupon)
         add(Menu.MenuItem.Settings)
         add(Menu.MenuItem.Orders)
         lockMenuItem()?.let { add(it) }
