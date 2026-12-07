@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
 import android.content.Context
+import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
@@ -9,6 +10,8 @@ import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.siteIdHash
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,6 +20,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,19 +31,20 @@ class WooPosPINResetReminder @Inject constructor(
     private val accountRepository: AccountRepository,
     private val pinStore: WooPosLocalPINStore,
     private val dispatchers: CoroutineDispatchers,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
     @ConsistentCopyVisibility
     data class Pending internal constructor(internal val key: String)
 
     private val mutex = Mutex()
     private val file by lazy { File(context.noBackupFilesDir, FILE_NAME) }
-    private val seenInProcess = mutableSetOf<String>()
+    private val isSeenKeyRemoved = ConcurrentHashMap<String, Boolean>()
 
     suspend fun savePending(): Pending? {
         val key = selectedSite.getOrNull()?.reminderKey() ?: return null
         return mutex.withLock {
             if (!updateFile { it + key }) return@withLock null
-            seenInProcess.remove(key)
+            isSeenKeyRemoved.remove(key)
             Pending(key)
         }
     }
@@ -53,28 +58,33 @@ class WooPosPINResetReminder @Inject constructor(
         val key = site?.reminderKey()
         if (site == null || key == null || !hasPendingReminder(key)) return null
         val hasAdminPIN = pinStore.getPINs(site.id).map { WooPosLocalRole.ADMIN in it }.getOrElse { return null }
-        if (selectedSite.getOrNull()?.reminderKey() != key) return null
-        val pending = Pending(key)
-        if (hasAdminPIN) markShown(pending)
-        return pending.takeUnless { hasAdminPIN }
+        if (isSeenKeyRemoved.containsKey(key) || selectedSite.getOrNull()?.reminderKey() != key) return null
+        if (hasAdminPIN) markSeen(key)
+        return Pending(key).takeUnless { hasAdminPIN }
     }
 
-    suspend fun markShown(reminder: Pending) {
-        val key = reminder.key
-        if (selectedSite.getOrNull()?.reminderKey() != key) return
-        mutex.withLock {
-            seenInProcess.add(key)
-            if (updateFile { it - key }) seenInProcess.remove(key)
-        }
+    fun markShown(reminder: Pending): Boolean {
+        if (selectedSite.getOrNull()?.reminderKey() != reminder.key) return false
+        markSeen(reminder.key)
+        return true
+    }
+
+    private fun markSeen(key: String) {
+        if (isSeenKeyRemoved.putIfAbsent(key, false) != null) return
+        appCoroutineScope.launch { mutex.withLock { removeSeen(key) } }
     }
 
     private suspend fun hasPendingReminder(key: String): Boolean = mutex.withLock {
-        if (key in seenInProcess) {
-            if (updateFile { it - key }) seenInProcess.remove(key)
+        if (isSeenKeyRemoved.containsKey(key)) {
+            removeSeen(key)
             false
         } else {
             key in read()
         }
+    }
+
+    private suspend fun removeSeen(key: String) {
+        if (isSeenKeyRemoved[key] == false && updateFile { it - key }) isSeenKeyRemoved[key] = true
     }
 
     private fun SiteModel.reminderKey(): String? {

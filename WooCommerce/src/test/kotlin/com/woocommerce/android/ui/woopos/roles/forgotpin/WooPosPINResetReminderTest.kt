@@ -8,7 +8,11 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -17,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.AccountModel
@@ -174,13 +179,86 @@ class WooPosPINResetReminderTest {
         account = AccountModel().apply { userId = 8 }
 
         // WHEN
-        reminder.markShown(key)
+        val isMarked = reminder.markShown(key)
 
         // THEN
+        assertThat(isMarked).isFalse()
         assertThat(reminder.findPending()).isNull()
         account = AccountModel().apply { userId = 7 }
         assertThat(reminder.findPending()).isEqualTo(key)
     }
+
+    @Test
+    fun `given a check in flight, when the reminder is marked shown, then the check returns nothing`() = runTest {
+        // GIVEN
+        val reminder = reminder()
+        reminder.savePending()
+        val pending = checkNotNull(reminder.findPending())
+        val pinsRead = CompletableDeferred<Unit>()
+        whenever(pinStore.getPINs(any())).doSuspendableAnswer {
+            pinsRead.await()
+            pins
+        }
+        val check = async { reminder.findPending() }
+        runCurrent()
+
+        // WHEN
+        reminder.markShown(pending)
+        pinsRead.complete(Unit)
+
+        // THEN
+        assertThat(check.await()).isNull()
+        assertThat(reminder().findPending()).isNull()
+    }
+
+    @Test
+    fun `given the reminder is marked shown twice, when POS opens again, then it stays seen`() = runTest {
+        // GIVEN
+        val reminder = reminder()
+        reminder.savePending()
+        val pending = checkNotNull(reminder.findPending())
+
+        // WHEN
+        reminder.markShown(pending)
+        reminder.markShown(pending)
+
+        // THEN
+        assertThat(reminder.findPending()).isNull()
+        assertThat(reminder().findPending()).isNull()
+    }
+
+    @Test
+    fun `given a seen reminder was removed from storage, when POS checks again, then storage is not rewritten`() =
+        runTest {
+            // GIVEN
+            val reminder = reminder()
+            reminder.savePending()
+            reminder.markShown(checkNotNull(reminder.findPending()))
+            val file = temporaryFolder.root.resolve("woopos-pin-reset-reminder")
+            file.writeText("unchanged")
+
+            // WHEN
+            val pending = reminder.findPending()
+
+            // THEN
+            assertThat(pending).isNull()
+            assertThat(file.readText()).isEqualTo("unchanged")
+        }
+
+    @Test
+    fun `given a shown reminder, when the same store signs out through Forgot PIN again, then it is due again`() =
+        runTest {
+            // GIVEN
+            val reminder = reminder()
+            reminder.savePending()
+            reminder.markShown(checkNotNull(reminder.findPending()))
+
+            // WHEN
+            reminder.savePending()
+
+            // THEN
+            assertThat(reminder.findPending()).isNotNull()
+        }
 
     @Test
     fun `given reminders for two stores, when one is withdrawn, then the other stays due`() = runTest {
@@ -295,7 +373,14 @@ class WooPosPINResetReminderTest {
 
     private suspend fun reminder(): WooPosPINResetReminder {
         whenever(pinStore.getPINs(any())).doAnswer { pins }
-        return WooPosPINResetReminder(context, selectedSite, accountRepository, pinStore, coroutineRule.testDispatchers)
+        return WooPosPINResetReminder(
+            context,
+            selectedSite,
+            accountRepository,
+            pinStore,
+            coroutineRule.testDispatchers,
+            CoroutineScope(coroutineRule.testDispatcher),
+        )
     }
 
     private fun site(remoteId: Long, username: String, url: String = "https://store.example") = SiteModel().apply {

@@ -31,7 +31,6 @@ sealed class WooPosNavigationEvent {
         val reason: WooPosLaunchability.NonLaunchabilityReason
     ) : WooPosNavigationEvent()
     data object OpenSettings : WooPosNavigationEvent()
-    data object OpenSecuritySettings : WooPosNavigationEvent()
     data class OpenCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : WooPosNavigationEvent()
     data object CloseCustomAmount : WooPosNavigationEvent()
     data object OpenOrders : WooPosNavigationEvent()

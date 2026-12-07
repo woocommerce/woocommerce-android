@@ -17,7 +17,6 @@ import com.woocommerce.android.ui.woopos.orders.navigateToOrderDetailsScreen
 import com.woocommerce.android.ui.woopos.orders.navigateToOrdersScreen
 import com.woocommerce.android.ui.woopos.paymentsuccess.navigateToPaymentSuccessScreen
 import com.woocommerce.android.ui.woopos.scantopay.navigateToScanToPayScreen
-import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen
 import com.woocommerce.android.ui.woopos.splash.navigateToSplashScreen
 
@@ -64,9 +63,6 @@ fun NavHostController.handleNavigationEvent(
 
         is WooPosNavigationEvent.OpenSettings ->
             navigateToSettingsScreen()
-
-        is WooPosNavigationEvent.OpenSecuritySettings ->
-            navigateToSettingsScreen(WooPosSettingsCategory.SECURITY)
 
         is WooPosNavigationEvent.OpenCustomAmount ->
             navigateToCustomAmountScreen(event.mode)

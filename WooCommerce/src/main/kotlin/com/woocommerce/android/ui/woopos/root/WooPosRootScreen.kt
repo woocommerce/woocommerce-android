@@ -38,13 +38,16 @@ import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
 import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderDialog
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderViewModel
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenDialog
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenViewModel
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
+import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
+import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen
 import org.wordpress.android.login.LoginMode
 
 @Composable
@@ -52,6 +55,7 @@ fun WooPosRootScreen(
     modifier: Modifier = Modifier,
     lockViewModel: WooPosLockScreenViewModel = hiltViewModel(),
     approvalViewModel: WooPosApprovalViewModel = hiltViewModel(),
+    pinResetReminderViewModel: WooPosPINResetReminderViewModel = hiltViewModel(),
 ) {
     val rootController = rememberNavController()
     val activity = LocalActivity.current as ComponentActivity
@@ -107,7 +111,8 @@ fun WooPosRootScreen(
         }
         WooPosRootPINResetReminder(
             rootController = rootController,
-            viewModel = homeViewModel,
+            homeViewModel = homeViewModel,
+            viewModel = pinResetReminderViewModel,
             canPresent = !lockState.isLocked && lockState.canSetUpPINs && approvalState == null,
         )
     }
@@ -135,26 +140,26 @@ internal fun WooPosRootScreen(
 @Composable
 private fun WooPosRootPINResetReminder(
     rootController: NavHostController,
-    viewModel: WooPosHomeViewModel,
+    homeViewModel: WooPosHomeViewModel,
+    viewModel: WooPosPINResetReminderViewModel,
     canPresent: Boolean,
 ) {
     val entry by rootController.currentBackStackEntryAsState()
     val lifecycleState = entry?.lifecycle?.currentStateFlow?.collectAsState()?.value
-    val homeState by viewModel.state.collectAsState()
-    val isReady = canPresent && LocalWindowInfo.current.isWindowFocused && entry?.destination?.route == HOME_ROUTE &&
-        lifecycleState == Lifecycle.State.RESUMED &&
-        homeState.screenPositionState == WooPosHomeState.ScreenPositionState.Products
-    LaunchedEffect(isReady, homeState.dialogState) {
-        when {
-            !isReady -> viewModel.dismissPINResetReminder()
-            homeState.dialogState == WooPosHomeState.DialogState.Hidden -> viewModel.showPINResetReminderIfDue()
-        }
-    }
+    val homeState by homeViewModel.state.collectAsState()
+    val reminder by viewModel.state.collectAsState()
+    val isEligible = canPresent && LocalWindowInfo.current.isWindowFocused &&
+        entry?.destination?.route == HOME_ROUTE && lifecycleState == Lifecycle.State.RESUMED &&
+        homeState.screenPositionState == WooPosHomeState.ScreenPositionState.Products &&
+        homeState.dialogState == WooPosHomeState.DialogState.Hidden
+    LaunchedEffect(isEligible) { viewModel.onEligibilityChanged(isEligible) }
     WooPosPINResetReminderDialog(
-        isVisible = isReady && homeState.dialogState == WooPosHomeState.DialogState.PINResetReminderDialog,
-        onShown = viewModel::onPINResetReminderShown,
-        onDismissRequest = viewModel::dismissPINResetReminder,
-        onConfirm = viewModel::openSecurityFromPINResetReminder,
+        isVisible = isEligible && reminder != null,
+        onShown = viewModel::onShown,
+        onDismissRequest = viewModel::dismiss,
+        onConfirm = {
+            if (viewModel.confirm()) rootController.navigateToSettingsScreen(WooPosSettingsCategory.SECURITY)
+        },
     )
 }
 
