@@ -110,18 +110,9 @@ class WooPosHomeFloatingToolbarViewModelTest {
             .isEqualTo(
                 WooPosHomeFloatingToolbarState.Menu.Visible(
                     listOf(
-                        WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                            title = R.string.woopos_orders_title,
-                            icon = R.drawable.ic_description_filled_24dp,
-                        ),
-                        WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                            title = R.string.woopos_settings_title,
-                            icon = R.drawable.ic_settings_filled_24dp,
-                        ),
-                        WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                            title = R.string.woopos_exit_confirmation_title,
-                            icon = R.drawable.ic_exit_to_app_24dp,
-                        ),
+                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
+                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
                     ),
                     activeRole = null,
                 )
@@ -160,10 +151,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `when MenuItemClicked with ExitPosClicked, then ExitPosClicked event should be sent`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem(
-            title = R.string.woopos_exit_confirmation_title,
-            icon = R.drawable.ic_exit_to_app_24dp
-        )
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
@@ -240,10 +228,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     @Test
     fun `when Exit menu item is clicked, then should track analytics event`() = runTest {
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem(
-            title = R.string.woopos_exit_confirmation_title,
-            icon = R.drawable.ic_exit_to_app_24dp
-        )
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
 
         verify(analyticsTracker).track(ExitTapped)
@@ -253,10 +238,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `when Settings MenuItemClicked, then ToSettings navigation event should be sent`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem(
-            title = R.string.woopos_settings_title,
-            icon = R.drawable.ic_settings_filled_24dp
-        )
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
@@ -270,10 +252,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `when Orders MenuItemClicked, then ToOrders navigation event should be sent`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem(
-            title = R.string.woopos_orders_title,
-            icon = R.drawable.ic_description_filled_24dp
-        )
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
@@ -453,7 +432,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
 
         // THEN
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
-        assertThat(menu.items.single { it.title == R.string.woopos_lock_pos }.enabled).isFalse()
+        assertThat(menu.items).contains(WooPosHomeFloatingToolbarState.Menu.MenuItem.Lock(enabled = false))
     }
 
     @Test
@@ -539,7 +518,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         // WHEN
         viewModel.onUiEvent(
             WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(
-                WooPosHomeFloatingToolbarState.Menu.MenuItem(R.string.woopos_lock_pos, R.drawable.ic_lock)
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Lock(enabled = true)
             )
         )
 

@@ -12,6 +12,7 @@ import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderC
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionControllerFactory
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.MenuItemClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnCardReaderStatusClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked
@@ -127,23 +128,23 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private fun handleMenuItemClicked(event: MenuItemClicked) {
         hideMenu()
 
-        when (event.menuItem.title) {
-            R.string.woopos_lock_pos -> viewModelScope.launch { autoLock.lockManually() }
+        when (event.menuItem) {
+            is Menu.MenuItem.Lock -> viewModelScope.launch { autoLock.lockManually() }
 
-            R.string.woopos_orders_title -> {
+            Menu.MenuItem.Orders -> {
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
                     analyticsTracker.track(GoToOrdersTapped)
                 }
             }
 
-            R.string.woopos_settings_title -> {
+            Menu.MenuItem.Settings -> {
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToSettings)
                 }
             }
 
-            R.string.woopos_exit_confirmation_title ->
+            Menu.MenuItem.Exit ->
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.ExitPosClicked)
                     analyticsTracker.track(ExitTapped)
@@ -197,34 +198,13 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         }
     }
 
-    private val toolbarMenuItems: List<WooPosHomeFloatingToolbarState.Menu.MenuItem>
+    private val toolbarMenuItems: List<Menu.MenuItem>
         get() = buildList {
-            addAll(
-                listOf(
-                    WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                        title = R.string.woopos_orders_title,
-                        icon = R.drawable.ic_description_filled_24dp,
-                    ),
-                    WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                        title = R.string.woopos_settings_title,
-                        icon = R.drawable.ic_settings_filled_24dp,
-                    ),
-                )
-            )
+            add(Menu.MenuItem.Orders)
+            add(Menu.MenuItem.Settings)
             if (accessSession.isEnabled) {
-                add(
-                    WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                        title = R.string.woopos_lock_pos,
-                        icon = R.drawable.ic_lock,
-                        enabled = !autoLock.isPaymentInProgress.value,
-                    )
-                )
+                add(Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value))
             }
-            add(
-                WooPosHomeFloatingToolbarState.Menu.MenuItem(
-                    title = R.string.woopos_exit_confirmation_title,
-                    icon = R.drawable.ic_exit_to_app_24dp,
-                )
-            )
+            add(Menu.MenuItem.Exit)
         }
 }

@@ -432,20 +432,7 @@ fun PreviewWooPosFloatingToolbarStatusConnectedWithMenu() {
             WooPosHomeFloatingToolbarState(
                 cardReaderStatus = WooPosCardReaderStatus.Connected(),
                 menu = Menu.Visible(
-                    listOf(
-                        Menu.MenuItem(
-                            title = R.string.woopos_orders_title,
-                            icon = R.drawable.ic_description_filled_24dp
-                        ),
-                        Menu.MenuItem(
-                            title = R.string.woopos_settings_title,
-                            icon = R.drawable.ic_settings_filled_24dp,
-                        ),
-                        Menu.MenuItem(
-                            title = R.string.woopos_exit_confirmation_title,
-                            icon = R.drawable.ic_exit_to_app_24dp,
-                        ),
-                    ),
+                    listOf(Menu.MenuItem.Orders, Menu.MenuItem.Settings, Menu.MenuItem.Exit),
                     activeRole = WooPosLocalRole.CASHIER,
                 ),
             )
