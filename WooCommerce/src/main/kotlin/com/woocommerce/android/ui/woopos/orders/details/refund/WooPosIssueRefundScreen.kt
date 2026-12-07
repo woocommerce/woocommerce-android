@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -72,7 +73,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
@@ -310,7 +310,7 @@ fun WooPosIssueRefundScreen(
     }
 
     if (modalState != null) {
-        WooPosDialog(
+        Dialog(
             onDismissRequest = {
                 if (!modalIsProcessing) {
                     handleModalBack()
@@ -350,7 +350,7 @@ fun WooPosIssueRefundScreen(
 }
 
 /**
- * The refund modal steps render in a separate [WooPosDialog] window, which does not inherit the host
+ * The refund modal steps render in a separate [Dialog] window, which does not inherit the host
  * Activity's system-bar appearance. Without this the status and navigation bar icons keep their
  * default light-content color and become hard to read against the light surface. Match them to the
  * current theme so they look identical to the "Select items" step rendered in the Activity window.

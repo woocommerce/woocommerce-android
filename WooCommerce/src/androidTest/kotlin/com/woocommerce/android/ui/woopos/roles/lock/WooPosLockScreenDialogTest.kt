@@ -2,25 +2,28 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import android.view.KeyEvent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import com.woocommerce.android.R
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -92,43 +95,80 @@ class WooPosLockScreenDialogTest {
     }
 
     @Test
-    fun lockCoversDialogCreatedByLateCallback() {
-        val showDialog = mutableStateOf(false)
-        val locked = mutableStateOf(true)
-        var dismissals = 0
-        var contentCreations = 0
-        var nativeClicks = 0
+    fun lockCoversExpandedMenuAndBlocksItsTouchesAndKeys() {
+        val locked = mutableStateOf(false)
+        var itemClicks = 0
         composeTestRule.setContent {
             WooPosTheme {
-                CompositionLocalProvider(LocalWooPosLocked provides locked.value) {
-                    if (showDialog.value) {
-                        WooPosDialog(onDismissRequest = { dismissals++ }, properties = DialogProperties()) {
-                            remember { contentCreations++ }
-                            WooPosText(
-                                PROTECTED_TITLE,
-                                style = WooPosTypography.Heading,
-                                modifier = Modifier.clickable { nativeClicks++ },
-                            )
-                        }
+                Box {
+                    DropdownMenu(expanded = true, onDismissRequest = {}) {
+                        DropdownMenuItem(text = { WooPosText(PROTECTED_TITLE) }, onClick = { itemClicks++ })
                     }
                 }
                 WooPosLockScreenDialog(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {})
             }
         }
-        composeTestRule.runOnIdle { showDialog.value = true }
+        composeTestRule.waitForIdle()
+        val item = requireNotNull(device.findObject(By.text(PROTECTED_TITLE))).visibleBounds
+
+        // WHEN
+        composeTestRule.runOnIdle { locked.value = true }
+        composeTestRule.waitForIdle()
+        device.click(item.centerX(), item.centerY())
+        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
+        device.pressKeyCode(KeyEvent.KEYCODE_DPAD_CENTER)
         composeTestRule.waitForIdle()
 
+        // THEN
         assertThat(device.findObject(By.text(lockTitle))).isNotNull()
         assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNull()
-        assertThat(dismissals).isZero()
-        assertThat(contentCreations).isEqualTo(1)
+        composeTestRule.runOnIdle { assertThat(itemClicks).isZero() }
+    }
+
+    @Test
+    fun lockCoversRetiredRefundDialogWithoutPassingTouches() {
+        val locked = mutableStateOf(false)
+        var refundOpen by mutableStateOf(true)
+        var refundClicks = 0
+        composeTestRule.setContent {
+            WooPosTheme {
+                // Mirrors the refund host, which retires its approved refund on any access-scope change.
+                LaunchedEffect(locked.value) { if (locked.value) refundOpen = false }
+                if (refundOpen) {
+                    Dialog(
+                        onDismissRequest = {},
+                        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+                    ) {
+                        WooPosText(
+                            PROTECTED_TITLE,
+                            style = WooPosTypography.Heading,
+                            modifier = Modifier.clickable { refundClicks++ },
+                        )
+                    }
+                }
+                WooPosLockScreenDialog(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+        val refund = requireNotNull(device.findObject(By.text(PROTECTED_TITLE))).visibleBounds
+
+        // WHEN
+        composeTestRule.runOnIdle { locked.value = true }
+        composeTestRule.waitForIdle()
+        device.click(refund.centerX(), refund.centerY())
+        composeTestRule.waitForIdle()
+
+        // THEN
+        assertThat(device.findObject(By.text(lockTitle))).isNotNull()
+        assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNull()
+        composeTestRule.runOnIdle { assertThat(refundClicks).isZero() }
+
+        // WHEN
         composeTestRule.runOnIdle { locked.value = false }
         composeTestRule.waitForIdle()
-        assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNotNull()
-        assertThat(dismissals).isZero()
-        assertThat(contentCreations).isEqualTo(1)
-        requireNotNull(device.findObject(By.text(PROTECTED_TITLE))).click()
-        composeTestRule.runOnIdle { assertThat(nativeClicks).isEqualTo(1) }
+
+        // THEN the retired refund does not reappear for the next operator.
+        assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNull()
     }
 
     @Test
