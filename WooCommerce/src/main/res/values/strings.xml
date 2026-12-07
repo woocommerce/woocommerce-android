@@ -4589,7 +4589,6 @@
     <string name="woopos_scanning_setup_device_other">Other</string>
 
     <string name="woopos_settings_store_information_title">Store information</string>
-    <string name="woopos_webview_update_required">Update Android System WebView to open this page securely.</string>
     <string name="woopos_settings_receipt_information_title">Receipt information</string>
     <string name="woopos_settings_store_general_title">General</string>
     <string name="woopos_settings_store_name_label">Store name</string>

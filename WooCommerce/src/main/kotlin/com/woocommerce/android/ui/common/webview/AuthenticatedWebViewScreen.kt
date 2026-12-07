@@ -12,34 +12,15 @@ import androidx.compose.ui.res.vectorResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosSessionWebView
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import org.wordpress.android.fluxc.network.UserAgent
+import com.woocommerce.android.ui.compose.component.web.WCWebView
 
 @Composable
 fun AuthenticatedWebViewScreen(
-    viewViewModel: AuthenticatedWebViewViewModel,
-    posSession: WooPosAccessSession?,
+    viewModel: AuthenticatedWebViewViewModel,
+    host: AuthenticatedWebViewHost?,
 ) {
-    AuthenticatedWebViewScreen(
-        viewState = viewViewModel.viewState,
-        posSession = posSession,
-        wpcomWebViewAuthenticator = viewViewModel.webViewAuthenticator,
-        userAgent = viewViewModel.userAgent,
-        onUrlLoaded = viewViewModel::onUrlLoaded,
-        onClose = viewViewModel::onClose
-    )
-}
-
-@Composable
-private fun AuthenticatedWebViewScreen(
-    viewState: AuthenticatedWebViewViewModel.ViewState,
-    posSession: WooPosAccessSession?,
-    wpcomWebViewAuthenticator: WebViewAuthenticator,
-    userAgent: UserAgent,
-    onUrlLoaded: (String) -> Unit,
-    onClose: () -> Unit
-) {
+    val viewState = viewModel.viewState
+    val onClose = viewModel::onClose
     BackHandler(onBack = onClose)
     Scaffold(
         topBar = {
@@ -63,14 +44,23 @@ private fun AuthenticatedWebViewScreen(
             )
         }
     ) { paddingValues ->
-        WooPosSessionWebView(
-            url = viewState.urlToLoad,
-            userAgent = userAgent,
-            authenticator = wpcomWebViewAuthenticator,
-            session = posSession,
-            modifier = Modifier.padding(paddingValues).fillMaxSize(),
-            captureBackPresses = viewState.captureBackButton,
-            onUrlLoaded = onUrlLoaded,
-        )
+        val modifier = Modifier.padding(paddingValues).fillMaxSize()
+        if (host == null) {
+            viewModel.DefaultWebContent(modifier)
+        } else {
+            host.AuthenticatedWebContent(viewModel, modifier)
+        }
     }
+}
+
+@Composable
+internal fun AuthenticatedWebViewViewModel.DefaultWebContent(modifier: Modifier) {
+    WCWebView(
+        url = viewState.urlToLoad,
+        userAgent = userAgent,
+        modifier = modifier,
+        onUrlLoaded = ::onUrlLoaded,
+        captureBackPresses = viewState.captureBackButton,
+        authenticator = webViewAuthenticator,
+    )
 }

@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
-import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import dagger.hilt.android.AndroidEntryPoint
@@ -44,12 +43,12 @@ class AuthenticatedWebViewFragment : BaseFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val posSession = WooPosActivity.sessionFor(requireActivity())
+        val host = requireActivity() as? AuthenticatedWebViewHost
         viewLifecycleOwner.lifecycleScope.launch {
-            if (posSession == null && savedInstanceState != null && restorePOS()) return@launch
+            if (host == null && savedInstanceState != null && restorePOS()) return@launch
             (view as ComposeView).setContent {
                 LegacyWooThemeWithBackground {
-                    AuthenticatedWebViewScreen(viewModel, posSession)
+                    AuthenticatedWebViewScreen(viewModel, host)
                 }
             }
         }

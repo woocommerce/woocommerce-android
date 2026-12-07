@@ -1,25 +1,28 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresFeature
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.compose.component.web.WCWebChromeClient
+import com.woocommerce.android.ui.compose.component.web.WCWebView
+import com.woocommerce.android.ui.compose.component.web.WCWebViewClient
+import com.woocommerce.android.ui.compose.component.web.WebViewProgressIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import org.wordpress.android.fluxc.network.UserAgent
 import java.util.UUID
@@ -41,7 +44,7 @@ internal fun WooPosIsolatedWebView(
         WooPosErrorScreen(
             modifier = modifier,
             message = stringResource(R.string.error_cant_open_url),
-            reason = stringResource(R.string.woopos_webview_update_required),
+            reason = stringResource(R.string.something_went_wrong_try_again),
         )
     }
 }
@@ -60,9 +63,7 @@ private fun WooPosMultiProfileWebView(
     captureBackPresses: Boolean,
     onUrlLoaded: (String) -> Unit,
 ) {
-    val currentOnUrlLoaded by rememberUpdatedState(onUrlLoaded)
     var rendererGone by remember { mutableStateOf(false) }
-    var historyView by remember { mutableStateOf<WebView?>(null) }
     if (rendererGone) {
         WooPosErrorScreen(
             modifier = modifier,
@@ -71,10 +72,6 @@ private fun WooPosMultiProfileWebView(
         )
         return
     }
-    BackHandler(enabled = captureBackPresses && historyView != null) {
-        historyView?.goBack()
-    }
-
     val profile = remember {
         val profiles = ProfileStore.getInstance()
         profiles.allProfileNames.filter {
@@ -82,35 +79,45 @@ private fun WooPosMultiProfileWebView(
         }.forEach(profiles::deleteProfile)
         "$processProfilePrefix${UUID.randomUUID()}"
     }
-    AndroidView(
+    val client = remember {
+        object : WCWebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val skipUrl = super.shouldOverrideUrlLoading(view, request)
+                return skipUrl || request?.url?.scheme !in setOf("https", "http")
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                rendererGone = true
+                return true
+            }
+        }
+    }
+    val chromeClient = remember {
+        object : WCWebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: WebChromeClient.FileChooserParams,
+            ) = false
+        }
+    }
+    WCWebView(
+        url = url,
+        userAgent = userAgent,
         modifier = modifier,
-        factory = { context ->
+        onPageFinished = { if (!rendererGone) onUrlLoaded(it) },
+        captureBackPresses = captureBackPresses,
+        disablePopups = true,
+        webViewClient = client,
+        webChromeClient = chromeClient,
+        progressIndicator = WebViewProgressIndicator.None,
+        webViewFactory = { context ->
             WebView(context).apply {
                 WebViewCompat.setProfile(this, profile)
-                settings.userAgentString = userAgent.webViewUserAgent
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
-                webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String) {
-                        if (!rendererGone) currentOnUrlLoaded(url)
-                    }
-
-                    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-                        if (!rendererGone) historyView = view.takeIf { it.canGoBack() }
-                    }
-
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                        request.url.scheme !in setOf("https", "http")
-
-                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                        historyView = null
-                        rendererGone = true
-                        return true
-                    }
-                }
-                loadUrl(url)
             }
         },
         onRelease = { view ->

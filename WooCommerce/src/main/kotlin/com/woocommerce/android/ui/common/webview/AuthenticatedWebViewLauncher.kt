@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.common.webview
 
-import android.app.Activity
 import android.content.Context
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
@@ -12,14 +11,9 @@ import com.woocommerce.android.NavGraphPaymentFlowDirections
 import com.woocommerce.android.NavGraphSettingsDirections
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.findNavController
+import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewHost.Route
 import com.woocommerce.android.ui.main.MainActivity
-import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosWebScope
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webScope
-import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ChromeCustomTabUtils
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.UiHelpers
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import javax.inject.Inject
@@ -27,21 +21,16 @@ import javax.inject.Inject
 class AuthenticatedWebViewLauncher @Inject constructor(
     private val fragment: Fragment,
     private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView,
-    private val featureFlags: FeatureFlagRepository,
 ) {
     private val context: Context
         get() = fragment.requireContext()
 
     fun showAuthenticatedWebView(event: MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView) {
-        val activity = fragment.requireActivity()
-        val scope = WooPosActivity.sessionFor(activity)?.webScope()
-        if (scope == WooPosWebScope.Blocked || (scope == null && isProtectedReader(activity))) {
-            return
-        }
+        val route = (fragment.requireActivity() as? AuthenticatedWebViewHost)?.webViewRoute
+        if (route == Route.Blocked) return
         val navController = findNavController()
 
-        val protectedPOS = scope is WooPosWebScope.Protected
-        if (protectedPOS || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
+        if (route == Route.InApp || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
             val screenTitle = event.screenTitle?.let { UiHelpers.getTextOfUiString(context, it) }
             val action = navController.getAction(event.url, screenTitle)
             navController.navigate(action)
@@ -53,10 +42,6 @@ class AuthenticatedWebViewLauncher @Inject constructor(
             }
         }
     }
-
-    private fun isProtectedReader(activity: Activity): Boolean =
-        activity is WooPosCardReaderOnboardingActivity &&
-            (!featureFlags.areRemoteFlagsLoaded || featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES))
 
     private fun findNavController(): NavController {
         return when (fragment.activity) {
