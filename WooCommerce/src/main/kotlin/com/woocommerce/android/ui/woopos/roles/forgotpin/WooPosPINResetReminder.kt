@@ -7,7 +7,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
-import com.woocommerce.android.util.pairingIdentity
+import com.woocommerce.android.util.siteIdHash
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,10 +20,6 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Remembers which account and store signed out through Forgot PIN, so POS can remind that store to set up
- * PIN protection again. Kept outside the storage that logout clears and outside backups; only hashes are stored.
- */
 @Singleton
 class WooPosPINResetReminder @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -32,38 +28,60 @@ class WooPosPINResetReminder @Inject constructor(
     private val pinStore: WooPosLocalPINStore,
     private val dispatchers: CoroutineDispatchers,
 ) {
+    @ConsistentCopyVisibility
+    data class Pending internal constructor(internal val key: String)
+
     private val mutex = Mutex()
     private val file by lazy { File(context.noBackupFilesDir, FILE_NAME) }
+    private val seenInProcess = mutableSetOf<String>()
 
-    /** Returns the recorded key, or null when the current account and store can't be identified or saved. */
-    suspend fun record(): String? {
+    suspend fun savePending(): Pending? {
         val key = selectedSite.getOrNull()?.reminderKey() ?: return null
-        return key.takeIf { update { it + key } }
+        return mutex.withLock {
+            if (!updateFile { it + key }) return@withLock null
+            seenInProcess.remove(key)
+            Pending(key)
+        }
     }
 
-    suspend fun withdraw(key: String) {
-        update { it - key }
+    suspend fun removePending(reminder: Pending) {
+        mutex.withLock { updateFile { it - reminder.key } }
     }
 
-    /** True when the current account and store signed out through Forgot PIN and still have no Admin PIN. */
-    suspend fun isDue(): Boolean {
+    suspend fun findPending(): Pending? {
         val site = selectedSite.getOrNull()
         val key = site?.reminderKey()
-        if (site == null || key == null || key !in read()) return false
-        val hasAdminPIN = pinStore.getPINs(site.id).map { WooPosLocalRole.ADMIN in it }.getOrElse { return false }
-        if (hasAdminPIN) withdraw(key)
-        return !hasAdminPIN
+        if (site == null || key == null || !hasPendingReminder(key)) return null
+        val hasAdminPIN = pinStore.getPINs(site.id).map { WooPosLocalRole.ADMIN in it }.getOrElse { return null }
+        if (selectedSite.getOrNull()?.reminderKey() != key) return null
+        val pending = Pending(key)
+        if (hasAdminPIN) markShown(pending)
+        return pending.takeUnless { hasAdminPIN }
     }
 
-    suspend fun acknowledge() {
-        selectedSite.getOrNull()?.reminderKey()?.let { withdraw(it) }
+    suspend fun markShown(reminder: Pending) {
+        val key = reminder.key
+        if (selectedSite.getOrNull()?.reminderKey() != key) return
+        mutex.withLock {
+            seenInProcess.add(key)
+            if (updateFile { it - key }) seenInProcess.remove(key)
+        }
     }
 
-    // WordPress.com logins match by account and site ID; site credential logins by login name and store URL.
+    private suspend fun hasPendingReminder(key: String): Boolean = mutex.withLock {
+        if (key in seenInProcess) {
+            if (updateFile { it - key }) seenInProcess.remove(key)
+            false
+        } else {
+            key in read()
+        }
+    }
+
     private fun SiteModel.reminderKey(): String? {
         val wpComAccount = accountRepository.getUserAccount()
         val key = if (wpComAccount != null) {
-            val store = pairingIdentity()?.siteHash ?: return null
+            val siteId = remoteId().value.takeIf { it != 0L } ?: return null
+            val store = siteIdHash(siteId)
             "wpcom:${wpComAccount.userId}:$store"
         } else {
             val login = username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
@@ -81,18 +99,16 @@ class WooPosPINResetReminder @Inject constructor(
         "$scheme://$host$port${uri.path.orEmpty().trimEnd('/')}"
     }.getOrNull()
 
-    private suspend fun read(): Set<String> = mutex.withLock {
-        withContext(dispatchers.io) {
-            try {
-                readFile()
-            } catch (e: IOException) {
-                WooLog.e(WooLog.T.POS, "Unable to read the PIN reset reminder: ${e.javaClass.simpleName}")
-                emptySet()
-            }
+    private suspend fun read(): Set<String> = withContext(dispatchers.io) {
+        try {
+            readFile()
+        } catch (e: IOException) {
+            WooLog.e(WooLog.T.POS, "Unable to read the PIN reset reminder: ${e.javaClass.simpleName}")
+            emptySet()
         }
     }
 
-    private suspend fun update(transform: (Set<String>) -> Set<String>): Boolean = mutex.withLock {
+    private suspend fun updateFile(transform: (Set<String>) -> Set<String>): Boolean =
         withContext(dispatchers.io) {
             try {
                 val keys = transform(readFile())
@@ -105,9 +121,7 @@ class WooPosPINResetReminder @Inject constructor(
                 false
             }
         }
-    }
 
-    // A failed read must fail the update too, so other stores' reminders are not overwritten.
     private fun readFile(): Set<String> =
         if (file.exists()) file.readLines().filter { it.isNotBlank() }.toSet() else emptySet()
 

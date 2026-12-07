@@ -8,7 +8,6 @@ import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
-/** Signs out with the same steps as Settings → Log out, and records a PIN reset reminder for this account and store. */
 class WooPosForgotPINSignOut @Inject constructor(
     private val reminder: WooPosPINResetReminder,
     private val accountRepository: AccountRepository,
@@ -17,22 +16,20 @@ class WooPosForgotPINSignOut @Inject constructor(
     private val statsWidgetUpdaters: WidgetUpdater.StatsWidgetUpdaters,
 ) {
     suspend operator fun invoke(): Boolean {
-        // Recorded first: logout clears the account and store that identify the reminder.
-        val reminderKey = reminder.record()
+        val pendingReminder = reminder.savePending()
         val isSignedOut = try {
             accountRepository.logout()
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // Cleanup may already have cleared PINs, so the reminder stays; it is skipped if an Admin PIN remains.
+            // Logout may fail after removing the PINs.
             WooLog.e(WooLog.T.POS, "Forgot PIN sign-out failed: ${e.javaClass.simpleName}")
             return false
         }
         if (!isSignedOut) {
-            reminderKey?.let { reminder.withdraw(it) }
+            pendingReminder?.let { reminder.removePending(it) }
             return false
         }
-        // Logout already succeeded; these steps must not stop login from opening.
         runCatching { clearCardReaderData() }
         runCatching { notificationMessageHandler.removeAllNotificationsFromSystemsBar() }
         runCatching { statsWidgetUpdaters.updateTodayWidget() }

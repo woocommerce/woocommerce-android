@@ -42,6 +42,8 @@ class WooPosAccessSession @Inject constructor(
 
     val isEnabled: Boolean get() = flagEnabled && _state.value != WooPosAccessSessionState.Unprotected
 
+    internal fun canSetUpPINs(): Boolean = flagEnabled && allows(WooPosCapability.MANAGE_STORE_SETTINGS)
+
     @AnyThread
     fun allows(capability: WooPosCapability): Boolean =
         !flagEnabled || (isSessionCurrent && _state.value.allows(capability))

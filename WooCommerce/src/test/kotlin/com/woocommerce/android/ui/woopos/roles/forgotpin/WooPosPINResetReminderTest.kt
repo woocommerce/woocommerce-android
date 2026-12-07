@@ -41,48 +41,48 @@ class WooPosPINResetReminderTest {
 
     @Test
     fun `given no Forgot PIN sign-out, when POS opens, then no reminder is due`() = runTest {
-        assertThat(reminder().isDue()).isFalse()
+        assertThat(reminder().findPending()).isNull()
     }
 
     @Test
     fun `given a recorded sign-out, when the same account opens the same store after restart, then it is due`() =
         runTest {
             // GIVEN
-            reminder().record()
+            reminder().savePending()
 
             // WHEN
             val restarted = reminder()
 
             // THEN
-            assertThat(restarted.isDue()).isTrue()
+            assertThat(restarted.findPending()).isNotNull()
         }
 
     @Test
     fun `given a recorded sign-out, when another account opens the store, then no reminder is due`() = runTest {
         // GIVEN
         val reminder = reminder()
-        reminder.record()
+        reminder.savePending()
 
         // WHEN
         account = AccountModel().apply { userId = 8 }
 
         // THEN
-        assertThat(reminder.isDue()).isFalse()
+        assertThat(reminder.findPending()).isNull()
         account = AccountModel().apply { userId = 7 }
-        assertThat(reminder.isDue()).isTrue()
+        assertThat(reminder.findPending()).isNotNull()
     }
 
     @Test
     fun `given a recorded sign-out, when the account opens another store, then no reminder is due`() = runTest {
         // GIVEN
         val reminder = reminder()
-        reminder.record()
+        reminder.savePending()
 
         // WHEN
         site = site(remoteId = 200, username = "merchant")
 
         // THEN
-        assertThat(reminder.isDue()).isFalse()
+        assertThat(reminder.findPending()).isNull()
     }
 
     @Test
@@ -91,15 +91,15 @@ class WooPosPINResetReminderTest {
         account = null
         site = site(remoteId = 0, username = "shop-manager")
         val reminder = reminder()
-        reminder.record()
+        reminder.savePending()
 
         // WHEN
         site = site(remoteId = 0, username = "another-user")
 
         // THEN
-        assertThat(reminder.isDue()).isFalse()
+        assertThat(reminder.findPending()).isNull()
         site = site(remoteId = 0, username = "shop-manager")
-        assertThat(reminder.isDue()).isTrue()
+        assertThat(reminder.findPending()).isNotNull()
     }
 
     @Test
@@ -107,62 +107,96 @@ class WooPosPINResetReminderTest {
         runTest {
             // GIVEN
             val reminder = reminder()
-            reminder.record()
+            reminder.savePending()
             pins = Result.success(mapOf(WooPosLocalRole.ADMIN to WooPosPINHash.create("1111")))
 
             // WHEN
-            val isDue = reminder.isDue()
+            val pending = reminder.findPending()
 
             // THEN
-            assertThat(isDue).isFalse()
+            assertThat(pending).isNull()
             pins = Result.success(emptyMap())
-            assertThat(reminder.isDue()).isFalse()
+            assertThat(reminder.findPending()).isNull()
         }
 
     @Test
     fun `given PINs can't be read, when POS opens, then the reminder waits for the next entry`() = runTest {
         // GIVEN
         val reminder = reminder()
-        reminder.record()
+        reminder.savePending()
         pins = Result.failure(WooPosPINError.StorageFailure)
 
         // WHEN
-        val isDue = reminder.isDue()
+        val pending = reminder.findPending()
 
         // THEN
-        assertThat(isDue).isFalse()
+        assertThat(pending).isNull()
         pins = Result.success(emptyMap())
-        assertThat(reminder.isDue()).isTrue()
+        assertThat(reminder.findPending()).isNotNull()
     }
 
     @Test
     fun `given a due reminder, when acknowledged, then it is not due again after restart`() = runTest {
         // GIVEN
         val reminder = reminder()
-        reminder.record()
+        reminder.savePending()
 
         // WHEN
-        reminder.acknowledge()
+        reminder.markShown(checkNotNull(reminder.findPending()))
 
         // THEN
-        assertThat(reminder().isDue()).isFalse()
+        assertThat(reminder().findPending()).isNull()
+    }
+
+    @Test
+    fun `given acknowledgment can't be written, when POS checks again, then it suppresses and retries it`() = runTest {
+        // GIVEN
+        val reminder = reminder()
+        val key = checkNotNull(reminder.savePending())
+        val temporary = temporaryFolder.newFolder("woopos-pin-reset-reminder.tmp")
+
+        // WHEN
+        reminder.markShown(key)
+
+        // THEN
+        assertThat(reminder.findPending()).isNull()
+        assertThat(reminder().findPending()).isEqualTo(key)
+        assertThat(temporary.delete()).isTrue()
+        assertThat(reminder.findPending()).isNull()
+        assertThat(reminder().findPending()).isNull()
+    }
+
+    @Test
+    fun `given the account changes before presentation, when acknowledging the old key, then it remains`() = runTest {
+        // GIVEN
+        val reminder = reminder()
+        val key = checkNotNull(reminder.savePending())
+        account = AccountModel().apply { userId = 8 }
+
+        // WHEN
+        reminder.markShown(key)
+
+        // THEN
+        assertThat(reminder.findPending()).isNull()
+        account = AccountModel().apply { userId = 7 }
+        assertThat(reminder.findPending()).isEqualTo(key)
     }
 
     @Test
     fun `given reminders for two stores, when one is withdrawn, then the other stays due`() = runTest {
         // GIVEN
         val reminder = reminder()
-        val first = checkNotNull(reminder.record())
+        val first = checkNotNull(reminder.savePending())
         site = site(remoteId = 200, username = "merchant")
-        reminder.record()
+        reminder.savePending()
 
         // WHEN
-        reminder.withdraw(first)
+        reminder.removePending(first)
 
         // THEN
-        assertThat(reminder.isDue()).isTrue()
+        assertThat(reminder.findPending()).isNotNull()
         site = site(remoteId = 100, username = "merchant")
-        assertThat(reminder.isDue()).isFalse()
+        assertThat(reminder.findPending()).isNull()
     }
 
     @Test
@@ -171,7 +205,7 @@ class WooPosPINResetReminderTest {
         site = null
 
         // WHEN
-        val key = reminder().record()
+        val key = reminder().savePending()
 
         // THEN
         assertThat(key).isNull()
@@ -179,9 +213,16 @@ class WooPosPINResetReminderTest {
     }
 
     @Test
+    fun `given a WordPress com account without a store ID, when saving, then no reminder is saved`() = runTest {
+        site = site(remoteId = 0, username = "merchant")
+
+        assertThat(reminder().savePending()).isNull()
+    }
+
+    @Test
     fun `given a recorded sign-out, when stored, then the file holds no account or store identifiers`() = runTest {
         // WHEN
-        reminder().record()
+        reminder().savePending()
 
         // THEN
         val stored = temporaryFolder.root.listFiles().orEmpty().joinToString { it.readText() }
@@ -195,13 +236,13 @@ class WooPosPINResetReminderTest {
             account = null
             site = site(remoteId = 0, username = "Shop-Manager")
             val reminder = reminder()
-            reminder.record()
+            reminder.savePending()
 
             // WHEN
             site = site(remoteId = 0, username = "shop-manager ")
 
             // THEN
-            assertThat(reminder.isDue()).isTrue()
+            assertThat(reminder.findPending()).isNotNull()
         }
 
     @Test
@@ -211,7 +252,7 @@ class WooPosPINResetReminderTest {
             val unreadable = temporaryFolder.root.resolve("woopos-pin-reset-reminder").apply { mkdirs() }
 
             // WHEN
-            val key = reminder().record()
+            val key = reminder().savePending()
 
             // THEN
             assertThat(key).isNull()
@@ -225,13 +266,13 @@ class WooPosPINResetReminderTest {
             account = null
             site = site(remoteId = 0, username = "shop-manager")
             val reminder = reminder()
-            reminder.record()
+            reminder.savePending()
 
             // WHEN
             site = site(remoteId = 300, username = "shop-manager")
 
             // THEN
-            assertThat(reminder.isDue()).isTrue()
+            assertThat(reminder.findPending()).isNotNull()
         }
 
     @Test
@@ -241,14 +282,14 @@ class WooPosPINResetReminderTest {
             account = null
             site = site(remoteId = 0, username = "shop-manager", url = "https://Store.example/")
             val reminder = reminder()
-            reminder.record()
+            reminder.savePending()
 
             // THEN
             site = site(remoteId = 0, username = "shop-manager", url = "https://store.example")
-            assertThat(reminder.isDue()).isTrue()
+            assertThat(reminder.findPending()).isNotNull()
             listOf("http://store.example", "https://www.store.example", "https://store.example/shop").forEach {
                 site = site(remoteId = 0, username = "shop-manager", url = it)
-                assertThat(reminder.isDue()).isFalse()
+                assertThat(reminder.findPending()).isNull()
             }
         }
 

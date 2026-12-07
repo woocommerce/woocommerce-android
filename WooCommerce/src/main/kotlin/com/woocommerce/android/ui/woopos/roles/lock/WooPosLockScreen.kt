@@ -143,6 +143,7 @@ private fun BoxWithConstraintsScope.LockContent(
     }
 
     val title = stringResource(R.string.woopos_lock_enter_pin)
+    val forgotPINEnabled = !intro.isActive && state.canUseForgotPIN
     Box(
         Modifier
             .fillMaxSize()
@@ -208,16 +209,15 @@ private fun BoxWithConstraintsScope.LockContent(
             )
             if (!isCompactHeight) {
                 ForgotPINButton(
-                    enabled = !intro.isActive,
+                    enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                    modifier = contentModifier.padding(top = metrics.keySpacing),
+                    modifier = contentModifier.padding(top = metrics.sectionSpacing),
                 )
             }
         }
         if (isCompactHeight) {
-            // A short landscape window has no height to spare below the keys, but has room beside them.
             ForgotPINButton(
-                enabled = !intro.isActive,
+                enabled = forgotPINEnabled,
                 onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
                 modifier = contentModifier.align(Alignment.BottomEnd)
                     .padding(end = metrics.horizontalPadding, bottom = layout.verticalPadding),
@@ -277,7 +277,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     val footerHeight = if (isCompactHeight) {
         0.dp
     } else {
-        metrics.keySpacing + max(FORGOT_PIN_MIN_HEIGHT, forgotPINTextHeight)
+        metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, forgotPINTextHeight)
     }
     val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
         PIN_PAD_PHONE_KEY_SIZE
@@ -306,7 +306,8 @@ private fun ForgotPINButton(enabled: Boolean, onClick: () -> Unit, modifier: Mod
         WooPosText(
             text = stringResource(R.string.woopos_lock_forgot_pin),
             style = FORGOT_PIN_STYLE,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = WooPosTheme.colors.onSurfaceVariantHighest,
+            fontWeight = FontWeight.Normal,
             textDecoration = TextDecoration.Underline,
             textAlign = TextAlign.Center,
         )
@@ -440,4 +441,4 @@ private val CONTENT_MAX_WIDTH = 420.dp
 private val COMPACT_HEIGHT = 480.dp
 private val STATUS_ROW_HEIGHT = 24.dp
 private val FORGOT_PIN_MIN_HEIGHT = 48.dp
-private val FORGOT_PIN_STYLE = WooPosTypography.BodyMedium
+private val FORGOT_PIN_STYLE = WooPosTypography.BodySmall

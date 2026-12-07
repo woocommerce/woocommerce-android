@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -12,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
@@ -22,6 +25,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINRecoveryActions
 
 @Composable
 internal fun WooPosForgotPINDialog(
@@ -35,7 +39,7 @@ internal fun WooPosForgotPINDialog(
         onDismissRequest = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosText(
@@ -43,13 +47,15 @@ internal fun WooPosForgotPINDialog(
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
             WooPosText(
                 text = stringResource(R.string.woopos_forgot_pin_log_out_message),
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
             if (state == WooPosForgotPINState.FAILED) {
                 Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
@@ -57,21 +63,27 @@ internal fun WooPosForgotPINDialog(
                     text = stringResource(R.string.woopos_forgot_pin_log_out_failed),
                     style = WooPosTypography.BodyMedium,
                     color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
                 )
             }
-            Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
-            WooPosButton(
-                text = stringResource(R.string.signout),
-                state = if (isSigningOut) WooPosButtonState.LOADING else WooPosButtonState.ENABLED,
-                onClick = { onUIEvent(WooPosLockScreenUIEvent.SignOutConfirmed) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-            WooPosOutlinedButton(
-                text = stringResource(R.string.cancel),
-                state = if (isSigningOut) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED,
-                onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) },
-                modifier = Modifier.fillMaxWidth(),
+            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
+            WooPosPINRecoveryActions(
+                primary = { modifier ->
+                    WooPosButton(
+                        text = stringResource(R.string.signout),
+                        state = if (isSigningOut) WooPosButtonState.LOADING else WooPosButtonState.ENABLED,
+                        onClick = { onUIEvent(WooPosLockScreenUIEvent.SignOutConfirmed) },
+                        modifier = modifier,
+                    )
+                },
+                secondary = { modifier ->
+                    WooPosOutlinedButton(
+                        text = stringResource(R.string.cancel),
+                        state = if (isSigningOut) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED,
+                        onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) },
+                        modifier = modifier,
+                    )
+                },
             )
         }
     }

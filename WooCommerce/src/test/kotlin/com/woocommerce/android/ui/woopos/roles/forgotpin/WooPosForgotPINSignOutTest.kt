@@ -17,7 +17,7 @@ import org.mockito.kotlin.whenever
 
 class WooPosForgotPINSignOutTest {
     private val reminder: WooPosPINResetReminder = mock {
-        on { record() } doReturn KEY
+        on { savePending() } doReturn PENDING_REMINDER
     }
     private val accountRepository: AccountRepository = mock()
     private val clearCardReaderData: ClearCardReaderDataAction = mock()
@@ -43,17 +43,17 @@ class WooPosForgotPINSignOutTest {
             // THEN
             assertThat(result).isTrue()
             inOrder(reminder, accountRepository, clearCardReaderData) {
-                verify(reminder).record()
+                verify(reminder).savePending()
                 verify(accountRepository).logout()
                 verify(clearCardReaderData).invoke()
             }
-            verify(reminder, never()).withdraw(any())
+            verify(reminder, never()).removePending(any())
             verify(notificationMessageHandler).removeAllNotificationsFromSystemsBar()
             verify(statsWidgetUpdaters).updateTodayWidget()
         }
 
     @Test
-    fun `given logout fails, when signing out, then the reminder is withdrawn and POS data stays`() = runTest {
+    fun `given logout fails, when signing out, then the reminder is removed and POS data stays`() = runTest {
         // GIVEN
         whenever(accountRepository.logout()).thenReturn(false)
 
@@ -62,7 +62,7 @@ class WooPosForgotPINSignOutTest {
 
         // THEN
         assertThat(result).isFalse()
-        verify(reminder).withdraw(KEY)
+        verify(reminder).removePending(PENDING_REMINDER)
         verify(clearCardReaderData, never()).invoke()
     }
 
@@ -77,13 +77,13 @@ class WooPosForgotPINSignOutTest {
 
             // THEN
             assertThat(result).isFalse()
-            verify(reminder, never()).withdraw(any())
+            verify(reminder, never()).removePending(any())
         }
 
     @Test
     fun `given the reminder can't be recorded, when signing out, then sign-out still completes`() = runTest {
         // GIVEN
-        whenever(reminder.record()).thenReturn(null)
+        whenever(reminder.savePending()).thenReturn(null)
         whenever(accountRepository.logout()).thenReturn(true)
 
         // WHEN
@@ -110,6 +110,6 @@ class WooPosForgotPINSignOutTest {
     }
 
     private companion object {
-        const val KEY = "reminder-key"
+        val PENDING_REMINDER = WooPosPINResetReminder.Pending("reminder-key")
     }
 }

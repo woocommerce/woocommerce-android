@@ -63,12 +63,17 @@ class WooPosHomeViewModel @Inject constructor(
     private val _navigationEvent = MutableSharedFlow<NavigationEvent>()
     val navigationEvent: SharedFlow<NavigationEvent> = _navigationEvent
 
+    private var activePINResetReminder: WooPosPINResetReminder.Pending? = null
+    private var presentedPINResetReminder: WooPosPINResetReminder.Pending? = null
+
     init {
+        if (_state.value.dialogState == DialogState.PINResetReminderDialog) {
+            dismissPINResetReminder()
+        }
         listenBottomEvents()
         viewModelScope.launch {
             soundHelper.preloadChaChing()
         }
-        viewModelScope.launch { syncPINResetReminder() }
     }
 
     override fun onCleared() {
@@ -96,7 +101,6 @@ class WooPosHomeViewModel @Inject constructor(
 
             WooPosHomeUIEvent.ExitConfirmationDialogDismissed,
             WooPosHomeUIEvent.DismissScanningSetupDialog,
-            WooPosHomeUIEvent.PINResetReminderDismissed,
             WooPosHomeUIEvent.DismissCardReaderConnectionDialog,
             WooPosHomeUIEvent.DismissReceiptPrinterSetupDialog,
             WooPosHomeUIEvent.DismissPrintReceiptFailureDialog -> {
@@ -131,28 +135,33 @@ class WooPosHomeViewModel @Inject constructor(
             is WooPosHomeUIEvent.OnBarcodeEvent -> {
                 sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
             }
-
-            WooPosHomeUIEvent.PINResetReminderShown -> viewModelScope.launch { pinResetReminder.acknowledge() }
-
-            WooPosHomeUIEvent.PINResetReminderConfirmed -> openSecurityFromPINResetReminder()
         }
     }
 
-    private suspend fun syncPINResetReminder() {
-        val isDue = pinResetReminder.isDue()
-        val dialogState = _state.value.dialogState
-        _state.value = when {
-            isDue && dialogState == DialogState.Hidden ->
-                _state.value.copy(dialogState = DialogState.PINResetReminderDialog)
-            !isDue && dialogState == DialogState.PINResetReminderDialog ->
-                _state.value.copy(dialogState = DialogState.Hidden)
-            else -> return
-        }
+    suspend fun showPINResetReminderIfDue() {
+        if (_state.value.dialogState != DialogState.Hidden) return
+        val pending = pinResetReminder.findPending() ?: return
+        if (_state.value.dialogState != DialogState.Hidden || pending == presentedPINResetReminder) return
+        activePINResetReminder = pending
+        _state.value = _state.value.copy(dialogState = DialogState.PINResetReminderDialog)
     }
 
-    private fun openSecurityFromPINResetReminder() {
+    fun onPINResetReminderShown() {
+        val pending = activePINResetReminder ?: return
+        if (pending == presentedPINResetReminder) return
+        presentedPINResetReminder = pending
+        viewModelScope.launch { pinResetReminder.markShown(pending) }
+    }
+
+    fun dismissPINResetReminder() {
         if (_state.value.dialogState != DialogState.PINResetReminderDialog) return
+        activePINResetReminder = null
         _state.value = _state.value.copy(dialogState = DialogState.Hidden)
+    }
+
+    fun openSecurityFromPINResetReminder() {
+        if (_state.value.dialogState != DialogState.PINResetReminderDialog) return
+        dismissPINResetReminder()
         viewModelScope.launch { _navigationEvent.emit(NavigationEvent.ToSecuritySettings) }
     }
 
