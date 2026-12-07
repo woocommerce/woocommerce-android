@@ -30,7 +30,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.authenticate
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.util.ext.isGestureNavigation
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
-import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.parcelable
 import dagger.hilt.android.AndroidEntryPoint
@@ -44,15 +43,14 @@ class WooPosCardReaderOnboardingActivity :
     @Inject lateinit var featureFlags: FeatureFlagRepository
 
     private val posSession get() = WooPosActivity.sessionFor(this)
-    private val rolesOff get() =
-        featureFlags.areRemoteFlagsLoaded && !featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)
+    private val canUseDefaultWebView get() = !WooPosActivity.requiresStartupAdmission(featureFlags)
 
     override val webViewRoute: Route
         get() = when (posSession?.webScope()) {
             is WooPosWebScope.Protected -> Route.InApp
             WooPosWebScope.Unprotected -> Route.Default
             WooPosWebScope.Blocked -> Route.Blocked
-            null -> if (rolesOff) Route.Default else Route.Blocked
+            null -> if (canUseDefaultWebView) Route.Default else Route.Blocked
         }
 
     @Composable
@@ -68,7 +66,7 @@ class WooPosCardReaderOnboardingActivity :
                 viewModel.viewState.captureBackButton,
                 viewModel::onUrlLoaded,
             )
-        } else if (rolesOff) {
+        } else if (canUseDefaultWebView) {
             viewModel.DefaultWebContent(modifier)
         }
     }
