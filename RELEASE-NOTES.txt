@@ -4,6 +4,7 @@
 
 26.3
 -----
+- [Internal] Login: approving the browser login after editing the password on the store credentials screen no longer crashes the app [https://github.com/woocommerce/woocommerce-android/pull/16999]
 - [*] [POS] A double tap on Continue in Review refund no longer cancels the refund [https://github.com/woocommerce/woocommerce-android/pull/16987]
 - [*] [POS] Tablets show a short onboarding guide the first time POS is opened [https://github.com/woocommerce/woocommerce-android/pull/16982]
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]

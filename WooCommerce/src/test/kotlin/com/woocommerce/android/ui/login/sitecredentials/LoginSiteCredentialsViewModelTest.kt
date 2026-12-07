@@ -1630,6 +1630,31 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
 
             assertThat(viewModel.event.value).isInstanceOf(ShowApplicationPasswordTutorialScreen::class.java)
             verify(unexpectedResponseTracker).trackErrorShown(LOGIN_PAGE_FAILURE)
+            verify(repository).fetchSiteForBrowserLogin(SITE_URL)
+        }
+
+    @Test
+    fun `given the password is edited after the alert, when the browser login is approved, then save the application password for the fetched site`() =
+        testBlocking {
+            // GIVEN
+            whenever(repository.login(SITE_URL, USERNAME, PASSWORD, DEFAULT_ENDPOINTS))
+                .thenReturn(Result.failure(unexpectedResponseError()))
+            setup()
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+                viewModel.onUnexpectedResponseDismissClick()
+                viewModel.onPasswordChanged(CORRECT_PASSWORD)
+                viewModel.onUnexpectedResponseBrowserLoginClick()
+                advanceUntilIdle()
+                viewModel.onWebAuthorizationUrlLoaded(WEB_SUCCESS_URL)
+                advanceUntilIdle()
+            }
+
+            // THEN
+            verify(repository).saveApplicationPassword(SITE_ID, USERNAME, PASSWORD)
         }
 
     @Test
