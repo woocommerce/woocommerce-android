@@ -978,7 +978,6 @@ class OrderListViewModel @Inject constructor(
         if (notificationChannelsHandler.checkNewOrderNotificationSound() == NewOrderNotificationSoundStatus.DISABLED &&
             !appPrefs.chaChingSoundIssueDialogDismissed
         ) {
-            var shouldRestoreSound = false
             analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_SHOWN)
             triggerEvent(
                 Event.ShowDialog(
@@ -988,24 +987,17 @@ class OrderListViewModel @Inject constructor(
                     negativeButtonId = R.string.cha_ching_sound_issue_dialog_keep_silent,
                     positiveBtnAction = { _, _ ->
                         appPrefs.chaChingSoundIssueDialogDismissed = true
-                        shouldRestoreSound = true
+                        orderNotificationSoundFixHandler.fix(
+                            source = OrderNotificationSoundFixHandler.Source.ORDER_LIST,
+                            coroutineScope = this,
+                            triggerEvent = ::triggerEvent
+                        )
                     },
                     negativeBtnAction = { _, _ ->
                         analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
                         appPrefs.chaChingSoundIssueDialogDismissed = true
                     },
-                    cancelable = false,
-                    // WooDialog ignores a second dialog while the first one is still registered, so the sound fix
-                    // (which may show a fallback dialog) runs once the first dialog has been dismissed
-                    onDismiss = {
-                        if (shouldRestoreSound) {
-                            orderNotificationSoundFixHandler.fix(
-                                source = OrderNotificationSoundFixHandler.Source.ORDER_LIST,
-                                coroutineScope = this,
-                                triggerEvent = ::triggerEvent
-                            )
-                        }
-                    }
+                    cancelable = false
                 )
             )
         }
