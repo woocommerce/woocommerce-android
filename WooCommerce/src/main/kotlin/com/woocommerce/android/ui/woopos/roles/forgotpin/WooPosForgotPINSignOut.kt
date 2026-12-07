@@ -22,9 +22,8 @@ class WooPosForgotPINSignOut @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // Logout may fail after removing the PINs.
             WooLog.e(WooLog.T.POS, "Forgot PIN sign-out failed: ${e.javaClass.simpleName}")
-            return false
+            false
         }
         if (!isSignedOut) {
             pendingReminder?.let { reminder.removePending(it) }

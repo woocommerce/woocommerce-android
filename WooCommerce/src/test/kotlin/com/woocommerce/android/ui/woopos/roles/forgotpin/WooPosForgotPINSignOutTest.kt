@@ -67,7 +67,7 @@ class WooPosForgotPINSignOutTest {
     }
 
     @Test
-    fun `given logout throws, when signing out, then it fails and keeps the reminder for possibly cleared PINs`() =
+    fun `given logout throws, when signing out, then the pending reminder is removed`() =
         runTest {
             // GIVEN
             whenever(accountRepository.logout()).thenThrow(IllegalStateException())
@@ -77,7 +77,8 @@ class WooPosForgotPINSignOutTest {
 
             // THEN
             assertThat(result).isFalse()
-            verify(reminder, never()).removePending(any())
+            verify(reminder).removePending(PENDING_REMINDER)
+            verify(clearCardReaderData, never()).invoke()
         }
 
     @Test
