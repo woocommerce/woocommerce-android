@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -545,11 +546,13 @@ class WooPosSettingsViewModelTest {
         viewModel.showAppPinningGuide()
         sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
         advanceUntilIdle()
+        runCurrent()
         val whileLocked = closeRequests
 
         // WHEN
         sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
         advanceUntilIdle()
+        runCurrent()
 
         // THEN
         assertThat(whileLocked).isZero()
@@ -569,6 +572,7 @@ class WooPosSettingsViewModelTest {
         // WHEN
         sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
         advanceUntilIdle()
+        runCurrent()
 
         // THEN
         assertThat(closeRequests).isZero()

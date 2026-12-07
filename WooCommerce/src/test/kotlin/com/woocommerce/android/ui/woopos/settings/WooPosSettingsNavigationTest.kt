@@ -18,8 +18,10 @@ class WooPosSettingsNavigationTest {
     @Test
     fun `given a payment result is open, when POS locks, then the payment result stays`() {
         // GIVEN
-        whenever(controller.currentBackStackEntry).thenReturn(entry("paymentsuccess"))
-        whenever(controller.previousBackStackEntry).thenReturn(entry(SETTINGS_ROUTE))
+        val payment = entry("paymentsuccess")
+        val settings = entry(SETTINGS_ROUTE)
+        whenever(controller.currentBackStackEntry).thenReturn(payment)
+        whenever(controller.previousBackStackEntry).thenReturn(settings)
 
         // WHEN
         controller.closeSettingsOnLock()
@@ -31,7 +33,8 @@ class WooPosSettingsNavigationTest {
     @Test
     fun `given ordinary Settings is open, when POS locks, then POS returns to the register`() {
         // GIVEN
-        whenever(controller.currentBackStackEntry).thenReturn(entry(SETTINGS_ROUTE))
+        val settings = entry(SETTINGS_ROUTE)
+        whenever(controller.currentBackStackEntry).thenReturn(settings)
 
         // WHEN
         controller.closeSettingsOnLock()
@@ -43,7 +46,8 @@ class WooPosSettingsNavigationTest {
     @Test
     fun `given Settings shows a dialog kept behind the lock, when POS locks, then Settings stays`() {
         // GIVEN
-        whenever(controller.currentBackStackEntry).thenReturn(entry(SETTINGS_ROUTE, keepsDialog = true))
+        val settings = entry(SETTINGS_ROUTE, keepsDialog = true)
+        whenever(controller.currentBackStackEntry).thenReturn(settings)
 
         // WHEN
         controller.closeSettingsOnLock()
@@ -55,8 +59,10 @@ class WooPosSettingsNavigationTest {
     @Test
     fun `given a page opened from Settings, when POS locks, then the page and Settings close together`() {
         // GIVEN
-        whenever(controller.currentBackStackEntry).thenReturn(entry(WEBVIEW_DESTINATION))
-        whenever(controller.previousBackStackEntry).thenReturn(entry(SETTINGS_ROUTE))
+        val web = entry(WEBVIEW_DESTINATION)
+        val settings = entry(SETTINGS_ROUTE)
+        whenever(controller.currentBackStackEntry).thenReturn(web)
+        whenever(controller.previousBackStackEntry).thenReturn(settings)
 
         // WHEN
         controller.closeSettingsOnLock()
