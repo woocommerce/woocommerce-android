@@ -4138,6 +4138,7 @@
     <string name="woopos_settings_help_get_support_subtitle">Contact our support team</string>
 
     <string name="woopos_exit_confirmation_title">Exit POS</string>
+    <string name="woopos_exit_unpin_first">Unpin Woo before exiting POS.</string>
     <string name="woopos_get_support_title">Get Support</string>
     <string name="woopos_product_limitations_title">Where are my products?</string>
     <string name="woopos_documentation_title">Documentation</string>

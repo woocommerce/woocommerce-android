@@ -37,6 +37,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.wordpress.android.util.ToastUtils
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 
@@ -78,8 +80,8 @@ class WooPosActivity : AppCompatActivity() {
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
 
     private val accessSession get() = accessSessionProvider.get()
+    private val launchedInSeparateTask get() = intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0
     private var saleSiteId: Int? = null
-    private var coveredActivity: WeakReference<Activity>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // POS is session-based: cart, product cache, order cache, and data source selection
@@ -103,7 +105,8 @@ class WooPosActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, blockStartupBack)
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
-            if (featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) && !isTaskRoot) {
+            // Reader onboarding can be below POS in its dedicated task after locking.
+            if (featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) && !launchedInSeparateTask && !isTaskRoot) {
                 startActivity(createIntent(this@WooPosActivity, true))
                 finish()
                 return@launch
@@ -165,6 +168,7 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     private fun restorePresentation() {
+        if (current?.get() !== this) return
         if (accessSession.approvalScope() == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val activity = coveredActivity?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it.taskId == taskId }
         coveredActivity = null
@@ -178,7 +182,7 @@ class WooPosActivity : AppCompatActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        if (current?.get() === this) restorePresentation()
+        restorePresentation()
     }
 
     override fun onUserInteraction() {
@@ -192,7 +196,10 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (current?.get() === this) current = null
+        if (current?.get() === this) {
+            current = null
+            if (isFinishing) coveredActivity = null
+        }
         endPosSessionIfFinishing()
         super.onDestroy()
     }
@@ -206,8 +213,17 @@ class WooPosActivity : AppCompatActivity() {
     }
 
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
+        if ((launchedInSeparateTask || accessSession.isEnabled) &&
+            isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)
+        ) {
+            ToastUtils.showToast(this@WooPosActivity, R.string.woopos_exit_unpin_first)
+            return@withContext false
+        }
         if (!accessSession.end()) return@withContext false
-        if (current?.get() === this@WooPosActivity) current = null
+        if (current?.get() === this@WooPosActivity) {
+            current = null
+            coveredActivity = null
+        }
         if (returnToMain && (isTaskRoot || accessSession.isEnabled)) {
             packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
@@ -229,6 +245,7 @@ class WooPosActivity : AppCompatActivity() {
     companion object {
         private var hasInitializedSession = false
         private var current: WeakReference<WooPosActivity>? = null
+        private var coveredActivity: WeakReference<Activity>? = null
 
         private var lastStarted: WeakReference<Activity>? = null
 
@@ -245,10 +262,20 @@ class WooPosActivity : AppCompatActivity() {
 
         internal fun protectMainTaskRecents(context: Context, hide: Boolean) {
             context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
-                if (task.taskInfo?.baseActivity?.className == MainActivity::class.java.name) {
-                    task.setExcludeFromRecents(hide)
+                if (task.taskInfoOrNull()?.baseActivity?.className == MainActivity::class.java.name) {
+                    try {
+                        task.setExcludeFromRecents(hide)
+                    } catch (_: IllegalArgumentException) {
+                        // Android removed the task after the lookup.
+                    }
                 }
             }
+        }
+
+        private fun ActivityManager.AppTask.taskInfoOrNull(): ActivityManager.RecentTaskInfo? = try {
+            taskInfo
+        } catch (_: IllegalArgumentException) {
+            null
         }
 
         private fun showPOS(activity: Activity, finishEntry: Boolean = false) {
@@ -266,7 +293,7 @@ class WooPosActivity : AppCompatActivity() {
         private fun openPOSTask(activity: Activity): Boolean {
             val owner = activeSaleOwner()
             val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
-                val info = it.taskInfo ?: return@firstOrNull false
+                val info = it.taskInfoOrNull() ?: return@firstOrNull false
 
                 @Suppress("DEPRECATION")
                 val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
@@ -301,35 +328,42 @@ class WooPosActivity : AppCompatActivity() {
             lastStarted = WeakReference(activity)
             if (activity is WooPosActivity || activity.isFinishing) return
             if (entryResolution(activity)?.value == true || !SelectedSite.hasSelectedSiteId(activity)) return
-            val owner = activeSaleOwner()
-            if (owner != null) {
-                if (owner.accessSession.isEnabled) {
-                    if (activity.taskId == owner.taskId) {
-                        owner.protectWindow(activity, true)
-                        owner.coverPresentation(activity)
-                    } else {
-                        coverUntilStopped(activity)
-                        showPOS(activity)
-                    }
-                }
-                return
-            }
+            if (containWithLiveOwner(activity)) return
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
                 val reopenPOS = restorePOS()
-                val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
-                    SelectedSite.hasSelectedSiteId(activity)
-                if (!reopenPOS && !readerNeedsOwner) {
-                    removeCover()
-                } else {
-                    lifecycleOwner.lifecycle.withStarted {
-                        if (!activity.isFinishing) {
-                            showPOS(activity, finishEntry = true)
-                        }
+                lifecycleOwner.lifecycle.withStarted {
+                    if (activity.isFinishing || containWithLiveOwner(activity, removeCover)) return@withStarted
+                    val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
+                        SelectedSite.hasSelectedSiteId(activity)
+                    if (reopenPOS || readerNeedsOwner) {
+                        showPOS(activity, finishEntry = true)
+                    } else {
+                        removeCover()
                     }
                 }
             }
+        }
+
+        private fun containWithLiveOwner(activity: Activity, removeCover: (() -> Unit)? = null): Boolean {
+            val owner = activeSaleOwner() ?: return false
+            when {
+                !owner.accessSession.isEnabled -> removeCover?.invoke()
+                activity.taskId != owner.taskId -> {
+                    if (removeCover == null) coverUntilStopped(activity)
+                    showPOS(activity)
+                }
+                else -> {
+                    owner.protectWindow(activity, true)
+                    if (owner.accessSession.state.value.isLocked) {
+                        owner.coverPresentation(activity)
+                    } else {
+                        removeCover?.invoke()
+                    }
+                }
+            }
+            return true
         }
 
         private fun entryResolution(activity: Activity) = when (activity) {
