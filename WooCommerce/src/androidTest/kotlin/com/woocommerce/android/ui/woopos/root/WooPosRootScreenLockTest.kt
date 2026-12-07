@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.root
 
-import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,16 +10,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
+import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector.BarcodeResult
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -108,38 +109,49 @@ class WooPosRootScreenLockTest {
 
     @Test
     fun lockDiscardsBufferedScannerInputAndFreshScansWorkAfterUnlock() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val locked = mutableStateOf(false)
-        var scans = 0
+        val scans = mutableListOf<BarcodeResult>()
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosRootScreen(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {}) {
                     Box(
-                        Modifier.wooPosHomeRootContainer(
+                        Modifier.testTag(ROOT).wooPosHomeRootContainer(
                             state = WooPosHomeState(WooPosHomeState.ScreenPositionState.Products),
-                            onHomeUIEvent = { if (it is WooPosHomeUIEvent.OnBarcodeEvent) scans++ },
+                            onHomeUIEvent = { if (it is WooPosHomeUIEvent.OnBarcodeEvent) scans += it.result },
                         )
                     )
                 }
             }
         }
         composeTestRule.waitForIdle()
-        repeat(6) { device.pressKeyCode(KeyEvent.KEYCODE_1) }
-        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
-        composeTestRule.runOnIdle { assertThat(scans).isEqualTo(1) }
+        composeTestRule.mainClock.autoAdvance = false
+        scan(Key.One)
+        composeTestRule.runOnIdle { assertThat(scans.map { it.successfulBarcode() }).containsExactly("111111") }
 
-        repeat(6) { device.pressKeyCode(KeyEvent.KEYCODE_1) }
+        scan(Key.Two, terminate = false)
+        composeTestRule.runOnIdle { assertThat(scans).hasSize(1) }
         composeTestRule.runOnUiThread { locked.value = true }
+        composeTestRule.mainClock.advanceTimeBy(1_000)
         composeTestRule.waitForIdle()
-        composeTestRule.runOnIdle { locked.value = false }
+        composeTestRule.runOnIdle { assertThat(scans).hasSize(1) }
+        composeTestRule.runOnUiThread { locked.value = false }
+        composeTestRule.mainClock.advanceTimeByFrame()
         composeTestRule.waitForIdle()
-        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
-        composeTestRule.runOnIdle { assertThat(scans).isEqualTo(1) }
+        composeTestRule.onNodeWithTag(ROOT).performKeyInput { pressKey(Key.Enter) }
+        composeTestRule.runOnIdle { assertThat(scans).hasSize(1) }
 
-        repeat(6) { device.pressKeyCode(KeyEvent.KEYCODE_1) }
-        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
-        composeTestRule.runOnIdle { assertThat(scans).isEqualTo(2) }
+        scan(Key.Three)
+        composeTestRule.runOnIdle {
+            assertThat(scans.map { it.successfulBarcode() }).containsExactly("111111", "333333")
+        }
     }
+
+    private fun scan(digit: Key, terminate: Boolean = true) = composeTestRule.onNodeWithTag(ROOT).performKeyInput {
+        repeat(6) { pressKey(digit) }
+        if (terminate) pressKey(Key.Enter)
+    }
+
+    private fun BarcodeResult.successfulBarcode() = (this as? BarcodeResult.Success)?.barcode
 
     private companion object {
         const val ROOT = "POS activity content"
