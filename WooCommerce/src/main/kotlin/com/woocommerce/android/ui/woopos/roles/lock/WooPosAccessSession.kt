@@ -53,6 +53,10 @@ class WooPosAccessSession @Inject constructor(
     fun allows(capability: WooPosCapability): Boolean =
         !retired && (!flagEnabled || (isSessionCurrent && _state.value.allows(capability)))
 
+    @AnyThread
+    internal fun allows(capability: WooPosCapability, scope: ApprovalScope?): Boolean =
+        scope == approvalScope() && allows(capability)
+
     /** Retains presentation state through a lock; this does not authorize actions while locked. */
     @AnyThread
     internal fun canRetainProtectedState(capability: WooPosCapability): Boolean =
@@ -119,18 +123,19 @@ class WooPosAccessSession @Inject constructor(
 
     internal suspend fun end(): Boolean {
         if (retired) return false
-        if (!isEnabled) return true
-        val id = localSiteId ?: return false
+        if (!flagEnabled) return true
+        val protected = isEnabled
+        val id = localSiteId ?: return !protected
         retired = true
         generation.value++
         val cleared = lockSettings.setPOSActive(id, false) {
             id == selectedSite.getOrNull()?.id && initialLogoutVersion == logoutVersion.value
         }
-        if (!cleared) {
+        if (!cleared && protected) {
             retired = false
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
         }
-        return cleared
+        return cleared || !protected
     }
 
     suspend fun lock() {

@@ -267,13 +267,8 @@ class LoginActivity :
             return
         }
         lifecycleScope.launch {
-            if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
-                if (!isFinishing) initializeLogin(savedInstanceState)
-            } else {
-                setIntent(Intent(this@LoginActivity, LoginActivity::class.java))
-                WooPosActivity.showPOS(this@LoginActivity, finishEntry = true)
-                return@launch
-            }
+            if (!WooPosActivity.admitEntry(this@LoginActivity, restorePOS)) return@launch
+            initializeLogin(savedInstanceState)
             _resolvingPOSEntry.value = false
         }
     }

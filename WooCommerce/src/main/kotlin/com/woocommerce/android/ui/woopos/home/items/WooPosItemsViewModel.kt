@@ -274,8 +274,9 @@ class WooPosItemsViewModel @Inject constructor(
     private fun createAndAddCoupon() {
         viewModelScope.launch {
             analyticsTracker.track(WooPosAnalyticsEvent.Event.CouponsCreateTapped)
-            val coupon = couponCreationFacade.createCoupon()
-            if (coupon != null) {
+            val created = couponCreationFacade.createCoupon()
+            if (created != null) {
+                val coupon = created.coupon
                 val itemData = ItemClickedData.Coupon(coupon.id, coupon.code ?: "")
                 fromChildToParentEventSender.sendToParent(
                     ChildToParentEvent.ItemClickedInItemsList(
@@ -284,7 +285,8 @@ class WooPosItemsViewModel @Inject constructor(
                             item = itemData,
                             source = WooPosAnalyticsEventConstant.ItemsListSource.COUPON,
                             sourceType = WooPosAnalyticsEventConstant.ItemsListSourceType.LIST
-                        )
+                        ),
+                        canApply = created.canApply,
                     )
                 )
             }

@@ -59,12 +59,13 @@ fun WooPosDialogWrapper(
     keepBehindLock: Boolean = false,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
-    val locked = LocalWooPosLocked.current
-    LaunchedEffect(locked, isVisible) {
-        if (locked && isVisible && !keepBehindLock) onDismissRequest()
-    }
     val breakpoint = currentWooPosBreakpoint()
     val style = phoneStyle.resolveFor(breakpoint)
+    val locked = LocalWooPosLocked.current
+    val dismissOnLock = !keepBehindLock && style != WooPosPhoneModalStyle.BottomSheet
+    LaunchedEffect(locked, isVisible, dismissOnLock) {
+        if (locked && isVisible && dismissOnLock) onDismissRequest()
+    }
     CompositionLocalProvider(LocalWooPosModalStyle provides style) {
         when (style) {
             WooPosPhoneModalStyle.Dialog -> WooPosCenterDialog(

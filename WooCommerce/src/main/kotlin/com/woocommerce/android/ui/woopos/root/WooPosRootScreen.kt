@@ -52,14 +52,14 @@ fun WooPosRootScreen(
     WooPosRootScreen(state = lockState, onUIEvent = lockViewModel::onUIEvent, modifier = modifier) {
         if (hasOpenedPOS.value || !lockState.isLocked) {
             SideEffect { hasOpenedPOS.value = true }
-            WooPosContent(lockViewModel)
+            WooPosContent(isLocked = { lockViewModel.state.value.isLocked })
         }
     }
 }
 
 @Composable
 private fun WooPosContent(
-    lockViewModel: WooPosLockScreenViewModel,
+    isLocked: () -> Boolean,
     approvalViewModel: WooPosApprovalViewModel = hiltViewModel(),
 ) {
     val rootController = rememberNavController()
@@ -93,7 +93,7 @@ private fun WooPosContent(
             rootController = rootController,
             homeViewModel = homeViewModel,
             onNavigationEvent = { event ->
-                rootController.handleNavigationEvent(event, isLocked = lockViewModel.state.value.isLocked) { exit ->
+                rootController.handleNavigationEvent(event, isLocked = isLocked()) { exit ->
                     approvalViewModel.requestExit(
                         event = exit,
                         onExitFromHome = {

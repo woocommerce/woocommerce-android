@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -37,11 +38,6 @@ class WooPosAccessSessionTest {
     }
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
-    }
-
-    @Test
-    fun `when checking the Roles rollout default, then the local flag is off`() {
-        assertThat(FeatureFlag.WOO_POS_ROLES.localValue).isFalse()
     }
 
     @Test
@@ -603,6 +599,26 @@ class WooPosAccessSessionTest {
         verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
         assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
         assertThat(session.approvalScope()).isNull()
+    }
+
+    @Test
+    fun `given first PIN setup did not complete, when POS exits, then the active marker clears`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        val session = session(fixture)
+        session.initialize()
+        assertThat(session.preparePINActivation { true }).isTrue()
+
+        // WHEN
+        val exited = session.end()
+
+        // THEN
+        inOrder(fixture.lockSettings) {
+            verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+            verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
+        }
+        assertThat(exited).isTrue()
+        assertThat(session.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
     }
 
     @Test

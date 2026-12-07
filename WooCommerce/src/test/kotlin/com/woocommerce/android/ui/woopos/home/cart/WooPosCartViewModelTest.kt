@@ -55,6 +55,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
@@ -164,6 +165,7 @@ class WooPosCartViewModelTest {
     private val barcodeEventTracker: WooPosBarcodeEventTracker = mock()
     private val accessSession: WooPosAccessSession = mock {
         on { allows(WooPosCapability.PROCESS_SALES) } doReturn true
+        on { allows(any(), anyOrNull()) }.thenCallRealMethod()
     }
     private val readerStatus = MutableStateFlow(WooPosEffectiveReaderStatus.Disconnected)
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider = mock {
@@ -438,6 +440,34 @@ class WooPosCartViewModelTest {
         // THEN
         val itemsInCart = (states.last().body as WooPosCartState.Body.WithItems).itemsInCart
         assertThat(itemsInCart).hasSize(1)
+    }
+
+    @Test
+    fun `given an approved coupon, when its operator changes during lookup, then the cart remains empty`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ParentToChildrenEvent>()
+        whenever(parentToChildrenEventReceiver.events).thenReturn(events)
+        val coupon = getCouponById(1L)
+        var canApply = true
+        whenever(getCouponById(1L)).doSuspendableAnswer {
+            canApply = false
+            coupon
+        }
+        val sut = createSut()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        events.emit(
+            ParentToChildrenEvent.ItemClickedInItemsList(
+                itemData = WooPosItemsViewModel.ItemClickedData.Coupon(1L, "coupon_code"),
+                eventForTracking = null,
+                canApply = { canApply },
+            )
+        )
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
     }
 
     @Test

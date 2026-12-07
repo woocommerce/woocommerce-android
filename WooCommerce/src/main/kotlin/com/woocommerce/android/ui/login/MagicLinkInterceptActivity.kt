@@ -72,13 +72,8 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            if (WooPosActivity.canNavigateOutsidePOS(restorePOS)) {
-                if (!isFinishing) initializeMagicLink(savedInstanceState)
-            } else {
-                setIntent(Intent(this@MagicLinkInterceptActivity, MagicLinkInterceptActivity::class.java))
-                WooPosActivity.showPOS(this@MagicLinkInterceptActivity, finishEntry = true)
-                return@launch
-            }
+            if (!WooPosActivity.admitEntry(this@MagicLinkInterceptActivity, restorePOS)) return@launch
+            initializeMagicLink(savedInstanceState)
             _resolvingPOSEntry.value = false
         }
     }

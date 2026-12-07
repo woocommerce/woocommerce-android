@@ -248,8 +248,11 @@ class WooPosItemsViewModelTest {
     @Test
     fun `when add coupon icon is tapped, then newly created coupon added to cart`() = runTest {
         // GIVEN
+        val canApply = { true }
         whenever(couponCreationFacade.createCoupon())
-            .thenReturn(CouponTestUtils.generateTestCoupon(1L, "test"))
+            .thenReturn(
+                WooPosCouponCreationFacade.CreatedCoupon(CouponTestUtils.generateTestCoupon(1L, "test"), canApply)
+            )
         val viewModel = createViewModel()
 
         // WHEN
@@ -265,7 +268,8 @@ class WooPosItemsViewModelTest {
                         item = item,
                         source = WooPosAnalyticsEventConstant.ItemsListSource.COUPON,
                         sourceType = WooPosAnalyticsEventConstant.ItemsListSourceType.LIST
-                    )
+                    ),
+                    canApply = canApply,
                 )
             )
         )
@@ -297,7 +301,9 @@ class WooPosItemsViewModelTest {
     fun `when add coupon icon is tapped, then track analytics event`() = runTest {
         // GIVEN
         whenever(couponCreationFacade.createCoupon())
-            .thenReturn(CouponTestUtils.generateTestCoupon(1L, "test"))
+            .thenReturn(
+                WooPosCouponCreationFacade.CreatedCoupon(CouponTestUtils.generateTestCoupon(1L, "test")) { true }
+            )
         val viewModel = createViewModel()
 
         // WHEN

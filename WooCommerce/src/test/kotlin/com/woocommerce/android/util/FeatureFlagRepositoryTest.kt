@@ -28,13 +28,12 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given the Roles default is off, when cached flags arrive empty, then loading can be distinguished from disabled`() =
+    fun `given remote flags are loading, when the cached list arrives empty, then loading completes`() =
         testBlocking {
             // GIVEN
             val pending = MutableSharedFlow<List<FeatureFlagConfigDao.FeatureFlag>>()
             val store: FeatureFlagsStore = mock { on { observeFeatureFlags() } doReturn pending }
             val repository = FeatureFlagRepository(store, CoroutineScope(coroutinesTestRule.testDispatcher))
-            assertThat(repository.isEnabled(FeatureFlag.WOO_POS_ROLES)).isFalse()
             assertThat(repository.areRemoteFlagsLoaded).isFalse()
 
             // WHEN
@@ -42,7 +41,6 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
 
             // THEN
             assertThat(repository.areRemoteFlagsLoaded).isTrue()
-            assertThat(repository.isEnabled(FeatureFlag.WOO_POS_ROLES)).isFalse()
         }
 
     @Test

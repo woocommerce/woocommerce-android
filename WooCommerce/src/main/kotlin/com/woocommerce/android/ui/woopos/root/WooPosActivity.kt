@@ -235,7 +235,7 @@ class WooPosActivity : AppCompatActivity() {
             }
         }
 
-        fun showPOS(activity: Activity, finishEntry: Boolean = false) {
+        private fun showPOS(activity: Activity, finishEntry: Boolean = false) {
             if (openPOSTask(activity)) {
                 if (finishEntry) activity.finish()
             } else {
@@ -358,10 +358,24 @@ class WooPosActivity : AppCompatActivity() {
             return observer::remove
         }
 
-        suspend fun shouldKeepPOS(restorePOS: WooPosRestorePOS): Boolean =
+        internal suspend fun admitEntry(
+            activity: Activity,
+            restorePOS: WooPosRestorePOS,
+            fromLauncher: Boolean = false,
+        ): Boolean {
+            val blocked = if (fromLauncher) shouldKeepPOS(restorePOS) else !canNavigateOutsidePOS(restorePOS)
+            if (activity.isFinishing) return false
+            if (!blocked) return true
+
+            activity.setIntent(Intent(activity, activity.javaClass))
+            showPOS(activity, finishEntry = true)
+            return false
+        }
+
+        private suspend fun shouldKeepPOS(restorePOS: WooPosRestorePOS): Boolean =
             activeSaleOwner()?.accessSession?.isEnabled ?: restorePOS()
 
-        suspend fun canNavigateOutsidePOS(restorePOS: WooPosRestorePOS): Boolean {
+        private suspend fun canNavigateOutsidePOS(restorePOS: WooPosRestorePOS): Boolean {
             val owner = activeSaleOwner() ?: return !restorePOS()
             if (!owner.accessSession.isEnabled) return true
             if (!owner.accessSession.allows(WooPosCapability.EXIT_POS)) return false

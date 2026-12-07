@@ -230,7 +230,8 @@ class WooPosHomeViewModel @Inject constructor(
                         sendEventToChildren(
                             ItemClickedInItemsList(
                                 itemData = event.itemData,
-                                eventForTracking = event.eventForTracking
+                                eventForTracking = event.eventForTracking,
+                                canApply = event.canApply,
                             )
                         )
                     }

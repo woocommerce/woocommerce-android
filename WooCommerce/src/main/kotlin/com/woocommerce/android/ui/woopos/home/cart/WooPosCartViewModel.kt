@@ -464,7 +464,9 @@ class WooPosCartViewModel @Inject constructor(
                 analyticsTracker.track(InteractionWithCustomerStarted)
             }
 
-            itemClicked.await()?.let {
+            val item = itemClicked.await()
+            if (event.canApply?.invoke() == false) return@launch
+            item?.let {
                 updateCartItem(it)
             }
             event.eventForTracking?.let {
@@ -531,7 +533,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private fun canApplyScan(scope: WooPosAccessSession.ApprovalScope?): Boolean =
-        scope == accessSession.approvalScope() && accessSession.allows(WooPosCapability.PROCESS_SALES)
+        accessSession.allows(WooPosCapability.PROCESS_SALES, scope)
 
     private suspend fun processBarcodeSuccess(barcode: String, scope: WooPosAccessSession.ApprovalScope?) {
         if (!canApplyScan(scope)) return

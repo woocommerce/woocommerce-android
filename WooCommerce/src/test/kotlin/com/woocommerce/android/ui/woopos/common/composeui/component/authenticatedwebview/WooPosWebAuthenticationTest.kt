@@ -12,6 +12,8 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -21,7 +23,9 @@ class WooPosWebAuthenticationTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
 
-    private val session: WooPosAccessSession = mock()
+    private val session: WooPosAccessSession = mock {
+        on { allows(any(), anyOrNull()) }.thenCallRealMethod()
+    }
 
     @Test
     fun `given an unlocked Admin, when web authentication starts, then app sign in can be reused`() {

@@ -21,5 +21,5 @@ internal fun WooPosAccessSession.canReuseAppWebAuthentication(): Boolean =
 internal fun WooPosAccessSession.webAuthenticationGuard(): () -> Boolean {
     if (!isEnabled) return { !isEnabled && canReuseAppWebAuthentication() }
     val scope = approvalScope()
-    return { scope != null && scope == approvalScope() && canReuseAppWebAuthentication() }
+    return { scope != null && allows(WooPosCapability.MANAGE_STORE_SETTINGS, scope) }
 }

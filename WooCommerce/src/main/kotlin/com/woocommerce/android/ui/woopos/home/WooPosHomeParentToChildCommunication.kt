@@ -40,7 +40,8 @@ sealed class ParentToChildrenEvent {
     ) : ParentToChildrenEvent()
     data class ItemClickedInItemsList(
         val itemData: WooPosItemsViewModel.ItemClickedData,
-        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?
+        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?,
+        val canApply: (() -> Boolean)? = null,
     ) : ParentToChildrenEvent()
     internal data class BarcodeEvent(
         val result: BarcodeInputDetector.BarcodeResult,

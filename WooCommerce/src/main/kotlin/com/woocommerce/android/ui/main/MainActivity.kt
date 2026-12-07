@@ -409,25 +409,18 @@ class MainActivity :
         _resolvingPOSLaunch.value = true
         if (::binding.isInitialized) binding.root.isVisible = false
         posLaunchJob = lifecycleScope.launch {
-            val keepPOS = if (isLauncherEntry()) {
-                WooPosActivity.shouldKeepPOS(restorePOS)
-            } else {
-                !WooPosActivity.canNavigateOutsidePOS(restorePOS)
+            if (!WooPosActivity.admitEntry(this@MainActivity, restorePOS, fromLauncher = isLauncherEntry())) {
+                return@launch
             }
-            if (keepPOS) {
-                setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                WooPosActivity.showPOS(this@MainActivity, finishEntry = true)
+            WooPosActivity.protectMainTaskRecents(this@MainActivity, hide = false)
+            if (!::binding.isInitialized) {
+                initializeMainContent(savedInstanceState)
             } else {
-                WooPosActivity.protectMainTaskRecents(this@MainActivity, hide = false)
-                if (!::binding.isInitialized) {
-                    initializeMainContent(savedInstanceState)
-                } else {
-                    binding.root.isVisible = true
-                    if (savedInstanceState == null) handleMainIntent()
-                }
-                _resolvingPOSLaunch.value = false
-                if (resumePending && ::binding.isInitialized) onMainContentResumed()
+                binding.root.isVisible = true
+                if (savedInstanceState == null) handleMainIntent()
             }
+            _resolvingPOSLaunch.value = false
+            if (resumePending && ::binding.isInitialized) onMainContentResumed()
         }
     }
 
@@ -712,7 +705,8 @@ class MainActivity :
     }
 
     private fun removeSubtitle() {
-        if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
+        if (!::binding.isInitialized) return
+        binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         if (binding.toolbarSubtitle.isGone) return
         binding.toolbarSubtitle.clearAnimation()
         if (binding.collapsingToolbar.isVisible) {

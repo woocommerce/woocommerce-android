@@ -9,6 +9,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.ui.woopos.common.data.WooPosGetCouponById
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +32,7 @@ import kotlin.coroutines.resume
 @ActivityRetainedScoped
 class WooPosCouponCreationFacade @Inject constructor(
     private val getCouponById: WooPosGetCouponById,
+    private val sessionProvider: Lazy<WooPosAccessSession>,
 ) : DefaultLifecycleObserver {
     private var activityWR: WeakReference<AppCompatActivity>? = null
 
@@ -54,16 +58,22 @@ class WooPosCouponCreationFacade @Inject constructor(
         activityWR = null
     }
 
-    suspend fun createCoupon(): Coupon? = withContext(Dispatchers.Main) {
+    internal suspend fun createCoupon(): CreatedCoupon? = withContext(Dispatchers.Main) {
         val currentActivityWR = activityWR ?: return@withContext null
+        val session = sessionProvider.get()
+        val scope = session.approvalScope()
+        val canApply = { session.allows(WooPosCapability.APPLY_COUPONS, scope) }
 
-        suspendCancellableCoroutine { continuation ->
+        val couponId = suspendCancellableCoroutine<Long?> { continuation ->
             cancellableContinuation = continuation
             currentActivityWR.get()?.let { launchCouponCreationActivity(it) } ?: continuation.resume(null)
-        }?.let { couponId ->
-            getCouponById(couponId)
-        }
+        } ?: return@withContext null
+        if (!canApply()) return@withContext null
+        val coupon = getCouponById(couponId) ?: return@withContext null
+        CreatedCoupon(coupon, canApply)
     }
+
+    internal data class CreatedCoupon(val coupon: Coupon, val canApply: () -> Boolean)
 
     private fun launchCouponCreationActivity(
         activity: AppCompatActivity,

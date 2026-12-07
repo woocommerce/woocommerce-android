@@ -12,10 +12,7 @@ import androidx.compose.ui.res.vectorResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
-import com.woocommerce.android.ui.compose.component.web.WCWebView
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WithWooPosWebSession
-import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosIsolatedWebView
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosSessionWebView
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import org.wordpress.android.fluxc.network.UserAgent
 
@@ -66,31 +63,14 @@ private fun AuthenticatedWebViewScreen(
             )
         }
     ) { paddingValues ->
-        val contentModifier = Modifier.padding(paddingValues).fillMaxSize()
-        WithWooPosWebSession(posSession) { protected, canAuthenticate, isCurrent ->
-            val onCurrentUrlLoaded: (String) -> Unit = { url -> if (isCurrent()) onUrlLoaded(url) }
-            if (protected && !canAuthenticate()) {
-                WooPosTheme {
-                    WooPosIsolatedWebView(
-                        url = viewState.urlToLoad,
-                        userAgent = userAgent,
-                        modifier = contentModifier,
-                        onUrlLoaded = onCurrentUrlLoaded,
-                    )
-                }
-            } else {
-                WCWebView(
-                    url = viewState.urlToLoad,
-                    userAgent = userAgent,
-                    authenticator = wpcomWebViewAuthenticator,
-                    canAuthenticate = canAuthenticate,
-                    disablePopups = protected,
-                    onRelease = { if (protected) it.destroy() },
-                    onUrlLoaded = onCurrentUrlLoaded,
-                    captureBackPresses = viewState.captureBackButton,
-                    modifier = contentModifier,
-                )
-            }
-        }
+        WooPosSessionWebView(
+            url = viewState.urlToLoad,
+            userAgent = userAgent,
+            authenticator = wpcomWebViewAuthenticator,
+            session = posSession,
+            modifier = Modifier.padding(paddingValues).fillMaxSize(),
+            captureBackPresses = viewState.captureBackButton,
+            onUrlLoaded = onUrlLoaded,
+        )
     }
 }
