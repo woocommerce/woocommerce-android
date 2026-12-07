@@ -739,7 +739,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             woo_app_passwords_for_jetpack_sites: true (remote)
             woo_filter_history: true (remote)
             woo_mobile_ai_assistant: true (remote)
-            woo_notification_1d_after_free_trial_expires: true (remote)
             woo_pos_all_countries: true (remote)
             woo_pos_local_catalog_m1: true (remote)
             woo_pos_mark_order_as_complete: true (remote)
