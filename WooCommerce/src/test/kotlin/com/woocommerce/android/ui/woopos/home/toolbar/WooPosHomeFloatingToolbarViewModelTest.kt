@@ -696,6 +696,19 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
     }
 
+    @Test
+    fun `given tablet menu is open, when coupon creation becomes available, then menu stays open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        allowCouponCreation()
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+    }
+
     private fun createViewModel() = WooPosHomeFloatingToolbarViewModel(
         cardReaderFacade,
         childrenToParentEventSender,

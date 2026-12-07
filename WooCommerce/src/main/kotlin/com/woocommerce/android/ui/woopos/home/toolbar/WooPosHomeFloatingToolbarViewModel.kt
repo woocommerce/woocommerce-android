@@ -71,7 +71,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { accessSession.state.collect { hideMenu() } }
-        viewModelScope.launch { canCreateCoupon.collect { hideMenu() } }
+        viewModelScope.launch { canCreateCoupon.collect { hidePhoneMenuIfItemsChanged() } }
         viewModelScope.launch {
             autoLock.isPaymentInProgress.collect {
                 if (accessSession.isEnabled) hideMenu()
@@ -178,6 +178,11 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                 activeRole = accessSession.state.value.activeRole,
             )
         )
+    }
+
+    private fun hidePhoneMenuIfItemsChanged() {
+        val menu = _state.value.menu
+        if (menu is Menu.Visible && menu.items != tabletMenuItems() && menu.items != phoneMenuItems()) hideMenu()
     }
 
     private fun hideMenu() {
