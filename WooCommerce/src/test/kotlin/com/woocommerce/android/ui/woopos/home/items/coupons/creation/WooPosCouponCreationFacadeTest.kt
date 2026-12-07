@@ -47,6 +47,7 @@ class WooPosCouponCreationFacadeTest {
             // THEN
             assertThat(result).isNull()
             verify(analytics).track(WooPosAnalyticsEvent.Event.CouponsCreateTapped)
+            verify(session).allows(WooPosCapability.APPLY_COUPONS, scope)
             verifyNoInteractions(launcher)
         }
 }

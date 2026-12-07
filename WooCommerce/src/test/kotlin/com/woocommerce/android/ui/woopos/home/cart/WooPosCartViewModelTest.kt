@@ -475,13 +475,14 @@ class WooPosCartViewModelTest {
         // GIVEN
         whenever(getCouponById(1L)).thenReturn(null)
         val sut = createSut()
+        val states = sut.state.captureValues()
 
         // WHEN
         simulateCouponClicked()
         advanceUntilIdle()
 
         // THEN
-        assertThat(sut.state.value.body).isEqualTo(WooPosCartState.Body.Empty)
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
     }
 
     @Test
