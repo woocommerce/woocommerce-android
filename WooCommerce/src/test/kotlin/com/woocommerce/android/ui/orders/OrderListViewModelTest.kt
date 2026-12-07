@@ -1308,27 +1308,7 @@ class OrderListViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when cha-ching dialog is shown, then clicking turn on sound marks dialog as dismissed and waits for dismiss`() =
-        testBlocking {
-            // given
-            whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
-                .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
-            whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
-            whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
-            val dialog = viewModel.event.runAndCaptureValues {
-                viewModel.loadOrders()
-            }.first { it is Event.ShowDialog } as Event.ShowDialog
-
-            // when
-            checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
-
-            // then
-            verify(appPrefs).chaChingSoundIssueDialogDismissed = true
-            verifyNoInteractions(orderNotificationSoundFixHandler)
-        }
-
-    @Test
-    fun `given cha-ching dialog turn on sound was tapped, when dialog is dismissed, then fix sound from order list`() =
+    fun `when cha-ching dialog is shown, then clicking turn on sound marks dialog as dismissed and fixes sound`() =
         testBlocking {
             // given
             whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
@@ -1350,14 +1330,14 @@ class OrderListViewModelTest : BaseUnitTest() {
             val dialog = viewModel.event.runAndCaptureValues {
                 viewModel.loadOrders()
             }.first { it is Event.ShowDialog } as Event.ShowDialog
-            checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
 
             // when
             val events = viewModel.event.runAndCaptureValues {
-                checkNotNull(dialog.onDismiss).invoke()
+                checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
             }
 
             // then
+            verify(appPrefs).chaChingSoundIssueDialogDismissed = true
             verify(orderNotificationSoundFixHandler).fix(
                 source = eq(OrderNotificationSoundFixHandler.Source.ORDER_LIST),
                 coroutineScope = eq(viewModel),
@@ -1380,31 +1360,10 @@ class OrderListViewModelTest : BaseUnitTest() {
 
             // when
             checkNotNull(dialog.negativeBtnAction).onClick(null, 0)
-            checkNotNull(dialog.onDismiss).invoke()
 
             // then
             verify(analyticsTracker).track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
             verify(appPrefs).chaChingSoundIssueDialogDismissed = true
-            verifyNoInteractions(orderNotificationSoundFixHandler)
-        }
-
-    @Test
-    fun `given cha-ching dialog is shown, when dialog is dismissed without a button tap, then skip sound fix`() =
-        testBlocking {
-            // given
-            whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
-                .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
-            whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
-            whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
-            val dialog = viewModel.event.runAndCaptureValues {
-                viewModel.loadOrders()
-            }.first { it is Event.ShowDialog } as Event.ShowDialog
-
-            // when
-            checkNotNull(dialog.onDismiss).invoke()
-
-            // then
-            verify(appPrefs, never()).chaChingSoundIssueDialogDismissed = any()
             verifyNoInteractions(orderNotificationSoundFixHandler)
         }
 
