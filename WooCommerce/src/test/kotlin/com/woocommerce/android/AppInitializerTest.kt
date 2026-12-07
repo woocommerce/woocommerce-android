@@ -155,7 +155,7 @@ class AppInitializerTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given Main was admitted before POS became protected, when it resumes, then skip the age checks`() {
+    fun `given POS becomes protected after Main admission, when Main resumes, then age checks wait for exit`() {
         // GIVEN
         val activity = mock<MainActivity> {
             on { resolvingPOSLaunch } doReturn MutableStateFlow(false)
@@ -167,7 +167,8 @@ class AppInitializerTest : BaseUnitTest() {
             on { areRemoteFlagsLoaded } doReturn true
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
         }
-        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { true } }
+        var shouldRestore = true
+        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { shouldRestore } }
         val ageChecker = mock<AgeEligibilityChecker>()
         sut.restorePOS = Lazy { restore }
         sut.ageEligibilityChecker = Lazy { ageChecker }
@@ -178,6 +179,12 @@ class AppInitializerTest : BaseUnitTest() {
         // THEN
         verifyBlocking(restore) { invoke() }
         verifyNoInteractions(ageChecker)
+
+        shouldRestore = false
+        sut.onActivityResumed(activity)
+
+        verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
+        verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
         lifecycle.currentState = DESTROYED
     }
 
