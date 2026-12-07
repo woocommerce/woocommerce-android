@@ -376,9 +376,23 @@ class WooPosLockScreenViewModelTest {
         assertThat(session.state.value.activeRole).isNull()
         assertThat(fixture.records).isEqualTo(attempts)
         verify(forgotPINSignOut, never()).invoke()
-        fixture.elapsed += 30_000
-        advanceTimeBy(30_000)
+
+        // WHEN
+        fixture.elapsed += 1_000
+        advanceTimeBy(1_000)
         runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value.status).isEqualTo(WooPosPINEntryStatus.Wait(29))
+
+        // WHEN
+        fixture.elapsed += 29_000
+        advanceTimeBy(29_000)
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value.status).isEqualTo(WooPosPINEntryStatus.Idle)
+        assertThat(viewModel.state.value.canEnterPIN).isTrue()
     }
 
     @Test
