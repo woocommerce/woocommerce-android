@@ -51,8 +51,9 @@ fun WooPosEmptyScreen(
     modifier: Modifier = Modifier,
     title: String,
     message: String,
-    contentDescription: String,
+    contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
+    iconSize: DpSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
     actionLabel: String,
     onActionClicked: (() -> Unit),
 ) {
@@ -64,7 +65,7 @@ fun WooPosEmptyScreen(
                 message = message,
                 contentDescription = contentDescription,
                 icon = icon,
-                iconSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
+                iconSize = iconSize,
             )
         },
         buttons = {
