@@ -88,6 +88,51 @@ class WooPosPINViewportTest {
     fun compactLandscapeKeypadsFitAcrossTextSizes() = assertViewport(SIZES[2])
 
     @Test
+    fun compactLandscapeApprovalShowsTheWholeReasonAtDefaultTextSize() {
+        val scenario = mutableStateOf(Scenario(SIZES[2], 1f, Flow.APPROVAL_OFF))
+        setScenarioContent(scenario)
+        val approvalFlows = listOf(
+            Flow.APPROVAL_OFF,
+            Flow.APPROVAL_ADMIN,
+            Flow.APPROVAL_COUPON,
+            Flow.APPROVAL_REFUND,
+            Flow.APPROVAL_EXIT,
+        )
+        for (flow in approvalFlows) {
+            for (phase in 0..2) {
+                val current = Scenario(SIZES[2], 1f, flow, phase)
+                composeTestRule.runOnIdle { scenario.value = current }
+                composeTestRule.waitForIdle()
+                val reason = when (val action = current.approvalAction) {
+                    is WooPosApprovalAction.IssueRefund -> context.getString(action.reason, action.orderNumber)
+                    else -> context.getString(action.reason)
+                }
+                val node = composeTestRule.onNodeWithText(reason).fetchSemanticsNode()
+                assertThat(node.boundsInRoot.height)
+                    .describedAs("The whole approval reason must be visible without scrolling: %s", current)
+                    .isCloseTo(node.layoutInfo.height.toFloat(), offset(2f))
+            }
+        }
+    }
+
+    @Test
+    fun approvalKeepsRegularKeypadGapsUnlessThePhoneLayoutIsCompact() {
+        val scenario = mutableStateOf(Scenario(SIZES[2], 1f, Flow.APPROVAL_OFF))
+        setScenarioContent(scenario)
+        for ((size, expectedGap) in listOf(DpSize(800.dp, 320.dp) to 4.dp, DpSize(800.dp, 440.dp) to 8.dp)) {
+            val current = Scenario(size, 1f, Flow.APPROVAL_OFF)
+            composeTestRule.runOnIdle { scenario.value = current }
+            composeTestRule.waitForIdle()
+            val one = composeTestRule.onNodeWithText("1").fetchSemanticsNode()
+            val four = composeTestRule.onNodeWithText("4").fetchSemanticsNode()
+            val gap = with(one.layoutInfo.density) { (four.boundsInRoot.top - one.boundsInRoot.bottom).toDp() }
+            assertThat(gap.value)
+                .describedAs("Keypad row gap: %s", current)
+                .isCloseTo(expectedGap.value, offset(1f))
+        }
+    }
+
+    @Test
     fun smallTabletKeypadsFitAcrossTextSizes() = assertViewport(SIZES[3])
 
     @Test

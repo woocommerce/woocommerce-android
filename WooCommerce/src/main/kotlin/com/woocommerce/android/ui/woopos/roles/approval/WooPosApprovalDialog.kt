@@ -48,6 +48,7 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPad
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadLayout
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadStyle
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPhoneLayout
+import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPhoneLayoutMode
 import com.woocommerce.android.ui.woopos.common.pin.measureWooPosPINStatusHeight
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 
@@ -92,11 +93,16 @@ internal fun WooPosApprovalPhoneContent(
         modifier = Modifier.fillMaxSize().reportWooPosUserActivity(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
-        WooPosPINPhoneLayout(header = { ApprovalCloseHeader(onDismiss, state.canDismiss) }) {
+        WooPosPINPhoneLayout(header = { ApprovalCloseHeader(onDismiss, state.canDismiss) }) { mode ->
+            val size = when (mode) {
+                WooPosPINPhoneLayoutMode.COMPACT -> ApprovalBodySize.COMPACT
+                WooPosPINPhoneLayoutMode.REGULAR -> ApprovalBodySize.REGULAR
+            }
             ApprovalBody(
                 state,
                 onUIEvent,
                 keySize = PIN_PAD_PHONE_KEY_SIZE,
+                size = size,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -130,6 +136,7 @@ internal fun WooPosApprovalTabletContent(
                 shownState,
                 onUIEvent = { if (isVisible) onUIEvent(it) },
                 keySize = PIN_PAD_TABLET_KEY_SIZE,
+                size = ApprovalBodySize.REGULAR,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth(),
@@ -155,6 +162,7 @@ private fun ApprovalBody(
     state: WooPosApprovalState,
     onUIEvent: (WooPosApprovalUIEvent) -> Unit,
     keySize: Dp,
+    size: ApprovalBodySize,
     modifier: Modifier = Modifier,
 ) {
     val title = stringResource(R.string.woopos_approval_required)
@@ -164,25 +172,26 @@ private fun ApprovalBody(
     }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val headingStyle = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
+    val headingStyle = size.title.style.copy(fontWeight = FontWeight.Bold)
     WooPosPINPadLayout(
         preferredKeySize = keySize,
         preferredSpacing = WooPosSpacing.Medium.value,
         modifier = modifier,
+        keyRowSpacing = size.keyRowSpacing.value,
         messageHeight = { width, spacing ->
             val textConstraints = Constraints(maxWidth = with(density) { width.roundToPx() })
             val titleHeight = measurer.measure(title, headingStyle, constraints = textConstraints).size.height
             val reasonHeight =
-                measurer.measure(reason, WooPosTypography.BodyMedium.style, constraints = textConstraints)
+                measurer.measure(reason, size.reason.style, constraints = textConstraints)
                     .size.height
             with(density) { (titleHeight + reasonHeight).toDp() } + spacing * 2 +
                 measureWooPosPINStatusHeight(measurer, textConstraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
         },
         message = { spacing ->
             val statusHeight = measureWooPosPINStatusHeight(measurer, constraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
-            ApprovalMessage(title, reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
+            ApprovalMessage(title, reason, size, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
         },
-        keypad = { ApprovalKeypad(state, it, onUIEvent) },
+        keypad = { ApprovalKeypad(state, it, size, onUIEvent) },
     )
 }
 
@@ -190,6 +199,7 @@ private fun ApprovalBody(
 private fun ApprovalMessage(
     title: String,
     reason: String,
+    size: ApprovalBodySize,
     state: WooPosApprovalState,
     statusHeight: Dp,
     spacing: Dp,
@@ -208,13 +218,13 @@ private fun ApprovalMessage(
             WooPosText(
                 text = title,
                 modifier = Modifier.semantics { heading() },
-                style = WooPosTypography.Heading,
+                style = size.title,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
             WooPosText(
                 text = reason,
-                style = WooPosTypography.BodyMedium,
+                style = size.reason,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -227,6 +237,7 @@ private fun ApprovalMessage(
 private fun ApprovalKeypad(
     state: WooPosApprovalState,
     keySize: Dp,
+    size: ApprovalBodySize,
     onUIEvent: (WooPosApprovalUIEvent) -> Unit,
 ) {
     WooPosPINPad(
@@ -236,6 +247,7 @@ private fun ApprovalKeypad(
         onDelete = { onUIEvent(WooPosApprovalUIEvent.DeleteTapped) },
         keySize = keySize,
         style = if (state.status.showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
+        rowSpacing = size.keyRowSpacing.value,
     )
 }
 
@@ -261,6 +273,15 @@ private fun WooPosApprovalWaitPreview() {
             onDismiss = {},
         )
     }
+}
+
+private enum class ApprovalBodySize(
+    val title: WooPosTypography,
+    val reason: WooPosTypography,
+    val keyRowSpacing: WooPosSpacing,
+) {
+    REGULAR(WooPosTypography.Heading, WooPosTypography.BodyMedium, WooPosSpacing.Small),
+    COMPACT(WooPosTypography.BodyLarge, WooPosTypography.BodySmall, WooPosSpacing.XSmall),
 }
 
 private val APPROVAL_CARD_MAX_WIDTH = 448.dp
