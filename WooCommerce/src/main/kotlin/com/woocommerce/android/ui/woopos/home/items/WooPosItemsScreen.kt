@@ -89,13 +89,11 @@ private fun WooPosItemsScreen(
         onSyncWarningBannerDismissed = { onUIEvent(WooPosItemsUIEvent.SyncOverdueBannerDismissed) },
         productsContent = productsContent ?: {
             WooPosProductsScreen(
-                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                 listState = productsViewState
             )
         },
         couponsContent = couponsContent ?: {
             WooPosCouponsScreen(
-                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                 listState = couponsListState,
             )
         },
@@ -119,13 +117,11 @@ private fun MainItemsList(
     onSyncWarningBannerDismissed: () -> Unit,
     productsContent: @Composable () -> Unit = {
         WooPosProductsScreen(
-            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
             listState = productsViewState
         )
     },
     couponsContent: @Composable () -> Unit = {
         WooPosCouponsScreen(
-            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
             listState = couponsListState,
         )
     },
@@ -173,7 +169,7 @@ private fun MainItemsList(
                 couponsSearchContent = couponsSearchContent,
                 variationsContent = { data ->
                     WooPosVariationsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                        modifier = Modifier,
                         variableProductData = data,
                         onBackClicked = onBackClicked,
                     )
