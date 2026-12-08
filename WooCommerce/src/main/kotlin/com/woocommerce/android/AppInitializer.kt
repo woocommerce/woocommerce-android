@@ -56,6 +56,7 @@ import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationSc
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
 import com.woocommerce.android.util.ApplicationEdgeToEdgeEnabler
 import com.woocommerce.android.util.ApplicationLifecycleMonitor
@@ -379,6 +380,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
     override fun onActivityResumed(activity: Activity) {
         val owner = activity as? LifecycleOwner ?: return
+        if (activity is WooPosEntryActivity) return
         owner.lifecycleScope.launch {
             if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
                 owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }

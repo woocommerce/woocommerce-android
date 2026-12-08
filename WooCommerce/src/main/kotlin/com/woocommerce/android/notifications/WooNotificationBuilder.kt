@@ -19,6 +19,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.extensions.loadPhotonUrlWithFallback
 import com.woocommerce.android.model.Notification
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.SystemVersionUtils
 import com.woocommerce.android.util.WooLog
 import org.wordpress.android.util.ImageUtils
@@ -224,7 +225,7 @@ class WooNotificationBuilder @Inject constructor(
             val pendingIntent = PendingIntent.getActivity(
                 context,
                 pushId,
-                getResultIntent(pushId, notification),
+                WooPosEntryActivity.wrap(context, getResultIntent(pushId, notification)),
                 flags
             )
             builder.setContentIntent(pendingIntent)
@@ -244,7 +245,7 @@ class WooNotificationBuilder @Inject constructor(
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
-        return PendingIntent.getActivity(context, notificationLocalId, intent, flags)
+        return PendingIntent.getActivity(context, notificationLocalId, WooPosEntryActivity.wrap(context, intent), flags)
     }
 
     private fun getLargeIconBitmap(

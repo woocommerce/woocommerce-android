@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.tab
 
+import android.content.Intent
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -15,8 +16,6 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPoin
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.EntryPoint
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,8 +25,7 @@ class WooPosTabController @Inject constructor(
     private val shouldPosTabBeVisible: WooPosTabShouldBeVisible,
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val analyticsEntryPointKeeper: WooPosAnalyticsEntryPointKeeper,
-    private val wooPosLog: WooPosLogWrapper,
-    private val featureFlags: FeatureFlagRepository,
+    private val wooPosLog: WooPosLogWrapper
 ) : DefaultLifecycleObserver {
 
     private lateinit var activity: MainActivity
@@ -63,7 +61,7 @@ class WooPosTabController @Inject constructor(
 
     fun navigateToPOS() {
         analyticsEntryPointKeeper.onPosEntered(EntryPoint.POS_TAB)
-        activity.startActivity(WooPosActivity.createIntent(activity, featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)))
+        activity.startActivity(Intent(activity, WooPosActivity::class.java))
     }
 
     private fun updatePOSTabVisibilityFromPrefs() = setPOSTabVisibility(

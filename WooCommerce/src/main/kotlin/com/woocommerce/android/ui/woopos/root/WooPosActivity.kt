@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -37,7 +36,6 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
-import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
@@ -59,7 +57,7 @@ import java.lang.ref.WeakReference
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WooPosActivity : AppCompatActivity() {
+class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     @Inject
     lateinit var wooPosGetSupportFacade: WooPosGetSupportFacade
 
@@ -81,7 +79,6 @@ class WooPosActivity : AppCompatActivity() {
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
 
     private val accessSession get() = accessSessionProvider.get()
-    private val launchedInSeparateTask get() = intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0
     private var saleSiteId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,12 +103,6 @@ class WooPosActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, blockStartupBack)
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
-            // Reader onboarding can be below POS in its dedicated task after locking.
-            if (featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) && !launchedInSeparateTask && !isTaskRoot) {
-                startActivity(createIntent(this@WooPosActivity, true))
-                finish()
-                return@launch
-            }
             current = WeakReference(this@WooPosActivity)
             observeSession()
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -142,7 +133,6 @@ class WooPosActivity : AppCompatActivity() {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, accessSession.isEnabled)
-                if (accessSession.isEnabled && state.status != WooPosPINEntryStatus.Initializing) closeMainTasks()
                 if (state.isLocked) {
                     lastStarted?.get()?.takeIf { it !== this@WooPosActivity && it.taskId == taskId }
                         ?.let(::coverPresentation)
@@ -214,24 +204,26 @@ class WooPosActivity : AppCompatActivity() {
         lifecycleScope.launch { exitPOS(returnToMain = true) }
     }
 
+    override val isProtected get() = accessSession.isEnabled
+
+    override fun canExit() = accessSession.allows(WooPosCapability.EXIT_POS)
+
+    override suspend fun exit() = exitPOS(returnToMain = false)
+
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
-        val separateTask = launchedInSeparateTask || accessSession.isEnabled
-        if (separateTask && isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)) {
+        val pinned = isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)
+        val exit = WooPosEntryRules.exitPlan(isTaskRoot = isTaskRoot, pinned = pinned, returnToMain = returnToMain)
+        if (exit == WooPosEntryRules.Exit.BLOCKED) {
+            // A pinned task cannot lose its last Activity, so Store Management must not replace POS there.
             ToastUtils.showToast(this@WooPosActivity, R.string.woopos_exit_unpin_first)
             return@withContext false
         }
         if (!accessSession.end()) return@withContext false
-        if (returnToMain && (isTaskRoot || separateTask)) {
+        if (exit == WooPosEntryRules.Exit.FINISH_AND_OPEN_MAIN) {
             packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
-        if (separateTask) finishAndRemoveTask() else finish()
+        finish()
         true
-    }
-
-    // Multi-window modes can keep Store Management visible beside a protected register.
-    private fun closeMainTasks() {
-        mainTasks(this).filter { it.second.idCompat != taskId }
-            .forEach { (task, _) -> ifTaskExists { task.finishAndRemoveTask() } }
     }
 
     private fun protectWindow(activity: Activity, protected: Boolean) {
@@ -242,7 +234,6 @@ class WooPosActivity : AppCompatActivity() {
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-        if (activity === this) protectMainTaskRecents(this, protected)
     }
 
     companion object {
@@ -263,65 +254,40 @@ class WooPosActivity : AppCompatActivity() {
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
-        internal fun protectMainTaskRecents(context: Context, hide: Boolean) {
-            mainTasks(context).forEach { (task, _) -> ifTaskExists { task.setExcludeFromRecents(hide) } }
-        }
-
-        private fun appTasks(context: Context): List<Pair<ActivityManager.AppTask, ActivityManager.RecentTaskInfo>> =
-            context.getSystemService(ActivityManager::class.java).appTasks.mapNotNull { task ->
-                ifTaskExists { task.taskInfo }?.let { task to it }
+        // POS shares the Store Management task, so an entry in that task only needs to leave.
+        private fun showPOS(activity: Activity) {
+            val owner = activeSaleOwner()
+            if (owner != null && owner.taskId == activity.taskId) {
+                activity.finish()
+                return
             }
-
-        private fun mainTasks(context: Context) =
-            appTasks(context).filter { it.second.baseActivity?.className == MainActivity::class.java.name }
-
-        @Suppress("DEPRECATION")
-        private val ActivityManager.RecentTaskInfo.idCompat: Int
-            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) taskId else id
-
-        // Android can remove a task between the lookup and the call.
-        private inline fun <T> ifTaskExists(action: () -> T): T? = try {
-            action()
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-
-        private fun showPOS(activity: Activity, finishEntry: Boolean = false) {
-            if (openPOSTask(activity)) {
-                if (finishEntry) activity.finish()
-            } else {
-                AlertDialog.Builder(activity)
-                    .setMessage(R.string.woopos_launch_retry_message)
-                    .setCancelable(false)
-                    .setPositiveButton(R.string.retry) { _, _ -> showPOS(activity, finishEntry) }
-                    .show()
-            }
-        }
-
-        private fun openPOSTask(activity: Activity): Boolean {
-            val ownerTaskId = activeSaleOwner()?.taskId
-            val task = appTasks(activity).firstOrNull { it.second.idCompat == ownerTaskId }?.first
-            if (task != null && ifTaskExists { task.moveToFront() } != null) return true
-            return try {
-                activity.startActivity(createIntent(activity, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                true
+            try {
+                activity.startActivity(
+                    Intent(activity, WooPosActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                )
+                activity.finish()
             } catch (e: ActivityNotFoundException) {
-                WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
-                false
+                showPOSRetry(activity, e)
             } catch (e: SecurityException) {
-                WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
-                false
+                showPOSRetry(activity, e)
             }
         }
 
-        fun createIntent(context: Context, separateTask: Boolean): Intent =
-            Intent(context, WooPosActivity::class.java).apply {
-                if (separateTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
+        private fun showPOSRetry(activity: Activity, e: Exception) {
+            WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
+            AlertDialog.Builder(activity)
+                .setMessage(R.string.woopos_launch_retry_message)
+                .setCancelable(false)
+                .setPositiveButton(R.string.retry) { _, _ -> showPOS(activity) }
+                .show()
+        }
 
         fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
             lastStarted = WeakReference(activity)
-            if (activity is WooPosActivity || activity.isFinishing) return
+            if (activity is WooPosActivity || activity is WooPosEntryActivity || activity.isFinishing) return
             if (entryResolution(activity)?.value == true || !SelectedSite.hasSelectedSiteId(activity)) return
             if (containWithLiveOwner(activity)) return
             val lifecycleOwner = activity as? LifecycleOwner ?: return
@@ -333,7 +299,7 @@ class WooPosActivity : AppCompatActivity() {
                     val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
                         SelectedSite.hasSelectedSiteId(activity)
                     if (reopenPOS || readerNeedsOwner) {
-                        showPOS(activity, finishEntry = true)
+                        showPOS(activity)
                     } else {
                         removeCover()
                     }
@@ -345,6 +311,7 @@ class WooPosActivity : AppCompatActivity() {
             val owner = activeSaleOwner() ?: return false
             when {
                 !owner.accessSession.isEnabled -> removeCover?.invoke()
+                // Another app's task can host an Activity started without a new task.
                 activity.taskId != owner.taskId -> {
                     if (removeCover == null) coverUntilStopped(activity)
                     showPOS(activity)
@@ -374,8 +341,9 @@ class WooPosActivity : AppCompatActivity() {
                 activity.accessSession.state.first { !it.isLocked }
                 return !activity.isFinishing
             }
+            if (activity is WooPosEntryActivity) return false
             entryResolution(activity)?.first { !it }
-            return !activity.isFinishing && !shouldKeepPOS(restorePOS)
+            return !activity.isFinishing && !WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
         }
 
         private fun coverUntilStopped(activity: Activity): () -> Unit {
@@ -407,25 +375,18 @@ class WooPosActivity : AppCompatActivity() {
             restorePOS: WooPosRestorePOS,
             fromLauncher: Boolean = false,
         ): Boolean {
-            val blocked = if (fromLauncher) shouldKeepPOS(restorePOS) else !canNavigateOutsidePOS(restorePOS)
+            val blocked = if (fromLauncher) {
+                WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
+            } else {
+                !WooPosEntryRules.canLeavePOS(activeSaleOwner(), restorePOS)
+            }
+            currentCoroutineContext().ensureActive()
             if (activity.isFinishing) return false
             if (!blocked) return true
 
             activity.setIntent(Intent(activity, activity.javaClass))
-            showPOS(activity, finishEntry = true)
+            showPOS(activity)
             return false
-        }
-
-        private suspend fun shouldKeepPOS(restorePOS: WooPosRestorePOS): Boolean =
-            activeSaleOwner()?.accessSession?.isEnabled ?: restorePOS()
-
-        private suspend fun canNavigateOutsidePOS(restorePOS: WooPosRestorePOS): Boolean {
-            val owner = activeSaleOwner() ?: return !restorePOS()
-            if (!owner.accessSession.isEnabled) return true
-            if (!owner.accessSession.allows(WooPosCapability.EXIT_POS)) return false
-            val exited = owner.exitPOS(returnToMain = false)
-            currentCoroutineContext().ensureActive()
-            return exited
         }
     }
 }

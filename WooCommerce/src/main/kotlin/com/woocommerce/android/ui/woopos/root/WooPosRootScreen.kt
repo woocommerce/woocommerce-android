@@ -222,8 +222,7 @@ private fun Activity.openLogin() {
             LoginMode.WOO_LOGIN_MODE.putInto(this)
         }
     )
-    // Protected POS runs in its own task, which login's task clearing does not reach.
-    finishAndRemoveTask()
+    finish()
 }
 
 @WooPosPreview

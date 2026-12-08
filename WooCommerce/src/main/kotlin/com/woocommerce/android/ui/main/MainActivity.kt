@@ -411,7 +411,6 @@ class MainActivity :
             if (!WooPosActivity.admitEntry(this@MainActivity, restorePOS, fromLauncher = isLauncherEntry())) {
                 return@launch
             }
-            WooPosActivity.protectMainTaskRecents(this@MainActivity, hide = false)
             if (!::binding.isInitialized) {
                 initializeMainContent(savedInstanceState)
             } else {

@@ -181,9 +181,14 @@
         <activity
             android:name="com.woocommerce.android.ui.woopos.root.WooPosActivity"
             android:exported="false"
-            android:taskAffinity="${applicationId}.pos"
             android:theme="@style/Theme.WooPos"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="com.woocommerce.android.ui.woopos.root.WooPosEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name="com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderOnboardingActivity"
             android:theme="@style/Theme.WooPos.Transparent"
