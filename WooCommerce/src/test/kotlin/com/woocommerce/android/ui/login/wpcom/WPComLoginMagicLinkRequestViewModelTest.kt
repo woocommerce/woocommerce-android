@@ -44,12 +44,13 @@ class WPComLoginMagicLinkRequestViewModelTest : BaseUnitTest() {
     fun setup(
         fallbackButton: MagicLinkFallbackButton,
         requestEmailAtStart: Boolean = true,
-        jetpackStatus: JetpackStatus = JetpackStatus
+        jetpackStatus: JetpackStatus = JetpackStatus,
+        emailOrUsername: String = EMAIL,
     ) {
         viewModel = WPComLoginMagicLinkRequestViewModel(
             WPComLoginMagicLinkRequestFragmentArgs(
                 jetpackStatus = jetpackStatus,
-                emailOrUsername = EMAIL,
+                emailOrUsername = emailOrUsername,
                 fallbackButton = fallbackButton,
                 requestAtStart = requestEmailAtStart,
                 isNewWpComAccount = false
@@ -101,10 +102,10 @@ class WPComLoginMagicLinkRequestViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given request succeeds, when requesting magic link, then save request time`() = testBlocking {
-        setup(MagicLinkFallbackButton.None, requestEmailAtStart = false)
+        setup(MagicLinkFallbackButton.None, requestEmailAtStart = false, emailOrUsername = "  $EMAIL  ")
         whenever(
             wpComLoginRepository.requestMagicLink(
-                emailOrUsername = EMAIL,
+                emailOrUsername = "  $EMAIL  ",
                 flow = MagicLinkFlow.JetpackConnection,
                 isSignup = false
             )
@@ -117,6 +118,7 @@ class WPComLoginMagicLinkRequestViewModelTest : BaseUnitTest() {
         val requestedAt = argumentCaptor<Long>()
         verify(appPrefsWrapper).jetpackSetupMagicLinkRequestedAt = requestedAt.capture()
         assertThat(requestedAt.firstValue).isBetween(beforeRequest, afterRequest)
+        verify(appPrefsWrapper).jetpackSetupMagicLinkRequestedAccount = EMAIL
     }
 
     @Test

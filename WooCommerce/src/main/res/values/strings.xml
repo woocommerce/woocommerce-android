@@ -2780,6 +2780,13 @@
     <string name="magic_link_ignored_expired">This login link has expired. Please request a new one.</string>
     <string name="magic_link_update_error">An error has occurred. Please login to continue</string>
     <string name="magic_link_fetch_account_error">There was some trouble fetching your account. You can retry now or close and try again later.</string>
+    <string name="magic_link_ignored_wrong_account">This login link is for a different WordPress.com account and wasn\'t used.</string>
+    <string name="magic_link_confirm_account_title">Log in with this account?</string>
+    <string name="magic_link_confirm_account_body">You opened a login link for this WordPress.com account. If you didn\'t request this link, tap Cancel.</string>
+    <string name="magic_link_confirm_account_approve">Log in</string>
+    <string name="magic_link_checking_link">Checking login link…</string>
+    <string name="magic_link_retry_preflight_title">Couldn\'t check this login link</string>
+    <string name="magic_link_retry_post_store_title">Couldn\'t load your account</string>
     <string name="enter_wpcom_password">Enter your WordPress.com password.</string>
     <string name="enter_wpcom_password_google">To proceed with this Google account, please provide the matching WordPress.com password. This will be asked only once.</string>
 

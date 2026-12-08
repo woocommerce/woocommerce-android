@@ -83,6 +83,9 @@ object AppPrefs {
         SELECTED_SHIPMENT_TRACKING_PROVIDER_IS_CUSTOM,
         LOGIN_SITE_ADDRESS,
         JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT,
+        JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT,
+        LOGIN_MAGIC_LINK_REQUESTED_AT,
+        LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT,
         SITE_PICKER_ERROR_MESSAGE,
         DATABASE_DOWNGRADED,
         ORDER_SUMMARY_MIGRATED,
@@ -802,8 +805,26 @@ object AppPrefs {
         get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
         set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
 
-    fun removeJetpackSetupMagicLinkRequestedAt() {
+    var jetpackSetupMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
+    fun clearJetpackSetupMagicLinkRequest() {
         remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+    }
+
+    var loginMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, value)
+
+    var loginMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
+    fun clearLoginMagicLinkRequest() {
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
     }
 
     fun setLoginUserBypassedJetpackRequired(bypassedLogin: Boolean = true) {

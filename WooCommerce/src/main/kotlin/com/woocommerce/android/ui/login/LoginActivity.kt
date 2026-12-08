@@ -139,6 +139,13 @@ internal fun resolveLoginActivityActionDestination(
 }
 
 @VisibleForTesting
+internal fun shouldRecordLoginMagicLinkRequest(sentEmail: String?, submittedEmail: String?): Boolean {
+    val normalizedSent = sentEmail?.trim().orEmpty()
+    val normalizedSubmitted = submittedEmail?.trim().orEmpty()
+    return normalizedSent.isNotEmpty() && normalizedSent.equals(normalizedSubmitted, ignoreCase = true)
+}
+
+@VisibleForTesting
 internal enum class SiteCheckDestination { WPCOM_EMAIL, SITE_CREDENTIALS, EMPTY_SITE_ADDRESS }
 
 @VisibleForTesting
@@ -184,6 +191,7 @@ class LoginActivity :
         private const val KEY_UNIFIED_TRACKER_FLOW = "KEY_UNIFIED_TRACKER_FLOW"
         private const val KEY_CONNECT_SITE_INFO = "KEY_CONNECT_SITE_INFO"
         private const val KEY_LOGIN_INITIALIZED = "KEY_LOGIN_INITIALIZED"
+        private const val KEY_SUBMITTED_WPCOM_EMAIL = "KEY_SUBMITTED_WPCOM_EMAIL"
 
         const val LOGIN_WITH_SITE_ADDRESS_ACTION = "login_with_site_address"
         const val LOGIN_WITH_WPCOM_EMAIL_ACTION = "login_with_wpcom_email"
@@ -252,6 +260,7 @@ class LoginActivity :
     private var connectSiteInfo: ConnectSiteInfo? = null
     private var pendingSiteAddressWasNormalizedToHttps = false
     private var restoredInitializedLogin = false
+    private var submittedWpComEmail: String? = null
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
 
@@ -332,6 +341,7 @@ class LoginActivity :
             )
             unifiedLoginTracker.setFlow(savedInstanceState.getString(KEY_UNIFIED_TRACKER_FLOW))
             connectSiteInfo = savedInstanceState.parcelable(KEY_CONNECT_SITE_INFO)
+            submittedWpComEmail = savedInstanceState.getString(KEY_SUBMITTED_WPCOM_EMAIL)
         }
 
         keepTrackOfAgeEligibility()
@@ -407,6 +417,7 @@ class LoginActivity :
         outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized || restoredInitializedLogin)
         outState.putString(KEY_UNIFIED_TRACKER_SOURCE, unifiedLoginTracker.getSource().value)
         outState.putParcelable(KEY_CONNECT_SITE_INFO, connectSiteInfo)
+        outState.putString(KEY_SUBMITTED_WPCOM_EMAIL, submittedWpComEmail)
         unifiedLoginTracker.getFlow()?.value?.let {
             outState.putString(KEY_UNIFIED_TRACKER_FLOW, it)
         }
@@ -616,6 +627,7 @@ class LoginActivity :
         suggestedStoreLogin.end()
         // Clean previously saved site address, e.g: if merchants return from a store address flow.
         appPrefsWrapper.removeLoginSiteAddress()
+        submittedWpComEmail = null
         startLoginViaWPComEmailScreen()
     }
 
@@ -628,6 +640,7 @@ class LoginActivity :
         val isMagicLinkEnabled =
             getLoginMode() != LoginMode.WPCOM_LOGIN_DEEPLINK && getLoginMode() != LoginMode.SHARE_INTENT
         email?.let { appPrefsWrapper.setLoginEmail(it) }
+        submittedWpComEmail = email?.trim()?.takeIf { it.isNotEmpty() }
         clearCachedSites()
 
         if (authOptions != null) {
@@ -690,6 +703,7 @@ class LoginActivity :
     }
 
     private fun loginViaSiteAddress(prefilledSiteUrl: String?) {
+        submittedWpComEmail = null
         unifiedLoginTracker.setFlowAndStep(LOGIN_SITE_ADDRESS, ENTER_SITE_ADDRESS)
         val loginSiteAddressFragment = getLoginViaSiteAddressFragment()
             ?: WooLoginSiteAddressFragment.newInstance(prefilledSiteUrl)
@@ -743,6 +757,10 @@ class LoginActivity :
     }
 
     override fun showMagicLinkSentScreen(email: String?, fallbackButton: MagicLinkFallbackButton) {
+        if (shouldRecordLoginMagicLinkRequest(email, submittedWpComEmail)) {
+            appPrefsWrapper.loginMagicLinkRequestedAt = System.currentTimeMillis()
+            appPrefsWrapper.loginMagicLinkRequestedAccount = requireNotNull(email).trim()
+        }
         val loginMagicLinkSentFragment = LoginMagicLinkSentImprovedFragment.newInstance(email, fallbackButton)
         changeFragment(loginMagicLinkSentFragment, true, LoginMagicLinkSentImprovedFragment.TAG, false)
     }
@@ -1320,6 +1338,7 @@ class LoginActivity :
      * [showAppLoginSiteCredentials]. Each caller owns its own analytics event.
      */
     private fun showAppLoginWpComEmail(siteUrl: String, wpComEmail: String) {
+        submittedWpComEmail = null
         gotWpcomSiteInfo(siteUrl)
         showEmailPasswordScreen(email = wpComEmail, verifyEmail = false)
     }

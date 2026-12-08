@@ -247,7 +247,15 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
 
-    fun removeJetpackSetupMagicLinkRequestedAt() = AppPrefs.removeJetpackSetupMagicLinkRequestedAt()
+    var jetpackSetupMagicLinkRequestedAccount by AppPrefs::jetpackSetupMagicLinkRequestedAccount
+
+    fun clearJetpackSetupMagicLinkRequest() = AppPrefs.clearJetpackSetupMagicLinkRequest()
+
+    var loginMagicLinkRequestedAt by AppPrefs::loginMagicLinkRequestedAt
+
+    var loginMagicLinkRequestedAccount by AppPrefs::loginMagicLinkRequestedAccount
+
+    fun clearLoginMagicLinkRequest() = AppPrefs.clearLoginMagicLinkRequest()
 
     fun getLoginSiteAddress() = AppPrefs.getLoginSiteAddress().takeIf { it.isNotEmpty() }
 
