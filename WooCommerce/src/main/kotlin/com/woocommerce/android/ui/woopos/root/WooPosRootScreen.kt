@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -113,7 +114,7 @@ fun WooPosRootScreen(
             rootController = rootController,
             homeViewModel = homeViewModel,
             viewModel = pinResetReminderViewModel,
-            canPresent = !lockState.isLocked && lockState.canSetUpPINs && approvalState == null,
+            hasApprovalDialog = approvalState != null,
         )
     }
 }
@@ -142,19 +143,21 @@ private fun WooPosRootPINResetReminder(
     rootController: NavHostController,
     homeViewModel: WooPosHomeViewModel,
     viewModel: WooPosPINResetReminderViewModel,
-    canPresent: Boolean,
+    hasApprovalDialog: Boolean,
 ) {
     val entry by rootController.currentBackStackEntryAsState()
     val lifecycleState = entry?.lifecycle?.currentStateFlow?.collectAsState()?.value
     val homeState by homeViewModel.state.collectAsState()
-    val reminder by viewModel.state.collectAsState()
-    val isEligible = canPresent && LocalWindowInfo.current.isWindowFocused &&
-        entry?.destination?.route == HOME_ROUTE && lifecycleState == Lifecycle.State.RESUMED &&
-        homeState.screenPositionState == WooPosHomeState.ScreenPositionState.Products &&
-        homeState.dialogState == WooPosHomeState.DialogState.Hidden
-    LaunchedEffect(isEligible) { viewModel.onEligibilityChanged(isEligible) }
+    val presentation by viewModel.state.collectAsState()
+    val host = WooPosPINResetReminderViewModel.Host(
+        isWindowFocused = LocalWindowInfo.current.isWindowFocused,
+        isHomeResumed = entry?.destination?.route == HOME_ROUTE && lifecycleState == Lifecycle.State.RESUMED,
+        isShowingProducts = homeState.screenPositionState == WooPosHomeState.ScreenPositionState.Products,
+        hasOpenDialog = hasApprovalDialog || homeState.dialogState != WooPosHomeState.DialogState.Hidden,
+    )
+    SideEffect { viewModel.onHostChanged(host) }
     WooPosPINResetReminderDialog(
-        isVisible = isEligible && reminder != null,
+        isVisible = host.canPresent && presentation.isVisible,
         onShown = viewModel::onShown,
         onDismissRequest = viewModel::dismiss,
         onConfirm = {

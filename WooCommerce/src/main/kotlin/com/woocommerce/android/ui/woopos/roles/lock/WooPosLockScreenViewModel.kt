@@ -47,7 +47,6 @@ class WooPosLockScreenViewModel @Inject constructor(
                     enteredDigits = enteredDigits,
                     status = session.status,
                     forgotPIN = if (session.isLocked) _state.value.forgotPIN else WooPosForgotPINState.HIDDEN,
-                    canSetUpPINs = accessSession.canSetUpPINs(),
                 )
             }
         }

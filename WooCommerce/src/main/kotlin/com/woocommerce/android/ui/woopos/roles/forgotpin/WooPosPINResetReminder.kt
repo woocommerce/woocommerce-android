@@ -63,8 +63,10 @@ class WooPosPINResetReminder @Inject constructor(
         return Pending(key).takeUnless { hasAdminPIN }
     }
 
+    internal fun isCurrent(reminder: Pending): Boolean = selectedSite.getOrNull()?.reminderKey() == reminder.key
+
     fun markShown(reminder: Pending): Boolean {
-        if (selectedSite.getOrNull()?.reminderKey() != reminder.key) return false
+        if (!isCurrent(reminder)) return false
         markSeen(reminder.key)
         return true
     }

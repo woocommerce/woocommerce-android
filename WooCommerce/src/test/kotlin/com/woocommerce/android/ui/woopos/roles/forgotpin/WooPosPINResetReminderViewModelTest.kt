@@ -1,8 +1,14 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderViewModel.Host
+import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderViewModel.Presentation
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -22,148 +28,177 @@ class WooPosPINResetReminderViewModelTest {
     val coroutineRule = WooPosCoroutineTestRule()
 
     private val reminder: WooPosPINResetReminder = mock {
-        on { markShown(any()) } doReturn true
+        on { isCurrent(PENDING) } doReturn true
+        on { markShown(PENDING) } doReturn true
+    }
+    private val scopeChanges = MutableStateFlow(0)
+    private val accessSession: WooPosAccessSession = mock {
+        on { approvalScopeChanges } doReturn scopeChanges.map { Unit }
+        on { canSetUpPINs() } doReturn true
     }
 
     @Test
-    fun `given a due reminder, when POS can present it, then it is shown`() = runTest {
+    fun `given a pending reminder, when the host is blocked, then the check waits until it can present`() = runTest {
         // GIVEN
         whenever(reminder.findPending()).thenReturn(PENDING)
-        val viewModel = WooPosPINResetReminderViewModel(reminder)
+        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession)
+        val blockedHosts = listOf(
+            HOST.copy(isWindowFocused = false),
+            HOST.copy(isHomeResumed = false),
+            HOST.copy(isShowingProducts = false),
+            HOST.copy(hasOpenDialog = true),
+        )
 
         // WHEN
-        viewModel.onEligibilityChanged(true)
+        blockedHosts.forEach { host ->
+            viewModel.onHostChanged(host)
+            runCurrent()
+        }
 
         // THEN
-        assertThat(viewModel.state.value).isEqualTo(PENDING)
+        assertThat(viewModel.state.value.isVisible).isFalse()
+        verify(reminder, never()).findPending()
+
+        // WHEN
+        viewModel.onHostChanged(HOST)
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Ready(PENDING))
         verify(reminder, never()).markShown(any())
     }
 
     @Test
-    fun `given no due reminder, when POS can present it, then nothing is shown`() = runTest {
-        // GIVEN
-        val viewModel = WooPosPINResetReminderViewModel(reminder)
-
-        // WHEN
-        viewModel.onEligibilityChanged(true)
-
-        // THEN
-        assertThat(viewModel.state.value).isNull()
-    }
-
-    @Test
-    fun `given a check in flight, when POS can no longer present it, then the result is not shown`() = runTest {
+    fun `given a check in flight, when focus is lost, then a late result cannot appear`() = runTest {
         // GIVEN
         val result = CompletableDeferred<WooPosPINResetReminder.Pending?>()
         whenever(reminder.findPending()).doSuspendableAnswer { result.await() }
-        val viewModel = WooPosPINResetReminderViewModel(reminder)
-        viewModel.onEligibilityChanged(true)
+        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession)
+        viewModel.onHostChanged(HOST)
+        runCurrent()
 
         // WHEN
-        viewModel.onEligibilityChanged(false)
+        viewModel.onHostChanged(HOST.copy(isWindowFocused = false))
+        runCurrent()
         result.complete(PENDING)
+        runCurrent()
 
         // THEN
-        assertThat(viewModel.state.value).isNull()
+        assertThat(viewModel.state.value.isVisible).isFalse()
         verify(reminder, never()).markShown(any())
     }
 
     @Test
-    fun `given a check in flight, when eligibility repeats, then the reminder is checked once`() = runTest {
+    fun `given a shown reminder, when focus is lost and regained, then the same reminder returns`() = runTest {
         // GIVEN
-        val result = CompletableDeferred<WooPosPINResetReminder.Pending?>()
-        whenever(reminder.findPending()).doSuspendableAnswer { result.await() }
-        val viewModel = WooPosPINResetReminderViewModel(reminder)
+        val viewModel = readyViewModel()
+        runCurrent()
+        viewModel.onShown()
 
         // WHEN
-        viewModel.onEligibilityChanged(true)
-        viewModel.onEligibilityChanged(true)
-        result.complete(PENDING)
-        viewModel.onEligibilityChanged(true)
+        viewModel.onHostChanged(HOST.copy(isWindowFocused = false))
+        runCurrent()
 
         // THEN
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = false))
+        viewModel.dismiss()
+        assertThat(viewModel.confirm()).isFalse()
+
+        // WHEN
+        viewModel.onHostChanged(HOST)
+        runCurrent()
+        viewModel.onShown()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
+        verify(reminder).markShown(PENDING)
         verify(reminder, times(1)).findPending()
-        assertThat(viewModel.state.value).isEqualTo(PENDING)
     }
 
     @Test
-    fun `given the reminder is shown, when it appears, then the store marks it as seen and it stays visible`() =
-        runTest {
-            // GIVEN
-            val viewModel = shownViewModel()
-
-            // WHEN
-            viewModel.onShown()
-
-            // THEN
-            verify(reminder).markShown(PENDING)
-            assertThat(viewModel.state.value).isEqualTo(PENDING)
-        }
-
-    @Test
-    fun `given the account or store changed, when the reminder appears, then it is hidden`() = runTest {
+    fun `given a shown reminder, when access changes, then it hides and returns only for the same identity`() = runTest {
         // GIVEN
-        whenever(reminder.markShown(PENDING)).thenReturn(false)
-        val viewModel = shownViewModel()
+        val viewModel = readyViewModel()
+        runCurrent()
+        viewModel.onShown()
 
         // WHEN
-        viewModel.onShown()
+        whenever(accessSession.canSetUpPINs()).thenReturn(false)
+        scopeChanges.value++
+        runCurrent()
 
         // THEN
-        assertThat(viewModel.state.value).isNull()
+        assertThat(viewModel.state.value.isVisible).isFalse()
+
+        // WHEN
+        whenever(accessSession.canSetUpPINs()).thenReturn(true)
+        whenever(reminder.isCurrent(PENDING)).thenReturn(false)
+        scopeChanges.value++
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Dismissed)
     }
 
     @Test
-    fun `given POS can no longer present the reminder, when it is hidden before it appears, then it is not seen`() =
-        runTest {
-            // GIVEN
-            val viewModel = shownViewModel()
-
-            // WHEN
-            viewModel.onEligibilityChanged(false)
-            viewModel.onShown()
-
-            // THEN
-            assertThat(viewModel.state.value).isNull()
-            verify(reminder, never()).markShown(any())
-        }
-
-    @Test
-    fun `given the reminder, when Set up PINs is confirmed twice, then only the first confirmation opens Security`() =
-        runTest {
-            // GIVEN
-            val viewModel = shownViewModel()
-
-            // WHEN
-            val first = viewModel.confirm()
-            val second = viewModel.confirm()
-
-            // THEN
-            assertThat(first).isTrue()
-            assertThat(second).isFalse()
-            assertThat(viewModel.state.value).isNull()
-        }
-
-    @Test
-    fun `given the reminder, when dismissed, then it closes without opening Security`() = runTest {
+    fun `given an unopened reminder, when the host becomes blocked, then it is not acknowledged`() = runTest {
         // GIVEN
-        val viewModel = shownViewModel()
-        viewModel.onShown()
+        val viewModel = readyViewModel()
+        runCurrent()
 
         // WHEN
+        viewModel.onHostChanged(HOST.copy(hasOpenDialog = true))
+        viewModel.onShown()
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value.isVisible).isFalse()
+        verify(reminder, never()).markShown(any())
+    }
+
+    @Test
+    fun `given a shown reminder, when dismissed, then it does not return on a focus change`() = runTest {
+        // GIVEN
+        val viewModel = readyViewModel()
+        runCurrent()
+        viewModel.onShown()
         viewModel.dismiss()
 
+        // WHEN
+        viewModel.onHostChanged(HOST.copy(isWindowFocused = false))
+        runCurrent()
+        viewModel.onHostChanged(HOST)
+        runCurrent()
+
         // THEN
-        assertThat(viewModel.state.value).isNull()
-        assertThat(viewModel.confirm()).isFalse()
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Dismissed)
+        verify(reminder, times(1)).findPending()
     }
 
-    private suspend fun shownViewModel(): WooPosPINResetReminderViewModel {
+    @Test
+    fun `given a shown reminder, when Set up PINs is pressed twice, then only the first press opens Security`() = runTest {
+        // GIVEN
+        val viewModel = readyViewModel()
+        runCurrent()
+        viewModel.onShown()
+
+        // WHEN
+        val first = viewModel.confirm()
+        val second = viewModel.confirm()
+
+        // THEN
+        assertThat(first).isTrue()
+        assertThat(second).isFalse()
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Dismissed)
+    }
+
+    private suspend fun readyViewModel(): WooPosPINResetReminderViewModel {
         whenever(reminder.findPending()).thenReturn(PENDING)
-        return WooPosPINResetReminderViewModel(reminder).apply { onEligibilityChanged(true) }
+        return WooPosPINResetReminderViewModel(reminder, accessSession).apply { onHostChanged(HOST) }
     }
 
     private companion object {
         val PENDING = WooPosPINResetReminder.Pending("reminder-key")
+        val HOST = Host(isWindowFocused = true, isHomeResumed = true, isShowingProducts = true, hasOpenDialog = false)
     }
 }

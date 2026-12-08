@@ -38,7 +38,7 @@ fun WooPosPINResetReminderDialog(
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
         onDismissRequest = onDismissRequest,
     ) {
-        LaunchedEffect(Unit) { onShown() }
+        LaunchedEffect(isVisible) { if (isVisible) onShown() }
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
