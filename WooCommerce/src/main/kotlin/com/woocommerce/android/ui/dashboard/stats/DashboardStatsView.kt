@@ -198,11 +198,6 @@ class DashboardStatsView @JvmOverloads constructor(
     fun loadDashboardStats(selectedTimeRange: StatsTimeRangeSelection) {
         onDateSelected(null)
         this.statsTimeRangeSelection = selectedTimeRange
-        // Track range change
-        AnalyticsTracker.track(
-            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
-            mapOf(KEY_RANGE to selectedTimeRange.myStoreTrackingGranularityString)
-        )
         isRequestingStats = true
         applyCustomRange(statsTimeRangeSelection)
     }

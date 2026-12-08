@@ -20,6 +20,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
+import com.woocommerce.android.ui.analytics.ranges.toDashBoardTrackingGranularityString
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.DashboardTransactionLauncher
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
@@ -143,12 +144,14 @@ class DashboardStatsViewModel @AssistedInject constructor(
         usageTracksEventEmitter.interacted()
         if (selectionType != SelectionType.CUSTOM) {
             parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+            trackRangeChangeIfNeeded(selectionType)
             appPrefsWrapper.setActiveStatsTab(selectionType.name)
         } else {
             when {
                 dateRangeState.value?.customRange == null -> onEditCustomRangeTapped()
                 else -> {
                     parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+                    trackRangeChangeIfNeeded(SelectionType.CUSTOM)
                     appPrefsWrapper.setActiveStatsTab(SelectionType.CUSTOM.name)
                 }
             }
@@ -178,6 +181,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 AnalyticsTracker.KEY_IS_EDITING to (dateRangeState.value?.customRange != null),
             )
         )
+
+        val isRangeChanged = dateRangeState.value?.rangeSelection?.selectionType != SelectionType.CUSTOM ||
+            dateRangeState.value?.customRange != range
+        if (isRangeChanged) trackRangeChange(SelectionType.CUSTOM)
 
         viewModelScope.launch {
             customDateRangeDataStore.updateDateRange(range)
@@ -472,6 +479,19 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 it.subtotals?.netRevenue
             )
         }
+
+    private fun trackRangeChangeIfNeeded(selectionType: SelectionType) {
+        if (dateRangeState.value?.rangeSelection?.selectionType != selectionType) {
+            trackRangeChange(selectionType)
+        }
+    }
+
+    private fun trackRangeChange(selectionType: SelectionType) {
+        analyticsTrackerWrapper.track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to selectionType.toDashBoardTrackingGranularityString())
+        )
+    }
 
     private fun trackEventForStatsCard(event: AnalyticsEvent, properties: Map<String, Any> = emptyMap()) {
         analyticsTrackerWrapper.track(
