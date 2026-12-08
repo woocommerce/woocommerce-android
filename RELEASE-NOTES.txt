@@ -4,6 +4,7 @@
 
 26.3
 -----
+- [*] My Store: the "Stats may be up to 12 hours delayed" footer now has side margins and centered text when it wraps onto two lines [https://github.com/woocommerce/woocommerce-android/pull/17011]
 - [Internal] Login: approving the browser login after editing the password on the store credentials screen no longer crashes the app [https://github.com/woocommerce/woocommerce-android/pull/16999]
 - [*] [POS] A double tap on Continue in Review refund no longer cancels the refund [https://github.com/woocommerce/woocommerce-android/pull/16987]
 - [*] [POS] Tablets show a short onboarding guide the first time POS is opened [https://github.com/woocommerce/woocommerce-android/pull/16982]
