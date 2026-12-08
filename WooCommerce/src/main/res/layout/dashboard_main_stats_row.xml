@@ -166,7 +166,9 @@
         android:id="@+id/lastUpdatedTextView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/major_100"
         android:layout_marginTop="@dimen/major_100"
+        android:textAlignment="center"
         android:textAppearance="?attr/textAppearanceBody2"
         android:textColor="@color/color_on_surface_medium"
         tools:text="Last updated 11:25 AM" />
