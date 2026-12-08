@@ -17,6 +17,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
@@ -40,8 +42,12 @@ fun StatsInfoFooter(
         Text(
             text = text,
             modifier = Modifier.weight(1f, fill = false),
-            style = WooTheme.text.bodyMedium.regular,
-            color = WooTheme.colors.surface.onDefault,
+            style = WooTheme.text.bodyMedium.regular.copy(
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                letterSpacing = 0.0178571429.em
+            ),
+            color = WooTheme.colors.surface.onVariantHighest,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space2))
