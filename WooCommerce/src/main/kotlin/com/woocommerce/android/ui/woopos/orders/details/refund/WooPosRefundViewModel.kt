@@ -431,6 +431,12 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 WooPosRefundPreview.Result.FallbackToLocal ->
                     advanceToReviewWithLocalTotals(currentState, selectedItems)
 
+                WooPosRefundPreview.Result.NetworkError -> handlePreviewError(
+                    currentState,
+                    apiError = null,
+                    message = resourceProvider.getString(R.string.woopos_refund_preview_offline_error),
+                )
+
                 is WooPosRefundPreview.Result.Error -> handlePreviewError(currentState, result.apiError)
             }
         }
@@ -439,6 +445,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     private fun handlePreviewError(
         currentState: WooPosRefundState.Content,
         apiError: WooPosRefundApiError?,
+        message: String? = apiError?.messageRes?.let(resourceProvider::getString),
     ) {
         if (apiError == WooPosRefundApiError.OrderNotRefundable) {
             if (_state.value is WooPosRefundState.Content) {
@@ -451,7 +458,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             it.copy(
                 isPreviewLoading = false,
                 previewFailure = WooPosRefundState.Content.PreviewFailure(
-                    message = apiError?.messageRes?.let(resourceProvider::getString),
+                    message = message,
                     recovery = apiError?.recovery ?: WooPosRefundState.Recovery.Retry,
                 ),
             )
