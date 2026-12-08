@@ -20,12 +20,13 @@ internal fun WooPosPINPadLayout(
     preferredSpacing: Dp,
     messageHeight: @Composable (width: Dp, spacing: Dp) -> Dp,
     modifier: Modifier = Modifier,
+    keyRowSpacing: Dp = WooPosSpacing.Small.value,
     message: @Composable BoxWithConstraintsScope.(spacing: Dp) -> Unit,
     keypad: @Composable (keySize: Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val keySpacing = WooPosSpacing.Small.value
-        val keypadGapsHeight = keySpacing * (ROWS - 1)
+        val keypadGapsHeight = keyRowSpacing * (ROWS - 1)
         val preferredHeight = messageHeight(maxWidth, preferredSpacing) + preferredSpacing +
             preferredKeySize * ROWS + keypadGapsHeight
         val compactSpacing = WooPosSpacing.Small.value

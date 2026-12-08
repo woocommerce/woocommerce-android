@@ -55,10 +55,11 @@ fun WooPosPINPad(
     onDelete: () -> Unit,
     keySize: Dp,
     style: WooPosPINPadStyle = WooPosPINPadStyle.STANDARD,
+    rowSpacing: Dp = WooPosSpacing.Small.value,
     modifier: Modifier = Modifier,
 ) {
     val keySpacing = WooPosSpacing.Small.value
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(keySpacing)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
         for (row in 0..2) {
             Row(
                 modifier = Modifier.height(IntrinsicSize.Min),
