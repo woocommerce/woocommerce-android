@@ -14,7 +14,7 @@ internal data class WooPosLockScreenLayout(
     val showsIllustration: Boolean,
     val statusHeight: Dp,
     val titleHeight: Dp,
-    val showsFooterBesideKeypad: Boolean = false,
+    val showsFooterBesideKeypad: Boolean,
 ) {
     data class Metrics(
         val horizontalPadding: Dp,
