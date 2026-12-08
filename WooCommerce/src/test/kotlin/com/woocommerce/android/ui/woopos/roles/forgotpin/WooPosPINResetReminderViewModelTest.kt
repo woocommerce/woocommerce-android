@@ -29,7 +29,6 @@ class WooPosPINResetReminderViewModelTest {
 
     private val reminder: WooPosPINResetReminder = mock {
         on { isCurrent(PENDING) } doReturn true
-        on { markShown(PENDING) } doReturn true
     }
     private val scopeChanges = MutableStateFlow(0)
     private val accessSession: WooPosAccessSession = mock {
@@ -65,7 +64,7 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Ready(PENDING))
-        verify(reminder, never()).markShown(any())
+        verify(reminder, never()).consume(any())
     }
 
     @Test
@@ -85,7 +84,7 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value.isVisible).isFalse()
-        verify(reminder, never()).markShown(any())
+        verify(reminder, never()).consume(any())
     }
 
     @Test
@@ -108,10 +107,11 @@ class WooPosPINResetReminderViewModelTest {
         viewModel.onHostChanged(HOST)
         runCurrent()
         viewModel.onShown()
+        runCurrent()
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
-        verify(reminder).markShown(PENDING)
+        verify(reminder).consume(PENDING)
         verify(reminder, times(1)).findPending()
     }
 
@@ -153,7 +153,7 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value.isVisible).isFalse()
-        verify(reminder, never()).markShown(any())
+        verify(reminder, never()).consume(any())
     }
 
     @Test

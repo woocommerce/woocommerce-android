@@ -9,7 +9,6 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -147,28 +146,25 @@ class WooPosPINResetReminderTest {
         reminder.savePending()
 
         // WHEN
-        reminder.markShown(checkNotNull(reminder.findPending()))
+        reminder.consume(checkNotNull(reminder.findPending()))
 
         // THEN
         assertThat(reminder().findPending()).isNull()
     }
 
     @Test
-    fun `given acknowledgment can't be written, when POS checks again, then it suppresses and retries it`() = runTest {
+    fun `given acknowledgment cannot be written, when consumed, then the pending entry remains`() = runTest {
         // GIVEN
         val reminder = reminder()
         val key = checkNotNull(reminder.savePending())
-        val temporary = temporaryFolder.newFolder("woopos-pin-reset-reminder.tmp")
+        temporaryFolder.newFolder("woopos-pin-reset-reminder.tmp")
 
         // WHEN
-        reminder.markShown(key)
+        val consumed = reminder.consume(key)
 
         // THEN
-        assertThat(reminder.findPending()).isNull()
+        assertThat(consumed).isFalse()
         assertThat(reminder().findPending()).isEqualTo(key)
-        assertThat(temporary.delete()).isTrue()
-        assertThat(reminder.findPending()).isNull()
-        assertThat(reminder().findPending()).isNull()
     }
 
     @Test
@@ -179,7 +175,7 @@ class WooPosPINResetReminderTest {
         account = AccountModel().apply { userId = 8 }
 
         // WHEN
-        val isMarked = reminder.markShown(key)
+        val isMarked = reminder.consume(key)
 
         // THEN
         assertThat(isMarked).isFalse()
@@ -189,7 +185,7 @@ class WooPosPINResetReminderTest {
     }
 
     @Test
-    fun `given a check in flight, when the reminder is marked shown, then the check returns nothing`() = runTest {
+    fun `given a check in flight, when the reminder is consumed, then the check returns nothing`() = runTest {
         // GIVEN
         val reminder = reminder()
         reminder.savePending()
@@ -203,7 +199,7 @@ class WooPosPINResetReminderTest {
         runCurrent()
 
         // WHEN
-        reminder.markShown(pending)
+        reminder.consume(pending)
         pinsRead.complete(Unit)
 
         // THEN
@@ -212,15 +208,15 @@ class WooPosPINResetReminderTest {
     }
 
     @Test
-    fun `given the reminder is marked shown twice, when POS opens again, then it stays seen`() = runTest {
+    fun `given the reminder is consumed twice, when POS opens again, then it stays seen`() = runTest {
         // GIVEN
         val reminder = reminder()
         reminder.savePending()
         val pending = checkNotNull(reminder.findPending())
 
         // WHEN
-        reminder.markShown(pending)
-        reminder.markShown(pending)
+        reminder.consume(pending)
+        reminder.consume(pending)
 
         // THEN
         assertThat(reminder.findPending()).isNull()
@@ -233,7 +229,7 @@ class WooPosPINResetReminderTest {
             // GIVEN
             val reminder = reminder()
             reminder.savePending()
-            reminder.markShown(checkNotNull(reminder.findPending()))
+            reminder.consume(checkNotNull(reminder.findPending()))
             val file = temporaryFolder.root.resolve("woopos-pin-reset-reminder")
             file.writeText("unchanged")
 
@@ -251,7 +247,7 @@ class WooPosPINResetReminderTest {
             // GIVEN
             val reminder = reminder()
             reminder.savePending()
-            reminder.markShown(checkNotNull(reminder.findPending()))
+            reminder.consume(checkNotNull(reminder.findPending()))
 
             // WHEN
             reminder.savePending()
@@ -379,7 +375,6 @@ class WooPosPINResetReminderTest {
             accountRepository,
             pinStore,
             coroutineRule.testDispatchers,
-            CoroutineScope(coroutineRule.testDispatcher),
         )
     }
 

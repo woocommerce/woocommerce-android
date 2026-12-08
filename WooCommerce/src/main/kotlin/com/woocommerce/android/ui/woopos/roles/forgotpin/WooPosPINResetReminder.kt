@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
 import android.content.Context
-import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
@@ -10,8 +9,7 @@ import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.siteIdHash
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,7 +18,6 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,20 +28,17 @@ class WooPosPINResetReminder @Inject constructor(
     private val accountRepository: AccountRepository,
     private val pinStore: WooPosLocalPINStore,
     private val dispatchers: CoroutineDispatchers,
-    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
     @ConsistentCopyVisibility
     data class Pending internal constructor(internal val key: String)
 
     private val mutex = Mutex()
     private val file by lazy { File(context.noBackupFilesDir, FILE_NAME) }
-    private val isSeenKeyRemoved = ConcurrentHashMap<String, Boolean>()
 
     suspend fun savePending(): Pending? {
         val key = selectedSite.getOrNull()?.reminderKey() ?: return null
         return mutex.withLock {
             if (!updateFile { it + key }) return@withLock null
-            isSeenKeyRemoved.remove(key)
             Pending(key)
         }
     }
@@ -58,36 +52,21 @@ class WooPosPINResetReminder @Inject constructor(
         val key = site?.reminderKey()
         if (site == null || key == null || !hasPendingReminder(key)) return null
         val hasAdminPIN = pinStore.getPINs(site.id).map { WooPosLocalRole.ADMIN in it }.getOrElse { return null }
-        if (isSeenKeyRemoved.containsKey(key) || selectedSite.getOrNull()?.reminderKey() != key) return null
-        if (hasAdminPIN) markSeen(key)
-        return Pending(key).takeUnless { hasAdminPIN }
+        val pending = Pending(key)
+        if (!isCurrent(pending) || !hasPendingReminder(key)) return null
+        if (hasAdminPIN) consume(pending)
+        return pending.takeUnless { hasAdminPIN }
     }
 
     internal fun isCurrent(reminder: Pending): Boolean = selectedSite.getOrNull()?.reminderKey() == reminder.key
 
-    fun markShown(reminder: Pending): Boolean {
-        if (!isCurrent(reminder)) return false
-        markSeen(reminder.key)
-        return true
-    }
-
-    private fun markSeen(key: String) {
-        if (isSeenKeyRemoved.putIfAbsent(key, false) != null) return
-        appCoroutineScope.launch { mutex.withLock { removeSeen(key) } }
-    }
-
-    private suspend fun hasPendingReminder(key: String): Boolean = mutex.withLock {
-        if (isSeenKeyRemoved.containsKey(key)) {
-            removeSeen(key)
-            false
-        } else {
-            key in read()
+    suspend fun consume(reminder: Pending): Boolean = withContext(NonCancellable) {
+        mutex.withLock {
+            isCurrent(reminder) && updateFile { it - reminder.key }
         }
     }
 
-    private suspend fun removeSeen(key: String) {
-        if (isSeenKeyRemoved[key] == false && updateFile { it - key }) isSeenKeyRemoved[key] = true
-    }
+    private suspend fun hasPendingReminder(key: String): Boolean = mutex.withLock { key in read() }
 
     private fun SiteModel.reminderKey(): String? {
         val wpComAccount = accountRepository.getUserAccount()
@@ -123,7 +102,9 @@ class WooPosPINResetReminder @Inject constructor(
     private suspend fun updateFile(transform: (Set<String>) -> Set<String>): Boolean =
         withContext(dispatchers.io) {
             try {
-                val keys = transform(readFile())
+                val previous = readFile()
+                val keys = transform(previous)
+                if (keys == previous) return@withContext true
                 val temporary = File(file.path + ".tmp")
                 temporary.writeText(keys.joinToString(separator = "\n"))
                 if (!temporary.renameTo(file)) throw IOException("Unable to replace the PIN reset reminder")
