@@ -2,7 +2,11 @@ package com.woocommerce.android.ui.woopos.receiptprinting
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,9 +15,11 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 
 @Composable
 fun WooPosReceiptButtons(
@@ -27,12 +33,25 @@ fun WooPosReceiptButtons(
         EmailReceiptButton(textStyle, onEmailReceiptClicked, modifier)
         return
     }
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
-    ) {
-        EmailReceiptButton(textStyle, onEmailReceiptClicked, Modifier.fillMaxWidth())
-        PrintReceiptButton(printReceiptButtonState, textStyle, onPrintReceiptClicked, Modifier.fillMaxWidth())
+    if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
+        ) {
+            EmailReceiptButton(textStyle, onEmailReceiptClicked, Modifier.fillMaxWidth())
+            PrintReceiptButton(printReceiptButtonState, textStyle, onPrintReceiptClicked, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
+        ) {
+            val buttonModifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+            EmailReceiptButton(textStyle, onEmailReceiptClicked, buttonModifier)
+            PrintReceiptButton(printReceiptButtonState, textStyle, onPrintReceiptClicked, buttonModifier)
+        }
     }
 }
 
