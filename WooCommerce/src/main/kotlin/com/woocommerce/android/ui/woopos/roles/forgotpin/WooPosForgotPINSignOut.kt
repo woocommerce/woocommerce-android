@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
-import com.woocommerce.android.notifications.push.NotificationMessageHandler
 import com.woocommerce.android.ui.appwidgets.WidgetUpdater
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.payments.cardreader.ClearCardReaderDataAction
@@ -12,7 +11,6 @@ class WooPosForgotPINSignOut @Inject constructor(
     private val reminder: WooPosPINResetReminder,
     private val accountRepository: AccountRepository,
     private val clearCardReaderData: ClearCardReaderDataAction,
-    private val notificationMessageHandler: NotificationMessageHandler,
     private val statsWidgetUpdaters: WidgetUpdater.StatsWidgetUpdaters,
 ) {
     suspend operator fun invoke(): Boolean {
@@ -30,7 +28,6 @@ class WooPosForgotPINSignOut @Inject constructor(
             return false
         }
         runCatching { clearCardReaderData() }
-        runCatching { notificationMessageHandler.removeAllNotificationsFromSystemsBar() }
         runCatching { statsWidgetUpdaters.updateTodayWidget() }
         return true
     }

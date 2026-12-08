@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
-import com.woocommerce.android.notifications.push.NotificationMessageHandler
 import com.woocommerce.android.ui.appwidgets.WidgetUpdater
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.payments.cardreader.ClearCardReaderDataAction
@@ -21,13 +20,11 @@ class WooPosForgotPINSignOutTest {
     }
     private val accountRepository: AccountRepository = mock()
     private val clearCardReaderData: ClearCardReaderDataAction = mock()
-    private val notificationMessageHandler: NotificationMessageHandler = mock()
     private val statsWidgetUpdaters: WidgetUpdater.StatsWidgetUpdaters = mock()
     private val signOut = WooPosForgotPINSignOut(
         reminder,
         accountRepository,
         clearCardReaderData,
-        notificationMessageHandler,
         statsWidgetUpdaters,
     )
 
@@ -48,7 +45,6 @@ class WooPosForgotPINSignOutTest {
                 verify(clearCardReaderData).invoke()
             }
             verify(reminder, never()).removePending(any())
-            verify(notificationMessageHandler).removeAllNotificationsFromSystemsBar()
             verify(statsWidgetUpdaters).updateTodayWidget()
         }
 
@@ -106,7 +102,6 @@ class WooPosForgotPINSignOutTest {
 
         // THEN
         assertThat(result).isTrue()
-        verify(notificationMessageHandler).removeAllNotificationsFromSystemsBar()
         verify(statsWidgetUpdaters).updateTodayWidget()
     }
 
