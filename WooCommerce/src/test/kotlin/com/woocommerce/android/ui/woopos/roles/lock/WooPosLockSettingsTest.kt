@@ -157,6 +157,20 @@ class WooPosLockSettingsTest {
     }
 
     @Test
+    fun `given the active POS marker cannot be read, when checking reopen, then POS reopens`() = runTest {
+        // GIVEN
+        val failingDataStore = mock<DataStore<Preferences>> {
+            on { data }.thenReturn(flow { throw IOException() })
+        }
+
+        // WHEN
+        val reopens = WooPosLockSettings(failingDataStore).shouldReopenPOS(SITE_ID)
+
+        // THEN
+        assertThat(reopens).isTrue()
+    }
+
+    @Test
     fun `given an unknown saved timeout, when reading, then the default timeout applies`() = runTest {
         // GIVEN
         dataStore.edit { it[intPreferencesKey("${SITE_ID}_pos_inactivity_lock_minutes")] = 7 }

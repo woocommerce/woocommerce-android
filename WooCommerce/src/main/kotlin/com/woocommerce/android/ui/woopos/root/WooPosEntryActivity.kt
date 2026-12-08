@@ -21,7 +21,7 @@ class WooPosEntryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val target = unwrap(this, intent)
-        if (savedInstanceState != null || target == null) {
+        if (target == null) {
             finish()
             return
         }

@@ -127,7 +127,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
-                if (site?.id != saleSiteId) {
+                // Logout leaves no site; its own flow opens Login, so only a store switch closes POS here.
+                if (site != null && site.id != saleSiteId) {
                     if (isTaskRoot) finishAndRemoveTask() else finish()
                 }
             }

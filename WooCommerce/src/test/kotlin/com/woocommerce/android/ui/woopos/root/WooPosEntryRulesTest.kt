@@ -1,21 +1,16 @@
 package com.woocommerce.android.ui.woopos.root
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -23,7 +18,6 @@ import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosEntryRulesTest {
@@ -134,21 +128,17 @@ class WooPosEntryRulesTest {
         }
 
     @Test
-    fun `given the saved POS mode cannot be read, when an outside entry arrives, then it is dropped`() = runTest {
-        // GIVEN
-        val unreadable = WooPosRestorePOS(
-            flags,
-            selectedSite,
-            WooPosLockSettings(UnreadableDataStore()),
-            fixture.rateLimiter(),
-        )
+    fun `given saved protected POS after process death, when the launcher opens the app, then POS is kept`() =
+        runTest {
+            // GIVEN
+            whenever(fixture.lockSettings.shouldReopenPOS(SITE_ID)).thenReturn(true)
 
-        // WHEN
-        val forwarded = WooPosEntryRules.canLeavePOS(owner = null, unreadable)
+            // WHEN
+            val keepsPOS = WooPosEntryRules.keepsPOS(owner = null, restorePOS)
 
-        // THEN
-        assertThat(forwarded).isFalse()
-    }
+            // THEN
+            assertThat(keepsPOS).isTrue()
+        }
 
     @Test
     fun `given protected POS, when the launcher opens the app, then POS is kept`() = runTest {
@@ -222,12 +212,6 @@ class WooPosEntryRulesTest {
             exitCalls++
             return exitSucceeds
         }
-    }
-
-    private class UnreadableDataStore : DataStore<Preferences> {
-        override val data: Flow<Preferences> = flow { throw IOException("unreadable") }
-        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
-            throw IOException("unwritable")
     }
 
     private companion object {

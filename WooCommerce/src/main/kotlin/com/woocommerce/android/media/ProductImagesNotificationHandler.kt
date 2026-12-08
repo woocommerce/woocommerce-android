@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
@@ -210,8 +209,8 @@ class ProductImagesNotificationHandler @Inject constructor(
 
     // Outside taps go through the POS entry gate so a protected register keeps its sale.
     private fun NavDeepLinkBuilder.createEntryPendingIntent(requestCode: Int): PendingIntent {
-        val target = requireNotNull(createTaskStackBuilder().editIntentAt(0))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // getIntents() carries the task flags trunk's deep link used, including TASK_ON_HOME.
+        val target = createTaskStackBuilder().intents.first()
         return PendingIntent.getActivity(
             context,
             requestCode,

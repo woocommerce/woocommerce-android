@@ -58,7 +58,7 @@ import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 @Composable
 fun WooPosSettingsScreen(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    onKeepBehindLockChanged: (Boolean) -> Unit = {},
+    onKeepBehindLockChanged: (Boolean) -> Unit,
 ) {
     val containerViewModel: WooPosSettingsViewModel = hiltViewModel()
     val state by containerViewModel.state.collectAsState()

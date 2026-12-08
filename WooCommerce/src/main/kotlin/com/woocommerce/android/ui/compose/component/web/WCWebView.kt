@@ -157,10 +157,7 @@ fun WCWebView(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(webViewAlpha),
-            onRelease = { view ->
-                val ownedWebView = if (view is WebView) view else view.getChildAt(0) as WebView
-                onRelease(ownedWebView)
-            },
+            onRelease = { webView?.let(onRelease) },
         )
 
         if (progressIndicator is Linear) {

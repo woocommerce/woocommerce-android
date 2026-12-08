@@ -53,6 +53,21 @@ class WooPosRestorePOSTest {
         }
 
     @Test
+    fun `given flags are loading and no site is selected, when checking whether to reopen POS, then do not wait`() =
+        runTest {
+            // GIVEN
+            whenever(flags.areRemoteFlagsLoaded).thenReturn(false)
+            whenever(selectedSite.getOrNull()).thenReturn(null)
+
+            // WHEN
+            val reopen = restore()
+
+            // THEN
+            assertThat(reopen).isFalse()
+            verify(flags, never()).awaitRemoteFlagsLoaded()
+        }
+
+    @Test
     fun `given flags are loading for a selected site, when Roles resolves on, then honor the saved POS mode`() =
         runTest {
             // GIVEN
