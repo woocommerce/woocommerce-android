@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.roles.forgotpin
 
 import android.content.Context
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.common.UserEligibilityFetcher
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
@@ -9,6 +10,7 @@ import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.siteIdHash
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,6 +30,7 @@ class WooPosPINResetReminder @Inject constructor(
     private val accountRepository: AccountRepository,
     private val pinStore: WooPosLocalPINStore,
     private val dispatchers: CoroutineDispatchers,
+    private val userEligibilityFetcher: UserEligibilityFetcher,
 ) {
     @ConsistentCopyVisibility
     data class Pending internal constructor(internal val key: String)
@@ -36,7 +39,7 @@ class WooPosPINResetReminder @Inject constructor(
     private val file by lazy { File(context.noBackupFilesDir, FILE_NAME) }
 
     suspend fun savePending(): Pending? {
-        val key = selectedSite.getOrNull()?.reminderKey() ?: return null
+        val key = selectedSite.getOrNull()?.reminderKeys()?.firstOrNull() ?: return null
         return mutex.withLock {
             if (!updateFile { it + key }) return@withLock null
             Pending(key)
@@ -48,38 +51,73 @@ class WooPosPINResetReminder @Inject constructor(
     }
 
     suspend fun findPending(): Pending? {
-        val site = selectedSite.getOrNull()
-        val key = site?.reminderKey()
-        if (site == null || key == null || !hasPendingReminder(key)) return null
+        val site = selectedSite.getOrNull() ?: return null
+        val key = findSavedKey(site.reminderKeys()) ?: return null
         val hasAdminPIN = pinStore.getPINs(site.id).map { WooPosLocalRole.ADMIN in it }.getOrElse { return null }
         val pending = Pending(key)
-        if (!isCurrent(pending) || !hasPendingReminder(key)) return null
-        if (hasAdminPIN) consume(pending)
-        return pending.takeUnless { hasAdminPIN }
+        return when {
+            !isCurrent(pending) || !hasPendingReminder(key) -> null
+            hasAdminPIN -> {
+                consume(pending)
+                null
+            }
+            else -> pending
+        }
     }
 
-    internal fun isCurrent(reminder: Pending): Boolean = selectedSite.getOrNull()?.reminderKey() == reminder.key
+    internal suspend fun isCurrent(reminder: Pending): Boolean =
+        selectedSite.getOrNull()?.reminderKeys()?.contains(reminder.key) == true
 
     suspend fun consume(reminder: Pending): Boolean = withContext(NonCancellable) {
         mutex.withLock {
-            isCurrent(reminder) && updateFile { it - reminder.key }
+            val keys = selectedSite.getOrNull()?.reminderKeys().orEmpty()
+            reminder.key in keys && updateFile { it - keys }
         }
     }
 
     private suspend fun hasPendingReminder(key: String): Boolean = mutex.withLock { key in read() }
 
-    private fun SiteModel.reminderKey(): String? {
-        val wpComAccount = accountRepository.getUserAccount()
-        val key = if (wpComAccount != null) {
-            val siteId = remoteId().value.takeIf { it != 0L } ?: return null
-            val store = siteIdHash(siteId)
-            "wpcom:${wpComAccount.userId}:$store"
-        } else {
-            val login = username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-            val store = canonicalStoreUrl(url) ?: return null
-            "site:$login:$store"
+    private suspend fun findSavedKey(keys: List<String>): String? {
+        if (keys.isEmpty()) return null
+        return mutex.withLock {
+            val savedKeys = read()
+            keys.firstOrNull(savedKeys::contains)
         }
-        return sha256("$KEY_PREFIX$key")
+    }
+
+    private suspend fun SiteModel.reminderKeys(): List<String> {
+        val wpComUserId = accountRepository.getUserAccount()?.userId
+        val keys = if (wpComUserId != null) {
+            val siteId = remoteId().value.takeIf { it != 0L } ?: return emptyList()
+            listOf("wpcom:$wpComUserId:${siteIdHash(siteId)}")
+        } else {
+            siteCredentialKeys()
+        }
+        return keys.map { sha256("$KEY_PREFIX$it") }
+    }
+
+    private suspend fun SiteModel.siteCredentialKeys(): List<String> {
+        val login = username?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val store = canonicalStoreUrl(url) ?: return emptyList()
+        val userId = cachedUserId(login)
+        val isCurrentSite = selectedSite.getOrNull()?.matchesSiteCredentials(id, login, store) == true
+        if (!isCurrentSite || accountRepository.getUserAccount() != null) return emptyList()
+
+        return listOfNotNull(userId?.let { "site-user:$it:$store" }, "site:$login:$store")
+    }
+
+    private fun SiteModel.matchesSiteCredentials(siteId: Int, login: String, store: String): Boolean =
+        id == siteId && username?.trim()?.lowercase() == login && canonicalStoreUrl(url) == store
+
+    private suspend fun SiteModel.cachedUserId(login: String): Long? = try {
+        userEligibilityFetcher.getUser(this)
+            ?.takeIf { login.equals(it.username.trim(), ignoreCase = true) || login.equals(it.email.trim(), true) }
+            ?.id?.takeIf { it > 0L }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        WooLog.e(WooLog.T.POS, "Unable to read the cached site user: ${e.javaClass.simpleName}")
+        null
     }
 
     private fun canonicalStoreUrl(url: String?): String? = runCatching {

@@ -29,6 +29,7 @@ class WooPosPINResetReminderViewModelTest {
 
     private val reminder: WooPosPINResetReminder = mock {
         on { isCurrent(PENDING) } doReturn true
+        on { consume(PENDING) } doReturn true
     }
     private val scopeChanges = MutableStateFlow(0)
     private val accessSession: WooPosAccessSession = mock {

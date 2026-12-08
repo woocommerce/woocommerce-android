@@ -59,12 +59,13 @@ class WooPosPINResetReminderViewModel @Inject constructor(
     internal fun onShown() {
         val ready = _state.value as? Presentation.Ready ?: return
         if (!canPresent()) return
-        if (!reminder.isCurrent(ready.pending)) {
-            _state.value = Presentation.Waiting
-            return
-        }
         _state.value = Presentation.Presented(ready.pending, isVisible = true)
-        viewModelScope.launch { reminder.consume(ready.pending) }
+        viewModelScope.launch {
+            if (!reminder.consume(ready.pending) && !reminder.isCurrent(ready.pending)) {
+                val current = _state.value as? Presentation.Presented
+                if (current?.pending == ready.pending) _state.compareAndSet(current, Presentation.Dismissed)
+            }
+        }
     }
 
     internal fun dismiss() {

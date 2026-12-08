@@ -1,7 +1,9 @@
 package com.woocommerce.android.ui.woopos.roles.forgotpin
 
 import android.content.Context
+import com.woocommerce.android.model.User
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.common.UserEligibilityFetcher
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
@@ -42,6 +44,7 @@ class WooPosPINResetReminderTest {
     private val selectedSite: SelectedSite = mock { on { getOrNull() } doAnswer { site } }
     private val accountRepository: AccountRepository = mock { on { getUserAccount() } doAnswer { account } }
     private val pinStore: WooPosLocalPINStore = mock()
+    private val userEligibilityFetcher: UserEligibilityFetcher = mock()
 
     @Test
     fun `given no Forgot PIN sign-out, when POS opens, then no reminder is due`() = runTest {
@@ -367,6 +370,58 @@ class WooPosPINResetReminderTest {
             }
         }
 
+    @Test
+    fun `given the cached site user, when email login becomes username login, then the same reminder is due`() = runTest {
+        // GIVEN
+        account = null
+        site = site(remoteId = 0, username = SITE_USER.email)
+        whenever(userEligibilityFetcher.getUser(any())).thenReturn(SITE_USER)
+        val reminder = reminder()
+        val pending = reminder.savePending()
+
+        // WHEN
+        site = site(remoteId = 0, username = SITE_USER.username)
+
+        // THEN
+        assertThat(pending).isNotNull()
+        assertThat(reminder.findPending()).isEqualTo(pending)
+        assertThat(reminder.consume(checkNotNull(pending))).isTrue()
+        assertThat(reminder().findPending()).isNull()
+    }
+
+    @Test
+    fun `given a reminder for a cached site user, when the cache belongs to another login, then it is not shown`() =
+        runTest {
+            // GIVEN
+            account = null
+            site = site(remoteId = 0, username = SITE_USER.email)
+            whenever(userEligibilityFetcher.getUser(any())).thenReturn(SITE_USER)
+            val reminder = reminder()
+            assertThat(reminder.savePending()).isNotNull()
+
+            // WHEN
+            site = site(remoteId = 0, username = "another-manager")
+
+            // THEN
+            assertThat(reminder.findPending()).isNull()
+        }
+
+    @Test
+    fun `given a login-text reminder, when the matching user becomes cached, then it is still due`() = runTest {
+        // GIVEN
+        account = null
+        site = site(remoteId = 0, username = SITE_USER.username)
+        val reminder = reminder()
+        val pending = reminder.savePending()
+
+        // WHEN
+        whenever(userEligibilityFetcher.getUser(any())).thenReturn(SITE_USER)
+
+        // THEN
+        assertThat(pending).isNotNull()
+        assertThat(reminder.findPending()).isEqualTo(pending)
+    }
+
     private suspend fun reminder(): WooPosPINResetReminder {
         whenever(pinStore.getPINs(any())).doAnswer { pins }
         return WooPosPINResetReminder(
@@ -375,6 +430,7 @@ class WooPosPINResetReminderTest {
             accountRepository,
             pinStore,
             coroutineRule.testDispatchers,
+            userEligibilityFetcher,
         )
     }
 
@@ -383,5 +439,9 @@ class WooPosPINResetReminderTest {
         siteId = remoteId
         this.url = url
         this.username = username
+    }
+
+    private companion object {
+        val SITE_USER = User(15, "Shop", "Manager", "merchant", "merchant@example.com", emptyList())
     }
 }
