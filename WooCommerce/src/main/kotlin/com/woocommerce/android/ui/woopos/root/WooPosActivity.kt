@@ -104,6 +104,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             current = WeakReference(this@WooPosActivity)
+            // Store Management below POS shares its task and must not be covered as a newer Activity.
+            lastStarted = WeakReference(this@WooPosActivity)
             observeSession()
             WindowCompat.setDecorFitsSystemWindows(window, false)
             lockWooPosOrientation()

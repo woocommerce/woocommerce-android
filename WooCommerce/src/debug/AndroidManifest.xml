@@ -37,6 +37,11 @@
             android:exported="true"
             tools:replace="android:exported" />
 
+        <receiver
+            android:name="com.woocommerce.android.ui.woopos.root.WooPosEntryTestNotificationReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <activity
             android:name="com.woocommerce.android.ui.login.auto.AutoLoginActivity"
             android:excludeFromRecents="true"
