@@ -91,9 +91,13 @@
         </activity>
         <activity
             android:name=".ui.login.LoginActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/LoginTheme"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.login.LoginDeepLinkActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
