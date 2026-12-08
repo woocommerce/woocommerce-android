@@ -37,6 +37,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
@@ -141,7 +142,7 @@ class WooPosActivity : AppCompatActivity() {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, accessSession.isEnabled)
-                if (accessSession.isEnabled) closeMainTasks()
+                if (accessSession.isEnabled && state.status != WooPosPINEntryStatus.Initializing) closeMainTasks()
                 if (state.isLocked) {
                     lastStarted?.get()?.takeIf { it !== this@WooPosActivity && it.taskId == taskId }
                         ?.let(::coverPresentation)
