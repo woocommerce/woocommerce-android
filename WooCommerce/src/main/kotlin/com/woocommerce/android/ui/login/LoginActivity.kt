@@ -38,15 +38,14 @@ import com.woocommerce.android.analytics.ExperimentTracker
 import com.woocommerce.android.databinding.ActivityLoginBinding
 import com.woocommerce.android.extensions.doOnApplyWindowInsets
 import com.woocommerce.android.extensions.parcelable
-import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.help.HelpActivity
 import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.support.requests.SupportRequestFormActivity
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.ageeligibility.AgeCheckTrigger
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
-import com.woocommerce.android.ui.ageeligibility.AgeEligibilityDecision
 import com.woocommerce.android.ui.ageeligibility.AgeRestrictionSupportLauncher
+import com.woocommerce.android.ui.ageeligibility.AgeEligibilityDecision
 import com.woocommerce.android.ui.ageeligibility.AgeVerificationRequiredDialogFragment
 import com.woocommerce.android.ui.ageeligibility.dismissAgeVerificationRequiredDialog
 import com.woocommerce.android.ui.ageeligibility.showAgeVerificationRequiredDialog
@@ -70,6 +69,7 @@ import com.woocommerce.android.ui.login.sitecredentials.LoginSiteCredentialsFrag
 import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.ApplicationPasswordTutorialFragment
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ActivityUtils
@@ -259,6 +259,7 @@ class LoginActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
         if (!SelectedSite.hasSelectedSiteId(this)) {
             initializeLogin(savedInstanceState)

@@ -16,7 +16,6 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -42,7 +41,6 @@ class WooPosHomeViewModel @Inject constructor(
     private val preferencesRepository: WooPosPreferencesRepository,
     private val autoLock: WooPosAutoLock,
     savedStateHandle: SavedStateHandle,
-    private val accessSession: WooPosAccessSession,
 ) : ViewModel() {
 
     private val newTransactionMutex = Mutex()
@@ -137,7 +135,7 @@ class WooPosHomeViewModel @Inject constructor(
             }
 
             is WooPosHomeUIEvent.OnBarcodeEvent -> {
-                sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result, accessSession.approvalScope()))
+                sendEventToChildren(ParentToChildrenEvent.BarcodeEvent(event.result))
             }
         }
     }
@@ -229,8 +227,7 @@ class WooPosHomeViewModel @Inject constructor(
                         sendEventToChildren(
                             ItemClickedInItemsList(
                                 itemData = event.itemData,
-                                eventForTracking = event.eventForTracking,
-                                canApply = event.canApply,
+                                eventForTracking = event.eventForTracking
                             )
                         )
                     }

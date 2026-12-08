@@ -50,11 +50,7 @@ class WooPosAccessSession @Inject constructor(
 
     @AnyThread
     fun allows(capability: WooPosCapability): Boolean =
-        !retired && (!flagEnabled || (isSessionCurrent && _state.value.allows(capability)))
-
-    @AnyThread
-    internal fun allows(capability: WooPosCapability, scope: ApprovalScope?): Boolean =
-        scope == approvalScope() && allows(capability)
+        !flagEnabled || (isSessionCurrent && _state.value.allows(capability))
 
     /** Retains presentation state through a lock; this does not authorize actions while locked. */
     @AnyThread

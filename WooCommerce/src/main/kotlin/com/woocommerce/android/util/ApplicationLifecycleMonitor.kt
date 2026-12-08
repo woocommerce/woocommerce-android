@@ -48,7 +48,7 @@ class ApplicationLifecycleMonitor(
 
     override fun onActivityStopped(activity: Activity) {}
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityCreated(activity: Activity, p1: Bundle?) {}
 
     override fun onConfigurationChanged(configuration: Configuration) {}
 

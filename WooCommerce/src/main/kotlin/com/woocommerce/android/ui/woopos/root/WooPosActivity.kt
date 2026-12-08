@@ -221,10 +221,6 @@ class WooPosActivity : AppCompatActivity() {
             return@withContext false
         }
         if (!accessSession.end()) return@withContext false
-        if (current?.get() === this@WooPosActivity) {
-            current = null
-            coveredActivity = null
-        }
         if (returnToMain && (isTaskRoot || separateTask)) {
             packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
@@ -234,19 +230,8 @@ class WooPosActivity : AppCompatActivity() {
 
     // Multi-window modes can keep Store Management visible beside a protected register.
     private fun closeMainTasks() {
-        getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
-            val info = task.taskInfoOrNull() ?: return@forEach
-
-            @Suppress("DEPRECATION")
-            val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
-            if (id != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
-                try {
-                    task.finishAndRemoveTask()
-                } catch (_: IllegalArgumentException) {
-                    // Android removed the task after the lookup.
-                }
-            }
-        }
+        mainTasks(this).filter { it.second.idCompat != taskId }
+            .forEach { (task, _) -> ifTaskExists { task.finishAndRemoveTask() } }
     }
 
     private fun protectWindow(activity: Activity, protected: Boolean) {
@@ -279,19 +264,24 @@ class WooPosActivity : AppCompatActivity() {
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
         internal fun protectMainTaskRecents(context: Context, hide: Boolean) {
-            context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
-                if (task.taskInfoOrNull()?.baseActivity?.className == MainActivity::class.java.name) {
-                    try {
-                        task.setExcludeFromRecents(hide)
-                    } catch (_: IllegalArgumentException) {
-                        // Android removed the task after the lookup.
-                    }
-                }
-            }
+            mainTasks(context).forEach { (task, _) -> ifTaskExists { task.setExcludeFromRecents(hide) } }
         }
 
-        private fun ActivityManager.AppTask.taskInfoOrNull(): ActivityManager.RecentTaskInfo? = try {
-            taskInfo
+        private fun appTasks(context: Context): List<Pair<ActivityManager.AppTask, ActivityManager.RecentTaskInfo>> =
+            context.getSystemService(ActivityManager::class.java).appTasks.mapNotNull { task ->
+                ifTaskExists { task.taskInfo }?.let { task to it }
+            }
+
+        private fun mainTasks(context: Context) =
+            appTasks(context).filter { it.second.baseActivity?.className == MainActivity::class.java.name }
+
+        @Suppress("DEPRECATION")
+        private val ActivityManager.RecentTaskInfo.idCompat: Int
+            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) taskId else id
+
+        // Android can remove a task between the lookup and the call.
+        private inline fun <T> ifTaskExists(action: () -> T): T? = try {
+            action()
         } catch (_: IllegalArgumentException) {
             null
         }
@@ -309,22 +299,9 @@ class WooPosActivity : AppCompatActivity() {
         }
 
         private fun openPOSTask(activity: Activity): Boolean {
-            val owner = activeSaleOwner()
-            val task = activity.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
-                val info = it.taskInfoOrNull() ?: return@firstOrNull false
-
-                @Suppress("DEPRECATION")
-                val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
-                id == owner?.taskId
-            }
-            if (task != null) {
-                try {
-                    task.moveToFront()
-                    return true
-                } catch (_: IllegalArgumentException) {
-                    // Android may remove the task between the lookup and the move.
-                }
-            }
+            val ownerTaskId = activeSaleOwner()?.taskId
+            val task = appTasks(activity).firstOrNull { it.second.idCompat == ownerTaskId }?.first
+            if (task != null && ifTaskExists { task.moveToFront() } != null) return true
             return try {
                 activity.startActivity(createIntent(activity, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 true

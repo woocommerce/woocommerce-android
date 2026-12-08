@@ -187,7 +187,8 @@ class WooPosAccessSessionTest {
     @Test
     fun `given active operator, when store changes or logs out, then authority cannot cross stores`() = runTest {
         // GIVEN
-        val session = session(fixture())
+        val fixture = fixture()
+        val session = session(fixture)
         session.initialize()
         session.unlock("1234")
 
@@ -198,6 +199,7 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(session.state.value.isLocked).isTrue()
         assertThat(session.state.value.activeRole).isNull()
+        verify(fixture.lockSettings, never()).setPOSActive(eq(2), any(), any())
 
         // WHEN
         whenever(selectedSite.getOrNull()).thenReturn(null)
@@ -524,22 +526,6 @@ class WooPosAccessSessionTest {
         session.unlock("1234")
         assertThat(session.allows(WooPosCapability.EXIT_POS)).isTrue()
         assertThat(session.end()).isTrue()
-    }
-
-    @Test
-    fun `given a departing POS owner, when the store changes, then it cannot mark the new store active`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val session = session(fixture)
-        session.initialize()
-
-        // WHEN
-        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
-        session.initialize()
-
-        // THEN
-        verify(fixture.lockSettings, never()).setPOSActive(eq(2), any(), any())
-        assertThat(session.state.value.isLocked).isTrue()
     }
 
     @Test

@@ -31,25 +31,18 @@ class WooPosNavigationEventHandlerTest {
     }
 
     @Test
-    fun `given a locked POS, when payment finishes, then the completed sale destination is retained`() {
+    fun `given a locked POS, when a sale result or form completion arrives, then it is still handled`() {
         // WHEN
         controller.handleNavigationEvent(
             WooPosNavigationEvent.OpenPaymentSuccess(42, PaymentSuccessSource.CARD_CHECKOUT),
             isLocked = true,
         ) { error("Unexpected exit") }
-
-        // THEN
-        verify(controller).navigate("$HOME_ROUTE/payment_success/42/CARD_CHECKOUT")
-    }
-
-    @Test
-    fun `given a locked POS, when an accepted form finishes, then its completion can close the form`() {
-        // WHEN
         controller.handleNavigationEvent(WooPosNavigationEvent.CloseCustomAmount, isLocked = true) {
             error("Unexpected exit")
         }
 
         // THEN
+        verify(controller).navigate("$HOME_ROUTE/payment_success/42/CARD_CHECKOUT")
         verify(controller).popBackStack(CUSTOM_AMOUNT_ROUTE, inclusive = true)
     }
 }

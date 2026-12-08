@@ -8,6 +8,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresFeature
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +36,9 @@ internal fun WooPosIsolatedWebView(
     captureBackPresses: Boolean = true,
     onUrlLoaded: (String) -> Unit = {},
 ) {
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-        WooPosMultiProfileWebView(url, userAgent, modifier, captureBackPresses, onUrlLoaded)
+    val rendererGone = remember { mutableStateOf(false) }
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && !rendererGone.value) {
+        WooPosMultiProfileWebView(url, userAgent, modifier, captureBackPresses, onUrlLoaded, rendererGone)
     } else {
         WooPosErrorScreen(
             modifier = modifier,
@@ -59,18 +61,11 @@ private fun WooPosMultiProfileWebView(
     modifier: Modifier,
     captureBackPresses: Boolean,
     onUrlLoaded: (String) -> Unit,
+    rendererGoneState: MutableState<Boolean>,
 ) {
     val currentOnUrlLoaded by rememberUpdatedState(onUrlLoaded)
-    var rendererGone by remember { mutableStateOf(false) }
+    var rendererGone by rendererGoneState
     var historyView by remember { mutableStateOf<WebView?>(null) }
-    if (rendererGone) {
-        WooPosErrorScreen(
-            modifier = modifier,
-            message = stringResource(R.string.error_cant_open_url),
-            reason = stringResource(R.string.something_went_wrong_try_again),
-        )
-        return
-    }
     BackHandler(enabled = captureBackPresses && historyView != null) {
         historyView?.goBack()
     }

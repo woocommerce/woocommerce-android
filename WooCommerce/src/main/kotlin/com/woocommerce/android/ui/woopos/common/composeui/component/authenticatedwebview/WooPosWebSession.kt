@@ -54,19 +54,16 @@ internal fun WooPosSessionWebView(
 }
 
 internal fun WooPosAccessSession.webScope(): WooPosWebScope =
-    if (!isEnabled && canReuseAppWebAuthentication()) {
+    if (!isEnabled && allows(WooPosCapability.MANAGE_STORE_SETTINGS)) {
         WooPosWebScope.Unprotected
     } else {
         approvalScope()?.let { WooPosWebScope.Protected(it) } ?: WooPosWebScope.Blocked
     }
 
-internal fun WooPosAccessSession.canReuseAppWebAuthentication(): Boolean =
-    allows(WooPosCapability.MANAGE_STORE_SETTINGS)
-
 internal fun WooPosAccessSession.webAuthenticationGuard(): () -> Boolean {
-    if (!isEnabled) return { !isEnabled && canReuseAppWebAuthentication() }
+    if (!isEnabled) return { !isEnabled && allows(WooPosCapability.MANAGE_STORE_SETTINGS) }
     val scope = approvalScope()
-    return { scope != null && allows(WooPosCapability.MANAGE_STORE_SETTINGS, scope) }
+    return { scope != null && scope == approvalScope() && allows(WooPosCapability.MANAGE_STORE_SETTINGS) }
 }
 
 internal sealed interface WooPosWebScope {

@@ -3,21 +3,17 @@ package com.woocommerce.android.ui.woopos.home.items.coupons.creation
 import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.MainThread
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.ui.woopos.common.data.WooPosGetCouponById
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
-import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
-import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 import kotlin.coroutines.resume
@@ -33,8 +29,6 @@ import kotlin.coroutines.resume
 @ActivityRetainedScoped
 class WooPosCouponCreationFacade @Inject constructor(
     private val getCouponById: WooPosGetCouponById,
-    private val sessionProvider: Lazy<WooPosAccessSession>,
-    private val analyticsTracker: WooPosAnalyticsTracker,
 ) : DefaultLifecycleObserver {
     private var activityWR: WeakReference<AppCompatActivity>? = null
 
@@ -60,24 +54,16 @@ class WooPosCouponCreationFacade @Inject constructor(
         activityWR = null
     }
 
-    @MainThread
-    internal suspend fun createCoupon(): CreatedCoupon? {
-        val session = sessionProvider.get()
-        val scope = session.approvalScope()
-        val canApply = { session.allows(WooPosCapability.APPLY_COUPONS, scope) }
-        analyticsTracker.track(WooPosAnalyticsEvent.Event.CouponsCreateTapped)
-        val activity = activityWR?.get()
-        if (activity == null || !canApply()) return null
+    suspend fun createCoupon(): Coupon? = withContext(Dispatchers.Main) {
+        val currentActivityWR = activityWR ?: return@withContext null
 
-        val couponId = suspendCancellableCoroutine<Long?> { continuation ->
+        suspendCancellableCoroutine { continuation ->
             cancellableContinuation = continuation
-            launchCouponCreationActivity(activity)
-        } ?: return null
-        if (!canApply()) return null
-        return getCouponById(couponId)?.let { CreatedCoupon(it, canApply) }
+            currentActivityWR.get()?.let { launchCouponCreationActivity(it) } ?: continuation.resume(null)
+        }?.let { couponId ->
+            getCouponById(couponId)
+        }
     }
-
-    internal data class CreatedCoupon(val coupon: Coupon, val canApply: () -> Boolean)
 
     private fun launchCouponCreationActivity(
         activity: AppCompatActivity,

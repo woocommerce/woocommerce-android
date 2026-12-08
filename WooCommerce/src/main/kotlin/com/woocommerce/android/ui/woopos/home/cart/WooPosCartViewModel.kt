@@ -33,8 +33,6 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.CHECKOUT
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EDITABLE
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EMPTY
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosGetCachedStoreCurrency
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -83,7 +81,6 @@ class WooPosCartViewModel @Inject constructor(
     private val barcodeEventTracker: WooPosBarcodeEventTracker,
     private val variationMapper: WooPosVariationMapper,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
-    private val accessSession: WooPosAccessSession,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = savedState.getStateFlow(
@@ -154,7 +151,7 @@ class WooPosCartViewModel @Inject constructor(
             }
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
-                onBarcodeEvent(event.result, accessSession.approvalScope())
+                onBarcodeEvent(event.result)
             }
 
             WooPosCartUIEvent.BarcodeSetupClicked -> {
@@ -269,7 +266,7 @@ class WooPosCartViewModel @Inject constructor(
                     }
 
                     is ParentToChildrenEvent.BarcodeEvent -> {
-                        onBarcodeEvent(event.result, event.scope)
+                        onBarcodeEvent(event.result)
                     }
 
                     is ParentToChildrenEvent.ProductsRemoved -> Unit
@@ -465,7 +462,6 @@ class WooPosCartViewModel @Inject constructor(
             }
 
             val item = itemClicked.await()
-            if (event.canApply?.invoke() == false) return@launch
             if (item == null && event.itemData is WooPosItemsViewModel.ItemClickedData.Coupon) return@launch
             item?.let {
                 updateCartItem(it)
@@ -512,67 +508,53 @@ class WooPosCartViewModel @Inject constructor(
         }
     }
 
-    private fun onBarcodeEvent(
-        result: BarcodeInputDetector.BarcodeResult,
-        scope: WooPosAccessSession.ApprovalScope?,
-    ) {
+    private fun onBarcodeEvent(result: BarcodeInputDetector.BarcodeResult) {
         if (_state.value.cartStatus !in listOf(EDITABLE, EMPTY)) {
             return
         }
 
         viewModelScope.launch {
-            if (!canApplyScan(scope)) return@launch
             barcodeEventTracker.trackBarcodeEvent(result)
-            if (!canApplyScan(scope)) return@launch
-
-            handleNewTransactionIfNeeded()
-            if (!canApplyScan(scope)) return@launch
 
             when (result) {
-                is BarcodeInputDetector.BarcodeResult.Success -> processBarcodeSuccess(result.barcode, scope)
-                is BarcodeInputDetector.BarcodeResult.Error -> processBarcodeError(result)
+                is BarcodeInputDetector.BarcodeResult.Success -> {
+                    processBarcodeSuccess(result.barcode)
+                }
+
+                is BarcodeInputDetector.BarcodeResult.Error -> {
+                    processBarcodeError(result)
+                }
             }
         }
     }
 
-    private fun canApplyScan(scope: WooPosAccessSession.ApprovalScope?): Boolean =
-        accessSession.allows(WooPosCapability.PROCESS_SALES, scope)
+    private suspend fun processBarcodeSuccess(barcode: String) {
+        handleNewTransactionIfNeeded()
+        val itemNumber = getItemNumber()
 
-    private suspend fun processBarcodeSuccess(barcode: String, scope: WooPosAccessSession.ApprovalScope?) {
-        val loadingItem = WooPosCartItemViewState.Loading(itemNumber = getItemNumber(), name = barcode)
-        updateCartItem(loadingItem)
-
-        try {
+        WooPosCartItemViewState.Loading(itemNumber = itemNumber, name = barcode).let { loadingItem ->
             analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = loadingItem))
-            if (!canApplyScan(scope)) return
-            val result = searchByIdentifier(barcode)
-            if (pendingScanItems(loadingItem) == null) {
-                wooPosLogWrapper.w("Item no longer in the cart. Ignoring barcode scan result.")
-                return
-            }
-            val cartItem = result.mapToCartItem(identifier = barcode, itemNumber = loadingItem.itemNumber)
-            if (!canApplyScan(scope) || pendingScanItems(loadingItem) == null) return
-            updateCartItem(cartItem)
-
-            if (cartItem is WooPosCartItemViewState.Error) soundHelper.playBarcodeScanFailure()
-            analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = cartItem))
-        } finally {
-            pendingScanItems(loadingItem)?.let { body ->
-                val remaining = body.itemsInCart.filterNot { it === loadingItem }
-                _state.value = _state.value.copy(
-                    body = if (remaining.isEmpty()) WooPosCartState.Body.Empty else body.copy(itemsInCart = remaining)
-                )
-                if (remaining.isEmpty()) sendEventToParent(ChildToParentEvent.CartEmptied)
-            }
+            updateCartItem(loadingItem)
         }
+
+        val searchResult = searchByIdentifier(barcode)
+
+        if (!isItemStillInCart(itemNumber)) {
+            wooPosLogWrapper.w("Item no longer in the cart. Ignoring barcode scan result.")
+            return
+        }
+
+        val cartItem = searchResult.mapToCartItem(identifier = barcode, itemNumber = itemNumber)
+        if (cartItem is WooPosCartItemViewState.Error) {
+            soundHelper.playBarcodeScanFailure()
+        }
+
+        analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = cartItem))
+        updateCartItem(cartItem)
     }
-
-    private fun pendingScanItems(loadingItem: WooPosCartItemViewState.Loading): WooPosCartState.Body.WithItems? =
-        (_state.value.body as? WooPosCartState.Body.WithItems)?.takeIf { body ->
-            body.itemsInCart.any { it === loadingItem }
-        }
 
     private suspend fun processBarcodeError(result: BarcodeInputDetector.BarcodeResult.Error) {
+        handleNewTransactionIfNeeded()
         val itemNumber = getItemNumber()
         val errorMessage = when (result.failureReason) {
             BarcodeInputDetector.FailureReason.TOO_SHORT -> {
@@ -590,9 +572,17 @@ class WooPosCartViewModel @Inject constructor(
             message = errorMessage
         )
 
-        updateCartItem(errorItem)
         soundHelper.playBarcodeScanFailure()
         analyticsTracker.track(WooPosAnalyticsEvent.Event.ItemAddedToCart(item = errorItem))
+        updateCartItem(errorItem)
+    }
+
+    private fun isItemStillInCart(itemNumber: Int): Boolean {
+        val body = _state.value.body
+        return when (body) {
+            is WooPosCartState.Body.Empty -> false
+            is WooPosCartState.Body.WithItems -> body.itemsInCart.any { it.itemNumber == itemNumber }
+        }
     }
 
     private fun getItemNumber(): Int {

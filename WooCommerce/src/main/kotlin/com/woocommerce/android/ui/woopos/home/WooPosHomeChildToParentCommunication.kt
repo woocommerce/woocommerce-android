@@ -33,8 +33,7 @@ sealed class ChildToParentEvent {
     data object CartEmptied : ChildToParentEvent()
     data class ItemClickedInItemsList(
         val itemData: WooPosItemsViewModel.ItemClickedData,
-        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?,
-        val canApply: (() -> Boolean)? = null,
+        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?
     ) : ChildToParentEvent()
     data object OnNewTransactionStarted : ChildToParentEvent()
     data object PaymentCollecting : ChildToParentEvent()

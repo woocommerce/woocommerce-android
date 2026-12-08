@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.woopos.home
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.Flow
@@ -40,12 +39,10 @@ sealed class ParentToChildrenEvent {
     ) : ParentToChildrenEvent()
     data class ItemClickedInItemsList(
         val itemData: WooPosItemsViewModel.ItemClickedData,
-        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?,
-        val canApply: (() -> Boolean)? = null,
+        val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?
     ) : ParentToChildrenEvent()
-    internal data class BarcodeEvent(
-        val result: BarcodeInputDetector.BarcodeResult,
-        val scope: WooPosAccessSession.ApprovalScope?,
+    data class BarcodeEvent(
+        val result: BarcodeInputDetector.BarcodeResult
     ) : ParentToChildrenEvent()
 
     data class CheckoutClicked(
