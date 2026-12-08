@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -44,6 +45,7 @@ import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSetting
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityViewModel
 import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsStoreScreen
+import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 
 @Suppress("CyclomaticComplexMethod")
 @Composable
@@ -159,13 +161,13 @@ private fun DetailPaneHeader(
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         return
     }
+    val horizontalPadding = if (LocalContext.current.isWooPosPhoneLayout()) {
+        WooPosSpacing.None.value
+    } else {
+        WooPosSpacing.Medium.value
+    }
     WooPosToolbar(
-        modifier = Modifier
-            .padding(
-                top = WooPosSpacing.None.value,
-                start = WooPosSpacing.Medium.value,
-                end = WooPosSpacing.Medium.value,
-            ),
+        modifier = Modifier.padding(horizontal = horizontalPadding),
         titleText = if (showHeading) stringResource(destination.titleRes) else "",
         onBackClicked = onBack,
         titleStyle = WooPosTypography.Heading,
