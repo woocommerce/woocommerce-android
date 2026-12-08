@@ -33,10 +33,13 @@ internal fun WooPosForgotPINDialog(
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
 ) {
     val isSigningOut = state == WooPosForgotPINState.SIGNING_OUT
+    val onCancel = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) }
     WooPosDialogWrapper(
         isVisible = state != WooPosForgotPINState.HIDDEN,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        onDismissRequest = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) },
+        onCloseClick = onCancel,
+        onDismissRequest = onCancel,
+        closeButtonEnabled = !isSigningOut,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -80,7 +83,7 @@ internal fun WooPosForgotPINDialog(
                     WooPosOutlinedButton(
                         text = stringResource(R.string.cancel),
                         state = if (isSigningOut) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED,
-                        onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINCancelled) },
+                        onClick = onCancel,
                         modifier = modifier,
                     )
                 },
