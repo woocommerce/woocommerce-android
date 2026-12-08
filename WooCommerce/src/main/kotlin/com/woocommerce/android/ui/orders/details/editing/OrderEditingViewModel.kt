@@ -147,6 +147,11 @@ class OrderEditingViewModel @Inject constructor(
                         }
                         AnalyticsEvent.ORDER_DETAIL_EDIT_FLOW_FAILED
                     } else {
+                        // Order details may have been refreshed with pre-edit server data while the update was in
+                        // flight, so reload it now that the stored order holds the server's response.
+                        withContext(Dispatchers.Main) {
+                            triggerEvent(OrderEdited)
+                        }
                         AnalyticsEvent.ORDER_DETAIL_EDIT_FLOW_COMPLETED
                     }
                     AnalyticsTracker.track(

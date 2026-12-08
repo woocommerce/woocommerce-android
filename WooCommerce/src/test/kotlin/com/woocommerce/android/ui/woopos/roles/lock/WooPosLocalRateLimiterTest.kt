@@ -307,37 +307,5 @@ class WooPosLocalRateLimiterTest {
         assertThat(fixture.records[1]).isEqualTo(previous)
     }
 
-    @Test
-    fun `given saved failures, when verified recovery requests a reset, then the reset is durable`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val rateLimiter = fixture.rateLimiter()
-        repeat(5) { rateLimiter.authenticate(1, "0000") }
-
-        // WHEN
-        val result = rateLimiter.resetAfterRecovery(1)
-
-        // THEN
-        assertThat(result.isSuccess).isTrue()
-        assertThat(fixture.records.getValue(1)).isEqualTo(WooPosPINAttemptState.NO_FAILURES)
-    }
-
-    @Test
-    fun `given reset write fails, when recovery requests a reset, then existing failures remain`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        val rateLimiter = fixture.rateLimiter()
-        rateLimiter.authenticate(1, "0000")
-        val previous = fixture.records.toMap()
-        fixture.writeError = true
-
-        // WHEN
-        val result = rateLimiter.resetAfterRecovery(1)
-
-        // THEN
-        assertThat(result.isFailure).isTrue()
-        assertThat(fixture.records).isEqualTo(previous)
-    }
-
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
 }

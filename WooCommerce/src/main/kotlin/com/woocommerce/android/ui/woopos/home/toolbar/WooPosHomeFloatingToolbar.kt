@@ -56,6 +56,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.WooPosCardReaderStatus
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 
 private val TOOLBAR_ELEVATION = WooPosElevation.Medium
 
@@ -64,11 +65,12 @@ fun WooPosFloatingToolbar(
     modifier: Modifier = Modifier,
     viewModel: WooPosHomeFloatingToolbarViewModel = hiltViewModel(),
 ) {
+    val requestApproval = LocalWooPosRequestApproval.current
     WooPosFloatingToolbar(
         modifier = modifier,
         state = viewModel.state.collectAsState(),
     ) { uiEvent ->
-        viewModel.onUiEvent(uiEvent)
+        viewModel.onUiEvent(uiEvent, requestApproval)
     }
 }
 
@@ -432,20 +434,8 @@ fun PreviewWooPosFloatingToolbarStatusConnectedWithMenu() {
             WooPosHomeFloatingToolbarState(
                 cardReaderStatus = WooPosCardReaderStatus.Connected(),
                 menu = Menu.Visible(
-                    listOf(
-                        Menu.MenuItem(
-                            title = R.string.woopos_orders_title,
-                            icon = R.drawable.ic_description_filled_24dp
-                        ),
-                        Menu.MenuItem(
-                            title = R.string.woopos_settings_title,
-                            icon = R.drawable.ic_settings_filled_24dp,
-                        ),
-                        Menu.MenuItem(
-                            title = R.string.woopos_exit_confirmation_title,
-                            icon = R.drawable.ic_exit_to_app_24dp,
-                        ),
-                    ),
+                    kind = Menu.Kind.TABLET,
+                    items = listOf(Menu.MenuItem.Orders, Menu.MenuItem.Settings, Menu.MenuItem.Exit),
                     activeRole = WooPosLocalRole.CASHIER,
                 ),
             )
