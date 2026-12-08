@@ -13,6 +13,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.RemoteId
@@ -49,7 +50,7 @@ class WooPosScanToPayRepositoryTest {
         val statusModel = WCOrderStatusModel(statusKey = Order.Status.Pending.value)
         val updateResult = UpdateOrderResult.RemoteUpdateResult(OnOrderChanged())
 
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(orderStore.getOrderStatusForSiteAndKey(site, Order.Status.Pending.value)).thenReturn(statusModel)
         whenever(orderStore.updateOrderStatus(orderId = orderId, site = site, newStatus = statusModel))
             .thenReturn(flowOf(updateResult))
@@ -69,7 +70,7 @@ class WooPosScanToPayRepositoryTest {
         val site: SiteModel = mock()
         val updateResult = UpdateOrderResult.RemoteUpdateResult(OnOrderChanged())
 
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(orderStore.getOrderStatusForSiteAndKey(site, Order.Status.Pending.value)).thenReturn(null)
         whenever(orderStore.updateOrderStatus(orderId = eq(orderId), site = eq(site), newStatus = any()))
             .thenReturn(flowOf(updateResult))
@@ -99,7 +100,7 @@ class WooPosScanToPayRepositoryTest {
             event = OnOrderChanged(orderError = WCOrderStore.OrderError(message = "boom")),
         )
 
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(orderStore.getOrderStatusForSiteAndKey(site, Order.Status.Pending.value)).thenReturn(statusModel)
         whenever(orderStore.updateOrderStatus(orderId = orderId, site = site, newStatus = statusModel))
             .thenReturn(flowOf(updateResult))
@@ -120,7 +121,7 @@ class WooPosScanToPayRepositoryTest {
         val entity = OrderEntity(localSiteId = LocalId(1), orderId = orderId)
         val order = Order.getEmptyOrder(Date(), Date()).copy(id = orderId)
 
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(orderStore.fetchSingleOrderSync(site, orderId)).thenReturn(WooResult(entity))
         whenever(orderMapper.toAppModel(entity)).thenReturn(order)
 
@@ -132,11 +133,25 @@ class WooPosScanToPayRepositoryTest {
     }
 
     @Test
+    fun `given logout clears the selected store, when fetching the order, then it stops before requesting it`() =
+        runTest {
+            // GIVEN
+            whenever(selectedSite.getOrNull()).thenReturn(null)
+
+            // WHEN
+            val result = repository.fetchOrderSnapshot(123)
+
+            // THEN
+            assertThat(result).isNull()
+            verifyNoInteractions(orderStore)
+        }
+
+    @Test
     fun `given fetch errors, when fetchOrderSnapshot, then null returned`() = runTest {
         // GIVEN
         val orderId = 123L
         val site: SiteModel = mock()
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(orderStore.fetchSingleOrderSync(site, orderId)).thenReturn(
             WooResult(WooError(WooErrorType.GENERIC_ERROR, original = mock())),
         )
@@ -153,7 +168,7 @@ class WooPosScanToPayRepositoryTest {
         // GIVEN
         val orderId = 123L
         val site: SiteModel = mock()
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(
             orderStore.postOrderNote(site = eq(site), orderId = eq(orderId), note = any(), isCustomerNote = eq(false))
         )
@@ -187,7 +202,7 @@ class WooPosScanToPayRepositoryTest {
         // GIVEN
         val orderId = 123L
         val site: SiteModel = mock()
-        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.getOrNull()).thenReturn(site)
         whenever(
             orderStore.postOrderNote(site = eq(site), orderId = eq(orderId), note = any(), isCustomerNote = eq(false))
         )

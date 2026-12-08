@@ -48,6 +48,7 @@ fun WooPosFullScreenModal(
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
     onCloseClick: (() -> Unit)? = null,
+    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
     BackHandler(enabled = isVisible) { (onBackClick ?: onDismissRequest)() }
@@ -83,6 +84,7 @@ fun WooPosFullScreenModal(
                         title = title,
                         onBackClick = onBackClick,
                         onCloseClick = onCloseClick,
+                        closeButtonEnabled = closeButtonEnabled,
                     )
                     Box(
                         modifier = Modifier
@@ -110,6 +112,7 @@ private fun FullScreenModalHeader(
     title: String?,
     onBackClick: (() -> Unit)?,
     onCloseClick: (() -> Unit)?,
+    closeButtonEnabled: Boolean,
 ) {
     Row(
         modifier = Modifier
@@ -154,6 +157,7 @@ private fun FullScreenModalHeader(
             WooPosCloseButton(
                 contentDescription = stringResource(R.string.close),
                 onClick = onCloseClick,
+                enabled = closeButtonEnabled,
             )
         }
     }
