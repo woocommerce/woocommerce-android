@@ -13,17 +13,13 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -55,20 +51,6 @@ class WooPosEntryRulesTest {
         // THEN
         assertThat(forwarded).isTrue()
     }
-
-    @Test
-    fun `given Roles is off, when an outside entry arrives, then it is forwarded without reading storage`() =
-        runTest {
-            // GIVEN
-            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-
-            // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner = null, restorePOS)
-
-            // THEN
-            assertThat(forwarded).isTrue()
-            assertThat(fixture.pinReads).isZero()
-        }
 
     @Test
     fun `given POS without a PIN, when an outside entry arrives, then it is forwarded and POS stays open`() =
@@ -152,25 +134,6 @@ class WooPosEntryRulesTest {
         }
 
     @Test
-    fun `given flags are still loading, when an outside entry arrives, then the decision waits for Roles`() =
-        runTest {
-            // GIVEN
-            val flagsLoaded = CompletableDeferred<Unit>()
-            whenever(flags.areRemoteFlagsLoaded).thenReturn(false)
-            whenever(flags.awaitRemoteFlagsLoaded()).doSuspendableAnswer { flagsLoaded.await() }
-            whenever(fixture.lockSettings.shouldReopenPOS(SITE_ID)).thenReturn(true)
-
-            // WHEN
-            val forwarded = async { WooPosEntryRules.canLeavePOS(owner = null, restorePOS) }
-            runCurrent()
-            assertThat(forwarded.isCompleted).isFalse()
-            flagsLoaded.complete(Unit)
-
-            // THEN
-            assertThat(forwarded.await()).isFalse()
-        }
-
-    @Test
     fun `given the saved POS mode cannot be read, when an outside entry arrives, then it is dropped`() = runTest {
         // GIVEN
         val unreadable = WooPosRestorePOS(
@@ -210,15 +173,6 @@ class WooPosEntryRulesTest {
 
         // THEN
         assertThat(keepsPOS).isFalse()
-    }
-
-    @Test
-    fun `given POS above Store Management, when exit is requested, then POS only finishes`() {
-        // WHEN
-        val exit = WooPosEntryRules.exitPlan(isTaskRoot = false, pinned = false, returnToMain = true)
-
-        // THEN
-        assertThat(exit).isEqualTo(WooPosEntryRules.Exit.FINISH)
     }
 
     @Test

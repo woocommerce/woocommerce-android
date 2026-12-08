@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +58,8 @@ import com.woocommerce.android.ui.woopos.settings.closeSettingsOnLock
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen
 import org.wordpress.android.login.LoginMode
+
+val LocalWooPosLocked = compositionLocalOf { false }
 
 @Composable
 fun WooPosRootScreen(

@@ -177,7 +177,7 @@ class WooPosAccessSession @Inject constructor(
     private suspend fun authenticate(action: suspend (Int) -> WooPosLocalRateLimiterResult) {
         val previous = _state.value
         val request = ++generation.value
-        val id = localSiteId ?: selectedSite.getOrNull()?.id
+        val id = localSiteId
         if (id == null || !isCurrent(request, id)) {
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
             return
@@ -225,6 +225,5 @@ class WooPosAccessSession @Inject constructor(
     }
 
     private fun isCurrent(request: Long, id: Int): Boolean =
-        !retired && request == generation.value && id == selectedSite.getOrNull()?.id &&
-            initialLogoutVersion == logoutVersion.value
+        request == generation.value && id == localSiteId && isSessionCurrent
 }

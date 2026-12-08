@@ -146,7 +146,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     }
 
     private fun coverPresentation(activity: Activity) {
-        if (!accessSession.state.value.isLocked || activity.isFinishing || activity.isDestroyed) return
+        if (activity.isFinishing || activity.isDestroyed) return
         val presentationFlag = if (activity is WooPosCardReaderOnboardingActivity) {
             coveredActivity = WeakReference(activity)
             Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
@@ -344,7 +344,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                 activity.accessSession.state.first { !it.isLocked }
                 return !activity.isFinishing
             }
-            if (activity is WooPosEntryActivity) return false
             entryResolution(activity)?.first { !it }
             return !activity.isFinishing && !WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
         }
