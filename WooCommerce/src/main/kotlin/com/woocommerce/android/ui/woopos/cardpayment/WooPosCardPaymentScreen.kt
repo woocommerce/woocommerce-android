@@ -415,21 +415,25 @@ private fun CardPaymentFailed(
             }
         },
         summary = null,
-        buttons = {
-            if (state.actionButtonLabel != null) {
-                WooPosButton(
-                    text = state.actionButtonLabel,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onRetryClicked,
-                )
+        buttons = if (state.actionButtonLabel != null || state.isDismissButtonVisible) {
+            {
+                if (state.actionButtonLabel != null) {
+                    WooPosButton(
+                        text = state.actionButtonLabel,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onRetryClicked,
+                    )
+                }
+                if (state.isDismissButtonVisible) {
+                    WooPosOutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.woo_pos_payment_failed_go_back_to_checkout),
+                        onClick = onDismissClicked,
+                    )
+                }
             }
-            if (state.isDismissButtonVisible) {
-                WooPosOutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.woo_pos_payment_failed_go_back_to_checkout),
-                    onClick = onDismissClicked,
-                )
-            }
+        } else {
+            null
         },
     )
 }
