@@ -2,8 +2,7 @@ package com.woocommerce.android.ui.woopos.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -146,7 +145,10 @@ private fun WooPosSettingsPhoneContent(
 
     AnimatedContent(
         targetState = state.showingDetail,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        transitionSpec = {
+            val towards = if (targetState) SlideDirection.Start else SlideDirection.End
+            slideIntoContainer(towards) togetherWith slideOutOfContainer(towards)
+        },
         label = "settings_phone_transition",
         modifier = Modifier.hiddenBehindSecurityModal(state.dialogState),
     ) { showingDetail ->
