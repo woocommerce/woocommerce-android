@@ -4,8 +4,6 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosAndroidPINClock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosFilePINAttemptStorage
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosPINAttemptStorage
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosPINClock
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosPINRecovery
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosPendingPINRecovery
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosEncryptedPINStorage
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINStorage
 import dagger.Binds
@@ -21,9 +19,6 @@ internal interface WooPosPINModule {
 
     @Binds
     fun bindAttemptStorage(storage: WooPosFilePINAttemptStorage): WooPosPINAttemptStorage
-
-    @Binds
-    fun bindRecovery(recovery: WooPosPendingPINRecovery): WooPosPINRecovery
 
     @Binds
     fun bindPINStorage(storage: WooPosEncryptedPINStorage): WooPosPINStorage

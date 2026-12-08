@@ -360,7 +360,11 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     fun onUnexpectedResponseBrowserLoginClick() {
         if (!offersBrowserLogin.value) return
         val tutorial = savedStateHandle.remove<ApplicationPasswordTutorial>(TUTORIAL_AFTER_ALERT_KEY)
-        if (tutorial != null) triggerEvent(tutorial.toEvent()) else onStartWebAuthorizationClick()
+        if (tutorial != null && fetchedSiteId.value != -1) {
+            triggerEvent(tutorial.toEvent())
+        } else {
+            onStartWebAuthorizationClick()
+        }
     }
 
     fun onResetPasswordClick() {

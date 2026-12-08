@@ -14,6 +14,7 @@ internal data class WooPosLockScreenLayout(
     val showsIllustration: Boolean,
     val statusHeight: Dp,
     val titleHeight: Dp,
+    val showsFooterBesideKeypad: Boolean,
 ) {
     data class Metrics(
         val horizontalPadding: Dp,
@@ -36,14 +37,19 @@ internal data class WooPosLockScreenLayout(
             preferredKeySize: Dp,
             titleHeight: Dp,
             statusHeight: Dp,
+            footerSize: DpSize,
             isCompactHeight: Boolean,
             metrics: Metrics,
         ): WooPosLockScreenLayout = with(metrics) {
             val contentWidth = viewport.width - horizontalPadding * 2
             val illustratedHeaderHeight = titleHeight + illustrationSize + sectionSpacing
+            val keypadWidth = preferredKeySize * COLUMNS + keySpacing * (COLUMNS - 1)
+            val sideSpace = (contentWidth - keypadWidth) / 2
+            val showsFooterBesideKeypad = isCompactHeight && sideSpace >= footerSize.width + keySpacing
+            val footerHeight = if (showsFooterBesideKeypad) 0.dp else footerSize.height
 
             fun contentHeight(keySize: Dp, headerHeight: Dp): Dp {
-                val entryHeight = statusHeight + sectionSpacing + keypadHeight(keySize)
+                val entryHeight = statusHeight + sectionSpacing + keypadHeight(keySize) + footerHeight
                 return headerHeight + sectionSpacing + entryHeight
             }
 
@@ -55,7 +61,7 @@ internal data class WooPosLockScreenLayout(
 
             fun fittedKeySize(headerHeight: Dp): Dp {
                 val headerSpace = headerHeight + sectionSpacing
-                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing
+                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing - footerHeight
                 val widthLimit = (contentWidth - keySpacing * (COLUMNS - 1)) / COLUMNS
                 val heightLimit = (keypadHeight - keySpacing * (ROWS - 1)) / ROWS
                 val minimum = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)
@@ -71,6 +77,7 @@ internal data class WooPosLockScreenLayout(
                 showsIllustration = showsIllustration,
                 statusHeight = statusHeight,
                 titleHeight = titleHeight,
+                showsFooterBesideKeypad = showsFooterBesideKeypad,
             )
         }
 

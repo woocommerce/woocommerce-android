@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -48,9 +51,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -139,65 +144,86 @@ private fun BoxWithConstraintsScope.LockContent(
     }
 
     val title = stringResource(R.string.woopos_lock_enter_pin)
+    val forgotPINEnabled = !intro.isActive && state.canUseForgotPIN
     Box(
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { intro.animation.viewport = it }
             .then(if (intro.isActive) Modifier.clearAndSetSemantics {} else Modifier),
     ) {
-        WooPosPINPadLayout(
-            preferredKeySize = layout.keySize,
-            preferredSpacing = metrics.sectionSpacing,
+        Column(
             modifier = Modifier.fillMaxSize()
                 .padding(horizontal = metrics.horizontalPadding, vertical = layout.verticalPadding),
-            messageHeight = { _, spacing ->
-                layout.titleHeight + spacing + layout.statusHeight +
-                    if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
-            },
-            message = { spacing ->
-                Column(
-                    Modifier.widthIn(max = CONTENT_MAX_WIDTH).heightIn(max = maxHeight),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing),
-                ) {
-                    if (layout.showsIllustration) {
-                        Box(
-                            Modifier.size(metrics.illustrationSize)
-                                .onGloballyPositioned { intro.animation.slot = it },
-                        )
-                    }
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WooPosPINPadLayout(
+                preferredKeySize = layout.keySize,
+                preferredSpacing = metrics.sectionSpacing,
+                modifier = Modifier.weight(1f, fill = false),
+                messageHeight = { _, spacing ->
+                    layout.titleHeight + spacing + layout.statusHeight +
+                        if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
+                },
+                message = { spacing ->
                     Column(
-                        modifier = Modifier.weight(1f, fill = false).then(contentModifier)
-                            .verticalScroll(rememberScrollState()),
+                        Modifier.widthIn(max = CONTENT_MAX_WIDTH).heightIn(max = maxHeight),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
-                        WooPosText(
-                            text = title,
-                            style = WooPosTypography.BodyXLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.semantics { heading() },
-                        )
+                        if (layout.showsIllustration) {
+                            Box(
+                                Modifier.size(metrics.illustrationSize)
+                                    .onGloballyPositioned { intro.animation.slot = it },
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f, fill = false).then(contentModifier)
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            WooPosText(
+                                text = title,
+                                style = WooPosTypography.BodyXLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        Box(contentModifier) {
+                            WooPosPINEntryFeedback(state.status, state.enteredDigits, layout.statusHeight)
+                        }
                     }
-                    Box(contentModifier) {
-                        WooPosPINEntryFeedback(state.status, state.enteredDigits, layout.statusHeight)
-                    }
-                }
-            },
-            keypad = { keySize ->
-                // TODO WOOMOB-4606: Show Forgot PIN once PIN recovery is available.
-                WooPosPINPad(
-                    enteredDigits = state.enteredDigits,
-                    enabled = state.canEnterPIN && !intro.isActive,
-                    onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
-                    onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
-                    keySize = keySize,
-                    style = if (showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
-                    modifier = contentModifier,
+                },
+                keypad = { keySize ->
+                    WooPosPINPad(
+                        enteredDigits = state.enteredDigits,
+                        enabled = state.canEnterPIN && !intro.isActive,
+                        onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
+                        onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
+                        keySize = keySize,
+                        style = if (showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
+                        modifier = contentModifier,
+                    )
+                },
+            )
+            if (!layout.showsFooterBesideKeypad) {
+                ForgotPINButton(
+                    enabled = forgotPINEnabled,
+                    onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
+                    modifier = contentModifier.padding(top = metrics.sectionSpacing),
                 )
-            },
-        )
+            }
+        }
+        if (layout.showsFooterBesideKeypad) {
+            ForgotPINButton(
+                enabled = forgotPINEnabled,
+                onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
+                modifier = contentModifier.align(Alignment.BottomEnd)
+                    .padding(end = metrics.horizontalPadding, bottom = layout.verticalPadding),
+            )
+        }
         if (layout.showsIllustration) {
             Box(
                 Modifier.size(metrics.illustrationSize).graphicsLayer {
@@ -211,6 +237,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 LockIllustration(shackleAngle = { intro.shackleAngle })
             }
         }
+        WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
     }
 }
 
@@ -241,6 +268,18 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     }
     // Reserves the longest status message so the keys keep their size when it replaces the dots.
     val statusHeight = measureWooPosPINStatusHeight(textMeasurer, textConstraints.maxWidth, STATUS_ROW_HEIGHT)
+    val footerSize = with(density) {
+        val horizontalPadding = WooPosSpacing.Small.value * 2
+        val labelSize = textMeasurer.measure(
+            stringResource(R.string.woopos_lock_forgot_pin),
+            FORGOT_PIN_STYLE.style.copy(fontWeight = FontWeight.Normal),
+            constraints = Constraints(maxWidth = (contentWidth - horizontalPadding).roundToPx().coerceAtLeast(0)),
+        ).size
+        DpSize(
+            width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
+            height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+        )
+    }
     val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
         PIN_PAD_PHONE_KEY_SIZE
     } else {
@@ -251,9 +290,29 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         preferredKeySize = preferredKeySize,
         titleHeight = titleHeight,
         statusHeight = statusHeight,
+        footerSize = footerSize,
         isCompactHeight = isCompactHeight,
         metrics = metrics,
     )
+}
+
+@Composable
+private fun ForgotPINButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = WooPosSpacing.Small.value),
+        modifier = modifier.heightIn(min = FORGOT_PIN_MIN_HEIGHT),
+    ) {
+        WooPosText(
+            text = stringResource(R.string.woopos_lock_forgot_pin),
+            style = FORGOT_PIN_STYLE,
+            color = WooPosTheme.colors.onSurfaceVariantHighest,
+            fontWeight = FontWeight.Normal,
+            textDecoration = TextDecoration.Underline,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Stable
@@ -382,3 +441,5 @@ private val ILLUSTRATION_SIZE = 88.dp
 private val CONTENT_MAX_WIDTH = 420.dp
 private val COMPACT_HEIGHT = 480.dp
 private val STATUS_ROW_HEIGHT = 24.dp
+private val FORGOT_PIN_MIN_HEIGHT = 48.dp
+private val FORGOT_PIN_STYLE = WooPosTypography.BodySmall

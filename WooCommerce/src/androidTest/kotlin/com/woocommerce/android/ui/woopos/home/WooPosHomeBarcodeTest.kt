@@ -1,6 +1,8 @@
 package com.woocommerce.android.ui.woopos.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
@@ -35,6 +37,49 @@ class WooPosHomeBarcodeTest {
             }
         }
 
+        sendBarcode()
+
+        composeTestRule.runOnIdle {
+            assertThat(received).isInstanceOf(WooPosHomeUIEvent.OnBarcodeEvent::class.java)
+            val result = (received as WooPosHomeUIEvent.OnBarcodeEvent).result
+            assertThat(result).isInstanceOf(BarcodeInputDetector.BarcodeResult.Success::class.java)
+            assertThat(result.barcode).isEqualTo("123456")
+        }
+    }
+
+    @Test
+    fun productsRejectsBarcodeWhileReminderIsVisibleAndAcceptsItAfterDismissal() {
+        val isReminderVisible = mutableStateOf(false)
+        val received = mutableListOf<WooPosHomeUIEvent>()
+        composeTestRule.setContent {
+            WooPosTheme {
+                CompositionLocalProvider(LocalWooPosHomeBarcodeInputBlocked provides isReminderVisible.value) {
+                    Box(
+                        modifier = Modifier.testTag(ROOT).wooPosHomeRootContainer(
+                            state = WooPosHomeState(WooPosHomeState.ScreenPositionState.Products),
+                            onHomeUIEvent = { received.add(it) },
+                        )
+                    )
+                }
+            }
+        }
+
+        composeTestRule.runOnIdle { isReminderVisible.value = true }
+        sendBarcode()
+        composeTestRule.runOnIdle {
+            assertThat(received).isEmpty()
+            isReminderVisible.value = false
+        }
+
+        sendBarcode()
+        composeTestRule.runOnIdle {
+            assertThat(received).hasSize(1)
+            val event = received.single() as WooPosHomeUIEvent.OnBarcodeEvent
+            assertThat(event.result).isInstanceOf(BarcodeInputDetector.BarcodeResult.Success::class.java)
+        }
+    }
+
+    private fun sendBarcode() {
         composeTestRule.onNodeWithTag(ROOT).performKeyInput {
             pressKey(Key.One)
             pressKey(Key.Two)
@@ -43,13 +88,6 @@ class WooPosHomeBarcodeTest {
             pressKey(Key.Five)
             pressKey(Key.Six)
             pressKey(Key.Enter)
-        }
-
-        composeTestRule.runOnIdle {
-            assertThat(received).isInstanceOf(WooPosHomeUIEvent.OnBarcodeEvent::class.java)
-            val result = (received as WooPosHomeUIEvent.OnBarcodeEvent).result
-            assertThat(result).isInstanceOf(BarcodeInputDetector.BarcodeResult.Success::class.java)
-            assertThat(result.barcode).isEqualTo("123456")
         }
     }
 
