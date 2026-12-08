@@ -588,6 +588,9 @@ class WooPosSplashViewModelTest {
             productsDataSource,
             popularProductsProvider,
             analyticsTracker,
+            mock {
+                on { loadedProperties() }.thenReturn(emptyMap())
+            },
             posCanBeLaunchedInTab,
             ordersCache,
             ordersDataSource,

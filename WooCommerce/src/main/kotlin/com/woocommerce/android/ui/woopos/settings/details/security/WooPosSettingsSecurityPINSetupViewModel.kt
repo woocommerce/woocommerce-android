@@ -17,6 +17,8 @@ import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSetting
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Error
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Page
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState.Rejected
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -36,6 +38,7 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
     private val selectedSite: SelectedSite,
     private val store: WooPosLocalPINStore,
     private val accessSession: WooPosAccessSession,
+    private val analytics: WooPosRolesAnalyticsTracker,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSettingsSecurityPINSetupState>(Choose(WooPosLocalRole.ADMIN))
     val state: StateFlow<WooPosSettingsSecurityPINSetupState> = _state.asStateFlow()
@@ -209,7 +212,9 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
                     store.createPIN(request.siteId, request.role, pin, canCommit)
                 }
                 saved.also {
+                    val report = it.isSuccess && canCommit()
                     if (it.isSuccess && request.createsAdmin && isSelected(request.siteId)) accessSession.unlock(pin)
+                    if (report) analytics.track(Event.PINSaved(request.role, request.changingPIN))
                 }
             }
         }

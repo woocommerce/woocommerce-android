@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.settings.details.security
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.tools.SelectedSite
@@ -11,7 +12,11 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
+import com.woocommerce.android.ui.woopos.settings.SETTINGS_SECURITY_SOURCE_KEY
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState.Protected
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -23,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -40,6 +46,8 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
     private val store: WooPosLocalPINStore,
     private val accessSession: WooPosAccessSession,
     private val lockSettings: WooPosLockSettings,
+    private val analytics: WooPosRolesAnalyticsTracker,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosSettingsSecurityState>(WooPosSettingsSecurityState.Loading)
     val state: StateFlow<WooPosSettingsSecurityState> = combine(
@@ -59,6 +67,14 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { accessSession.state.collect { refresh() } }
+    }
+
+    fun onSecurityOpened(): Job = viewModelScope.launch {
+        accessSession.state.first { canManagePINs() }
+        val source = savedState.get<String>(SETTINGS_SECURITY_SOURCE_KEY)
+            ?.let { SecurityOpenSource.valueOf(it) } ?: SecurityOpenSource.SETTINGS
+        savedState[SETTINGS_SECURITY_SOURCE_KEY] = SecurityOpenSource.SETTINGS.name
+        analytics.track(Event.SecurityOpened(source))
     }
 
     fun refresh() {
@@ -135,7 +151,9 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
     ): Boolean = withContext(NonCancellable) {
         store.removePIN(scope.siteId, role) {
             requestJob.isActive && accessSession.approvalScope() == scope && canManagePINs()
-        }.isSuccess
+        }.isSuccess.also { removed ->
+            if (removed && accessSession.approvalScope() == scope) analytics.track(Event.PINRemoved(role))
+        }
     }
 
     private suspend fun read(): WooPosSettingsSecurityState? {

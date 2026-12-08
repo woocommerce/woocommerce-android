@@ -5,12 +5,17 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.PINFailureReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -19,14 +24,26 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosAccessSessionTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
+    private val lockSettings: WooPosLockSettings = mock {
+        on { preferences(any()) }.thenReturn(flowOf(WooPosLockPreferences()))
+    }
     private val flags: FeatureFlagRepository = mock {
         on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
     }
@@ -52,6 +69,7 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(session.state.value.isLocked).isFalse()
         assertThat(session.isEnabled).isFalse()
+        verifyNoInteractions(analytics)
     }
 
     @Test
@@ -117,6 +135,7 @@ class WooPosAccessSessionTest {
         assertThat(session.state.value.isLocked).isTrue()
         assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
         assertThat(fixture.records).isEmpty()
+        verify(analytics, never()).track(argThat { this is Event.UnlockFailed })
     }
 
     @Test
@@ -140,6 +159,8 @@ class WooPosAccessSessionTest {
         assertThat(session.state.value.isLocked).isFalse()
         assertThat(session.state.value.activeRole).isEqualTo(fixture.cashier)
         assertThat(fixture.records.getValue(1).failures).isEqualTo(1)
+        verify(analytics).track(Event.UnlockFailed(PINFailureReason.INCORRECT_PIN))
+        verify(analytics).track(Event.UnlockSuccess(fixture.cashier, WooPosLockPreferences()))
     }
 
     @Test
@@ -443,6 +464,149 @@ class WooPosAccessSessionTest {
     }
 
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+
+    @Test
+    fun `given a protected entry, when refreshing and locking again, then entry is recorded once`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+
+        // WHEN
+        session.initialize()
+        session.initialize()
+        session.lock()
+        session.refreshWait()
+
+        // THEN
+        verify(analytics).track(
+            Event.Locked(LockReason.ENTRY)
+        )
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given an active operator, when credential reads fail repeatedly, then fail closed is recorded once`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        session.unlock("1234")
+        clearInvocations(analytics)
+        fixture.pins = Result.failure(IOException())
+
+        // WHEN
+        session.initialize()
+        session.initialize()
+
+        // THEN
+        verify(analytics).track(
+            Event.Locked(LockReason.FAIL_CLOSED)
+        )
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given an initial credential read failure, when entry initializes, then reason remains entry`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.failure(IOException()) }
+        val session = session(fixture)
+
+        // WHEN
+        session.initialize()
+
+        // THEN
+        verify(analytics).track(
+            Event.Locked(LockReason.ENTRY)
+        )
+    }
+
+    @Test
+    fun `given an unlock submission, when attempt storage fails, then one verification error is tracked`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        clearInvocations(analytics)
+        fixture.readError = true
+
+        // WHEN
+        session.unlock("1234")
+        session.refreshWait()
+
+        // THEN
+        verify(analytics).track(Event.UnlockFailed(PINFailureReason.VERIFICATION_ERROR))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given changed lock settings, when a PIN is accepted, then the applied values are tracked`() = runTest {
+        // GIVEN
+        val applied = WooPosLockPreferences(
+            locksInBackground = false,
+            locksAfterSale = true,
+            inactivityTimeout = WooPosInactivityLockTimeout.NEVER
+        )
+        whenever(lockSettings.preferences(1)).thenReturn(flowOf(applied))
+        val session = session(fixture())
+        session.initialize()
+
+        // WHEN
+        session.unlock("5678")
+
+        // THEN
+        verify(analytics).track(Event.UnlockSuccess(WooPosLocalRole.CASHIER, applied))
+    }
+
+    @Test
+    fun `given first Admin setup, when the saved PIN activates Admin, then no lock-screen unlock is recorded`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val configured = fixture.pins
+        fixture.pins = Result.success(emptyMap())
+        val session = session(fixture)
+        session.initialize()
+        fixture.pins = configured
+
+        // WHEN
+        session.unlock("1234")
+
+        // THEN
+        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
+        verifyNoInteractions(analytics)
+    }
+
+    @Test
+    fun `given initial unknown site, when entry initializes twice, then one entry lock is recorded`() = runTest {
+        // GIVEN
+        whenever(selectedSite.getOrNull()).thenReturn(null)
+        val session = session(fixture())
+
+        // WHEN
+        session.initialize()
+        session.initialize()
+
+        // THEN
+        verify(analytics).track(Event.Locked(LockReason.ENTRY))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given a running site session, when its selected site is cleared, then no new entry lock is recorded`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+        session.unlock("1234")
+        clearInvocations(analytics)
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(null)
+        session.initialize()
+        session.initialize()
+        session.lock()
+
+        // THEN
+        verifyNoInteractions(analytics)
+    }
+
     private fun session(
         fixture: WooPosLocalRateLimiterTestFixture,
         rateLimiter: WooPosLocalRateLimiter = fixture.rateLimiter(),
@@ -450,5 +614,7 @@ class WooPosAccessSessionTest {
         flags,
         selectedSite,
         rateLimiter,
+        analytics,
+        lockSettings,
     )
 }

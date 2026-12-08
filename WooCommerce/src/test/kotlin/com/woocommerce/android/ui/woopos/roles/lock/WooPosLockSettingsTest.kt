@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
+import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -17,17 +20,35 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
+import org.wordpress.android.fluxc.model.SiteModel
 import java.io.IOException
 import java.nio.file.Files
 
 class WooPosLockSettingsTest {
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val file = Files.createTempFile("woopos_lock_settings_test", ".preferences_pb").also {
         Files.deleteIfExists(it)
     }
     private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.createWithPath(
         produceFile = { file.toString().toPath() }
     )
-    private val lockSettings = WooPosLockSettings(dataStore)
+    private val selectedSite: SelectedSite = mock {
+        on { getOrNull() }.thenReturn(SiteModel().apply { id = SITE_ID })
+    }
+    private val lockSettings = WooPosLockSettings(dataStore, analytics, selectedSite)
+
+    @Test
+    fun `given saved switches, when the same value is saved again, then only the actual change is tracked`() = runTest {
+        // WHEN
+        lockSettings.update(SITE_ID) { it.copy(locksAfterSale = true) }
+        lockSettings.update(SITE_ID) { it.copy(locksAfterSale = true) }
+
+        // THEN
+        verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "true"))
+        verifyNoMoreInteractions(analytics)
+    }
 
     @After
     fun tearDown() {
@@ -85,7 +106,9 @@ class WooPosLockSettingsTest {
             }
 
             // WHEN
-            val result = WooPosLockSettings(failingDataStore).update(SITE_ID) { it.copy(locksAfterSale = true) }
+            val result = WooPosLockSettings(failingDataStore, mock(), mock()).update(SITE_ID) {
+                it.copy(locksAfterSale = true)
+            }
 
             // THEN
             assertThat(result).isFalse()
@@ -107,7 +130,7 @@ class WooPosLockSettingsTest {
             }
 
             // WHEN
-            val observed = WooPosLockSettings(flakyDataStore).preferences(SITE_ID).take(2).toList()
+            val observed = WooPosLockSettings(flakyDataStore, mock(), mock()).preferences(SITE_ID).take(2).toList()
 
             // THEN
             assertThat(observed).containsExactly(
@@ -124,7 +147,7 @@ class WooPosLockSettingsTest {
         }
 
         // WHEN
-        val preferences = WooPosLockSettings(failingDataStore).preferences(SITE_ID).first()
+        val preferences = WooPosLockSettings(failingDataStore, mock(), mock()).preferences(SITE_ID).first()
 
         // THEN
         assertThat(preferences.locksAfterSale).isTrue()

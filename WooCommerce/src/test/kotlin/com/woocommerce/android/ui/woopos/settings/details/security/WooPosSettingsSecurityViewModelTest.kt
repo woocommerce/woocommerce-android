@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.settings.details.security
 
+import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.ADMIN
@@ -13,8 +14,12 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
+import com.woocommerce.android.ui.woopos.settings.SETTINGS_SECURITY_SOURCE_KEY
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState.Protected
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +38,8 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -40,6 +47,7 @@ import org.wordpress.android.fluxc.model.SiteModel
 class WooPosSettingsSecurityViewModelTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
         on { observe() }.thenReturn(flowOf(SiteModel().apply { id = 1 }))
@@ -295,6 +303,7 @@ class WooPosSettingsSecurityViewModelTest {
 
         // THEN
         verify(store).removePIN(eq(1), eq(ADMIN), any())
+        verify(analytics).track(Event.PINRemoved(ADMIN))
         verify(session, never()).initialize()
         assertThat(viewModel.state.value).isEqualTo(WooPosSettingsSecurityState.Off)
     }
@@ -522,7 +531,95 @@ class WooPosSettingsSecurityViewModelTest {
         verify(session, never()).initialize()
     }
 
-    private fun createViewModel() = WooPosSettingsSecurityViewModel(selectedSite, store, session, lockSettings)
+    @Test
+    fun `given recovery entry, when a Security visit starts, then its source is recorded once`() = runTest {
+        // GIVEN
+        givenPINs()
+        val viewModel = createViewModel(
+            SavedStateHandle(
+                mapOf(
+                    SETTINGS_SECURITY_SOURCE_KEY to "RECOVERY_REMINDER"
+                )
+            )
+        )
+
+        // WHEN
+        viewModel.onSecurityOpened()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.SecurityOpened(SecurityOpenSource.RECOVERY_REMINDER))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given Security paused for OS Settings, when it returns, then the new visit is recorded`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        val viewModel = createViewModel()
+        val visit = viewModel.onSecurityOpened()
+        advanceUntilIdle()
+
+        // WHEN
+        visit.cancel()
+        viewModel.onSecurityOpened()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics, times(2)).track(Event.SecurityOpened(SecurityOpenSource.SETTINGS))
+    }
+
+    @Test
+    fun `given Security waits behind a lock, when Admin unlocks twice in one visit, then the visit is recorded once`() = runTest {
+        // GIVEN
+        givenPINs(ADMIN)
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        val viewModel = createViewModel()
+        viewModel.onSecurityOpened()
+        advanceUntilIdle()
+        verifyNoInteractions(analytics)
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+        advanceUntilIdle()
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        advanceUntilIdle()
+        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.SecurityOpened(SecurityOpenSource.SETTINGS))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given recovery source was consumed, when its saved route is restored, then the next visit uses settings`() = runTest {
+        // GIVEN
+        givenPINs()
+        val savedState = SavedStateHandle(mapOf(SETTINGS_SECURITY_SOURCE_KEY to "RECOVERY_REMINDER"))
+        createViewModel(savedState).onSecurityOpened()
+        advanceUntilIdle()
+
+        // WHEN
+        createViewModel(savedState).onSecurityOpened()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.SecurityOpened(SecurityOpenSource.RECOVERY_REMINDER))
+        verify(analytics).track(Event.SecurityOpened(SecurityOpenSource.SETTINGS))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    private fun createViewModel(
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) = WooPosSettingsSecurityViewModel(
+        selectedSite,
+        store,
+        session,
+        lockSettings,
+        analytics,
+        savedState
+    )
 
     private suspend fun givenAdminSession(vararg pins: WooPosLocalRole) {
         givenPINs(*pins)

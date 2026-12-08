@@ -10,6 +10,7 @@ import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -31,6 +33,9 @@ import org.wordpress.android.fluxc.model.SiteModel
 class WooPosLockScreenViewModelTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
+    private val lockSettings: WooPosLockSettings = mock {
+        on { preferences(any()) }.thenReturn(flowOf(WooPosLockPreferences()))
+    }
     private val forgotPINSignOut: WooPosForgotPINSignOut = mock()
 
     @Test
@@ -109,7 +114,7 @@ class WooPosLockScreenViewModelTest {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
         val viewModel = WooPosLockScreenViewModel(
-            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter()),
+            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), mock(), lockSettings),
             mock(),
             selectedSite,
             forgotPINSignOut,
@@ -157,7 +162,7 @@ class WooPosLockScreenViewModelTest {
                 on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
             }
             val access = fixture.rateLimiter()
-            val session = WooPosAccessSession(flags, selectedSite, access)
+            val session = WooPosAccessSession(flags, selectedSite, access, mock(), lockSettings)
             val viewModel = WooPosLockScreenViewModel(session, mock(), selectedSite, forgotPINSignOut)
             session.unlock("5678")
             assertThat(session.state.value.activeRole).isEqualTo(fixture.cashier)
@@ -528,7 +533,7 @@ class WooPosLockScreenViewModelTest {
         val flags: FeatureFlagRepository = mock {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
-        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter())
+        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), mock(), lockSettings)
         return WooPosLockScreenViewModel(session, mock(), selectedSite, forgotPINSignOut) to session
     }
 }

@@ -17,7 +17,10 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosEncryptedPINStorage
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINAuthenticator
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningState
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
@@ -60,6 +63,10 @@ class WooPosPINIntegrationTest {
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
 
+    @Inject
+    lateinit var analyticsTracker: WooPosAnalyticsTracker
+
+    private var preferencesVersion = 0
     private val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(baseContext.noBackupFilesDir, "pin-integration-test")
     private val pinFile = File(directory, "woopos-pins/$SITE_ID.pins")
@@ -196,7 +203,7 @@ class WooPosPINIntegrationTest {
         try {
             val autoLock = WooPosAutoLock(
                 session,
-                WooPosLockSettings(lockPreferences),
+                WooPosLockSettings(lockPreferences, rolesAnalytics(createLimiter()), selectedSite),
                 selectedSite,
                 WooPosElapsedTime(),
             )
@@ -300,8 +307,28 @@ class WooPosPINIntegrationTest {
         )
     }
 
-    private fun createSession(limiter: WooPosLocalRateLimiter) =
-        WooPosAccessSession(flags, selectedSite, limiter)
+    private fun createSession(limiter: WooPosLocalRateLimiter): WooPosAccessSession {
+        val analytics = rolesAnalytics(limiter)
+        val preferences = PreferenceDataStoreFactory.create(scope = appScope) {
+            File(directory, "session-${preferencesVersion++}.preferences_pb")
+        }
+        return WooPosAccessSession(
+            flags,
+            selectedSite,
+            limiter,
+            analytics,
+            WooPosLockSettings(preferences, analytics, selectedSite)
+        )
+    }
+
+    private fun rolesAnalytics(limiter: WooPosLocalRateLimiter) = WooPosRolesAnalyticsTracker(
+        analyticsTracker,
+        flags,
+        store,
+        selectedSite,
+        WooPosAppPinningState(context),
+        limiter
+    )
 
     @Suppress("DEPRECATION")
     private fun reportKeySecurity() {

@@ -7,6 +7,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
+import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.LockSettingChanged
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.analyticsProperties
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +23,8 @@ import javax.inject.Inject
 /** Logout clears these preferences with the POS data store. */
 class WooPosLockSettings @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val dataStore: DataStore<Preferences>,
+    private val analytics: WooPosRolesAnalyticsTracker,
+    private val selectedSite: SelectedSite,
 ) {
     fun preferences(localSiteId: Int): Flow<WooPosLockPreferences> = dataStore.data
         .map { it.lockPreferences(localSiteId) }
@@ -35,11 +41,18 @@ class WooPosLockSettings @Inject constructor(
         localSiteId: Int,
         change: (WooPosLockPreferences) -> WooPosLockPreferences,
     ): Boolean = try {
+        var changes: Map<String, Any> = emptyMap()
         dataStore.edit {
-            val saved = change(it.lockPreferences(localSiteId))
+            val previous = it.lockPreferences(localSiteId)
+            val saved = change(previous)
+            val previousProperties = previous.analyticsProperties
+            changes = saved.analyticsProperties.filter { (key, value) -> previousProperties[key] != value }
             it[locksInBackgroundKey(localSiteId)] = saved.locksInBackground
             it[locksAfterSaleKey(localSiteId)] = saved.locksAfterSale
             it[inactivityTimeoutKey(localSiteId)] = saved.inactivityTimeout.minutes
+        }
+        if (selectedSite.getOrNull()?.id == localSiteId) {
+            changes.forEach { (setting, value) -> analytics.track(LockSettingChanged(setting, value.toString())) }
         }
         true
     } catch (e: IOException) {

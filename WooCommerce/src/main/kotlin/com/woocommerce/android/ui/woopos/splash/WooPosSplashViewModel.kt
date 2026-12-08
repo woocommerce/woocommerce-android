@@ -24,6 +24,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SplashScreenErrorShown
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SplashScreenRetryTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +43,7 @@ class WooPosSplashViewModel @Inject constructor(
     private val productsDataSource: WooPosProductsDataSource,
     private val popularProductsProvider: WooPosPopularProductsProvider,
     private val analyticsTracker: WooPosAnalyticsTracker,
+    private val rolesAnalytics: WooPosRolesAnalyticsTracker,
     private val posCanBeLaunchedInTab: WooPosCanBeLaunchedInTab,
     private val ordersCache: WooPosOrdersInMemoryCache,
     private val ordersDataSource: WooPosOrdersDataSource,
@@ -203,6 +205,7 @@ class WooPosSplashViewModel @Inject constructor(
             ).toFloat()
             addProperties(mapOf("waiting_time" to waitingTimeSeconds.toString()))
         }
+        event.addProperties(rolesAnalytics.loadedProperties())
         analyticsTracker.track(event)
     }
 

@@ -4,6 +4,8 @@ import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderV
 import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminderViewModel.Presentation
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +29,7 @@ class WooPosPINResetReminderViewModelTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
 
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val reminder: WooPosPINResetReminder = mock {
         on { isCurrent(PENDING) } doReturn true
         on { consume(PENDING) } doReturn true
@@ -41,7 +44,7 @@ class WooPosPINResetReminderViewModelTest {
     fun `given a pending reminder, when the host is blocked, then the check waits until it can present`() = runTest {
         // GIVEN
         whenever(reminder.findPending()).thenReturn(PENDING)
-        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession)
+        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession, analytics)
         val blockedHosts = listOf(
             HOST.copy(isWindowFocused = false),
             HOST.copy(isHomeResumed = false),
@@ -73,7 +76,7 @@ class WooPosPINResetReminderViewModelTest {
         // GIVEN
         val result = CompletableDeferred<WooPosPINResetReminder.Pending?>()
         whenever(reminder.findPending()).doSuspendableAnswer { result.await() }
-        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession)
+        val viewModel = WooPosPINResetReminderViewModel(reminder, accessSession, analytics)
         viewModel.onHostChanged(HOST)
         runCurrent()
 
@@ -113,6 +116,7 @@ class WooPosPINResetReminderViewModelTest {
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
         verify(reminder).consume(PENDING)
+        verify(analytics).track(Event.PINRecoveryReminderShown)
         verify(reminder, times(1)).findPending()
     }
 
@@ -195,7 +199,7 @@ class WooPosPINResetReminderViewModelTest {
 
     private suspend fun readyViewModel(): WooPosPINResetReminderViewModel {
         whenever(reminder.findPending()).thenReturn(PENDING)
-        return WooPosPINResetReminderViewModel(reminder, accessSession).apply { onHostChanged(HOST) }
+        return WooPosPINResetReminderViewModel(reminder, accessSession, analytics).apply { onHostChanged(HOST) }
     }
 
     private companion object {
