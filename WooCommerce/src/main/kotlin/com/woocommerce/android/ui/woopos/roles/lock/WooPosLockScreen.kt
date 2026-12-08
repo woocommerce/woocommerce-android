@@ -84,6 +84,8 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 @Composable
 fun WooPosLockScreenDialog(
     state: WooPosLockScreenState,
+    modifier: Modifier = Modifier,
+    animateIntro: Boolean = true,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
 ) {
     if (state.isLocked) {
@@ -102,7 +104,12 @@ fun WooPosLockScreenDialog(
                 window?.setWindowAnimations(0)
                 window?.setDimAmount(0f)
             }
-            WooPosLockScreen(state = state, onUIEvent = onUIEvent)
+            WooPosLockScreen(
+                state = state,
+                onUIEvent = onUIEvent,
+                modifier = modifier,
+                animateIntro = remember { animateIntro },
+            )
         }
     }
 }
@@ -112,6 +119,7 @@ fun WooPosLockScreen(
     state: WooPosLockScreenState,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
     modifier: Modifier = Modifier,
+    animateIntro: Boolean = true,
 ) {
     if (state.status == WooPosPINEntryStatus.Initializing) {
         WooPosLoadingScreen(
@@ -136,7 +144,7 @@ fun WooPosLockScreen(
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .safeDrawingPadding(),
         ) {
-            LockContent(state, onUIEvent)
+            LockContent(state, onUIEvent, animateIntro)
         }
     }
 }
@@ -145,11 +153,12 @@ fun WooPosLockScreen(
 private fun BoxWithConstraintsScope.LockContent(
     state: WooPosLockScreenState,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
+    animateIntro: Boolean,
 ) {
     val isCompactHeight = maxHeight < COMPACT_HEIGHT
     val metrics = lockMetrics(isCompactHeight)
     val layout = calculateLockLayout(metrics, isCompactHeight)
-    val intro = rememberLockIntro(animates = layout.showsIllustration)
+    val intro = rememberLockIntro(animates = animateIntro && layout.showsIllustration)
     val showsBlockedPINPad = state.isLocked && state.status.showsBlockedPINPad
     val contentModifier = Modifier.graphicsLayer {
         alpha = intro.contentAlpha

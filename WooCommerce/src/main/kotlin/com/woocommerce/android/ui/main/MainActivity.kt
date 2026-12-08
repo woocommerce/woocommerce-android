@@ -382,7 +382,7 @@ class MainActivity :
     private var resumePending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
@@ -392,6 +392,9 @@ class MainActivity :
         if (!presenter.userIsLoggedIn()) {
             showLoginScreen()
         } else {
+            if (isLauncherEntry()) {
+                splashScreen.setKeepOnScreenCondition { resolvingPOSLaunch.value }
+            }
             resolvePOSEntry(savedInstanceState)
         }
         // onCreate can finish before admission. Keep a restored host below STARTED in that case.

@@ -17,12 +17,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,6 +53,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenDialog
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenViewModel
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
@@ -65,9 +68,9 @@ val LocalWooPosLocked = compositionLocalOf { false }
 fun WooPosRootScreen(
     modifier: Modifier = Modifier,
     lockViewModel: WooPosLockScreenViewModel = hiltViewModel(),
+    onRestoredScreenPlaced: (() -> Unit)? = null,
 ) {
     val lockState by lockViewModel.state.collectAsState()
-    val hasOpenedPOS = rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current
     LaunchedEffect(lockViewModel) {
         lockViewModel.signedOut.collect { activity?.openLogin() }
@@ -75,11 +78,28 @@ fun WooPosRootScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START, ProcessLifecycleOwner.get()) { lockViewModel.onAppForegrounded() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { lockViewModel.onAppBackgrounded() }
 
-    WooPosRootScreen(state = lockState, onUIEvent = lockViewModel::onUIEvent, modifier = modifier) {
-        if (hasOpenedPOS.value || !lockState.isLocked) {
-            SideEffect { hasOpenedPOS.value = true }
-            WooPosContent(isLocked = { lockViewModel.state.value.isLocked })
+    var awaitingRestoredScreen by remember { mutableStateOf(onRestoredScreenPlaced != null) }
+    val pinStateLoading = lockState.status == WooPosPINEntryStatus.Initializing ||
+        lockState.status == WooPosPINEntryStatus.Checking
+    if (awaitingRestoredScreen && pinStateLoading) return
+    val readyModifier = if (awaitingRestoredScreen) {
+        Modifier.onGloballyPositioned {
+            awaitingRestoredScreen = false
+            onRestoredScreenPlaced?.invoke()
         }
+    } else {
+        Modifier
+    }
+
+    WooPosRootScreen(
+        state = lockState,
+        onUIEvent = lockViewModel::onUIEvent,
+        modifier = if (lockState.isLocked) modifier else modifier.then(readyModifier),
+        lockModifier = if (lockState.isLocked) readyModifier else Modifier,
+        animateLockIntro = !awaitingRestoredScreen,
+    ) {
+        // POS starts under the opaque lock, so unlocking lands on the prepared register.
+        WooPosContent(isLocked = { lockViewModel.state.value.isLocked })
     }
 }
 
@@ -153,6 +173,8 @@ internal fun WooPosRootScreen(
     state: WooPosLockScreenState,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
     modifier: Modifier = Modifier,
+    lockModifier: Modifier = Modifier,
+    animateLockIntro: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.surface
@@ -172,13 +194,20 @@ internal fun WooPosRootScreen(
             .then(protection)
             .onPreviewKeyEvent { state.isLocked }
             .drawWithContent {
+                // Draw POS under the opaque cover so unlock shows the ready register without a blank frame.
                 // The Activity must stay opaque while Android recreates the separate lock dialog on rotation.
-                if (state.isLocked) drawRect(background) else drawContent()
+                drawContent()
+                if (state.isLocked) drawRect(background)
             }
     ) {
         CompositionLocalProvider(LocalWooPosLocked provides state.isLocked) { content() }
     }
-    WooPosLockScreenDialog(state = state, onUIEvent = onUIEvent)
+    WooPosLockScreenDialog(
+        state = state,
+        modifier = lockModifier,
+        animateIntro = animateLockIntro,
+        onUIEvent = onUIEvent,
+    )
 }
 
 @Composable

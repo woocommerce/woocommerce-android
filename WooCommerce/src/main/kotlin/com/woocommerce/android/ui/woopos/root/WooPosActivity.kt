@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -82,6 +83,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private var saleSiteId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        var restoringFromLauncher = !hasInitializedSession && intent.getBooleanExtra(EXTRA_RESTORE_FROM_LAUNCHER, false)
+        val splashScreen = if (restoringFromLauncher) installSplashScreen() else null
         // POS is session-based: cart, product cache, order cache, and data source selection
         // all live in in-memory singletons set up by the splash flow. On a config change
         // (theme, rotation, font scale) the process stays alive and the singletons survive,
@@ -93,6 +96,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         // scoped: it's reset to false in a new process, true after the first onCreate.
         super.onCreate(if (hasInitializedSession) savedInstanceState else null)
         hasInitializedSession = true
+        splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }
         if (requiresStartupAdmission(featureFlags)) protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
         // The facade registers an Activity result before STARTED.
@@ -117,7 +121,14 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             setContent {
                 CompositionLocalProvider(LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity) {
                     WooPosTheme {
-                        WooPosRootScreen(modifier = Modifier.gesturesOrButtonsNavigationPadding())
+                        WooPosRootScreen(
+                            modifier = Modifier.gesturesOrButtonsNavigationPadding(),
+                            onRestoredScreenPlaced = if (splashScreen != null) {
+                                { restoringFromLauncher = false }
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
             }
@@ -241,6 +252,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     }
 
     companion object {
+        private const val EXTRA_RESTORE_FROM_LAUNCHER = "restore_pos_from_launcher"
+
         private var hasInitializedSession = false
         private var current: WeakReference<WooPosActivity>? = null
         private var coveredActivity: WeakReference<Activity>? = null
@@ -259,7 +272,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
         // POS shares the Store Management task, so an entry in that task only needs to leave.
-        private fun showPOS(activity: Activity) {
+        private fun showPOS(activity: Activity, fromLauncher: Boolean = false) {
             val owner = activeSaleOwner()
             if (owner != null && owner.taskId == activity.taskId) {
                 activity.finish()
@@ -267,10 +280,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             }
             try {
                 activity.startActivity(
-                    Intent(activity, WooPosActivity::class.java).addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
+                    Intent(activity, WooPosActivity::class.java)
+                        .addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        .putExtra(EXTRA_RESTORE_FROM_LAUNCHER, fromLauncher)
                 )
                 activity.finish()
             } catch (e: ActivityNotFoundException) {
@@ -388,7 +403,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             if (!blocked) return true
 
             activity.setIntent(Intent(activity, activity.javaClass))
-            showPOS(activity)
+            showPOS(activity, fromLauncher)
             return false
         }
     }
