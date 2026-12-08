@@ -19,6 +19,7 @@
 - [*] Orders: a customer note or shipping address added to an order now shows right away in order details, instead of only after reopening the order [https://github.com/woocommerce/woocommerce-android/pull/17001]
 - [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
 - [*] [POS] Tapping Continue on the refund screen while offline now asks to check the internet connection, instead of "Couldn't calculate the refund total" [https://github.com/woocommerce/woocommerce-android/pull/17007]
+- [Internal] Dashboard: `dashboard_main_stats_date` is tracked only when the merchant changes the Performance card's date range, not every time the card appears [https://github.com/woocommerce/woocommerce-android/pull/17012]
 
 
 26.2
