@@ -4,8 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import com.woocommerce.android.ui.barcodescanner.listenForBarcodes
+
+internal val LocalWooPosHomeBarcodeInputBlocked = compositionLocalOf { false }
 
 /**
  * Root modifier for the POS home screen (both tablet and phone layouts).
@@ -21,7 +24,7 @@ fun Modifier.wooPosHomeRootContainer(
     .background(MaterialTheme.colorScheme.surface)
     .listenForBarcodes(
         onBarcodeEvent = { onHomeUIEvent(WooPosHomeUIEvent.OnBarcodeEvent(it)) },
-        enabled = state.isBarcodeListeningEnabled(),
+        enabled = !LocalWooPosHomeBarcodeInputBlocked.current && state.isBarcodeListeningEnabled(),
     )
 
 private fun WooPosHomeState.isBarcodeListeningEnabled(): Boolean {
