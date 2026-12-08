@@ -27,8 +27,9 @@ class WooPosEntryActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@WooPosEntryActivity, restorePOS)) return@launch
-            startActivity(target)
+            // Finishing first lets a singleTop target already on top receive the tap as a new intent.
             finish()
+            startActivity(target)
         }
     }
 

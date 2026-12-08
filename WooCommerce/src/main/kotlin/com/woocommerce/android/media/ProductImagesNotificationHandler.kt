@@ -37,6 +37,9 @@ class ProductImagesNotificationHandler @Inject constructor(
         private const val PRODUCT_UPDATE_NOTIFICATION_ID = 2
         private const val UPLOAD_FAILURE_NOTIFICATION_ID = 3
 
+        // Wrapped intents share one component, so this keeps their request codes apart from push ids.
+        private const val PRODUCT_DETAILS_REQUEST_PREFIX = "product_details_"
+
         private fun calculateProductUpdateNotificationId(productId: Long) =
             "$productId$PRODUCT_UPDATE_NOTIFICATION_ID".hashCode()
 
@@ -203,7 +206,7 @@ class ProductImagesNotificationHandler @Inject constructor(
                     mode = ProductDetailFragment.Mode.ShowProduct(productId)
                 ).toBundle()
             )
-            .createEntryPendingIntent(productId.hashCode())
+            .createEntryPendingIntent("$PRODUCT_DETAILS_REQUEST_PREFIX$productId".hashCode())
 
     // Outside taps go through the POS entry gate so a protected register keeps its sale.
     private fun NavDeepLinkBuilder.createEntryPendingIntent(requestCode: Int): PendingIntent {
