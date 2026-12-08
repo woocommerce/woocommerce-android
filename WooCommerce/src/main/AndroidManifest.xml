@@ -185,7 +185,6 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="com.woocommerce.android.ui.woopos.root.WooPosEntryActivity"
-            android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
