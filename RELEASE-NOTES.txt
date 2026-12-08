@@ -4,6 +4,7 @@
 
 26.3
 -----
+- [Internal] Login: approving the browser login after editing the password on the store credentials screen no longer crashes the app [https://github.com/woocommerce/woocommerce-android/pull/16999]
 - [*] [POS] A double tap on Continue in Review refund no longer cancels the refund [https://github.com/woocommerce/woocommerce-android/pull/16987]
 - [*] [POS] Tablets show a short onboarding guide the first time POS is opened [https://github.com/woocommerce/woocommerce-android/pull/16982]
 - [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
@@ -14,6 +15,10 @@
 - [Internal] Magic login links opened while logged in no longer switch the app to another account; only a store logged in with site credentials accepts the link its Jetpack setup just sent [https://github.com/woocommerce/woocommerce-android/pull/16918]
 - [*] [POS] Learn more in the onboarding guide plays new videos made for phones and tablets [https://github.com/woocommerce/woocommerce-android/pull/16993]
 - [*] Orders: fixed a crash after refunding a shipping label on stores using WooCommerce Shipping & Tax [https://github.com/woocommerce/woocommerce-android/pull/17008]
+- [*] Orders: tapping Next on the refund screen while offline now says the network is unavailable, instead of "Something went wrong with the refund" [https://github.com/woocommerce/woocommerce-android/pull/17002]
+- [*] Orders: a customer note or shipping address added to an order now shows right away in order details, instead of only after reopening the order [https://github.com/woocommerce/woocommerce-android/pull/17001]
+- [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
+- [*] [POS] Tapping Continue on the refund screen while offline now asks to check the internet connection, instead of "Couldn't calculate the refund total" [https://github.com/woocommerce/woocommerce-android/pull/17007]
 
 
 26.2

@@ -40,6 +40,7 @@ class WooPosCouponsViewModelTest {
     private val listViewStateManager: WooPosCouponsListViewStateManager = mock()
     private val fromChildToParentEventSender: WooPosChildrenToParentEventSender = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
+    private val couponCreationAvailability: WooPosCouponCreationAvailability = mock()
 
     private lateinit var viewModel: WooPosCouponsViewModel
 
@@ -166,11 +167,36 @@ class WooPosCouponsViewModelTest {
         )
     }
 
+    @Test
+    fun `when coupons are loading, then coupons list is reported as not ready`() = runTest {
+        // WHEN
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsListReadinessChanged(false)
+    }
+
+    @Test
+    fun `when coupons are loaded, then coupons list is reported as ready`() = runTest {
+        // GIVEN
+        whenever(listViewStateManager.viewState).thenReturn(
+            flowOf(WooPosCouponsViewState.Content(items = emptyList()))
+        )
+
+        // WHEN
+        createViewModel()
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsListReadinessChanged(true)
+    }
+
     private fun createViewModel() =
         WooPosCouponsViewModel(
             listViewStateManager,
             fromChildToParentEventSender,
             couponCreationFacade,
-            analyticsTracker
+            analyticsTracker,
+            couponCreationAvailability,
         )
 }

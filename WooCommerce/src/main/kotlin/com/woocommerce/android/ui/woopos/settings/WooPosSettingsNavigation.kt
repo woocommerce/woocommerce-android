@@ -4,15 +4,20 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
-import com.woocommerce.android.ui.woopos.root.navigation.navigateOnce
+import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 
-const val SETTINGS_ROUTE = "$HOME_ROUTE/settings"
+internal const val SETTINGS_CATEGORY_KEY = "category"
+private const val SETTINGS_PATH = "$HOME_ROUTE/settings"
+private const val SETTINGS_ROUTE = "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY={$SETTINGS_CATEGORY_KEY}"
 
-fun NavController.navigateToSettingsScreen() {
-    navigateOnce(SETTINGS_ROUTE)
+fun NavController.navigateToSettingsScreen(category: WooPosSettingsCategory? = null) {
+    if (currentDestination?.route == SETTINGS_ROUTE) return
+    navigate(category?.let { "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}" } ?: SETTINGS_PATH)
 }
 
 fun NavGraphBuilder.settingsScreen(
@@ -20,6 +25,13 @@ fun NavGraphBuilder.settingsScreen(
 ) {
     composable(
         route = SETTINGS_ROUTE,
+        arguments = listOf(
+            navArgument(SETTINGS_CATEGORY_KEY) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        ),
         enterTransition = {
             slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
