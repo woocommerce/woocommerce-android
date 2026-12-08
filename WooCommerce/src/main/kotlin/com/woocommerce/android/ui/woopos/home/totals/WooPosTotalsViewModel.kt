@@ -917,6 +917,7 @@ class WooPosTotalsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderCreated,
                     ParentToChildrenEvent.SearchEvent.Started,
                     ParentToChildrenEvent.RemoveCouponsClicked,
+                    ParentToChildrenEvent.CreateCouponClicked,
                     ParentToChildrenEvent.RefreshProductList,
                     ParentToChildrenEvent.CouponsValidationFailed,
                     is ParentToChildrenEvent.BarcodeEvent,
