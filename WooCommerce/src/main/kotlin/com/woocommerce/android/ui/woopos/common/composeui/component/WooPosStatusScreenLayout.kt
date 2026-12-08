@@ -19,10 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -107,10 +108,13 @@ private fun StatusScreenLayout(
 private fun Modifier.wooPosStatusButtonsWidth(): Modifier = when (currentWooPosBreakpoint()) {
     WooPosBreakpoint.Phone -> fillMaxWidth()
     WooPosBreakpoint.SmallTablet,
-    WooPosBreakpoint.Tablet -> widthIn(max = TABLET_BUTTONS_MAX_WIDTH).fillMaxWidth()
+    WooPosBreakpoint.Tablet -> {
+        val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        widthIn(max = windowWidth * TABLET_BUTTONS_WINDOW_WIDTH_FRACTION).fillMaxWidth()
+    }
 }
 
-private val TABLET_BUTTONS_MAX_WIDTH: Dp = 520.dp
+private const val TABLET_BUTTONS_WINDOW_WIDTH_FRACTION = 0.55f
 
 @WooPosPreview
 @Composable
