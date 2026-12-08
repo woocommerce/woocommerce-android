@@ -150,6 +150,19 @@ class FetchRefundPreviewTest : BaseUnitTest() {
             assertThat(availabilityCache.isAvailable(LOCAL_SITE_ID, WOO_VERSION)).isNull()
         }
 
+    @Test
+    fun `given device has no connection, when fetching, then no connection is returned`() = testBlocking {
+        // GIVEN
+        givenPreviewError(WooErrorType.NO_CONNECTION, apiErrorCode = null)
+
+        // WHEN
+        val result = sut(ORDER_ID, selectedItems)
+
+        // THEN
+        assertThat(result).isEqualTo(FetchRefundPreview.Result.NoConnection)
+        assertThat(availabilityCache.isAvailable(LOCAL_SITE_ID, WOO_VERSION)).isNull()
+    }
+
     private suspend fun givenPreviewError(type: WooErrorType, apiErrorCode: String?, message: String? = null) {
         whenever(refundStore.previewRefund(any(), any(), any())).thenReturn(
             WooResult(
