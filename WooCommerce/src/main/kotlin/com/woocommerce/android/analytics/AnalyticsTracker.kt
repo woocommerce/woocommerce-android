@@ -586,9 +586,6 @@ class AnalyticsTracker private constructor(
         const val KEY_WPCOM_LOGIN_CHECK = "wpcom_login_check"
         const val KEY_IS_IN_ROLLOUT = "is_in_rollout"
 
-        // -- Jetpack Installation
-        const val VALUE_JETPACK_INSTALLATION_SOURCE_WEB = "web"
-
         // -- Jetpack Setup
         const val KEY_JETPACK_SETUP_IS_ALREADY_CONNECTED = "is_already_connected"
         const val KEY_JETPACK_SETUP_REQUIRES_CONNECTION_ONLY = "requires_connection_only"

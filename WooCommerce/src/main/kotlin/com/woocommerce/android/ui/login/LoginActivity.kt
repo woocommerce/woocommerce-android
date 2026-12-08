@@ -29,9 +29,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_FLOW
-import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_SOURCE
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_URL
-import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_JETPACK_INSTALLATION_SOURCE_WEB
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_NO_WP_COM
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_WP_COM
 import com.woocommerce.android.analytics.ExperimentTracker
@@ -179,8 +177,6 @@ class LoginActivity :
     AgeVerificationRequiredDialogFragment.Listener {
     companion object {
         private const val FORGOT_PASSWORD_URL_SUFFIX = "wp-login.php?action=lostpassword"
-        private const val JETPACK_CONNECT_URL = "https://wordpress.com/jetpack/connect"
-        private const val JETPACK_CONNECTED_REDIRECT_URL = "woocommerce://jetpack-connected"
         private const val APPLICATION_PASSWORD_LOGIN_ZENDESK_TAG = "application_password_login_error"
         private val PROTOCOL_REGEX = Regex("^(http[s]?://)", IGNORE_CASE)
 
@@ -323,14 +319,6 @@ class LoginActivity :
                 // the single-use token. Mutating fields on the in-memory Intent is not enough —
                 // Android restores getIntent() from the originally launched intent on cold start.
                 setIntent(Intent())
-            }
-
-            hasJetpackConnectedIntent() -> {
-                AnalyticsTracker.track(
-                    stat = AnalyticsEvent.LOGIN_JETPACK_SETUP_COMPLETED,
-                    properties = mapOf(KEY_SOURCE to VALUE_JETPACK_INSTALLATION_SOURCE_WEB)
-                )
-                startLoginViaWPCom()
             }
 
             savedInstanceState == null -> showFreshLoginPrologue()
@@ -491,13 +479,6 @@ class LoginActivity :
 
     override fun onQrLoginDismissed() {
         handleBackPress()
-    }
-
-    private fun hasJetpackConnectedIntent(): Boolean {
-        val action = intent.action
-        val uri = intent.data
-
-        return Intent.ACTION_VIEW == action && uri.toString() == JETPACK_CONNECTED_REDIRECT_URL
     }
 
     private fun changeFragment(
@@ -1160,13 +1141,6 @@ class LoginActivity :
             shouldAddToBackStack = true,
             tag = ApplicationPasswordTutorialFragment.TAG
         )
-    }
-
-    override fun startJetpackInstall(siteAddress: String?) {
-        siteAddress?.let {
-            val url = "$JETPACK_CONNECT_URL?url=$it&mobile_redirect=$JETPACK_CONNECTED_REDIRECT_URL&from=mobile"
-            ChromeCustomTabUtils.launchUrl(this, url)
-        }
     }
 
     override fun gotUnregisteredEmail(email: String?) {
