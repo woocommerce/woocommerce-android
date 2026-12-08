@@ -15,6 +15,7 @@
 - [Internal] Magic login links opened while logged in no longer switch the app to another account; only a store logged in with site credentials accepts the link its Jetpack setup just sent [https://github.com/woocommerce/woocommerce-android/pull/16918]
 - [*] [POS] Learn more in the onboarding guide plays new videos made for phones and tablets [https://github.com/woocommerce/woocommerce-android/pull/16993]
 - [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
+- [*] [POS] On phones, Settings now slides between the list and a category's details instead of crossfading [https://github.com/woocommerce/woocommerce-android/pull/17003]
 
 
 26.2
