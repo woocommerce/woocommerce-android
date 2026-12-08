@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,9 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -79,18 +83,22 @@ import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoot
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.net.InetAddress
 
 @Composable
 fun WooPosCardReaderConnectionDialog(
+    isVisible: Boolean,
     viewModel: WooPosCardReaderConnectionViewModel = hiltViewModel(),
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
 ) {
     WooPosCardReaderDialogInternal(
+        isVisible = isVisible,
         viewModel = viewModel,
         phoneStyle = cardReaderConnectionPhoneStyle,
-        onStart = { it.startConnectionFlow() },
+        onOpened = {},
+        onShown = { it.startConnectionFlow() },
         onDismiss = onDismiss,
         onConnectionSuccess = onConnectionSuccess,
     )
@@ -102,14 +110,17 @@ internal val cardReaderConnectionPhoneStyle = WooPosPhoneModalStyle.FullScreen(
 
 @Composable
 fun WooPosCardReaderUpdateDialog(
+    isVisible: Boolean,
     viewModel: WooPosCardReaderConnectionViewModel = hiltViewModel(),
     onDismiss: () -> Unit,
     onUpdateComplete: () -> Unit,
 ) {
     WooPosCardReaderDialogInternal(
+        isVisible = isVisible,
         viewModel = viewModel,
         phoneStyle = WooPosPhoneModalStyle.Dialog,
-        onStart = { it.startUpdateFlow() },
+        onOpened = { it.startUpdateFlow() },
+        onShown = {},
         onDismiss = onDismiss,
         onConnectionSuccess = onUpdateComplete,
     )
@@ -117,13 +128,16 @@ fun WooPosCardReaderUpdateDialog(
 
 @Composable
 private fun WooPosCardReaderDialogInternal(
+    isVisible: Boolean,
     viewModel: WooPosCardReaderConnectionViewModel,
     phoneStyle: WooPosPhoneModalStyle,
-    onStart: (WooPosCardReaderConnectionViewModel) -> Unit,
+    onOpened: (WooPosCardReaderConnectionViewModel) -> Unit,
+    onShown: (WooPosCardReaderConnectionViewModel) -> Unit,
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
 ) {
     val connectionState by viewModel.state.collectAsState()
+    val currentIsVisible by rememberUpdatedState(isVisible)
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
 
@@ -169,14 +183,12 @@ private fun WooPosCardReaderDialogInternal(
         }
     }
 
-    LaunchedEffect(Unit) {
-        onStart(viewModel)
+    LaunchedEffect(isVisible) {
+        if (isVisible) onOpened(viewModel)
     }
 
-    LaunchedEffect(connectionState) {
-        if (connectionState is WooPosCardReaderConnectionState.Connected ||
-            connectionState is WooPosCardReaderConnectionState.UpdateCompleted
-        ) {
+    LaunchedEffect(connectionState, isVisible) {
+        if (isVisible && connectionState.isFlowCompleted) {
             delay(1500)
             viewModel.dismissDialog()
             onConnectionSuccess()
@@ -185,13 +197,14 @@ private fun WooPosCardReaderDialogInternal(
 
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.onResume()
+            if (currentIsVisible) viewModel.onResume()
         }
     }
 
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.event.collect { event ->
+                if (!currentIsVisible) return@collect
                 when (event) {
                     WooPosCardReaderConnectionViewModel.Event.RequestBluetoothPermission -> {
                         requestBluetoothPermission()
@@ -231,12 +244,12 @@ private fun WooPosCardReaderDialogInternal(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = isVisible) {
         viewModel.onBackPressed()
     }
 
     WooPosCardReaderConnectionDialogContent(
-        isVisible = true,
+        isVisible = isVisible,
         state = connectionState,
         phoneStyle = phoneStyle,
         onBackPressed = { viewModel.onBackPressed() },
@@ -245,8 +258,14 @@ private fun WooPosCardReaderDialogInternal(
             onDismiss()
         },
         onHintClick = viewModel::onRemoteTapToPayHintClicked,
+        onShown = { onShown(viewModel) },
+        onExitFinished = viewModel::onDialogClosed,
     )
 }
+
+private val WooPosCardReaderConnectionState.isFlowCompleted: Boolean
+    get() = this is WooPosCardReaderConnectionState.Connected ||
+        this is WooPosCardReaderConnectionState.UpdateCompleted
 
 @Suppress("CyclomaticComplexMethod")
 @Composable
@@ -257,6 +276,8 @@ fun WooPosCardReaderConnectionDialogContent(
     onBackPressed: () -> Unit,
     onDismiss: () -> Unit,
     onHintClick: () -> Unit = {},
+    onShown: () -> Unit = {},
+    onExitFinished: () -> Unit = {},
 ) {
     WooPosDialogWrapper(
         isVisible = isVisible,
@@ -268,6 +289,16 @@ fun WooPosCardReaderConnectionDialogContent(
         onCloseClick = if (state.showCloseButton) onDismiss else null,
         onDismissRequest = onBackPressed,
     ) {
+        val currentOnShown by rememberUpdatedState(onShown)
+        val currentOnExitFinished by rememberUpdatedState(onExitFinished)
+        val currentIsVisible by rememberUpdatedState(isVisible)
+        LaunchedEffect(Unit) {
+            snapshotFlow { transition.currentState == EnterExitState.Visible }.first { it }
+            currentOnShown()
+        }
+        DisposableEffect(Unit) {
+            onDispose { if (!currentIsVisible) currentOnExitFinished() }
+        }
         val isFullScreen = LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen
         AnimatedContent(
             targetState = state,

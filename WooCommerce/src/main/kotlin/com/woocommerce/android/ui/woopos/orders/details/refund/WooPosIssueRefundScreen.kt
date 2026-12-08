@@ -371,10 +371,12 @@ private fun MatchDialogSystemBarsAppearanceToTheme() {
 
 @Composable
 private fun RefundCardReaderConnectionDialog(
+    isVisible: Boolean,
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
 ) {
     WooPosCardReaderConnectionDialog(
+        isVisible = isVisible,
         onDismiss = onDismiss,
         onConnectionSuccess = onConnectionSuccess,
     )
@@ -552,15 +554,14 @@ private fun RefundModalLayer(
             }
         }
 
-        if (showCardReaderConnectionDialog) {
-            RefundCardReaderConnectionDialog(
-                onDismiss = { showCardReaderConnectionDialog = false },
-                onConnectionSuccess = {
-                    showCardReaderConnectionDialog = false
-                    onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
-                }
-            )
-        }
+        RefundCardReaderConnectionDialog(
+            isVisible = showCardReaderConnectionDialog,
+            onDismiss = { showCardReaderConnectionDialog = false },
+            onConnectionSuccess = {
+                showCardReaderConnectionDialog = false
+                onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
+            }
+        )
     }
 }
 
