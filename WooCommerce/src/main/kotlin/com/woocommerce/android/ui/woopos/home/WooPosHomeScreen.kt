@@ -8,9 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -129,11 +126,8 @@ private fun WooPosHomeScreen(
     Box(
         modifier = Modifier.wooPosHomeRootContainer(state, onHomeUIEvent)
     ) {
-        val density = LocalDensity.current
-        val keyboardHeight = with(density) { WindowInsets.ime.getBottom(density).toDp() }
         val floatingToolbarHeight = WooPosComponentSize.Small.value + WooPosSpacing.Large.value
-        val visibleToolbarHeight = (floatingToolbarHeight - keyboardHeight).coerceAtLeast(0.dp)
-        CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides visibleToolbarHeight) {
+        CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides floatingToolbarHeight) {
             Row(
                 modifier = Modifier
                     .horizontalScroll(scrollState, enabled = false)

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
@@ -107,12 +106,9 @@ internal fun WooPosPhoneCartSheet(
                 true -> Modifier.clearAndSetSemantics {}
                 false -> Modifier
             }
-            val density = LocalDensity.current
-            val visibleFooterHeight = with(density) {
-                (footerHeight - WindowInsets.ime.getBottom(density)).coerceAtLeast(0).toDp()
-            }
+            val footerHeightDp = with(LocalDensity.current) { footerHeight.toDp() }
             Box(modifier = coveredContentModifier) {
-                CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides visibleFooterHeight) {
+                CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides footerHeightDp) {
                     content()
                 }
             }

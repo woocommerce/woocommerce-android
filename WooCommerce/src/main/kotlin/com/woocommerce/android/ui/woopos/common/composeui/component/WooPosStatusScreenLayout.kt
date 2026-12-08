@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -58,7 +61,8 @@ private fun StatusScreenLayout(
     val horizontalPadding = if (isPhone) WooPosSpacing.Large.value else WooPosSpacing.XLarge.value
     val floatingControlsHeight = LocalWooPosFloatingControlsHeight.current
     val bottomInsetModifier = if (floatingControlsHeight > 0.dp) {
-        Modifier.padding(bottom = floatingControlsHeight)
+        val keyboardHeight = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        Modifier.padding(bottom = (floatingControlsHeight - keyboardHeight).coerceAtLeast(0.dp))
     } else {
         Modifier.navigationBarsPadding()
     }
