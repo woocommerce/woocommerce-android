@@ -57,6 +57,7 @@ fun WooPosDialogWrapper(
     onCloseClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
     keepBehindLock: Boolean = false,
+    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
@@ -76,6 +77,7 @@ fun WooPosDialogWrapper(
                 widthFraction = widthFraction,
                 onCloseClick = onCloseClick,
                 onDismissRequest = onDismissRequest,
+                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
 
@@ -102,6 +104,7 @@ fun WooPosDialogWrapper(
                 onDismissRequest = onDismissRequest,
                 onBackClick = style.onBackClick,
                 onCloseClick = onCloseClick,
+                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
         }
@@ -117,6 +120,7 @@ private fun WooPosCenterDialog(
     widthFraction: Float,
     onCloseClick: (() -> Unit)?,
     onDismissRequest: () -> Unit,
+    closeButtonEnabled: Boolean,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val closeContentDescription = stringResource(R.string.close)
@@ -187,6 +191,7 @@ private fun WooPosCenterDialog(
                                 contentDescription = closeContentDescription,
                                 onClick = onCloseClick,
                                 modifier = Modifier.align(Alignment.TopEnd),
+                                enabled = closeButtonEnabled,
                             )
                         }
 

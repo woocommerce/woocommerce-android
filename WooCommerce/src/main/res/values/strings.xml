@@ -4234,6 +4234,14 @@
     <string name="woopos_lock_delete_digit">Delete</string>
     <string name="woopos_lock_pin_entry">PIN entry</string>
     <string name="woopos_lock_digits_entered">%1$d of %2$d digits entered</string>
+    <string name="woopos_forgot_pin_log_out_title">Log out and remove PINs?</string>
+    <string name="woopos_forgot_pin_log_out_message">This removes all POS PINs and lock settings on this device. Any orders in progress will be lost. You’ll need to log in again to use POS.</string>
+    <string name="woopos_forgot_pin_log_out_failed">Couldn’t log out. Try again.</string>
+    <string name="woopos_roles_dialog_background">Dialog background</string>
+    <string name="woopos_pin_reset_reminder_set_up_title">Set up PINs again</string>
+    <string name="woopos_pin_reset_reminder_logged_out_message">Logging out removed all PINs on this device. POS won’t ask for a PIN until you set up an Admin PIN.</string>
+    <string name="woopos_pin_reset_reminder_set_up">Set up PINs</string>
+    <string name="woopos_pin_reset_reminder_later">Maybe later</string>
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
     <string name="woopos_approval_issue_refund">Enter the Admin PIN to issue a refund for order %1$s.</string>
@@ -4544,6 +4552,7 @@
     <string name="woopos_eligibility_screen_unable_to_load">Unable to load</string>
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
+    <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>

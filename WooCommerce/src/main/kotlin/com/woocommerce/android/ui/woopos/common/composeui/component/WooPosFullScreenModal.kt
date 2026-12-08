@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,6 +48,7 @@ fun WooPosFullScreenModal(
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
     onCloseClick: (() -> Unit)? = null,
+    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
     BackHandler(enabled = isVisible) { (onBackClick ?: onDismissRequest)() }
@@ -82,17 +84,20 @@ fun WooPosFullScreenModal(
                         title = title,
                         onBackClick = onBackClick,
                         onCloseClick = onCloseClick,
+                        closeButtonEnabled = closeButtonEnabled,
                     )
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            .imePadding()
                             .padding(
                                 start = WooPosSpacing.XLarge.value,
                                 end = WooPosSpacing.XLarge.value,
                                 bottom = WooPosSpacing.XLarge.value,
                             ),
+                        propagateMinConstraints = true,
                     ) {
                         content()
                     }
@@ -107,6 +112,7 @@ private fun FullScreenModalHeader(
     title: String?,
     onBackClick: (() -> Unit)?,
     onCloseClick: (() -> Unit)?,
+    closeButtonEnabled: Boolean,
 ) {
     Row(
         modifier = Modifier
@@ -151,6 +157,7 @@ private fun FullScreenModalHeader(
             WooPosCloseButton(
                 contentDescription = stringResource(R.string.close),
                 onClick = onCloseClick,
+                enabled = closeButtonEnabled,
             )
         }
     }

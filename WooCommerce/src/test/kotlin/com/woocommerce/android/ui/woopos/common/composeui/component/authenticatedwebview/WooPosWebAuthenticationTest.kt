@@ -127,7 +127,6 @@ class WooPosWebAuthenticationTest {
             flags,
             site,
             limiter,
-            fixture.recovery,
             fixture.lockSettings,
         )
         session.initialize()
@@ -184,7 +183,6 @@ class WooPosWebAuthenticationTest {
             flags,
             site,
             fixture.rateLimiter(),
-            fixture.recovery,
             fixture.lockSettings,
         )
     }

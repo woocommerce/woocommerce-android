@@ -48,7 +48,7 @@ class WooPosApprovalViewModelTest {
     private val lockSettings: WooPosLockSettings = mock {
         on { preferences(1) }.thenReturn(flowOf(WooPosLockPreferences()))
     }
-    private val access = WooPosAccessSession(flags, site, rateLimiter, fixture.recovery, fixture.lockSettings)
+    private val access = WooPosAccessSession(flags, site, rateLimiter, fixture.lockSettings)
 
     @Test
     fun `given Admin is active, when Exit is requested, then the direct action runs without a prompt`() = runTest {

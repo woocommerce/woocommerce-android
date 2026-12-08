@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -17,6 +18,76 @@ DOCTOR = REPO_ROOT / ".maestro" / "scripts" / "doctor.py"
 GOLDEN_DIR = SCRIPT_DIR / "golden"
 GOOGLE_AUTOFILL_SERVICE = "com.google.android.gms/.autofill.service.AutofillService"
 LOGIN_NOT_WP_SITE_FLOW = REPO_ROOT / ".maestro" / "flows" / "login_not_wp_site.yaml"
+LAB_STORE_ENV = {
+    "MAESTRO_WOO_LAB_JETPACK_STORE_URL": "https://lab.example.com/",
+    "MAESTRO_WOO_LAB_WPCOM_EMAIL": "lab@example.com",
+    "MAESTRO_WOO_LAB_WPCOM_PASSWORD": "selected-password",
+}
+
+
+def release_app_stub(directory: Path, record: Path) -> Path:
+    """Stand in for ensure_release_app.py so runner tests never call GitHub or install anything."""
+    stub = directory / "ensure-release-app"
+    body = (
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        f"with open({str(record)!r}, 'a', encoding='utf-8') as handle:\n"
+        "    handle.write('RELEASE_APP:' + ' '.join(sys.argv[1:]) + '\\n')\n"
+    )
+    stub.write_text(body)
+    stub.chmod(0o755)
+    return stub
+
+
+def hierarchy_snippets(temporary_path: Path, hierarchies: dict[str, dict[str, str]]) -> str:
+    """Fake Maestro writes these screen hierarchies and fails when the flow argument matches."""
+    snippets = ""
+    for match_index, (match, files) in enumerate(hierarchies.items()):
+        commands = ""
+        for file_index, (relative, text) in enumerate(files.items()):
+            fixture = temporary_path / f"hierarchy-{match_index}-{file_index}.json"
+            fixture.write_text(text)
+            commands += (
+                f'  mkdir -p "$(dirname "$debug_out/{relative}")"\n'
+                f"  cp '{fixture}' \"$debug_out/{relative}\"\n"
+            )
+        snippets += (
+            f'case "$*" in *{match}*)\n'
+            "  debug_out=\n  prev=\n"
+            "  for arg in \"$@\"; do\n"
+            '    if [ "$prev" = --debug-output ]; then debug_out=$arg; fi\n'
+            "    prev=$arg\n"
+            "  done\n"
+            + commands
+            + "  exit 1 ;;\n"
+            "esac\n"
+        )
+    return snippets
+
+
+CLEAN_HIERARCHY = json.dumps({"text": "Order list"})
+EMAIL_CODE_HIERARCHY = json.dumps(
+    {"text": "Check your email for a verification code from WordPress.com, then enter it to continue."}
+)
+TWO_FACTOR_HIERARCHY = json.dumps({"resource-id": "com.woocommerce.android:id/login_2fa_row"})
+SHARED_STORE_ENV = {
+    "MAESTRO_WOO_SHARED_JETPACK_STORE_URL": "https://shared.example.com",
+    "MAESTRO_WOO_SHARED_WPCOM_EMAIL": "shared@example.com",
+    "MAESTRO_WOO_SHARED_WPCOM_PASSWORD": "secret",
+    "MAESTRO_WOO_SHARED_WPCOM_USERNAME": "shared",
+    "MAESTRO_WOO_WRONG_ACCOUNT_STORE_URL": "https://wrong-account.example.com",
+    "MAESTRO_WOO_NOT_A_WOO_STORE_URL": "https://not-woo.example.com",
+    "MAESTRO_WOO_NOT_A_WOO_STORE_SITE_ADMIN_USERNAME": "admin",
+    "MAESTRO_WOO_NOT_A_WOO_STORE_SITE_ADMIN_PASSWORD": "secret",
+}
+
+
+def maestro_runs(maestro_args: str, flow: str) -> list[str]:
+    return [line for line in maestro_args.splitlines() if line.startswith("ARGS:") and flow in line]
+
+
+def report_texts(output: Path) -> dict[str, str]:
+    return {path.name: path.read_text(encoding="utf-8") for path in output.rglob("report.*")}
 
 
 class SmokeCliContractTest(unittest.TestCase):
@@ -78,6 +149,9 @@ class SmokeCliContractTest(unittest.TestCase):
             "PATH": "/usr/bin:/bin",
             "WOO_MAESTRO_ENV_FILE": str(Path(temporary_directory.name) / "missing.env"),
             "WOO_MAESTRO_OUTPUT_DIR": str(output_root),
+            "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
+                release_app_stub(Path(temporary_directory.name), Path(temporary_directory.name) / "release-app")
+            ),
         }
         result = subprocess.run(
             [str(RUNNER), "--no-open", *args],
@@ -95,7 +169,10 @@ class SmokeCliContractTest(unittest.TestCase):
         env_overrides: dict[str, str] | None = None,
         maestro_version: str = "2.9.0",
         attached_devices: tuple[str, ...] = (),
+        include_default_apk: bool = True,
     ) -> tuple[subprocess.CompletedProcess[str], Path]:
+        if include_default_apk and "--apk" not in args:
+            args = ("--apk", "/tmp/fake-release.apk", *args)
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
         temporary_path = Path(temporary_directory.name)
@@ -132,6 +209,8 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_OUTPUT_DIR": str(temporary_path / "output"),
             }
         )
+        stub = release_app_stub(temporary_path, temporary_path / "release-app")
+        env["WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT"] = str(stub)
         env.update(env_overrides or {})
         result = subprocess.run(
             [str(RUNNER), "--no-open", *args],
@@ -187,6 +266,9 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_ENV_FILE": str(temporary_path / "missing.env"),
                 "WOO_MAESTRO_OUTPUT_DIR": str(temporary_path / "output"),
                 "WOO_MAESTRO_SEED_SCRIPT": str(seed_script),
+                "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
+                    release_app_stub(temporary_path, temporary_path / "release-app")
+                ),
                 **env_overrides,
             }
         )
@@ -211,7 +293,10 @@ class SmokeCliContractTest(unittest.TestCase):
         device_store_host: str = "",
         failing_flows: tuple[str, ...] = (),
         attached_devices: tuple[str, ...] = ("emulator-5554",),
+        hierarchies: dict[str, dict[str, str]] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
+        if "--apk" not in args:
+            args = ("--apk", "/tmp/fake-release.apk", *args)
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
         temporary_path = Path(temporary_directory.name)
@@ -229,6 +314,7 @@ class SmokeCliContractTest(unittest.TestCase):
             "if [ \"${1:-}\" = --version ]; then printf '%s\\n' '2.9.0'; exit 0; fi\n"
             f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
             f"env | grep -E '^(MAESTRO_)?WOO_' | sort >> '{maestro_args}'\n"
+            + hierarchy_snippets(temporary_path, hierarchies or {})
             # Maestro 2.9.0 writes named screenshots under --debug-output, in a
             # directory named after the flow, never into the working directory.
             + (
@@ -311,6 +397,9 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_ENV_FILE": str(temporary_path / "missing.env"),
                 "WOO_MAESTRO_OUTPUT_DIR": str(temporary_path / "output"),
                 "WOO_MAESTRO_SEED_SCRIPT": str(seed_script),
+                "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
+                    release_app_stub(temporary_path, maestro_args)
+                ),
                 **env_overrides,
             }
         )
@@ -321,6 +410,7 @@ class SmokeCliContractTest(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
+            stdin=subprocess.DEVNULL,
         )
         return (
             result,
@@ -348,6 +438,123 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout, (GOLDEN_DIR / name).read_text())
+
+    def test_upgrade_checks_the_published_baseline_before_installing_the_build(self) -> None:
+        result, maestro_args, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--apk",
+            "/tmp/WooCommerce-vanilla-release.apk",
+            ".maestro/flows/install_upgrade.yaml",
+            env_overrides=LAB_STORE_ENV,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = maestro_args.splitlines()
+        latest = lines.index("RELEASE_APP:--device emulator-5554 --latest-release")
+        upgrade = lines.index("RELEASE_APP:--device emulator-5554 --upgrade-to /tmp/WooCommerce-vanilla-release.apk")
+        self.assertLess(latest, upgrade)
+
+    def test_wpcom_email_verification_skips_retry_and_remaining_same_store_flows(self) -> None:
+        shared = ("login_not_woo_store", "hub_menu_admin_and_store", "google_for_woo")
+        hierarchies = {
+            f"{name}.yaml": {
+                f"{name}/screen-hierarchy/step-002-wait.json": CLEAN_HIERARCHY,
+                f"{name}/screen-hierarchy/step-010-assert.json": EMAIL_CODE_HIERARCHY,
+            }
+            for name in shared
+        }
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--include-tags",
+            "hub_menu,smoke_core",
+            "--exclude-tags",
+            "quarantine,destructive",
+            "--no-record",
+            env_overrides={**LAB_STORE_ENV, **SHARED_STORE_ENV},
+            hierarchies=hierarchies,
+        )
+
+        shared_runs = [run for name in shared for run in maestro_runs(maestro_args, f"{name}.yaml")]
+        self.assertEqual(len(shared_runs), 1, result.stdout + result.stderr)
+        self.assertEqual(len(maestro_runs(maestro_args, "login_successful.yaml")), 1, result.stdout)
+        self.assertIn("skipping retry", result.stdout)
+        self.assertIn("(skipped: WordPress.com requested an email verification code", result.stdout)
+        for name, text in report_texts(output).items():
+            with self.subTest(report=name):
+                self.assertIn("requested an email verification code for the shared store account", text)
+
+    def test_wpcom_verification_in_preflow_login_marks_store_blocked_and_skips_flow(self) -> None:
+        hierarchies = {
+            "ensure_logged_in.yaml": {"ensure_logged_in/screen-hierarchy/step-005-assert.json": TWO_FACTOR_HIERARCHY}
+        }
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--include-tags",
+            "app_locale_de,dashboard",
+            "--repeat",
+            "2",
+            "--no-record",
+            env_overrides=LAB_STORE_ENV,
+            hierarchies=hierarchies,
+        )
+
+        self.assertEqual(maestro_runs(maestro_args, "other_localization.yaml"), [], maestro_args)
+        self.assertEqual(len(maestro_runs(maestro_args, "ensure_logged_in.yaml")), 1, maestro_args)
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 1, maestro_args)
+        self.assertIn("(skipped: WordPress.com requested a 2FA verification code for the lab store account", result.stdout)
+        report = report_texts(output)["report.xml"]
+        self.assertIn("requested a 2FA verification code for the lab store account", report)
+        self.assertIn("logs/other_localization_login_before_flow.log", report_texts(output)["report.html"])
+
+    def test_highest_step_hierarchy_clean_does_not_false_positive_on_earlier_step(self) -> None:
+        hierarchies = {
+            "dashboard_stats.yaml": {
+                "dashboard_stats/screen-hierarchy/step-2-wait.json": TWO_FACTOR_HIERARCHY,
+                "dashboard_stats/screen-hierarchy/step-10-assert.json": CLEAN_HIERARCHY,
+            }
+        }
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--include-tags",
+            "dashboard",
+            "--no-record",
+            env_overrides=LAB_STORE_ENV,
+            hierarchies=hierarchies,
+        )
+
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 2, maestro_args)
+        self.assertIn("first attempt failed; retrying once", result.stdout)
+        self.assertNotIn("verification challenge detected", result.stdout)
+        for name, text in report_texts(output).items():
+            with self.subTest(report=name):
+                self.assertNotIn("verification code", text)
+
+    def test_run_requires_apk_unless_planning(self) -> None:
+        result, adb_marker = self.run_with_fake_device_tools(
+            "--device", "emulator-5554", ".maestro/flows/login_successful.yaml", include_default_apk=False
+        )
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("--apk is required", result.stderr)
+        self.assertFalse(adb_marker.exists())
+
+        plan, output_root = self.run_runner("--plan", "--profile", "core")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertFalse(output_root.exists())
+
+        help_result, _ = self.run_runner("--help")
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+
+        missing, missing_output = self.run_runner(".maestro/flows/login_successful.yaml")
+        self.assertEqual(missing.returncode, 2, missing.stderr)
+        self.assertFalse(missing_output.exists())
 
     def test_core_plan_is_side_effect_free(self) -> None:
         result, output_root = self.run_runner("--plan", "--profile", "core")
