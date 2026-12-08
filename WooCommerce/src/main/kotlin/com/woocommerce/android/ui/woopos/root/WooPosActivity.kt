@@ -141,6 +141,7 @@ class WooPosActivity : AppCompatActivity() {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, accessSession.isEnabled)
+                if (accessSession.isEnabled) closeMainTasks()
                 if (state.isLocked) {
                     lastStarted?.get()?.takeIf { it !== this@WooPosActivity && it.taskId == taskId }
                         ?.let(::coverPresentation)
@@ -228,6 +229,23 @@ class WooPosActivity : AppCompatActivity() {
         }
         if (separateTask) finishAndRemoveTask() else finish()
         true
+    }
+
+    // Multi-window modes can keep Store Management visible beside a protected register.
+    private fun closeMainTasks() {
+        getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            val info = task.taskInfoOrNull() ?: return@forEach
+
+            @Suppress("DEPRECATION")
+            val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.taskId else info.id
+            if (id != taskId && info.baseActivity?.className == MainActivity::class.java.name) {
+                try {
+                    task.finishAndRemoveTask()
+                } catch (_: IllegalArgumentException) {
+                    // Android removed the task after the lookup.
+                }
+            }
+        }
     }
 
     private fun protectWindow(activity: Activity, protected: Boolean) {
