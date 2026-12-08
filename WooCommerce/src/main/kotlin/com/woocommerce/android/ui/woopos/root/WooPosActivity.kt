@@ -83,7 +83,9 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private var saleSiteId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        var restoringFromLauncher = !hasInitializedSession && intent.getBooleanExtra(EXTRA_RESTORE_FROM_LAUNCHER, false)
+        // A launcher restore or Android recreating POS in a fresh process both hold the splash until the PIN is ready.
+        var restoringFromLauncher = !hasInitializedSession &&
+            (savedInstanceState != null || intent.getBooleanExtra(EXTRA_RESTORE_FROM_LAUNCHER, false))
         val splashScreen = if (restoringFromLauncher) installSplashScreen() else null
         // POS is session-based: cart, product cache, order cache, and data source selection
         // all live in in-memory singletons set up by the splash flow. On a config change
