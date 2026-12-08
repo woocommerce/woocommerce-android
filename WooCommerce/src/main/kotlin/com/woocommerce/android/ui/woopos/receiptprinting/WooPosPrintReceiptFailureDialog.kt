@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogAction
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
@@ -30,12 +31,12 @@ fun WooPosPrintReceiptFailureDialog(
             title = stringResource(failure.title),
             message = stringResource(failure.message),
             icon = WooPosIcons.ErrorX,
-            primaryButton = SetupButton(
+            primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_print_receipt_failure_retry_button),
                 onClick = { onActionSelected(WooPosPrintReceiptFailureAction.Retry) },
             ),
             modifier = Modifier.verticalScroll(rememberScrollState()),
-            secondaryButton = SetupButton(
+            secondaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_button),
                 onClick = { onActionSelected(WooPosPrintReceiptFailureAction.EmailReceipt) },
             ),

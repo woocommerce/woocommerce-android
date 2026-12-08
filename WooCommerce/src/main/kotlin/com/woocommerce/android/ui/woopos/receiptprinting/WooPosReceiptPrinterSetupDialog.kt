@@ -45,11 +45,11 @@ import com.woocommerce.android.R
 import com.woocommerce.android.receiptprinter.ReceiptPrinterDevice
 import com.woocommerce.android.receiptprinter.ReceiptPrinterError
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnectionDialogContent
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogAction
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogActions
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -179,11 +179,11 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     ),
                     message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
                     icon = WooPosIcons.ReceiptPrinter,
-                    primaryButton = SetupButton(
+                    primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button),
                         onClick = { onConnectClicked(currentState.device) },
                     ),
-                    secondaryButton = SetupButton(
+                    secondaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_keep_searching_button),
                         onClick = onKeepSearchingClicked,
                     ),
@@ -204,11 +204,11 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_no_printers_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_no_printers_message),
                     icon = WooPosIcons.NotFound,
-                    primaryButton = SetupButton(
+                    primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
                     ),
-                    link = SetupButton(
+                    link = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_open_bluetooth_settings_button),
                         onClick = onOpenBluetoothSettingsClicked,
                     ),
@@ -219,7 +219,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_message),
                     icon = WooPosIcons.ErrorX,
-                    primaryButton = SetupButton(
+                    primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
                     ),
@@ -230,7 +230,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_message),
                     icon = WooPosIcons.ErrorX,
-                    primaryButton = SetupButton(
+                    primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
                     ),
@@ -248,7 +248,7 @@ private fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_message),
                     icon = WooPosIcons.BluetoothSettings,
-                    primaryButton = SetupButton(
+                    primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_turn_on_bluetooth_button),
                         onClick = onEnableBluetoothClicked,
                     ),
@@ -263,11 +263,6 @@ private fun WooPosReceiptPrinterConnectionState.showsCloseButton(): Boolean = wh
     Idle, Searching, is FoundOne, is FoundMultiple, is Connecting, is Connected -> true
     is MissingBluetoothPermission, BluetoothOff, NoPrintersFound, DiscoveryFailed, is ConnectionFailed -> false
 }
-
-internal data class SetupButton(
-    val text: String,
-    val onClick: () -> Unit,
-)
 
 @Composable
 private fun IllustratedContent(title: String, message: String) {
@@ -296,10 +291,10 @@ internal fun MessageContent(
     title: String,
     message: String,
     icon: ImageVector,
-    primaryButton: SetupButton,
+    primaryButton: WooPosDialogAction,
     modifier: Modifier = Modifier,
-    secondaryButton: SetupButton? = null,
-    link: SetupButton? = null,
+    secondaryButton: WooPosDialogAction? = null,
+    link: WooPosDialogAction? = null,
     onCancelClicked: (() -> Unit)? = null,
 ) {
     WooPosConnectionDialogContent(
@@ -338,31 +333,14 @@ internal fun MessageContent(
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = primaryButton.text,
-            onClick = primaryButton.onClick,
+        val cancelText = stringResource(R.string.woopos_receipt_printer_setup_cancel_button)
+        WooPosDialogActions(
+            primaryAction = primaryButton,
+            secondaryActions = listOfNotNull(
+                secondaryButton,
+                onCancelClicked?.let { WooPosDialogAction(text = cancelText, onClick = it) },
+            ),
         )
-
-        if (secondaryButton != null) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = secondaryButton.text,
-                onClick = secondaryButton.onClick,
-            )
-        }
-
-        if (onCancelClicked != null) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_receipt_printer_setup_cancel_button),
-                onClick = onCancelClicked,
-            )
-        }
     }
 }
 
@@ -379,7 +357,7 @@ private fun MissingBluetoothPermissionContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_denied_message),
             icon = WooPosIcons.BluetoothSettings,
-            primaryButton = SetupButton(
+            primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_open_settings_button),
                 onClick = onOpenAppSettingsClicked,
             ),
@@ -390,7 +368,7 @@ private fun MissingBluetoothPermissionContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_message),
             icon = WooPosIcons.BluetoothSettings,
-            primaryButton = SetupButton(
+            primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_grant_permission_button),
                 onClick = onGrantPermissionClicked,
             ),
