@@ -14,6 +14,7 @@
 - [Internal] Opening a store's login link while logged in to another store now asks to log out first, like scanning a login QR code does [https://github.com/woocommerce/woocommerce-android/pull/16968]
 - [Internal] Magic login links opened while logged in no longer switch the app to another account; only a store logged in with site credentials accepts the link its Jetpack setup just sent [https://github.com/woocommerce/woocommerce-android/pull/16918]
 - [*] [POS] Learn more in the onboarding guide plays new videos made for phones and tablets [https://github.com/woocommerce/woocommerce-android/pull/16993]
+- [*] Orders: a customer note or shipping address added to an order now shows right away in order details, instead of only after reopening the order [https://github.com/woocommerce/woocommerce-android/pull/17001]
 - [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
 
 
