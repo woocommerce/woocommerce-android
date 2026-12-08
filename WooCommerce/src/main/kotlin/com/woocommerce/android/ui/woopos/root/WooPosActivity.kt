@@ -222,7 +222,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         }
         if (!accessSession.end()) return@withContext false
         if (exit == WooPosEntryRules.Exit.FINISH_AND_OPEN_MAIN) {
-            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+            // A launcher intent would only bring this task forward, so Store Management is added to it directly.
+            startActivity(Intent(this@WooPosActivity, MainActivity::class.java))
         }
         finish()
         true
