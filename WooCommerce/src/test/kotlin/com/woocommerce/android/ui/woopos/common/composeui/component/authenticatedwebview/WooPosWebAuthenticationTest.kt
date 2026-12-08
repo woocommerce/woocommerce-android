@@ -21,19 +21,6 @@ class WooPosWebAuthenticationTest {
     val coroutineRule = WooPosCoroutineTestRule()
 
     @Test
-    fun `given a Cashier without store settings access, when a web page opens, then app sign in is refused`() = runTest {
-        // GIVEN
-        val session = session(WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers), siteWithId(1))
-        session.initialize()
-
-        // WHEN
-        session.unlock("5678")
-
-        // THEN
-        assertThat(session.webAuthenticationGuard()()).isFalse()
-    }
-
-    @Test
     fun `given a locked session, when a later Admin unlocks, then the old request stays refused`() = runTest {
         // GIVEN
         val session = session(WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers), siteWithId(1))
@@ -133,22 +120,25 @@ class WooPosWebAuthenticationTest {
     }
 
     @Test
-    fun `given a Cashier web page, when POS locks and unlocks as Cashier, then the page scope changes`() = runTest {
-        // GIVEN
-        val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
-        val session = session(fixture, siteWithId(1))
-        session.initialize()
-        session.unlock("5678")
-        val previous = session.webScope()
+    fun `given a Cashier web page, when POS relocks and unlocks as Cashier, then app sign in is refused and the scope changes`() =
+        runTest {
+            // GIVEN
+            val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
+            val session = session(fixture, siteWithId(1))
+            session.initialize()
+            session.unlock("5678")
+            val previous = session.webScope()
 
-        // WHEN
-        session.lock()
-        session.unlock("5678")
+            // WHEN
+            val canAuthenticate = session.webAuthenticationGuard()()
+            session.lock()
+            session.unlock("5678")
 
-        // THEN
-        assertThat(previous).isInstanceOf(WooPosWebScope.Protected::class.java)
-        assertThat(session.webScope()).isInstanceOf(WooPosWebScope.Protected::class.java).isNotEqualTo(previous)
-    }
+            // THEN
+            assertThat(canAuthenticate).isFalse()
+            assertThat(previous).isInstanceOf(WooPosWebScope.Protected::class.java)
+            assertThat(session.webScope()).isInstanceOf(WooPosWebScope.Protected::class.java).isNotEqualTo(previous)
+        }
 
     private fun siteWithId(id: Int): SelectedSite =
         mock { on { getOrNull() }.thenReturn(SiteModel().apply { this.id = id }) }

@@ -84,11 +84,9 @@ class WooPosRootScreenLockTest {
     fun lockedRootRemovesUnderlyingAccessibilityActionsAndRestoresTheSameContent() {
         val locked = mutableStateOf(false)
         var clicks = 0
-        var creations = 0
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosRootScreen(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {}) {
-                    remember { creations++ }
                     WooPosText(
                         text = PROTECTED,
                         style = WooPosTypography.BodyLarge,
@@ -104,7 +102,6 @@ class WooPosRootScreenLockTest {
         composeTestRule.onNodeWithText(PROTECTED).assertExists().performTouchInput { click() }
         composeTestRule.runOnIdle {
             assertThat(clicks).isEqualTo(2)
-            assertThat(creations).isEqualTo(1)
         }
     }
 

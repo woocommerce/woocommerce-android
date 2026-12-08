@@ -11,7 +11,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -101,10 +101,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         saleSiteId = selectedSite.getOrNull()?.id
         // The facade registers an Activity result before STARTED.
         lifecycle.addObserver(wooPosCouponCreationFacade)
-        val blockStartupBack = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = Unit
-        }
-        onBackPressedDispatcher.addCallback(this, blockStartupBack)
+        onBackPressedDispatcher.addCallback(this) {}
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             current = WeakReference(this@WooPosActivity)
@@ -123,11 +120,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                     WooPosTheme {
                         WooPosRootScreen(
                             modifier = Modifier.gesturesOrButtonsNavigationPadding(),
-                            onRestoredScreenPlaced = if (splashScreen != null) {
-                                { restoringFromLauncher = false }
-                            } else {
-                                null
-                            },
+                            onRestoredScreenPlaced = { restoringFromLauncher = false }.takeIf { splashScreen != null },
                         )
                     }
                 }

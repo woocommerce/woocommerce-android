@@ -98,7 +98,6 @@ fun WooPosRootScreen(
         lockModifier = if (lockState.isLocked) readyModifier else Modifier,
         animateLockIntro = !awaitingRestoredScreen,
     ) {
-        // POS starts under the opaque lock, so unlocking lands on the prepared register.
         WooPosContent(isLocked = { lockViewModel.state.value.isLocked })
     }
 }

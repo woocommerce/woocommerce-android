@@ -509,10 +509,12 @@ class WooPosSettingsViewModelTest {
     }
 
     @Test
-    fun `given the guide on a later slide, when POS locks and an Admin unlocks, then the guide resumes there`() =
+    fun `given the guide on a later slide, when POS locks and an Admin unlocks, then Settings stays open on that slide`() =
         runTest {
             // GIVEN
             val viewModel = createViewModelWithNoEvents()
+            var closeRequests = 0
+            backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
             viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
             viewModel.showAppPinningGuide()
             viewModel.showAppPinningGuideSlide(TURN_ON)
@@ -522,8 +524,10 @@ class WooPosSettingsViewModelTest {
             advanceUntilIdle()
             sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
             advanceUntilIdle()
+            runCurrent()
 
             // THEN
+            assertThat(closeRequests).isZero()
             assertThat(viewModel.state.value.dialogState).isEqualTo(guideOn(TURN_ON))
             assertThat(viewModel.state.value.currentDestination)
                 .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
@@ -531,9 +535,11 @@ class WooPosSettingsViewModelTest {
         }
 
     @Test
-    fun `given the Security guide, when a Cashier unlocks, then Settings returns to an allowed destination`() = runTest {
+    fun `given the Security guide behind the lock, when a Cashier unlocks, then Settings closes the guide`() = runTest {
         // GIVEN
         val viewModel = createViewModelWithNoEvents()
+        var closeRequests = 0
+        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
         viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
         viewModel.showAppPinningGuide()
         viewModel.showAppPinningGuideSlide(TURN_ON)
@@ -541,57 +547,20 @@ class WooPosSettingsViewModelTest {
         // WHEN
         sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
         advanceUntilIdle()
+        runCurrent()
         val whileLocked = viewModel.state.value.dialogState
+        val closesWhileLocked = closeRequests
         sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
         advanceUntilIdle()
+        runCurrent()
 
         // THEN
         assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
+        assertThat(closesWhileLocked).isZero()
+        assertThat(closeRequests).isEqualTo(1)
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
         assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
         assertThat(viewModel.state.value.showingDetail).isFalse()
-    }
-
-    @Test
-    fun `given the guide kept behind the lock, when a Cashier unlocks, then Settings closes`() = runTest {
-        // GIVEN
-        val viewModel = createViewModelWithNoEvents()
-        var closeRequests = 0
-        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
-        viewModel.showAppPinningGuide()
-        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
-        advanceUntilIdle()
-        runCurrent()
-        val whileLocked = closeRequests
-
-        // WHEN
-        sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
-        advanceUntilIdle()
-        runCurrent()
-
-        // THEN
-        assertThat(whileLocked).isZero()
-        assertThat(closeRequests).isEqualTo(1)
-    }
-
-    @Test
-    fun `given the guide kept behind the lock, when an Admin unlocks, then Settings stays open`() = runTest {
-        // GIVEN
-        val viewModel = createViewModelWithNoEvents()
-        var closeRequests = 0
-        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
-        viewModel.showAppPinningGuide()
-        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
-        advanceUntilIdle()
-
-        // WHEN
-        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
-        advanceUntilIdle()
-        runCurrent()
-
-        // THEN
-        assertThat(closeRequests).isZero()
-        assertThat(viewModel.state.value.dialogState).isEqualTo(guideOn(SEARCH_SETTINGS))
     }
 
     @Test

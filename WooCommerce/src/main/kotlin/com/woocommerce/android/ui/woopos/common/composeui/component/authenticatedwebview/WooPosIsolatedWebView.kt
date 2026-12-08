@@ -6,9 +6,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresFeature
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +26,8 @@ import java.util.UUID
 private const val PROFILE_PREFIX = "woopos-"
 private val processProfilePrefix = "$PROFILE_PREFIX${UUID.randomUUID()}-"
 
+// Lint cannot track the MULTI_PROFILE check below into the AndroidView callbacks.
+@SuppressLint("RequiresFeature", "SetJavaScriptEnabled")
 @Composable
 internal fun WooPosIsolatedWebView(
     url: String,
@@ -36,35 +36,16 @@ internal fun WooPosIsolatedWebView(
     captureBackPresses: Boolean = true,
     onUrlLoaded: (String) -> Unit = {},
 ) {
-    val rendererGone = remember { mutableStateOf(false) }
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && !rendererGone.value) {
-        WooPosMultiProfileWebView(url, userAgent, modifier, captureBackPresses, onUrlLoaded, rendererGone)
-    } else {
+    var rendererGone by remember { mutableStateOf(false) }
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || rendererGone) {
         WooPosErrorScreen(
             modifier = modifier,
             message = stringResource(R.string.error_cant_open_url),
             reason = stringResource(R.string.something_went_wrong_try_again),
         )
+        return
     }
-}
-
-@RequiresFeature(
-    name = WebViewFeature.MULTI_PROFILE,
-    enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported",
-)
-// Lint cannot track the caller's MULTI_PROFILE check into the AndroidView callbacks.
-@SuppressLint("RequiresFeature", "SetJavaScriptEnabled")
-@Composable
-private fun WooPosMultiProfileWebView(
-    url: String,
-    userAgent: UserAgent,
-    modifier: Modifier,
-    captureBackPresses: Boolean,
-    onUrlLoaded: (String) -> Unit,
-    rendererGoneState: MutableState<Boolean>,
-) {
     val currentOnUrlLoaded by rememberUpdatedState(onUrlLoaded)
-    var rendererGone by rendererGoneState
     var historyView by remember { mutableStateOf<WebView?>(null) }
     BackHandler(enabled = captureBackPresses && historyView != null) {
         historyView?.goBack()
