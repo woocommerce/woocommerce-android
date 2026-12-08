@@ -17,10 +17,12 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 
 internal val PIN_PHONE_COMPACT_BODY_HEIGHT = 380.dp
 
+internal enum class WooPosPINPhoneLayoutMode { COMPACT, REGULAR }
+
 @Composable
 internal fun WooPosPINPhoneLayout(
     header: @Composable () -> Unit,
-    content: @Composable BoxWithConstraintsScope.() -> Unit,
+    content: @Composable BoxWithConstraintsScope.(WooPosPINPhoneLayoutMode) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
@@ -28,8 +30,9 @@ internal fun WooPosPINPhoneLayout(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize().padding(horizontal = WooPosIconSize.XLarge.value),
                     contentAlignment = Alignment.Center,
-                    content = content,
-                )
+                ) {
+                    content(WooPosPINPhoneLayoutMode.COMPACT)
+                }
                 header()
             }
             return@BoxWithConstraints
@@ -44,8 +47,9 @@ internal fun WooPosPINPhoneLayout(
             BoxWithConstraints(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
-                content = content,
-            )
+            ) {
+                content(WooPosPINPhoneLayoutMode.REGULAR)
+            }
         }
     }
 }
