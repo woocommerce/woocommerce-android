@@ -19,11 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -92,29 +91,36 @@ private fun StatusScreenLayout(
             )
         }
         if (buttons != null) {
-            Column(
-                modifier = Modifier
-                    .wooPosStatusButtonsWidth()
-                    .padding(bottom = WooPosSpacing.Large.value),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
-                content = buttons,
-            )
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .wooPosStatusButtonsWidth(paneWidth = maxWidth + horizontalPadding * 2)
+                        .padding(bottom = WooPosSpacing.Large.value),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
+                    content = buttons,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Modifier.wooPosStatusButtonsWidth(): Modifier = when (currentWooPosBreakpoint()) {
+private fun Modifier.wooPosStatusButtonsWidth(paneWidth: Dp): Modifier = when (currentWooPosBreakpoint()) {
     WooPosBreakpoint.Phone -> fillMaxWidth()
     WooPosBreakpoint.SmallTablet,
     WooPosBreakpoint.Tablet -> {
-        val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        widthIn(max = windowWidth * TABLET_BUTTONS_WINDOW_WIDTH_FRACTION).fillMaxWidth()
+        val buttonsWidth = paneWidth * TABLET_BUTTONS_PANE_WIDTH_FRACTION
+        widthIn(max = buttonsWidth.coerceIn(TABLET_BUTTONS_MIN_WIDTH, TABLET_BUTTONS_MAX_WIDTH)).fillMaxWidth()
     }
 }
 
-private const val TABLET_BUTTONS_WINDOW_WIDTH_FRACTION = 0.55f
+private const val TABLET_BUTTONS_PANE_WIDTH_FRACTION = 0.55f
+private val TABLET_BUTTONS_MIN_WIDTH: Dp = 400.dp
+private val TABLET_BUTTONS_MAX_WIDTH: Dp = 720.dp
 
 @WooPosPreview
 @Composable
