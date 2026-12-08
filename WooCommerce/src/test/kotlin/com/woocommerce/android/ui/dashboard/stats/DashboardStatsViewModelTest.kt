@@ -23,6 +23,7 @@ import com.woocommerce.android.util.TimezoneProvider
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.commons.stats.StatsTimeRange
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -696,5 +697,86 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             val event = viewModel.event.getOrAwaitValue() as DashboardStatsViewModel.OpenDatePicker
             Assertions.assertThat(event.fromDate).isEqualTo(siteToday)
             Assertions.assertThat(event.toDate).isEqualTo(siteToday)
+        }
+
+    @Test
+    fun `when a different range is selected, then range change is tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(ANY_SELECTION_TYPE)
+
+        verify(analyticsTrackerWrapper).track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to "weeks")
+        )
+    }
+
+    @Test
+    fun `when the current range is selected again, then range change is not tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(DEFAULT_SELECTION_TYPE)
+
+        verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+    }
+
+    @Test
+    fun `given no custom range, when custom tab is selected, then range change is not tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(StatsTimeRangeSelection.SelectionType.CUSTOM)
+
+        verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+    }
+
+    @Test
+    fun `given a non custom range, when a custom range is confirmed, then range change is tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onCustomRangeSelected(StatsTimeRange(Date(1754900000000), Date(1755000000000)))
+
+        verify(analyticsTrackerWrapper).track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to "custom")
+        )
+    }
+
+    @Test
+    fun `given a custom range is selected, when the same custom range is confirmed, then range change is not tracked`() =
+        testBlocking {
+            val customRange = StatsTimeRange(Date(1754900000000), Date(1755000000000))
+            setup {
+                whenever(customDateRangeDataStore.dateRange).thenReturn(flowOf(customRange))
+                whenever(appPrefsWrapper.getActiveStoreStatsTab())
+                    .thenReturn(StatsTimeRangeSelection.SelectionType.CUSTOM.name)
+            }
+            viewModel.dateRangeState.observeForever { }
+
+            viewModel.onCustomRangeSelected(customRange)
+
+            verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+        }
+
+    @Test
+    fun `given a custom range is selected, when a different custom range is confirmed, then range change is tracked`() =
+        testBlocking {
+            setup {
+                whenever(customDateRangeDataStore.dateRange)
+                    .thenReturn(flowOf(StatsTimeRange(Date(1754900000000), Date(1755000000000))))
+                whenever(appPrefsWrapper.getActiveStoreStatsTab())
+                    .thenReturn(StatsTimeRangeSelection.SelectionType.CUSTOM.name)
+            }
+            viewModel.dateRangeState.observeForever { }
+
+            viewModel.onCustomRangeSelected(StatsTimeRange(Date(1754900000000), Date(1755100000000)))
+
+            verify(analyticsTrackerWrapper).track(
+                AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+                mapOf(AnalyticsTracker.KEY_RANGE to "custom")
+            )
         }
 }
