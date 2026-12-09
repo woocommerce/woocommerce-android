@@ -5,6 +5,11 @@ import androidx.annotation.MainThread
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.PINFailureReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.wooPosOperatorAnalyticsProperties
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -14,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 @MainThread
@@ -22,6 +28,7 @@ class WooPosAccessSession @Inject constructor(
     featureFlagRepository: FeatureFlagRepository,
     private val selectedSite: SelectedSite,
     private val rateLimiter: WooPosLocalRateLimiter,
+    private val analytics: WooPosRolesAnalyticsTracker,
     private val lockSettings: WooPosLockSettings,
 ) {
     private val flagEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)
@@ -85,29 +92,43 @@ class WooPosAccessSession @Inject constructor(
 
     internal data class ApprovalScope(val siteId: Int, val generation: Long)
 
-    suspend fun initialize() {
+    internal fun approvalAnalyticsProperties(): Map<String, Any> =
+        if (approvalScope() != null) {
+            wooPosOperatorAnalyticsProperties("local", _state.value.activeRole?.capabilities)
+        } else {
+            emptyMap()
+        }
+
+    suspend fun initialize() = initialize(retrying = false)
+
+    private suspend fun initialize(retrying: Boolean) {
         if (!flagEnabled || retired) return
         val id = localSiteId
+        val initialEntry = id == null && !retrying && _state.value.status == WooPosPINEntryStatus.Initializing
         val request = ++generation.value
         if (id == null || !isSessionCurrent) {
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+            if (initialEntry) trackLock(LockReason.ENTRY)
             return
         }
         val protection = rateLimiter.isProtectionEnabled(id)
         if (!isCurrent(request)) return
-        _state.value = when {
-            protection.isFailure -> WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
-            !protection.getOrThrow() -> WooPosAccessSessionState.Unprotected
-            _state.value is WooPosAccessSessionState.Unlocked -> _state.value
-            else -> WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
-        }
+        val previous = _state.value
+        _state.value = stateAfterProtectionRead(protection)
         val protect = protection.getOrDefault(true)
         val saved = lockSettings.setPOSActive(id, protect) { isCurrent(request) }
         if (!isCurrent(request)) return
         if (!saved && protect) {
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
         }
-        if (_state.value.isLocked) refreshWait()
+        if (_state.value.isLocked) {
+            when {
+                previous is WooPosAccessSessionState.Unlocked -> trackLock(LockReason.FAIL_CLOSED)
+                !retrying && (!previous.isLocked || previous.status == WooPosPINEntryStatus.Initializing) ->
+                    trackLock(LockReason.ENTRY)
+            }
+            refreshWait()
+        }
     }
 
     internal suspend fun preparePINActivation(canCommit: () -> Boolean): Boolean {
@@ -134,17 +155,30 @@ class WooPosAccessSession @Inject constructor(
         return cleared || !protected
     }
 
-    suspend fun lock() {
+    private fun stateAfterProtectionRead(protection: Result<Boolean>): WooPosAccessSessionState = when {
+        protection.isFailure -> WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+        !protection.getOrThrow() -> WooPosAccessSessionState.Unprotected
+        _state.value is WooPosAccessSessionState.Unlocked -> _state.value
+        else -> WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+    }
+
+    suspend fun lock(reason: LockReason = LockReason.MANUAL) {
         if (!isEnabled) return
+        val wasUnlocked = _state.value is WooPosAccessSessionState.Unlocked
         generation.value++
         _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        if (wasUnlocked) trackLock(reason)
         refreshWait()
     }
 
     internal suspend fun retryStorage() {
         if (_state.value.status != WooPosPINEntryStatus.StorageUnavailable) return
         _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
-        initialize()
+        initialize(retrying = true)
+    }
+
+    private fun trackLock(reason: LockReason) {
+        if (isSessionCurrent) analytics.track(Event.Locked(reason))
     }
 
     suspend fun unlock(pin: String) {
@@ -192,10 +226,15 @@ class WooPosAccessSession @Inject constructor(
         }
         currentCoroutineContext().ensureActive()
         if (!isCurrent(request)) return
-        completeAuthentication(id, request, result)
+        completeAuthentication(id, request, result, previous.isLocked)
     }
 
-    private suspend fun completeAuthentication(id: Int, request: Long, result: WooPosLocalRateLimiterResult) {
+    private suspend fun completeAuthentication(
+        id: Int,
+        request: Long,
+        result: WooPosLocalRateLimiterResult,
+        wasLocked: Boolean,
+    ) {
         if (result is WooPosLocalRateLimiterResult.Authenticated ||
             result == WooPosLocalRateLimiterResult.ProtectionOff
         ) {
@@ -222,6 +261,37 @@ class WooPosAccessSession @Inject constructor(
             WooPosLocalRateLimiterResult.ProtectionOff -> WooPosAccessSessionState.Unprotected
             WooPosLocalRateLimiterResult.Unavailable ->
                 WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+        }
+        trackUnlockResult(wasLocked, result, id)
+    }
+
+    private suspend fun trackUnlockResult(
+        wasLocked: Boolean,
+        result: WooPosLocalRateLimiterResult,
+        id: Int,
+    ) {
+        if (!isSessionCurrent) return
+        if (!wasLocked) return
+        when (result) {
+            is WooPosLocalRateLimiterResult.Authenticated -> {
+                val preferences = lockSettings.preferences(id).first()
+                if (id == selectedSite.getOrNull()?.id && isSessionCurrent) {
+                    analytics.track(Event.UnlockSuccess(result.role, preferences))
+                }
+            }
+            is WooPosLocalRateLimiterResult.Incorrect -> analytics.track(
+                Event.UnlockFailed(
+                    if (result.remainingSeconds > 0) PINFailureReason.RATE_LIMITED else PINFailureReason.INCORRECT_PIN,
+                    result.remainingSeconds.takeIf { it > 0 },
+                )
+            )
+            is WooPosLocalRateLimiterResult.Waiting -> analytics.track(
+                Event.UnlockFailed(PINFailureReason.RATE_LIMITED, result.remainingSeconds)
+            )
+            WooPosLocalRateLimiterResult.Unavailable -> analytics.track(
+                Event.UnlockFailed(PINFailureReason.VERIFICATION_ERROR)
+            )
+            WooPosLocalRateLimiterResult.ProtectionOff -> Unit
         }
     }
 

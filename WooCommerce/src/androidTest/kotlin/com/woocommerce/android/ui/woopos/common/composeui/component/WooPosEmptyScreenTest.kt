@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,7 +32,7 @@ class WooPosEmptyScreenTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun existingVectorActionRemainsInTheCenteredContentGroup() {
+    fun actionIsPinnedToTheBottomAndMessageIsCenteredAboveIt() {
         composeTestRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 600.dp))) {
                 WooPosTheme {
@@ -50,15 +52,50 @@ class WooPosEmptyScreenTest {
         val action = composeTestRule.onNodeWithText(ACTION).assertIsDisplayed().getUnclippedBoundsInRoot()
         val window = composeTestRule.onNodeWithTag(WINDOW).getUnclippedBoundsInRoot()
         val image = composeTestRule.onNodeWithContentDescription("Empty list illustration").getUnclippedBoundsInRoot()
-        val groupCenter = (image.top + action.bottom) / 2
-        val windowCenter = (window.top + window.bottom) / 2
-        assertThat(groupCenter.value).isCloseTo(windowCenter.value, offset(1f))
+        val message = composeTestRule.onNodeWithText("There are no items").getUnclippedBoundsInRoot()
+        val gapBelowAction = (window.bottom - action.bottom).value
+        val gapAboveAction = (action.top - message.bottom).value
+        assertThat(gapBelowAction).isGreaterThanOrEqualTo(0f).isLessThan(gapAboveAction)
+        val messageCenter = (image.top + message.bottom) / 2
+        val spaceAboveActionCenter = (window.top + action.top) / 2
+        assertThat(messageCenter.value).isCloseTo(spaceAboveActionCenter.value, offset(CENTER_TOLERANCE_DP))
         composeTestRule.onNodeWithText("Empty list")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun longMessageScrollsWhileActionStaysPinned() {
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 600.dp))) {
+                WooPosTheme {
+                    WooPosEmptyScreen(
+                        modifier = Modifier.fillMaxSize().testTag(WINDOW),
+                        title = "Empty list",
+                        message = LONG_MESSAGE,
+                        contentDescription = "Empty list illustration",
+                        actionLabel = ACTION,
+                        onActionClicked = {},
+                    )
+                }
+            }
+        }
+        val actionBefore = composeTestRule.onNodeWithText(ACTION).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val titleBefore = composeTestRule.onNodeWithText("Empty list").getUnclippedBoundsInRoot()
+
+        // WHEN
+        composeTestRule.onNodeWithText(LONG_MESSAGE).performTouchInput { swipeUp() }
+
+        // THEN
+        val actionAfter = composeTestRule.onNodeWithText(ACTION).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val titleAfter = composeTestRule.onNodeWithText("Empty list").getUnclippedBoundsInRoot()
+        assertThat(actionAfter).isEqualTo(actionBefore)
+        assertThat(titleAfter.top.value).isLessThan(titleBefore.top.value)
     }
 
     private companion object {
         const val WINDOW = "Empty state window"
         const val ACTION = "Get started"
+        const val CENTER_TOLERANCE_DP = 2f
+        val LONG_MESSAGE = "There are no items in this list yet. ".repeat(40)
     }
 }

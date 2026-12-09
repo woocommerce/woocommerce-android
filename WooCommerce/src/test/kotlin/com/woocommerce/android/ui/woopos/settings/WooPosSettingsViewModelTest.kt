@@ -20,7 +20,10 @@ import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.Wo
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide.TURN_ON
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +42,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -53,6 +57,7 @@ class WooPosSettingsViewModelTest {
     @JvmField
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver = mock()
     private val parentToChildEventSender: WooPosParentToChildrenEventSender = mock()
@@ -709,12 +714,43 @@ class WooPosSettingsViewModelTest {
             assertThat(restored.state.value).isEqualTo(WooPosSettingsState())
         }
 
+    @Test
+    fun `given a deliberate guide opening, when its slide or OS restoration changes, then it is tracked once`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+
+        // WHEN
+        viewModel.showAppPinningGuide()
+        viewModel.showAppPinningGuideSlide(TURN_ON)
+        viewModel.showAppPinningGuide()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.DeviceSecurityGuideOpened(DeviceSecurityGuideSource.SECURITY))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given the first Admin setup offer, when opening the guide, then its source is PIN setup`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.showPinSetupDialog(ADMIN, changingPIN = false)
+
+        // WHEN
+        viewModel.showAppPinningGuide()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.DeviceSecurityGuideOpened(DeviceSecurityGuideSource.PIN_SETUP))
+    }
+
     private fun guideOn(slide: WooPosAppPinningGuideSlide) =
         WooPosSettingsDialogState.AppPinningGuideDialog(slide, siteId = 1)
 
     private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()): WooPosSettingsViewModel {
         return WooPosSettingsViewModel(
             analyticsTracker = analyticsTracker,
+            rolesAnalytics = analytics,
             childToParentEventReceiver = childToParentEventReceiver,
             parentToChildEventSender = parentToChildEventSender,
             accessSession = accessSession,

@@ -22,7 +22,6 @@ import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.Appl
 import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.ApplicationPasswordTutorialViewModel
 import com.woocommerce.android.ui.login.unexpectedresponse.LoginUnexpectedResponseSupport
 import com.woocommerce.android.ui.login.unexpectedresponse.openAiSupportChat
-import com.woocommerce.android.ui.login.unexpectedresponse.openSupportForm
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackbar
@@ -104,7 +103,6 @@ class LoginSiteCredentialsFragment : Fragment() {
                     )
                 is ShowUiStringSnackbar -> uiMessageResolver.showSnack(it.message)
                 is LoginUnexpectedResponseSupport.OpenAiSupportChat -> openAiSupportChat(it)
-                is LoginUnexpectedResponseSupport.OpenSupportForm -> openSupportForm(it)
                 is Exit -> requireActivity().onBackPressedDispatcher.onBackPressed()
             }
         }

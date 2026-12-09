@@ -1,5 +1,4 @@
 import com.google.gms.googleservices.GoogleServicesTask
-import io.sentry.android.gradle.extensions.InstrumentationFeature
 import io.sentry.android.gradle.tasks.SentryCliExecTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -79,17 +78,13 @@ sentry {
     includeSourceContext = shouldUploadToSentry
     autoUploadSourceContext = true
     tracingInstrumentation {
-        enabled = true
-        features = [InstrumentationFeature.DATABASE]
-        logcat {
-            enabled = false
-        }
+        enabled = false
     }
     autoInstallation {
         enabled = false
     }
     includeDependenciesReport = false
-    /* Sentry won't send source context or add performance instrumentations for debug builds
+    /* Sentry won't send source context for debug builds
     so we can save build times. Sending events will still work in debug builds
     (if enabled in WCCrashLoggingDataProvider).
     */

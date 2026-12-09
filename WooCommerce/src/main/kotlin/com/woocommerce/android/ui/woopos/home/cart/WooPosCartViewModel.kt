@@ -246,6 +246,7 @@ class WooPosCartViewModel @Inject constructor(
                     ParentToChildrenEvent.RefreshProductList,
                     is ParentToChildrenEvent.CouponsRemoved,
                     ParentToChildrenEvent.ReceiptPrinterConnected,
+                    ParentToChildrenEvent.CreateCouponClicked,
                     is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent -> Unit
 

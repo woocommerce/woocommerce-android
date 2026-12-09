@@ -39,8 +39,9 @@ fun StatsInfoFooter(
     ) {
         Text(
             text = text,
+            modifier = Modifier.weight(1f, fill = false),
             style = WooTheme.text.bodyMedium.regular,
-            color = WooTheme.colors.surface.onDefault,
+            color = WooTheme.colors.surface.onVariantHighest,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space2))

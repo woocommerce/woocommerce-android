@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.dashboard.stats
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -12,11 +11,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.doOnDetach
 import androidx.core.view.isVisible
-import androidx.core.widget.TextViewCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.LifecycleCoroutineScope
 import com.github.mikephil.charting.charts.Chart
@@ -45,8 +41,10 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.analytics.ranges.myStoreTrackingGranularityString
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
+import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemTheme
 import com.woocommerce.android.ui.dashboard.BarChartGestureListener
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
+import com.woocommerce.android.ui.dashboard.StatsInfoFooter
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.RevenueStatsType
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.RevenueStatsUiModel
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.VisitorStatsViewState
@@ -67,7 +65,6 @@ import org.wordpress.android.fluxc.store.WCStatsStore.StatsGranularity
 import org.wordpress.android.util.DisplayUtils
 import java.util.Locale
 import kotlin.math.round
-import com.woocommerce.android.ui.compose.designsystem.R as WooDesignSystemR
 
 @OptIn(FlowPreview::class)
 @Suppress("MagicNumber")
@@ -123,8 +120,8 @@ class DashboardStatsView @JvmOverloads constructor(
     private val visitorsValue
         get() = binding.statsViewRow.visitorsValueTextview
 
-    private val lastUpdated
-        get() = binding.statsViewRow.lastUpdatedTextView
+    private val statsFooter
+        get() = binding.statsViewRow.statsFooterComposeView
 
     private val conversionValue
         get() = binding.statsViewRow.conversionValueTextView
@@ -530,47 +527,17 @@ class DashboardStatsView @JvmOverloads constructor(
                 onInfoClick = onInfoClick
             )
 
-            else -> {
-                lastUpdated.isVisible = false
-                clearStatsFooter()
-            }
+            else -> statsFooter.isVisible = false
         }
     }
 
     private fun applyStatsFooter(text: String, onInfoClick: () -> Unit) {
-        lastUpdated.isVisible = true
-        lastUpdated.text = text
-        lastUpdated.setTextColor(ContextCompat.getColor(context, R.color.color_on_surface_medium))
-        val iconSize = resources.getDimensionPixelSize(R.dimen.major_100)
-        val infoIcon = ContextCompat.getDrawable(context, R.drawable.ic_tintable_info_outline_24dp)?.apply {
-            setBounds(0, 0, iconSize, iconSize)
+        statsFooter.isVisible = true
+        statsFooter.setContent {
+            WooDesignSystemTheme {
+                StatsInfoFooter(text = text, onInfoClick = onInfoClick)
+            }
         }
-        lastUpdated.setCompoundDrawablesRelative(null, null, infoIcon, null)
-        lastUpdated.compoundDrawablePadding = resources.getDimensionPixelSize(R.dimen.minor_50)
-        TextViewCompat.setCompoundDrawableTintList(
-            lastUpdated,
-            ColorStateList.valueOf(ContextCompat.getColor(context, WooDesignSystemR.color.woo_ds_color_primary))
-        )
-        lastUpdated.setOnClickListener { onInfoClick() }
-        // Tell screen readers what activating the footer does (the visible text is still read).
-        ViewCompat.replaceAccessibilityAction(
-            lastUpdated,
-            AccessibilityActionCompat.ACTION_CLICK,
-            resources.getString(R.string.dashboard_stats_info_content_description),
-            null
-        )
-    }
-
-    private fun clearStatsFooter() {
-        lastUpdated.setCompoundDrawablesRelative(null, null, null, null)
-        lastUpdated.setOnClickListener(null)
-        lastUpdated.isClickable = false
-        ViewCompat.replaceAccessibilityAction(
-            lastUpdated,
-            AccessibilityActionCompat.ACTION_CLICK,
-            null,
-            null
-        )
     }
 
     @Suppress("MagicNumber")
@@ -594,8 +561,7 @@ class DashboardStatsView @JvmOverloads constructor(
     }
 
     fun clearStatsHeaderValues() {
-        lastUpdated.text = ""
-        clearStatsFooter()
+        statsFooter.isVisible = false
         updateColorForStatsHeaderValues(R.color.skeleton_color)
 
         visitorsValue.setText(R.string.emdash)

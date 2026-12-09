@@ -5,8 +5,6 @@ import android.content.Context
 import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.automattic.android.tracks.crashlogging.CrashLoggingDataProvider
 import com.automattic.android.tracks.crashlogging.CrashLoggingProvider
-import com.automattic.android.tracks.crashlogging.performance.PerformanceMonitoringRepositoryProvider
-import com.automattic.android.tracks.crashlogging.performance.PerformanceTransactionRepository
 import com.automattic.encryptedlogging.EncryptedLogging
 import com.woocommerce.android.BuildConfig
 import com.woocommerce.android.di.AppCoroutineScope
@@ -50,12 +48,6 @@ abstract class CrashLoggingModule {
         @Provides
         fun provideFluxCCrashLogger(crashLogging: CrashLogging): FluxCCrashLogger {
             return FluxCCrashLoggerImpl(crashLogging)
-        }
-
-        @Provides
-        @Singleton
-        fun providePerformanceTransactionRepository(): PerformanceTransactionRepository {
-            return PerformanceMonitoringRepositoryProvider.createInstance()
         }
     }
 

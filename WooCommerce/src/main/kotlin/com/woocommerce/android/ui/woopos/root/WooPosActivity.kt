@@ -22,6 +22,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
@@ -40,6 +41,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
@@ -84,6 +86,9 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private var saleSiteId: Int? = null
     private var startOrder = 0L
 
+    @Inject
+    lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
+
     override fun onCreate(savedInstanceState: Bundle?) {
         var restoringFromLauncher = !hasInitializedSession &&
             (savedInstanceState != null || intent.getBooleanExtra(EXTRA_RESTORE_FROM_LAUNCHER, false))
@@ -109,6 +114,9 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             featureFlags.awaitRemoteFlagsLoaded()
             current = WeakReference(this@WooPosActivity)
             observeSession()
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.RESUMED) { rolesAnalytics.observeDeviceSecurity() }
+            }
             WindowCompat.setDecorFitsSystemWindows(window, false)
             lockWooPosOrientation()
             lifecycle.addObserver(wooPosGetSupportFacade)

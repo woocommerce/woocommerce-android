@@ -21,8 +21,6 @@ import com.woocommerce.android.ui.orders.filters.model.OrderFilterOptionUiModel.
 import com.woocommerce.android.ui.orders.filters.model.toOrderFilterOptionUiModel
 import com.woocommerce.android.ui.products.list.ProductListRepository
 import com.woocommerce.android.util.DateUtils
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +37,6 @@ import javax.inject.Inject
  * entry points and always capture the complete selection.
  */
 class SaveOrderFilterToHistory @Inject constructor(
-    private val featureFlagRepository: FeatureFlagRepository,
     private val orderFiltersRepository: OrderFiltersRepository,
     private val getOrderStatusFilterOptions: GetOrderStatusFilterOptions,
     private val getDateRangeFilterOptions: GetDateRangeFilterOptions,
@@ -65,7 +62,6 @@ class SaveOrderFilterToHistory @Inject constructor(
     }
 
     private suspend fun save() {
-        if (!featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)) return
         val selectedCategories = buildSelectedCategories()
         val hasSelection = selectedCategories.any { category ->
             category.orderFilterOptions.any { it.isSelected && it.key != DEFAULT_ALL_KEY }

@@ -24,7 +24,7 @@ class WooPosWebAuthenticationTest {
     private val limiter = fixture.rateLimiter()
     private val site: SelectedSite = mock { on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 }) }
     private val flags: FeatureFlagRepository = mock { on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true) }
-    private val session = WooPosAccessSession(flags, site, limiter, fixture.lockSettings)
+    private val session = WooPosAccessSession(flags, site, limiter, mock(), fixture.lockSettings)
 
     @Test
     fun `given a locked session, when a later Admin unlocks, then the old request stays refused`() = runTest {

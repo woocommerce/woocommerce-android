@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -109,7 +110,7 @@ class WooPosLockScreenViewModelTest {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
         val viewModel = WooPosLockScreenViewModel(
-            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.lockSettings),
+            WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), mock(), fixture.lockSettings),
             mock(),
             selectedSite,
             forgotPINSignOut,
@@ -157,7 +158,7 @@ class WooPosLockScreenViewModelTest {
                 on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
             }
             val access = fixture.rateLimiter()
-            val session = WooPosAccessSession(flags, selectedSite, access, fixture.lockSettings)
+            val session = WooPosAccessSession(flags, selectedSite, access, mock(), fixture.lockSettings)
             val viewModel = WooPosLockScreenViewModel(session, mock(), selectedSite, forgotPINSignOut)
             session.unlock("5678")
             assertThat(session.state.value.activeRole).isEqualTo(fixture.cashier)
@@ -528,7 +529,7 @@ class WooPosLockScreenViewModelTest {
         val flags: FeatureFlagRepository = mock {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
         }
-        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), fixture.lockSettings)
+        val session = WooPosAccessSession(flags, selectedSite, fixture.rateLimiter(), mock(), fixture.lockSettings)
         return WooPosLockScreenViewModel(session, mock(), selectedSite, forgotPINSignOut) to session
     }
 }

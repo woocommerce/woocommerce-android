@@ -1,17 +1,21 @@
 package com.woocommerce.android.ui.woopos.roles.approval
 
+import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityViewModel
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.PINFailureReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +32,10 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -45,10 +53,9 @@ class WooPosApprovalViewModelTest {
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private val rateLimiter = fixture.rateLimiter()
-    private val lockSettings: WooPosLockSettings = mock {
-        on { preferences(1) }.thenReturn(flowOf(WooPosLockPreferences()))
-    }
-    private val access = WooPosAccessSession(flags, site, rateLimiter, fixture.lockSettings)
+    private val lockSettings = fixture.lockSettings
+    private val access = WooPosAccessSession(flags, site, rateLimiter, mock(), lockSettings)
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
 
     @Test
     fun `given Admin is active, when Exit is requested, then the direct action runs without a prompt`() = runTest {
@@ -65,6 +72,7 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(directlyAllowed).isTrue()
         assertThat(viewModel.state.value).isNull()
+        verifyNoInteractions(analytics)
     }
 
     @Test
@@ -83,6 +91,7 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(events).containsExactly("home exit")
         assertThat(viewModel.state.value).isNull()
+        verifyNoInteractions(analytics)
     }
 
     @Test
@@ -106,6 +115,9 @@ class WooPosApprovalViewModelTest {
 
             // THEN
             assertThat(events).containsExactly("home exit")
+            verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+            verify(analytics).track(Event.ApprovalGranted(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+            verifyNoMoreInteractions(analytics)
         }
 
     @Test
@@ -123,6 +135,8 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(viewModel.state.value?.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
         assertThat(performed).isFalse()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -179,6 +193,9 @@ class WooPosApprovalViewModelTest {
             assertThat(performed).isFalse()
             assertThat(access.state.value.status).isEqualTo(WooPosPINEntryStatus.Wait(30))
             assertThat(fixture.records[1]?.failures).isEqualTo(5L)
+            verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+            verify(analytics).track(Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.RATE_LIMITED, 30L))
+            verifyNoMoreInteractions(analytics)
         }
 
     @Test
@@ -199,6 +216,10 @@ class WooPosApprovalViewModelTest {
         viewModel.enter(ADMIN_PIN)
         runCurrent()
         assertThat(performed).isTrue()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verify(analytics).track(Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.INCORRECT_PIN))
+        verify(analytics).track(Event.ApprovalGranted(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -218,6 +239,8 @@ class WooPosApprovalViewModelTest {
         assertThat(viewModel.state.value?.status).isEqualTo(WooPosPINEntryStatus.Wait(30))
 
         // WHEN
+        advanceTimeBy(2_000)
+        runCurrent()
         fixture.elapsed += 30_000
         advanceTimeBy(1_000)
         runCurrent()
@@ -227,6 +250,13 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(performed).isTrue()
         assertThat(fixture.records[1]?.failures).isZero()
+        verify(analytics, times(2)).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verify(analytics, times(4)).track(
+            Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.INCORRECT_PIN)
+        )
+        verify(analytics).track(Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.RATE_LIMITED, 30L))
+        verify(analytics).track(Event.ApprovalGranted(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -253,6 +283,9 @@ class WooPosApprovalViewModelTest {
         assertThat(exited).isFalse()
         assertThat(viewModel.state.value?.action).isEqualTo(WooPosApprovalAction.Exit)
         viewModel.onUIEvent(WooPosApprovalUIEvent.DismissRequested)
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.CREATE_COUPONS, CASHIER_REQUESTER))
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -274,6 +307,8 @@ class WooPosApprovalViewModelTest {
             assertThat(access.state.value.activeRole).isEqualTo(WooPosLocalRole.CASHIER)
             assertThat(viewModel.state.value).isNull()
             assertThat(performed).isFalse()
+            verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+            verifyNoMoreInteractions(analytics)
         }
 
     @Test
@@ -298,6 +333,8 @@ class WooPosApprovalViewModelTest {
         assertThat(performed).isFalse()
         assertThat(viewModel.state.value).isNull()
         assertThat(access.state.value.isLocked).isTrue()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -322,6 +359,8 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(performed).isFalse()
         assertThat(viewModel.state.value).isNull()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -344,12 +383,15 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(performed).isFalse()
         assertThat(viewModel.state.value).isNull()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.ISSUE_REFUNDS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
     fun `given Admin is active, when disabling protection, then fresh approval is required`() = runTest {
         // GIVEN
         val viewModel = signIn(ADMIN_PIN)
+        val requester = access.approvalAnalyticsProperties()
         var performed = false
 
         // WHEN
@@ -368,6 +410,12 @@ class WooPosApprovalViewModelTest {
         viewModel.enter(ADMIN_PIN)
         assertThat(performed).isTrue()
         assertThat(viewModel.state.value).isNull()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.MANAGE_STORE_SETTINGS, requester))
+        verify(analytics).track(
+            Event.ApprovalFailed(WooPosCapability.MANAGE_STORE_SETTINGS, PINFailureReason.INCORRECT_PIN)
+        )
+        verify(analytics).track(Event.ApprovalGranted(WooPosCapability.MANAGE_STORE_SETTINGS, requester))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -392,6 +440,7 @@ class WooPosApprovalViewModelTest {
     fun `given durable removal fails, when Admin approves, then the prompt stays open with an error`() = runTest {
         // GIVEN
         val viewModel = signIn(ADMIN_PIN)
+        val requester = access.approvalAnalyticsProperties()
         viewModel.requestFreshApproval(WooPosApprovalAction.DisablePINProtection) { false }
         runCurrent()
 
@@ -400,12 +449,16 @@ class WooPosApprovalViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value?.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.MANAGE_STORE_SETTINGS, requester))
+        verify(analytics).track(Event.ApprovalGranted(WooPosCapability.MANAGE_STORE_SETTINGS, requester))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
     fun `given fresh Admin change is cancelled, when the PIN result arrives, then the editor stays closed`() = runTest {
         // GIVEN
         val viewModel = signIn(ADMIN_PIN)
+        val requester = access.approvalAnalyticsProperties()
         var opened = false
         viewModel.requestFreshApproval(WooPosApprovalAction.ChangeAdminPIN) {
             opened = true
@@ -423,6 +476,8 @@ class WooPosApprovalViewModelTest {
         // THEN
         assertThat(opened).isFalse()
         assertThat(viewModel.state.value).isNull()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.MANAGE_STORE_SETTINGS, requester))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -430,7 +485,14 @@ class WooPosApprovalViewModelTest {
         runTest {
             // GIVEN
             val approval = signIn(ADMIN_PIN)
-            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access, lockSettings)
+            val security = WooPosSettingsSecurityViewModel(
+                site,
+                fixture.store,
+                access,
+                lockSettings,
+                mock(),
+                SavedStateHandle(),
+            )
             val removal = CompletableDeferred<Unit>()
             whenever(fixture.store.removePIN(eq(1), eq(WooPosLocalRole.ADMIN), any())).doSuspendableAnswer {
                 removal.await()
@@ -469,7 +531,14 @@ class WooPosApprovalViewModelTest {
         runTest {
             // GIVEN
             val approval = signIn(ADMIN_PIN)
-            val security = WooPosSettingsSecurityViewModel(site, fixture.store, access, lockSettings)
+            val security = WooPosSettingsSecurityViewModel(
+                site,
+                fixture.store,
+                access,
+                lockSettings,
+                mock(),
+                SavedStateHandle(),
+            )
             val removal = CompletableDeferred<Unit>()
             whenever(fixture.store.removePIN(eq(1), eq(WooPosLocalRole.CASHIER), any())).doSuspendableAnswer {
                 removal.await()
@@ -508,10 +577,67 @@ class WooPosApprovalViewModelTest {
             assertThat(openedEditor).isTrue()
         }
 
+    @Test
+    fun `given a valid PIN without the required capability, when submitted, then approval fails as incorrect PIN`() = runTest {
+        // GIVEN
+        val viewModel = signIn(CASHIER_PIN)
+        viewModel.requestApproval(WooPosApprovalAction.Exit, onAllowed = {})
+        runCurrent()
+
+        // WHEN
+        viewModel.enter(CASHIER_PIN)
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value?.status).isEqualTo(WooPosPINEntryStatus.Incorrect)
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verify(analytics).track(Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.INCORRECT_PIN))
+        verifyNoMoreInteractions(analytics)
+        viewModel.dismiss()
+    }
+
+    @Test
+    fun `given storage fails during a complete PIN submission, when verification completes, then one verification error is tracked`() = runTest {
+        // GIVEN
+        val viewModel = signIn(CASHIER_PIN)
+        viewModel.requestApproval(WooPosApprovalAction.Exit, onAllowed = {})
+        runCurrent()
+        fixture.readError = true
+
+        // WHEN
+        viewModel.enter(ADMIN_PIN)
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value?.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verify(analytics).track(Event.ApprovalFailed(WooPosCapability.EXIT_POS, PINFailureReason.VERIFICATION_ERROR))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given one open request, when a second action and incomplete PIN are entered, then no new request or result is tracked`() = runTest {
+        // GIVEN
+        val viewModel = signIn(CASHIER_PIN)
+        viewModel.requestApproval(WooPosApprovalAction.Exit, onAllowed = {})
+        runCurrent()
+
+        // WHEN
+        viewModel.requestApproval(WooPosApprovalAction.CreateCoupon, onAllowed = {})
+        viewModel.enter(ADMIN_PIN.take(3))
+        viewModel.dismiss()
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isNull()
+        verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
+        verifyNoMoreInteractions(analytics)
+    }
+
     private suspend fun signIn(pin: String): WooPosApprovalViewModel {
         access.initialize()
         access.unlock(pin)
-        return WooPosApprovalViewModel(access)
+        return WooPosApprovalViewModel(access, analytics)
     }
 
     private fun WooPosApprovalViewModel.enter(pin: String) {
@@ -522,5 +648,10 @@ class WooPosApprovalViewModelTest {
         const val ADMIN_PIN = "1234"
         const val CASHIER_PIN = "5678"
         const val WRONG_PIN = "0000"
+        val CASHIER_REQUESTER = mapOf<String, Any>(
+            "access_control_mode" to "local",
+            "operator_pos_capabilities" to
+                "[\"woocommerce_pos_apply_coupons\",\"woocommerce_pos_process_sales\",\"woocommerce_pos_view_orders\"]",
+        )
     }
 }

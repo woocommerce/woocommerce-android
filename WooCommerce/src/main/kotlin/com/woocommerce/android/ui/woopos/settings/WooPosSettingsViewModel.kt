@@ -21,7 +21,9 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SettingsClosed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SettingsOpened
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.StoreDetailsTapped
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.getStateFlow
@@ -36,6 +38,7 @@ import javax.inject.Inject
 @HiltViewModel
 class WooPosSettingsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
+    private val rolesAnalytics: WooPosRolesAnalyticsTracker,
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver,
     private val parentToChildEventSender: WooPosParentToChildrenEventSender,
     private val accessSession: WooPosAccessSession,
@@ -131,7 +134,6 @@ class WooPosSettingsViewModel @Inject constructor(
 
     private fun trackCategorySelection(category: WooPosSettingsCategory) {
         val event = when (category) {
-            // TODO WOOMOB-4609: Add Security tracking with the Roles analytics events.
             WooPosSettingsCategory.SECURITY -> return
             WooPosSettingsCategory.STORE -> StoreDetailsTapped
             WooPosSettingsCategory.PAYMENTS -> PaymentsTapped
@@ -166,6 +168,12 @@ class WooPosSettingsViewModel @Inject constructor(
     }
 
     fun showAppPinningGuide() {
+        if (_state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog) return
+        val source = if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) {
+            DeviceSecurityGuideSource.PIN_SETUP
+        } else {
+            DeviceSecurityGuideSource.SECURITY
+        }
         val siteId = selectedSite.getOrNull()?.id
         val dialog = if (siteId != null && accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)) {
             WooPosSettingsDialogState.AppPinningGuideDialog(WooPosAppPinningGuideSlide.SEARCH_SETTINGS, siteId)
@@ -173,6 +181,9 @@ class WooPosSettingsViewModel @Inject constructor(
             WooPosSettingsDialogState.Hidden
         }
         _state.update { it.copy(dialogState = dialog) }
+        if (dialog is WooPosSettingsDialogState.AppPinningGuideDialog) {
+            rolesAnalytics.track(WooPosAnalyticsEvent.Event.DeviceSecurityGuideOpened(source))
+        }
     }
 
     fun showAppPinningGuideSlide(slide: WooPosAppPinningGuideSlide) {

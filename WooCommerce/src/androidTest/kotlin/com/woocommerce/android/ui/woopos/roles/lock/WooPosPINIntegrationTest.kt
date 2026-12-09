@@ -17,7 +17,10 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosEncryptedPINStorage
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINAuthenticator
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningState
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
@@ -60,6 +63,12 @@ class WooPosPINIntegrationTest {
     @Inject
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
+
+    @Inject
+    lateinit var analyticsTracker: WooPosAnalyticsTracker
+
+    @Inject
+    lateinit var applicationLockSettings: WooPosLockSettings
 
     private val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(baseContext.noBackupFilesDir, "pin-integration-test")
@@ -110,6 +119,11 @@ class WooPosPINIntegrationTest {
             if (::appScope.isInitialized) appScope.cancel()
             AppPrefs.init(baseContext)
         }
+    }
+
+    @Test
+    fun applicationScopeResolvesLockSettingsWithoutAnActivity() {
+        assertThat(applicationLockSettings).isNotNull()
     }
 
     @Test
@@ -308,8 +322,17 @@ class WooPosPINIntegrationTest {
         )
     }
 
-    private fun createSession(limiter: WooPosLocalRateLimiter) =
-        WooPosAccessSession(flags, selectedSite, limiter, lockSettings)
+    private fun createSession(limiter: WooPosLocalRateLimiter): WooPosAccessSession {
+        val analytics = WooPosRolesAnalyticsTracker(
+            analyticsTracker,
+            flags,
+            store,
+            selectedSite,
+            WooPosAppPinningState(context),
+            limiter,
+        )
+        return WooPosAccessSession(flags, selectedSite, limiter, analytics, lockSettings)
+    }
 
     @Suppress("DEPRECATION")
     private fun reportKeySecurity() {

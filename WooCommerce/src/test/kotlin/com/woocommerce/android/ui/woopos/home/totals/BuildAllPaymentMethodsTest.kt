@@ -5,7 +5,7 @@ import org.junit.Test
 
 class BuildAllPaymentMethodsTest {
     private val readyForPayment = WooPosTotalsViewState.ReaderStatus.ReadyForPayment("ready", "tap")
-    private val disconnected = WooPosTotalsViewState.ReaderStatus.Disconnected("title", "subtitle", "cta")
+    private val disconnected = WooPosTotalsViewState.ReaderStatus.Disconnected("title")
 
     @Test
     fun `given reader connected and TTP available, when building methods, then list is TapToPay, ScanToPay, MarkOrderAsPaid`() {
