@@ -43,6 +43,7 @@ import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.home.LocalWooPosHomeBarcodeInputBlocked
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeViewModel
+import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_ROUTE
 import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
@@ -57,7 +58,6 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
-import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_ROUTE
 import com.woocommerce.android.ui.woopos.settings.closeWebPageOnLock
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen

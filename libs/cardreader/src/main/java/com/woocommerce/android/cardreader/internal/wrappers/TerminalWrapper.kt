@@ -145,10 +145,14 @@ internal class TerminalWrapper {
         onCollectionCancellationAvailable: (() -> Unit) -> Unit,
     ): Refund = suspendCancellableCoroutine { continuation ->
         val terminal = Terminal.getInstance()
-        val operation = terminal.processRefund(refundParameters, refundConfiguration, object : RefundCallback {
-            override fun onSuccess(refund: Refund) = continuation.resume(refund)
-            override fun onFailure(e: TerminalException) = continuation.resumeWithException(e)
-        })
+        val operation = terminal.processRefund(
+            refundParameters,
+            refundConfiguration,
+            object : RefundCallback {
+                override fun onSuccess(refund: Refund) = continuation.resume(refund)
+                override fun onFailure(e: TerminalException) = continuation.resumeWithException(e)
+            },
+        )
         val cancellationCallback = object : Callback {
             override fun onSuccess() = Unit
             override fun onFailure(e: TerminalException) = Unit

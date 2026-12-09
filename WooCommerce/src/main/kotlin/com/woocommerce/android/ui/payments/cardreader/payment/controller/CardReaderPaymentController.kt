@@ -881,7 +881,11 @@ class CardReaderPaymentController(
         when (val state = paymentState.value) {
             is CardReaderInteracRefundState.LoadingData -> cancelRefundBeforeCollection = true
             is CardReaderInteracRefundState.CollectingInteracRefund -> {
-                if (!state.isDismissBlocked) cancelRefundCollection?.invoke()
+                if (!state.isDismissBlocked) {
+                    runCatching { cancelRefundCollection?.invoke() }.onFailure {
+                        WooLog.e(WooLog.T.CARD_READER, "Unable to cancel refund collection", it)
+                    }
+                }
             }
             else -> Unit
         }
