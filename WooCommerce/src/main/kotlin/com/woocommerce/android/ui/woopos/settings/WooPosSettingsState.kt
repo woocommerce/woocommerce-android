@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.settings
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
@@ -18,6 +19,9 @@ data class WooPosSettingsState(
 ) : Parcelable {
     val canGoBack: Boolean
         get() = currentDestination.parentDestination != null
+
+    val visiblePane: WooPosListDetailPane
+        get() = if (showingDetail) WooPosListDetailPane.Detail else WooPosListDetailPane.List
 }
 
 sealed class WooPosSettingsDetailDestination : Parcelable {
