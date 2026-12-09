@@ -22,6 +22,7 @@ import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
 import com.woocommerce.android.background.UpdateDataOnBackgroundWorker
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
 import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.extensions.lesserThan
 import com.woocommerce.android.extensions.pastTimeDeltaFromNowInDays
@@ -142,6 +143,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
+
+    @Inject lateinit var loggedOutFeatureFlagsFetcher: Lazy<LoggedOutFeatureFlagsFetcher>
 
     @Inject lateinit var blazeCampaignsObserver: BlazeCampaignsObserver
 
@@ -270,6 +273,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         appCoroutineScope.launch {
             siteObserver.get().observeAndUpdateSelectedSiteData()
         }
+        appCoroutineScope.launch { loggedOutFeatureFlagsFetcher.get().fetchInBackground() }
         appCoroutineScope.launch { currencyFormatter.observeSiteSettings() }
         appCoroutineScope.launch { blazeCampaignsObserver.observeAndScheduleNotifications() }
 
