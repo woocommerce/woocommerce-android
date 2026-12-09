@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.root
 
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
@@ -10,6 +9,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.view.allViews
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -155,15 +155,7 @@ class WooPosWebSessionIsolationTest {
         assertThat(returned.await(5, TimeUnit.SECONDS)).isTrue()
     }
 
-    private fun findWebView(view: View): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findWebView(view.getChildAt(index))?.let { return it }
-            }
-        }
-        return null
-    }
+    private fun findWebView(view: View): WebView? = view.allViews.filterIsInstance<WebView>().firstOrNull()
 
     private companion object {
         const val FIRST_PAGE = "data:text/html,First"

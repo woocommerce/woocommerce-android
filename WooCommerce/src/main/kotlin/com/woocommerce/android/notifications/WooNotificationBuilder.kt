@@ -217,18 +217,7 @@ class WooNotificationBuilder @Inject constructor(
             )
             builder.setDeleteIntent(pendingDeleteIntent)
 
-            val flags = if (SystemVersionUtils.isAtLeastS()) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                pushId,
-                WooPosEntryActivity.wrap(context, getResultIntent(pushId, notification)),
-                flags
-            )
-            builder.setContentIntent(pendingIntent)
+            builder.setContentIntent(buildPendingIntentForGivenIntent(pushId, getResultIntent(pushId, notification)))
             @SuppressLint("MissingPermission") // Lint won't detect we are checking the permission right below
             if (isNotificationsEnabled()) {
                 NotificationManagerCompat.from(context).notify(pushId, builder.build())

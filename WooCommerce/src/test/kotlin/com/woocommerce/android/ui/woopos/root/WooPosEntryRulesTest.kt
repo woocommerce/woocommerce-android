@@ -1,43 +1,23 @@
 package com.woocommerce.android.ui.woopos.root
 
-import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
-import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import org.wordpress.android.fluxc.model.SiteModel
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class WooPosEntryRulesTest {
-    @get:Rule
-    val coroutines = WooPosCoroutineTestRule()
-
-    private val flags: FeatureFlagRepository = mock {
-        on { areRemoteFlagsLoaded }.thenReturn(true)
-        on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
-    }
-    private val selectedSite: SelectedSite = mock {
-        on { getOrNull() }.thenReturn(SiteModel().apply { id = SITE_ID })
-    }
-    private val fixture = WooPosLocalRateLimiterTestFixture(coroutines.testDispatchers)
-    private val restorePOS = WooPosRestorePOS(flags, selectedSite, fixture.lockSettings, fixture.rateLimiter())
+    private val restorePOS: WooPosRestorePOS = mock()
 
     @Test
     fun `given no POS session and no saved POS, when an outside entry arrives, then it is forwarded`() = runTest {
         // GIVEN
-        whenever(fixture.lockSettings.shouldReopenPOS(SITE_ID)).thenReturn(false)
+        whenever(restorePOS()).thenReturn(false)
 
         // WHEN
         val forwarded = WooPosEntryRules.canLeavePOS(owner = null, restorePOS)
@@ -118,7 +98,7 @@ class WooPosEntryRulesTest {
     fun `given saved protected POS after process death, when an outside entry arrives, then it is dropped`() =
         runTest {
             // GIVEN
-            whenever(fixture.lockSettings.shouldReopenPOS(SITE_ID)).thenReturn(true)
+            whenever(restorePOS()).thenReturn(true)
 
             // WHEN
             val forwarded = WooPosEntryRules.canLeavePOS(owner = null, restorePOS)
@@ -131,7 +111,7 @@ class WooPosEntryRulesTest {
     fun `given saved protected POS after process death, when the launcher opens the app, then POS is kept`() =
         runTest {
             // GIVEN
-            whenever(fixture.lockSettings.shouldReopenPOS(SITE_ID)).thenReturn(true)
+            whenever(restorePOS()).thenReturn(true)
 
             // WHEN
             val keepsPOS = WooPosEntryRules.keepsPOS(owner = null, restorePOS)
@@ -212,9 +192,5 @@ class WooPosEntryRulesTest {
             exitCalls++
             return exitSucceeds
         }
-    }
-
-    private companion object {
-        const val SITE_ID = 1
     }
 }

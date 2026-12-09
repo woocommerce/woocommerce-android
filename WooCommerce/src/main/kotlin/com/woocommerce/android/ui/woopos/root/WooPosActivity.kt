@@ -137,7 +137,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         }
         lifecycleScope.launch {
             accessSession.state.collect { state ->
-                protectWindow(this@WooPosActivity, accessSession.isEnabled)
+                protectWindow(this@WooPosActivity, isProtected)
                 if (state.isLocked) {
                     lastStarted?.get()?.takeIf { it !== this@WooPosActivity && it.taskId == taskId }
                         ?.let(::coverPresentation)
@@ -255,7 +255,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
         internal fun requiresStartupAdmission(featureFlags: FeatureFlagRepository): Boolean =
             !featureFlags.areRemoteFlagsLoaded || featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) ||
-                activeSaleOwner()?.accessSession?.isEnabled == true
+                activeSaleOwner()?.isProtected == true
 
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
@@ -300,12 +300,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
-                val reopenPOS = restorePOS()
+                val keepPOS = WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
                 lifecycleOwner.lifecycle.withStarted {
                     if (activity.isFinishing || containWithLiveOwner(activity, removeCover)) return@withStarted
                     val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
                         SelectedSite.hasSelectedSiteId(activity)
-                    if (reopenPOS || readerNeedsOwner) {
+                    if (keepPOS || readerNeedsOwner) {
                         showPOS(activity)
                     } else {
                         removeCover()
@@ -317,7 +317,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         private fun containWithLiveOwner(activity: Activity, removeCover: (() -> Unit)? = null): Boolean {
             val owner = activeSaleOwner() ?: return false
             when {
-                !owner.accessSession.isEnabled -> removeCover?.invoke()
+                !owner.isProtected -> removeCover?.invoke()
                 activity.taskId != owner.taskId -> {
                     if (removeCover == null) coverUntilStopped(activity)
                     showPOS(activity)

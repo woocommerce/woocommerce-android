@@ -185,6 +185,24 @@ class WooPosAccessSessionTest {
     }
 
     @Test
+    fun `given wait, when marker storage fails, then retry stays offered after the wait ends`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        repeat(5) { session.unlock("0000") }
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(false)
+
+        // WHEN
+        session.initialize()
+        fixture.elapsed += 31_000
+        session.refreshWait()
+
+        // THEN
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+    }
+
+    @Test
     fun `given active operator, when store changes or logs out, then authority cannot cross stores`() = runTest {
         // GIVEN
         val fixture = fixture()

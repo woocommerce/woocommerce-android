@@ -30,7 +30,6 @@ class WebViewAuthenticator @Inject constructor(
     ) {
         if (!canAuthenticate()) return
         val authenticationFlow = authenticationFlowResolver.resolve(url)
-        if (!canAuthenticate()) return
         when (authenticationFlow) {
             WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.WPCom -> {
                 authenticateWPComAndLoad(webView, url)

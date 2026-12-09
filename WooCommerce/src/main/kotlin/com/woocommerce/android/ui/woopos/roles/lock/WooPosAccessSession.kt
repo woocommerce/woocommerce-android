@@ -166,9 +166,9 @@ class WooPosAccessSession @Inject constructor(
         _state.value = WooPosAccessSessionState.Locked(
             when {
                 wait.isFailure -> WooPosPINEntryStatus.StorageUnavailable
+                current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
                 wait.getOrThrow() > 0 -> WooPosPINEntryStatus.Wait(wait.getOrThrow())
                 current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
-                current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
                 else -> WooPosPINEntryStatus.Idle
             },
         )
