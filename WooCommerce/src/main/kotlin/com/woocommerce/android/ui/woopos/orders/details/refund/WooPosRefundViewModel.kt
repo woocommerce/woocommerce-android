@@ -253,13 +253,20 @@ class WooPosRefundViewModel @AssistedInject constructor(
     internal fun canSubmitRefund(): Boolean = coordinator.canSubmitRefund(orderId, accessSession) &&
         orderId !in coordinator.blockedRefundOrders
 
-    fun onDismissRequest(): Boolean {
-        if (isSubmitted && !canSubmitRefund() && refundJob?.isActive == true) return false
-        val currentState = _state.value
-        val isProcessing = currentState is WooPosRefundState.Content && currentState.step.isNonCancelable()
+    private val hasProtectedSubmissionInProgress: Boolean
+        get() = isSubmitted && accessSession.isEnabled && refundJob?.isActive == true
 
-        // Don't allow dismissal during processing to ensure user sees the result
-        return !isProcessing
+    fun onDismissRequest(): Boolean {
+        val step = (_state.value as? WooPosRefundState.Content)?.step
+        if (hasProtectedSubmissionInProgress) {
+            if (step == WooPosRefundState.Content.RefundStep.PreparingReader ||
+                (step is WooPosRefundState.Content.RefundStep.ReadyForRefund && !step.isDismissBlocked)
+            ) {
+                refundSubmissionProcessor.requestRefundCollectionCancellation()
+            }
+            return false
+        }
+        return step?.isNonCancelable() != true
     }
 
     fun onUIEvent(event: WooPosRefundUIEvent) {
@@ -292,7 +299,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
                     )
                 }
             }
-            WooPosRefundUIEvent.CancelRefund -> if (canSubmitRefund()) cancelRefundSubmission()
+            WooPosRefundUIEvent.CancelRefund -> if (!hasProtectedSubmissionInProgress) cancelRefundSubmission()
             else -> {
                 if (!canSubmitRefund()) return
                 val currentState = _state.value as? WooPosRefundState.Content ?: return
@@ -754,7 +761,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     ) {
         val error = mapRefundFailure(submissionState)
         if (error is WooPosRefundState.Error &&
-            (submissionState.outcomeUnconfirmed || submissionState.retryBackendNotificationOnly)
+            (submissionState.outcomeUnconfirmed || accessSession.isEnabled && submissionState.retryBackendNotificationOnly)
         ) {
             coordinator.blockedRefundOrders[orderId] = error.message
         }

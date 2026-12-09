@@ -353,7 +353,7 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given interac refund, when reader succeeds, then backend is notified once`() = runTest {
+    fun `given a cancellation request races with reader success, when the result arrives, then backend is notified once`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
@@ -373,6 +373,9 @@ class WooPosRefundSubmissionProcessorTest {
 
             paymentState.value = CardReaderInteracRefundState.CollectingInteracRefund("$22.00", {})
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.WaitingForCard())
+
+            processor.requestRefundCollectionCancellation()
+            verify(controller).requestRefundCollectionCancellation()
 
             paymentState.value = CardReaderInteracRefundState.ProcessingInteracRefund("$22.00")
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.ProcessingReaderRefund)
@@ -623,7 +626,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Something went wrong")
             assertThat(failure.retryBackendNotificationOnly).isTrue()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }
@@ -666,7 +668,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Something went wrong")
             assertThat(failure.retryBackendNotificationOnly).isTrue()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }
@@ -774,7 +775,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Reader failed")
             assertThat(failure.retryBackendNotificationOnly).isFalse()
-            assertThat(failure.retryCardRefund).isTrue()
             assertThat(failure.canRetry).isTrue()
             awaitComplete()
         }
@@ -812,7 +812,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Reader failed")
             assertThat(failure.retryBackendNotificationOnly).isFalse()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }

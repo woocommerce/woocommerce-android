@@ -49,6 +49,12 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private val autoLock: WooPosAutoLock,
     private val accessSession: WooPosAccessSession,
 ) {
+    private var activeRefundController: CardReaderPaymentController? = null
+
+    internal fun requestRefundCollectionCancellation() {
+        activeRefundController?.requestRefundCollectionCancellation()
+    }
+
     @Suppress("TooGenericExceptionCaught")
     fun submit(request: WooPosRefundSubmissionRequest): Flow<WooPosRefundSubmissionState> = channelFlow {
         try {
@@ -340,7 +346,8 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         val refundSessionState = InteracRefundSessionState()
         val stateJob = listenToInteracRefundState(request, controller, refundSessionState)
         val eventJob = listenToInteracRefundEvents(request, controller, refundSessionState)
-        val owner = PaymentOwner(controller::requestRefundCollectionCancellation)
+        activeRefundController = controller
+        val owner = PaymentOwner(::requestRefundCollectionCancellation)
         autoLock.onPaymentActivityChanged(owner, PaymentActivity.Collecting)
         try {
             WooLog.i(WooLog.T.POS, "WooPosRefund: starting Interac reader refund orderId=${request.orderId}")
@@ -357,6 +364,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                     it
                 )
             }
+            activeRefundController = null
             autoLock.onPaymentActivityChanged(owner, PaymentActivity.Idle)
         }
     }
@@ -490,7 +498,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             } else {
                 WooPosRefundSubmissionState.Failure(
                     message = uiStringParser.asString(state.errorType.message),
-                    retryCardRefund = state.onRetry != null,
                     canRetry = state.onRetry != null,
                 )
             }

@@ -1209,6 +1209,7 @@ class WooPosRefundViewModelTest {
             val approval = WooPosAccessSession.ApprovalScope(1, 0)
             sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
             whenever(accessSession.approvalScope()).thenReturn(approval)
+            whenever(accessSession.isEnabled).thenReturn(true)
             coordinator.approveRefund(testOrderId, accessSession)
             whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
             whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
