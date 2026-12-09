@@ -98,6 +98,7 @@ fun WooPosSettingsDetailPaneScreen(
     ) {
         DetailPaneHeader(
             destination = currentDestination,
+            listDetailMode = listDetailMode,
             onBack = if (showBack) onBack else null,
             showHeading = currentDestination.showsHeading ||
                 currentDestination is WooPosSettingsDetailDestination.Security &&
@@ -155,6 +156,7 @@ fun WooPosSettingsDetailPaneScreen(
 @Composable
 private fun DetailPaneHeader(
     destination: WooPosSettingsDetailDestination,
+    listDetailMode: WooPosListDetailMode,
     onBack: (() -> Unit)?,
     showHeading: Boolean,
 ) {
@@ -162,13 +164,12 @@ private fun DetailPaneHeader(
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         return
     }
+    val horizontalPadding = when (listDetailMode) {
+        is WooPosListDetailMode.SinglePane -> WooPosSpacing.None.value
+        WooPosListDetailMode.DualPane -> WooPosSpacing.Medium.value
+    }
     WooPosToolbar(
-        modifier = Modifier
-            .padding(
-                top = WooPosSpacing.None.value,
-                start = WooPosSpacing.Medium.value,
-                end = WooPosSpacing.Medium.value,
-            ),
+        modifier = Modifier.padding(horizontal = horizontalPadding),
         titleText = if (showHeading) stringResource(destination.titleRes) else "",
         onBackClicked = onBack,
         titleStyle = WooPosTypography.Heading,
