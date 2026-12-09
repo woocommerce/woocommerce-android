@@ -37,8 +37,6 @@ import com.woocommerce.android.ui.orders.filters.model.markOptionAllIfNothingSel
 import com.woocommerce.android.ui.orders.filters.model.toOrderFilterOptionUiModel
 import com.woocommerce.android.ui.products.list.ProductListRepository
 import com.woocommerce.android.util.DateUtils
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.LiveDataDelegate
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowDialog
@@ -65,15 +63,12 @@ class OrderFilterCategoriesViewModel @Inject constructor(
     private val selectedSite: SelectedSite,
     private val isSalesChannelFilterSupported: IsSalesChannelFilterSupported,
     private val saveOrderFilterToHistory: SaveOrderFilterToHistory,
-    private val orderFilterHistoryMapper: OrderFilterHistoryMapper,
-    featureFlagRepository: FeatureFlagRepository
+    private val orderFilterHistoryMapper: OrderFilterHistoryMapper
 ) : ScopedViewModel(savedState) {
     companion object {
         const val OLD_FILTER_SELECTION_KEY = "old_filter_selection_key"
         const val OLD_CUSTOM_DATE_RANGE_KEY = "old_custom_date_range_key"
     }
-
-    val isFilterHistoryEnabled: Boolean = featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)
 
     private var oldFilterSelection: List<OrderFilterCategoryUiModel> =
         savedState[OLD_FILTER_SELECTION_KEY] ?: emptyList()

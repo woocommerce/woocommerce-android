@@ -6,6 +6,5 @@
         android:id="@+id/menu_filter_history"
         android:icon="@drawable/ic_history_24dp"
         android:title="@string/filter_history_title"
-        app:showAsAction="always"
-        android:visible="false" />
+        app:showAsAction="always" />
 </menu>

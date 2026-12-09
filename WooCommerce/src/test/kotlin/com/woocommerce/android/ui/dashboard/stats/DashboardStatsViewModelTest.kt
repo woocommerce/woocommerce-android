@@ -9,7 +9,6 @@ import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
-import com.woocommerce.android.ui.dashboard.DashboardTransactionLauncher
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
@@ -88,7 +87,6 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
     }
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter = mock()
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
-    private val dashboardTransactionLauncher: DashboardTransactionLauncher = mock()
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore = mock {
         on { dateRange } doReturn flowOf(null)
     }
@@ -128,7 +126,6 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             getStats = getStats,
             statsRepository = statsRepository,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
-            dashboardTransactionLauncher = dashboardTransactionLauncher,
             appPrefsWrapper = appPrefsWrapper,
             customDateRangeDataStore = customDateRangeDataStore,
             getSelectedDateRange = getSelectedDateRange,
