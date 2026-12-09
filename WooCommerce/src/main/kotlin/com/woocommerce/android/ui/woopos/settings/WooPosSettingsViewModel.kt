@@ -26,12 +26,9 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -56,29 +53,31 @@ class WooPosSettingsViewModel @Inject constructor(
     )
     val state: StateFlow<WooPosSettingsState> = _state
 
-    private val closeRequests = Channel<Unit>(Channel.CONFLATED)
-    val closeRequested: Flow<Unit> = closeRequests.receiveAsFlow()
-
     init {
-        val isSecurityOpen = _state.value.currentDestination is WooPosSettingsDetailDestination.Security ||
-            _state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
-        if (isSecurityOpen && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+        if (_state.value.isSecurityOpen && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
             _state.value = WooPosSettingsState()
         }
         if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
         listenToChildEvents()
-        closeAppPinningGuideWithoutAccess()
+        updateSecurityOnAccessChange()
     }
 
-    private fun closeAppPinningGuideWithoutAccess() {
+    private fun updateSecurityOnAccessChange() {
         viewModelScope.launch {
             combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
                 .collect { siteId ->
-                    val guide = _state.value.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                    val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
-                    if (guide != null && (guide.siteId != siteId || !canResume)) {
+                    val settings = _state.value
+                    if (!settings.isSecurityOpen) return@collect
+
+                    val guide = settings.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
+                    if ((guide != null && guide.siteId != siteId) ||
+                        !accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
+                    ) {
                         _state.value = WooPosSettingsState()
-                        closeRequests.trySend(Unit)
+                    } else if (settings.dialogState is WooPosSettingsDialogState.PinSetupDialog &&
+                        accessSession.state.value.isLocked
+                    ) {
+                        hideDialog()
                     }
                 }
         }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -58,7 +57,6 @@ import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 @Composable
 fun WooPosSettingsScreen(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    onKeepBehindLockChanged: (Boolean) -> Unit,
 ) {
     val containerViewModel: WooPosSettingsViewModel = hiltViewModel()
     val state by containerViewModel.state.collectAsState()
@@ -72,12 +70,6 @@ fun WooPosSettingsScreen(
     val backHandler = {
         containerViewModel.onSettingsClosed()
         onNavigationEvent(WooPosNavigationEvent.GoBack)
-    }
-
-    val keepBehindLock = state.dialogState.keepsSettingsBehindLock
-    SideEffect { onKeepBehindLockChanged(keepBehindLock) }
-    LaunchedEffect(containerViewModel) {
-        containerViewModel.closeRequested.collect { backHandler() }
     }
 
     val isPhoneLayout = LocalContext.current.isWooPosPhoneLayout()

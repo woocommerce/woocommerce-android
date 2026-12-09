@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 
 internal const val SETTINGS_CATEGORY_KEY = "category"
-internal const val KEEP_BEHIND_LOCK_KEY = "woo_pos_settings_keep_behind_lock"
 private const val SETTINGS_PATH = "$HOME_ROUTE/settings"
 internal const val SETTINGS_ROUTE = "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY={$SETTINGS_CATEGORY_KEY}"
 
@@ -22,14 +21,12 @@ fun NavController.navigateToSettingsScreen(category: WooPosSettingsCategory? = n
     navigate(category?.let { "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}" } ?: SETTINGS_PATH)
 }
 
-internal fun NavController.closeSettingsOnLock() {
-    val entry = currentBackStackEntry ?: return
-    val shouldClose = when (entry.destination.route) {
-        SETTINGS_ROUTE -> entry.savedStateHandle.get<Boolean>(KEEP_BEHIND_LOCK_KEY) != true
-        WEBVIEW_DESTINATION -> previousBackStackEntry?.destination?.route == SETTINGS_ROUTE
-        else -> false
+internal fun NavController.closeSettingsWebPageOnLock() {
+    if (currentDestination?.route == WEBVIEW_DESTINATION &&
+        previousBackStackEntry?.destination?.route == SETTINGS_ROUTE
+    ) {
+        popBackStack()
     }
-    if (shouldClose) popBackStack(SETTINGS_ROUTE, inclusive = true)
 }
 
 fun NavGraphBuilder.settingsScreen(
@@ -64,10 +61,7 @@ fun NavGraphBuilder.settingsScreen(
                 targetOffsetX = { fullWidth -> fullWidth },
             )
         },
-    ) { entry ->
-        WooPosSettingsScreen(
-            onNavigationEvent = onNavigationEvent,
-            onKeepBehindLockChanged = { entry.savedStateHandle[KEEP_BEHIND_LOCK_KEY] = it },
-        )
+    ) {
+        WooPosSettingsScreen(onNavigationEvent = onNavigationEvent)
     }
 }

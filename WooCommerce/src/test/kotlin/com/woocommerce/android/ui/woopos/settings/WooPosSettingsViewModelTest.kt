@@ -29,10 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -513,8 +511,6 @@ class WooPosSettingsViewModelTest {
         runTest {
             // GIVEN
             val viewModel = createViewModelWithNoEvents()
-            var closeRequests = 0
-            backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
             viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
             viewModel.showAppPinningGuide()
             viewModel.showAppPinningGuideSlide(TURN_ON)
@@ -524,10 +520,8 @@ class WooPosSettingsViewModelTest {
             advanceUntilIdle()
             sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
             advanceUntilIdle()
-            runCurrent()
 
             // THEN
-            assertThat(closeRequests).isZero()
             assertThat(viewModel.state.value.dialogState).isEqualTo(guideOn(TURN_ON))
             assertThat(viewModel.state.value.currentDestination)
                 .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
@@ -535,54 +529,79 @@ class WooPosSettingsViewModelTest {
         }
 
     @Test
-    fun `given the Security guide behind the lock, when a Cashier unlocks, then Settings closes the guide`() = runTest {
+    fun `given the App Pinning guide behind the lock, when a Cashier unlocks, then Settings returns to the overview`() =
+        runTest {
+            // GIVEN
+            val viewModel = createViewModelWithNoEvents()
+            viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
+            viewModel.showAppPinningGuide()
+            viewModel.showAppPinningGuideSlide(TURN_ON)
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+            advanceUntilIdle()
+            val whileLocked = viewModel.state.value.dialogState
+
+            // WHEN
+            sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
+            assertThat(viewModel.state.value).isEqualTo(WooPosSettingsState())
+        }
+
+    @Test
+    fun `given Security is open, when a Cashier unlocks, then Settings returns to the overview`() = runTest {
         // GIVEN
         val viewModel = createViewModelWithNoEvents()
-        var closeRequests = 0
-        backgroundScope.launch { viewModel.closeRequested.collect { closeRequests++ } }
         viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
-        viewModel.showAppPinningGuide()
-        viewModel.showAppPinningGuideSlide(TURN_ON)
-
-        // WHEN
         sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
         advanceUntilIdle()
-        runCurrent()
-        val whileLocked = viewModel.state.value.dialogState
-        val closesWhileLocked = closeRequests
+
+        // WHEN
         sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
         advanceUntilIdle()
-        runCurrent()
 
         // THEN
-        assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
-        assertThat(closesWhileLocked).isZero()
-        assertThat(closeRequests).isEqualTo(1)
-        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
-        assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
-        assertThat(viewModel.state.value.showingDetail).isFalse()
+        assertThat(viewModel.state.value).isEqualTo(WooPosSettingsState())
     }
 
     @Test
-    fun `when Settings shows each dialog, then only reader and App Pinning dialogs keep Settings behind the lock`() {
+    fun `given the PIN editor is open, when POS locks and Admin unlocks, then only the PIN editor closes`() = runTest {
         // GIVEN
-        val kept = listOf(
-            guideOn(SEARCH_SETTINGS),
-            WooPosSettingsDialogState.CardReaderConnectionDialog,
-            WooPosSettingsDialogState.CardReaderUpdateDialog,
-        )
-        val closed = listOf(
-            WooPosSettingsDialogState.Hidden,
-            WooPosSettingsDialogState.ProductsInfoDialog,
-            WooPosSettingsDialogState.ScanningSetupDialog,
-            WooPosSettingsDialogState.PinSetupDialog(ADMIN, changingPIN = false),
-            WooPosSettingsDialogState.SyncErrorDialog("error"),
-            WooPosSettingsDialogState.ReceiptPrinterSetupDialog,
-        )
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
+        viewModel.showPinSetupDialog(CASHIER, changingPIN = true)
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        advanceUntilIdle()
+        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+        advanceUntilIdle()
 
         // THEN
-        assertThat(kept.map { it.keepsSettingsBehindLock }).containsOnly(true)
-        assertThat(closed.map { it.keepsSettingsBehindLock }).containsOnly(false)
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
+        assertThat(viewModel.state.value.currentDestination)
+            .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
+    }
+
+    @Test
+    fun `given Card Readers is open, when a Cashier unlocks, then the selected Settings page stays`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.HARDWARE)
+        viewModel.navigateToDetail(WooPosSettingsDetailDestination.Hardware.CardReaders)
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        advanceUntilIdle()
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value.selectedCategory).isEqualTo(WooPosSettingsCategory.HARDWARE)
+        assertThat(viewModel.state.value.currentDestination)
+            .isEqualTo(WooPosSettingsDetailDestination.Hardware.CardReaders)
+        assertThat(viewModel.state.value.showingDetail).isTrue()
     }
 
     @Test

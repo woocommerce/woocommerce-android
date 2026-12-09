@@ -18,6 +18,11 @@ data class WooPosSettingsState(
 ) : Parcelable {
     val canGoBack: Boolean
         get() = currentDestination.parentDestination != null
+
+    internal val isSecurityOpen: Boolean
+        get() = currentDestination is WooPosSettingsDetailDestination.Security ||
+            dialogState is WooPosSettingsDialogState.PinSetupDialog ||
+            dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
 }
 
 sealed class WooPosSettingsDetailDestination : Parcelable {
@@ -184,8 +189,3 @@ sealed class WooPosSettingsDialogState : Parcelable {
     @Parcelize
     data object ReceiptPrinterSetupDialog : WooPosSettingsDialogState()
 }
-
-internal val WooPosSettingsDialogState.keepsSettingsBehindLock: Boolean
-    get() = this is WooPosSettingsDialogState.AppPinningGuideDialog ||
-        this is WooPosSettingsDialogState.CardReaderConnectionDialog ||
-        this is WooPosSettingsDialogState.CardReaderUpdateDialog

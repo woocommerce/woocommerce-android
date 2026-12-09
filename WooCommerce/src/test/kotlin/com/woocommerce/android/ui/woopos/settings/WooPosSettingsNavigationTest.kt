@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.settings
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -18,65 +17,65 @@ class WooPosSettingsNavigationTest {
     @Test
     fun `given a payment result is open, when POS locks, then the payment result stays`() {
         // GIVEN
-        val payment = entry("paymentsuccess")
+        val payment = destination("paymentsuccess")
         val settings = entry(SETTINGS_ROUTE)
-        whenever(controller.currentBackStackEntry).thenReturn(payment)
+        whenever(controller.currentDestination).thenReturn(payment)
         whenever(controller.previousBackStackEntry).thenReturn(settings)
 
         // WHEN
-        controller.closeSettingsOnLock()
+        controller.closeSettingsWebPageOnLock()
 
         // THEN
-        verify(controller, never()).popBackStack(SETTINGS_ROUTE, inclusive = true)
+        verify(controller, never()).popBackStack()
     }
 
     @Test
-    fun `given ordinary Settings is open, when POS locks, then POS returns to the register`() {
+    fun `given Settings is open, when POS locks, then Settings stays`() {
         // GIVEN
-        val settings = entry(SETTINGS_ROUTE)
-        whenever(controller.currentBackStackEntry).thenReturn(settings)
+        val settings = destination(SETTINGS_ROUTE)
+        whenever(controller.currentDestination).thenReturn(settings)
 
         // WHEN
-        controller.closeSettingsOnLock()
+        controller.closeSettingsWebPageOnLock()
 
         // THEN
-        verify(controller).popBackStack(SETTINGS_ROUTE, inclusive = true)
+        verify(controller, never()).popBackStack()
     }
 
     @Test
-    fun `given Settings shows a dialog kept behind the lock, when POS locks, then Settings stays`() {
+    fun `given a web page opened from Settings, when POS locks, then only the web page closes`() {
         // GIVEN
-        val settings = entry(SETTINGS_ROUTE, keepsDialog = true)
-        whenever(controller.currentBackStackEntry).thenReturn(settings)
-
-        // WHEN
-        controller.closeSettingsOnLock()
-
-        // THEN
-        verify(controller, never()).popBackStack(SETTINGS_ROUTE, inclusive = true)
-    }
-
-    @Test
-    fun `given a page opened from Settings, when POS locks, then the page and Settings close together`() {
-        // GIVEN
-        val web = entry(WEBVIEW_DESTINATION)
+        val web = destination(WEBVIEW_DESTINATION)
         val settings = entry(SETTINGS_ROUTE)
-        whenever(controller.currentBackStackEntry).thenReturn(web)
+        whenever(controller.currentDestination).thenReturn(web)
         whenever(controller.previousBackStackEntry).thenReturn(settings)
 
         // WHEN
-        controller.closeSettingsOnLock()
+        controller.closeSettingsWebPageOnLock()
 
         // THEN
-        verify(controller).popBackStack(SETTINGS_ROUTE, inclusive = true)
+        verify(controller).popBackStack()
     }
 
-    private fun entry(route: String, keepsDialog: Boolean = false): NavBackStackEntry {
-        val savedState = SavedStateHandle(mapOf(KEEP_BEHIND_LOCK_KEY to keepsDialog))
-        val destination = mock<NavDestination> { on { this.route } doReturn route }
-        return mock {
-            on { this.destination } doReturn destination
-            on { savedStateHandle } doReturn savedState
-        }
+    @Test
+    fun `given a web page outside Settings, when POS locks, then the Settings rule leaves it alone`() {
+        // GIVEN
+        val web = destination(WEBVIEW_DESTINATION)
+        val home = entry("home")
+        whenever(controller.currentDestination).thenReturn(web)
+        whenever(controller.previousBackStackEntry).thenReturn(home)
+
+        // WHEN
+        controller.closeSettingsWebPageOnLock()
+
+        // THEN
+        verify(controller, never()).popBackStack()
     }
+
+    private fun entry(route: String): NavBackStackEntry {
+        val destination = destination(route)
+        return mock { on { this.destination } doReturn destination }
+    }
+
+    private fun destination(route: String): NavDestination = mock { on { this.route } doReturn route }
 }
