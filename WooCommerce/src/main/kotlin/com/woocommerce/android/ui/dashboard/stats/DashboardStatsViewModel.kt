@@ -182,9 +182,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
             )
         )
 
-        val isRangeChanged = dateRangeState.value?.rangeSelection?.selectionType != SelectionType.CUSTOM ||
-            dateRangeState.value?.customRange != range
-        if (isRangeChanged) trackRangeChange(SelectionType.CUSTOM)
+        trackRangeChangeIfNeeded(SelectionType.CUSTOM, customRange = range)
 
         viewModelScope.launch {
             customDateRangeDataStore.updateDateRange(range)
@@ -480,13 +478,12 @@ class DashboardStatsViewModel @AssistedInject constructor(
             )
         }
 
-    private fun trackRangeChangeIfNeeded(selectionType: SelectionType) {
-        if (dateRangeState.value?.rangeSelection?.selectionType != selectionType) {
-            trackRangeChange(selectionType)
-        }
-    }
+    private fun trackRangeChangeIfNeeded(selectionType: SelectionType, customRange: StatsTimeRange? = null) {
+        val currentState = dateRangeState.value
+        val isRangeChanged = currentState?.rangeSelection?.selectionType != selectionType ||
+            (customRange != null && currentState.customRange != customRange)
+        if (!isRangeChanged) return
 
-    private fun trackRangeChange(selectionType: SelectionType) {
         analyticsTrackerWrapper.track(
             AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
             mapOf(AnalyticsTracker.KEY_RANGE to selectionType.toDashBoardTrackingGranularityString())
