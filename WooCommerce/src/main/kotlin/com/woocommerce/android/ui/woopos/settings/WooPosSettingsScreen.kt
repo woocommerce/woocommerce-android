@@ -164,9 +164,8 @@ private fun WooPosSettingsContent(
                 onShowAppPinningGuide = onShowAppPinningGuide,
                 onShowScanningSetupDialog = onShowScanningSetupDialog,
                 onNavigationEvent = onNavigationEvent,
+                listDetailMode = listDetailMode,
                 modifier = Modifier.fillMaxSize(),
-                showBackOnRoot = isSinglePane,
-                registerBackHandler = !isSinglePane,
             )
         },
     )

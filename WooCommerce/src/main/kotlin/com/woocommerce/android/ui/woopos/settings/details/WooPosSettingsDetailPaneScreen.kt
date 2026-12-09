@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -56,12 +57,14 @@ fun WooPosSettingsDetailPaneScreen(
     onShowAppPinningGuide: () -> Unit,
     onShowScanningSetupDialog: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
+    listDetailMode: WooPosListDetailMode,
     modifier: Modifier = Modifier,
-    showBackOnRoot: Boolean = false,
-    registerBackHandler: Boolean = true,
 ) {
     val currentDestination = state.currentDestination
-    val showBack = state.canGoBack || showBackOnRoot
+    val showBack = when (listDetailMode) {
+        is WooPosListDetailMode.SinglePane -> true
+        WooPosListDetailMode.DualPane -> state.canGoBack
+    }
     val pinSetupRole = (state.dialogState as? WooPosSettingsDialogState.PinSetupDialog)?.role
     val transition = updateTransition(currentDestination, label = "settings_detail_animation")
     val securityViewModel = if (currentDestination is WooPosSettingsDetailDestination.Security ||
@@ -86,7 +89,7 @@ fun WooPosSettingsDetailPaneScreen(
         }
     }
 
-    BackHandler(enabled = registerBackHandler && showBack) {
+    BackHandler(enabled = listDetailMode is WooPosListDetailMode.DualPane && showBack) {
         onBack()
     }
 
