@@ -122,11 +122,7 @@ class WooPosAccessSession @Inject constructor(
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
         }
         if (_state.value.isLocked) {
-            when {
-                previous is WooPosAccessSessionState.Unlocked -> trackLock(LockReason.FAIL_CLOSED)
-                !retrying && (!previous.isLocked || previous.status == WooPosPINEntryStatus.Initializing) ->
-                    trackLock(LockReason.ENTRY)
-            }
+            trackInitializationLock(previous, retrying)
             refreshWait()
         }
     }
@@ -179,6 +175,14 @@ class WooPosAccessSession @Inject constructor(
 
     private fun trackLock(reason: LockReason) {
         if (isSessionCurrent) analytics.track(Event.Locked(reason))
+    }
+
+    private fun trackInitializationLock(previous: WooPosAccessSessionState, retrying: Boolean) {
+        when {
+            previous is WooPosAccessSessionState.Unlocked -> trackLock(LockReason.FAIL_CLOSED)
+            !retrying && (!previous.isLocked || previous.status == WooPosPINEntryStatus.Initializing) ->
+                trackLock(LockReason.ENTRY)
+        }
     }
 
     suspend fun unlock(pin: String) {
