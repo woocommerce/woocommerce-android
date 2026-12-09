@@ -21,7 +21,8 @@ internal class InteracRefundManager(
         emit(CardInteracRefundStatus.CollectingInteracRefund)
         val status = processRefundAction.processRefund(
             refundParameters.toStripeRefundParameters(paymentsUtils),
-            refundConfig.toStripeRefundConfiguration()
+            refundConfig.toStripeRefundConfiguration(),
+            refundConfig.onCollectionCancellationAvailable,
         )
         when (status) {
             is ProcessRefundAction.ProcessRefundStatus.Success -> {

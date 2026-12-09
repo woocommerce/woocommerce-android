@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.orders.details.refund
 
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentController
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentEvent
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState
@@ -10,6 +11,10 @@ import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardRea
 import com.woocommerce.android.ui.payments.refunds.PaymentChargeRepository
 import com.woocommerce.android.ui.woopos.home.totals.WooPosCardReaderPaymentControllerFactory
 import com.woocommerce.android.ui.woopos.orders.WooPosLoadPaymentGateway
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentOwner
 import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -41,6 +46,8 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private val cardReaderPaymentControllerFactory: WooPosCardReaderPaymentControllerFactory,
     private val resourceProvider: ResourceProvider,
     private val uiStringParser: UiStringParser,
+    private val autoLock: WooPosAutoLock,
+    private val accessSession: WooPosAccessSession,
 ) {
     @Suppress("TooGenericExceptionCaught")
     fun submit(request: WooPosRefundSubmissionRequest): Flow<WooPosRefundSubmissionState> = channelFlow {
@@ -320,16 +327,26 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private suspend fun ProducerScope<WooPosRefundSubmissionState>.submitInteracRefund(
         request: WooPosRefundSubmissionRequest,
     ) {
+        if (accessSession.state.value.isLocked) {
+            trySendState(
+                WooPosRefundSubmissionState.Failure(
+                    message = resourceProvider.getString(R.string.card_reader_interac_refund_refund_failed_cancelled),
+                    canRetry = false,
+                )
+            )
+            return
+        }
         val controller = createInteracRefundController(request)
         val refundSessionState = InteracRefundSessionState()
         val stateJob = listenToInteracRefundState(request, controller, refundSessionState)
         val eventJob = listenToInteracRefundEvents(request, controller, refundSessionState)
-
-        WooLog.i(WooLog.T.POS, "WooPosRefund: starting Interac reader refund orderId=${request.orderId}")
-        controller.start()
-
-        awaitClose {
-            WooLog.i(WooLog.T.POS, "WooPosRefund: closing Interac reader refund orderId=${request.orderId}")
+        val owner = PaymentOwner(controller::requestRefundCollectionCancellation)
+        autoLock.onPaymentActivityChanged(owner, PaymentActivity.Collecting)
+        try {
+            WooLog.i(WooLog.T.POS, "WooPosRefund: starting Interac reader refund orderId=${request.orderId}")
+            controller.start()
+            awaitClose()
+        } finally {
             stateJob.cancel()
             eventJob.cancel()
             refundSessionState.exitFallbackJob?.cancel()
@@ -340,6 +357,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                     it
                 )
             }
+            autoLock.onPaymentActivityChanged(owner, PaymentActivity.Idle)
         }
     }
 
@@ -384,6 +402,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             }
 
             is CardReaderInteracRefundState.CollectingInteracRefund -> {
+                refundSessionState.collectionStarted = true
                 WooLog.i(
                     WooLog.T.POS,
                     "WooPosRefund: reader refund collecting card " +
@@ -398,6 +417,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             }
 
             is CardReaderInteracRefundState.ProcessingInteracRefund -> {
+                refundSessionState.collectionStarted = true
                 WooLog.i(WooLog.T.POS, "WooPosRefund: reader refund processing orderId=${request.orderId}")
                 trySendState(WooPosRefundSubmissionState.ProcessingReaderRefund)
             }
@@ -456,12 +476,24 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 "errorType=${state.errorType}, " +
                 "retryable=${state.onRetry != null}"
         )
+        val unconfirmed = accessSession.isEnabled && when (state.errorType) {
+            InteracRefundFlowError.Generic,
+            InteracRefundFlowError.NoNetwork,
+            InteracRefundFlowError.Server,
+            InteracRefundFlowError.Unknown,
+            InteracRefundFlowError.Declined.DuplicateTransaction -> true
+            else -> false
+        }
         trySendState(
-            WooPosRefundSubmissionState.Failure(
-                message = uiStringParser.asString(state.errorType.message),
-                retryCardRefund = state.onRetry != null,
-                canRetry = state.onRetry != null,
-            )
+            if (unconfirmed) {
+                unconfirmedRefund()
+            } else {
+                WooPosRefundSubmissionState.Failure(
+                    message = uiStringParser.asString(state.errorType.message),
+                    retryCardRefund = state.onRetry != null,
+                    canRetry = state.onRetry != null,
+                )
+            }
         )
         refundSessionState.markTerminalStateSent()
         close()
@@ -503,6 +535,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         event: CardReaderPaymentEvent,
         refundSessionState: InteracRefundSessionState,
     ) {
+        if (refundSessionState.terminalStateSent || refundSessionState.terminalRefundSucceeded) return
         when (event) {
             is CardReaderPaymentEvent.ShowErrorMessage -> {
                 handleReaderErrorEvent(request, event, refundSessionState)
@@ -578,14 +611,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         request: WooPosRefundSubmissionRequest,
         refundSessionState: InteracRefundSessionState,
     ) {
-        if (refundSessionState.terminalStateSent || refundSessionState.terminalRefundSucceeded) {
-            WooLog.i(
-                WooLog.T.POS,
-                "WooPosRefund: reader refund controller exit event ignored orderId=${request.orderId}"
-            )
-            return
-        }
-
         WooLog.i(
             WooLog.T.POS,
             "WooPosRefund: reader refund controller exit event received; " +
@@ -603,10 +628,14 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 refundSessionState.terminalStateSent = true
                 refundSessionState.exitFallbackJob = null
                 trySendState(
-                    WooPosRefundSubmissionState.Failure(
-                        message = resourceProvider.getString(R.string.error_generic),
-                        canRetry = false,
-                    )
+                    if (refundSessionState.collectionStarted && accessSession.isEnabled) {
+                        unconfirmedRefund()
+                    } else {
+                        WooPosRefundSubmissionState.Failure(
+                            message = resourceProvider.getString(R.string.error_generic),
+                            canRetry = false,
+                        )
+                    }
                 )
                 close()
             }
@@ -619,7 +648,13 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         trySend(state)
     }
 
+    private fun unconfirmedRefund() = WooPosRefundSubmissionState.Failure(
+        message = resourceProvider.getString(R.string.woopos_refund_outcome_unconfirmed),
+        outcomeUnconfirmed = true,
+    )
+
     private class InteracRefundSessionState {
+        var collectionStarted = false
         var terminalRefundSucceeded = false
         var terminalStateSent = false
         var exitFallbackJob: Job? = null

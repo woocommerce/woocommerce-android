@@ -88,6 +88,7 @@ import com.woocommerce.android.ui.woopos.orders.list.WooPosOrdersListViewModel
 import com.woocommerce.android.ui.woopos.orders.list.WooPosScreenType
 import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 import kotlinx.coroutines.delay
@@ -154,6 +155,7 @@ fun WooPosOrdersScreen(
             pendingOrderSelectionAfterRefundDismiss = null
             pendingOrderSelectionConfirmation = null
             listViewModel.onRefundDismissed()
+            detailViewModel.onBackFromIssueRefund(orderId)
         }
     }
     val detailPaneIssueRefundHandler = remember { WooPosDetailPaneIssueRefundHandler() }
@@ -312,7 +314,7 @@ private fun WooPosOrdersScreen(
     onPendingOrderSelectionConfirmed: () -> Unit = {},
     onNavigationEvent: (WooPosNavigationEvent) -> Unit = {},
 ) {
-    BackHandler { onBackClicked() }
+    BackHandler(enabled = !LocalWooPosLocked.current) { onBackClicked() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isSingleOrderMode) {

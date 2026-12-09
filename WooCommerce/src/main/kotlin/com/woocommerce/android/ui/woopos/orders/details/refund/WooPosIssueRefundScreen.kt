@@ -94,6 +94,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrBut
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
@@ -243,7 +244,15 @@ fun WooPosIssueRefundScreen(
     }
 
     val selectionState = state.toSelectionLayerState(lastSelectionContent)
-    val modalState = state.toModalState()
+    val locked = LocalWooPosLocked.current
+    val modalState = when (val modal = state.toModalState()) {
+        is WooPosRefundState.Error -> if (viewModel.canSubmitRefund()) {
+            modal
+        } else {
+            modal.copy(recovery = WooPosRefundState.Recovery.None)
+        }
+        else -> modal
+    }
     val modalIsProcessing = modalState.isNonCancelableModal()
 
     val handleCancelRefundFlow: () -> Unit = {
@@ -286,7 +295,7 @@ fun WooPosIssueRefundScreen(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !locked) {
         if (modalState != null) {
             handleModalBack()
         } else {
@@ -309,7 +318,7 @@ fun WooPosIssueRefundScreen(
         )
     }
 
-    if (modalState != null) {
+    if (!locked && modalState != null) {
         Dialog(
             onDismissRequest = {
                 if (!modalIsProcessing) {

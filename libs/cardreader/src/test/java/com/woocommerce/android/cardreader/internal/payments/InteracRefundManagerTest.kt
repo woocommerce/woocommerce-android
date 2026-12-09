@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -67,7 +68,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given process refund success, when refund starts, then InteracRefundSuccess is emitted`() =
         testBlocking {
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Success(mock()))
             val result = manager.refundInteracPayment(createRefundParams(), refundConfig)
                 .takeUntil(CardInteracRefundStatus.InteracRefundSuccess::class).toList()
@@ -78,7 +79,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given process refund failure, when refund starts, then failure is emitted`() =
         testBlocking {
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Failure(mock()))
             whenever(refundErrorMapper.mapTerminalError(any(), any()))
                 .thenReturn(
@@ -93,7 +94,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     fun `given process refund failure, when refund starts, then failure message is captured`() =
         testBlocking {
             val expectedErrorMessage = "Generic Error"
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Failure(mock()))
             whenever(refundErrorMapper.mapTerminalError(any(), any()))
                 .thenReturn(
@@ -111,7 +112,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     fun `given process refund failure, when refund starts, then failure type is captured`() =
         testBlocking {
             val expectedErrorType = DeclinedByBackendError.Unknown
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Failure(mock()))
             whenever(refundErrorMapper.mapTerminalError(any(), any()))
                 .thenReturn(
@@ -129,7 +130,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     fun `given process refund failure, when refund starts, then refund params is captured`() =
         testBlocking {
             val expectedRefundParams = createRefundParams()
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Failure(mock()))
             whenever(refundErrorMapper.mapTerminalError(any(), any()))
                 .thenReturn(
@@ -150,7 +151,7 @@ class InteracRefundManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given process refund failure, when refund starts, then flow terminates`() =
         testBlocking {
-            whenever(processRefundAction.processRefund(any(), any()))
+            whenever(processRefundAction.processRefund(any(), any(), isNull()))
                 .thenReturn(ProcessRefundAction.ProcessRefundStatus.Failure(mock()))
             val result = withTimeoutOrNull(TIMEOUT) {
                 manager.refundInteracPayment(createRefundParams(), refundConfig).toList()

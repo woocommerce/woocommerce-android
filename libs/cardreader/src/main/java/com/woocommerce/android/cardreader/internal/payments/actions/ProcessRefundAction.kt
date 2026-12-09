@@ -14,10 +14,15 @@ internal class ProcessRefundAction(private val terminal: TerminalWrapper) {
 
     suspend fun processRefund(
         refundParameters: ProcessRefundParameters,
-        refundConfiguration: CollectRefundConfiguration
+        refundConfiguration: CollectRefundConfiguration,
+        onCollectionCancellationAvailable: ((() -> Unit) -> Unit)? = null,
     ): ProcessRefundStatus {
         return try {
-            val refund = terminal.processRefund(refundParameters, refundConfiguration)
+            val refund = if (onCollectionCancellationAvailable == null) {
+                terminal.processRefund(refundParameters, refundConfiguration)
+            } else {
+                terminal.processRefund(refundParameters, refundConfiguration, onCollectionCancellationAvailable)
+            }
             ProcessRefundStatus.Success(refund)
         } catch (e: TerminalException) {
             ProcessRefundStatus.Failure(e)

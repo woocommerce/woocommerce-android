@@ -13,7 +13,13 @@ import com.woocommerce.android.ui.payments.refunds.ServerRefundAvailabilityCache
 import com.woocommerce.android.ui.woopos.cardreader.WooPosCardReaderFacade
 import com.woocommerce.android.ui.woopos.common.data.WooPosRetrieveOrderRefunds
 import com.woocommerce.android.ui.woopos.orders.WooPosGetPaymentMethod
+import com.woocommerce.android.ui.woopos.orders.WooPosOrdersCoordinator
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
@@ -26,6 +32,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -174,6 +181,13 @@ class WooPosRefundViewModelTest {
         }
     }
 
+    private val coordinator = WooPosOrdersCoordinator()
+    private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
+    private val accessSession: WooPosAccessSession = mock {
+        on { state }.thenReturn(sessionState)
+        on { allows(WooPosCapability.ISSUE_REFUNDS) }.thenReturn(true)
+    }
+
     private fun createViewModel(): WooPosRefundViewModel {
         return WooPosRefundViewModel(
             orderId = testOrderId,
@@ -201,6 +215,8 @@ class WooPosRefundViewModelTest {
             refundSubmissionProcessor = refundSubmissionProcessor,
             analyticsTracker = analyticsTracker,
             cardReaderFacade = cardReaderFacade,
+            coordinator = coordinator,
+            accessSession = accessSession,
         )
     }
 
@@ -1185,6 +1201,73 @@ class WooPosRefundViewModelTest {
             assertThat(successState.orderId).isEqualTo(testOrderId)
             assertThat(successState.orderNumber).isEqualTo("#456")
         }
+
+    @Test
+    fun `given a submitted refund, when Cashier unlocks, then the original result survives and retry needs approval`() =
+        runTest {
+            val completion = CompletableDeferred<WooPosRefundSubmissionState>()
+            val approval = WooPosAccessSession.ApprovalScope(1, 0)
+            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
+            whenever(accessSession.approvalScope()).thenReturn(approval)
+            coordinator.approveRefund(testOrderId, accessSession)
+            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+            whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+            whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+            whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+                flow {
+                    emit(WooPosRefundSubmissionState.WaitingForCard())
+                    emit(completion.await())
+                }
+            )
+
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            whenever(accessSession.approvalScope()).thenReturn(null)
+            assertThat(viewModel.onDismissRequest()).isFalse()
+            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+            coordinator.selectOrder(testOrderId + 1)
+
+            completion.complete(WooPosRefundSubmissionState.Success)
+            advanceUntilIdle()
+
+            assertThat((viewModel.state.value as WooPosRefundState.RefundSuccess).orderId).isEqualTo(testOrderId)
+            viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
+            advanceUntilIdle()
+            verify(refundSubmissionProcessor).submit(argThat { orderId == testOrderId })
+        }
+
+    @Test
+    fun `given an uncertain refund, when reopening orders, then only its original order stays blocked`() = runTest {
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+        whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+            flowOf(WooPosRefundSubmissionState.Failure("Check order", outcomeUnconfirmed = true))
+        )
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+
+        viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+        advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
+        coordinator.closeRefund()
+        viewModel.viewModelScope.cancel()
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+
+        assertThat((viewModel.state.value as WooPosRefundState.Error).recovery).isEqualTo(WooPosRefundState.Recovery.None)
+        viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
+        verify(refundSubmissionProcessor).submit(argThat { orderId == testOrderId })
+        assertThat(coordinator.blockedRefundOrders.keys).containsExactly(testOrderId)
+    }
 
     @Test
     fun `given interac refund requires reader connection, when reader connects, then refund resumes`() =

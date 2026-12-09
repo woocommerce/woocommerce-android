@@ -35,7 +35,7 @@ class WooPosAutoLock @Inject constructor(
     private val userActivity = MutableStateFlow(0L)
     private val foregrounded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var inactivityDeadline: Long? = null
-    internal class PaymentOwner
+    internal class PaymentOwner(val onBackgroundLock: (() -> Unit)? = null)
 
     internal enum class PaymentActivity { Idle, Collecting, TapToPay }
 
@@ -91,13 +91,22 @@ class WooPosAutoLock @Inject constructor(
 
     internal fun onPaymentActivityChanged(owner: PaymentOwner, activity: PaymentActivity) {
         if (activity == PaymentActivity.Idle) activePayments.remove(owner) else activePayments[owner] = activity
-        _isPaymentInProgress.value = activePayments.isNotEmpty()
+        val paying = activePayments.isNotEmpty()
+        if (_isPaymentInProgress.value == paying) return
+        _isPaymentInProgress.value = paying
+        if (!paying && owner.onBackgroundLock != null) {
+            inactivityDeadline = null
+            onUserActivity()
+        }
     }
 
     suspend fun onAppBackgrounded() {
         // Stripe's Tap to Pay screen runs in another process, so showing it also stops this app's activities.
         if (PaymentActivity.TapToPay in activePayments.values) return
-        if (isUnlocked && preferences().locksInBackground) lockUnlockedSession(LockReason.BACKGROUND)
+        if (!isUnlocked || !preferences().locksInBackground) return
+        if (!isUnlocked) return
+        accessSession.lock(LockReason.BACKGROUND)
+        activePayments.keys.toList().forEach { it.onBackgroundLock?.invoke() }
     }
 
     suspend fun onNewOrderStarted() {

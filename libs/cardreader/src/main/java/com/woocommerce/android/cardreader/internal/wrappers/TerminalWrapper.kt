@@ -3,8 +3,10 @@ package com.woocommerce.android.cardreader.internal.wrappers
 import android.app.Application
 import androidx.annotation.RequiresPermission
 import com.stripe.stripeterminal.Terminal
+import com.stripe.stripeterminal.external.callable.Callback
 import com.stripe.stripeterminal.external.callable.ConnectionTokenProvider
 import com.stripe.stripeterminal.external.callable.PaymentIntentCallback
+import com.stripe.stripeterminal.external.callable.RefundCallback
 import com.stripe.stripeterminal.external.callable.TerminalListener
 import com.stripe.stripeterminal.external.models.CollectPaymentIntentConfiguration
 import com.stripe.stripeterminal.external.models.CollectRefundConfiguration
@@ -15,6 +17,7 @@ import com.stripe.stripeterminal.external.models.DiscoveryConfiguration
 import com.stripe.stripeterminal.external.models.LocaleConfig
 import com.stripe.stripeterminal.external.models.PaymentIntent
 import com.stripe.stripeterminal.external.models.PaymentIntentParameters
+import com.stripe.stripeterminal.external.models.PaymentStatus
 import com.stripe.stripeterminal.external.models.ProcessRefundParameters
 import com.stripe.stripeterminal.external.models.Reader
 import com.stripe.stripeterminal.external.models.ReaderSupportResult
@@ -135,6 +138,31 @@ internal class TerminalWrapper {
         refundParameters: ProcessRefundParameters,
         refundConfiguration: CollectRefundConfiguration
     ): Refund = Terminal.getInstance().processRefund(refundParameters, refundConfiguration)
+
+    suspend fun processRefund(
+        refundParameters: ProcessRefundParameters,
+        refundConfiguration: CollectRefundConfiguration,
+        onCollectionCancellationAvailable: (() -> Unit) -> Unit,
+    ): Refund = suspendCancellableCoroutine { continuation ->
+        val terminal = Terminal.getInstance()
+        val operation = terminal.processRefund(refundParameters, refundConfiguration, object : RefundCallback {
+            override fun onSuccess(refund: Refund) = continuation.resume(refund)
+            override fun onFailure(e: TerminalException) = continuation.resumeWithException(e)
+        })
+        val cancellationCallback = object : Callback {
+            override fun onSuccess() = Unit
+            override fun onFailure(e: TerminalException) = Unit
+        }
+        continuation.invokeOnCancellation {
+            if (!operation.isCompleted) operation.cancel(cancellationCallback)
+        }
+        onCollectionCancellationAvailable {
+            // The refund callback still owns the outcome, including a race with processing.
+            if (terminal.paymentStatus == PaymentStatus.WAITING_FOR_INPUT && !operation.isCompleted) {
+                operation.cancel(cancellationCallback)
+            }
+        }
+    }
 
     fun installSoftwareUpdate() = Terminal.getInstance().installAvailableUpdate()
 

@@ -14,6 +14,9 @@ import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardRea
 import com.woocommerce.android.ui.payments.refunds.PaymentChargeRepository
 import com.woocommerce.android.ui.woopos.home.totals.WooPosCardReaderPaymentControllerFactory
 import com.woocommerce.android.ui.woopos.orders.WooPosLoadPaymentGateway
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -97,6 +100,9 @@ class WooPosRefundSubmissionProcessorTest {
 
     private lateinit var processor: WooPosRefundSubmissionProcessor
 
+    private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
+    private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(sessionState) }
+
     @Before
     fun setUp() = runTest {
         whenever(selectedSite.get()).thenReturn(site)
@@ -135,6 +141,8 @@ class WooPosRefundSubmissionProcessorTest {
             cardReaderPaymentControllerFactory = cardReaderPaymentControllerFactory,
             resourceProvider = resourceProvider,
             uiStringParser = uiStringParser,
+            autoLock = mock<WooPosAutoLock>(),
+            accessSession = accessSession,
         )
     }
 
