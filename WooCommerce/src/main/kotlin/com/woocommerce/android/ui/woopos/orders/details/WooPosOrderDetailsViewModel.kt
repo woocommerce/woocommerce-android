@@ -72,6 +72,7 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     private var refreshOrderJob: Job? = null
     private var cachedRefundData: CachedRefundData? = null
     private var lastRequestedOrderId: Long? = null
+    private val refundOwner = Any()
 
     init {
         if (singleOrderId != null) {
@@ -159,11 +160,12 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     }
 
     internal fun bindRefundToSession(orderId: Long) {
-        coordinator.approveRefund(orderId, accessSession)
+        coordinator.approveRefund(orderId, refundOwner, accessSession)
     }
 
     internal fun activeRefundOrderId(orderId: Long?): Long? = orderId?.takeIf {
-        coordinator.submittedRefundOrderId.value == it || coordinator.canSubmitRefund(it, accessSession)
+        coordinator.isUnprotected(accessSession) || coordinator.ownsRefund(it, refundOwner) &&
+            (coordinator.submittedRefundOrderId.value == it || coordinator.canSubmitRefund(it, accessSession))
     }
 
     internal suspend fun awaitRefundRetirement(orderId: Long) {

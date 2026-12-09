@@ -760,9 +760,9 @@ class WooPosRefundViewModel @AssistedInject constructor(
         refundFlow: RefundFlow,
     ) {
         val error = mapRefundFailure(submissionState)
-        if (error is WooPosRefundState.Error &&
-            (submissionState.outcomeUnconfirmed || accessSession.isEnabled && submissionState.retryBackendNotificationOnly)
-        ) {
+        val needsReconciliation = submissionState.outcomeUnconfirmed ||
+            (accessSession.isEnabled && submissionState.retryBackendNotificationOnly)
+        if (error is WooPosRefundState.Error && needsReconciliation) {
             coordinator.blockedRefundOrders[orderId] = error.message
         }
         _state.value = error

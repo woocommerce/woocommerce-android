@@ -1210,7 +1210,7 @@ class WooPosRefundViewModelTest {
             sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
             whenever(accessSession.approvalScope()).thenReturn(approval)
             whenever(accessSession.isEnabled).thenReturn(true)
-            coordinator.approveRefund(testOrderId, accessSession)
+            coordinator.approveRefund(testOrderId, Any(), accessSession)
             whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
             whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
             whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
@@ -1264,7 +1264,8 @@ class WooPosRefundViewModelTest {
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
 
-        assertThat((viewModel.state.value as WooPosRefundState.Error).recovery).isEqualTo(WooPosRefundState.Recovery.None)
+        val error = viewModel.state.value as WooPosRefundState.Error
+        assertThat(error.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
         verify(refundSubmissionProcessor).submit(argThat { orderId == testOrderId })
         assertThat(coordinator.blockedRefundOrders.keys).containsExactly(testOrderId)
