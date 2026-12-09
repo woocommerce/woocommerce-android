@@ -18,6 +18,7 @@
 - [*] Orders: tapping Next on the refund screen while offline now says the network is unavailable, instead of "Something went wrong with the refund" [https://github.com/woocommerce/woocommerce-android/pull/17002]
 - [*] Orders: a customer note or shipping address added to an order now shows right away in order details, instead of only after reopening the order [https://github.com/woocommerce/woocommerce-android/pull/17001]
 - [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
+- [*] [POS] The card reader connection screen now slides in and out on phones and fades in and out on tablets, instead of appearing and disappearing at once [https://github.com/woocommerce/woocommerce-android/pull/17005]
 - [*] [POS] Tapping Continue on the refund screen while offline now asks to check the internet connection, instead of "Couldn't calculate the refund total" [https://github.com/woocommerce/woocommerce-android/pull/17007]
 
 
