@@ -17,6 +17,7 @@ import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSetting
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.analyticsProperties
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -93,7 +94,18 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
         val id = selectedSite.getOrNull()?.id ?: return
         if (_state.value !is Protected || !canManagePINs()) return
         viewModelScope.launch {
-            val saved = lockSettings.update(id, change)
+            var changes: Map<String, Any> = emptyMap()
+            val saved = lockSettings.update(id) { previous ->
+                val updated = change(previous)
+                val previousProperties = previous.analyticsProperties
+                changes = updated.analyticsProperties.filter { (key, value) -> previousProperties[key] != value }
+                updated
+            }
+            if (saved && isSelected(id)) {
+                changes.forEach { (setting, value) ->
+                    analytics.track(Event.LockSettingChanged(setting, value.toString()))
+                }
+            }
             if (isSelected(id) && canManagePINs()) {
                 _state.update { state ->
                     if (state is Protected) state.copy(lockPreferencesSaveFailed = !saved) else state

@@ -66,6 +66,9 @@ class WooPosPINIntegrationTest {
     @Inject
     lateinit var analyticsTracker: WooPosAnalyticsTracker
 
+    @Inject
+    lateinit var applicationLockSettings: WooPosLockSettings
+
     private var preferencesVersion = 0
     private val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(baseContext.noBackupFilesDir, "pin-integration-test")
@@ -109,6 +112,11 @@ class WooPosPINIntegrationTest {
             if (::appScope.isInitialized) appScope.cancel()
             AppPrefs.init(baseContext)
         }
+    }
+
+    @Test
+    fun applicationScopeResolvesLockSettingsWithoutAnActivity() {
+        assertThat(applicationLockSettings).isNotNull()
     }
 
     @Test
@@ -203,7 +211,7 @@ class WooPosPINIntegrationTest {
         try {
             val autoLock = WooPosAutoLock(
                 session,
-                WooPosLockSettings(lockPreferences, rolesAnalytics(createLimiter()), selectedSite),
+                WooPosLockSettings(lockPreferences),
                 selectedSite,
                 WooPosElapsedTime(),
             )
@@ -317,7 +325,7 @@ class WooPosPINIntegrationTest {
             selectedSite,
             limiter,
             analytics,
-            WooPosLockSettings(preferences, analytics, selectedSite)
+            WooPosLockSettings(preferences)
         )
     }
 

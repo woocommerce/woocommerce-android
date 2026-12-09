@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole.CASHIER
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
@@ -125,11 +126,87 @@ class WooPosSettingsSecurityViewModelTest {
         // GIVEN
         givenAdminSession(ADMIN)
         val changed = WooPosLockPreferences(locksAfterSale = true)
-        val savedPreferences = MutableStateFlow(WooPosLockPreferences())
-        whenever(lockSettings.preferences(1)).thenReturn(savedPreferences)
+        givenLockPreferenceWrites()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(changed)
+        verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "true"))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given Admin changes lock settings, when saved, then every new value is a String`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        givenLockPreferenceWrites()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateBackgroundLock(false)
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+        viewModel.updateBackgroundLock(true)
+        viewModel.updateAfterSaleLock(false)
+        advanceUntilIdle()
+        val timeouts = listOf(
+            WooPosInactivityLockTimeout.NEVER to "never",
+            WooPosInactivityLockTimeout.ONE_MINUTE to "1",
+            WooPosInactivityLockTimeout.TWO_MINUTES to "2",
+            WooPosInactivityLockTimeout.FIVE_MINUTES to "5",
+            WooPosInactivityLockTimeout.TEN_MINUTES to "10",
+            WooPosInactivityLockTimeout.FIFTEEN_MINUTES to "15",
+        )
+        timeouts.forEach { (timeout, _) ->
+            viewModel.updateInactivityTimeout(timeout)
+            advanceUntilIdle()
+        }
+
+        // THEN
+        verify(analytics).track(Event.LockSettingChanged("lock_on_background", "false"))
+        verify(analytics).track(Event.LockSettingChanged("lock_on_background", "true"))
+        verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "true"))
+        verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "false"))
+        timeouts.forEach { (_, value) ->
+            verify(analytics).track(Event.LockSettingChanged("inactivity_timeout", value))
+        }
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given stale displayed settings, when a saved value is selected twice, then only its first change is tracked`() =
+        runTest {
+            // GIVEN
+            givenAdminSession(ADMIN)
+            givenLockPreferenceWrites()
+            whenever(lockSettings.preferences(1)).thenReturn(flowOf(WooPosLockPreferences()))
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.updateAfterSaleLock(true)
+            advanceUntilIdle()
+            viewModel.updateAfterSaleLock(true)
+            advanceUntilIdle()
+
+            // THEN
+            verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "true"))
+            verifyNoMoreInteractions(analytics)
+        }
+
+    @Test
+    fun `given a store changes during a setting save, when it completes, then its event is omitted`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
         whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
-            val change = it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)
-            savedPreferences.value = change(savedPreferences.value)
+            it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)(WooPosLockPreferences())
+            whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
             true
         }
         val viewModel = createViewModel()
@@ -140,7 +217,29 @@ class WooPosSettingsSecurityViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        assertThat((viewModel.state.value as Protected).lockPreferences).isEqualTo(changed)
+        verifyNoInteractions(analytics)
+    }
+
+    @Test
+    fun `given POS locks during a setting save, when it completes, then the committed change is tracked`() = runTest {
+        // GIVEN
+        givenAdminSession(ADMIN)
+        whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
+            it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)(WooPosLockPreferences())
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            true
+        }
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.updateAfterSaleLock(true)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(WooPosSettingsSecurityState.Restricted)
+        verify(analytics).track(Event.LockSettingChanged("lock_after_sale", "true"))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test
@@ -167,7 +266,10 @@ class WooPosSettingsSecurityViewModelTest {
         runTest {
             // GIVEN
             givenAdminSession(ADMIN)
-            whenever(lockSettings.update(eq(1), any())).thenReturn(false)
+            whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
+                it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)(WooPosLockPreferences())
+                false
+            }
             val viewModel = createViewModel()
             advanceUntilIdle()
 
@@ -179,6 +281,7 @@ class WooPosSettingsSecurityViewModelTest {
             val state = viewModel.state.value as Protected
             assertThat(state.lockPreferencesSaveFailed).isTrue()
             assertThat(state.lockPreferences).isEqualTo(WooPosLockPreferences())
+            verifyNoInteractions(analytics)
         }
 
     @Test
@@ -624,6 +727,16 @@ class WooPosSettingsSecurityViewModelTest {
     private suspend fun givenAdminSession(vararg pins: WooPosLocalRole) {
         givenPINs(*pins)
         sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+    }
+
+    private suspend fun givenLockPreferenceWrites() {
+        val preferences = MutableStateFlow(WooPosLockPreferences())
+        whenever(lockSettings.preferences(1)).thenReturn(preferences)
+        whenever(lockSettings.update(eq(1), any())).doSuspendableAnswer {
+            val change = it.getArgument<(WooPosLockPreferences) -> WooPosLockPreferences>(1)
+            preferences.value = change(preferences.value)
+            true
+        }
     }
 
     private suspend fun givenPINs(vararg roles: WooPosLocalRole) {
