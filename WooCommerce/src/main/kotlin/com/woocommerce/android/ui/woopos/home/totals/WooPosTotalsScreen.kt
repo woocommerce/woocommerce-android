@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.woopos.home.totals
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -401,12 +400,12 @@ private fun PhonePaymentButtons(
                     PhoneOtherPaymentMethodsButton(state, onUIEvent)
                 }
                 WooPosPhoneCheckoutButtons.CardReaderFirst -> {
-                    PhoneCardReaderButton(R.string.woopos_phone_connect_card_reader_button_label, onUIEvent)
+                    PhoneCardReaderButton(onUIEvent)
                     PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Outlined, onUIEvent)
                     PhoneOtherPaymentMethodsButton(WooPosButtonState.ENABLED, onUIEvent)
                 }
                 WooPosPhoneCheckoutButtons.CardReaderAndCash -> {
-                    PhoneCardReaderButton(R.string.woopos_payment_method_card_reader_label, onUIEvent)
+                    PhoneCardReaderButton(onUIEvent)
                     PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Outlined, onUIEvent)
                 }
                 WooPosPhoneCheckoutButtons.CashOnly ->
@@ -438,12 +437,12 @@ private fun PhonePayWithTapToPayButton(state: WooPosButtonState, onUIEvent: (Woo
 }
 
 @Composable
-private fun PhoneCardReaderButton(@StringRes labelRes: Int, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
+private fun PhoneCardReaderButton(onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
     WooPosButton(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(WooPosTestTags.CARD_READER_PAYMENT_BUTTON),
-        text = stringResource(labelRes),
+        text = stringResource(R.string.woopos_phone_connect_card_reader_button_label),
         onClick = { onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked) },
     )
 }
