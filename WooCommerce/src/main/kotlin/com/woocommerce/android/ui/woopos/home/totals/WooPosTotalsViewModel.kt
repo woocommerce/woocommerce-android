@@ -1426,10 +1426,6 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun buildTotalsReaderNotConnectedError(): WooPosTotalsViewState.ReaderStatus.Disconnected =
         WooPosTotalsViewState.ReaderStatus.Disconnected(
             title = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title),
-            subtitle = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_subtitle),
-            actionButtonLabel = resourceProvider.getString(
-                R.string.woopos_success_totals_error_reader_not_connected_cta_button_label
-            ),
         )
 
     @Parcelize
