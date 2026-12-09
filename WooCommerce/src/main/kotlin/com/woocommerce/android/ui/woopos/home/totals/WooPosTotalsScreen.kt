@@ -241,7 +241,6 @@ private fun TotalsLoaded(
     val showButtonsTopShadow by remember {
         derivedStateOf { scrollState.canScrollForward }
     }
-    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     val otherPaymentMethods = buildAllPaymentMethods(
         readerStatus = state.readerStatus,
         isTapToPayAvailable = state.isTapToPayAvailable,
@@ -284,7 +283,7 @@ private fun TotalsLoaded(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    ReaderStatusContent(state = state, onUIEvent = onUIEvent)
+                    ReaderStatusContent(state = state)
 
                     AnimatedContent(
                         modifier = Modifier.fillMaxWidth(),
@@ -308,22 +307,13 @@ private fun TotalsLoaded(
                 }
             }
 
-            if (isPhone) {
-                PhoneCheckoutBottomBar(
-                    state = state,
-                    onUIEvent = onUIEvent,
-                    showButtonsTopShadow = showButtonsTopShadow,
-                    hasOtherPaymentMethods = otherPaymentMethods.isNotEmpty(),
-                    maxHeight = checkoutHeight * PHONE_BUTTONS_MAX_HEIGHT_RATIO,
-                )
-            } else {
-                CheckoutBottomBar(
-                    state = state,
-                    onUIEvent = onUIEvent,
-                    showButtonsTopShadow = showButtonsTopShadow,
-                    hasOtherPaymentMethods = otherPaymentMethods.isNotEmpty(),
-                )
-            }
+            PhoneCheckoutBottomBar(
+                state = state,
+                onUIEvent = onUIEvent,
+                showButtonsTopShadow = showButtonsTopShadow,
+                hasOtherPaymentMethods = otherPaymentMethods.isNotEmpty(),
+                maxHeight = checkoutHeight * PHONE_BUTTONS_MAX_HEIGHT_RATIO,
+            )
         }
     }
 
@@ -683,37 +673,19 @@ private fun ReaderReadyForPayment(readerStatus: WooPosTotalsViewState.ReaderStat
 @Composable
 private fun ReaderStatusContent(
     state: WooPosTotalsViewState.Checkout,
-    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
 ) {
-    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         when (val readerStatus = state.readerStatus) {
-            is WooPosTotalsViewState.ReaderStatus.Disconnected -> if (isPhone) {
-                when {
-                    state.tapToPayProgress == WooPosTotalsViewState.TapToPayProgress.SdkActive ->
-                        TapToPayConnecting()
+            is WooPosTotalsViewState.ReaderStatus.Disconnected -> when {
+                state.tapToPayProgress == WooPosTotalsViewState.TapToPayProgress.SdkActive ->
+                    TapToPayConnecting()
 
-                    state.isPhoneTapToPayHeroVisible() -> PhoneTapToPayHero()
-                    else -> PhoneReaderDisconnected(status = readerStatus)
-                }
-            } else {
-                when {
-                    state.tapToPayProgress == WooPosTotalsViewState.TapToPayProgress.Preparing ->
-                        PreparingReader(
-                            title = stringResource(R.string.woopos_tap_to_pay_preparing_title),
-                            subtitle = stringResource(R.string.woopos_tap_to_pay_preparing_subtitle),
-                        )
-
-                    state.tapToPayProgress == WooPosTotalsViewState.TapToPayProgress.SdkActive ->
-                        TapToPayConnecting()
-
-                    state.isTapToPayAvailable -> TapToPayPromoted(onUIEvent = onUIEvent)
-                    else -> ReaderDisconnected(status = readerStatus, onUIEvent = onUIEvent)
-                }
+                state.isPhoneTapToPayHeroVisible() -> PhoneTapToPayHero()
+                else -> PhoneReaderDisconnected(status = readerStatus)
             }
             is WooPosTotalsViewState.ReaderStatus.Preparing -> {
                 PreparingReader(title = readerStatus.title, subtitle = readerStatus.subtitle)
@@ -726,47 +698,6 @@ private fun ReaderStatusContent(
             }
             WooPosTotalsViewState.ReaderStatus.Unavailable -> Unit
         }
-    }
-}
-
-@Composable
-private fun ReaderDisconnected(
-    modifier: Modifier = Modifier,
-    status: WooPosTotalsViewState.ReaderStatus.Disconnected,
-    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
-) {
-    Column(
-        modifier = modifier.padding(WooPosSpacing.XLarge.value),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Image(
-            modifier = Modifier.size(140.dp.toAdaptiveComponentSize()),
-            imageVector = WooPosIcons.CardReaderNotConnected,
-            contentDescription = stringResource(id = R.string.woopos_reader_not_connected_description),
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosText(
-            text = status.title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        WooPosText(
-            text = status.subtitle,
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = WooPosSpacing.XLarge.value),
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosButton(
-            text = status.actionButtonLabel,
-            onClick = { onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked) },
-            modifier = Modifier
-                .adaptiveContentWidth()
-                .testTag(WooPosTestTags.CARD_READER_PAYMENT_BUTTON)
-        )
     }
 }
 
@@ -831,45 +762,6 @@ private fun PhoneReaderDisconnected(status: WooPosTotalsViewState.ReaderStatus.D
             style = WooPosTypography.BodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun TapToPayPromoted(
-    modifier: Modifier = Modifier,
-    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
-) {
-    Column(
-        modifier = modifier.padding(WooPosSpacing.XLarge.value),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        Image(
-            modifier = Modifier.size(140.dp.toAdaptiveComponentSize()),
-            painter = painterResource(id = R.drawable.img_tap_to_pay_summary),
-            contentDescription = stringResource(id = R.string.woopos_tap_to_pay_promoted_image_description),
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosText(
-            text = stringResource(R.string.woopos_tap_to_pay_promoted_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        WooPosText(
-            text = stringResource(R.string.woopos_tap_to_pay_promoted_subtitle),
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = WooPosSpacing.XLarge.value),
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosButton(
-            text = stringResource(R.string.woopos_tap_to_pay_promoted_cta_button_label),
-            onClick = { onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked) },
-            modifier = Modifier
-                .adaptiveContentWidth()
-                .testTag(WooPosTestTags.TAP_TO_PAY_PROMOTED_BUTTON)
         )
     }
 }
