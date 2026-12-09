@@ -32,7 +32,6 @@ enum class HelpOrigin(private val stringValue: String) {
     ACCOUNT_DELETION("origin:account-deletion"),
     ORDERS_LIST("origin:orders-list"),
     BLAZE_CAMPAIGN_CREATION("origin:blaze-native-campaign-creation"),
-    CONNECTIVITY_TOOL("origin:connectivity-tool"),
     AI_TROUBLESHOOTING("origin:ai-troubleshooting"),
     APPLICATION_PASSWORD_TUTORIAL("origin:application-password-tutorial"),
     CONNECTION_ERROR("origin:connection-error"),

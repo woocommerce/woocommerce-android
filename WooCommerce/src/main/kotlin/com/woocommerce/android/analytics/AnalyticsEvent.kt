@@ -1141,7 +1141,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     // Connectivity Tool
     CONNECTIVITY_TOOL_REQUEST_RESPONSE,
     CONNECTIVITY_TOOL_READ_MORE_TAPPED,
-    CONNECTIVITY_TOOL_CONTACT_SUPPORT_TAPPED,
     CONNECTIVITY_TOOL_TECHNICAL_DETAILS_TAPPED,
 
     // Woo Wear App

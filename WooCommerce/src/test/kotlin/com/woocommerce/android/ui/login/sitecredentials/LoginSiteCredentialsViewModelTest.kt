@@ -13,7 +13,6 @@ import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.model.UiString.UiStringText
-import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
 import com.woocommerce.android.ui.login.WPApiSiteRepository
@@ -1742,7 +1741,7 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
             val failure = LOGIN_PAGE_FAILURE.copy(step = LoginUnexpectedResponseFailure.Step.CREDENTIALS_SUBMISSION)
             val supportEvent = LoginUnexpectedResponseSupport.OpenAiSupportChat(failure, SITE_URL)
             whenever(
-                unexpectedResponseSupport.contactSupportEvent(failure, SITE_URL, HelpOrigin.LOGIN_USERNAME_PASSWORD)
+                unexpectedResponseSupport.contactSupportEvent(failure, SITE_URL)
             ).thenReturn(supportEvent)
             whenever(repository.login(SITE_URL, USERNAME, PASSWORD, DEFAULT_ENDPOINTS))
                 .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
