@@ -10,14 +10,25 @@ import androidx.navigation.navArgument
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
 
 internal const val SETTINGS_CATEGORY_KEY = "category"
+internal const val SETTINGS_SECURITY_SOURCE_KEY = "security_source"
 private const val SETTINGS_PATH = "$HOME_ROUTE/settings"
-private const val SETTINGS_ROUTE = "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY={$SETTINGS_CATEGORY_KEY}"
+private const val SETTINGS_ROUTE =
+    "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY={$SETTINGS_CATEGORY_KEY}" +
+        "&$SETTINGS_SECURITY_SOURCE_KEY={$SETTINGS_SECURITY_SOURCE_KEY}"
 
-fun NavController.navigateToSettingsScreen(category: WooPosSettingsCategory? = null) {
+fun NavController.navigateToSettingsScreen(
+    category: WooPosSettingsCategory? = null,
+    securitySource: SecurityOpenSource = SecurityOpenSource.SETTINGS,
+) {
     if (currentDestination?.route == SETTINGS_ROUTE) return
-    navigate(category?.let { "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}" } ?: SETTINGS_PATH)
+    navigate(
+        category?.let {
+            "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}&$SETTINGS_SECURITY_SOURCE_KEY=${securitySource.name}"
+        } ?: SETTINGS_PATH
+    )
 }
 
 fun NavGraphBuilder.settingsScreen(
@@ -30,6 +41,10 @@ fun NavGraphBuilder.settingsScreen(
                 type = NavType.StringType
                 nullable = true
                 defaultValue = null
+            },
+            navArgument(SETTINGS_SECURITY_SOURCE_KEY) {
+                type = NavType.StringType
+                defaultValue = SecurityOpenSource.SETTINGS.name
             }
         ),
         enterTransition = {

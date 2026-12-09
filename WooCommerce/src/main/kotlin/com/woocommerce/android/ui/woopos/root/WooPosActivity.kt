@@ -6,6 +6,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
@@ -13,8 +16,10 @@ import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCoupo
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -34,6 +39,9 @@ class WooPosActivity : AppCompatActivity() {
     @Inject
     lateinit var autoLock: WooPosAutoLock
 
+    @Inject
+    lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // POS is session-based: cart, product cache, order cache, and data source selection
         // all live in in-memory singletons set up by the splash flow. On a config change
@@ -52,6 +60,10 @@ class WooPosActivity : AppCompatActivity() {
         lifecycle.addObserver(wooPosGetSupportFacade)
         lifecycle.addObserver(wooPosCouponCreationFacade)
         lifecycle.addObserver(wooPosPeriodicSyncFacade)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { rolesAnalytics.observeDeviceSecurity() }
+        }
 
         setContent {
             CompositionLocalProvider(LocalWooPosUserActivity provides autoLock::onUserActivity) {

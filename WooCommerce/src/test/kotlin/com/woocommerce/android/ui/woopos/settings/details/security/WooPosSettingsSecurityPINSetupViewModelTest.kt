@@ -23,6 +23,8 @@ import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSetting
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupViewModel.Companion.MINIMUM_SAVING_MILLIS
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupViewModel.Companion.PIN_SETUP_REJECTION_PAUSE_MILLIS
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -50,6 +52,7 @@ import org.wordpress.android.fluxc.model.SiteModel
 class WooPosSettingsSecurityPINSetupViewModelTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
     }
@@ -60,7 +63,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         on { allows(any()) }.thenAnswer { sessionState.value.allows(it.getArgument(0)) }
         on { approvalScope() }.thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
     }
-    private val viewModel = WooPosSettingsSecurityPINSetupViewModel(selectedSite, store, session).apply {
+    private val viewModel = WooPosSettingsSecurityPINSetupViewModel(selectedSite, store, session, analytics).apply {
         start(ADMIN, changingPIN = false)
     }
 
@@ -79,6 +82,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         verify(store).replacePIN(eq(1), eq(CASHIER), any(), any())
         verify(store, never()).createPIN(any(), any(), any(), any())
         assertThat(viewModel.state.value).isEqualTo(Saved(CASHIER))
+        verify(analytics).track(Event.PINSaved(CASHIER, changingPIN = true))
     }
 
     @Test
@@ -197,8 +201,9 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             assertThat(viewModel.state.value).isEqualTo(Confirm(ADMIN, enteredDigits = 4))
-            inOrder(store, session) {
+            inOrder(store, analytics, session) {
                 verify(store).createPIN(eq(1), eq(ADMIN), eq("1234"), any())
+                verify(analytics).track(Event.PINSaved(ADMIN, changingPIN = false))
                 verify(session).unlock("1234")
             }
 
@@ -222,6 +227,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             // THEN
             assertThat(viewModel.state.value).isEqualTo(FirstAdminSaved)
             verify(store).createPIN(any(), any(), any(), any())
+            verify(analytics).track(Event.PINSaved(ADMIN, changingPIN = false))
         }
 
     @Test
@@ -500,6 +506,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             // THEN
             verify(session).unlock("1234")
             assertThat(viewModel.state.value).isEqualTo(Choose(ADMIN))
+            verify(analytics).track(Event.PINSaved(ADMIN, false))
         }
 
     @Test

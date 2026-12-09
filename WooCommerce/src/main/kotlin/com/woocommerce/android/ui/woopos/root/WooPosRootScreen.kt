@@ -50,6 +50,7 @@ import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
 import org.wordpress.android.login.LoginMode
 
 @Composable
@@ -167,7 +168,12 @@ private fun WooPosRootPINResetReminder(
         onShown = viewModel::onShown,
         onDismissRequest = viewModel::dismiss,
         onConfirm = {
-            if (viewModel.confirm()) rootController.navigateToSettingsScreen(WooPosSettingsCategory.SECURITY)
+            if (viewModel.confirm()) {
+                rootController.navigateToSettingsScreen(
+                    WooPosSettingsCategory.SECURITY,
+                    SecurityOpenSource.RECOVERY_REMINDER
+                )
+            }
         },
     )
 }
