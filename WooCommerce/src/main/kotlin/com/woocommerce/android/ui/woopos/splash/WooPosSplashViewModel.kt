@@ -177,13 +177,13 @@ class WooPosSplashViewModel @Inject constructor(
         productsDataSource.fallBackToRemoteDueToCatalogBlock().collect { status ->
             when (status) {
                 WooPosPrepopulatingDataStatus.Completed -> {
-                    trackPosLoaded(startTime, afterOnboardingGuide)
                     if (mustAcknowledgeHostIssue) {
                         analyticsTracker.track(SplashScreenErrorShown)
                         _state.value = WooPosSplashState.SyncFailed(blockedError, isServerPermissionsError = true)
                     } else {
                         _state.value = WooPosSplashState.Loaded
                     }
+                    trackPosLoaded(startTime, afterOnboardingGuide)
                 }
 
                 is WooPosPrepopulatingDataStatus.Failed -> {

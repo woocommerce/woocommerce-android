@@ -17,7 +17,9 @@ import com.woocommerce.android.ui.woopos.tab.WooPosLaunchabilityRefreshPolicy.Us
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
@@ -29,6 +31,7 @@ import org.junit.Rule
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -41,6 +44,9 @@ class WooPosSplashViewModelTest {
     private val ordersCache: WooPosOrdersInMemoryCache = mock()
     private val ordersDataSource: WooPosOrdersDataSource = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
+    private val rolesAnalytics: WooPosRolesAnalyticsTracker = mock {
+        on { loadedProperties() }.thenReturn(emptyMap())
+    }
     private val popularProductsProvider: WooPosPopularProductsProvider = mock()
     private val posCanBeLaunchedInTab: WooPosCanBeLaunchedInTab = mock()
     private val preferencesRepository: com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository =
@@ -583,14 +589,33 @@ class WooPosSplashViewModelTest {
         verify(productsDataSource).prepopulateCache()
     }
 
+    @Test
+    fun `given catalog fallback with a pending PIN snapshot, when sync completes, then POS is already loaded`() = runTest {
+        // GIVEN
+        val snapshotReady = CompletableDeferred<Unit>()
+        whenever(rolesAnalytics.loadedProperties()).doSuspendableAnswer {
+            snapshotReady.await()
+            emptyMap()
+        }
+        whenever(productsDataSource.prepopulateCache()).thenReturn(
+            flowOf(WooPosPrepopulatingDataStatus.Failed("blocked", isServerPermissionsError = true))
+        )
+        whenever(isWooBelowCatalogFixVersion()).thenReturn(true)
+
+        // WHEN
+        val sut = createSut()
+
+        // THEN
+        assertThat(sut.state.value).isEqualTo(WooPosSplashState.Loaded)
+        snapshotReady.complete(Unit)
+    }
+
     private fun createSut(): WooPosSplashViewModel {
         return WooPosSplashViewModel(
             productsDataSource,
             popularProductsProvider,
             analyticsTracker,
-            mock {
-                on { loadedProperties() }.thenReturn(emptyMap())
-            },
+            rolesAnalytics,
             posCanBeLaunchedInTab,
             ordersCache,
             ordersDataSource,

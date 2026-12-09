@@ -201,8 +201,9 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
             // THEN
             assertThat(viewModel.state.value).isEqualTo(Confirm(ADMIN, enteredDigits = 4))
-            inOrder(store, session) {
+            inOrder(store, analytics, session) {
                 verify(store).createPIN(eq(1), eq(ADMIN), eq("1234"), any())
+                verify(analytics).track(Event.PINSaved(ADMIN, changingPIN = false))
                 verify(session).unlock("1234")
             }
 
@@ -505,6 +506,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             // THEN
             verify(session).unlock("1234")
             assertThat(viewModel.state.value).isEqualTo(Choose(ADMIN))
+            verify(analytics).track(Event.PINSaved(ADMIN, false))
         }
 
     @Test

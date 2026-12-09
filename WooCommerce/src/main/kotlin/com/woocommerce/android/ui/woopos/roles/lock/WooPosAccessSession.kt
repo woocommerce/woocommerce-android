@@ -43,8 +43,6 @@ class WooPosAccessSession @Inject constructor(
 
     // Store commit guards read the session off main; mutations stay on main.
     @Volatile private var localSiteId: Int? = null
-    private var hasReportedLock = false
-    private var hasStartedSiteSession = false
     private val generation = MutableStateFlow(0L)
     private val logoutVersion = rateLimiter.logoutVersion
     private val initialLogoutVersion = logoutVersion.value
@@ -100,30 +98,28 @@ class WooPosAccessSession @Inject constructor(
 
     suspend fun initialize() {
         if (!flagEnabled) return
+        val initialEntry = localSiteId == null && _state.value.status == WooPosPINEntryStatus.Initializing
         val wasUnlocked = isSessionCurrent && _state.value is WooPosAccessSessionState.Unlocked
         val id = selectedSite.getOrNull()?.id
         if (id != localSiteId) {
-            hasReportedLock = false
             localSiteId = id
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
         }
         val request = ++generation.value
         if (id == null) {
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
-            if (!hasStartedSiteSession) reportLock(LockReason.ENTRY)
+            if (initialEntry) trackLock(LockReason.ENTRY)
             return
         }
-        hasStartedSiteSession = true
         val protection = rateLimiter.isProtectionEnabled(id)
         if (!isCurrent(request, id)) return
+        val previous = _state.value
         _state.value = stateAfterProtectionRead(protection)
         if (_state.value.isLocked) {
-            refreshWait()
-            if (isCurrent(request, id)) {
-                reportLock(if (wasUnlocked && protection.isFailure) LockReason.FAIL_CLOSED else LockReason.ENTRY)
+            if (!previous.isLocked || previous.status == WooPosPINEntryStatus.Initializing) {
+                trackLock(if (wasUnlocked && protection.isFailure) LockReason.FAIL_CLOSED else LockReason.ENTRY)
             }
-        } else {
-            hasReportedLock = false
+            refreshWait()
         }
     }
 
@@ -139,14 +135,12 @@ class WooPosAccessSession @Inject constructor(
         val wasUnlocked = _state.value is WooPosAccessSessionState.Unlocked
         generation.value++
         _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
-        if (wasUnlocked) reportLock(reason)
+        if (wasUnlocked) trackLock(reason)
         refreshWait()
     }
 
-    private fun reportLock(reason: LockReason) {
-        if (hasReportedLock || !isSessionCurrent || !_state.value.isLocked) return
-        hasReportedLock = true
-        analytics.track(Event.Locked(reason))
+    private fun trackLock(reason: LockReason) {
+        if (isSessionCurrent) analytics.track(Event.Locked(reason))
     }
 
     suspend fun unlock(pin: String) {
@@ -210,22 +204,20 @@ class WooPosAccessSession @Inject constructor(
             WooPosLocalRateLimiterResult.Unavailable ->
                 WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
         }
-        trackUnlockResult(previous.isLocked, result, request, id)
+        trackUnlockResult(previous.isLocked, result, id)
     }
 
     private suspend fun trackUnlockResult(
         wasLocked: Boolean,
         result: WooPosLocalRateLimiterResult,
-        request: Long,
         id: Int,
     ) {
         if (!isSessionCurrent) return
-        if (!_state.value.isLocked) hasReportedLock = false
         if (!wasLocked) return
         when (result) {
             is WooPosLocalRateLimiterResult.Authenticated -> {
                 val preferences = lockSettings.preferences(id).first()
-                if (isCurrent(request, id) && isSessionCurrent) {
+                if (id == selectedSite.getOrNull()?.id && isSessionCurrent) {
                     analytics.track(Event.UnlockSuccess(result.role, preferences))
                 }
             }

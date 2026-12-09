@@ -15,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -554,6 +555,82 @@ class WooPosAccessSessionTest {
 
         // THEN
         verify(analytics).track(Event.UnlockSuccess(WooPosLocalRole.CASHIER, applied))
+    }
+
+    @Test
+    fun `given accepted PIN with pending preferences, when POS locks again, then both completed outcomes are tracked`() = runTest {
+        // GIVEN
+        val preferencesReady = CompletableDeferred<Unit>()
+        whenever(lockSettings.preferences(1)).thenReturn(
+            flow {
+                preferencesReady.await()
+                emit(WooPosLockPreferences())
+            }
+        )
+        val session = session(fixture())
+        session.initialize()
+        clearInvocations(analytics)
+        val unlock = async { session.unlock("5678") }
+        runCurrent()
+        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.CASHIER)
+
+        // WHEN
+        session.lock()
+        preferencesReady.complete(Unit)
+        unlock.await()
+
+        // THEN
+        verify(analytics).track(Event.Locked(LockReason.MANUAL))
+        verify(analytics).track(Event.UnlockSuccess(WooPosLocalRole.CASHIER, WooPosLockPreferences()))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given accepted PIN with pending preferences, when logout retires the session, then no unlock is tracked`() = runTest {
+        // GIVEN
+        val preferencesReady = CompletableDeferred<Unit>()
+        whenever(lockSettings.preferences(1)).thenReturn(
+            flow {
+                preferencesReady.await()
+                emit(WooPosLockPreferences())
+            }
+        )
+        val fixture = fixture()
+        val limiter = fixture.rateLimiter()
+        val session = session(fixture, limiter)
+        session.initialize()
+        clearInvocations(analytics)
+        val unlock = async { session.unlock("5678") }
+        runCurrent()
+
+        // WHEN
+        limiter.onLogout()
+        preferencesReady.complete(Unit)
+        unlock.await()
+
+        // THEN
+        verifyNoInteractions(analytics)
+    }
+
+    @Test
+    fun `given overlapping entry reads, when initialization completes, then the entry lock is tracked once`() = runTest {
+        // GIVEN
+        val pinsReady = CompletableDeferred<Unit>()
+        val fixture = fixture().apply { pinReadGate = pinsReady }
+        val session = session(fixture)
+
+        // WHEN
+        val first = async { session.initialize() }
+        runCurrent()
+        val second = async { session.initialize() }
+        runCurrent()
+        pinsReady.complete(Unit)
+        first.await()
+        second.await()
+
+        // THEN
+        verify(analytics).track(Event.Locked(LockReason.ENTRY))
+        verifyNoMoreInteractions(analytics)
     }
 
     @Test

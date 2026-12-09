@@ -212,9 +212,10 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
                     store.createPIN(request.siteId, request.role, pin, canCommit)
                 }
                 saved.also {
-                    val report = it.isSuccess && canCommit()
+                    if (it.isSuccess && isSelected(request.siteId)) {
+                        analytics.track(Event.PINSaved(request.role, request.changingPIN))
+                    }
                     if (it.isSuccess && request.createsAdmin && isSelected(request.siteId)) accessSession.unlock(pin)
-                    if (report) analytics.track(Event.PINSaved(request.role, request.changingPIN))
                 }
             }
         }
