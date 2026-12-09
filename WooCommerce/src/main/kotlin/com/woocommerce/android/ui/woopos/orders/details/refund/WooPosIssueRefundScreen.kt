@@ -255,8 +255,6 @@ fun WooPosIssueRefundScreen(
     }
     val modalIsProcessing = modalState.isNonCancelableModal()
 
-    val handleCancelRefundFlow: () -> Unit = { handleDismiss() }
-
     val handleModalBack: () -> Unit = {
         when (val currentState = state) {
             is WooPosRefundState.Content -> when (currentState.step) {
@@ -280,7 +278,7 @@ fun WooPosIssueRefundScreen(
             }
             is WooPosRefundState.Error,
             is WooPosRefundState.RefundSuccess ->
-                handleCancelRefundFlow()
+                handleDismiss()
             is WooPosRefundState.Loading,
             is WooPosRefundState.NoRefundableItems ->
                 handleDismiss()
@@ -336,7 +334,7 @@ fun WooPosIssueRefundScreen(
                     orderId = orderId,
                     onDismiss = { handleDismiss() },
                     onModalBack = handleModalBack,
-                    onCancelRefundFlow = handleCancelRefundFlow,
+                    onCancelRefundFlow = { handleDismiss() },
                     closeButtonEnabled = !modalIsProcessing,
                     onEvent = viewModel::onUIEvent,
                     onNavigationEvent = onNavigationEvent,

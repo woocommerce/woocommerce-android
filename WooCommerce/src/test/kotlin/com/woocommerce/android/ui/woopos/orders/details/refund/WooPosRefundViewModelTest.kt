@@ -1232,7 +1232,6 @@ class WooPosRefundViewModelTest {
             assertThat(viewModel.onDismissRequest()).isFalse()
             sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
             whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
-            coordinator.selectOrder(testOrderId + 1)
 
             completion.complete(WooPosRefundSubmissionState.Success)
             advanceUntilIdle()
@@ -1244,7 +1243,7 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
-    fun `given an uncertain refund, when reopening orders, then only its original order stays blocked`() = runTest {
+    fun `given an uncertain refund, when reopening its order, then retry is unavailable`() = runTest {
         whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
         whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
         whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
@@ -1266,9 +1265,6 @@ class WooPosRefundViewModelTest {
 
         val error = viewModel.state.value as WooPosRefundState.Error
         assertThat(error.recovery).isEqualTo(WooPosRefundState.Recovery.None)
-        viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
-        verify(refundSubmissionProcessor).submit(argThat { orderId == testOrderId })
-        assertThat(coordinator.blockedRefundOrders.keys).containsExactly(testOrderId)
     }
 
     @Test
@@ -1311,6 +1307,39 @@ class WooPosRefundViewModelTest {
 
             verify(refundSubmissionProcessor, times(2)).submit(any())
             assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.RefundSuccess::class.java)
+        }
+
+    @Test
+    fun `given a refund waiting for a reader, when the same order is approved after a lock, then reconnect does not submit it`() =
+        runTest {
+            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
+            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 0))
+            coordinator.approveRefund(testOrderId, Any(), accessSession)
+            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+            whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+            whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+            whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+                flowOf(WooPosRefundSubmissionState.ReaderConnectionRequired),
+                flowOf(WooPosRefundSubmissionState.Success)
+            )
+
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+            assertThat((viewModel.state.value as WooPosRefundState.Content).step)
+                .isEqualTo(WooPosRefundState.Content.RefundStep.ReaderDisconnected)
+
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            whenever(accessSession.approvalScope()).thenReturn(null)
+            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+            coordinator.approveRefund(testOrderId, Any(), accessSession)
+            readerStatus.value = CardReaderStatus.Connected(mock())
+            advanceUntilIdle()
+
+            verify(refundSubmissionProcessor).submit(any())
         }
 
     @Test

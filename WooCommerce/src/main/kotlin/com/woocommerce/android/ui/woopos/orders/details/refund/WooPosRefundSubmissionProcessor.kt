@@ -347,7 +347,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         val stateJob = listenToInteracRefundState(request, controller, refundSessionState)
         val eventJob = listenToInteracRefundEvents(request, controller, refundSessionState)
         activeRefundController = controller
-        val owner = PaymentOwner(::requestRefundCollectionCancellation)
+        val owner = PaymentOwner(controller::requestRefundCollectionCancellation)
         autoLock.onPaymentActivityChanged(owner, PaymentActivity.Collecting)
         try {
             WooLog.i(WooLog.T.POS, "WooPosRefund: starting Interac reader refund orderId=${request.orderId}")
@@ -364,7 +364,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                     it
                 )
             }
-            activeRefundController = null
+            if (activeRefundController === controller) activeRefundController = null
             autoLock.onPaymentActivityChanged(owner, PaymentActivity.Idle)
         }
     }

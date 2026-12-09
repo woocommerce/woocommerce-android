@@ -73,6 +73,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     private val _state = MutableStateFlow<WooPosRefundState>(WooPosRefundState.Loading)
     val state: StateFlow<WooPosRefundState> = _state.asStateFlow()
 
+    private val refundApprovalScope = accessSession.approvalScope()
     private var currentOrder: Order? = null
     private var loadingJob: Job? = null
     private var cachedNumberOfDecimalPoints: Int? = null
@@ -254,8 +255,8 @@ class WooPosRefundViewModel @AssistedInject constructor(
 
     private val isSubmitted: Boolean get() = coordinator.submittedRefundOrderId.value == orderId
 
-    internal fun canSubmitRefund(): Boolean = coordinator.canSubmitRefund(orderId, accessSession) &&
-        orderId !in coordinator.blockedRefundOrders
+    internal fun canSubmitRefund(): Boolean = refundApprovalScope == accessSession.approvalScope() &&
+        coordinator.canSubmitRefund(orderId, accessSession) && orderId !in coordinator.blockedRefundOrders
 
     private val hasProtectedSubmissionInProgress: Boolean
         get() = isSubmitted && accessSession.isEnabled && refundJob?.isActive == true
