@@ -12,6 +12,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 data class WooPosDialogAction(
     val text: String,
     val onClick: () -> Unit,
+    val contentDescription: String? = null,
 )
 
 @Composable
@@ -28,6 +29,7 @@ fun WooPosDialogActions(
             WooPosButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = primaryAction.text,
+                contentDescription = primaryAction.contentDescription,
                 onClick = primaryAction.onClick,
             )
         }
@@ -35,6 +37,7 @@ fun WooPosDialogActions(
             WooPosOutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = action.text,
+                contentDescription = action.contentDescription,
                 onClick = action.onClick,
             )
         }
