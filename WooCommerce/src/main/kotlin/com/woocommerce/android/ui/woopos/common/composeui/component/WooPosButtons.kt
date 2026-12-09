@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +74,7 @@ fun WooPosButton(
     modifier: Modifier = Modifier,
     text: String,
     state: WooPosButtonState = WooPosButtonState.ENABLED,
+    contentDescription: String? = null,
     onClick: () -> Unit,
 ) {
     Button(
@@ -81,6 +84,7 @@ fun WooPosButton(
         textStyle = WooPosTypography.BodyLarge,
         text = text,
         state = state,
+        contentDescription = contentDescription,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -269,6 +273,7 @@ private fun Button(
     border: BorderStroke? = null,
     state: WooPosButtonState = WooPosButtonState.ENABLED,
     maxLines: Int = Int.MAX_VALUE,
+    contentDescription: String? = null,
     onClick: () -> Unit,
 ) {
     val onClickLocal = if (state == WooPosButtonState.ENABLED) {
@@ -283,7 +288,14 @@ private fun Button(
         border = border,
         colors = colors,
         modifier = modifier
-            .heightIn(min = height, max = height * 3),
+            .heightIn(min = height, max = height * 3)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                }
+            ),
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = WooPosSpacing.None.value,
             pressedElevation = WooPosSpacing.None.value,
@@ -304,7 +316,13 @@ private fun Button(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .alpha(if (isTextVisible) 1f else 0f)
-                    .then(if (state is WooPosButtonState.Success) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(
+                        if (state is WooPosButtonState.Success || contentDescription != null) {
+                            Modifier.clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        }
+                    )
             )
             when (state) {
                 WooPosButtonState.ENABLED,
