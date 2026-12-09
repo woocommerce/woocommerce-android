@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.wordpress.android.util.ToastUtils
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -81,6 +82,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     private val accessSession get() = accessSessionProvider.get()
     private var saleSiteId: Int? = null
+    private var startOrder = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         var restoringFromLauncher = !hasInitializedSession &&
@@ -96,6 +98,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         // savedInstanceState to force a fresh splash. hasInitializedSession is process-
         // scoped: it's reset to false in a new process, true after the first onCreate.
         super.onCreate(if (hasInitializedSession) savedInstanceState else null)
+        startOrder = savedInstanceState?.takeIf { hasInitializedSession }?.getLong(STATE_START_ORDER) ?: ++startCount
         hasInitializedSession = true
         splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }
         if (requiresStartupAdmission(featureFlags)) protectWindow(this, true)
@@ -105,7 +108,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             current = WeakReference(this@WooPosActivity)
-            lastStarted = WeakReference(this@WooPosActivity)
             observeSession()
             WindowCompat.setDecorFitsSystemWindows(window, false)
             lockWooPosOrientation()
@@ -139,8 +141,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
                 if (state.isLocked) {
-                    lastStarted?.get()?.takeIf { it !== this@WooPosActivity && it.taskId == taskId }
-                        ?.let(::coverPresentation)
+                    started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
+                        .keys.forEach(::coverPresentation)
                 } else {
                     restorePresentation()
                 }
@@ -190,6 +192,11 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     override fun onPause() {
         super.onPause()
         endPosSessionIfFinishing()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(STATE_START_ORDER, startOrder)
     }
 
     override fun onDestroy() {
@@ -242,12 +249,14 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     companion object {
         private const val EXTRA_RESTORE_FROM_LAUNCHER = "restore_pos_from_launcher"
+        private const val STATE_START_ORDER = "pos_start_order"
 
         private var hasInitializedSession = false
         private var current: WeakReference<WooPosActivity>? = null
         private var coveredActivity: WeakReference<Activity>? = null
 
-        private var lastStarted: WeakReference<Activity>? = null
+        private val started = WeakHashMap<Activity, Long>()
+        private var startCount = 0L
 
         private fun activeSaleOwner(): WooPosActivity? = current?.get()?.takeIf {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
@@ -293,9 +302,9 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         }
 
         fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
-            if (activity is WooPosEntryActivity || activity.isFinishing) return
-            lastStarted = WeakReference(activity)
-            if (activity is WooPosActivity || entryResolution(activity)?.value == true) return
+            if (activity is WooPosActivity || activity is WooPosEntryActivity || activity.isFinishing) return
+            started[activity] = ++startCount
+            if (entryResolution(activity)?.value == true) return
             if (!SelectedSite.hasSelectedSiteId(activity) || containWithLiveOwner(activity)) return
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
