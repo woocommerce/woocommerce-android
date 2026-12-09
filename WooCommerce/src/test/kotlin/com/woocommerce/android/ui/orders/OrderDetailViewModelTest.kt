@@ -42,7 +42,6 @@ import com.woocommerce.android.ui.orders.details.OrderDetailTracker
 import com.woocommerce.android.ui.orders.details.OrderDetailViewModel
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState.OrderInfo
-import com.woocommerce.android.ui.orders.details.OrderDetailsTransactionLauncher
 import com.woocommerce.android.ui.orders.details.OrderProduct
 import com.woocommerce.android.ui.orders.details.OrderProductMapper
 import com.woocommerce.android.ui.orders.details.ShippingLabelOnboardingRepository
@@ -67,6 +66,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -76,6 +76,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
@@ -151,7 +152,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         allOrderIds = arrayOf(ORDER_ID).toLongArray()
     ).toSavedStateHandle()
 
-    private val orderDetailsTransactionLauncher = mock<OrderDetailsTransactionLauncher>()
     private val orderProductMapper = OrderProductMapper()
     private val productDetailRepository: ProductDetailRepository = mock()
     private val featureFlagRepository: FeatureFlagRepository = mock()
@@ -219,7 +219,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 shippingLabelRepository,
                 shippingEligibilityDataStore,
                 getWooShippingShipments,
-                orderDetailsTransactionLauncher,
                 getOrderSubscriptions,
                 orderProductMapper,
                 productDetailRepository,
@@ -1700,7 +1699,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1713,7 +1711,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1726,7 +1723,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1744,7 +1740,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
 
     @Test
@@ -1762,7 +1757,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
 
     @Test
@@ -1780,8 +1774,61 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
+
+    @Test
+    fun `given all order data is fetched, when the screen starts and refreshes, then order detail waiting time is tracked once`() =
+        testBlocking {
+            // GIVEN
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+
+            // WHEN
+            viewModel.start()
+            viewModel.onRefreshRequested()
+
+            // THEN
+            verify(analyticsTracker, times(1)).track(
+                eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED),
+                argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+            )
+        }
+
+    @Test
+    fun `given order notes never finish fetching, when the screen starts, then order detail waiting time is not tracked`() =
+        testBlocking {
+            // GIVEN
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(orderDetailRepository.fetchOrderNotes(any())).doSuspendableAnswer {
+                CompletableDeferred<Boolean>().await()
+            }
+
+            // WHEN
+            viewModel.start()
+
+            // THEN
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
+    fun `given the screen is stopped before all order data is fetched, when the data finishes fetching, then order detail waiting time is not tracked`() =
+        testBlocking {
+            // GIVEN
+            val orderNotesFetch = CompletableDeferred<Boolean>()
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(orderDetailRepository.fetchOrderNotes(any())).doSuspendableAnswer { orderNotesFetch.await() }
+            viewModel.start()
+            viewModel.onScreenStopped()
+
+            // WHEN
+            orderNotesFetch.complete(true)
+
+            // THEN
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED), any())
+        }
 
     @Test
     fun `when there is no info about the plugins, then optimistically fetch plugin data`() = testBlocking {
