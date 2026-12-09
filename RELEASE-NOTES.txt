@@ -22,6 +22,7 @@
 - [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
 - [*] [POS] The card reader connection screen now slides in and out on phones and fades in and out on tablets, instead of appearing and disappearing at once [https://github.com/woocommerce/woocommerce-android/pull/17005]
 - [*] [POS] Tapping Continue on the refund screen while offline now asks to check the internet connection, instead of "Couldn't calculate the refund total" [https://github.com/woocommerce/woocommerce-android/pull/17007]
+- [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 
 
 26.2
