@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.login.qrlogin
 
+import com.woocommerce.android.WooException
 import com.woocommerce.android.network.qrlogin.QrLoginCredentials
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.AccountRepository
@@ -18,6 +19,10 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.io.IOException
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.store.SiteStore
 import org.wordpress.android.fluxc.store.SiteStore.OnApplicationPasswordDeleted
 import org.wordpress.android.login.LoginAnalyticsListener
@@ -46,9 +51,16 @@ class QrLoginAuthenticatorTest : BaseUnitTest() {
     private val selectedSite: SelectedSite = mock()
     private val accountRepository: AccountRepository = mock()
     private val loginAnalyticsListener: LoginAnalyticsListener = mock()
+    private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
 
-    private val authenticator =
-        QrLoginAuthenticator(repo, siteStore, selectedSite, accountRepository, loginAnalyticsListener)
+    private val authenticator = QrLoginAuthenticator(
+        repo,
+        siteStore,
+        selectedSite,
+        accountRepository,
+        loginAnalyticsListener,
+        applicationPasswordsStore,
+    )
 
     @Before
     fun setUp() = testBlocking {
@@ -161,6 +173,25 @@ class QrLoginAuthenticatorTest : BaseUnitTest() {
             }
 
             assertThat(thrown).isInstanceOf(CancellationException::class.java)
+        }
+
+    @Test
+    fun `given the store rejects the application password, when completeLogin, then ApplicationPasswordRejected`() =
+        testBlocking {
+            val error = WooError(
+                type = WooErrorType.GENERIC_ERROR,
+                original = GenericErrorType.UNKNOWN,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repo.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(error)))
+
+            val result = authenticator.completeLogin(ticket, credentials)
+
+            assertThat(result.exceptionOrNull()).isEqualTo(QrLoginAuthenticationException.ApplicationPasswordRejected)
+            verifyNoInteractions(selectedSite)
+            verify(siteStore).deleteApplicationPassword(site)
+            verify(applicationPasswordsStore).deleteCredentials(site)
+            verify(accountRepository).logout()
         }
 
     @Test

@@ -29,6 +29,7 @@ import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
@@ -252,7 +253,7 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN
-            assertEquals(ApplicationPasswordValidity.VALID, validity)
+            assertEquals(ApplicationPasswordValidity.Valid, validity)
         }
 
     @Test
@@ -265,8 +266,90 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN
-            assertEquals(ApplicationPasswordValidity.INVALID, validity)
+            assertEquals(ApplicationPasswordValidity.Invalid, validity)
         }
+
+    @Test
+    fun `given the site rejects the credentials with a WordPress core code, when checking, then report as invalid`() =
+        runTest {
+            // GIVEN
+            givenErrorResponse(errorWithBody("""{"code":"incorrect_password","message":"Wrong password"}"""))
+
+            // WHEN
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            // THEN
+            assertEquals(ApplicationPasswordValidity.Invalid, validity)
+        }
+
+    @Test
+    fun `given application passwords are disabled for the user, when checking, then report the feature unavailable`() =
+        runTest {
+            // GIVEN
+            givenErrorResponse(
+                errorWithBody("""{"code":"application_passwords_disabled_for_user","message":"Disabled"}""")
+            )
+
+            // WHEN
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            // THEN
+            assertIs<ApplicationPasswordValidity.FeatureUnavailable>(validity)
+        }
+
+    @Test
+    fun `given the site rejects the credentials with a plugin error code, when checking, then report as rejected`() =
+        runTest {
+            // GIVEN a 401 from a plugin's own authorization check, which must not count as revoked credentials
+            givenErrorResponse(errorWithBody("""{"code":"custom_plugin_code","message":"Blocked"}"""))
+
+            // WHEN
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            // THEN
+            assertIs<ApplicationPasswordValidity.Rejected>(validity)
+        }
+
+    @Test
+    fun `given the site reports the feature disabled with a 501, when checking, then report as unknown`() =
+        runTest {
+            givenErrorResponse(
+                errorWithBody("""{"code":"application_passwords_disabled","message":"Disabled"}""", status = 501)
+            )
+
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            assertEquals(ApplicationPasswordValidity.Unknown, validity)
+        }
+
+    @Test
+    fun `given the site rejects the credentials with invalid_username, when checking, then report as invalid`() =
+        runTest {
+            givenErrorResponse(errorWithBody("""{"code":"invalid_username","message":"Unknown user"}"""))
+
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            assertEquals(ApplicationPasswordValidity.Invalid, validity)
+        }
+
+    @Test
+    fun `given the site rejects the credentials with invalid_email, when checking, then report as invalid`() =
+        runTest {
+            givenErrorResponse(errorWithBody("""{"code":"invalid_email","message":"Unknown email"}"""))
+
+            val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+            assertEquals(ApplicationPasswordValidity.Invalid, validity)
+        }
+
+    @Test
+    fun `given the site answers 401 with a blank code, when checking, then report as invalid`() = runTest {
+        givenErrorResponse(errorWithBody("""{"code":"   ","message":"Unauthorized"}"""))
+
+        val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
+
+        assertEquals(ApplicationPasswordValidity.Invalid, validity)
+    }
 
     @Test
     fun `given the site answers 403, when checking their validity, then report the result as unknown`() =
@@ -279,7 +362,7 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN
-            assertEquals(ApplicationPasswordValidity.UNKNOWN, validity)
+            assertEquals(ApplicationPasswordValidity.Unknown, validity)
         }
 
     @Test
@@ -292,7 +375,7 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN
-            assertEquals(ApplicationPasswordValidity.UNKNOWN, validity)
+            assertEquals(ApplicationPasswordValidity.Unknown, validity)
         }
 
     @Test
@@ -305,7 +388,7 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN
-            assertEquals(ApplicationPasswordValidity.UNKNOWN, validity)
+            assertEquals(ApplicationPasswordValidity.Unknown, validity)
         }
 
     @Test
@@ -318,7 +401,7 @@ class WPApiApplicationPasswordsRestClientTest {
             val validity = restClient.checkApplicationPasswordValidity(testSite, credentialsWithoutUuid)
 
             // THEN the status code answers the question, not the body
-            assertEquals(ApplicationPasswordValidity.VALID, validity)
+            assertEquals(ApplicationPasswordValidity.Valid, validity)
         }
 
     @Test
@@ -382,6 +465,9 @@ class WPApiApplicationPasswordsRestClientTest {
             )
         ).thenReturn(response)
     }
+
+    private fun errorWithBody(body: String, status: Int = 401) =
+        VolleyError(NetworkResponse(status, body.toByteArray(), true, 0, emptyList()))
 
     @Suppress("UNCHECKED_CAST")
     private fun givenErrorResponse(error: VolleyError) {
