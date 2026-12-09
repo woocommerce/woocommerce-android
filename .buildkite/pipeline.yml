@@ -91,6 +91,8 @@ steps:
         # https://buildkite.com/docs/pipelines/configure/dependencies#how-skipped-steps-affect-dependencies
         depends_on: mobile_prototype_build_triggered
         command: .buildkite/commands/prototype-build.sh WooCommerce
+        agents:
+          queue: android-staging
         plugins: [$CI_TOOLKIT]
         artifact_paths:
           - "WooCommerce/build/outputs/apk/**/*"
@@ -112,6 +114,8 @@ steps:
       - label: "Unit tests"
         key: unit-tests
         command: .buildkite/commands/run-unit-tests.sh
+        agents:
+          queue: android-staging
         plugins:
           - $CI_TOOLKIT
           - $TEST_COLLECTOR :
