@@ -28,6 +28,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosFloatingControlsHeight
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartPresentation
@@ -104,21 +106,27 @@ internal fun WooPosPhoneCartSheet(
                 true -> Modifier.clearAndSetSemantics {}
                 false -> Modifier
             }
+            val footerHeightDp = with(LocalDensity.current) { footerHeight.toDp() }
             Box(modifier = coveredContentModifier) {
-                content()
+                CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides footerHeightDp) {
+                    content()
+                }
             }
             CartSheetScrim(isOpen = isOpen, onClick = onDismissRequest)
             key(isOpen) { BackHandler(enabled = isOpen, onBack = onDismissRequest) }
         }
 
-        WooPosHomePhonePersistentButton(
-            state = phonePersistentButtonState(cartState, isSheetOpen = isOpen),
-            onOpenCartClick = onOpenCartClick,
-            onCheckoutClick = { onCartUIEvent(WooPosCartUIEvent.CheckoutClicked) },
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { footerHeight = it.height },
-        )
+        ) {
+            WooPosHomePhonePersistentButton(
+                state = phonePersistentButtonState(cartState, isSheetOpen = isOpen),
+                onOpenCartClick = onOpenCartClick,
+                onCheckoutClick = { onCartUIEvent(WooPosCartUIEvent.CheckoutClicked) },
+            )
+        }
     }
 }
 

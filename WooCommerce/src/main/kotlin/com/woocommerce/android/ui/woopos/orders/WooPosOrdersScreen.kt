@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -859,10 +857,7 @@ private fun OrdersList(
                 contentAlignment = Alignment.Center
             ) {
                 WooPosErrorScreen(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .imePadding()
-                        .padding(horizontal = WooPosSpacing.XLarge.value),
+                    modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
                     primaryButton = WooPosErrorScreenButtonState(

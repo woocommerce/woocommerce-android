@@ -323,19 +323,17 @@ private fun SettingsDialogs(
         onDismissRequest = onDismissDialog
     )
 
-    if (dialogState is WooPosSettingsDialogState.CardReaderConnectionDialog) {
-        WooPosCardReaderConnectionDialog(
-            onDismiss = onDismissDialog,
-            onConnectionSuccess = onDismissDialog
-        )
-    }
+    WooPosCardReaderConnectionDialog(
+        isVisible = dialogState is WooPosSettingsDialogState.CardReaderConnectionDialog,
+        onDismiss = onDismissDialog,
+        onConnectionSuccess = onDismissDialog
+    )
 
-    if (dialogState is WooPosSettingsDialogState.CardReaderUpdateDialog) {
-        WooPosCardReaderUpdateDialog(
-            onDismiss = onDismissDialog,
-            onUpdateComplete = onDismissDialog
-        )
-    }
+    WooPosCardReaderUpdateDialog(
+        isVisible = dialogState is WooPosSettingsDialogState.CardReaderUpdateDialog,
+        onDismiss = onDismissDialog,
+        onUpdateComplete = onDismissDialog
+    )
 
     if (dialogState is WooPosSettingsDialogState.ReceiptPrinterSetupDialog) {
         WooPosReceiptPrinterSetupDialog(
