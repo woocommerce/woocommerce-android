@@ -8,7 +8,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
 class WooPosPhoneCheckoutButtonsTest {
-    private val disconnected = ReaderStatus.Disconnected("title", "subtitle", "cta")
+    private val disconnected = ReaderStatus.Disconnected("title")
     private val readyForPayment = ReaderStatus.ReadyForPayment("ready", "tap")
 
     @Test

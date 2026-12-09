@@ -1028,8 +1028,6 @@ fun WooPosTotalsScreenPreviewReaderNotConnected(modifier: Modifier = Modifier) {
                 ),
                 readerStatus = WooPosTotalsViewState.ReaderStatus.Disconnected(
                     title = "Reader not connected",
-                    subtitle = "To process this payment, please connect your reader.",
-                    actionButtonLabel = "Connect to a reader",
                 ),
             ),
             onUIEvent = {},
@@ -1053,8 +1051,6 @@ fun WooPosTotalsScreenPreviewWithTapToPayPromoted() {
                 ),
                 readerStatus = WooPosTotalsViewState.ReaderStatus.Disconnected(
                     title = "Reader not connected",
-                    subtitle = "To process this payment, please connect your reader.",
-                    actionButtonLabel = "Connect to a reader",
                 ),
                 isTapToPayAvailable = true,
             ),
@@ -1079,8 +1075,6 @@ fun WooPosTotalsScreenPreviewWithCashPaymentAvailable() {
                 ),
                 readerStatus = WooPosTotalsViewState.ReaderStatus.Disconnected(
                     title = "Reader not connected",
-                    subtitle = "To process this payment, please connect your reader.",
-                    actionButtonLabel = "Connect to a reader",
                 ),
             ),
             onUIEvent = {},
