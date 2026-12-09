@@ -219,30 +219,6 @@ class SiteObserverTest : BaseUnitTest() {
         }
 
     @Test
-    fun `when observeAndUpdateSelectedSiteData is called, fetchRemoteFeatureFlags is called`() = testBlocking {
-        // GIVEN
-        val site = SiteModel().apply {
-            url = "https://example.com"
-            origin = SiteModel.ORIGIN_WPAPI
-        }
-        whenever(selectedSite.observe()).thenReturn(flowOf(site))
-        whenever(siteStore.fetchConnectSiteInfoSync(site.url))
-            .thenReturn(SiteStore.ConnectSiteInfoPayload(url = site.url))
-        whenever(appVersionName()).thenReturn("1.0.0")
-
-        // WHEN
-        val job = launch {
-            siteObserver.observeAndUpdateSelectedSiteData()
-        }
-        advanceUntilIdle()
-
-        // THEN
-        verify(featureFlagRepository).fetchAndCacheFeatureFlags(appVersionName())
-
-        job.cancel()
-    }
-
-    @Test
     fun `given a site is selected, when observing site data, then the logged-out fetch is cancelled before fetching flags`() =
         testBlocking {
             // GIVEN
