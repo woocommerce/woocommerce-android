@@ -125,7 +125,6 @@ private fun WooPosContent(
         }
     }
 
-    // Gate the default Activity finish when no destination handles Back.
     BackHandler {
         approvalViewModel.requestApproval(WooPosApprovalAction.Exit, activity::finishAuthorizedExit)
     }
@@ -193,8 +192,6 @@ internal fun WooPosRootScreen(
             .then(protection)
             .onPreviewKeyEvent { state.isLocked }
             .drawWithContent {
-                // Draw POS under the opaque cover so unlock shows the ready register without a blank frame.
-                // The Activity must stay opaque while Android recreates the separate lock dialog on rotation.
                 drawContent()
                 if (state.isLocked) drawRect(background)
             }

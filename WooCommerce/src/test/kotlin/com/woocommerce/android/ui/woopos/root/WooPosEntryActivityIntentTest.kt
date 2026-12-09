@@ -63,6 +63,18 @@ class WooPosEntryActivityIntentTest {
         assertThat(forwarded).isNull()
     }
 
+    @Test
+    fun `given an entry that targets another app screen, when it is read, then nothing is forwarded`() {
+        // GIVEN
+        val entry = WooPosEntryActivity.wrap(context, Intent(context, WooPosActivity::class.java))
+
+        // WHEN
+        val forwarded = WooPosEntryActivity.unwrap(context, entry)
+
+        // THEN
+        assertThat(forwarded).isNull()
+    }
+
     private companion object {
         const val SHORTCUT_ACTION = "com.woocommerce.android.payments"
     }

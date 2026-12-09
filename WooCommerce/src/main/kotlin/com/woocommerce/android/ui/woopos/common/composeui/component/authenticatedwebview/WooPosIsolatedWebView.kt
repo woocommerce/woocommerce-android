@@ -26,7 +26,6 @@ import java.util.UUID
 private const val PROFILE_PREFIX = "woopos-"
 private val processProfilePrefix = "$PROFILE_PREFIX${UUID.randomUUID()}-"
 
-// Lint cannot track the MULTI_PROFILE check below into the AndroidView callbacks.
 @SuppressLint("RequiresFeature", "SetJavaScriptEnabled")
 @Composable
 internal fun WooPosIsolatedWebView(
@@ -95,7 +94,6 @@ internal fun WooPosIsolatedWebView(
             try {
                 ProfileStore.getInstance().deleteProfile(profile)
             } catch (_: IllegalStateException) {
-                // WebView can retain a loaded profile until process exit; the next process removes it.
             }
         },
     )

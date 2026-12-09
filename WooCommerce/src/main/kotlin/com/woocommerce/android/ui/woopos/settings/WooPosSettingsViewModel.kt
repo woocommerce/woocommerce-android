@@ -78,7 +78,6 @@ class WooPosSettingsViewModel @Inject constructor(
                     val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
                     if (guide != null && (guide.siteId != siteId || !canResume)) {
                         _state.value = WooPosSettingsState()
-                        // The guide was the only reason Settings stayed behind the lock.
                         closeRequests.trySend(Unit)
                     }
                 }

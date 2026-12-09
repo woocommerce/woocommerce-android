@@ -83,7 +83,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private var saleSiteId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // A launcher restore or Android recreating POS in a fresh process both hold the splash until the PIN is ready.
         var restoringFromLauncher = !hasInitializedSession &&
             (savedInstanceState != null || intent.getBooleanExtra(EXTRA_RESTORE_FROM_LAUNCHER, false))
         val splashScreen = if (restoringFromLauncher) installSplashScreen() else null
@@ -101,13 +100,11 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }
         if (requiresStartupAdmission(featureFlags)) protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
-        // The facade registers an Activity result before STARTED.
         lifecycle.addObserver(wooPosCouponCreationFacade)
         onBackPressedDispatcher.addCallback(this) {}
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
             current = WeakReference(this@WooPosActivity)
-            // Store Management below POS shares its task and must not be covered as a newer Activity.
             lastStarted = WeakReference(this@WooPosActivity)
             observeSession()
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -133,7 +130,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
-                // Logout leaves no site; its own flow opens Login, so only a store switch closes POS here.
                 if (site != null && site.id != saleSiteId) {
                     if (isTaskRoot) finishAndRemoveTask() else finish()
                 }
@@ -223,13 +219,11 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         val pinned = isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)
         val exit = WooPosEntryRules.exitPlan(isTaskRoot = isTaskRoot, pinned = pinned, returnToMain = returnToMain)
         if (exit == WooPosEntryRules.Exit.BLOCKED) {
-            // A pinned task cannot lose its last Activity, so Store Management must not replace POS there.
             ToastUtils.showToast(this@WooPosActivity, R.string.woopos_exit_unpin_first)
             return@withContext false
         }
         if (!accessSession.end()) return@withContext false
         if (exit == WooPosEntryRules.Exit.FINISH_AND_OPEN_MAIN) {
-            // A launcher intent would only bring this task forward, so Store Management is added to it directly.
             startActivity(Intent(this@WooPosActivity, MainActivity::class.java))
         }
         finish()
@@ -266,7 +260,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
-        // POS shares the Store Management task, so an entry in that task only needs to leave.
         private fun showPOS(activity: Activity, fromLauncher: Boolean = false) {
             val owner = activeSaleOwner()
             if (owner != null && owner.taskId == activity.taskId) {
@@ -325,7 +318,6 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             val owner = activeSaleOwner() ?: return false
             when {
                 !owner.accessSession.isEnabled -> removeCover?.invoke()
-                // Another app's task can host an Activity started without a new task.
                 activity.taskId != owner.taskId -> {
                     if (removeCover == null) coverUntilStopped(activity)
                     showPOS(activity)

@@ -5,15 +5,12 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Receives taps from outside the app (notifications, widgets, shortcuts) in the app task, so a protected POS
- * session can ignore them instead of letting their task flags clear the register.
- */
 @AndroidEntryPoint
 class WooPosEntryActivity : ComponentActivity() {
     @Inject lateinit var restorePOS: WooPosRestorePOS
@@ -27,7 +24,6 @@ class WooPosEntryActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@WooPosEntryActivity, restorePOS)) return@launch
-            // Finishing first lets a singleTop target already on top receive the tap as a new intent.
             finish()
             startActivity(target)
         }
@@ -37,7 +33,6 @@ class WooPosEntryActivity : ComponentActivity() {
         private const val EXTRA_TARGET_CLASS = "woo_pos_entry_target_class"
         private const val EXTRA_TARGET_FLAGS = "woo_pos_entry_target_flags"
 
-        // Shortcut extras must stay primitive, so the target is stored by class name and flags.
         fun wrap(context: Context, target: Intent): Intent = Intent(target).apply {
             setClass(context, WooPosEntryActivity::class.java)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -46,7 +41,8 @@ class WooPosEntryActivity : ComponentActivity() {
         }
 
         internal fun unwrap(context: Context, entry: Intent): Intent? {
-            val targetClass = entry.getStringExtra(EXTRA_TARGET_CLASS) ?: return null
+            val targetClass = entry.getStringExtra(EXTRA_TARGET_CLASS)
+                ?.takeIf { it == MainActivity::class.java.name } ?: return null
             return Intent(entry).apply {
                 setClassName(context, targetClass)
                 flags = entry.getIntExtra(EXTRA_TARGET_FLAGS, 0)

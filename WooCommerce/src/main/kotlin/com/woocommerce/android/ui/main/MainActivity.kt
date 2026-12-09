@@ -397,7 +397,6 @@ class MainActivity :
             }
             resolvePOSEntry(savedInstanceState)
         }
-        // onCreate can finish before admission. Keep a restored host below STARTED in that case.
         if (bundle != null && resolvingPOSLaunch.value) {
             supportFragmentManager.findFragmentById(R.id.nav_host_fragment_main)?.let { host ->
                 supportFragmentManager.beginTransaction().setMaxLifecycle(host, Lifecycle.State.CREATED).commitNow()
