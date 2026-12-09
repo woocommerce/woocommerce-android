@@ -2,7 +2,6 @@ package com.woocommerce.android.media
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Context
@@ -17,7 +16,6 @@ import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploa
 import com.woocommerce.android.ui.media.MediaUploadErrorListFragmentArgs
 import com.woocommerce.android.ui.products.details.ProductDetailFragment
 import com.woocommerce.android.ui.products.details.ProductDetailFragmentArgs
-import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.StringUtils
 import org.wordpress.android.util.SystemServiceFactory
 import javax.inject.Inject
@@ -35,8 +33,6 @@ class ProductImagesNotificationHandler @Inject constructor(
         private const val FOREGROUND_NOTIFICATION_ID = 1
         private const val PRODUCT_UPDATE_NOTIFICATION_ID = 2
         private const val UPLOAD_FAILURE_NOTIFICATION_ID = 3
-
-        private const val PRODUCT_DETAILS_REQUEST_PREFIX = "product_details_"
 
         private fun calculateProductUpdateNotificationId(productId: Long) =
             "$productId$PRODUCT_UPDATE_NOTIFICATION_ID".hashCode()
@@ -167,7 +163,7 @@ class ProductImagesNotificationHandler @Inject constructor(
             .setGraph(R.navigation.nav_graph_main)
             .addDestination(R.id.productDetailFragment, productDetailFragmentArgs)
             .addDestination(R.id.mediaUploadErrorsFragment, mediaUploadErrorsFragmentArgs)
-            .createEntryPendingIntent(calculateUploadFailureNotificationId(productId))
+            .createPendingIntent()
 
         val message = StringUtils.getQuantityString(
             context = context,
@@ -204,17 +200,7 @@ class ProductImagesNotificationHandler @Inject constructor(
                     mode = ProductDetailFragment.Mode.ShowProduct(productId)
                 ).toBundle()
             )
-            .createEntryPendingIntent("$PRODUCT_DETAILS_REQUEST_PREFIX$productId".hashCode())
-
-    private fun NavDeepLinkBuilder.createEntryPendingIntent(requestCode: Int): PendingIntent {
-        val target = createTaskStackBuilder().intents.first()
-        return PendingIntent.getActivity(
-            context,
-            requestCode,
-            WooPosEntryActivity.wrap(context, target),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
+            .createPendingIntent()
 
     /**
      * Ensures the notification channel for image uploads is created - only required for Android O+

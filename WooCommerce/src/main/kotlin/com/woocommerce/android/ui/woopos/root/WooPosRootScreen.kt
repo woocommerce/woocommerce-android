@@ -175,7 +175,7 @@ internal fun WooPosRootScreen(
     animateLockIntro: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val background = MaterialTheme.colorScheme.surface
+    val background = MaterialTheme.colorScheme.surfaceBright
     val protection = if (state.isLocked) {
         Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
             awaitPointerEventScope {

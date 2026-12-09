@@ -47,7 +47,7 @@ class WooPosRootScreenLockTest {
         var background = Color.Unspecified
         composeTestRule.setContent {
             WooPosTheme {
-                background = MaterialTheme.colorScheme.surface
+                background = MaterialTheme.colorScheme.surfaceBright
                 WooPosRootScreen(
                     state = WooPosLockScreenState(isLocked = locked.value),
                     onUIEvent = {},
