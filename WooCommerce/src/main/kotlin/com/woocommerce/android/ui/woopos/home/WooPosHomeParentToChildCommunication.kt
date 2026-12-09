@@ -27,6 +27,7 @@ sealed class ParentToChildrenEvent {
     data object CouponsValidationFailed : ParentToChildrenEvent()
     data class MissingVariationEvent(val variationId: Long) : ParentToChildrenEvent()
     data object RemoveCouponsClicked : ParentToChildrenEvent()
+    data object CreateCouponClicked : ParentToChildrenEvent()
     data object RefreshProductList : ParentToChildrenEvent()
     data class CouponsRemoved(
         val cartDataList: List<WooPosItemsViewModel.ItemClickedData>

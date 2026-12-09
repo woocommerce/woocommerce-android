@@ -247,6 +247,7 @@
     <string name="login_qr_prologue_camera_blocked_settings_button">Open Permissions Settings</string>
     <string name="login_qr_scanner_visit_url">Visit %1$s</string>
     <string name="login_qr_scanner_authenticating">Signing you in…</string>
+    <string name="login_qr_scanner_signing_out">Signing you out…</string>
     <string name="login_qr_endpoint_missing_title">This store can\'t complete QR login</string>
     <string name="login_qr_endpoint_missing_body">Your WooCommerce plugin doesn\'t support QR login. Please update WooCommerce on your store and try again, or sign in by entering your site URL.</string>
     <string name="login_qr_endpoint_missing_enter_url">Enter site URL instead</string>
@@ -897,6 +898,10 @@
     <string name="order_editing_add_content_description">Add product</string>
     <string name="order_sync_failed">Unable to save changes</string>
     <string name="order_sync_coupon_removed">Coupon could not be applied and was removed from the order</string>
+    <plurals name="order_sync_deleted_products_removed">
+        <item quantity="one">%1$s no longer exists in your store</item>
+        <item quantity="other">%1$s no longer exist in your store</item>
+    </plurals>
     <!--
         Order Filters
     -->
@@ -2766,6 +2771,8 @@
     <string name="login_magic_link_email_requesting">Requesting log-in email</string>
     <string name="login_magic_link_token_updating">Connecting to your site…</string>
     <string name="magic_link_unavailable_error_message">Currently unavailable. Please enter your password</string>
+    <string name="magic_link_ignored_logged_in">You\'re already logged in, so this login link wasn\'t used.</string>
+    <string name="magic_link_ignored_expired">This login link has expired. Please request a new one.</string>
     <string name="magic_link_update_error">An error has occurred. Please login to continue</string>
     <string name="magic_link_fetch_account_error">There was some trouble fetching your account. You can retry now or close and try again later.</string>
     <string name="enter_wpcom_password">Enter your WordPress.com password.</string>
@@ -4171,7 +4178,7 @@
     <string name="woopos_security_lock_after_selection">Lock POS after: %1$s</string>
     <string name="woopos_security_learn_more">Learn more about roles</string>
     <string name="woopos_security_lock_settings">Lock settings</string>
-    <string name="woopos_security_lock_on_launch">Require PIN to launch POS</string>
+    <string name="woopos_security_lock_settings_save_failed">Couldn’t save lock settings. Try again.</string>
     <string name="woopos_security_lock_on_background">Lock POS when app goes to background</string>
     <string name="woopos_security_lock_after_sale">Lock POS after each sale</string>
     <string name="woopos_security_lock_after">After a period of inactivity</string>
@@ -4184,6 +4191,37 @@
     <string name="woopos_security_app_pinning">App Pinning</string>
     <string name="woopos_security_app_pinning_detail">Keep POS on screen and prevent switching to other apps.</string>
     <string name="woopos_security_set_up">Set up</string>
+    <string name="woopos_security_app_pinning_active">Active</string>
+    <string name="woopos_app_pinning_offer_title">Keep your device on POS</string>
+    <string name="woopos_app_pinning_offer_message">Turn on App Pinning to prevent switching to other apps.</string>
+    <string name="woopos_app_pinning_offer_maybe_later">Maybe later</string>
+    <string name="woopos_app_pinning_guide_search_caption">Open Settings and search for “App pinning”.</string>
+    <string name="woopos_app_pinning_guide_turn_on_caption">Open App pinning and turn it on. Unpinning may require your device PIN, pattern or password. Some devices offer “Lock after unpinning”. This is separate from your POS PIN.</string>
+    <string name="woopos_app_pinning_guide_pin_caption">Open recent apps, tap the Woo icon and choose Pin.</string>
+    <string name="woopos_app_pinning_guide_open_settings">Open Settings</string>
+    <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
+    <string name="woopos_app_pinning_guide_previous">Previous step</string>
+    <string name="woopos_app_pinning_guide_next">Next step</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_settings">Settings</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_app_pinning">App pinning</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_search_results">Search results</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_more_security">More security &amp; privacy</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_use_app_pinning">Use app pinning</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_on">On</string>
+    <!-- Label in an Android Settings illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_off">Off</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_app_info">App info</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_split_screen">Split screen</string>
+    <!-- Label in an Android recent apps illustration. Use a short localized system label. -->
+    <string name="woopos_app_pinning_illustration_pin">Pin</string>
     <string name="woopos_role_admin">Admin</string>
     <string name="woopos_role_cashier">Cashier</string>
     <string name="woopos_role_active">Current role: %1$s</string>
@@ -4195,6 +4233,14 @@
     <string name="woopos_lock_delete_digit">Delete</string>
     <string name="woopos_lock_pin_entry">PIN entry</string>
     <string name="woopos_lock_digits_entered">%1$d of %2$d digits entered</string>
+    <string name="woopos_forgot_pin_log_out_title">Log out and remove PINs?</string>
+    <string name="woopos_forgot_pin_log_out_message">This removes all POS PINs and lock settings on this device. Any orders in progress will be lost. You’ll need to log in again to use POS.</string>
+    <string name="woopos_forgot_pin_log_out_failed">Couldn’t log out. Try again.</string>
+    <string name="woopos_roles_dialog_background">Dialog background</string>
+    <string name="woopos_pin_reset_reminder_set_up_title">Set up PINs again</string>
+    <string name="woopos_pin_reset_reminder_logged_out_message">Logging out removed all PINs on this device. POS won’t ask for a PIN until you set up an Admin PIN.</string>
+    <string name="woopos_pin_reset_reminder_set_up">Set up PINs</string>
+    <string name="woopos_pin_reset_reminder_later">Maybe later</string>
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
     <string name="woopos_approval_issue_refund">Enter the Admin PIN to issue a refund for order %1$s.</string>
@@ -4250,12 +4296,11 @@
     <string name="woopos_scan_to_pay_pay_in_person_collect">Collect on the register</string>
     <string name="woopos_scan_to_pay_pay_in_person_show_qr">Show the code again</string>
     <string name="woopos_payment_method_picker_bottom_sheet_title">Choose payment method</string>
-    <string name="woopos_tap_to_pay_promoted_title">Tap to pay</string>
     <string name="woopos_tap_to_pay_promoted_subtitle">Use this device to accept contactless card payments.</string>
-    <string name="woopos_tap_to_pay_promoted_cta_button_label">Pay with Tap to pay</string>
-    <string name="woopos_tap_to_pay_promoted_image_description">Tap to Pay on phone illustration</string>
-    <string name="woopos_tap_to_pay_preparing_title">Getting ready</string>
-    <string name="woopos_tap_to_pay_preparing_subtitle">Preparing Tap to Pay</string>
+    <string name="woopos_totals_tap_to_pay_hero_title">Tap to Pay on Android</string>
+    <string name="woopos_totals_tap_to_pay_pay_button_label">Pay with Tap to Pay</string>
+    <string name="woopos_totals_connect_card_reader_button_label">Connect card reader</string>
+    <string name="woopos_totals_reader_not_connected_subtitle">To process this payment, please connect your reader or choose cash.</string>
     <string name="woopos_tap_to_pay_payment_failed_message">Tap to Pay couldn\'t start. Please try again.</string>
     <string name="woopos_tap_to_pay_payment_failed_with_reason_message">Tap to Pay couldn\'t start: %1$s</string>
     <string name="woopos_tap_to_pay_missing_location_permission_message">Grant location permission to use Tap to Pay.</string>
@@ -4278,7 +4323,6 @@
     <string name="woopos_coupons_loading_error_coupons_disabled_message">Enable coupon codes in WooCommerce settings to start creating them for your customers.</string>
     <string name="woopos_coupons_empty_list_message">Coupons can be effective way to drive business. Would you like to create one?</string>
     <string name="woopos_coupons_empty_list_create_coupon_label">Create coupon</string>
-    <string name="woopos_phone_items_add_coupon_fab_accessibility_label">Add coupon</string>
     <string name="woopos_coupons_loading_error_title">Unable to load coupons</string>
     <string name="woopos_coupons_loading_error_message">Please check your internet connection and try again.</string>
 
@@ -4426,6 +4470,7 @@
     <string name="woopos_orders_details_refund_error">Unable to load refund</string>
     <string name="woopos_refund_error_gateway_not_found">Unable to process refund.</string>
     <string name="woopos_refund_preview_error">Couldn\'t calculate the refund total. Please try again.</string>
+    <string name="woopos_refund_preview_offline_error">Please check your internet connection and try again.</string>
     <string name="woopos_refund_error_quantity_exceeds_refundable">The selected quantity is more than what\'s left to refund.</string>
     <string name="woopos_refund_error_item_already_refunded">One of the selected items has already been fully refunded.</string>
     <string name="woopos_refund_error_order_not_refundable">This order can\'t be refunded.</string>
@@ -4504,6 +4549,7 @@
     <string name="woopos_eligibility_screen_unable_to_load">Unable to load</string>
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
+    <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>
@@ -4609,7 +4655,6 @@
     <string name="woopos_card_reader_update_progress">%d%% complete</string>
     <string name="woopos_card_reader_update_required_message">Your card reader software needs to be updated to collect payments. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_update_optional_message">Your card reader\'s software needs to be updated to keep running smoothly</string>
-    <string name="woopos_card_reader_update_optional_cancel_warning">Canceling an ongoing software update is not recommended. Cancelling will block your reader connection.</string>
     <string name="woopos_card_reader_cancel_anyway_button">Cancel anyway</string>
     <string name="woopos_card_reader_update_completed_title">Software updated</string>
     <string name="woopos_card_reader_update_failed_title">Update failed</string>
@@ -4685,6 +4730,16 @@
     <string name="woopos_page_indicator_label">Page</string>
     <string name="woopos_page_indicator_position">%1$d of %2$d</string>
     <string name="woopos_page_indicator_named_position">%1$s, %2$s</string>
+    <string name="woopos_onboarding_guide_sell_in_person_title">Sell in person with Point of Sale</string>
+    <string name="woopos_onboarding_guide_sell_in_person_message">Take payments with Tap to Pay on Android, a card reader, or cash.</string>
+    <string name="woopos_onboarding_guide_same_store_title">Same store, more ways to sell</string>
+    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in&#8209;person sales.</string>
+    <string name="woopos_onboarding_guide_simple_sale_title">Selling in person is simple</string>
+    <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
+    <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>
+    <string name="woopos_onboarding_guide_exit_button">Exit POS</string>
+    <string name="woopos_onboarding_guide_learn_more">Learn more</string>
+    <string name="woopos_onboarding_guide_learn_more_content_description">Learn more: watch a video of a sale</string>
 
     <string name="customers_details_customer_section">Customer</string>
     <string name="customers_details_orders_section">Orders</string>

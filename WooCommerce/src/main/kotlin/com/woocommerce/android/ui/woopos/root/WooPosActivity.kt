@@ -3,11 +3,14 @@ package com.woocommerce.android.ui.woopos.root
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
@@ -27,6 +30,9 @@ class WooPosActivity : AppCompatActivity() {
 
     @Inject
     lateinit var analyticsEntryPointKeeper: WooPosAnalyticsEntryPointKeeper
+
+    @Inject
+    lateinit var autoLock: WooPosAutoLock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // POS is session-based: cart, product cache, order cache, and data source selection
@@ -48,10 +54,17 @@ class WooPosActivity : AppCompatActivity() {
         lifecycle.addObserver(wooPosPeriodicSyncFacade)
 
         setContent {
-            WooPosTheme {
-                WooPosRootScreen(modifier = Modifier.gesturesOrButtonsNavigationPadding())
+            CompositionLocalProvider(LocalWooPosUserActivity provides autoLock::onUserActivity) {
+                WooPosTheme {
+                    WooPosRootScreen(modifier = Modifier.gesturesOrButtonsNavigationPadding())
+                }
             }
         }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        autoLock.onUserActivity()
     }
 
     override fun onPause() {

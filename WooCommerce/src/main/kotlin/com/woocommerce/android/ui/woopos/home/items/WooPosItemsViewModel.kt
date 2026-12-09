@@ -10,6 +10,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.SearchState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.Tab
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsNavigationData
 import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
@@ -25,6 +26,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -43,6 +46,7 @@ class WooPosItemsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val syncStatusChecker: WooPosFullSyncStatusChecker,
     private val dateTimeProvider: DateTimeProvider,
+    private val couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
     private var preservedStateBeforeOpeningSubScreen: WooPosItemsToolbarViewState? = null
     private val _viewState = MutableStateFlow<WooPosItemsToolbarViewState>(initialState())
@@ -65,6 +69,13 @@ class WooPosItemsViewModel @Inject constructor(
 
         viewModelScope.launch {
             preferencesRepository.setWasOpenedOnce(true)
+        }
+
+        viewModelScope.launch {
+            _viewState
+                .map { it is WooPosItemsToolbarViewState.CouponList }
+                .distinctUntilChanged()
+                .collect { couponCreationAvailability.onCouponsTabSelectionChanged(it) }
         }
 
         refreshBannerState()
@@ -168,6 +179,8 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> _viewState.value = initialState()
 
                     is ParentToChildrenEvent.ItemClickedInItemsList -> handleItemClicked(event)
+
+                    ParentToChildrenEvent.CreateCouponClicked -> createAndAddCoupon()
                 }
             }
         }

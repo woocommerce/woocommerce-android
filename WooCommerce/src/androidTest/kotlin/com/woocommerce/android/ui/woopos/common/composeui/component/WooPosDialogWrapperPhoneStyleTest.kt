@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -10,11 +11,14 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -25,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -112,6 +117,30 @@ class WooPosDialogWrapperPhoneStyleTest {
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+    }
+
+    @Test
+    fun bottomSheet_contentTouch_reportsActivityAndRunsAction() {
+        var activityReports = 0
+        var buttonClicks = 0
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalWooPosUserActivity provides { activityReports++ }) {
+                WooPosTheme {
+                    WooPosBottomSheet(isVisible = true, onDismissRequest = {}) {
+                        WooPosButton(text = CONTENT, onClick = { buttonClicks++ })
+                    }
+                }
+            }
+        }
+
+        val action = composeTestRule.onNodeWithText(CONTENT)
+        composeTestRule.waitUntil(timeoutMillis = 5_000) { action.isDisplayed() }
+        action.performTouchInput { click() }
+
+        composeTestRule.runOnIdle {
+            assertThat(buttonClicks).isEqualTo(1)
+            assertThat(activityReports).isEqualTo(1)
+        }
     }
 
     @Test

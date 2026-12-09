@@ -6,6 +6,14 @@ import org.junit.Test
 
 class WooPosLockScreenStateTest {
     @Test
+    fun `given PIN checking, when Forgot PIN is offered, then the action is disabled`() {
+        val state = WooPosLockScreenState(isLocked = true, status = WooPosPINEntryStatus.Checking)
+
+        assertThat(state.canUseForgotPIN).isFalse()
+        assertThat(state.copy(status = WooPosPINEntryStatus.Wait(30)).canUseForgotPIN).isTrue()
+    }
+
+    @Test
     fun `given locked screen, when idle or incorrect, then PIN entry is enabled`() {
         listOf(WooPosPINEntryStatus.Idle, WooPosPINEntryStatus.Incorrect).forEach { status ->
             assertThat(WooPosLockScreenState(isLocked = true, status = status).canEnterPIN).isTrue()

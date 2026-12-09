@@ -28,6 +28,7 @@ import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -38,6 +39,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
@@ -57,6 +59,7 @@ import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalState
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalTabletContent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreen
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupDialog
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityPINSetupState
@@ -92,6 +95,49 @@ class WooPosPINViewportTest {
 
     @Test
     fun tabletPortraitKeypadsFitAcrossTextSizes() = assertViewport(SIZES[5])
+
+    @Test
+    fun narrowCompactLockScreenKeepsDeleteSeparateFromForgotPIN() {
+        val scenario = mutableStateOf(Scenario(DpSize(320.dp, 360.dp), 1f, Flow.LOCK))
+        val events = mutableListOf<WooPosLockScreenUIEvent>()
+        val enteredDigits = mutableStateOf(0)
+        setScenarioContent(scenario) {
+            WooPosLockScreen(
+                state = WooPosLockScreenState(isLocked = true, enteredDigits = enteredDigits.value),
+                onUIEvent = { event ->
+                    events += event
+                    when (event) {
+                        is WooPosLockScreenUIEvent.DigitTapped -> enteredDigits.value++
+                        WooPosLockScreenUIEvent.DeleteTapped -> enteredDigits.value--
+                        else -> Unit
+                    }
+                },
+            )
+        }
+
+        for (scale in FONT_SCALES) {
+            composeTestRule.runOnIdle {
+                scenario.value = scenario.value.copy(fontScale = scale)
+                events.clear()
+            }
+            composeTestRule.onNodeWithText("1").performTouchInput { click() }
+            val delete = composeTestRule.onNodeWithContentDescription(
+                context.getString(R.string.woopos_lock_delete_digit),
+            )
+            val forgotPIN = composeTestRule.onNodeWithText(context.getString(R.string.woopos_lock_forgot_pin))
+            assertThat(delete.fetchSemanticsNode().boundsInRoot.overlaps(forgotPIN.fetchSemanticsNode().boundsInRoot))
+                .describedAs("Delete and Forgot PIN must stay separate at font scale %s", scale)
+                .isFalse()
+            delete.performTouchInput { click() }
+            composeTestRule.runOnIdle {
+                assertThat(events).containsExactly(
+                    WooPosLockScreenUIEvent.DigitTapped(1),
+                    WooPosLockScreenUIEvent.DeleteTapped,
+                )
+                assertThat(enteredDigits.value).isZero()
+            }
+        }
+    }
 
     private fun assertViewport(size: DpSize) {
         val scenario = mutableStateOf(Scenario(size, 1f, Flow.LOCK))
@@ -150,7 +196,10 @@ class WooPosPINViewportTest {
         }
     }
 
-    private fun setScenarioContent(scenario: State<Scenario>) {
+    private fun setScenarioContent(
+        scenario: State<Scenario>,
+        content: @Composable (Scenario) -> Unit = { ScenarioFlow(it) },
+    ) {
         composeTestRule.setContent {
             val current = scenario.value
             var configuration = DeviceConfigurationOverride.WindowSize(current.size) then
@@ -158,12 +207,12 @@ class WooPosPINViewportTest {
                 DeviceConfigurationOverride.FontScale(current.fontScale)
             current.dark?.let { configuration = configuration then DeviceConfigurationOverride.DarkMode(it) }
             configuration = configuration then DeviceConfigurationOverride.ForcedSize(current.size)
-            DeviceConfigurationOverride(configuration) { ScenarioContent(current) }
+            DeviceConfigurationOverride(configuration) { ScenarioContent(current, content) }
         }
     }
 
     @Composable
-    private fun ScenarioContent(current: Scenario) {
+    private fun ScenarioContent(current: Scenario, content: @Composable (Scenario) -> Unit) {
         key(current.size, current.fontScale, current.flow) {
             val density = LocalDensity.current
             val hostWindow = LocalWindowInfo.current
@@ -185,7 +234,7 @@ class WooPosPINViewportTest {
                         check(abs(maxHeight.value - current.size.height.value) < 1f) {
                             "Requested ${current.size}, actual $maxWidth x $maxHeight, density=$density"
                         }
-                        ScenarioFlow(current)
+                        content(current)
                     }
                 }
             }
@@ -214,7 +263,7 @@ class WooPosPINViewportTest {
                     isVisible = true,
                     onUIEvent = {},
                     onClose = {},
-                    savedActionLabel = context.getString(R.string.continue_button),
+                    onSetUpAppPinning = {},
                 )
             }
             else -> {

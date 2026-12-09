@@ -25,7 +25,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.adaptiveContentWidth
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemList
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemSelectionViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsLoadingIndicator
@@ -102,7 +101,9 @@ private fun WooPosVariationsScreens(
         when (val itemsState = itemState.value) {
             is WooPosVariationsViewState.Content -> {
                 WooPosItemList(
-                    modifier = Modifier.padding(top = WooPosSpacing.XSmall.value),
+                    modifier = Modifier
+                        .padding(horizontal = WooPosSpacing.Medium.value)
+                        .padding(top = WooPosSpacing.XSmall.value),
                     state = itemsState,
                     listState = listState,
                     onItemClicked = {
@@ -121,12 +122,14 @@ private fun WooPosVariationsScreens(
             }
 
             is WooPosVariationsViewState.Loading -> {
-                WooPosItemsLoadingIndicator()
+                WooPosItemsLoadingIndicator(
+                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
+                )
             }
 
             is WooPosVariationsViewState.Error -> {
                 VariationsError(
-                    modifier = Modifier.adaptiveContentWidth()
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     onRetryClicked()
                 }
@@ -134,7 +137,9 @@ private fun WooPosVariationsScreens(
 
             is WooPosVariationsViewState.Empty -> {
                 WooPosEmptyScreen(
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = WooPosSpacing.Medium.value)
                         .padding(top = WooPosSpacing.Large.value),
                     title = stringResource(id = R.string.woopos_variations_empty_list_title),
                     message = stringResource(id = R.string.woopos_variations_empty_list_message),

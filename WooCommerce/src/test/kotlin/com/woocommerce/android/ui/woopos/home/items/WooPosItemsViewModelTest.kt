@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncRequirement
@@ -21,6 +22,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -29,6 +31,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -62,6 +65,7 @@ class WooPosItemsViewModelTest {
     private val preferencesRepository: WooPosPreferencesRepository = mock()
     private val syncStatusChecker: WooPosFullSyncStatusChecker = mock()
     private val dateTimeProvider: DateTimeProvider = mock()
+    private val couponCreationAvailability: WooPosCouponCreationAvailability = mock()
 
     @Before
     fun setup() = runTest {
@@ -243,6 +247,34 @@ class WooPosItemsViewModelTest {
 
         // THEN
         verify(searchHelper).onSearchChanged("", 0)
+    }
+
+    @Test
+    fun `when create coupon clicked event comes from parent, then newly created coupon added to cart`() = runTest {
+        // GIVEN
+        whenever(couponCreationFacade.createCoupon())
+            .thenReturn(CouponTestUtils.generateTestCoupon(1L, "test"))
+        whenever(parentToChildrenEventReceiver.events).thenReturn(
+            flowOf(ParentToChildrenEvent.CreateCouponClicked)
+        )
+
+        // WHEN
+        createViewModel()
+
+        // THEN
+        val item = ItemClickedData.Coupon(1L, "test")
+        verify(fromChildToParentEventSender).sendToParent(
+            eq(
+                ChildToParentEvent.ItemClickedInItemsList(
+                    itemData = item,
+                    eventForTracking = WooPosAnalyticsEvent.Event.ItemAddedToCart(
+                        item = item,
+                        source = WooPosAnalyticsEventConstant.ItemsListSource.COUPON,
+                        sourceType = WooPosAnalyticsEventConstant.ItemsListSourceType.LIST
+                    )
+                )
+            )
+        )
     }
 
     @Test
@@ -554,6 +586,63 @@ class WooPosItemsViewModelTest {
         )
     }
 
+    @Test
+    fun `when products tab is shown, then coupons tab is reported as not selected`() = runTest {
+        // WHEN
+        createViewModel()
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+    }
+
+    @Test
+    fun `when coupons tab clicked, then coupons tab is reported as selected`() = runTest {
+        // GIVEN
+        val couponsTab = WooPosItemsToolbarViewState.Tab.Coupons(
+            "Coupons",
+            WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+        )
+        whenever(tabsHelper.selectTab(any(), eq(couponsTab))).thenReturn(tabs)
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(couponsTab))
+        advanceUntilIdle()
+
+        // THEN
+        verify(couponCreationAvailability).onCouponsTabSelectionChanged(true)
+    }
+
+    @Test
+    fun `given coupons tab selected, when products tab clicked, then coupons tab is reported as not selected`() =
+        runTest {
+            // GIVEN
+            val couponsTab = WooPosItemsToolbarViewState.Tab.Coupons(
+                "Coupons",
+                WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+            )
+            val productsTab = WooPosItemsToolbarViewState.Tab.Products(
+                "Products",
+                WooPosItemsToolbarViewState.Tab.HighlightLevel.Normal
+            )
+            whenever(tabsHelper.selectTab(any(), any())).thenReturn(tabs)
+            val viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(couponsTab))
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosItemsUIEvent.OnTabClicked(productsTab))
+            advanceUntilIdle()
+
+            // THEN
+            inOrder(couponCreationAvailability) {
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(true)
+                verify(couponCreationAvailability).onCouponsTabSelectionChanged(false)
+            }
+        }
+
     private fun createViewModel(): WooPosItemsViewModel {
         return WooPosItemsViewModel(
             searchHelper = searchHelper,
@@ -565,6 +654,7 @@ class WooPosItemsViewModelTest {
             analyticsTracker = analyticsTracker,
             syncStatusChecker = syncStatusChecker,
             dateTimeProvider = dateTimeProvider,
+            couponCreationAvailability = couponCreationAvailability,
         )
     }
 }

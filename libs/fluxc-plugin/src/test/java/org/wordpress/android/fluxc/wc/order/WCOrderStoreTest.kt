@@ -73,6 +73,7 @@ import kotlin.test.assertTrue
 
 private const val COD_PAYMENT_METHOD_ID = "cod"
 private const val CUSTOM_PAYMENT_METHOD_TITLE = "Pay in Person"
+private const val SQLITE_MAX_VARIABLE_NUMBER = 32766
 
 @InternalCoroutinesApi
 @Config(manifest = Config.NONE)
@@ -175,6 +176,22 @@ internal class WCOrderStoreTest {
 
             // Non-existent ID should return null
             // assertNull(orderStore.getOrderByIdentifier(OrderIdentifier(WCOrderModel(id = 1955))))
+        }
+    }
+
+    @Test
+    fun `given more order ids than SQLite allows in one query, when getting orders for a descriptor, then returns the cached ones`() {
+        runBlocking {
+            val orderInFirstChunk = generateSampleOrder(1).saveToDb()
+            val orderInLastChunk = generateSampleOrder(SQLITE_MAX_VARIABLE_NUMBER.toLong()).saveToDb()
+            val site = SiteModel().apply { id = orderInFirstChunk.localSiteId.value }
+
+            val orders = orderStore.getOrdersForDescriptor(
+                WCOrderListDescriptor(site = site),
+                (1L..SQLITE_MAX_VARIABLE_NUMBER).toList()
+            )
+
+            assertThat(orders).containsOnlyKeys(orderInFirstChunk.orderId, orderInLastChunk.orderId)
         }
     }
 

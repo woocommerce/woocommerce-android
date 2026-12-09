@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -90,16 +91,21 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWo
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
+import kotlinx.coroutines.delay
 import java.math.BigDecimal
+
+private const val REFUND_FADE_IN_DELAY_MS = 200
+private const val REFUND_FADE_IN_DURATION_MS = 250
 
 private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): ContentTransform =
     fadeIn(
         animationSpec = tween(
-            durationMillis = 250,
-            delayMillis = 200,
+            durationMillis = REFUND_FADE_IN_DURATION_MS,
+            delayMillis = REFUND_FADE_IN_DELAY_MS,
             easing = FastOutSlowInEasing
         )
     ) togetherWith fadeOut(
@@ -108,6 +114,16 @@ private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): Conten
             easing = FastOutSlowInEasing
         )
     ) using null
+
+@Composable
+private fun rememberTapGuardedButtonState(): State<WooPosButtonState> {
+    val buttonState = remember { mutableStateOf<WooPosButtonState>(WooPosButtonState.DISABLED) }
+    LaunchedEffect(Unit) {
+        delay((REFUND_FADE_IN_DELAY_MS + REFUND_FADE_IN_DURATION_MS).toLong())
+        buttonState.value = WooPosButtonState.ENABLED
+    }
+    return buttonState
+}
 
 private fun WooPosRefundState.toModalState(): WooPosRefundState? {
     return when (this) {
@@ -310,6 +326,7 @@ fun WooPosIssueRefundScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .reportWooPosUserActivity()
                     .background(MaterialTheme.colorScheme.surface)
             ) {
                 MatchDialogSystemBarsAppearanceToTheme()
@@ -354,10 +371,12 @@ private fun MatchDialogSystemBarsAppearanceToTheme() {
 
 @Composable
 private fun RefundCardReaderConnectionDialog(
+    isVisible: Boolean,
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
 ) {
     WooPosCardReaderConnectionDialog(
+        isVisible = isVisible,
         onDismiss = onDismiss,
         onConnectionSuccess = onConnectionSuccess,
     )
@@ -535,15 +554,14 @@ private fun RefundModalLayer(
             }
         }
 
-        if (showCardReaderConnectionDialog) {
-            RefundCardReaderConnectionDialog(
-                onDismiss = { showCardReaderConnectionDialog = false },
-                onConnectionSuccess = {
-                    showCardReaderConnectionDialog = false
-                    onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
-                }
-            )
-        }
+        RefundCardReaderConnectionDialog(
+            isVisible = showCardReaderConnectionDialog,
+            onDismiss = { showCardReaderConnectionDialog = false },
+            onConnectionSuccess = {
+                showCardReaderConnectionDialog = false
+                onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
+            }
+        )
     }
 }
 
@@ -741,14 +759,17 @@ private fun RefundContentStepButtons(
             )
         }
         WooPosRefundState.Content.RefundStep.ConfirmRefund -> {
+            val buttonState by rememberTapGuardedButtonState()
             WooPosButton(
                 text = stringResource(R.string.woopos_orders_yes_proceed),
                 onClick = { onEvent(WooPosRefundUIEvent.OnRefundConfirmed) },
+                state = buttonState,
                 modifier = Modifier.fillMaxWidth()
             )
             WooPosOutlinedButton(
                 text = stringResource(R.string.cancel),
                 onClick = onCancelRefundFlow,
+                state = buttonState,
                 modifier = Modifier.fillMaxWidth()
             )
         }

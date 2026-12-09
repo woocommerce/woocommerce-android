@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -25,16 +28,20 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
@@ -47,7 +54,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBre
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.data.Offset.offset
 import org.junit.Rule
@@ -76,6 +85,59 @@ class WooPosSettingsSecurityScreenTest {
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
 
     @Test
+    fun inactivityPickerTouchReportsActivityAndSelectsTimeout() {
+        var activityReports = 0
+        renderSecurity(
+            size = DpSize(1024.dp, 680.dp),
+            fontScale = 1f,
+            dark = false,
+            breakpoint = WooPosBreakpoint.SmallTablet,
+            onUserActivity = { activityReports++ },
+        )
+
+        val never = context.getString(R.string.woopos_security_never)
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_after))
+            .performScrollTo()
+            .performClick()
+        composeTestRule.onNodeWithText(never).performTouchInput { click() }
+
+        composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(1) }
+        composeTestRule.onNodeWithText(never).assertIsDisplayed()
+    }
+
+    @Test
+    fun phoneCashierActionsNormalTextLightInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(412.dp, 915.dp), 1f, false, WooPosBreakpoint.Phone)
+
+    @Test
+    fun phoneCashierActionsNormalTextDarkInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(412.dp, 915.dp), 1f, true, WooPosBreakpoint.Phone)
+
+    @Test
+    fun phoneCashierActionsLargeTextLightInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(412.dp, 915.dp), 2f, false, WooPosBreakpoint.Phone)
+
+    @Test
+    fun phoneCashierActionsLargeTextDarkInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(412.dp, 915.dp), 2f, true, WooPosBreakpoint.Phone)
+
+    @Test
+    fun tabletCashierActionsNormalTextLightInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun tabletCashierActionsNormalTextDarkInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(1024.dp, 680.dp), 1f, true, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun tabletCashierActionsLargeTextLightInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(1024.dp, 680.dp), 2f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun tabletCashierActionsLargeTextDarkInvokeEachCallbackOnce() =
+        checkCashierActions(DpSize(1024.dp, 680.dp), 2f, true, WooPosBreakpoint.SmallTablet)
+
+    @Test
     fun bottomActionStaysVisibleWhileLargeTextScrollsInAShortWindow() {
         val title = context.getString(R.string.woopos_security_setup)
         val message = context.getString(R.string.woopos_security_description)
@@ -95,6 +157,11 @@ class WooPosSettingsSecurityScreenTest {
                                 onProtectionTurnedOff = {},
                                 onChangePIN = {},
                                 onDeleteCashierPIN = {},
+                                onBackgroundLockChanged = {},
+                                onAfterSaleLockChanged = {},
+                                onInactivityTimeoutChanged = {},
+                                isAppPinned = false,
+                                onSetUpAppPinning = {},
                             )
                         }
                     }
@@ -124,7 +191,81 @@ class WooPosSettingsSecurityScreenTest {
         composeTestRule.runOnIdle { assertThat(requestedRoles).containsExactly(WooPosLocalRole.ADMIN) }
     }
 
-    private fun checkPicker(size: DpSize, fontScale: Float, dark: Boolean, breakpoint: WooPosBreakpoint) {
+    @Test
+    fun appPinningSetUpOpensTheGuideWhileAndroidHasNotPinnedPOS() {
+        var guideRequests = 0
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = { guideRequests++ })
+
+        // WHEN
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_security_set_up_app_pinning))
+            .performScrollTo()
+            .performClick()
+
+        // THEN
+        composeTestRule.runOnIdle { assertThat(guideRequests).isEqualTo(1) }
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_app_pinning_active))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun appPinningShowsActiveInsteadOfSetUpWhileAndroidPinsPOS() {
+        setProtectedScreen(isAppPinned = true, onSetUpAppPinning = {})
+
+        // THEN
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_app_pinning_active))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_security_set_up_app_pinning))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun failedLockSettingsSaveShowsAnError() {
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, lockPreferencesSaveFailed = true)
+
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_settings_save_failed))
+            .performScrollTo()
+            .assertIsDisplayed()
+        saveImage("settings-save-error")
+    }
+
+    private fun setProtectedScreen(
+        isAppPinned: Boolean,
+        onSetUpAppPinning: () -> Unit,
+        lockPreferencesSaveFailed: Boolean = false,
+    ) {
+        composeTestRule.setContent {
+            WooPosTheme {
+                WooPosSettingsSecurityScreen(
+                    state = WooPosSettingsSecurityState.Protected(
+                        hasCashierPIN = false,
+                        removalFailed = false,
+                        lockPreferences = WooPosLockPreferences(),
+                        lockPreferencesSaveFailed = lockPreferencesSaveFailed,
+                    ),
+                    onSetUpPIN = {},
+                    onProtectionTurnedOff = {},
+                    onChangePIN = {},
+                    onDeleteCashierPIN = {},
+                    onBackgroundLockChanged = {},
+                    onAfterSaleLockChanged = {},
+                    onInactivityTimeoutChanged = {},
+                    isAppPinned = isAppPinned,
+                    onSetUpAppPinning = onSetUpAppPinning,
+                )
+            }
+        }
+    }
+
+    private fun renderSecurity(
+        size: DpSize,
+        fontScale: Float,
+        dark: Boolean,
+        breakpoint: WooPosBreakpoint,
+        onChangePIN: (WooPosLocalRole) -> Unit = {},
+        onDeleteCashierPIN: () -> Unit = {},
+        onUserActivity: () -> Unit = {},
+    ) {
         var observedBreakpoint: WooPosBreakpoint? = null
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.WindowSize(size) then
@@ -145,22 +286,84 @@ class WooPosSettingsSecurityScreenTest {
                         override val containerDpSize = size
                     }
                 }
-                CompositionLocalProvider(LocalContext provides themedContext, LocalWindowInfo provides window) {
+                CompositionLocalProvider(
+                    LocalContext provides themedContext,
+                    LocalWindowInfo provides window,
+                    LocalWooPosUserActivity provides onUserActivity,
+                ) {
                     val currentBreakpoint = currentWooPosBreakpoint()
                     SideEffect { observedBreakpoint = currentBreakpoint }
                     WooPosTheme {
+                        var preferences by remember { mutableStateOf(WooPosLockPreferences()) }
                         WooPosSettingsSecurityScreen(
-                            state = WooPosSettingsSecurityState.Protected(hasCashierPIN = true, removalFailed = false),
+                            state = WooPosSettingsSecurityState.Protected(
+                                hasCashierPIN = true,
+                                removalFailed = false,
+                                lockPreferences = preferences,
+                            ),
                             onSetUpPIN = {},
                             onProtectionTurnedOff = {},
-                            onChangePIN = {},
-                            onDeleteCashierPIN = {},
+                            onChangePIN = onChangePIN,
+                            onDeleteCashierPIN = onDeleteCashierPIN,
+                            onBackgroundLockChanged = { preferences = preferences.copy(locksInBackground = it) },
+                            onAfterSaleLockChanged = { preferences = preferences.copy(locksAfterSale = it) },
+                            onInactivityTimeoutChanged = { preferences = preferences.copy(inactivityTimeout = it) },
+                            isAppPinned = false,
+                            onSetUpAppPinning = {},
                         )
                     }
                 }
             }
         }
         composeTestRule.runOnIdle { assertThat(observedBreakpoint).isEqualTo(breakpoint) }
+    }
+
+    private fun checkCashierActions(size: DpSize, fontScale: Float, dark: Boolean, breakpoint: WooPosBreakpoint) {
+        val changedRoles = mutableListOf<WooPosLocalRole>()
+        var deletions = 0
+        renderSecurity(size, fontScale, dark, breakpoint, changedRoles::add, { deletions++ })
+        val menuLabel = context.getString(R.string.woopos_security_cashier_pin_actions)
+        val changeLabel = context.getString(R.string.woopos_security_change_cashier_pin)
+        val deleteLabel = context.getString(R.string.woopos_security_delete_cashier_pin)
+        val menu = composeTestRule.onNodeWithContentDescription(menuLabel)
+        val usesMenu = breakpoint != WooPosBreakpoint.Phone || fontScale == 1f
+        if (usesMenu) {
+            menu.performScrollTo().performClick()
+        } else {
+            menu.assertDoesNotExist()
+        }
+        val change = composeTestRule.onNodeWithContentDescription(changeLabel)
+        val delete = composeTestRule.onNodeWithContentDescription(deleteLabel)
+        if (!usesMenu) change.performScrollTo()
+        change.assertIsDisplayed()
+        delete.assertIsDisplayed()
+        if (usesMenu) {
+            val changeBounds = change.getUnclippedBoundsInRoot()
+            val deleteBounds = delete.getUnclippedBoundsInRoot()
+            change.assertHeightIsAtLeast(48.dp)
+            delete.assertHeightIsAtLeast(48.dp)
+            assertThat(changeBounds.top).isLessThan(deleteBounds.top)
+        }
+        saveImage("cashier-actions-${size.width.value}-$fontScale-$dark")
+        change.performClick()
+        composeTestRule.runOnIdle {
+            assertThat(changedRoles).containsExactly(WooPosLocalRole.CASHIER)
+            assertThat(deletions).isZero()
+        }
+        if (usesMenu) {
+            change.assertDoesNotExist()
+            menu.performClick()
+        }
+        delete.performClick()
+        composeTestRule.runOnIdle {
+            assertThat(changedRoles).containsExactly(WooPosLocalRole.CASHIER)
+            assertThat(deletions).isEqualTo(1)
+        }
+        if (usesMenu) delete.assertDoesNotExist()
+    }
+
+    private fun checkPicker(size: DpSize, fontScale: Float, dark: Boolean, breakpoint: WooPosBreakpoint) {
+        renderSecurity(size, fontScale, dark, breakpoint)
         saveImage("overview-${size.width.value}-$fontScale-$dark")
         val row = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_after))
         row.performScrollTo().performClick()

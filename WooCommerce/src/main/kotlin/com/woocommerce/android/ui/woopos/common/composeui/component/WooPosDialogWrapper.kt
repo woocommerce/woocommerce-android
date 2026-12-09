@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +37,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+
+internal val LocalWooPosModalStyle = staticCompositionLocalOf<WooPosPhoneModalStyle> { WooPosPhoneModalStyle.Dialog }
 
 private const val DEFAULT_WIDTH_FRACTION = 0.75f
 private const val PHONE_WIDTH_FRACTION = 0.95f
@@ -50,46 +54,52 @@ fun WooPosDialogWrapper(
     phoneStyle: WooPosPhoneModalStyle = WooPosPhoneModalStyle.Dialog,
     onCloseClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
+    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
-    when (val style = phoneStyle.resolveFor(breakpoint)) {
-        WooPosPhoneModalStyle.Dialog -> WooPosCenterDialog(
-            modifier = modifier,
-            isVisible = isVisible,
-            breakpoint = breakpoint,
-            dialogBackgroundContentDescription = dialogBackgroundContentDescription,
-            widthFraction = widthFraction,
-            onCloseClick = onCloseClick,
-            onDismissRequest = onDismissRequest,
-            content = content,
-        )
+    val style = phoneStyle.resolveFor(breakpoint)
+    CompositionLocalProvider(LocalWooPosModalStyle provides style) {
+        when (style) {
+            WooPosPhoneModalStyle.Dialog -> WooPosCenterDialog(
+                modifier = modifier,
+                isVisible = isVisible,
+                breakpoint = breakpoint,
+                dialogBackgroundContentDescription = dialogBackgroundContentDescription,
+                widthFraction = widthFraction,
+                onCloseClick = onCloseClick,
+                onDismissRequest = onDismissRequest,
+                closeButtonEnabled = closeButtonEnabled,
+                content = content,
+            )
 
-        WooPosPhoneModalStyle.BottomSheet -> WooPosBottomSheet(
-            modifier = modifier,
-            isVisible = isVisible,
-            onDismissRequest = onDismissRequest,
-        ) {
-            Column(
-                modifier = Modifier.padding(
-                    start = WooPosSpacing.XLarge.value,
-                    end = WooPosSpacing.XLarge.value,
-                    bottom = WooPosSpacing.XLarge.value,
-                )
+            WooPosPhoneModalStyle.BottomSheet -> WooPosBottomSheet(
+                modifier = modifier,
+                isVisible = isVisible,
+                onDismissRequest = onDismissRequest,
             ) {
-                content()
+                Column(
+                    modifier = Modifier.padding(
+                        start = WooPosSpacing.XLarge.value,
+                        end = WooPosSpacing.XLarge.value,
+                        bottom = WooPosSpacing.XLarge.value,
+                    )
+                ) {
+                    content()
+                }
             }
-        }
 
-        is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
-            modifier = modifier,
-            isVisible = isVisible,
-            title = style.title,
-            onDismissRequest = onDismissRequest,
-            onBackClick = style.onBackClick,
-            onCloseClick = onCloseClick,
-            content = content,
-        )
+            is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
+                modifier = modifier,
+                isVisible = isVisible,
+                title = style.title,
+                onDismissRequest = onDismissRequest,
+                onBackClick = style.onBackClick,
+                onCloseClick = onCloseClick,
+                closeButtonEnabled = closeButtonEnabled,
+                content = content,
+            )
+        }
     }
 }
 
@@ -102,6 +112,7 @@ private fun WooPosCenterDialog(
     widthFraction: Float,
     onCloseClick: (() -> Unit)?,
     onDismissRequest: () -> Unit,
+    closeButtonEnabled: Boolean,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val closeContentDescription = stringResource(R.string.close)
@@ -172,6 +183,7 @@ private fun WooPosCenterDialog(
                                 contentDescription = closeContentDescription,
                                 onClick = onCloseClick,
                                 modifier = Modifier.align(Alignment.TopEnd),
+                                enabled = closeButtonEnabled,
                             )
                         }
 

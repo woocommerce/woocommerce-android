@@ -200,7 +200,7 @@ class WooPosRefundViewModelTest {
             mapRefundFailure = WooPosMapRefundFailure(resourceProvider),
             refundSubmissionProcessor = refundSubmissionProcessor,
             analyticsTracker = analyticsTracker,
-            cardReaderFacade = cardReaderFacade
+            cardReaderFacade = cardReaderFacade,
         )
     }
 
@@ -481,6 +481,32 @@ class WooPosRefundViewModelTest {
             assertThat(previewFailure.message).isNull()
             assertThat(previewFailure.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
         }
+
+    @Test
+    fun `given no connection, when continue clicked, then offline message is shown with retry`() = runTest {
+        // GIVEN
+        whenever(resourceProvider.getString(R.string.woopos_refund_preview_offline_error))
+            .thenReturn("Check your internet connection")
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+        whenever(refundPreview.invoke(any(), any())).thenReturn(WooPosRefundPreview.Result.NetworkError)
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
+        advanceUntilIdle()
+
+        // THEN
+        val content = viewModel.state.value as WooPosRefundState.Content
+        assertThat(content.step).isEqualTo(WooPosRefundState.Content.RefundStep.SelectItems)
+        assertThat(content.isPreviewLoading).isFalse()
+        val previewFailure = checkNotNull(content.previewFailure)
+        assertThat(previewFailure.message).isEqualTo("Check your internet connection")
+        assertThat(previewFailure.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
+    }
 
     @Test
     fun `given preview fails with mapped error, when continue clicked, then specific message is surfaced`() =

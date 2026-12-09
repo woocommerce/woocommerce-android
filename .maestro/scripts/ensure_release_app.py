@@ -248,24 +248,13 @@ def install_release_apk(device: str, path: Path) -> None:
         raise ReleaseAppError(details[-1] if details else f"adb could not install {path.name}")
 
 
-def ensure_release_app(
-    device: str,
-    cache_dir: Path = DEFAULT_CACHE_DIR,
-    apk_path: Path | None = None,
-) -> InstalledRelease:
-    if apk_path is not None:
-        metadata = validate_release_apk(apk_path)
-        install_release_apk(device, apk_path)
-        installed = installed_release(device)
-        if installed is None or installed.version_name != metadata.version_name:
-            raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
-        return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
-
+def ensure_release_app(device: str, apk_path: Path) -> InstalledRelease:
+    metadata = validate_release_apk(apk_path)
+    install_release_apk(device, apk_path)
     installed = installed_release(device)
-    if installed is not None:
-        return InstalledRelease(installed.version_name, False, "device")
-
-    return install_latest_release(device, cache_dir)
+    if installed is None or installed.version_name != metadata.version_name:
+        raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
+    return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
 
 
 def install_latest_release(device: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> InstalledRelease:
@@ -304,7 +293,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, help="adb device serial")
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
-    mode = parser.add_mutually_exclusive_group()
+    mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--apk", type=Path, help="production release APK to validate and install")
     mode.add_argument("--latest-release", action="store_true", help="install the latest GitHub release fresh")
     mode.add_argument("--upgrade-to", type=Path, help="install this APK over the installed app, keeping its data")
@@ -316,7 +305,7 @@ def main() -> int:
         elif args.upgrade_to is not None:
             release = upgrade_to_apk(args.device, args.upgrade_to)
         else:
-            release = ensure_release_app(args.device, args.cache_dir, args.apk)
+            release = ensure_release_app(args.device, args.apk)
     except ReleaseAppError as error:
         print(f"Production release app check failed: {error}", file=sys.stderr)
         return 1

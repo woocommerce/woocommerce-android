@@ -160,6 +160,32 @@ class WooPosRefundPreviewTest {
     }
 
     @Test
+    fun `given device has no connection, when invoked, then returns network error`() = runTest {
+        // GIVEN
+        whenever(refundStore.previewRefund(eq(site), eq(ORDER_ID), eq(lineItems)))
+            .thenReturn(WooResult(WooError(WooErrorType.NO_CONNECTION, GenericErrorType.NO_CONNECTION)))
+
+        // WHEN
+        val result = sut(ORDER_ID, lineItems)
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosRefundPreview.Result.NetworkError)
+    }
+
+    @Test
+    fun `given request times out, when invoked, then returns network error`() = runTest {
+        // GIVEN
+        whenever(refundStore.previewRefund(eq(site), eq(ORDER_ID), eq(lineItems)))
+            .thenReturn(WooResult(WooError(WooErrorType.TIMEOUT, GenericErrorType.TIMEOUT)))
+
+        // WHEN
+        val result = sut(ORDER_ID, lineItems)
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosRefundPreview.Result.NetworkError)
+    }
+
+    @Test
     fun `given mapped refund error, when invoked, then returns Error carrying the api error`() = runTest {
         // GIVEN
         whenever(refundStore.previewRefund(eq(site), eq(ORDER_ID), eq(lineItems)))

@@ -123,19 +123,7 @@ class EnsureReleaseAppTests(unittest.TestCase):
         self.assertEqual(metadata.version_name, "25.4")
         self.assertTrue(metadata.debuggable)
 
-    def test_existing_release_app_is_reused_without_downloading(self) -> None:
-        installed = release_app.ApkMetadata("com.woocommerce.android", "25.4", False)
-
-        with patch.object(release_app, "installed_release", return_value=installed), patch.object(
-            release_app, "latest_release_asset"
-        ) as latest:
-            result = release_app.ensure_release_app("emulator-5554")
-
-        self.assertFalse(result.installed_now)
-        self.assertEqual(result.version_name, "25.4")
-        latest.assert_not_called()
-
-    def test_missing_release_app_downloads_verifies_and_installs_latest_stable_apk(self) -> None:
+    def test_latest_release_downloads_verifies_and_installs_latest_stable_apk(self) -> None:
         asset = release_app.ReleaseAsset(
             "25.4",
             "WooCommerce-25.4-universal.apk",
@@ -148,12 +136,12 @@ class EnsureReleaseAppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             apk = Path(temporary_directory) / asset.name
             apk.touch()
-            with patch.object(release_app, "installed_release", side_effect=[None, metadata]), patch.object(
+            with patch.object(release_app, "installed_release", return_value=metadata), patch.object(
                 release_app, "latest_release_asset", return_value=asset
             ), patch.object(release_app, "download_release_asset", return_value=apk), patch.object(
                 release_app, "validate_release_apk", return_value=metadata
             ), patch.object(release_app, "install_release_apk") as install:
-                result = release_app.ensure_release_app(
+                result = release_app.install_latest_release(
                     "emulator-5554",
                     cache_dir=Path(temporary_directory),
                 )
