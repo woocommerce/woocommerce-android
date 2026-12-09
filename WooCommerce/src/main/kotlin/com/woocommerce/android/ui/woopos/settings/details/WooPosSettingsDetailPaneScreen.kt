@@ -12,12 +12,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -96,9 +93,6 @@ fun WooPosSettingsDetailPaneScreen(
         DetailPaneHeader(
             destination = currentDestination,
             onBack = if (showBack) onBack else null,
-            showHeading = currentDestination.showsHeading ||
-                currentDestination is WooPosSettingsDetailDestination.Security &&
-                visibleSecurityState is WooPosSettingsSecurityState.Protected,
         )
 
         transition.AnimatedContent(transitionSpec = { settingsDetailTransition() }) { destination ->
@@ -153,12 +147,7 @@ fun WooPosSettingsDetailPaneScreen(
 private fun DetailPaneHeader(
     destination: WooPosSettingsDetailDestination,
     onBack: (() -> Unit)?,
-    showHeading: Boolean,
 ) {
-    if (!showHeading && onBack == null) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        return
-    }
     WooPosToolbar(
         modifier = Modifier
             .padding(
@@ -166,7 +155,7 @@ private fun DetailPaneHeader(
                 start = WooPosSpacing.Medium.value,
                 end = WooPosSpacing.Medium.value,
             ),
-        titleText = if (showHeading) stringResource(destination.titleRes) else "",
+        titleText = stringResource(destination.titleRes),
         onBackClicked = onBack,
         titleStyle = WooPosTypography.Heading,
         titleFontWeight = FontWeight.Bold
