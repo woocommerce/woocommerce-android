@@ -245,6 +245,9 @@ class LoginActivity :
     @Inject
     internal lateinit var suggestedStoreLogin: SuggestedStoreLogin
 
+    @Inject
+    lateinit var restorePOS: WooPosRestorePOS
+
     private var loginMode: LoginMode? = null
     private lateinit var binding: ActivityLoginBinding
     private var ageRestrictionDialog: AlertDialog? = null
@@ -274,8 +277,6 @@ class LoginActivity :
         }
         if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
     }
-
-    @Inject lateinit var restorePOS: WooPosRestorePOS
 
     private fun initializeLogin(savedInstanceState: Bundle?) {
         onBackPressedDispatcher.addCallback(

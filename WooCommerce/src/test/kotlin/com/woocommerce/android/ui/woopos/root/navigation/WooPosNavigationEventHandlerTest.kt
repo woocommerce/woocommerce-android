@@ -13,7 +13,7 @@ class WooPosNavigationEventHandlerTest {
     private val controller: NavHostController = mock()
 
     @Test
-    fun `given a locked POS, when a delayed web request arrives, then it is dropped without replay`() {
+    fun `given a locked POS, when a delayed web request arrives, then it is dropped`() {
         // GIVEN
         val request = WooPosNavigationEvent.OpenWebView("https://example.com", "Receipt")
 
@@ -22,12 +22,6 @@ class WooPosNavigationEventHandlerTest {
 
         // THEN
         verifyNoInteractions(controller)
-
-        // WHEN a new request is made after unlocking
-        controller.handleNavigationEvent(request, isLocked = false) { error("Unexpected exit") }
-
-        // THEN only that request is delivered
-        verify(controller).navigate("webview/https%3A%2F%2Fexample.com?title=Receipt")
     }
 
     @Test

@@ -54,6 +54,9 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     @Inject
     lateinit var loginAnalyticsListener: LoginAnalyticsListener
 
+    @Inject
+    lateinit var restorePOS: WooPosRestorePOS
+
     private var progressDialog: ProgressDialog? = null
 
     private val viewModel: MagicLinkInterceptViewModel by viewModels()
@@ -77,8 +80,6 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
             _resolvingPOSEntry.value = false
         }
     }
-
-    @Inject lateinit var restorePOS: WooPosRestorePOS
 
     private fun initializeMagicLink(savedInstanceState: Bundle?) {
         loginAnalyticsListener.trackLoginMagicLinkOpened()

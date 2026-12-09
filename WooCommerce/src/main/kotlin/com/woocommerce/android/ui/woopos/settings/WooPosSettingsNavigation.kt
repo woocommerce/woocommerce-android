@@ -21,12 +21,8 @@ fun NavController.navigateToSettingsScreen(category: WooPosSettingsCategory? = n
     navigate(category?.let { "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}" } ?: SETTINGS_PATH)
 }
 
-internal fun NavController.closeSettingsWebPageOnLock() {
-    if (currentDestination?.route == WEBVIEW_DESTINATION &&
-        previousBackStackEntry?.destination?.route == SETTINGS_ROUTE
-    ) {
-        popBackStack()
-    }
+internal fun NavController.closeWebPageOnLock() {
+    if (currentDestination?.route == WEBVIEW_DESTINATION) popBackStack()
 }
 
 fun NavGraphBuilder.settingsScreen(
@@ -62,6 +58,8 @@ fun NavGraphBuilder.settingsScreen(
             )
         },
     ) {
-        WooPosSettingsScreen(onNavigationEvent = onNavigationEvent)
+        WooPosSettingsScreen(
+            onNavigationEvent = onNavigationEvent,
+        )
     }
 }

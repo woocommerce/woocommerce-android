@@ -238,6 +238,9 @@ class MainActivity :
     @Inject
     override lateinit var backPressTracker: BackPressTracker
 
+    @Inject
+    lateinit var restorePOS: WooPosRestorePOS
+
     private val viewModel: MainActivityViewModel by viewModels()
 
     private val appBackgroundObserver = object : DefaultLifecycleObserver {
@@ -375,7 +378,6 @@ class MainActivity :
         return super.onCreateOptionsMenu(menu)
     }
 
-    @Inject lateinit var restorePOS: WooPosRestorePOS
     private val _resolvingPOSLaunch = MutableStateFlow(true)
     internal val resolvingPOSLaunch = _resolvingPOSLaunch.asStateFlow()
     private var posLaunchJob: Job? = null

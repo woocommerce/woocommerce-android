@@ -57,7 +57,7 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosRootHost
 import com.woocommerce.android.ui.woopos.root.navigation.handleNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
-import com.woocommerce.android.ui.woopos.settings.closeSettingsWebPageOnLock
+import com.woocommerce.android.ui.woopos.settings.closeWebPageOnLock
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.settings.navigateToSettingsScreen
 import org.wordpress.android.login.LoginMode
@@ -114,7 +114,7 @@ private fun WooPosContent(
     val approvalState by approvalViewModel.state.collectAsState()
     val locked = LocalWooPosLocked.current
 
-    LaunchedEffect(locked) { if (locked) rootController.closeSettingsWebPageOnLock() }
+    LaunchedEffect(locked) { if (locked) rootController.closeWebPageOnLock() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approvalViewModel.dismiss() }
     DisposableEffect(rootController, approvalViewModel) {
         val listener = NavController.OnDestinationChangedListener { _, _, _ -> approvalViewModel.dismiss() }

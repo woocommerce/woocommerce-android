@@ -293,10 +293,10 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         }
 
         fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
+            if (activity is WooPosEntryActivity || activity.isFinishing) return
             lastStarted = WeakReference(activity)
-            if (activity is WooPosActivity || activity is WooPosEntryActivity || activity.isFinishing) return
-            if (entryResolution(activity)?.value == true || !SelectedSite.hasSelectedSiteId(activity)) return
-            if (containWithLiveOwner(activity)) return
+            if (activity is WooPosActivity || entryResolution(activity)?.value == true) return
+            if (!SelectedSite.hasSelectedSiteId(activity) || containWithLiveOwner(activity)) return
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
