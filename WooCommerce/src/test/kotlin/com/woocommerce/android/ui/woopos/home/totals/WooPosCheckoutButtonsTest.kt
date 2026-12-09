@@ -7,20 +7,20 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Total
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
-class WooPosPhoneCheckoutButtonsTest {
+class WooPosCheckoutButtonsTest {
     private val disconnected = ReaderStatus.Disconnected("title")
     private val readyForPayment = ReaderStatus.ReadyForPayment("ready", "tap")
 
     @Test
     fun `given TTP available and reader disconnected, when building buttons, then Tap to Pay comes first`() {
-        val buttons = buildPhoneCheckoutButtons(checkout(readerStatus = disconnected, isTapToPayAvailable = true))
+        val buttons = buildCheckoutButtons(checkout(readerStatus = disconnected, isTapToPayAvailable = true))
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.TapToPayFirst)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayFirst)
     }
 
     @Test
     fun `given TTP preparing, when building buttons, then Tap to Pay is starting`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(
                 readerStatus = disconnected,
                 isTapToPayAvailable = true,
@@ -28,12 +28,12 @@ class WooPosPhoneCheckoutButtonsTest {
             )
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.TapToPayStarting)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayStarting)
     }
 
     @Test
     fun `given TTP SDK active, when building buttons, then buttons are hidden`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(
                 readerStatus = disconnected,
                 isTapToPayAvailable = true,
@@ -41,80 +41,80 @@ class WooPosPhoneCheckoutButtonsTest {
             )
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.Hidden)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.Hidden)
     }
 
     @Test
     fun `given reader preparing, when building buttons, then Cash and Other stay available`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(readerStatus = ReaderStatus.Preparing("title", "subtitle"), isTapToPayAvailable = true)
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
     }
 
     @Test
     fun `given reader checking order, when building buttons, then buttons are hidden`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(readerStatus = ReaderStatus.CheckingOrder("title", "subtitle"))
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.Hidden)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.Hidden)
     }
 
     @Test
     fun `given TTP available and reader disconnected, when checking hero, then hero is shown`() {
         val state = checkout(readerStatus = disconnected, isTapToPayAvailable = true)
 
-        assertThat(state.isPhoneTapToPayHeroVisible()).isTrue()
+        assertThat(state.isTapToPayHeroVisible()).isTrue()
     }
 
     @Test
     fun `given TTP available and reader connected, when building buttons, then Cash and Other`() {
-        val buttons = buildPhoneCheckoutButtons(checkout(readerStatus = readyForPayment, isTapToPayAvailable = true))
+        val buttons = buildCheckoutButtons(checkout(readerStatus = readyForPayment, isTapToPayAvailable = true))
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
     }
 
     @Test
     fun `given TTP unavailable, reader disconnected and other methods on, when building buttons, then card reader first`() {
-        val buttons = buildPhoneCheckoutButtons(checkout(readerStatus = disconnected))
+        val buttons = buildCheckoutButtons(checkout(readerStatus = disconnected))
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CardReaderFirst)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CardReaderFirst)
     }
 
     @Test
     fun `given TTP unavailable, reader disconnected and no other methods, when building buttons, then card reader and cash`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(readerStatus = disconnected, isScanToPayEnabled = false, isMarkOrderAsPaidEnabled = false)
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CardReaderAndCash)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CardReaderAndCash)
     }
 
     @Test
     fun `given TTP unavailable, reader connected and other methods on, when building buttons, then Cash and Other`() {
-        val buttons = buildPhoneCheckoutButtons(checkout(readerStatus = readyForPayment))
+        val buttons = buildCheckoutButtons(checkout(readerStatus = readyForPayment))
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashAndOther(PaymentButtonsState.Enabled))
     }
 
     @Test
     fun `given TTP unavailable, reader connected and no other methods, when building buttons, then cash only`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(readerStatus = readyForPayment, isScanToPayEnabled = false, isMarkOrderAsPaidEnabled = false)
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CashOnly)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashOnly)
     }
 
     @Test
     fun `given card payments unavailable, when building buttons, then card payments unavailable`() {
-        val buttons = buildPhoneCheckoutButtons(
+        val buttons = buildCheckoutButtons(
             checkout(readerStatus = ReaderStatus.Unavailable, isTapToPayAvailable = true)
         )
 
-        assertThat(buttons).isEqualTo(WooPosPhoneCheckoutButtons.CardPaymentsUnavailable)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CardPaymentsUnavailable)
     }
 
     private fun checkout(

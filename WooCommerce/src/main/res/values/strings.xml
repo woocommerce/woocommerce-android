@@ -4289,10 +4289,10 @@
     <string name="woopos_scan_to_pay_pay_in_person_show_qr">Show the code again</string>
     <string name="woopos_payment_method_picker_bottom_sheet_title">Choose payment method</string>
     <string name="woopos_tap_to_pay_promoted_subtitle">Use this device to accept contactless card payments.</string>
-    <string name="woopos_phone_tap_to_pay_hero_title">Tap to Pay on Android</string>
-    <string name="woopos_phone_tap_to_pay_pay_button_label">Pay with Tap to Pay</string>
-    <string name="woopos_phone_connect_card_reader_button_label">Connect card reader</string>
-    <string name="woopos_phone_reader_not_connected_subtitle">To process this payment, please connect your reader or choose cash.</string>
+    <string name="woopos_totals_tap_to_pay_hero_title">Tap to Pay on Android</string>
+    <string name="woopos_totals_tap_to_pay_pay_button_label">Pay with Tap to Pay</string>
+    <string name="woopos_totals_connect_card_reader_button_label">Connect card reader</string>
+    <string name="woopos_totals_reader_not_connected_subtitle">To process this payment, please connect your reader or choose cash.</string>
     <string name="woopos_tap_to_pay_payment_failed_message">Tap to Pay couldn\'t start. Please try again.</string>
     <string name="woopos_tap_to_pay_payment_failed_with_reason_message">Tap to Pay couldn\'t start: %1$s</string>
     <string name="woopos_tap_to_pay_missing_location_permission_message">Grant location permission to use Tap to Pay.</string>

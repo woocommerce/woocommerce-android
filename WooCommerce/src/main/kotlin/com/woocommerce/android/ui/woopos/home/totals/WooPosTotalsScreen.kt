@@ -307,12 +307,12 @@ private fun TotalsLoaded(
                 }
             }
 
-            PhoneCheckoutBottomBar(
+            PaymentButtonsBottomBar(
                 state = state,
                 onUIEvent = onUIEvent,
                 showButtonsTopShadow = showButtonsTopShadow,
                 hasOtherPaymentMethods = otherPaymentMethods.isNotEmpty(),
-                maxHeight = checkoutHeight * PHONE_BUTTONS_MAX_HEIGHT_RATIO,
+                maxHeight = checkoutHeight * PAYMENT_BUTTONS_MAX_HEIGHT_RATIO,
             )
         }
     }
@@ -331,22 +331,22 @@ private fun TotalsLoaded(
 }
 
 @Composable
-private fun PhoneCheckoutBottomBar(
+private fun PaymentButtonsBottomBar(
     state: WooPosTotalsViewState.Checkout,
     onUIEvent: (WooPosTotalsUIEvent) -> Unit,
     showButtonsTopShadow: Boolean,
     hasOtherPaymentMethods: Boolean,
     maxHeight: Dp,
 ) {
-    when (val buttons = buildPhoneCheckoutButtons(state)) {
-        WooPosPhoneCheckoutButtons.Hidden -> Spacer(modifier = Modifier.navigationBarsPadding())
-        WooPosPhoneCheckoutButtons.CardPaymentsUnavailable -> CheckoutBottomBar(
+    when (val buttons = buildCheckoutButtons(state)) {
+        WooPosCheckoutButtons.Hidden -> Spacer(modifier = Modifier.navigationBarsPadding())
+        WooPosCheckoutButtons.CardPaymentsUnavailable -> CheckoutBottomBar(
             state = state,
             onUIEvent = onUIEvent,
             showButtonsTopShadow = showButtonsTopShadow,
             hasOtherPaymentMethods = hasOtherPaymentMethods,
         )
-        else -> PhonePaymentButtons(
+        else -> PaymentButtons(
             buttons = buttons,
             onUIEvent = onUIEvent,
             showTopShadow = showButtonsTopShadow,
@@ -356,8 +356,8 @@ private fun PhoneCheckoutBottomBar(
 }
 
 @Composable
-private fun PhonePaymentButtons(
-    buttons: WooPosPhoneCheckoutButtons,
+private fun PaymentButtons(
+    buttons: WooPosCheckoutButtons,
     onUIEvent: (WooPosTotalsUIEvent) -> Unit,
     showTopShadow: Boolean,
     maxHeight: Dp,
@@ -374,40 +374,40 @@ private fun PhonePaymentButtons(
             verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
         ) {
             when (buttons) {
-                WooPosPhoneCheckoutButtons.TapToPayFirst -> {
-                    PhonePayWithTapToPayButton(WooPosButtonState.ENABLED, onUIEvent)
-                    PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Outlined, onUIEvent)
-                    PhoneOtherPaymentMethodsButton(WooPosButtonState.ENABLED, onUIEvent)
+                WooPosCheckoutButtons.TapToPayFirst -> {
+                    PayWithTapToPayButton(WooPosButtonState.ENABLED, onUIEvent)
+                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                    OtherPaymentMethodsButton(WooPosButtonState.ENABLED, onUIEvent)
                 }
-                WooPosPhoneCheckoutButtons.TapToPayStarting -> {
-                    PhonePayWithTapToPayButton(WooPosButtonState.LOADING, onUIEvent)
-                    PhoneCashButton(WooPosButtonState.DISABLED, PhoneButtonStyle.Outlined, onUIEvent)
-                    PhoneOtherPaymentMethodsButton(WooPosButtonState.DISABLED, onUIEvent)
+                WooPosCheckoutButtons.TapToPayStarting -> {
+                    PayWithTapToPayButton(WooPosButtonState.LOADING, onUIEvent)
+                    CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                    OtherPaymentMethodsButton(WooPosButtonState.DISABLED, onUIEvent)
                 }
-                is WooPosPhoneCheckoutButtons.CashAndOther -> {
+                is WooPosCheckoutButtons.CashAndOther -> {
                     val state = buttons.buttonsState.toButtonState()
-                    PhoneCashButton(state, PhoneButtonStyle.Outlined, onUIEvent)
-                    PhoneOtherPaymentMethodsButton(state, onUIEvent)
+                    CashButton(state, PaymentButtonStyle.Outlined, onUIEvent)
+                    OtherPaymentMethodsButton(state, onUIEvent)
                 }
-                WooPosPhoneCheckoutButtons.CardReaderFirst -> {
-                    PhoneCardReaderButton(onUIEvent)
-                    PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Outlined, onUIEvent)
-                    PhoneOtherPaymentMethodsButton(WooPosButtonState.ENABLED, onUIEvent)
+                WooPosCheckoutButtons.CardReaderFirst -> {
+                    CardReaderButton(onUIEvent)
+                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                    OtherPaymentMethodsButton(WooPosButtonState.ENABLED, onUIEvent)
                 }
-                WooPosPhoneCheckoutButtons.CardReaderAndCash -> {
-                    PhoneCardReaderButton(onUIEvent)
-                    PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Outlined, onUIEvent)
+                WooPosCheckoutButtons.CardReaderAndCash -> {
+                    CardReaderButton(onUIEvent)
+                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
                 }
-                WooPosPhoneCheckoutButtons.CashOnly ->
-                    PhoneCashButton(WooPosButtonState.ENABLED, PhoneButtonStyle.Filled, onUIEvent)
-                WooPosPhoneCheckoutButtons.CardPaymentsUnavailable,
-                WooPosPhoneCheckoutButtons.Hidden -> Unit
+                WooPosCheckoutButtons.CashOnly ->
+                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Filled, onUIEvent)
+                WooPosCheckoutButtons.CardPaymentsUnavailable,
+                WooPosCheckoutButtons.Hidden -> Unit
             }
         }
     }
 }
 
-private enum class PhoneButtonStyle { Filled, Outlined }
+private enum class PaymentButtonStyle { Filled, Outlined }
 
 private fun WooPosTotalsViewState.PaymentButtonsState.toButtonState(): WooPosButtonState = when (this) {
     WooPosTotalsViewState.PaymentButtonsState.Enabled -> WooPosButtonState.ENABLED
@@ -415,32 +415,32 @@ private fun WooPosTotalsViewState.PaymentButtonsState.toButtonState(): WooPosBut
 }
 
 @Composable
-private fun PhonePayWithTapToPayButton(state: WooPosButtonState, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
+private fun PayWithTapToPayButton(state: WooPosButtonState, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
     WooPosButton(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(WooPosTestTags.TAP_TO_PAY_PROMOTED_BUTTON),
-        text = stringResource(R.string.woopos_phone_tap_to_pay_pay_button_label),
+        text = stringResource(R.string.woopos_totals_tap_to_pay_pay_button_label),
         state = state,
         onClick = { onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked) },
     )
 }
 
 @Composable
-private fun PhoneCardReaderButton(onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
+private fun CardReaderButton(onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
     WooPosButton(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(WooPosTestTags.CARD_READER_PAYMENT_BUTTON),
-        text = stringResource(R.string.woopos_phone_connect_card_reader_button_label),
+        text = stringResource(R.string.woopos_totals_connect_card_reader_button_label),
         onClick = { onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked) },
     )
 }
 
 @Composable
-private fun PhoneCashButton(
+private fun CashButton(
     state: WooPosButtonState,
-    style: PhoneButtonStyle,
+    style: PaymentButtonStyle,
     onUIEvent: (WooPosTotalsUIEvent) -> Unit,
 ) {
     val modifier = Modifier
@@ -449,14 +449,14 @@ private fun PhoneCashButton(
     val text = stringResource(R.string.woopos_payment_take_cash_payment_label)
     val onClick = { onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked) }
     when (style) {
-        PhoneButtonStyle.Filled -> WooPosButton(modifier = modifier, text = text, state = state, onClick = onClick)
-        PhoneButtonStyle.Outlined ->
+        PaymentButtonStyle.Filled -> WooPosButton(modifier = modifier, text = text, state = state, onClick = onClick)
+        PaymentButtonStyle.Outlined ->
             WooPosOutlinedButton(modifier = modifier, text = text, state = state, onClick = onClick)
     }
 }
 
 @Composable
-private fun PhoneOtherPaymentMethodsButton(state: WooPosButtonState, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
+private fun OtherPaymentMethodsButton(state: WooPosButtonState, onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
     WooPosOutlinedButton(
         modifier = Modifier
             .fillMaxWidth()
@@ -540,8 +540,8 @@ private fun CheckoutPaymentButtons(
 
 private enum class ScrollEdge { Top, Bottom }
 
-private const val PHONE_BUTTONS_MAX_HEIGHT_RATIO = 0.5f
-private val PHONE_TAP_TO_PAY_HERO_ICON_SIZE = 96.dp
+private const val PAYMENT_BUTTONS_MAX_HEIGHT_RATIO = 0.5f
+private val TAP_TO_PAY_HERO_ICON_SIZE = 96.dp
 
 private val SCROLL_EDGE_SHADOW_HEIGHT = 1.dp
 private const val SCROLL_EDGE_SHADOW_ALPHA = 0.12f
@@ -684,8 +684,8 @@ private fun ReaderStatusContent(
                 state.tapToPayProgress == WooPosTotalsViewState.TapToPayProgress.SdkActive ->
                     TapToPayConnecting()
 
-                state.isPhoneTapToPayHeroVisible() -> PhoneTapToPayHero()
-                else -> PhoneReaderDisconnected(status = readerStatus)
+                state.isTapToPayHeroVisible() -> TapToPayHero()
+                else -> ReaderNotConnected(status = readerStatus)
             }
             is WooPosTotalsViewState.ReaderStatus.Preparing -> {
                 PreparingReader(title = readerStatus.title, subtitle = readerStatus.subtitle)
@@ -702,14 +702,14 @@ private fun ReaderStatusContent(
 }
 
 @Composable
-private fun PhoneTapToPayHero() {
+private fun TapToPayHero() {
     Column(
         modifier = Modifier.padding(WooPosSpacing.Medium.value),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
         Icon(
-            modifier = Modifier.size(PHONE_TAP_TO_PAY_HERO_ICON_SIZE),
+            modifier = Modifier.size(TAP_TO_PAY_HERO_ICON_SIZE),
             painter = painterResource(id = R.drawable.woopos_ic_contactless_filled),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
@@ -720,7 +720,7 @@ private fun PhoneTapToPayHero() {
         ) {
             WooPosText(
                 modifier = Modifier.semantics { heading() },
-                text = stringResource(R.string.woopos_phone_tap_to_pay_hero_title),
+                text = stringResource(R.string.woopos_totals_tap_to_pay_hero_title),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -737,7 +737,7 @@ private fun PhoneTapToPayHero() {
 }
 
 @Composable
-private fun PhoneReaderDisconnected(status: WooPosTotalsViewState.ReaderStatus.Disconnected) {
+private fun ReaderNotConnected(status: WooPosTotalsViewState.ReaderStatus.Disconnected) {
     Column(
         modifier = Modifier.padding(horizontal = WooPosSpacing.XXLarge.value),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -758,7 +758,7 @@ private fun PhoneReaderDisconnected(status: WooPosTotalsViewState.ReaderStatus.D
         )
         Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
         WooPosText(
-            text = stringResource(R.string.woopos_phone_reader_not_connected_subtitle),
+            text = stringResource(R.string.woopos_totals_reader_not_connected_subtitle),
             style = WooPosTypography.BodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
