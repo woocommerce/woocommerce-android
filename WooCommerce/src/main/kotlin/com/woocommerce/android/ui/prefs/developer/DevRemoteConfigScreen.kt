@@ -61,7 +61,10 @@ fun DevRemoteConfigScreen(
         )
     } else {
         BackHandler { selectedKey = null }
-        RemoteConfigDetail(selected, onBackClick = { selectedKey = null }, onSave = viewModel::saveOverride)
+        RemoteConfigDetail(selected, onBackClick = { selectedKey = null }, onSave = { wireName, value ->
+            viewModel.saveOverride(wireName, value)
+            selectedKey = null
+        })
     }
 }
 
