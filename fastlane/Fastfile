@@ -644,6 +644,7 @@ platform :android do
     UI.message('Checking app strings translation status...')
     check_translation_progress(
       glotpress_url: GLOTPRESS_APP_STRINGS_PROJECT_URL,
+      language_codes: SUPPORTED_LOCALES.map { |locale| locale[:glotpress] },
       abort_on_violations: false
     )
   end
@@ -652,6 +653,7 @@ platform :android do
     UI.message('Checking release notes strings translation status...')
     check_translation_progress(
       glotpress_url: GLOTPRESS_PLAYSTORE_METADATA_PROJECT_URL,
+      language_codes: SUPPORTED_LOCALES.map { |locale| locale[:glotpress] },
       abort_on_violations: false
     )
   end
