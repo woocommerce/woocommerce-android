@@ -1458,6 +1458,9 @@
     <string name="order_refunds_amount_refund_confirmation_message">Waiting for refund confirmation…</string>
     <string name="order_refunds_amount_refund_successful">The refund was successfully submitted.</string>
     <string name="order_refunds_amount_refund_error">Something went wrong with the refund. Please try again.</string>
+    <string name="order_refunds_refund_sent_order_update_failed_title">Refund sent but order update failed</string>
+    <string name="order_refunds_refund_sent_order_update_failed_message">The refund was sent to the customer. Don\'t refund this order again. Check the order details. The customer might not get a refund email.</string>
+    <string name="order_refunds_back_to_order">Back to order</string>
     <string name="order_refunds_calculating">Calculating refund</string>
     <string name="order_refunds_refund_manual_refund_note">The payment method does not support automatic refunds. Complete the refund by transferring the money to the customer manually.</string>
     <string name="order_refunds_items_select_all">Select all</string>

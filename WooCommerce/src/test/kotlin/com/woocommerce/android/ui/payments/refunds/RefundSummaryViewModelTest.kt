@@ -961,6 +961,87 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given refund sent but order update failed, when refunding, then refund sent dialog is shown`() {
+        testBlocking {
+            // GIVEN
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            givenRefundResult(refundSentOrderUpdateFailedResult())
+
+            // WHEN
+            initViewModel()
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+            viewModel.refund()
+
+            // THEN
+            assertThat(events).contains(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
+            assertThat(events).doesNotContain(ShowSnackbar(R.string.order_refunds_amount_refund_error))
+            assertThat(events).doesNotContain(MultiLiveEvent.Event.Exit)
+        }
+    }
+
+    @Test
+    fun `given interac refund, when backend returns refund sent but order update failed, then interac message is shown`() {
+        testBlocking {
+            // GIVEN
+            val chargeId = "charge_id"
+            val order = createTestOrder(paymentMethod = "cod", chargeId = chargeId)
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment(chargeId)).thenReturn(
+                PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success(
+                    cardBrand = "visa",
+                    cardLast4 = "1234",
+                    paymentMethodType = "interac_present"
+                )
+            )
+            givenRefundResult(refundSentOrderUpdateFailedResult())
+            initViewModel()
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+
+            // WHEN
+            viewModel.refund()
+
+            // THEN
+            assertThat(events).contains(
+                ShowSnackbar(R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed)
+            )
+            assertThat(events).doesNotContain(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
+            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isTrue()
+        }
+    }
+
+    @Test
+    fun `given refund sent dialog shown, when acknowledged, then flow exits to the order`() {
+        testBlocking {
+            // GIVEN
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            givenRefundResult(refundSentOrderUpdateFailedResult())
+            initViewModel()
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+            viewModel.refund()
+
+            // WHEN
+            viewModel.onRefundSentOrderUpdateFailedAcknowledged()
+
+            // THEN
+            assertThat(events.last()).isEqualTo(MultiLiveEvent.Event.Exit)
+        }
+    }
+
+    private fun refundSentOrderUpdateFailedResult() = WooResult<WCRefundModel>(
+        error = WooError(
+            type = WooErrorType.GENERIC_ERROR,
+            original = BaseRequest.GenericErrorType.SERVER_ERROR,
+            message = "Do not refund again.",
+            apiErrorCode = "woocommerce_refund_post_payment_error"
+        )
+    )
+
+    @Test
     fun `given server preview confirmed, when refunding, then refund is created with computed totals`() = testBlocking {
         // GIVEN
         val order = createTestOrder(paymentMethod = "cod")

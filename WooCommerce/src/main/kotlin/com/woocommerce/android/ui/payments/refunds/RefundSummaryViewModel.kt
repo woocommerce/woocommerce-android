@@ -73,6 +73,7 @@ class RefundSummaryViewModel @Inject constructor(
 ) : ScopedViewModel(savedStateHandle) {
     companion object {
         private const val REFUND_METHOD_MANUAL = "manual"
+        private const val REFUND_POST_PAYMENT_ERROR_CODE = "woocommerce_refund_post_payment_error"
     }
 
     private val navArgs: RefundSummaryFragmentArgs by savedStateHandle.navArgs()
@@ -190,6 +191,10 @@ class RefundSummaryViewModel @Inject constructor(
                 triggerEvent(ShowSnackbar(R.string.offline_error))
             }
         }
+    }
+
+    fun onRefundSentOrderUpdateFailedAcknowledged() {
+        triggerEvent(Exit)
     }
 
     /**
@@ -367,10 +372,14 @@ class RefundSummaryViewModel @Inject constructor(
                     R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed
                 )
             )
+            isRefundSentOrderUpdateFailed(result) -> triggerEvent(ShowRefundSentOrderUpdateFailed)
             storeRejectionMessage != null -> triggerEvent(ShowUiStringSnackbar(UiStringText(storeRejectionMessage)))
             else -> triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_error))
         }
     }
+
+    private fun isRefundSentOrderUpdateFailed(result: WooResult<WCRefundModel>) =
+        !isInteracRefund() && result.error.apiErrorCode == REFUND_POST_PAYMENT_ERROR_CODE
 
     private fun trackRefundSuccess(order: Order, result: WooResult<WCRefundModel>) {
         analyticsTrackerWrapper.track(
@@ -435,4 +444,5 @@ class RefundSummaryViewModel @Inject constructor(
     }
 
     data class NavigateToCardReaderScreen(val orderId: Long, val refundAmount: BigDecimal) : IssueRefundEvent()
+    data object ShowRefundSentOrderUpdateFailed : IssueRefundEvent()
 }
