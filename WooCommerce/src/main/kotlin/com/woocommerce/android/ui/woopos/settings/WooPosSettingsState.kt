@@ -19,7 +19,7 @@ data class WooPosSettingsState(
     val canGoBack: Boolean
         get() = currentDestination.parentDestination != null
 
-    internal val isSecurityOpen: Boolean
+    internal val showsSecurity: Boolean
         get() = currentDestination is WooPosSettingsDetailDestination.Security ||
             dialogState is WooPosSettingsDialogState.PinSetupDialog ||
             dialogState is WooPosSettingsDialogState.AppPinningGuideDialog

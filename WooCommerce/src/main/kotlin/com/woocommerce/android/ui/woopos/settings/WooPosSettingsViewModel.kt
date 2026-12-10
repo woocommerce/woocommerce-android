@@ -57,7 +57,7 @@ class WooPosSettingsViewModel @Inject constructor(
     val state: StateFlow<WooPosSettingsState> = _state
 
     init {
-        if (_state.value.isSecurityOpen && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+        if (_state.value.showsSecurity && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
             _state.value = WooPosSettingsState()
         }
         if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
@@ -70,7 +70,7 @@ class WooPosSettingsViewModel @Inject constructor(
             combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
                 .collect { siteId ->
                     val settings = _state.value
-                    if (!settings.isSecurityOpen) return@collect
+                    if (!settings.showsSecurity) return@collect
 
                     val guide = settings.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
                     if ((guide != null && guide.siteId != siteId) ||

@@ -5,7 +5,7 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import javax.inject.Inject
 
-class WooPosRestorePOS @Inject constructor(
+class WooPosShouldReopenPOS @Inject constructor(
     private val featureFlags: FeatureFlagRepository,
     private val selectedSite: SelectedSite,
     private val lockSettings: WooPosLockSettings,

@@ -133,7 +133,7 @@ import com.woocommerce.android.ui.products.details.ProductDetailFragment
 import com.woocommerce.android.ui.products.list.ProductListFragmentDirections
 import com.woocommerce.android.ui.reviews.ReviewListFragmentDirections
 import com.woocommerce.android.ui.sitepicker.SitePickerFragmentArgs
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.tab.WooPosTabController
 import com.woocommerce.android.util.ChromeCustomTabUtils
@@ -239,7 +239,7 @@ class MainActivity :
     override lateinit var backPressTracker: BackPressTracker
 
     @Inject
-    lateinit var restorePOS: WooPosRestorePOS
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     private val viewModel: MainActivityViewModel by viewModels()
 
@@ -412,7 +412,7 @@ class MainActivity :
         posLaunchJob?.cancel()
         _resolvingPOSLaunch.value = true
         posLaunchJob = lifecycleScope.launch {
-            if (!WooPosActivity.admitEntry(this@MainActivity, restorePOS, fromLauncher = isLauncherEntry())) {
+            if (!WooPosActivity.admitEntry(this@MainActivity, shouldReopenPOS, fromLauncher = isLauncherEntry())) {
                 return@launch
             }
             if (!::binding.isInitialized) {

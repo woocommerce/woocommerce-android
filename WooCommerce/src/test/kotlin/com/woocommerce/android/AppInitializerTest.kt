@@ -29,7 +29,7 @@ import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.InvoluntaryLogoutReason
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import dagger.Lazy
@@ -139,9 +139,9 @@ class AppInitializerTest : BaseUnitTest() {
             on { areRemoteFlagsLoaded } doReturn true
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn false
         }
-        val restore = mock<WooPosRestorePOS>()
+        val restore = mock<WooPosShouldReopenPOS>()
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.restorePOS = Lazy { restore }
+        sut.shouldReopenPOS = Lazy { restore }
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN
@@ -168,9 +168,9 @@ class AppInitializerTest : BaseUnitTest() {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
         }
         var shouldRestore = true
-        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { shouldRestore } }
+        val restore = mock<WooPosShouldReopenPOS> { on { invoke() }.doSuspendableAnswer { shouldRestore } }
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.restorePOS = Lazy { restore }
+        sut.shouldReopenPOS = Lazy { restore }
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN
@@ -200,9 +200,9 @@ class AppInitializerTest : BaseUnitTest() {
             on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
         }
         val read = CompletableDeferred<Boolean>()
-        val restore = mock<WooPosRestorePOS> { on { invoke() }.doSuspendableAnswer { read.await() } }
+        val restore = mock<WooPosShouldReopenPOS> { on { invoke() }.doSuspendableAnswer { read.await() } }
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.restorePOS = Lazy { restore }
+        sut.shouldReopenPOS = Lazy { restore }
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN

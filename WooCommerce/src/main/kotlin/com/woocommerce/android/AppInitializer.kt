@@ -54,7 +54,7 @@ import com.woocommerce.android.ui.prefs.CrashReportingSettingSync
 import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
@@ -146,7 +146,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     // Required to ensure feature flags are initialized
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
-    @Inject lateinit var restorePOS: Lazy<WooPosRestorePOS>
+    @Inject lateinit var shouldReopenPOS: Lazy<WooPosShouldReopenPOS>
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
 
@@ -384,7 +384,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         owner.lifecycleScope.launch {
             if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
                 owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
-                if (!WooPosActivity.awaitStartupAdmission(activity, restorePOS.get())) return@launch
+                if (!WooPosActivity.awaitStartupAdmission(activity, shouldReopenPOS.get())) return@launch
                 if (owner.lifecycle.currentState != RESUMED) return@launch
             }
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
@@ -394,7 +394,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
     override fun onActivityStarted(activity: Activity) {
         if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
-            WooPosActivity.containMainTask(activity, restorePOS.get())
+            WooPosActivity.containMainTask(activity, shouldReopenPOS.get())
         }
     }
 

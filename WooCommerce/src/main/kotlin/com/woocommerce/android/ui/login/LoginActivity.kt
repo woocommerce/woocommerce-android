@@ -70,7 +70,7 @@ import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.Appl
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.notifications.push.RegisterDevice
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ActivityUtils
 import com.woocommerce.android.util.BuildConfigWrapper
@@ -246,7 +246,7 @@ class LoginActivity :
     internal lateinit var suggestedStoreLogin: SuggestedStoreLogin
 
     @Inject
-    lateinit var restorePOS: WooPosRestorePOS
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     private var loginMode: LoginMode? = null
     private lateinit var binding: ActivityLoginBinding
@@ -270,7 +270,7 @@ class LoginActivity :
             return
         }
         lifecycleScope.launch {
-            if (!WooPosActivity.admitEntry(this@LoginActivity, restorePOS)) return@launch
+            if (!WooPosActivity.admitEntry(this@LoginActivity, shouldReopenPOS)) return@launch
             initializeLogin(savedInstanceState)
             if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
             _resolvingPOSEntry.value = false

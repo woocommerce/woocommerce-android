@@ -37,7 +37,7 @@ import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCoupo
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.isWooPosAppPinned
 import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
@@ -309,7 +309,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                 .show()
         }
 
-        fun containMainTask(activity: Activity, restorePOS: WooPosRestorePOS) {
+        fun containMainTask(activity: Activity, shouldReopenPOS: WooPosShouldReopenPOS) {
             if (activity is WooPosActivity || activity is WooPosEntryActivity || activity.isFinishing) return
             started[activity] = ++startCount
             if (entryResolution(activity)?.value == true) return
@@ -317,7 +317,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             val lifecycleOwner = activity as? LifecycleOwner ?: return
             val removeCover = coverUntilStopped(activity)
             lifecycleOwner.lifecycleScope.launch {
-                val keepPOS = WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
+                val keepPOS = WooPosEntryRules.keepsPOS(activeSaleOwner(), shouldReopenPOS)
                 lifecycleOwner.lifecycle.withStarted {
                     if (activity.isFinishing || containWithLiveOwner(activity, removeCover)) return@withStarted
                     val readerNeedsOwner = activity is WooPosCardReaderOnboardingActivity && activity.needsPOSOwner &&
@@ -358,14 +358,17 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             else -> null
         }
 
-        internal suspend fun awaitStartupAdmission(activity: Activity, restorePOS: WooPosRestorePOS): Boolean {
+        internal suspend fun awaitStartupAdmission(
+            activity: Activity,
+            shouldReopenPOS: WooPosShouldReopenPOS,
+        ): Boolean {
             if (activity is WooPosActivity) {
                 activity.featureFlags.awaitRemoteFlagsLoaded()
                 activity.accessSession.state.first { !it.isLocked }
                 return !activity.isFinishing
             }
             entryResolution(activity)?.first { !it }
-            return !activity.isFinishing && !WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
+            return !activity.isFinishing && !WooPosEntryRules.keepsPOS(activeSaleOwner(), shouldReopenPOS)
         }
 
         private fun coverUntilStopped(activity: Activity): () -> Unit {
@@ -394,13 +397,13 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
         internal suspend fun admitEntry(
             activity: Activity,
-            restorePOS: WooPosRestorePOS,
+            shouldReopenPOS: WooPosShouldReopenPOS,
             fromLauncher: Boolean = false,
         ): Boolean {
             val blocked = if (fromLauncher) {
-                WooPosEntryRules.keepsPOS(activeSaleOwner(), restorePOS)
+                WooPosEntryRules.keepsPOS(activeSaleOwner(), shouldReopenPOS)
             } else {
-                !WooPosEntryRules.canLeavePOS(activeSaleOwner(), restorePOS)
+                !WooPosEntryRules.canLeavePOS(activeSaleOwner(), shouldReopenPOS)
             }
             currentCoroutineContext().ensureActive()
             if (activity.isFinishing) return false

@@ -31,7 +31,7 @@ import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenSitePick
 import com.woocommerce.android.ui.login.jetpack.dispatcher.JetpackActivationDispatcherFragmentArgs
 import com.woocommerce.android.ui.login.wpcom.WPComLoginMagicLinkHandlerFragmentArgs
 import com.woocommerce.android.ui.main.MainActivity
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -55,7 +55,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     lateinit var loginAnalyticsListener: LoginAnalyticsListener
 
     @Inject
-    lateinit var restorePOS: WooPosRestorePOS
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     private var progressDialog: ProgressDialog? = null
 
@@ -75,7 +75,7 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            if (!WooPosActivity.admitEntry(this@MagicLinkInterceptActivity, restorePOS)) return@launch
+            if (!WooPosActivity.admitEntry(this@MagicLinkInterceptActivity, shouldReopenPOS)) return@launch
             initializeMagicLink(savedInstanceState)
             _resolvingPOSEntry.value = false
         }

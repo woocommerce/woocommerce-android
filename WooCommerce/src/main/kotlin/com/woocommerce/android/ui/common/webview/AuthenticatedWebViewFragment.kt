@@ -12,7 +12,7 @@ import com.woocommerce.android.extensions.navigateBackWithNotice
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.main.AppBarStatus
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,7 +34,7 @@ class AuthenticatedWebViewFragment : BaseFragment() {
 
     private val viewModel: AuthenticatedWebViewViewModel by viewModels()
 
-    @Inject lateinit var restorePOS: WooPosRestorePOS
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return ComposeView(requireContext()).apply {
@@ -45,7 +45,7 @@ class AuthenticatedWebViewFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val host = requireActivity() as? AuthenticatedWebViewHost
         viewLifecycleOwner.lifecycleScope.launch {
-            if (host == null && savedInstanceState != null && restorePOS()) return@launch
+            if (host == null && savedInstanceState != null && shouldReopenPOS()) return@launch
             (view as ComposeView).setContent {
                 LegacyWooThemeWithBackground {
                     AuthenticatedWebViewScreen(viewModel, host)

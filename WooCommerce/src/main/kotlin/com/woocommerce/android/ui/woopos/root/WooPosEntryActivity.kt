@@ -6,14 +6,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.woocommerce.android.ui.main.MainActivity
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosRestorePOS
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class WooPosEntryActivity : ComponentActivity() {
-    @Inject lateinit var restorePOS: WooPosRestorePOS
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,7 +23,7 @@ class WooPosEntryActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            if (!WooPosActivity.admitEntry(this@WooPosEntryActivity, restorePOS)) return@launch
+            if (!WooPosActivity.admitEntry(this@WooPosEntryActivity, shouldReopenPOS)) return@launch
             finish()
             startActivity(target)
         }

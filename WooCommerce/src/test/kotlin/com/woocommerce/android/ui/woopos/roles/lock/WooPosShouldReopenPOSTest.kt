@@ -21,7 +21,7 @@ import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class WooPosRestorePOSTest {
+class WooPosShouldReopenPOSTest {
     @get:Rule
     val coroutines = WooPosCoroutineTestRule()
 
@@ -33,7 +33,7 @@ class WooPosRestorePOSTest {
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutines.testDispatchers)
     private val settings = fixture.lockSettings
-    private val restore = WooPosRestorePOS(flags, selectedSite, settings, fixture.rateLimiter())
+    private val restore = WooPosShouldReopenPOS(flags, selectedSite, settings, fixture.rateLimiter())
 
     @Test
     fun `given Roles is known off, when checking whether to reopen POS, then skip the site and storage reads`() =
