@@ -231,7 +231,6 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.webkit)
     if (isComposeScreenshotTestsEnabled) {
         screenshotTestImplementation(libs.androidx.compose.ui.tooling.main)
         screenshotTestImplementation(libs.google.screenshot.validation.api)

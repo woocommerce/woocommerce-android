@@ -6,8 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.WebViewAuthenticator
 import com.woocommerce.android.ui.compose.component.web.WCWebView
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -31,22 +36,25 @@ internal fun WooPosSessionWebView(
 
     key(session, expected) {
         val protected = expected is WooPosWebScope.Protected
-        val canAuthenticate = remember(session, expected) { session.webAuthenticationGuard() }
-        val onCurrentUrlLoaded: (String) -> Unit = { if (expected == session.webScope()) onUrlLoaded(it) }
-        if (protected && !canAuthenticate()) {
+        if (!session.canOpenStorePages()) {
             WooPosTheme {
-                WooPosIsolatedWebView(url, userAgent, modifier, captureBackPresses, onCurrentUrlLoaded)
+                WooPosErrorScreen(
+                    modifier = modifier,
+                    icon = ImageVector.vectorResource(R.drawable.ic_lock),
+                    iconContentDescription = null,
+                    message = stringResource(R.string.woopos_web_admin_required_title),
+                    reason = stringResource(R.string.woopos_web_admin_required_message),
+                )
             }
         } else {
             WCWebView(
                 url = url,
                 userAgent = userAgent,
                 modifier = modifier,
-                onUrlLoaded = onCurrentUrlLoaded,
+                onUrlLoaded = { if (expected == session.webScope()) onUrlLoaded(it) },
                 captureBackPresses = captureBackPresses,
                 disablePopups = protected,
                 authenticator = authenticator,
-                canAuthenticate = canAuthenticate,
                 onRelease = { if (protected) it.destroy() },
             )
         }
@@ -60,10 +68,10 @@ internal fun WooPosAccessSession.webScope(): WooPosWebScope =
         approvalScope()?.let { WooPosWebScope.Protected(it) } ?: WooPosWebScope.Blocked
     }
 
-internal fun WooPosAccessSession.webAuthenticationGuard(): () -> Boolean {
-    if (!isEnabled) return { !isEnabled && allows(WooPosCapability.MANAGE_STORE_SETTINGS) }
-    val scope = approvalScope()
-    return { scope != null && scope == approvalScope() && allows(WooPosCapability.MANAGE_STORE_SETTINGS) }
+internal fun WooPosAccessSession.canOpenStorePages(): Boolean = when (webScope()) {
+    WooPosWebScope.Unprotected -> true
+    is WooPosWebScope.Protected -> allows(WooPosCapability.MANAGE_STORE_SETTINGS)
+    WooPosWebScope.Blocked -> false
 }
 
 internal sealed interface WooPosWebScope {

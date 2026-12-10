@@ -22,13 +22,7 @@ class WebViewAuthenticator @Inject constructor(
     private val accountStore: AccountStore,
     private val webViewCookieManager: CookieManager
 ) {
-    suspend fun authenticateAndLoadUrl(
-        webView: WebView,
-        url: String,
-        webViewEvents: Flow<WCWebViewEvent>,
-        canAuthenticate: () -> Boolean = { true },
-    ) {
-        if (!canAuthenticate()) return
+    suspend fun authenticateAndLoadUrl(webView: WebView, url: String, webViewEvents: Flow<WCWebViewEvent>) {
         val authenticationFlow = authenticationFlowResolver.resolve(url)
         when (authenticationFlow) {
             WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.WPCom -> {
@@ -36,11 +30,11 @@ class WebViewAuthenticator @Inject constructor(
             }
 
             WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.JetpackSSO -> {
-                authenticateSSOAndLoad(webView, url, webViewEvents, canAuthenticate)
+                authenticateSSOAndLoad(webView, url, webViewEvents)
             }
 
             WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.SiteCredentials -> {
-                authenticateUsingSiteCredentialsAndLoad(webView, url, webViewEvents, canAuthenticate)
+                authenticateUsingSiteCredentialsAndLoad(webView, url, webViewEvents)
             }
 
             WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None -> {
@@ -65,12 +59,7 @@ class WebViewAuthenticator @Inject constructor(
         }
     }
 
-    private suspend fun authenticateSSOAndLoad(
-        webView: WebView,
-        url: String,
-        webViewEvents: Flow<WCWebViewEvent>,
-        canAuthenticate: () -> Boolean,
-    ) {
+    private suspend fun authenticateSSOAndLoad(webView: WebView, url: String, webViewEvents: Flow<WCWebViewEvent>) {
         authenticateWPComAndLoad(webView, JETPACK_SSO_TEMP_REDIRECT_URL).also {
             if (!it) {
                 // The authentication failed, so load the original URL
@@ -81,8 +70,6 @@ class WebViewAuthenticator @Inject constructor(
 
         // Wait for the WPCom login to complete
         webViewEvents.first { it is WCWebViewEvent.PageFinished && it.url == JETPACK_SSO_TEMP_REDIRECT_URL }
-
-        if (!canAuthenticate()) return
 
         // Handle SSO login and redirect back to the original URL
         val site = selectedSite.get()
@@ -98,8 +85,7 @@ class WebViewAuthenticator @Inject constructor(
     private suspend fun authenticateUsingSiteCredentialsAndLoad(
         webView: WebView,
         url: String,
-        webViewEvents: Flow<WCWebViewEvent>,
-        canAuthenticate: () -> Boolean,
+        webViewEvents: Flow<WCWebViewEvent>
     ) {
         val site = selectedSite.get()
 
@@ -116,7 +102,7 @@ class WebViewAuthenticator @Inject constructor(
         }
 
         val event = webViewEvents.firstOrNull { it is WCWebViewEvent.PageFinished || it is WCWebViewEvent.UrlFailed }
-        if (canAuthenticate() && event is WCWebViewEvent.UrlFailed && event.url == site.loginUrlOrDefault) {
+        if (event is WCWebViewEvent.UrlFailed && event.url == site.loginUrlOrDefault) {
             // In case we failed to authenticate, load the original URL
             // The failure could happen if  some other security measures were added that would prevent
             // native handling of login (like using a custom login page or a captcha)

@@ -48,7 +48,6 @@ fun WCWebView(
     captureBackPresses: Boolean = true,
     disablePopups: Boolean = false,
     authenticator: WebViewAuthenticator? = null,
-    canAuthenticate: () -> Boolean = { true },
     onRelease: (WebView) -> Unit = {},
     webViewNavigator: WebViewNavigator = rememberWebViewNavigator(),
     webViewClient: WCWebViewClient = remember { WCWebViewClient() },
@@ -86,13 +85,12 @@ fun WCWebView(
     }
 
     webView?.let { webView ->
-        LaunchedEffect(url, canAuthenticate) {
+        LaunchedEffect(url) {
             if (authenticator != null) {
                 authenticator.authenticateAndLoadUrl(
                     webView = webView,
                     url = url,
-                    webViewEvents = webViewClient.eventsObservable,
-                    canAuthenticate = canAuthenticate,
+                    webViewEvents = webViewClient.eventsObservable
                 )
             } else {
                 webView.loadUrl(url)
