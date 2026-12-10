@@ -255,6 +255,7 @@ class LoginActivity :
 
     private var connectSiteInfo: ConnectSiteInfo? = null
     private var pendingSiteAddressWasNormalizedToHttps = false
+    private var restoredInitializedLogin = false
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
 
@@ -265,6 +266,7 @@ class LoginActivity :
         super.onCreate(savedInstanceState)
 
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        restoredInitializedLogin = savedInstanceState?.getBoolean(KEY_LOGIN_INITIALIZED) == true
         if (!SelectedSite.hasSelectedSiteId(this)) {
             initializeLogin(savedInstanceState)
             _resolvingPOSEntry.value = false
@@ -272,7 +274,7 @@ class LoginActivity :
         }
         lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@LoginActivity, shouldReopenPOS)) return@launch
-            val initializedState = savedInstanceState?.takeIf { it.getBoolean(KEY_LOGIN_INITIALIZED) }
+            val initializedState = savedInstanceState?.takeIf { restoredInitializedLogin }
             initializeLogin(initializedState)
             if (initializedState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
             _resolvingPOSEntry.value = false
@@ -414,7 +416,7 @@ class LoginActivity :
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
-        outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized)
+        outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized || restoredInitializedLogin)
         outState.putString(KEY_UNIFIED_TRACKER_SOURCE, unifiedLoginTracker.getSource().value)
         outState.putParcelable(KEY_CONNECT_SITE_INFO, connectSiteInfo)
         unifiedLoginTracker.getFlow()?.value?.let {

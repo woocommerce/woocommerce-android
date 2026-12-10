@@ -382,6 +382,7 @@ class MainActivity :
     internal val resolvingPOSLaunch = _resolvingPOSLaunch.asStateFlow()
     private var posLaunchJob: Job? = null
     private var resumePending = false
+    private var restoredContentState: Bundle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -389,6 +390,7 @@ class MainActivity :
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        restoredContentState = savedInstanceState?.takeIf { it.containsKey(KEY_BOTTOM_NAV_POSITION) }
 
         // Verify authenticated session
         if (!presenter.userIsLoggedIn()) {
@@ -416,7 +418,7 @@ class MainActivity :
                 return@launch
             }
             if (!::binding.isInitialized) {
-                initializeMainContent(savedInstanceState?.takeIf { it.containsKey(KEY_BOTTOM_NAV_POSITION) })
+                initializeMainContent(savedInstanceState?.let { restoredContentState })
             } else {
                 binding.root.isVisible = true
                 if (savedInstanceState == null) handleMainIntent()
@@ -594,6 +596,11 @@ class MainActivity :
         if (::binding.isInitialized) {
             outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
             outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
+        } else {
+            restoredContentState?.let { restored ->
+                outState.putInt(KEY_BOTTOM_NAV_POSITION, restored.getInt(KEY_BOTTOM_NAV_POSITION))
+                outState.putInt(KEY_UNFILLED_ORDER_COUNT, restored.getInt(KEY_UNFILLED_ORDER_COUNT))
+            }
         }
         super.onSaveInstanceState(outState)
     }
