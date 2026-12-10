@@ -46,7 +46,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.ShadowType
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPressIndication
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -271,8 +270,6 @@ fun WooPosProductCard(
         Row(
             modifier = Modifier
                 .clickable(
-                    interactionSource = null,
-                    indication = WooPosPressIndication(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
                     onClickLabel = clickLabelForAccessibility,
                 ) { onItemClicked(item) }
                 .height(IntrinsicSize.Min)
