@@ -89,6 +89,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -1092,7 +1093,7 @@ private fun ErrorContent(
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                modifier = Modifier.size(WooPosComponentSize.Small.value),
+                modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
                 imageVector = com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons.ErrorX,
                 contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
                 tint = WooPosTheme.colors.unspecified,
