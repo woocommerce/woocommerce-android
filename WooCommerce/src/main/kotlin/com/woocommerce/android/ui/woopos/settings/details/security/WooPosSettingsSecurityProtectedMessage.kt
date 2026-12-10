@@ -1,9 +1,9 @@
 package com.woocommerce.android.ui.woopos.settings.details.security
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,45 +36,47 @@ fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modi
             R.string.woopos_security_cashier_pin_saved_title to R.string.woopos_security_cashier_pin_saved_message
     }
     SecurityMessage(
-        image = R.drawable.woopos_check_circle,
-        imageModifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
         title = title,
         message = message,
         modifier = modifier,
-    )
+    ) {
+        Image(
+            painter = painterResource(R.drawable.woopos_check_circle),
+            contentDescription = null,
+            modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
+        )
+    }
 }
 
 @Composable
 fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) {
     SecurityMessage(
-        image = R.drawable.woopos_access_control,
-        imageModifier = Modifier,
         title = R.string.woopos_app_pinning_offer_title,
         message = R.string.woopos_app_pinning_offer_message,
         modifier = modifier,
-    )
+    ) {
+        Image(
+            painter = painterResource(R.drawable.woopos_access_control),
+            contentDescription = null,
+        )
+    }
 }
 
 @Composable
 private fun SecurityMessage(
-    @DrawableRes image: Int,
-    imageModifier: Modifier,
     @StringRes title: Int,
     @StringRes message: Int,
     modifier: Modifier,
+    image: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
     ) {
-        Image(
-            painter = painterResource(image),
-            contentDescription = null,
-            modifier = Modifier
-                .padding(bottom = WooPosSpacing.Medium.value)
-                .then(imageModifier),
-        )
+        Box(modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)) {
+            image()
+        }
         WooPosText(
             text = stringResource(title),
             style = WooPosTypography.BodyXLarge,
