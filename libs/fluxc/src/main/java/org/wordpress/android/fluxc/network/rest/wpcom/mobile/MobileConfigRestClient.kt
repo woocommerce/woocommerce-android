@@ -43,7 +43,7 @@ class MobileConfigRestClient @Inject constructor(
             authenticatedRequest = false
         )
         return when (response) {
-            is Response.Success -> response.data.config
+            is Response.Success -> (response.data as? RemoteConfigResponse)?.config
                 ?.let { config -> Response.Success(config.primitives(), response.headers) }
                 ?: Response.Error(WPComGsonNetworkError(BaseNetworkError(GenericErrorType.PARSE_ERROR, ParseError())))
             is Response.Error -> Response.Error(response.error)

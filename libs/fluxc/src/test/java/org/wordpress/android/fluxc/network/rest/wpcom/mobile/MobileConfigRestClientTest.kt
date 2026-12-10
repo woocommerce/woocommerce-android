@@ -69,7 +69,16 @@ class MobileConfigRestClientTest {
             assertThat((response as Response.Error).error.type).isEqualTo(GenericErrorType.PARSE_ERROR)
         }
 
-    private suspend fun givenResponse(response: Response<RemoteConfigResponse>) {
+    @Test
+    fun `given a success with an empty body, when fetching, then it is a parse error instead of a crash`() = test {
+        givenResponse(Response.Success<RemoteConfigResponse?>(null, emptyList()))
+
+        val response = sut.fetchConfig(identifier = "id", marketingVersion = "1.0")
+
+        assertThat((response as Response.Error).error.type).isEqualTo(GenericErrorType.PARSE_ERROR)
+    }
+
+    private suspend fun givenResponse(response: Response<out RemoteConfigResponse?>) {
         whenever(
             wpComGsonRequestBuilder.syncGetRequest(
                 restClient = any(),
@@ -82,6 +91,6 @@ class MobileConfigRestClientTest {
                 customGsonBuilder = anyOrNull(),
                 authenticatedRequest = any()
             )
-        ).thenReturn(response)
+        ).thenAnswer { response }
     }
 }
