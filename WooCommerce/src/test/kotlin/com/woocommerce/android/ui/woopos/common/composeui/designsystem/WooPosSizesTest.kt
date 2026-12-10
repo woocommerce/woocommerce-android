@@ -59,4 +59,31 @@ class WooPosSizesTest {
         // THEN
         assertThat(values).containsExactly(16.dp, 24.dp, 32.dp, 40.dp, 48.dp)
     }
+
+    @Test
+    fun `given a phone, when resolving status icon sizes, then three quarters of the tablet sizes are used`() {
+        // WHEN
+        val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.Phone) }
+
+        // THEN
+        assertThat(values).containsExactly(60.dp, 120.dp)
+    }
+
+    @Test
+    fun `given a small tablet, when resolving status icon sizes, then tablet sizes are used`() {
+        // WHEN
+        val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.SmallTablet) }
+
+        // THEN
+        assertThat(values).containsExactly(80.dp, 160.dp)
+    }
+
+    @Test
+    fun `given a tablet, when resolving status icon sizes, then tablet sizes are used`() {
+        // WHEN
+        val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.Tablet) }
+
+        // THEN
+        assertThat(values).containsExactly(80.dp, 160.dp)
+    }
 }
