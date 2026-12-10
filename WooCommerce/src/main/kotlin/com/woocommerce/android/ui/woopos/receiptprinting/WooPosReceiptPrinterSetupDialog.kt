@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,8 +28,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -53,12 +54,15 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.BluetoothOff
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.Connected
@@ -146,12 +150,17 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     onSearchAgainClicked: () -> Unit,
     onOpenBluetoothSettingsClicked: () -> Unit,
 ) {
+    val phoneTitle = stringResource(R.string.woopos_receipt_printer_setup_phone_title)
+    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
+    val isFullScreen = phoneStyle.resolveFor(currentWooPosBreakpoint()) is WooPosPhoneModalStyle.FullScreen
+
     WooPosDialogWrapper(
         isVisible = true,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description
         ),
         widthFraction = 0.55f,
+        phoneStyle = phoneStyle,
         onCloseClick = if (state.showsCloseButton()) onDismiss else null,
         onDismissRequest = onDismiss,
     ) {
@@ -164,9 +173,13 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
             },
             contentKey = { it::class },
             label = "ReceiptPrinterSetupStateTransition",
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+            modifier = if (isFullScreen) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            },
         ) { currentState ->
             when (currentState) {
                 Idle,
@@ -320,6 +333,13 @@ internal fun MessageContent(
                 modifier = Modifier.size(WooPosComponentSize.XLarge.value),
             )
         },
+        actions = {
+            SetupActions(
+                primaryButton = primaryButton,
+                secondaryButton = secondaryButton,
+                onCancelClicked = onCancelClicked,
+            )
+        },
     ) {
         WooPosText(
             text = message,
@@ -343,7 +363,16 @@ internal fun MessageContent(
                     .padding(horizontal = WooPosSpacing.Large.value, vertical = WooPosSpacing.Small.value),
             )
         }
+    }
+}
 
+@Composable
+private fun SetupActions(
+    primaryButton: SetupButton,
+    secondaryButton: SetupButton?,
+    onCancelClicked: (() -> Unit)?,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
         WooPosButton(
@@ -413,10 +442,7 @@ private fun MultiplePrintersFoundContent(
     devices: List<ReceiptPrinterDevice>,
     onConnectClicked: (ReceiptPrinterDevice) -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    WooPosConnectionDialogContent {
         WooPosText(
             text = stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title),
             style = WooPosTypography.Heading,
