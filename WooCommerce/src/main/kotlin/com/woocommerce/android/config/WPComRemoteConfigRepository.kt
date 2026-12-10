@@ -19,6 +19,7 @@ import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder.Response
 import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient
+import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,8 +31,12 @@ class WPComRemoteConfigRepository @Inject constructor(
     private val appPrefsWrapper: AppPrefsWrapper,
     private val buildConfigWrapper: BuildConfigWrapper,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
+    private val currentTimeProvider: CurrentTimeProvider,
 ) {
     private val isFetching = AtomicBoolean(false)
+
+    @Volatile
+    private var lastSuccessfulFetch: Long? = null
 
     /** The values last fetched for this app version. */
     @Volatile
@@ -53,17 +58,20 @@ class WPComRemoteConfigRepository @Inject constructor(
         return key.defaultValue
     }
 
-    /** Applies the latest config; any failure keeps the last values. Null on success or when busy. */
-    suspend fun refresh(): RemoteConfigFetchFailure? {
+    /** Applies the latest config; any failure keeps the last values. Null on success, busy or throttled. */
+    suspend fun refresh(force: Boolean = false): RemoteConfigFetchFailure? {
         if (!isFetching.compareAndSet(false, true)) return null
         return try {
-            fetch()?.also { track(it) }
+            val now = currentTimeProvider.currentDate().time
+            val elapsed = lastSuccessfulFetch?.let { now - it }
+            if (!force && elapsed != null && elapsed in 0 until MIN_FETCH_INTERVAL_MS) return null
+            fetch(now)?.also { track(it) }
         } finally {
             isFetching.set(false)
         }
     }
 
-    private suspend fun fetch(): RemoteConfigFetchFailure? {
+    private suspend fun fetch(now: Long): RemoteConfigFetchFailure? {
         val response = restClient.fetchConfig(
             identifier = buildConfigWrapper.applicationId,
             marketingVersion = buildConfigWrapper.versionName
@@ -74,6 +82,7 @@ class WPComRemoteConfigRepository @Inject constructor(
         }
         appPrefsWrapper.remoteConfigSavedConfig = gson.toJson(SavedConfig(buildConfigWrapper.versionName, config))
         fetchedConfig = config
+        lastSuccessfulFetch = now
         return null
     }
 
@@ -129,6 +138,9 @@ class WPComRemoteConfigRepository @Inject constructor(
 
     companion object {
         private const val UNKNOWN_IDENTIFIER = "unknown_identifier"
+
+        // A constant, not a remote key, so a bad server value can never stop fetches.
+        private const val MIN_FETCH_INTERVAL_MS = 5 * 60 * 1000L
         private val gson = Gson()
 
         private fun WPComGsonNetworkError.toFailure(): RemoteConfigFetchFailure = when {

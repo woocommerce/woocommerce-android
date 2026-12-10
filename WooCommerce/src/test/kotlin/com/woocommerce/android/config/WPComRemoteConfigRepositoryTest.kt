@@ -37,6 +37,8 @@ import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder.Response
 import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient
 import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient.RemoteConfigResponse
+import org.wordpress.android.fluxc.utils.CurrentTimeProvider
+import java.util.Date
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
@@ -57,6 +59,10 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
         lenient().doAnswer { isDebug }.whenever(it).debug
     }
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
+    private var now = NOW
+    private val currentTimeProvider: CurrentTimeProvider = mock {
+        lenient().doAnswer { Date(now) }.whenever(it).currentDate()
+    }
 
     // Values
 
@@ -86,7 +92,8 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
                 MobileConfigRestClient(requestBuilder, mock(), null, mock(), mock(), mock()),
                 appPrefsWrapper,
                 buildConfigWrapper,
-                analyticsTrackerWrapper
+                analyticsTrackerWrapper,
+                currentTimeProvider
             )
 
             sut.refresh()
@@ -168,7 +175,7 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
             sut.refresh()
             givenFetchReturns(Response.Error(networkError(GenericErrorType.SERVER_ERROR, statusCode = 500)))
 
-            sut.refresh()
+            sut.refresh(force = true)
 
             assertThat(sut.value(KEY)).isEqualTo("11.0")
         }
@@ -181,7 +188,7 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
             sut.refresh()
             givenFetchReturns(successResponse("{}"))
 
-            sut.refresh()
+            sut.refresh(force = true)
 
             assertThat(sut.value(KEY)).isEqualTo(KEY.defaultValue)
         }
@@ -200,6 +207,69 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
         assertThat(second).isNull()
         verify(restClient, times(1)).fetchConfig(any(), any())
         assertThat(sut.value(KEY)).isEqualTo("11.0")
+    }
+
+    // Throttle
+
+    @Test
+    fun `given a success under five minutes ago, when refreshing, then the network is skipped`() = testBlocking {
+        val sut = createSut()
+        givenFetchSucceeds()
+        sut.refresh()
+        now += FIVE_MINUTES - 1
+
+        val failure = sut.refresh()
+
+        assertThat(failure).isNull()
+        verify(restClient, times(1)).fetchConfig(any(), any())
+    }
+
+    @Test
+    fun `given a success five minutes ago, when refreshing, then it fetches again`() = testBlocking {
+        val sut = createSut()
+        givenFetchSucceeds()
+        sut.refresh()
+        now += FIVE_MINUTES
+
+        sut.refresh()
+
+        verify(restClient, times(2)).fetchConfig(any(), any())
+    }
+
+    @Test
+    fun `given the last fetch failed, when refreshing right after, then it fetches so a failure never delays a retry`() =
+        testBlocking {
+            val sut = createSut()
+            givenFetchReturns(Response.Error(networkError(GenericErrorType.SERVER_ERROR, statusCode = 500)))
+            sut.refresh()
+
+            sut.refresh()
+
+            verify(restClient, times(2)).fetchConfig(any(), any())
+        }
+
+    @Test
+    fun `given a success under five minutes ago, when refreshing with force, then it fetches for Fetch now`() =
+        testBlocking {
+            val sut = createSut()
+            givenFetchSucceeds()
+            sut.refresh()
+
+            sut.refresh(force = true)
+
+            verify(restClient, times(2)).fetchConfig(any(), any())
+        }
+
+    @Test
+    fun `given the clock was set back since the last success, when refreshing, then it fetches`() = testBlocking {
+        val sut = createSut()
+        givenFetchSucceeds()
+        sut.refresh()
+        now -= 1
+
+        sut.refresh()
+
+        verify(restClient, times(2)).fetchConfig(any(), any())
     }
 
     @Test
@@ -330,7 +400,13 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
         }
 
     private fun createSut() =
-        WPComRemoteConfigRepository(restClient, appPrefsWrapper, buildConfigWrapper, analyticsTrackerWrapper)
+        WPComRemoteConfigRepository(
+            restClient,
+            appPrefsWrapper,
+            buildConfigWrapper,
+            analyticsTrackerWrapper,
+            currentTimeProvider
+        )
 
     private suspend fun givenFetchSucceeds() = givenFetchReturns(successResponse())
 
@@ -375,6 +451,8 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
     private companion object {
         const val IDENTIFIER = "com.woocommerce.android.dev"
         const val VERSION_NAME = "26.2-rc-1"
+        const val NOW = 1_700_000_000_000L
+        const val FIVE_MINUTES = 5 * 60 * 1000L
         val KEY = RemoteConfigKeys.PushNotificationsMinWooVersion
         val WIRE_NAME = KEY.wireName
     }
