@@ -18,6 +18,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
@@ -95,7 +96,7 @@ fun WooPosErrorStatePreview() {
         WooPosErrorScreen(
             message = stringResource(R.string.woopos_totals_main_error_label),
             reason = "Reason",
-            iconSize = WooPosComponentSize.Small.value,
+            iconSize = WooPosStatusIconSize.FullScreen.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(R.string.retry),
                 click = { }

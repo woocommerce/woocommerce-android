@@ -77,6 +77,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCom
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.adaptiveContentWidth
@@ -911,7 +912,7 @@ private fun TotalsErrorScreen(
     WooPosErrorScreen(
         message = stringResource(R.string.woopos_totals_main_error_label),
         reason = errorMessage,
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.retry),
             click = { onUIEvent(WooPosTotalsUIEvent.RetryOrderCreationClicked) }
@@ -928,7 +929,7 @@ private fun TotalsInvalidCouponsErrorScreen(
     return WooPosErrorScreen(
         message = errorMessage,
         reason = HtmlCompat.fromHtml(errorReason, HtmlCompat.FROM_HTML_MODE_COMPACT).toString(),
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.woopos_totals_coupons_validation_failed_edit_order),
             click = { onUIEvent(WooPosTotalsUIEvent.GoBackToCheckoutAfterFailedCouponValidation) }
@@ -950,7 +951,7 @@ private fun TotalsProductNotFoundErrorScreen(
     return WooPosErrorScreen(
         message = errorMessage,
         reason = errorReason,
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.woopos_totals_product_not_found_edit_order),
             click = { onUIEvent(WooPosTotalsUIEvent.GoBackToOrderEditAfterProductNotFound) }
