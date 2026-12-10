@@ -1,0 +1,108 @@
+{
+  "name": "mobile-poc/issue-invoice",
+  "label": "Issue invoice",
+  "description": "Issues an invoice for the order and returns it as a PDF.",
+  "category": "woocommerce",
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "id"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1,
+        "title": "Order ID"
+      },
+      "document_type": {
+        "type": "string",
+        "title": "Document type",
+        "oneOf": [
+          {
+            "enum": [
+              "invoice"
+            ],
+            "title": "Invoice"
+          },
+          {
+            "enum": [
+              "receipt"
+            ],
+            "title": "Receipt"
+          }
+        ],
+        "default": "invoice"
+      },
+      "buyer_tax_id": {
+        "type": "string",
+        "title": "Buyer tax ID",
+        "maxLength": 20
+      },
+      "note": {
+        "type": "string",
+        "title": "Note",
+        "maxLength": 200
+      }
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "message": {
+        "type": "string",
+        "title": "Message"
+      },
+      "invoice_number": {
+        "type": "string",
+        "title": "Invoice number"
+      },
+      "file": {
+        "type": "object",
+        "title": "Document",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "content_base64": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "meta": {
+    "annotations": {
+      "readonly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    "show_in_rest": true,
+    "public": false
+  },
+  "_links": {
+    "self": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/issue-invoice",
+        "targetHints": {
+          "allow": [
+            "GET"
+          ]
+        }
+      }
+    ],
+    "collection": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities"
+      }
+    ],
+    "wp:action-run": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/issue-invoice/run"
+      }
+    ]
+  }
+}

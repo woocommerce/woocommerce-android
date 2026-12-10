@@ -2751,6 +2751,9 @@
     <string name="log_in">Log In</string>
     <string name="next">Next</string>
     <string name="open_mail">Open Mail</string>
+    <string name="abilities_open_link">Open link</string>
+    <string name="abilities_action_unavailable">This action isn\'t available in the app yet. Use your store\'s dashboard instead.</string>
+    <string name="abilities_optional_field">%1$s (optional)</string>
     <string name="enter_verification_code">Enter a verification code to continue.</string>
     <string name="enter_verification_code_sms">We sent a text message to the phone number ending in %s. Please enter the verification code in the SMS.</string>
     <string name="enter_verification_code_sms_generic">We sent a text message. Enter the verification code from the message.</string>

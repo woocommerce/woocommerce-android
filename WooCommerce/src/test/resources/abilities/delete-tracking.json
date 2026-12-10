@@ -1,0 +1,65 @@
+{
+  "name": "mobile-poc/delete-tracking",
+  "label": "Delete tracking",
+  "description": "The tracking number will be removed from the order.",
+  "category": "woocommerce",
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "id",
+      "tracking_id"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1,
+        "title": "Order ID"
+      },
+      "tracking_id": {
+        "type": "string",
+        "title": "Tracking ID"
+      }
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "message": {
+        "type": "string",
+        "title": "Message"
+      }
+    }
+  },
+  "meta": {
+    "annotations": {
+      "readonly": false,
+      "destructive": true,
+      "idempotent": false
+    },
+    "show_in_rest": true,
+    "public": false
+  },
+  "_links": {
+    "self": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/delete-tracking",
+        "targetHints": {
+          "allow": [
+            "GET"
+          ]
+        }
+      }
+    ],
+    "collection": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities"
+      }
+    ],
+    "wp:action-run": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/delete-tracking/run"
+      }
+    ]
+  }
+}

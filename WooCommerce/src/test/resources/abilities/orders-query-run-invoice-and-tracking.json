@@ -1,0 +1,76 @@
+{
+  "orders": [
+    {
+      "id": 11,
+      "number": "11",
+      "type": "shop_order",
+      "parent_id": 0,
+      "status": "completed",
+      "currency": "USD",
+      "currency_symbol": "$",
+      "total": "45.00",
+      "discount_total": "0",
+      "shipping_total": "0",
+      "total_tax": "0",
+      "customer_id": 0,
+      "payment_method": "",
+      "payment_method_title": "",
+      "shipping": {
+        "first_name": "Anna",
+        "last_name": "Kowalska",
+        "company": "",
+        "address_1": "1 Main St",
+        "address_2": "",
+        "city": "Austin",
+        "state": "TX",
+        "postcode": "78701",
+        "country": "US",
+        "phone": ""
+      },
+      "billing_email": "anna@example.com",
+      "date_created": "2026-12-07T15:42:18+00:00",
+      "date_created_gmt": "2026-12-07T15:42:18+00:00",
+      "date_modified": "2026-12-07T15:42:51+00:00",
+      "date_modified_gmt": "2026-12-07T15:42:51+00:00",
+      "date_paid": "2026-12-07T15:42:18+00:00",
+      "date_paid_gmt": "2026-12-07T15:42:18+00:00",
+      "date_completed": "2026-12-07T15:42:18+00:00",
+      "date_completed_gmt": "2026-12-07T15:42:18+00:00",
+      "extensions": {
+        "invoice": {
+          "status": "accepted",
+          "invoice_number": "INV/2026/0001",
+          "active_number": "INV/2026/0001",
+          "issued_at": "2026-12-07T15:42:19+00:00",
+          "authority_reference": "REF-903235A617",
+          "customer_page": "https://example.com/my-account/view-order/11/",
+          "internal_note": "Sent by email"
+        },
+        "shipment_tracking": {
+          "items": [
+            {
+              "tracking_id": "31e9f3bd613f1e94564c298dd4ca6d6e",
+              "provider_name": "UPS",
+              "provider_type": "predefined",
+              "tracking_number": "1Z999AA10123456784",
+              "tracking_link": "https://www.ups.com/track?loc=en_US&tracknum=1Z999AA10123456784",
+              "date_shipped": "2026-12-03"
+            },
+            {
+              "tracking_id": "1ee019bb4305b8c9b34fd64824665ad6",
+              "provider_name": "Local Courier",
+              "provider_type": "custom",
+              "tracking_number": "LC-2026-00042",
+              "tracking_link": "https://example.com/track/LC-2026-00042",
+              "date_shipped": "2026-12-05"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "total": 1,
+  "total_pages": 1,
+  "page": 1,
+  "per_page": 1
+}

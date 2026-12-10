@@ -1,0 +1,146 @@
+{
+  "name": "mobile-poc/add-tracking",
+  "label": "Add tracking",
+  "description": "Adds a tracking number to the order.",
+  "category": "woocommerce",
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "id",
+      "provider",
+      "tracking_number",
+      "date_shipped"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1,
+        "title": "Order ID"
+      },
+      "provider": {
+        "type": "string",
+        "title": "Carrier",
+        "enum": [
+          "Aramex",
+          "Australia Post",
+          "Fastway Couriers",
+          "Aramex Australia",
+          "post.at",
+          "dhl.at",
+          "DPD.at",
+          "Correios",
+          "bpost",
+          "Canada Post",
+          "Purolator",
+          "PPL.cz",
+          "Česká pošta",
+          "DHL.cz",
+          "DPD.cz",
+          "Itella",
+          "Colissimo",
+          "DHL Intraship (DE)",
+          "Hermes",
+          "Deutsche Post DHL",
+          "UPS Germany",
+          "DPD.de",
+          "DPD.ie",
+          "An Post",
+          "BRT (Bartolini)",
+          "DHL Express",
+          "DTDC",
+          "PostNL",
+          "DPD.NL",
+          "UPS Netherlands",
+          "Courier Post",
+          "NZ Post",
+          "Aramex New Zealand",
+          "PBT Couriers",
+          "InPost",
+          "DPD.PL",
+          "Poczta Polska",
+          "Fan Courier",
+          "DPD Romania",
+          "Urgent Cargus",
+          "SAPO",
+          "Fastway",
+          "EPX",
+          "PostNord Sverige AB",
+          "DHL.se",
+          "Bring.se",
+          "UPS.se",
+          "DB Schenker",
+          "DHL",
+          "DPD.co.uk",
+          "DPD Local",
+          "EVRi",
+          "EVRi (international)",
+          "ParcelForce",
+          "Royal Mail",
+          "TNT Express (consignment)",
+          "TNT Express (reference)",
+          "DHL Parcel UK",
+          "DHL US",
+          "DHL eCommerce",
+          "Fedex",
+          "FedEx Sameday",
+          "GlobalPost",
+          "OnTrac",
+          "UPS",
+          "USPS"
+        ]
+      },
+      "tracking_number": {
+        "type": "string",
+        "title": "Tracking number",
+        "minLength": 1
+      },
+      "date_shipped": {
+        "type": "string",
+        "format": "date",
+        "title": "Date shipped",
+        "default": "2026-12-08"
+      }
+    },
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "message": {
+        "type": "string",
+        "title": "Message"
+      }
+    }
+  },
+  "meta": {
+    "annotations": {
+      "readonly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    "show_in_rest": true,
+    "public": false
+  },
+  "_links": {
+    "self": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/add-tracking",
+        "targetHints": {
+          "allow": [
+            "GET"
+          ]
+        }
+      }
+    ],
+    "collection": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities"
+      }
+    ],
+    "wp:action-run": [
+      {
+        "href": "https://example.com/wp-json/wp-abilities/v1/abilities/mobile-poc/add-tracking/run"
+      }
+    ]
+  }
+}

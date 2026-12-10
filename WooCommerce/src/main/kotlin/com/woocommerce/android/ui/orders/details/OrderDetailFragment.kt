@@ -57,8 +57,11 @@ import com.woocommerce.android.model.Order.OrderStatus
 import com.woocommerce.android.model.OrderNote
 import com.woocommerce.android.model.OrderShipmentTracking
 import com.woocommerce.android.model.Subscription
+import com.woocommerce.android.ui.abilities.ui.AbilitiesSection
+import com.woocommerce.android.ui.abilities.ui.AbilitiesViewModel
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
+import com.woocommerce.android.ui.compose.setDesignSystemContent
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.main.BottomNavigationPosition
@@ -91,10 +94,14 @@ import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentD
 import com.woocommerce.android.ui.payments.refunds.RefundSummaryFragment
 import com.woocommerce.android.ui.products.ProductImageLoader
 import com.woocommerce.android.ui.shipping.InstallWCShippingViewModel
+import com.woocommerce.android.util.ActivityUtils
+import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.DateUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.LaunchUrlInChromeTab
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.widgets.SkeletonView
 import com.woocommerce.android.widgets.WCEmptyView
@@ -116,6 +123,7 @@ class OrderDetailFragment :
     }
 
     private val viewModel: OrderDetailViewModel by viewModels()
+    private val abilitiesViewModel: AbilitiesViewModel by viewModels()
     private val orderEditingViewModel by hiltNavGraphViewModels<OrderEditingViewModel>(R.id.nav_graph_orders)
     private val communicationViewModel: OrdersCommunicationViewModel by activityViewModels()
 
@@ -234,13 +242,17 @@ class OrderDetailFragment :
         setupOrderEditingObservers(orderEditingViewModel)
         setupResultHandlers(viewModel)
         setupOrdersCommunicationObservers(communicationViewModel)
+        setupAbilitiesSection()
 
         binding.orderDetailOrderStatus.initView {
             viewModel.onEditOrderStatusSelected()
         }
         binding.orderRefreshLayout.apply {
             scrollUpChild = binding.scrollView
-            setOnRefreshListener { viewModel.onRefreshRequested() }
+            setOnRefreshListener {
+                viewModel.onRefreshRequested()
+                abilitiesViewModel.refresh(forceRefresh = true)
+            }
         }
         binding.customFieldsCard.customFieldsButton.setOnClickListener {
             viewModel.onCustomFieldsButtonClicked()
@@ -580,6 +592,18 @@ class OrderDetailFragment :
                 }
             }
         }
+    }
+
+    private fun setupAbilitiesSection() {
+        abilitiesViewModel.start(navArgs.orderId)
+        abilitiesViewModel.event.observe(viewLifecycleOwner) { event ->
+            when (event) {
+                is LaunchUrlInChromeTab -> ChromeCustomTabUtils.launchUrl(requireActivity(), event.url)
+                is ShowUiStringSnackbar -> uiMessageResolver.showSnack(event.message)
+                is AbilitiesViewModel.OpenFile -> ActivityUtils.previewPDFFile(requireActivity(), event.file)
+            }
+        }
+        binding.orderDetailAbilities.setDesignSystemContent { AbilitiesSection(abilitiesViewModel) }
     }
 
     private fun navigateToInstallWcShippingFlow() {

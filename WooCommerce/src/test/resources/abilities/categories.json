@@ -1,0 +1,386 @@
+[
+  {
+    "slug": "site",
+    "label": "Site",
+    "description": "Abilities that retrieve or modify site information and settings.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/site",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=site"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "user",
+    "label": "User",
+    "description": "Abilities that retrieve or modify user information and settings.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/user",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=user"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "jetpack",
+    "label": "Jetpack",
+    "description": "Abilities provided by Jetpack.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/jetpack",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=jetpack"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "mobile-poc-invoice",
+    "label": "Invoice",
+    "description": "The invoice for an order.",
+    "meta": {
+      "woo_mobile": {
+        "version": 1,
+        "order": {
+          "fields": [
+            {
+              "path": "extensions.invoice.status",
+              "label": "Status",
+              "type": "badge",
+              "values": {
+                "issued": "Issued",
+                "pending": "Sent to tax authority",
+                "accepted": "Accepted",
+                "cancelled": "Cancelled"
+              }
+            },
+            {
+              "path": "extensions.invoice.invoice_number",
+              "label": "Invoice number"
+            },
+            {
+              "path": "extensions.invoice.issued_at",
+              "label": "Issued",
+              "type": "date"
+            },
+            {
+              "path": "extensions.invoice.authority_reference",
+              "label": "Tax authority reference"
+            }
+          ],
+          "actions": [
+            {
+              "ability": "mobile-poc/issue-invoice",
+              "label": "Issue invoice",
+              "when_empty": "extensions.invoice.active_number"
+            },
+            {
+              "ability": "mobile-poc/cancel-invoice",
+              "label": "Cancel invoice",
+              "when_set": "extensions.invoice.active_number"
+            }
+          ]
+        }
+      }
+    },
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/mobile-poc-invoice",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=mobile-poc-invoice"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "mobile-poc-tracking",
+    "label": "Shipment tracking",
+    "description": "Tracking numbers for an order.",
+    "meta": {
+      "woo_mobile": {
+        "version": 1,
+        "order": {
+          "lists": [
+            {
+              "path": "extensions.shipment_tracking.items",
+              "item": {
+                "title": "tracking_number",
+                "subtitle": "provider_name",
+                "date": "date_shipped",
+                "link": "tracking_link",
+                "actions": [
+                  {
+                    "ability": "mobile-poc/delete-tracking",
+                    "label": "Delete tracking",
+                    "input": {
+                      "tracking_id": "tracking_id"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "actions": [
+            {
+              "ability": "mobile-poc/add-tracking",
+              "label": "Add tracking"
+            }
+          ]
+        }
+      }
+    },
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/mobile-poc-tracking",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=mobile-poc-tracking"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "woocommerce",
+    "label": "WooCommerce",
+    "description": "Abilities for WooCommerce store operations, including core commerce features and extension-provided capabilities.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/woocommerce",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=woocommerce"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "woocommerce-rest",
+    "label": "WooCommerce REST API",
+    "description": "REST API operations for store resources including products, orders, and other store data.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/woocommerce-rest",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=woocommerce-rest"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "jetpack-stats",
+    "label": "Jetpack Stats",
+    "description": "Abilities for reading Jetpack Stats traffic insights and managing site-level Stats settings.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/jetpack-stats",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=jetpack-stats"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "jetpack-forms",
+    "label": "Jetpack Forms",
+    "description": "Abilities for managing Jetpack Forms and their responses.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/jetpack-forms",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=jetpack-forms"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "jetpack-newsletter",
+    "label": "Jetpack Newsletter",
+    "description": "Abilities for reading and updating Jetpack Newsletter settings.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/jetpack-newsletter",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=jetpack-newsletter"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "akismet",
+    "label": "Akismet",
+    "description": "Abilities for spam protection and comment moderation with Akismet.",
+    "meta": [],
+    "_links": {
+      "self": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories/akismet",
+          "targetHints": {
+            "allow": [
+              "GET"
+            ]
+          }
+        }
+      ],
+      "collection": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/categories"
+        }
+      ],
+      "abilities": [
+        {
+          "href": "https://example.com/wp-json/wp-abilities/v1/abilities?category=akismet"
+        }
+      ]
+    }
+  }
+]
