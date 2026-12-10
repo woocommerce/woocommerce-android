@@ -83,6 +83,7 @@ class WooPosLockScreenViewModel @Inject constructor(
             when (event) {
                 is WooPosLockScreenUIEvent.DigitTapped -> enterDigit(event.digit)
                 WooPosLockScreenUIEvent.DeleteTapped -> deleteDigit()
+                WooPosLockScreenUIEvent.RetryStorage -> accessSession.retryStorage()
                 WooPosLockScreenUIEvent.ForgotPINTapped -> showForgotPIN()
                 WooPosLockScreenUIEvent.ForgotPINCancelled -> cancelForgotPIN()
                 WooPosLockScreenUIEvent.SignOutConfirmed -> signOut()
@@ -133,6 +134,7 @@ class WooPosLockScreenViewModel @Inject constructor(
 sealed interface WooPosLockScreenUIEvent {
     data class DigitTapped(val digit: Int) : WooPosLockScreenUIEvent
     data object DeleteTapped : WooPosLockScreenUIEvent
+    data object RetryStorage : WooPosLockScreenUIEvent
     data object ForgotPINTapped : WooPosLockScreenUIEvent
     data object ForgotPINCancelled : WooPosLockScreenUIEvent
     data object SignOutConfirmed : WooPosLockScreenUIEvent

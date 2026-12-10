@@ -57,28 +57,30 @@ class WooPosSettingsViewModel @Inject constructor(
     val state: StateFlow<WooPosSettingsState> = _state
 
     init {
-        val isSecurityOpen = _state.value.currentDestination is WooPosSettingsDetailDestination.Security ||
-            _state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
-        if (isSecurityOpen && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+        if (_state.value.showsSecurity && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
             _state.value = WooPosSettingsState()
         }
         if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
         listenToChildEvents()
-        closeAppPinningGuideWithoutAccess()
+        updateSecurityOnAccessChange()
     }
 
-    private fun closeAppPinningGuideWithoutAccess() {
+    private fun updateSecurityOnAccessChange() {
         viewModelScope.launch {
             combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
                 .collect { siteId ->
-                    _state.update { current ->
-                        val guide = current.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                        val canResume = accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
-                        if (guide != null && (guide.siteId != siteId || !canResume)) {
-                            WooPosSettingsState()
-                        } else {
-                            current
-                        }
+                    val settings = _state.value
+                    if (!settings.showsSecurity) return@collect
+
+                    val guide = settings.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
+                    if ((guide != null && guide.siteId != siteId) ||
+                        !accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
+                    ) {
+                        _state.value = WooPosSettingsState()
+                    } else if (settings.dialogState is WooPosSettingsDialogState.PinSetupDialog &&
+                        accessSession.state.value.isLocked
+                    ) {
+                        hideDialog()
                     }
                 }
         }

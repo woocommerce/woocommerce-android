@@ -462,7 +462,9 @@ class WooPosCartViewModel @Inject constructor(
                 analyticsTracker.track(InteractionWithCustomerStarted)
             }
 
-            itemClicked.await()?.let {
+            val item = itemClicked.await()
+            if (item == null && event.itemData is WooPosItemsViewModel.ItemClickedData.Coupon) return@launch
+            item?.let {
                 updateCartItem(it)
             }
             event.eventForTracking?.let {
@@ -485,8 +487,8 @@ class WooPosCartViewModel @Inject constructor(
         return productVariation.toCartListItem(itemNumber, product)
     }
 
-    private suspend fun handleCouponClicked(couponId: Long): WooPosCartItemViewState {
-        val coupon = getCouponById(couponId)!!
+    private suspend fun handleCouponClicked(couponId: Long): WooPosCartItemViewState? {
+        val coupon = getCouponById(couponId) ?: return null
         return WooPosCartItemViewState.Coupon(
             itemNumber = getItemNumber(),
             id = couponId,

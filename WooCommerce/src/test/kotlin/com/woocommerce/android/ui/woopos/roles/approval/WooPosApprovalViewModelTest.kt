@@ -7,7 +7,6 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
@@ -54,9 +53,7 @@ class WooPosApprovalViewModelTest {
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
     private val rateLimiter = fixture.rateLimiter()
-    private val lockSettings: WooPosLockSettings = mock {
-        on { preferences(1) }.thenReturn(flowOf(WooPosLockPreferences()))
-    }
+    private val lockSettings = fixture.lockSettings
     private val access = WooPosAccessSession(flags, site, rateLimiter, mock(), lockSettings)
     private val analytics: WooPosRolesAnalyticsTracker = mock()
 

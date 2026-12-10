@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -69,7 +70,6 @@ class WooPosPINIntegrationTest {
     @Inject
     lateinit var applicationLockSettings: WooPosLockSettings
 
-    private var preferencesVersion = 0
     private val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(baseContext.noBackupFilesDir, "pin-integration-test")
     private val pinFile = File(directory, "woopos-pins/$SITE_ID.pins")
@@ -82,6 +82,13 @@ class WooPosPINIntegrationTest {
             super.getSharedPreferences(PREFERENCES, mode)
     }
     private val dispatchers = CoroutineDispatchers()
+    private val containmentStoreJob = SupervisorJob()
+    private val lockSettings = WooPosLockSettings(
+        PreferenceDataStoreFactory.create(scope = CoroutineScope(containmentStoreJob + Dispatchers.IO)) {
+            File(directory, "containment.preferences_pb")
+        },
+        CoroutineScope(containmentStoreJob + Dispatchers.IO),
+    )
     private val encrypted = WooPosEncryptedPINStorage(context, KEY_ALIAS)
     private val attempts = WooPosFilePINAttemptStorage(context)
     private lateinit var selectedSite: SelectedSite
@@ -102,7 +109,8 @@ class WooPosPINIntegrationTest {
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
+        containmentStoreJob.cancelAndJoin()
         try {
             encrypted.clearAll()
             attempts.clearAll()
@@ -211,7 +219,7 @@ class WooPosPINIntegrationTest {
         try {
             val autoLock = WooPosAutoLock(
                 session,
-                WooPosLockSettings(lockPreferences),
+                WooPosLockSettings(lockPreferences, storeScope),
                 selectedSite,
                 WooPosElapsedTime(),
             )
@@ -316,27 +324,16 @@ class WooPosPINIntegrationTest {
     }
 
     private fun createSession(limiter: WooPosLocalRateLimiter): WooPosAccessSession {
-        val analytics = rolesAnalytics(limiter)
-        val preferences = PreferenceDataStoreFactory.create(scope = appScope) {
-            File(directory, "session-${preferencesVersion++}.preferences_pb")
-        }
-        return WooPosAccessSession(
+        val analytics = WooPosRolesAnalyticsTracker(
+            analyticsTracker,
             flags,
+            store,
             selectedSite,
+            WooPosAppPinningState(context),
             limiter,
-            analytics,
-            WooPosLockSettings(preferences)
         )
+        return WooPosAccessSession(flags, selectedSite, limiter, analytics, lockSettings)
     }
-
-    private fun rolesAnalytics(limiter: WooPosLocalRateLimiter) = WooPosRolesAnalyticsTracker(
-        analyticsTracker,
-        flags,
-        store,
-        selectedSite,
-        WooPosAppPinningState(context),
-        limiter
-    )
 
     @Suppress("DEPRECATION")
     private fun reportKeySecurity() {

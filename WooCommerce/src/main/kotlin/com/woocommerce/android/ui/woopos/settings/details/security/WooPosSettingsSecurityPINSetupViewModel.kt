@@ -206,6 +206,10 @@ class WooPosSettingsSecurityPINSetupViewModel @Inject constructor(
             val requestJob = currentCoroutineContext()[Job]
             val canCommit = { requestJob?.isActive == true && isEditorCurrent(request) }
             withContext(NonCancellable) {
+                if (request.createsAdmin && !accessSession.preparePINActivation(canCommit)) {
+                    val error = if (canCommit()) WooPosPINError.StorageFailure else WooPosPINError.StaleRequest
+                    return@withContext Result.failure(error)
+                }
                 val saved = if (request.changingPIN) {
                     store.replacePIN(request.siteId, request.role, pin, canCommit)
                 } else {

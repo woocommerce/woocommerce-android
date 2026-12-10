@@ -62,6 +62,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
         on { state }.thenReturn(sessionState)
         on { allows(any()) }.thenAnswer { sessionState.value.allows(it.getArgument(0)) }
         on { approvalScope() }.thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+        on { preparePINActivation(any()) }.thenReturn(true)
     }
     private val viewModel = WooPosSettingsSecurityPINSetupViewModel(selectedSite, store, session, analytics).apply {
         start(ADMIN, changingPIN = false)
@@ -202,6 +203,7 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
             // THEN
             assertThat(viewModel.state.value).isEqualTo(Confirm(ADMIN, enteredDigits = 4))
             inOrder(store, analytics, session) {
+                verify(session).preparePINActivation(any())
                 verify(store).createPIN(eq(1), eq(ADMIN), eq("1234"), any())
                 verify(analytics).track(Event.PINSaved(ADMIN, changingPIN = false))
                 verify(session).unlock("1234")
@@ -1016,6 +1018,19 @@ class WooPosSettingsSecurityPINSetupViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Choose(ADMIN))
+    }
+
+    @Test
+    fun `given POS mode cannot be saved, when setting the first PIN, then the PIN is not saved`() = runTest {
+        // GIVEN
+        whenever(session.preparePINActivation(any())).thenReturn(false)
+
+        // WHEN
+        chooseAndConfirm("1234")
+
+        // THEN
+        verify(store, never()).createPIN(any(), any(), any(), any())
+        assertThat(viewModel.state.value).isEqualTo(Choose(ADMIN, error = Error.SAVE_FAILED))
     }
 
     private suspend fun givenAdminPIN() {

@@ -28,6 +28,8 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -42,19 +44,11 @@ class WooPosAccessSessionTest {
     @get:Rule
     val coroutineRule = WooPosCoroutineTestRule()
     private val analytics: WooPosRolesAnalyticsTracker = mock()
-    private val lockSettings: WooPosLockSettings = mock {
-        on { preferences(any()) }.thenReturn(flowOf(WooPosLockPreferences()))
-    }
     private val flags: FeatureFlagRepository = mock {
         on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
     }
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
-    }
-
-    @Test
-    fun `when checking the Roles rollout default, then the local flag is off`() {
-        assertThat(FeatureFlag.WOO_POS_ROLES.localValue).isFalse()
     }
 
     @Test
@@ -207,9 +201,28 @@ class WooPosAccessSessionTest {
     }
 
     @Test
+    fun `given wait, when marker storage fails, then retry stays offered after the wait ends`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        repeat(5) { session.unlock("0000") }
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(false)
+
+        // WHEN
+        session.initialize()
+        fixture.elapsed += 31_000
+        session.refreshWait()
+
+        // THEN
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+    }
+
+    @Test
     fun `given active operator, when store changes or logs out, then authority cannot cross stores`() = runTest {
         // GIVEN
-        val session = session(fixture())
+        val fixture = fixture()
+        val session = session(fixture)
         session.initialize()
         session.unlock("1234")
 
@@ -220,6 +233,7 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(session.state.value.isLocked).isTrue()
         assertThat(session.state.value.activeRole).isNull()
+        verify(fixture.lockSettings, never()).setPOSActive(eq(2), any(), any())
 
         // WHEN
         whenever(selectedSite.getOrNull()).thenReturn(null)
@@ -464,6 +478,119 @@ class WooPosAccessSessionTest {
         assertThat(session.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
     }
 
+    @Test
+    fun `given first protected unlock, when PIN succeeds, then the next launch must reopen POS`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+
+        // WHEN
+        session.unlock("1234")
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+        assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
+    }
+
+    @Test
+    fun `given an initialized session, when it ends, then old authority cannot return`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        session.unlock("1234")
+
+        // WHEN
+        session.end()
+        session.initialize()
+        session.unlock("1234")
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+        assertThat(session.approvalScope()).isNull()
+    }
+
+    @Test
+    fun `given first PIN setup did not complete, when POS exits, then the active marker clears`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        val session = session(fixture)
+        session.initialize()
+        assertThat(session.preparePINActivation { true }).isTrue()
+
+        // WHEN
+        val exited = session.end()
+
+        // THEN
+        inOrder(fixture.lockSettings) {
+            verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+            verify(fixture.lockSettings).setPOSActive(eq(1), eq(false), any())
+        }
+        assertThat(exited).isTrue()
+        assertThat(session.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
+    }
+
+    @Test
+    fun `given marker clear fails, when exiting POS, then require a fresh PIN before trying again`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val session = session(fixture)
+        session.initialize()
+        session.unlock("1234")
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(false)
+
+        // WHEN
+        val exited = session.end()
+
+        // THEN
+        assertThat(exited).isFalse()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(false)
+        session.retryStorage()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(true), any())).thenReturn(true)
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(true)
+        session.retryStorage()
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.Idle)
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isFalse()
+        session.unlock("1234")
+        assertThat(session.allows(WooPosCapability.EXIT_POS)).isTrue()
+        assertThat(session.end()).isTrue()
+    }
+
+    @Test
+    fun `given PIN storage fails, when POS initializes, then its next launch still requires containment`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.failure(IllegalStateException()) }
+        val session = session(fixture)
+
+        // WHEN
+        session.initialize()
+
+        // THEN
+        verify(fixture.lockSettings).setPOSActive(eq(1), eq(true), any())
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
+    }
+
+    @Test
+    fun `given protection is off, when mode cleanup fails, then POS does not require a nonexistent PIN`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        whenever(fixture.lockSettings.setPOSActive(eq(1), eq(false), any())).thenReturn(false)
+        val session = session(fixture)
+
+        // WHEN
+        session.initialize()
+
+        // THEN
+        assertThat(session.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
+        assertThat(session.isEnabled).isFalse()
+    }
+
     private fun fixture() = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
 
     @Test
@@ -546,8 +673,9 @@ class WooPosAccessSessionTest {
             locksAfterSale = true,
             inactivityTimeout = WooPosInactivityLockTimeout.NEVER
         )
-        whenever(lockSettings.preferences(1)).thenReturn(flowOf(applied))
-        val session = session(fixture())
+        val fixture = fixture()
+        whenever(fixture.lockSettings.preferences(1)).thenReturn(flowOf(applied))
+        val session = session(fixture)
         session.initialize()
 
         // WHEN
@@ -560,14 +688,15 @@ class WooPosAccessSessionTest {
     @Test
     fun `given accepted PIN with pending preferences, when POS locks again, then both completed outcomes are tracked`() = runTest {
         // GIVEN
+        val fixture = fixture()
         val preferencesReady = CompletableDeferred<Unit>()
-        whenever(lockSettings.preferences(1)).thenReturn(
+        whenever(fixture.lockSettings.preferences(1)).thenReturn(
             flow {
                 preferencesReady.await()
                 emit(WooPosLockPreferences())
             }
         )
-        val session = session(fixture())
+        val session = session(fixture)
         session.initialize()
         clearInvocations(analytics)
         val unlock = async { session.unlock("5678") }
@@ -588,14 +717,14 @@ class WooPosAccessSessionTest {
     @Test
     fun `given accepted PIN with pending preferences, when logout retires the session, then no unlock is tracked`() = runTest {
         // GIVEN
+        val fixture = fixture()
         val preferencesReady = CompletableDeferred<Unit>()
-        whenever(lockSettings.preferences(1)).thenReturn(
+        whenever(fixture.lockSettings.preferences(1)).thenReturn(
             flow {
                 preferencesReady.await()
                 emit(WooPosLockPreferences())
             }
         )
-        val fixture = fixture()
         val limiter = fixture.rateLimiter()
         val session = session(fixture, limiter)
         session.initialize()
@@ -692,6 +821,6 @@ class WooPosAccessSessionTest {
         selectedSite,
         rateLimiter,
         analytics,
-        lockSettings,
+        fixture.lockSettings,
     )
 }

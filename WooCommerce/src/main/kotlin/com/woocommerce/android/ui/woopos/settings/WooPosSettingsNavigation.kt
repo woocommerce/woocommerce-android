@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WEBVIEW_DESTINATION
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
@@ -15,7 +16,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventCons
 internal const val SETTINGS_CATEGORY_KEY = "category"
 internal const val SETTINGS_SECURITY_SOURCE_KEY = "security_source"
 private const val SETTINGS_PATH = "$HOME_ROUTE/settings"
-private const val SETTINGS_ROUTE =
+internal const val SETTINGS_ROUTE =
     "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY={$SETTINGS_CATEGORY_KEY}" +
         "&$SETTINGS_SECURITY_SOURCE_KEY={$SETTINGS_SECURITY_SOURCE_KEY}"
 
@@ -29,6 +30,10 @@ fun NavController.navigateToSettingsScreen(
             "$SETTINGS_PATH?$SETTINGS_CATEGORY_KEY=${it.name}&$SETTINGS_SECURITY_SOURCE_KEY=${securitySource.name}"
         } ?: SETTINGS_PATH
     )
+}
+
+internal fun NavController.closeWebPageOnLock() {
+    if (currentDestination?.route == WEBVIEW_DESTINATION) popBackStack()
 }
 
 fun NavGraphBuilder.settingsScreen(
