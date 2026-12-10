@@ -790,6 +790,40 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
+    fun `given Roles is on, when the reader cannot read the card, then the refund can be retried`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(true)
+        val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
+            CardReaderInteracRefundState.LoadingData {}
+        )
+        val controller = mockController(paymentState)
+        whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123")).thenReturn(
+            PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success("interac", "1234", INTERAC_PRESENT)
+        )
+        whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
+            .thenReturn(controller)
+        whenever(uiStringParser.asString(InteracRefundFlowError.CardNotRead.message)).thenReturn("Reader failed")
+
+        processor.submit(request).test {
+            assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
+
+            // WHEN
+            paymentState.value = CardReaderInteracRefundState.InteracRefundFailure.Cancelable(
+                amountWithCurrencyLabel = "$22.00",
+                errorType = InteracRefundFlowError.CardNotRead,
+                onRetry = {},
+                onCancel = {},
+            )
+
+            // THEN
+            val failure = awaitItem() as WooPosRefundSubmissionState.Failure
+            assertThat(failure.outcomeUnconfirmed).isFalse()
+            assertThat(failure.canRetry).isTrue()
+            awaitComplete()
+        }
+    }
+
+    @Test
     fun `given a Stripe decline with unknown reason, when Roles is on, then the refund is confirmed declined`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}

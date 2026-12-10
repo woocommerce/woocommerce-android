@@ -1248,6 +1248,79 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
+    fun `given Cashier unlocks during a refund, when an error appears, then it can be dismissed immediately`() = runTest {
+        // GIVEN
+        val completion = CompletableDeferred<WooPosRefundSubmissionState>()
+        val finishTracking = CompletableDeferred<Unit>()
+        sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
+        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 0))
+        whenever(accessSession.isEnabled).thenReturn(true)
+        coordinator.approveRefund(testOrderId, Any(), accessSession)
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+        whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+            flow {
+                emit(WooPosRefundSubmissionState.WaitingForCard())
+                emit(completion.await())
+            }
+        )
+        whenever(analyticsTracker.track(any())).doSuspendableAnswer {
+            if (it.getArgument<Any>(0) is WooPosAnalyticsEvent.Event.RefundProcessingFailed) finishTracking.await()
+        }
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+        advanceUntilIdle()
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+        whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+        whenever(accessSession.allows(WooPosCapability.ISSUE_REFUNDS)).thenReturn(false)
+        completion.complete(WooPosRefundSubmissionState.Failure("Reader failed"))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.Error::class.java)
+        assertThat(viewModel.onDismissRequest()).isTrue()
+        finishTracking.complete(Unit)
+    }
+
+    @Test
+    fun `given a failed refund still finishing, when Retry is tapped twice, then one new attempt starts`() = runTest {
+        // GIVEN
+        val finishTracking = CompletableDeferred<Unit>()
+        whenever(analyticsTracker.track(any())).doSuspendableAnswer {
+            if (it.getArgument<Any>(0) is WooPosAnalyticsEvent.Event.RefundProcessingFailed) finishTracking.await()
+        }
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+        whenever(refundSubmissionProcessor.submit(any()))
+            .thenReturn(flowOf(WooPosRefundSubmissionState.Failure("Reader failed", canRetry = true)))
+            .thenReturn(flowOf(WooPosRefundSubmissionState.Success))
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
+        viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
+        advanceUntilIdle()
+
+        // THEN
+        verify(refundSubmissionProcessor).submit(any())
+        finishTracking.complete(Unit)
+        advanceUntilIdle()
+        verify(refundSubmissionProcessor, times(2)).submit(argThat { orderId == testOrderId })
+        assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.RefundSuccess::class.java)
+    }
+
+    @Test
     fun `given an uncertain refund, when reopening its order, then retry is unavailable`() = runTest {
         whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
         whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))

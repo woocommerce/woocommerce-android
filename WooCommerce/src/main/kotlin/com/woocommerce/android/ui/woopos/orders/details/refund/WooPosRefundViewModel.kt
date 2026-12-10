@@ -162,16 +162,11 @@ class WooPosRefundViewModel @AssistedInject constructor(
             // server returns the totals via the preview/create endpoints, so we defer fetching these
             // settings until we actually fall back to local calculation
             // (see [ensureLocalCalculationSettings]).
-            val orderAndRefundsResult = fetchOrderAndRefunds()
-            if (orderAndRefundsResult.isFailure) {
-                _state.value = WooPosRefundState.Error(
-                    message = resourceProvider.getString(R.string.error_generic),
-                    errorType = WooPosRefundState.Error.ErrorType.Loading
-                )
+            val (order, refunds) = fetchOrderAndRefunds().getOrElse {
+                _state.value = loadingError()
                 return@launch
             }
 
-            val (order, refunds) = orderAndRefundsResult.getOrThrow()
             val refundableItems = getRefundableItems(order, refunds)
 
             if (refundableItems.isEmpty()) {
@@ -179,28 +174,26 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 return@launch
             }
 
-            val paymentMethodResult = getPaymentMethod(order)
-            if (paymentMethodResult.isFailure) {
-                WooLog.e(
-                    WooLog.T.POS,
-                    "${paymentMethodResult.exceptionOrNull()?.message}"
-                )
-                _state.value = WooPosRefundState.Error(
-                    message = resourceProvider.getString(R.string.error_generic),
-                    errorType = WooPosRefundState.Error.ErrorType.Loading
-                )
+            val paymentMethod = getPaymentMethod(order).getOrElse {
+                WooLog.e(WooLog.T.POS, "${it.message}")
+                _state.value = loadingError()
                 return@launch
             }
 
             showRefundableItems(
                 order = order,
                 refundableItems = refundableItems,
-                paymentMethod = paymentMethodResult.getOrThrow(),
+                paymentMethod = paymentMethod,
                 selectAllItems = selectAllItems,
                 isFlowStart = isFlowStart,
             )
         }
     }
+
+    private fun loadingError() = WooPosRefundState.Error(
+        message = resourceProvider.getString(R.string.error_generic),
+        errorType = WooPosRefundState.Error.ErrorType.Loading,
+    )
 
     private fun showRefundableItems(
         order: Order,
@@ -261,10 +254,10 @@ class WooPosRefundViewModel @AssistedInject constructor(
 
     fun onDismissRequest(): Boolean {
         if (accessSession.state.value.isLocked) return false
+        val content = _state.value as? WooPosRefundState.Content ?: return true
         val isRunning = isSubmitted && refundJob?.isActive == true
         if (isRunning && !accessSession.allows(WooPosCapability.ISSUE_REFUNDS) && !canSubmitRefund()) return false
-        val step = (_state.value as? WooPosRefundState.Content)?.step
-        return step?.isNonCancelable() != true
+        return !content.step.isNonCancelable()
     }
 
     fun onUIEvent(event: WooPosRefundUIEvent) {
@@ -273,7 +266,12 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RefundFlowDismissed -> handleRefundFlowDismissed()
             WooPosRefundUIEvent.RetryLoadRefundableItems -> loadRefundableItems()
             WooPosRefundUIEvent.RefreshRefundableItems -> refreshRefundableItems()
-            WooPosRefundUIEvent.RetryCreateRefund -> contentStateBeforeRefund?.let(::processRefund)
+            WooPosRefundUIEvent.RetryCreateRefund -> (_state.value as? WooPosRefundState.Error)
+                ?.takeIf {
+                    it.errorType == WooPosRefundState.Error.ErrorType.Processing &&
+                        it.recovery == WooPosRefundState.Recovery.Retry
+                }
+                ?.let(::processRefund)
             WooPosRefundUIEvent.CancelRefund -> if (onDismissRequest()) cancelRefundSubmission()
             else -> {
                 if (!canSubmitRefund()) return
@@ -529,10 +527,13 @@ class WooPosRefundViewModel @AssistedInject constructor(
         )
     }
 
-    private fun processRefund(contentState: WooPosRefundState.Content) {
+    private fun processRefund(state: WooPosRefundState) {
         viewModelScope.launch {
-            val currentStep = (_state.value as? WooPosRefundState.Content)?.step
-            if (!canSubmitRefund() || refundJob?.isActive == true || currentStep?.isNonCancelable() == true) {
+            val currentContent = state as? WooPosRefundState.Content
+            val contentState = currentContent ?: contentStateBeforeRefund ?: return@launch
+            if (state is WooPosRefundState.Error) refundJob?.join()
+            if (_state.value !== state) return@launch
+            if (!canSubmitRefund() || refundJob?.isActive == true || currentContent?.step?.isNonCancelable() == true) {
                 return@launch
             }
 

@@ -3,6 +3,7 @@ package com.woocommerce.android.cardreader.internal.payments
 import com.stripe.stripeterminal.external.models.TerminalErrorCode
 import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.Cancelled
+import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.CardNotRead
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.Generic
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.NoNetwork
@@ -63,6 +64,21 @@ class RefundErrorMapperTest {
         val result = mapper.mapTerminalError(refundParameters, terminalException)
 
         Assertions.assertThat(result.type).isEqualTo(Generic)
+    }
+
+    @Test
+    fun `when Terminal cannot read the card, then the refund failure keeps that reason`() {
+        listOf(
+            TerminalErrorCode.CARD_INSERT_NOT_READ,
+            TerminalErrorCode.CARD_SWIPE_NOT_READ,
+            TerminalErrorCode.CARD_READ_TIMED_OUT,
+        ).forEach { errorCode ->
+            whenever(terminalException.errorCode).thenReturn(errorCode)
+
+            val result = mapper.mapTerminalError(refundParameters, terminalException)
+
+            Assertions.assertThat(result.type).isEqualTo(CardNotRead)
+        }
     }
 
     @Test
