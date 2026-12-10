@@ -52,6 +52,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolba
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
@@ -396,7 +397,7 @@ private fun CardPaymentFailed(
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    modifier = Modifier.size(WooPosComponentSize.Small.value),
+                    modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
                     imageVector = WooPosIcons.ErrorX,
                     contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
                     tint = WooPosTheme.colors.unspecified,

@@ -20,12 +20,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WOO_POS_SUCCESS_CHECKMARK_SIZE
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSuccessCheckmark
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
@@ -92,7 +92,7 @@ private fun PaymentSuccessContent(
         modifier = Modifier.background(MaterialTheme.colorScheme.surfaceBright),
         message = {
             Box(
-                modifier = Modifier.size(WOO_POS_SUCCESS_CHECKMARK_SIZE),
+                modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
                 contentAlignment = Alignment.Center,
             ) {
                 WooPosSuccessCheckmark(

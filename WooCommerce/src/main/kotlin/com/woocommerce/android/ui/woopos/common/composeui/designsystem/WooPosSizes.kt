@@ -89,6 +89,24 @@ enum class WooPosIconSize(private val baseValue: Dp) {
     }
 }
 
+enum class WooPosStatusIconSize(
+    private val tabletValue: Dp,
+    private val smallTabletValue: Dp,
+    private val phoneValue: Dp,
+) {
+    Dialog(80.dp, 80.dp, 60.dp),
+    FullScreen(160.dp, 160.dp, 120.dp);
+
+    val value: Dp
+        @Composable get() = resolveFor(currentWooPosBreakpoint())
+
+    internal fun resolveFor(breakpoint: WooPosBreakpoint): Dp = when (breakpoint) {
+        WooPosBreakpoint.Phone -> phoneValue
+        WooPosBreakpoint.SmallTablet -> smallTabletValue
+        WooPosBreakpoint.Tablet -> tabletValue
+    }
+}
+
 enum class WooPosComponentSize(private val baseValue: Dp) {
     XXSmall(40.dp),
     XSmall(56.dp),

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,16 +56,21 @@ fun WooPosSuccessCheckmark(
     val animationStage = animationStateFlow.collectAsState().value
     savedAnimationStage.value = animationStage
 
+    val circleSize = WooPosStatusIconSize.FullScreen.value
     val size by animateDpAsState(
         targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.CIRCLE) {
-            WOO_POS_SUCCESS_CHECKMARK_SIZE
+            circleSize
         } else {
             0.dp
         },
         label = "Circle Size"
     )
     val iconSize by animateDpAsState(
-        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.ICON) 72.dp else 0.dp,
+        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.ICON) {
+            circleSize * WOO_POS_SUCCESS_CHECK_FRACTION
+        } else {
+            0.dp
+        },
         label = "Icon Size"
     )
 
@@ -100,7 +106,7 @@ private suspend fun startSuccessCheckmarkAnimations(
     stateFlow.update { WooPosSuccessCheckmarkAnimationStage.FINISHED }
 }
 
-val WOO_POS_SUCCESS_CHECKMARK_SIZE = 166.dp
+internal const val WOO_POS_SUCCESS_CHECK_FRACTION = 0.45f
 
 enum class WooPosSuccessCheckmarkAnimationStage {
     INITIAL,

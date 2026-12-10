@@ -9,6 +9,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 
 @Composable
@@ -30,6 +31,7 @@ fun WooPosPrintReceiptFailureDialog(
             title = stringResource(failure.title),
             message = stringResource(failure.message),
             icon = WooPosIcons.ErrorX,
+            iconSize = WooPosStatusIconSize.Dialog.value,
             primaryButton = SetupButton(
                 text = stringResource(R.string.woopos_print_receipt_failure_retry_button),
                 onClick = { onActionSelected(WooPosPrintReceiptFailureAction.Retry) },
