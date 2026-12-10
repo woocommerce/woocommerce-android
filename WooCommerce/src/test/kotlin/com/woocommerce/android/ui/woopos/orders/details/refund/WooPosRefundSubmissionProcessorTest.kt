@@ -22,6 +22,7 @@ import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -354,28 +356,33 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given an interac refund, when POS locks during collection, then backend is notified once on success`() = runTest {
+    fun `given an interac refund, when POS locks during payment lookup, then backend is notified once on success`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
         val controller = mockController(paymentState)
-        whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123")).thenReturn(
+        val lookupStarted = CompletableDeferred<Unit>()
+        val resumeLookup = CompletableDeferred<Unit>()
+        whenever { paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123") }.doSuspendableAnswer {
+            lookupStarted.complete(Unit)
+            resumeLookup.await()
             PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success(
                 cardBrand = "interac",
                 cardLast4 = "1234",
                 paymentMethodType = INTERAC_PRESENT
             )
-        )
+        }
         whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
             .thenReturn(controller)
 
         processor.submit(request).test {
+            lookupStarted.await()
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            resumeLookup.complete(Unit)
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
 
             paymentState.value = CardReaderInteracRefundState.CollectingInteracRefund("$22.00", {})
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.WaitingForCard())
-
-            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
 
             paymentState.value = CardReaderInteracRefundState.ProcessingInteracRefund("$22.00")
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.ProcessingReaderRefund)
@@ -783,7 +790,7 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given non retryable interac reader failure, when submitted, then failure cannot retry card refund`() = runTest {
+    fun `given a Stripe decline with unknown reason, when Roles is on, then the refund is confirmed declined`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
@@ -797,20 +804,22 @@ class WooPosRefundSubmissionProcessorTest {
         )
         whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
             .thenReturn(controller)
-        whenever(uiStringParser.asString(InteracRefundFlowError.Generic.message)).thenReturn("Reader failed")
+        whenever(accessSession.isEnabled).thenReturn(true)
+        whenever(uiStringParser.asString(InteracRefundFlowError.Unknown.message)).thenReturn("Refund declined")
 
         processor.submit(request).test {
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
 
             paymentState.value = CardReaderInteracRefundState.InteracRefundFailure.Cancelable(
                 amountWithCurrencyLabel = "$22.00",
-                errorType = InteracRefundFlowError.Generic,
+                errorType = InteracRefundFlowError.Unknown,
                 onRetry = null,
                 onCancel = {},
             )
 
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
-            assertThat(failure.message).isEqualTo("Reader failed")
+            assertThat(failure.message).isEqualTo("Refund declined")
+            assertThat(failure.outcomeUnconfirmed).isFalse()
             assertThat(failure.retryBackendNotificationOnly).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()

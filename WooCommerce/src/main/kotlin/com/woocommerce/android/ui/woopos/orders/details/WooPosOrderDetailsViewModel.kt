@@ -300,12 +300,14 @@ class WooPosOrderDetailsViewModel @Inject constructor(
             onFailure = { RefundsFetchResult.Error }
         )
 
+        if ((_state.value as? WooPosOrderDetailsState.Loaded)?.details?.id != updated.id) return
+
+        val details = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult)
+        val refundInfo = refundInfoBuilder.buildRefundInfo(updated, historicalRefundsResult)
         val current = _state.value as? WooPosOrderDetailsState.Loaded ?: return
         if (current.details.id != updated.id) return
-
-        val refundInfo = refundInfoBuilder.buildRefundInfo(updated, historicalRefundsResult)
         cacheRefundData(updated.id, refundInfo.refundRows, updated)
-        _state.value = current.copy(details = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult))
+        _state.value = current.copy(details = details)
     }
 
     private fun cacheRefundData(orderId: Long, refundRows: List<RefundRowData>, order: Order) {

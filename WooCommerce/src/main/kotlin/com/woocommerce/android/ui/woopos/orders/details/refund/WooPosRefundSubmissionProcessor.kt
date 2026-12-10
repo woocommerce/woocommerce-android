@@ -327,15 +327,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private suspend fun ProducerScope<WooPosRefundSubmissionState>.submitInteracRefund(
         request: WooPosRefundSubmissionRequest,
     ) {
-        if (accessSession.state.value.isLocked) {
-            trySendState(
-                WooPosRefundSubmissionState.Failure(
-                    message = resourceProvider.getString(R.string.card_reader_interac_refund_refund_failed_cancelled),
-                    canRetry = false,
-                )
-            )
-            return
-        }
         val controller = createInteracRefundController(request)
         val refundSessionState = InteracRefundSessionState()
         val stateJob = listenToInteracRefundState(request, controller, refundSessionState)
@@ -480,7 +471,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             InteracRefundFlowError.Generic,
             InteracRefundFlowError.NoNetwork,
             InteracRefundFlowError.Server,
-            InteracRefundFlowError.Unknown,
             InteracRefundFlowError.Declined.DuplicateTransaction -> true
             else -> false
         }
