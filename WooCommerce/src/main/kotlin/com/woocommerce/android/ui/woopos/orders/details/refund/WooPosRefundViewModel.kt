@@ -15,6 +15,7 @@ import com.woocommerce.android.ui.woopos.common.data.WooPosRetrieveOrderRefunds
 import com.woocommerce.android.ui.woopos.orders.WooPosGetPaymentMethod
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersCoordinator
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
@@ -260,6 +261,9 @@ class WooPosRefundViewModel @AssistedInject constructor(
 
     fun onDismissRequest(): Boolean {
         if (accessSession.state.value.isLocked) return false
+        if (isSubmitted && refundJob?.isActive == true &&
+            !accessSession.allows(WooPosCapability.ISSUE_REFUNDS) && !canSubmitRefund()
+        ) return false
         val step = (_state.value as? WooPosRefundState.Content)?.step
         return step?.isNonCancelable() != true
     }
@@ -271,7 +275,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RetryLoadRefundableItems -> loadRefundableItems()
             WooPosRefundUIEvent.RefreshRefundableItems -> refreshRefundableItems()
             WooPosRefundUIEvent.RetryCreateRefund -> contentStateBeforeRefund?.let(::processRefund)
-            WooPosRefundUIEvent.CancelRefund -> cancelRefundSubmission()
+            WooPosRefundUIEvent.CancelRefund -> if (onDismissRequest()) cancelRefundSubmission()
             else -> {
                 if (!canSubmitRefund()) return
                 val currentState = _state.value as? WooPosRefundState.Content ?: return

@@ -1231,12 +1231,16 @@ class WooPosRefundViewModelTest {
             whenever(accessSession.approvalScope()).thenReturn(null)
             assertThat(viewModel.onDismissRequest()).isFalse()
 
+            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
+            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+            assertThat(viewModel.onDismissRequest()).isFalse()
+            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+
             completion.complete(WooPosRefundSubmissionState.Success)
             advanceUntilIdle()
 
-            sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
-            whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
             assertThat((viewModel.state.value as WooPosRefundState.RefundSuccess).orderId).isEqualTo(testOrderId)
+            assertThat(viewModel.onDismissRequest()).isTrue()
             viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
             advanceUntilIdle()
             verify(refundSubmissionProcessor).submit(argThat { orderId == testOrderId })
