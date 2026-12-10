@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,7 +60,6 @@ fun WooPosCard(
     ) {
         Box(
             modifier = modifier
-                .graphicsLayer {}
                 .surface(
                     shape = shape,
                     backgroundColor = backgroundColor,
