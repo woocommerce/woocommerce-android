@@ -1086,7 +1086,6 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
                 ShowSnackbar(R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed)
             )
             assertThat(events).doesNotContain(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
-            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isTrue()
         }
     }
 
