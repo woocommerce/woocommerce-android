@@ -29,9 +29,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.gson.JsonPrimitive
 import com.woocommerce.android.R
+import com.woocommerce.android.config.RemoteConfigFetchFailure
 import com.woocommerce.android.ui.compose.component.Toolbar
 import com.woocommerce.android.ui.compose.component.WCOutlinedTextField
 import com.woocommerce.android.ui.compose.component.WCSearchField
+import com.woocommerce.android.ui.compose.designsystem.icons.ArrowsRotate
+import com.woocommerce.android.ui.compose.designsystem.icons.Brush
+import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 import com.woocommerce.android.ui.prefs.developer.DevRemoteConfigRow.Choice
 
 @Composable
@@ -40,11 +44,21 @@ fun DevRemoteConfigScreen(
     viewModel: DevRemoteConfigViewModel = hiltViewModel()
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val isFetching by viewModel.isFetching.collectAsStateWithLifecycle()
+    val fetchFailure by viewModel.fetchFailure.collectAsStateWithLifecycle()
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = rows.firstOrNull { it.wireName == selectedKey }
 
     if (selected == null) {
-        RemoteConfigList(rows, onBackClick, onRowClick = { selectedKey = it }, onResetAll = viewModel::resetAll)
+        RemoteConfigList(
+            rows = rows,
+            isFetching = isFetching,
+            fetchFailure = fetchFailure,
+            onBackClick = onBackClick,
+            onRowClick = { selectedKey = it },
+            onFetchNow = viewModel::fetchNow,
+            onResetAll = viewModel::resetAll
+        )
     } else {
         BackHandler { selectedKey = null }
         RemoteConfigDetail(selected, onBackClick = { selectedKey = null }, onSave = viewModel::saveOverride)
@@ -54,8 +68,11 @@ fun DevRemoteConfigScreen(
 @Composable
 private fun RemoteConfigList(
     rows: List<DevRemoteConfigRow>,
+    isFetching: Boolean,
+    fetchFailure: RemoteConfigFetchFailure?,
     onBackClick: () -> Unit,
     onRowClick: (String) -> Unit,
+    onFetchNow: () -> Unit,
     onResetAll: () -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -64,7 +81,19 @@ private fun RemoteConfigList(
             Toolbar(
                 title = "Remote config",
                 onNavigationButtonClick = onBackClick,
-                actions = { TextAction(text = "Reset all", onClick = onResetAll) }
+                actions = {
+                    IconAction(
+                        imageVector = WooIcons.Regular.ArrowsRotate,
+                        contentDescription = "Fetch now",
+                        onClick = onFetchNow,
+                        enabled = !isFetching
+                    )
+                    IconAction(
+                        imageVector = WooIcons.Regular.Brush,
+                        contentDescription = "Reset All",
+                        onClick = onResetAll
+                    )
+                }
             )
         }
     ) { paddingValues ->
@@ -78,6 +107,18 @@ private fun RemoteConfigList(
                     .padding(dimensionResource(id = R.dimen.major_100))
             )
             LazyColumn {
+                fetchFailure?.let { failure ->
+                    item {
+                        Text(
+                            text = "Fetch failed: $failure",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        )
+                        HorizontalDivider()
+                    }
+                }
                 items(rows.filter { it.wireName.contains(query.trim(), ignoreCase = true) }, key = { it.wireName }) {
                     Column(
                         modifier = Modifier
