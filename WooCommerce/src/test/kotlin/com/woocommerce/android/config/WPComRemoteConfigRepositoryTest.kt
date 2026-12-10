@@ -35,12 +35,12 @@ import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder.Response
-import org.wordpress.android.fluxc.network.rest.wpcom.mobile.RemoteConfigRestClient
-import org.wordpress.android.fluxc.network.rest.wpcom.mobile.RemoteConfigRestClient.RemoteConfigResponse
+import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient
+import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient.RemoteConfigResponse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
-    private val restClient: RemoteConfigRestClient = mock()
+    private val restClient: MobileConfigRestClient = mock()
     private var savedConfig = ""
     private var versionName = VERSION_NAME
     private val appPrefsWrapper: AppPrefsWrapper = mock {
@@ -83,7 +83,7 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
                 )
             ).thenReturn(Response.Success(response, emptyList()))
             val sut = WPComRemoteConfigRepository(
-                RemoteConfigRestClient(requestBuilder, mock(), null, mock(), mock(), mock()),
+                MobileConfigRestClient(requestBuilder, mock(), null, mock(), mock(), mock()),
                 appPrefsWrapper,
                 buildConfigWrapper,
                 analyticsTrackerWrapper

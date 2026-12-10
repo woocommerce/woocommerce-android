@@ -18,7 +18,7 @@ import com.woocommerce.android.util.WooLog
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder.Response
-import org.wordpress.android.fluxc.network.rest.wpcom.mobile.RemoteConfigRestClient
+import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,7 +26,7 @@ import javax.inject.Singleton
 /** WPCOM `mobile/config` values, resolved per key as override, then last fetched value, then default. */
 @Singleton
 class WPComRemoteConfigRepository @Inject constructor(
-    private val restClient: RemoteConfigRestClient,
+    private val restClient: MobileConfigRestClient,
     private val appPrefsWrapper: AppPrefsWrapper,
     private val buildConfigWrapper: BuildConfigWrapper,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,

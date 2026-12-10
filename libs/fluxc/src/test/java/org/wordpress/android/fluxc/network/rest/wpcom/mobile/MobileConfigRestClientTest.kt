@@ -13,12 +13,12 @@ import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequestBuilder.Response
-import org.wordpress.android.fluxc.network.rest.wpcom.mobile.RemoteConfigRestClient.RemoteConfigResponse
+import org.wordpress.android.fluxc.network.rest.wpcom.mobile.MobileConfigRestClient.RemoteConfigResponse
 import org.wordpress.android.fluxc.test
 
-class RemoteConfigRestClientTest {
+class MobileConfigRestClientTest {
     private val wpComGsonRequestBuilder: WPComGsonRequestBuilder = mock()
-    private val sut = RemoteConfigRestClient(wpComGsonRequestBuilder, mock(), null, mock(), mock(), mock())
+    private val sut = MobileConfigRestClient(wpComGsonRequestBuilder, mock(), null, mock(), mock(), mock())
 
     @Test
     fun `when fetching config, then it sends the contract params without a token so it works logged out`() = test {

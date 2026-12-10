@@ -20,7 +20,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
-class RemoteConfigRestClient @Inject constructor(
+class MobileConfigRestClient @Inject constructor(
     private val wpComGsonRequestBuilder: WPComGsonRequestBuilder,
     dispatcher: Dispatcher,
     appContext: Context?,
