@@ -336,6 +336,7 @@ internal fun MessageContent(
         actions = {
             SetupActions(
                 primaryButton = primaryButton,
+                primaryButtonContentDescription = primaryButtonContentDescription,
                 secondaryButton = secondaryButton,
                 onCancelClicked = onCancelClicked,
             )
@@ -369,6 +370,7 @@ internal fun MessageContent(
 @Composable
 private fun SetupActions(
     primaryButton: SetupButton,
+    primaryButtonContentDescription: String?,
     secondaryButton: SetupButton?,
     onCancelClicked: (() -> Unit)?,
 ) {
