@@ -24,6 +24,7 @@ import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
 import com.woocommerce.android.background.UpdateDataOnBackgroundWorker
 import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.extensions.lesserThan
 import com.woocommerce.android.extensions.pastTimeDeltaFromNowInDays
@@ -148,6 +149,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
     @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
+    @Inject lateinit var remoteConfigRepository: Lazy<WPComRemoteConfigRepository>
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
 
@@ -303,6 +306,9 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Suppress("DEPRECATION")
     override fun onAppComesFromBackground() {
         trackApplicationOpened()
+
+        // Also runs on cold start, so this is the launch fetch too.
+        appCoroutineScope.launch { remoteConfigRepository.get().refresh() }
 
         clearRefreshDataPeriodically()
         backgroundUpdatesDisabled.get()()
