@@ -5,6 +5,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -21,6 +22,23 @@ class WooPosLocalPINStoreTest {
     private val storage = MemoryStorage()
     private val store = WooPosLocalPINStore(storage, coroutineRule.testDispatchers)
     private val authenticator = WooPosPINAuthenticator(coroutineRule.testDispatchers)
+
+    @Test
+    fun `given queued startup cleanup, when authentication and PIN creation win, then the new PIN survives`() = runTest {
+        // GIVEN
+        var authenticated = false
+        val cleanup = async { store.clearAll { !authenticated } }
+
+        // WHEN
+        authenticated = true
+        store.setPIN(1, WooPosLocalRole.ADMIN, "1111").getOrThrow()
+        val result = cleanup.await()
+
+        // THEN
+        assertThat(result.exceptionOrNull()).isEqualTo(WooPosPINError.StaleRequest)
+        assertThat(authenticator.authenticate(store.getPINs(1).getOrThrow(), "1111").getOrThrow())
+            .isEqualTo(WooPosLocalRole.ADMIN)
+    }
 
     @Test
     fun `given no Admin PIN, when reading PINs, then protection is off`() = runTest {

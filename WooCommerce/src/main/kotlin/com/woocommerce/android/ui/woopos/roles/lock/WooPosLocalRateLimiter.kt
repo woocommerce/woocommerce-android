@@ -88,7 +88,9 @@ class WooPosLocalRateLimiter @Inject internal constructor(
         }.getOrDefault(WooPosLocalRateLimiterResult.Unavailable)
     }
 
-    suspend fun clearAllAttempts(): Result<Unit> = operation { storage.clearAll() }
+    suspend fun clearAllAttempts(canCommit: () -> Boolean = { true }): Result<Unit> = operation {
+        if (canCommit()) storage.clearAll()
+    }
 
     private fun load(localSiteId: Int): Pair<WooPosPINAttemptState, WooPosPINTime> {
         val time = clock.now()

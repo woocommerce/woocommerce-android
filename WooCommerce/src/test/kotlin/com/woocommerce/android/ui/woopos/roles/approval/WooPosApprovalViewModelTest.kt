@@ -348,10 +348,10 @@ class WooPosApprovalViewModelTest {
         fixture.pinReadGate = pendingRead
         viewModel.enter(ADMIN_PIN)
         runCurrent()
-        whenever(fixture.store.clearAll()).thenReturn(Result.success(Unit))
+        whenever(fixture.store.clearAll(any())).thenReturn(Result.success(Unit))
 
         // WHEN
-        launch { WooPosClearLocalPINData(fixture.store, rateLimiter)() }
+        launch { WooPosClearLocalPINData(fixture.store, rateLimiter, fixture.lockSettings)() }
         runCurrent()
         pendingRead.complete(Unit)
         runCurrent()

@@ -84,6 +84,24 @@ class WooPosLockSettings @Inject constructor(
         false
     }
 
+    internal suspend fun clear(canCommit: () -> Boolean = { true }) {
+        try {
+            dataStore.edit { preferences ->
+                if (!canCommit()) return@edit
+                val siteIds = preferences.asMap().keys
+                    .mapNotNull { it.name.substringBefore('_').toIntOrNull() }.distinct()
+                siteIds.forEach { id ->
+                    preferences.remove(activePOSKey(id))
+                    preferences.remove(locksInBackgroundKey(id))
+                    preferences.remove(locksAfterSaleKey(id))
+                    preferences.remove(inactivityTimeoutKey(id))
+                }
+            }
+        } catch (e: IOException) {
+            WooLog.e(WooLog.T.POS, "Unable to clear POS lock settings")
+        }
+    }
+
     private fun Preferences.lockPreferences(localSiteId: Int): WooPosLockPreferences {
         val defaults = WooPosLockPreferences()
         val timeout = this[inactivityTimeoutKey(localSiteId)]

@@ -21,6 +21,20 @@ class WooPosLocalRateLimiterTest {
     val coroutineRule = WooPosCoroutineTestRule()
 
     @Test
+    fun `given current PIN attempts, when startup cleanup loses authentication authority, then attempts survive`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        val limiter = fixture.rateLimiter()
+        limiter.authenticate(1, "0000")
+
+        // WHEN
+        limiter.clearAllAttempts { false }
+
+        // THEN
+        assertThat(fixture.records.getValue(1).failures).isEqualTo(1)
+    }
+
+    @Test
     fun `when failure thresholds are reached, then waits escalate and never permanently lock`() = runTest {
         // GIVEN
         val fixture = fixture()

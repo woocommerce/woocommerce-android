@@ -6,8 +6,6 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +27,11 @@ class WooPosSettingsCategoriesViewModelTest {
 
     private val productDataSource: WooPosProductsDataSource = mock()
 
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val accessSession: WooPosAccessSession = mock {
+        on { canSetUpPINs() }.thenAnswer {
+            accessSession.rolesEnabled && accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
+        }
         on { approvalScopeChanges }.thenReturn(sessionState.map { Unit })
         on { allows(WooPosCapability.MANAGE_STORE_SETTINGS) }.thenAnswer {
             sessionState.value.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
@@ -127,7 +127,7 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Roles on, when categories load, then Security is visible`() {
         // GIVEN
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
+        whenever(accessSession.rolesEnabled).thenReturn(true)
 
         // WHEN
         val state = createViewModel().state.value
@@ -139,7 +139,7 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Roles on, when the active role changes to Cashier, then only Security is hidden`() = runTest {
         // GIVEN
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
+        whenever(accessSession.rolesEnabled).thenReturn(true)
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
         val viewModel = createViewModel()
         val adminCategories = viewModel.state.value.categories
@@ -158,7 +158,7 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Security is visible, when the session retires, then Security is hidden before the role changes`() = runTest {
         // GIVEN
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
+        whenever(accessSession.rolesEnabled).thenReturn(true)
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
         val changes = MutableSharedFlow<Unit>(replay = 1)
         changes.emit(Unit)
@@ -177,7 +177,6 @@ class WooPosSettingsCategoriesViewModelTest {
 
     private fun createViewModel() = WooPosSettingsCategoriesViewModel(
         productsDataSource = productDataSource,
-        featureFlagRepository = featureFlagRepository,
         accessSession = accessSession,
     )
 }
