@@ -26,8 +26,9 @@ sealed class WooPosRefundSubmissionState {
     data class Failure(
         val message: String,
         val retryBackendNotificationOnly: Boolean = false,
-        val retryCardRefund: Boolean = false,
         val apiErrorCode: String? = null,
-        val canRetry: Boolean = !retryBackendNotificationOnly && WooPosRefundApiError.fromCode(apiErrorCode) == null,
+        val outcomeUnconfirmed: Boolean = false,
+        val canRetry: Boolean = !outcomeUnconfirmed && !retryBackendNotificationOnly &&
+            WooPosRefundApiError.fromCode(apiErrorCode) == null,
     ) : WooPosRefundSubmissionState()
 }
