@@ -16,7 +16,7 @@ import java.net.URLEncoder
 const val REFUND_REASON_RESULT_KEY = "refund_reason_result"
 const val REFUND_REASON_ROUTE_ORDER_ID_KEY = "orderId"
 const val REFUND_REASON_INITIAL_REASON_KEY = "initialReason"
-private const val REFUND_REASON_ROUTE =
+internal const val REFUND_REASON_ROUTE =
     "$ORDERS_ROUTE/refund_reason/{$REFUND_REASON_ROUTE_ORDER_ID_KEY}/{$REFUND_REASON_INITIAL_REASON_KEY}"
 
 fun NavController.navigateToRefundReason(orderId: Long, initialReason: String = "") {

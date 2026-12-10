@@ -99,6 +99,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrBut
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
@@ -162,10 +163,6 @@ private fun WooPosRefundState.toSelectionLayerState(
 
 private fun WooPosRefundState.Content.asSelectionStep(): WooPosRefundState.Content {
     return copy(step = WooPosRefundState.Content.RefundStep.SelectItems)
-}
-
-private fun WooPosRefundState?.isNonCancelableModal(): Boolean {
-    return this is WooPosRefundState.Content && step.isNonCancelable()
 }
 
 private fun WooPosRefundState.hasPendingChanges(): Boolean {
@@ -248,20 +245,18 @@ fun WooPosIssueRefundScreen(
     }
 
     val selectionState = state.toSelectionLayerState(lastSelectionContent)
-    val modalState = state.toModalState()
-    val modalIsProcessing = modalState.isNonCancelableModal()
-
-    val handleCancelRefundFlow: () -> Unit = {
-        val currentState = state
-        if (currentState is WooPosRefundState.Content && !currentState.step.isNonCancelable()) {
-            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-            handleDismiss()
-        } else if (!modalIsProcessing) {
-            handleDismiss()
+    val locked = LocalWooPosLocked.current
+    val modalState = when (val modal = state.toModalState()) {
+        is WooPosRefundState.Error -> if (viewModel.canSubmitRefund()) {
+            modal
+        } else {
+            modal.copy(recovery = WooPosRefundState.Recovery.None)
         }
+        else -> modal
     }
+    val modalDismissBlocked = !viewModel.onDismissRequest()
 
-    val handleModalBack: () -> Unit = {
+    val handleModalBack: () -> Unit = back@{
         when (val currentState = state) {
             is WooPosRefundState.Content -> when (currentState.step) {
                 WooPosRefundState.Content.RefundStep.SelectItems ->
@@ -273,10 +268,13 @@ fun WooPosIssueRefundScreen(
                 WooPosRefundState.Content.RefundStep.PreparingReader,
                 WooPosRefundState.Content.RefundStep.ReaderDisconnected,
                 is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-                    if (!currentState.step.isNonCancelable()) {
-                        viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-                        viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+                    if (!viewModel.onDismissRequest()) return@back
+                    if (!viewModel.canSubmitRefund()) {
+                        handleDismiss()
+                        return@back
                     }
+                    viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+                    viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
                 }
                 WooPosRefundState.Content.RefundStep.Processing,
                 WooPosRefundState.Content.RefundStep.ProcessingRefund,
@@ -284,14 +282,14 @@ fun WooPosIssueRefundScreen(
             }
             is WooPosRefundState.Error,
             is WooPosRefundState.RefundSuccess ->
-                handleCancelRefundFlow()
+                handleDismiss()
             is WooPosRefundState.Loading,
             is WooPosRefundState.NoRefundableItems ->
                 handleDismiss()
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !locked) {
         if (modalState != null) {
             handleModalBack()
         } else {
@@ -314,16 +312,16 @@ fun WooPosIssueRefundScreen(
         )
     }
 
-    if (modalState != null) {
+    if (!locked && modalState != null) {
         Dialog(
             onDismissRequest = {
-                if (!modalIsProcessing) {
+                if (!modalDismissBlocked) {
                     handleModalBack()
                 }
             },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                dismissOnBackPress = !modalIsProcessing,
+                dismissOnBackPress = !modalDismissBlocked,
                 dismissOnClickOutside = false,
                 decorFitsSystemWindows = false,
             )
@@ -340,8 +338,8 @@ fun WooPosIssueRefundScreen(
                     orderId = orderId,
                     onDismiss = { handleDismiss() },
                     onModalBack = handleModalBack,
-                    onCancelRefundFlow = handleCancelRefundFlow,
-                    closeButtonEnabled = !modalIsProcessing,
+                    onCancelRefundFlow = { handleDismiss() },
+                    closeButtonEnabled = !modalDismissBlocked,
                     onEvent = viewModel::onUIEvent,
                     onNavigationEvent = onNavigationEvent,
                     contentInsetsModifier = Modifier
@@ -551,6 +549,7 @@ private fun RefundModalLayer(
                     state = state,
                     onDismiss = onDismiss,
                     onCancelRefundFlow = onCancelRefundFlow,
+                    cancelButtonEnabled = closeButtonEnabled,
                     onEvent = onEvent,
                     onConnectReaderClicked = handleConnectReaderClicked,
                     onNavigationEvent = onNavigationEvent,
@@ -702,6 +701,7 @@ private fun RefundScreenButtons(
     state: WooPosRefundState,
     onDismiss: () -> Unit,
     onCancelRefundFlow: () -> Unit,
+    cancelButtonEnabled: Boolean = true,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -719,6 +719,7 @@ private fun RefundScreenButtons(
             is WooPosRefundState.Content -> RefundContentStepButtons(
                 state = state,
                 onCancelRefundFlow = onCancelRefundFlow,
+                cancelButtonEnabled = cancelButtonEnabled,
                 onEvent = onEvent,
                 onConnectReaderClicked = onConnectReaderClicked,
             )
@@ -748,6 +749,7 @@ private fun RefundScreenButtons(
 private fun RefundContentStepButtons(
     state: WooPosRefundState.Content,
     onCancelRefundFlow: () -> Unit,
+    cancelButtonEnabled: Boolean,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
 ) {
@@ -794,7 +796,7 @@ private fun RefundContentStepButtons(
         }
         WooPosRefundState.Content.RefundStep.PreparingReader,
         is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-            if (!state.step.isNonCancelable()) {
+            if (cancelButtonEnabled) {
                 WooPosOutlinedButton(
                     text = stringResource(R.string.cancel),
                     onClick = onCancelRefundFlow,
