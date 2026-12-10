@@ -61,6 +61,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -245,7 +246,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_message),
                     icon = WooPosIcons.ErrorX,
-                    iconSize = WooPosComponentSize.XLarge.value,
+                    iconSize = WooPosStatusIconSize.FullScreen.value,
                     primaryButton = SetupButton(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
@@ -257,7 +258,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_message),
                     icon = WooPosIcons.ErrorX,
-                    iconSize = WooPosComponentSize.XLarge.value,
+                    iconSize = WooPosStatusIconSize.FullScreen.value,
                     primaryButton = SetupButton(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
