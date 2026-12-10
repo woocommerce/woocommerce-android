@@ -118,9 +118,11 @@ class WPComRemoteConfigRepository @Inject constructor(
 
     private fun loadOverrides(): Map<String, JsonPrimitive> =
         appPrefsWrapper.remoteConfigOverrides
-            .takeIf { buildConfigWrapper.debug }
+            .takeIf { buildConfigWrapper.debug && it.isNotEmpty() }
             ?.let { text ->
-                runCatching { JsonParser.parseString(text).asJsonObject.entrySet() }.getOrNull()
+                runCatching { JsonParser.parseString(text).asJsonObject.entrySet() }
+                    .onFailure { WooLog.e(WooLog.T.UTILS, "Could not decode the remote config overrides", it) }
+                    .getOrNull()
                     ?.mapNotNull { (key, value) -> (value as? JsonPrimitive)?.let { key to it } }
                     ?.toMap()
             }
@@ -129,7 +131,7 @@ class WPComRemoteConfigRepository @Inject constructor(
     private fun loadFetchedConfig(): Map<String, JsonPrimitive> {
         val saved = runCatching {
             gson.fromJson(appPrefsWrapper.remoteConfigSavedConfig, SavedConfig::class.java)
-        }.getOrNull()
+        }.onFailure { WooLog.e(WooLog.T.UTILS, "Could not decode the saved remote config", it) }.getOrNull()
         // Values saved by another app version may not be meant for this one.
         return saved?.config?.takeIf { saved.appVersion == buildConfigWrapper.versionName }.orEmpty()
     }
