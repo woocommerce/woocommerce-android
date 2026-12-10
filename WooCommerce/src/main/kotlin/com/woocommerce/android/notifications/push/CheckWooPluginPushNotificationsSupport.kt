@@ -1,5 +1,7 @@
 package com.woocommerce.android.notifications.push
 
+import com.woocommerce.android.config.RemoteConfigKeys
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.extensions.isVersionAtLeast
 import com.woocommerce.android.util.FetchActiveWCPluginVersion
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
@@ -8,12 +10,9 @@ import javax.inject.Inject
 
 class CheckWooPluginPushNotificationsSupport @Inject constructor(
     private val fetchActiveWCPluginVersion: FetchActiveWCPluginVersion,
-    private val getWooCorePluginCachedVersion: GetWooCorePluginCachedVersion
+    private val getWooCorePluginCachedVersion: GetWooCorePluginCachedVersion,
+    private val remoteConfigRepository: WPComRemoteConfigRepository
 ) {
-    companion object {
-        const val PUSH_NOTIFICATIONS_MIN_WC_VERSION = "10.9.2"
-    }
-
     suspend operator fun invoke(site: SiteModel, forceRefresh: Boolean): Result {
         val wcVersion = if (forceRefresh) {
             fetchActiveWCPluginVersion(site)
@@ -21,7 +20,8 @@ class CheckWooPluginPushNotificationsSupport @Inject constructor(
             getWooCorePluginCachedVersion(site)
         } ?: return Result.Error
 
-        return if (wcVersion.isVersionAtLeast(PUSH_NOTIFICATIONS_MIN_WC_VERSION)) {
+        val minimumVersion = remoteConfigRepository.value(RemoteConfigKeys.PushNotificationsMinWooVersion)
+        return if (wcVersion.isVersionAtLeast(minimumVersion)) {
             Result.Compatible
         } else {
             Result.UpdateRequired(currentVersion = wcVersion)

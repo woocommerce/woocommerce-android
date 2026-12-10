@@ -1,5 +1,7 @@
 package com.woocommerce.android.notifications.push
 
+import com.woocommerce.android.config.RemoteConfigKeys
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.notifications.push.CheckWooPluginPushNotificationsSupport.Result
 import com.woocommerce.android.util.FetchActiveWCPluginVersion
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
@@ -8,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -19,12 +22,27 @@ class CheckWooPluginPushNotificationsSupportTest : BaseUnitTest() {
     private val fetchActiveWCPluginVersion: FetchActiveWCPluginVersion = mock()
     private val getWooCorePluginCachedVersion: GetWooCorePluginCachedVersion = mock()
     private val site = SiteModel().apply { siteId = 123L }
-    private val minSupportedWooVersion = CheckWooPluginPushNotificationsSupport.PUSH_NOTIFICATIONS_MIN_WC_VERSION
+    private val minSupportedWooVersion = RemoteConfigKeys.PushNotificationsMinWooVersion.defaultValue
+    private val remoteConfigRepository: WPComRemoteConfigRepository = mock {
+        on { value(RemoteConfigKeys.PushNotificationsMinWooVersion) } doReturn minSupportedWooVersion
+    }
 
     private val sut = CheckWooPluginPushNotificationsSupport(
         fetchActiveWCPluginVersion,
-        getWooCorePluginCachedVersion
+        getWooCorePluginCachedVersion,
+        remoteConfigRepository
     )
+
+    @Test
+    fun `given remote config raises the minimum, when invoked, then an older version needs an update`() =
+        testBlocking {
+            whenever(remoteConfigRepository.value(RemoteConfigKeys.PushNotificationsMinWooVersion)).thenReturn("11.0")
+            whenever(fetchActiveWCPluginVersion(site)).thenReturn("10.9.2")
+
+            val result = sut(site, forceRefresh = true)
+
+            assertThat(result).isEqualTo(Result.UpdateRequired(currentVersion = "10.9.2"))
+        }
 
     @Test
     fun `given compatible version, when invoked, then returns Compatible`() = testBlocking {
