@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -137,6 +138,7 @@ private fun WooPosItemsSearchScreen(
                                 .imePadding(),
                             message = stringResource(id = R.string.woopos_search_items_error_title),
                             reason = stringResource(id = R.string.woopos_search_items_error_description),
+                            iconSize = WooPosComponentSize.Small.value,
                             primaryButton = WooPosErrorScreenButtonState(
                                 text = stringResource(id = R.string.woopos_products_loading_error_retry_button),
                                 click = { onUIEvent(WooPosItemsSearchUiEvent.LoadingErrorRetryButtonClicked) }

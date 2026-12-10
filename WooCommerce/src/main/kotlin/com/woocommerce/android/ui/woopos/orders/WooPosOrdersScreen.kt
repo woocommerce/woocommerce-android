@@ -67,6 +67,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -652,6 +653,7 @@ private fun OrderDetailsPane(
                     modifier = Modifier.fillMaxSize(),
                     message = stringResource(id = R.string.woopos_orders_loading_error_title),
                     reason = detailState.message,
+                    iconSize = WooPosComponentSize.Small.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
                         click = onRetryDetailLoad
@@ -860,6 +862,7 @@ private fun OrdersList(
                     modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
+                    iconSize = WooPosComponentSize.Small.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.retry),
                         click = onSearchErrorRetry
@@ -1030,6 +1033,7 @@ private fun OrdersError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_orders_loading_error_title),
         reason = stringResource(id = R.string.woopos_orders_loading_error_message),
+        iconSize = WooPosComponentSize.Small.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked
