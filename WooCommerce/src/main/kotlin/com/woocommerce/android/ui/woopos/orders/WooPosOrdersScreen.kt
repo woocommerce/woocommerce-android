@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.orders
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +58,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInput
@@ -67,6 +68,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -90,7 +92,6 @@ import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApprov
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
-import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -104,7 +105,7 @@ fun WooPosOrdersScreen(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     backStackEntry: NavBackStackEntry,
 ) {
-    val isPhoneLayout = LocalContext.current.isWooPosPhoneLayout()
+    val listDetailMode = wooPosListDetailMode(WooPosListDetailPane.List)
     val listViewModel: WooPosOrdersListViewModel = hiltViewModel()
     val detailViewModel: WooPosOrderDetailsViewModel = hiltViewModel()
     val requestApproval = LocalWooPosRequestApproval.current
@@ -206,7 +207,7 @@ fun WooPosOrdersScreen(
         detailPaneIssueRefundDismissRequestToken += 1
     }
 
-    val handleOrderSelected: (Long) -> Unit = if (isPhoneLayout) {
+    val handleOrderSelected: (Long) -> Unit = if (listDetailMode is WooPosListDetailMode.SinglePane) {
         { orderId ->
             listViewModel.onOrderSelected(orderId, WooPosScreenType.SinglePane)
             onNavigationEvent(WooPosNavigationEvent.OpenOrderDetails(orderId))
@@ -234,7 +235,7 @@ fun WooPosOrdersScreen(
         listState = listState,
         detailState = detailState,
         isSingleOrderMode = detailViewModel.isSingleOrderMode,
-        isPhoneLayout = isPhoneLayout,
+        listDetailMode = listDetailMode,
         snackbarHostState = snackbarHostState,
         scrollToTopEvent = listViewModel.scrollToTopEvent,
         onBackClicked = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
@@ -286,8 +287,8 @@ private fun RefundSessionEffect(
 private fun WooPosOrdersScreen(
     listState: WooPosOrdersListState,
     detailState: WooPosOrderDetailsState,
+    listDetailMode: WooPosListDetailMode,
     isSingleOrderMode: Boolean = false,
-    isPhoneLayout: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     scrollToTopEvent: SharedFlow<Unit>,
     onBackClicked: () -> Unit,
@@ -340,7 +341,7 @@ private fun WooPosOrdersScreen(
             OrdersListModeContent(
                 listState = listState,
                 detailState = detailState,
-                isPhoneLayout = isPhoneLayout,
+                listDetailMode = listDetailMode,
                 scrollToTopEvent = scrollToTopEvent,
                 onRefresh = onRefresh,
                 onOrderSelected = onOrderSelected,
@@ -402,6 +403,25 @@ private fun SingleOrderModeContent(
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
 ) {
+    WooPosListDetailLayout(
+        mode = WooPosListDetailMode.SinglePane(WooPosListDetailPane.Detail),
+        list = {},
+        detail = {
+            SingleOrderModeDetail(
+                detailState = detailState,
+                onUIEvent = onUIEvent,
+                onRetryDetailLoad = onRetryDetailLoad,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SingleOrderModeDetail(
+    detailState: WooPosOrderDetailsState,
+    onUIEvent: (WooPosOrdersUIEvent) -> Unit,
+    onRetryDetailLoad: () -> Unit,
+) {
     when (detailState) {
         is WooPosOrderDetailsState.Loaded -> {
             SingleOrderDetails(detailState = detailState, onUIEvent = onUIEvent)
@@ -412,7 +432,6 @@ private fun SingleOrderModeContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .background(MaterialTheme.colorScheme.surface)
                     .padding(
                         start = WooPosSpacing.Medium.value,
                         end = WooPosSpacing.Medium.value,
@@ -436,7 +455,7 @@ private fun SingleOrderModeContent(
 private fun OrdersListModeContent(
     listState: WooPosOrdersListState,
     detailState: WooPosOrderDetailsState,
-    isPhoneLayout: Boolean,
+    listDetailMode: WooPosListDetailMode,
     scrollToTopEvent: SharedFlow<Unit>,
     onRefresh: () -> Unit,
     onOrderSelected: (Long) -> Unit,
@@ -451,37 +470,20 @@ private fun OrdersListModeContent(
 ) {
     when (listState) {
         is WooPosOrdersListState.Content -> {
-            if (isPhoneLayout) {
-                OrdersListPane(
-                    state = listState,
-                    isSelectable = false,
-                    scrollToTopEvent = scrollToTopEvent,
-                    onRefresh = onRefresh,
-                    isRefreshing = listState.pullToRefreshState == WooPosPullToRefreshState.Refreshing,
-                    onOrderSelected = onOrderSelected,
-                    onEndOfOrdersListReached = onEndOfOrdersListReached,
-                    onPaginationErrorTryAgain = onPaginationErrorTryAgain,
-                    onSearchEvent = onSearchEvent,
-                    onSearchErrorRetry = onSearchErrorRetry,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceBright)
-                )
-            } else {
-                OrdersListWithDetails(
-                    listContent = listState,
-                    detailState = detailState,
-                    scrollToTopEvent = scrollToTopEvent,
-                    onRefresh = onRefresh,
-                    onOrderSelected = onOrderSelected,
-                    onEndOfOrdersListReached = onEndOfOrdersListReached,
-                    onPaginationErrorTryAgain = onPaginationErrorTryAgain,
-                    onSearchEvent = onSearchEvent,
-                    onSearchErrorRetry = onSearchErrorRetry,
-                    onUIEvent = onUIEvent,
-                    onRetryDetailLoad = onRetryDetailLoad,
-                )
-            }
+            OrdersListWithDetails(
+                listContent = listState,
+                detailState = detailState,
+                listDetailMode = listDetailMode,
+                scrollToTopEvent = scrollToTopEvent,
+                onRefresh = onRefresh,
+                onOrderSelected = onOrderSelected,
+                onEndOfOrdersListReached = onEndOfOrdersListReached,
+                onPaginationErrorTryAgain = onPaginationErrorTryAgain,
+                onSearchEvent = onSearchEvent,
+                onSearchErrorRetry = onSearchErrorRetry,
+                onUIEvent = onUIEvent,
+                onRetryDetailLoad = onRetryDetailLoad,
+            )
         }
         is WooPosOrdersListState.Empty -> OrdersEmpty(
             onActionClicked = onOrdersEmptyActionClicked,
@@ -492,7 +494,7 @@ private fun OrdersListModeContent(
             modifier = Modifier.statusBarsPadding()
         )
         is WooPosOrdersListState.Loading -> WooPosOrdersLoadingScreen(
-            isPhoneLayout = isPhoneLayout
+            mode = listDetailMode
         )
     }
 }
@@ -583,7 +585,7 @@ private fun OrderDetailsPane(
     showOrderNumber: Boolean = true,
     foldPrimaryAction: Boolean = false,
 ) {
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
+    Box(modifier = modifier) {
         when (detailState) {
             is WooPosOrderDetailsState.Loaded -> {
                 WooPosOrderDetails(
@@ -635,6 +637,7 @@ private fun OrderDetailsPane(
 private fun OrdersListWithDetails(
     listContent: WooPosOrdersListState.Content,
     detailState: WooPosOrderDetailsState,
+    listDetailMode: WooPosListDetailMode,
     scrollToTopEvent: SharedFlow<Unit>,
     onRefresh: () -> Unit,
     onOrderSelected: (Long) -> Unit,
@@ -645,30 +648,33 @@ private fun OrdersListWithDetails(
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        OrdersListPane(
-            state = listContent,
-            scrollToTopEvent = scrollToTopEvent,
-            onRefresh = onRefresh,
-            isRefreshing = listContent.pullToRefreshState == WooPosPullToRefreshState.Refreshing,
-            onOrderSelected = onOrderSelected,
-            onEndOfOrdersListReached = onEndOfOrdersListReached,
-            onPaginationErrorTryAgain = onPaginationErrorTryAgain,
-            onSearchEvent = onSearchEvent,
-            onSearchErrorRetry = onSearchErrorRetry,
-            modifier = Modifier
-                .weight(0.3f)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surfaceBright)
-        )
-        OrderDetailsPane(
-            detailState = detailState,
-            onUIEvent = onUIEvent,
-            onRetryDetailLoad = onRetryDetailLoad,
-            showOrderNumber = true,
-            modifier = Modifier.weight(0.7f)
-        )
-    }
+    WooPosListDetailLayout(
+        mode = listDetailMode,
+        list = {
+            OrdersListPane(
+                state = listContent,
+                isSelectable = listDetailMode is WooPosListDetailMode.DualPane,
+                scrollToTopEvent = scrollToTopEvent,
+                onRefresh = onRefresh,
+                isRefreshing = listContent.pullToRefreshState == WooPosPullToRefreshState.Refreshing,
+                onOrderSelected = onOrderSelected,
+                onEndOfOrdersListReached = onEndOfOrdersListReached,
+                onPaginationErrorTryAgain = onPaginationErrorTryAgain,
+                onSearchEvent = onSearchEvent,
+                onSearchErrorRetry = onSearchErrorRetry,
+                modifier = Modifier.fillMaxSize()
+            )
+        },
+        detail = {
+            OrderDetailsPane(
+                detailState = detailState,
+                onUIEvent = onUIEvent,
+                onRetryDetailLoad = onRetryDetailLoad,
+                showOrderNumber = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        },
+    )
 }
 
 @Composable
@@ -1023,6 +1029,7 @@ fun WooPosOrdersScreenPreview() {
 
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.Loaded(
                     items = listOf(item1, item2)
@@ -1058,6 +1065,7 @@ fun WooPosOrdersScreenPreview() {
 fun WooPosOrdersSearchErrorStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.Error(
                     title = "Search error",
@@ -1094,6 +1102,7 @@ fun WooPosOrdersSearchErrorStatePreview() {
 fun WooPosOrdersNothingFoundStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.NothingFound(
                     title = "Nothing found",
@@ -1130,6 +1139,7 @@ fun WooPosOrdersNothingFoundStatePreview() {
 fun WooPosOrdersEmptyStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Empty(
                 pullToRefreshState = WooPosPullToRefreshState.Enabled,
                 searchInputState = WooPosSearchInputState.Closed,
