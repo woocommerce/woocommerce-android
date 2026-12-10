@@ -317,7 +317,7 @@ fun WooPosIssueRefundScreen(
             },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                dismissOnBackPress = !modalIsProcessing,
+                dismissOnBackPress = !modalDismissBlocked,
                 dismissOnClickOutside = false,
                 decorFitsSystemWindows = false,
             )

@@ -1233,6 +1233,7 @@ class WooPosRefundViewModelTest {
 
             sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
             whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
+            whenever(accessSession.allows(WooPosCapability.ISSUE_REFUNDS)).thenReturn(false)
             assertThat(viewModel.onDismissRequest()).isFalse()
             viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
 
