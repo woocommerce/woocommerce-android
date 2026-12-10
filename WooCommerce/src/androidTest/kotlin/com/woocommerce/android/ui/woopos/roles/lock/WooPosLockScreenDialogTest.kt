@@ -1,6 +1,10 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +85,66 @@ class WooPosLockScreenDialogTest {
         assertThat(device.findObject(By.text(lockTitle))).describedAs("Lock title: %s", lockTitle).isNotNull()
         assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNull()
         assertThat(protectedSheetDismissed).isFalse()
+    }
+
+    @Test
+    fun lockCoversExpandedMenuAndBlocksItsTouchesAndKeys() {
+        val locked = mutableStateOf(false)
+        var itemClicks = 0
+        composeTestRule.setContent {
+            WooPosTheme {
+                Box {
+                    DropdownMenu(expanded = true, onDismissRequest = {}) {
+                        DropdownMenuItem(
+                            text = { WooPosText(PROTECTED_TITLE, style = WooPosTypography.BodyMedium) },
+                            onClick = { itemClicks++ },
+                        )
+                    }
+                }
+                WooPosLockScreenDialog(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+        val item = requireNotNull(device.findObject(By.text(PROTECTED_TITLE))).visibleBounds
+
+        // WHEN
+        composeTestRule.runOnIdle { locked.value = true }
+        composeTestRule.waitForIdle()
+        device.click(item.centerX(), item.centerY())
+        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
+        device.pressKeyCode(KeyEvent.KEYCODE_DPAD_CENTER)
+        composeTestRule.waitForIdle()
+
+        // THEN
+        assertThat(device.findObject(By.text(lockTitle))).isNotNull()
+        assertThat(device.findObject(By.text(PROTECTED_TITLE))).isNull()
+        composeTestRule.runOnIdle { assertThat(itemClicks).isZero() }
+    }
+
+    @Test
+    fun scannerKeysCannotEnterPINOrActivateFocusedKey() {
+        var digits = 0
+        composeTestRule.setContent {
+            WooPosTheme {
+                WooPosLockScreenDialog(WooPosLockScreenState(isLocked = true)) { event ->
+                    if (event is WooPosLockScreenUIEvent.DigitTapped) digits++
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        device.pressKeyCode(KeyEvent.KEYCODE_TAB)
+        listOf(
+            KeyEvent.KEYCODE_1,
+            KeyEvent.KEYCODE_2,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+        ).forEach(device::pressKeyCode)
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { assertThat(digits).isZero() }
+        requireNotNull(device.findObject(By.text("1"))).click()
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { assertThat(digits).isEqualTo(1) }
     }
 
     companion object {

@@ -17,6 +17,7 @@ import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsRe
 import com.woocommerce.android.ui.woopos.settings.details.store.WooPosSettingsStoreRepository
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
 import javax.inject.Inject
 
@@ -31,8 +32,10 @@ class WooPosBuildThermalReceipt @Inject constructor(
     suspend operator fun invoke(orderId: Long, cardDetails: CardDetails?): WooPosThermalReceipt? {
         val site = selectedSite.get()
         val order = totalsRepository.getOrderById(orderId, site) ?: return null
-        val receiptInfo = receiptRepository.getCachedReceiptInfo(site)
-            ?: (receiptRepository.getReceiptInfo(site) as? WooPosReceiptDataResult.Success)?.receiptInfo
+        val fetchResult = withTimeoutOrNull(RECEIPT_INFO_FETCH_TIMEOUT_MS) {
+            receiptRepository.getReceiptInfo(site)
+        } as? WooPosReceiptDataResult.Success
+        val receiptInfo = fetchResult?.receiptInfo ?: receiptRepository.getCachedReceiptInfo(site)
         val storeInfo = storeRepository.getStoreInfo(site)
         return WooPosThermalReceipt(
             storeName = receiptInfo?.storeName.nullIfBlank() ?: storeInfo.storeName,
@@ -119,4 +122,8 @@ class WooPosBuildThermalReceipt @Inject constructor(
         Row(label = resourceProvider.getString(label), amount = formatPrice(amount, currency))
 
     private fun String?.nullIfBlank(): String? = this?.ifBlank { null }
+
+    private companion object {
+        const val RECEIPT_INFO_FETCH_TIMEOUT_MS = 5_000L
+    }
 }

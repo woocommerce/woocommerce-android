@@ -12,12 +12,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -100,9 +97,6 @@ fun WooPosSettingsDetailPaneScreen(
             destination = currentDestination,
             listDetailMode = listDetailMode,
             onBack = if (showBack) onBack else null,
-            showHeading = currentDestination.showsHeading ||
-                currentDestination is WooPosSettingsDetailDestination.Security &&
-                visibleSecurityState is WooPosSettingsSecurityState.Protected,
         )
 
         transition.AnimatedContent(transitionSpec = { settingsDetailTransition() }) { destination ->
@@ -158,19 +152,14 @@ private fun DetailPaneHeader(
     destination: WooPosSettingsDetailDestination,
     listDetailMode: WooPosListDetailMode,
     onBack: (() -> Unit)?,
-    showHeading: Boolean,
 ) {
-    if (!showHeading && onBack == null) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        return
-    }
     val horizontalPadding = when (listDetailMode) {
         is WooPosListDetailMode.SinglePane -> WooPosSpacing.None.value
         WooPosListDetailMode.DualPane -> WooPosSpacing.Medium.value
     }
     WooPosToolbar(
         modifier = Modifier.padding(horizontal = horizontalPadding),
-        titleText = if (showHeading) stringResource(destination.titleRes) else "",
+        titleText = stringResource(destination.titleRes),
         onBackClicked = onBack,
         titleStyle = WooPosTypography.Heading,
         titleFontWeight = FontWeight.Bold

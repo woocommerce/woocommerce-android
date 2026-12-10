@@ -21,7 +21,10 @@ import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.Wo
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide.TURN_ON
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,6 +43,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 
@@ -54,6 +58,7 @@ class WooPosSettingsViewModelTest {
     @JvmField
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver = mock()
     private val parentToChildEventSender: WooPosParentToChildrenEventSender = mock()
@@ -510,7 +515,7 @@ class WooPosSettingsViewModelTest {
     }
 
     @Test
-    fun `given the guide on a later slide, when POS locks and an Admin unlocks, then the guide resumes there`() =
+    fun `given the guide on a later slide, when POS locks and an Admin unlocks, then Settings stays open on that slide`() =
         runTest {
             // GIVEN
             val viewModel = createViewModelWithNoEvents()
@@ -532,25 +537,79 @@ class WooPosSettingsViewModelTest {
         }
 
     @Test
-    fun `given the Security guide, when a Cashier unlocks, then Settings returns to an allowed destination`() = runTest {
+    fun `given the App Pinning guide behind the lock, when a Cashier unlocks, then Settings returns to the overview`() =
+        runTest {
+            // GIVEN
+            val viewModel = createViewModelWithNoEvents()
+            viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
+            viewModel.showAppPinningGuide()
+            viewModel.showAppPinningGuideSlide(TURN_ON)
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+            advanceUntilIdle()
+            val whileLocked = viewModel.state.value.dialogState
+
+            // WHEN
+            sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
+            assertThat(viewModel.state.value).isEqualTo(WooPosSettingsState())
+        }
+
+    @Test
+    fun `given Security is open, when a Cashier unlocks, then Settings returns to the overview`() = runTest {
         // GIVEN
         val viewModel = createViewModelWithNoEvents()
         viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
-        viewModel.showAppPinningGuide()
-        viewModel.showAppPinningGuideSlide(TURN_ON)
-
-        // WHEN
         sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
         advanceUntilIdle()
-        val whileLocked = viewModel.state.value.dialogState
+
+        // WHEN
         sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
         advanceUntilIdle()
 
         // THEN
-        assertThat(whileLocked).isEqualTo(guideOn(TURN_ON))
+        assertThat(viewModel.state.value).isEqualTo(WooPosSettingsState())
+    }
+
+    @Test
+    fun `given the PIN editor is open, when POS locks and Admin unlocks, then only the PIN editor closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.SECURITY)
+        viewModel.showPinSetupDialog(CASHIER, changingPIN = true)
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+        advanceUntilIdle()
+        sessionState.value = WooPosAccessSessionState.Unlocked(ADMIN)
+        advanceUntilIdle()
+
+        // THEN
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosSettingsDialogState.Hidden)
-        assertThat(viewModel.state.value.currentDestination).isEqualTo(WooPosSettingsDetailDestination.Store.Overview)
-        assertThat(viewModel.state.value.showingDetail).isFalse()
+        assertThat(viewModel.state.value.currentDestination)
+            .isEqualTo(WooPosSettingsDetailDestination.Security.Overview)
+    }
+
+    @Test
+    fun `given Card Readers is open, when a Cashier unlocks, then the selected Settings page stays`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.onCategorySelected(WooPosSettingsCategory.HARDWARE)
+        viewModel.navigateToDetail(WooPosSettingsDetailDestination.Hardware.CardReaders)
+        sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        advanceUntilIdle()
+
+        // WHEN
+        sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value.selectedCategory).isEqualTo(WooPosSettingsCategory.HARDWARE)
+        assertThat(viewModel.state.value.currentDestination)
+            .isEqualTo(WooPosSettingsDetailDestination.Hardware.CardReaders)
+        assertThat(viewModel.state.value.showingDetail).isTrue()
     }
 
     @Test
@@ -658,12 +717,43 @@ class WooPosSettingsViewModelTest {
             assertThat(restored.state.value).isEqualTo(WooPosSettingsState())
         }
 
+    @Test
+    fun `given a deliberate guide opening, when its slide or OS restoration changes, then it is tracked once`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+
+        // WHEN
+        viewModel.showAppPinningGuide()
+        viewModel.showAppPinningGuideSlide(TURN_ON)
+        viewModel.showAppPinningGuide()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.DeviceSecurityGuideOpened(DeviceSecurityGuideSource.SECURITY))
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given the first Admin setup offer, when opening the guide, then its source is PIN setup`() = runTest {
+        // GIVEN
+        val viewModel = createViewModelWithNoEvents()
+        viewModel.showPinSetupDialog(ADMIN, changingPIN = false)
+
+        // WHEN
+        viewModel.showAppPinningGuide()
+        advanceUntilIdle()
+
+        // THEN
+        verify(analytics).track(Event.DeviceSecurityGuideOpened(DeviceSecurityGuideSource.PIN_SETUP))
+    }
+
     private fun guideOn(slide: WooPosAppPinningGuideSlide) =
         WooPosSettingsDialogState.AppPinningGuideDialog(slide, siteId = 1)
 
     private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()): WooPosSettingsViewModel {
         return WooPosSettingsViewModel(
             analyticsTracker = analyticsTracker,
+            rolesAnalytics = analytics,
             childToParentEventReceiver = childToParentEventReceiver,
             parentToChildEventSender = parentToChildEventSender,
             accessSession = accessSession,

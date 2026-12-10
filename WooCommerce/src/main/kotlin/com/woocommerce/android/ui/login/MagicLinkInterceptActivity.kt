@@ -14,6 +14,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDeepLinkBuilder
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
@@ -21,6 +22,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.extensions.doOnApplyWindowInsets
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.CancelJetpackActivation
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.ContinueJetpackActivation
 import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.IgnoreMagicLink
@@ -29,8 +31,13 @@ import com.woocommerce.android.ui.login.MagicLinkInterceptViewModel.OpenSitePick
 import com.woocommerce.android.ui.login.jetpack.dispatcher.JetpackActivationDispatcherFragmentArgs
 import com.woocommerce.android.ui.login.wpcom.WPComLoginMagicLinkHandlerFragmentArgs
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.wordpress.android.login.LoginAnalyticsListener
 import org.wordpress.android.login.LoginMode
 import org.wordpress.android.util.ToastUtils
@@ -47,6 +54,9 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     @Inject
     lateinit var loginAnalyticsListener: LoginAnalyticsListener
 
+    @Inject
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
     private var progressDialog: ProgressDialog? = null
 
     private val viewModel: MagicLinkInterceptViewModel by viewModels()
@@ -54,9 +64,24 @@ class MagicLinkInterceptActivity : AppCompatActivity() {
     private var retryButton: Button? = null
     private var retryContainer: ScrollView? = null
 
+    private val _resolvingPOSEntry = MutableStateFlow(true)
+    internal val resolvingPOSEntry = _resolvingPOSEntry.asStateFlow()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!SelectedSite.hasSelectedSiteId(this)) {
+            initializeMagicLink(savedInstanceState)
+            _resolvingPOSEntry.value = false
+            return
+        }
+        lifecycleScope.launch {
+            if (!WooPosActivity.admitEntry(this@MagicLinkInterceptActivity, shouldReopenPOS)) return@launch
+            initializeMagicLink(savedInstanceState)
+            _resolvingPOSEntry.value = false
+        }
+    }
 
+    private fun initializeMagicLink(savedInstanceState: Bundle?) {
         loginAnalyticsListener.trackLoginMagicLinkOpened()
 
         setContentView(org.wordpress.android.login.R.layout.login_magic_link_sent_screen)

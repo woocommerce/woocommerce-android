@@ -5,17 +5,24 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource.SyncStrategy
 import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideStep
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 import com.woocommerce.android.ui.woopos.util.ConnectionType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CartSource
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsHeaderType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListItemType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListProductType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ItemsListSourceType
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.PINFailureReason
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.ReceiptPrinterSetupSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundFlow
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.RefundPreconditionReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SecurityOpenSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SyncErrorType
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SyncSkipReason
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.SyncType
@@ -55,6 +62,94 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
     }
 
     sealed class Event : WooPosAnalyticsEvent() {
+        data class SecurityOpened(val source: SecurityOpenSource) : Event() {
+            override val name = "security_opened"
+            init { addProperties(mapOf("source" to source.value)) }
+        }
+
+        data class PINSaved(val role: WooPosLocalRole, val changingPIN: Boolean) : Event() {
+            override val name = "pin_saved"
+            init {
+                addProperties(
+                    mapOf("pin_type" to role.name.lowercase(), "operation" to if (changingPIN) "change" else "set")
+                )
+            }
+        }
+
+        data class PINRemoved(val role: WooPosLocalRole) : Event() {
+            override val name = "pin_removed"
+            init { addProperties(mapOf("pin_type" to role.name.lowercase())) }
+        }
+
+        data class LockSettingChanged(val setting: String, val newValue: String) : Event() {
+            override val name = "lock_setting_changed"
+            init { addProperties(mapOf("setting" to setting, "new_value" to newValue)) }
+        }
+
+        data class DeviceSecurityGuideOpened(val source: DeviceSecurityGuideSource) : Event() {
+            override val name = "device_security_guide_opened"
+            init { addProperties(mapOf("method" to "app_pinning", "source" to source.value)) }
+        }
+
+        data class DeviceSecurityStateChanged(val active: Boolean) : Event() {
+            override val name = "device_security_state_changed"
+            init { addProperties(mapOf("method" to "app_pinning", "state" to if (active) "active" else "inactive")) }
+        }
+
+        data class Locked(val reason: LockReason) : Event() {
+            override val name = "locked"
+            init { addProperties(mapOf("reason" to reason.value)) }
+        }
+
+        data class UnlockSuccess(val role: WooPosLocalRole, val preferences: WooPosLockPreferences) : Event() {
+            override val name = "unlock_success"
+            init {
+                addProperties(wooPosOperatorAnalyticsProperties("local", role.capabilities))
+                addProperties(preferences.analyticsProperties)
+            }
+        }
+
+        data class UnlockFailed(val reason: PINFailureReason, val waitSecondsRemaining: Long? = null) : Event() {
+            override val name = "unlock_failed"
+            init { addProperties(wooPosPINFailureProperties(reason, waitSecondsRemaining)) }
+        }
+
+        data class ApprovalRequested(
+            val capability: WooPosCapability,
+            val requesterProperties: Map<String, Any>,
+        ) : Event() {
+            override val name = "approval_requested"
+            init { addProperties(requesterProperties + ("required_capability" to capability.identifier)) }
+        }
+
+        data class ApprovalGranted(
+            val capability: WooPosCapability,
+            val requesterProperties: Map<String, Any>,
+        ) : Event() {
+            override val name = "approval_granted"
+            init { addProperties(requesterProperties + ("required_capability" to capability.identifier)) }
+        }
+
+        data class ApprovalFailed(
+            val capability: WooPosCapability,
+            val reason: PINFailureReason,
+            val waitSecondsRemaining: Long? = null,
+        ) : Event() {
+            override val name = "approval_failed"
+            init {
+                addProperties(wooPosPINFailureProperties(reason, waitSecondsRemaining))
+                addProperties(mapOf("required_capability" to capability.identifier))
+            }
+        }
+
+        data object ForgotPINSignOutTapped : Event() {
+            override val name = "forgot_pin_sign_out_tapped"
+        }
+
+        data object PINRecoveryReminderShown : Event() {
+            override val name = "pin_recovery_reminder_shown"
+        }
+
         data object BackToCartTapped : Event() {
             override val name: String = "back_to_cart_tapped"
         }

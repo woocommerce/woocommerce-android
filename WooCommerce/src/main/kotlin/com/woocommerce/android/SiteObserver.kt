@@ -2,6 +2,7 @@ package com.woocommerce.android
 
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
 import com.woocommerce.android.config.WPComRemoteFeatureFlagRepository
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
@@ -35,6 +36,7 @@ class SiteObserver @Inject constructor(
     private val environmentRepository: EnvironmentRepository,
     private val wearableConnectionRepository: WearableConnectionRepository,
     private val featureFlagRepository: WPComRemoteFeatureFlagRepository,
+    private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
     private val siteStore: SiteStore,
     private val appPrefs: AppPrefsWrapper,
     private val analyticsTracker: AnalyticsTrackerWrapper,
@@ -110,6 +112,7 @@ class SiteObserver @Inject constructor(
 
     private suspend fun fetchRemoteFeatureFlags() {
         WooLog.d(WooLog.T.UTILS, "Fetching remote feature flags")
+        loggedOutFeatureFlagsFetcher.cancel()
         featureFlagRepository.fetchAndCacheFeatureFlags(appVersionName())
     }
 
