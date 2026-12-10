@@ -129,7 +129,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     }
 
     private fun loadRefundableItems() {
-        if (_state.value is WooPosRefundState.Content || _state.value is WooPosRefundState.RefundSuccess) return
+        if (_state.value.isResultToKeep()) return
         val isFlowStart = flowDraft == null
         loadContent(selectAllItems = isFlowStart, isFlowStart = isFlowStart)
     }
@@ -771,6 +771,14 @@ class WooPosRefundViewModel @AssistedInject constructor(
      * a reload of the refundable items, so both reload paths restore the same thing.
      */
     private data class FlowDraft(val refundReason: String)
+}
+
+private fun WooPosRefundState.isResultToKeep(): Boolean = when (this) {
+    is WooPosRefundState.Content,
+    is WooPosRefundState.RefundSuccess -> true
+    is WooPosRefundState.Error -> errorType == WooPosRefundState.Error.ErrorType.Processing
+    WooPosRefundState.Loading,
+    WooPosRefundState.NoRefundableItems -> false
 }
 
 private fun WooPosRefundState.Content.RefundStep.analyticsName(): String = when (this) {

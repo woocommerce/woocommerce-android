@@ -2539,6 +2539,26 @@ class WooPosRefundViewModelTest {
             assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
 
+    @Test
+    fun `given a refund processing error is shown, when the refund flow opens again, then the error stays`() =
+        runTest {
+            // GIVEN
+            givenRefundSentOrderUpdateFailed()
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+            val errorState = viewModel.state.value
+
+            // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(viewModel.state.value).isEqualTo(errorState)
+        }
+
     private suspend fun givenRefundSentOrderUpdateFailed() {
         val refundableItems = listOf(testRefundableItem)
         whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
