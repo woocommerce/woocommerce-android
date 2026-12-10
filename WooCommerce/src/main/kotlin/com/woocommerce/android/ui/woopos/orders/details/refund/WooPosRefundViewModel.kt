@@ -261,9 +261,8 @@ class WooPosRefundViewModel @AssistedInject constructor(
 
     fun onDismissRequest(): Boolean {
         if (accessSession.state.value.isLocked) return false
-        if (isSubmitted && refundJob?.isActive == true &&
-            !accessSession.allows(WooPosCapability.ISSUE_REFUNDS) && !canSubmitRefund()
-        ) return false
+        val isRunning = isSubmitted && refundJob?.isActive == true
+        if (isRunning && !accessSession.allows(WooPosCapability.ISSUE_REFUNDS) && !canSubmitRefund()) return false
         val step = (_state.value as? WooPosRefundState.Content)?.step
         return step?.isNonCancelable() != true
     }

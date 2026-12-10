@@ -251,7 +251,7 @@ fun WooPosIssueRefundScreen(
     }
     val modalDismissBlocked = !viewModel.onDismissRequest()
 
-    val handleModalBack: () -> Unit = {
+    val handleModalBack: () -> Unit = back@{
         when (val currentState = state) {
             is WooPosRefundState.Content -> when (currentState.step) {
                 WooPosRefundState.Content.RefundStep.SelectItems ->
@@ -263,14 +263,13 @@ fun WooPosIssueRefundScreen(
                 WooPosRefundState.Content.RefundStep.PreparingReader,
                 WooPosRefundState.Content.RefundStep.ReaderDisconnected,
                 is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-                    if (viewModel.onDismissRequest()) {
-                        if (viewModel.canSubmitRefund()) {
-                            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-                            viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
-                        } else {
-                            handleDismiss()
-                        }
+                    if (!viewModel.onDismissRequest()) return@back
+                    if (!viewModel.canSubmitRefund()) {
+                        handleDismiss()
+                        return@back
                     }
+                    viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+                    viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
                 }
                 WooPosRefundState.Content.RefundStep.Processing,
                 WooPosRefundState.Content.RefundStep.ProcessingRefund,
