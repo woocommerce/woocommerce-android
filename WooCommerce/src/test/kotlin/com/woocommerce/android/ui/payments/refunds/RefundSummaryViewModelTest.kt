@@ -21,6 +21,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -29,10 +30,12 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -978,6 +981,81 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             assertThat(events).contains(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
             assertThat(events).doesNotContain(ShowSnackbar(R.string.order_refunds_amount_refund_error))
             assertThat(events).doesNotContain(MultiLiveEvent.Event.Exit)
+        }
+    }
+
+    @Test
+    fun `given refund sent but order update failed, when refund confirmed again, then no second request is sent`() {
+        testBlocking {
+            // GIVEN
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            whenever(networkStatus.isConnected()).thenReturn(true)
+            val refundResponse = CompletableDeferred<WooResult<WCRefundModel>>()
+            whenever(
+                refundStore.createItemsRefund(
+                    site = any(),
+                    orderId = any(),
+                    amount = anyOrNull(),
+                    reason = any(),
+                    restockItems = any(),
+                    autoRefund = any(),
+                    items = any()
+                )
+            ).doSuspendableAnswer { refundResponse.await() }
+            initViewModel()
+
+            // WHEN
+            viewModel.onRefundConfirmed(true)
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            verify(refundStore, times(1)).createItemsRefund(
+                site = any(),
+                orderId = any(),
+                amount = anyOrNull(),
+                reason = any(),
+                restockItems = any(),
+                autoRefund = any(),
+                items = any()
+            )
+            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isFalse()
+            assertThat(viewModel.isRefundInProgress).isTrue()
+
+            // WHEN
+            refundResponse.complete(refundSentOrderUpdateFailedResult())
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            verify(refundStore, times(1)).createItemsRefund(
+                site = any(),
+                orderId = any(),
+                amount = anyOrNull(),
+                reason = any(),
+                restockItems = any(),
+                autoRefund = any(),
+                items = any()
+            )
+            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isFalse()
+            assertThat(viewModel.isRefundInProgress).isFalse()
+        }
+    }
+
+    @Test
+    fun `given generic refund error, when refund confirmed, then form is enabled again`() {
+        testBlocking {
+            // GIVEN
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            whenever(networkStatus.isConnected()).thenReturn(true)
+            givenRefundResult(WooResult(WooError(WooErrorType.GENERIC_ERROR, BaseRequest.GenericErrorType.UNKNOWN)))
+            initViewModel()
+
+            // WHEN
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isTrue()
         }
     }
 

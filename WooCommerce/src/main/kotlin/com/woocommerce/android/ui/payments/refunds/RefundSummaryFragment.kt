@@ -82,7 +82,6 @@ class RefundSummaryFragment : BaseFragment(R.layout.fragment_refund_summary), Ba
     private fun setupUiStateObservers() {
         viewModel.refundSummaryStateLiveData.observe(viewLifecycleOwner) { old, new ->
             new.isFormEnabled?.takeIfNotEqualTo(old?.isFormEnabled) {
-                binding.refundSummaryBtnRefund.isEnabled = new.isFormEnabled
                 binding.refundSummaryReason.isEnabled = new.isFormEnabled
             }
             new.isSubmitButtonEnabled.takeIfNotEqualTo(old?.isSubmitButtonEnabled) {
