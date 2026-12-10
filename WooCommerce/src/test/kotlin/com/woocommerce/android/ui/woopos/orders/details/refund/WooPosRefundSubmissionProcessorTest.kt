@@ -17,6 +17,7 @@ import com.woocommerce.android.ui.woopos.orders.WooPosLoadPaymentGateway
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -353,7 +354,7 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given a cancellation request races with reader success, when the result arrives, then backend is notified once`() = runTest {
+    fun `given an interac refund, when POS locks during collection, then backend is notified once on success`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
@@ -374,8 +375,7 @@ class WooPosRefundSubmissionProcessorTest {
             paymentState.value = CardReaderInteracRefundState.CollectingInteracRefund("$22.00", {})
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.WaitingForCard())
 
-            processor.requestRefundCollectionCancellation()
-            verify(controller).requestRefundCollectionCancellation()
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
 
             paymentState.value = CardReaderInteracRefundState.ProcessingInteracRefund("$22.00")
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.ProcessingReaderRefund)

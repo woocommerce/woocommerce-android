@@ -124,7 +124,6 @@ class CardReaderPaymentController(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val crashLogging: CrashLogging,
     private val allowCancelledStatus: Boolean = false,
-    private val exposesRefundCollectionCancellation: Boolean = false,
 ) {
     @OptIn(InternalCoroutinesApi::class)
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -144,8 +143,6 @@ class CardReaderPaymentController(
 
     private var paymentFlowJob: Job? = null
     private var refundFlowJob: Job? = null
-    private var cancelRefundCollection: (() -> Unit)? = null
-    private var cancelRefundBeforeCollection = false
     private var paymentDataForRetry: PaymentData? = null
     private var cardDetails: CardDetails? = null
 
@@ -262,7 +259,6 @@ class CardReaderPaymentController(
     }
 
     private fun initRefundFlow(isRetry: Boolean) {
-        cancelRefundBeforeCollection = false
         refundFlowJob = scope.launch {
             onRefundStatusChanged(InitializingInteracRefund, "")
             if (isRetry) {
@@ -442,17 +438,6 @@ class CardReaderPaymentController(
             paymentOrRefund as? CardReaderFlowParam.PaymentOrRefund.Refund
                 ?: throw IllegalArgumentException("Refund flow started with non-refund payment type")
         val refundAmount = refund.refundAmount
-        if (cancelRefundBeforeCollection) {
-            emitFailedInteracRefundState(
-                currencyFormatter.formatCurrency(refundAmount, order.currency),
-                InteracRefundFailure(
-                    CardInteracRefundStatus.RefundStatusErrorType.Cancelled,
-                    "Refund cancelled before card collection",
-                    null,
-                ),
-            )
-            return
-        }
         order.chargeId?.let { chargeId ->
 
             cardReaderManager.refundInteracPayment(
@@ -462,12 +447,7 @@ class CardReaderPaymentController(
                     currency = order.currency
                 ),
                 RefundConfig(
-                    enableCustomerCancellation = false,
-                    onCollectionCancellationAvailable = if (exposesRefundCollectionCancellation) {
-                        { cancelRefundCollection = it }
-                    } else {
-                        null
-                    },
+                    enableCustomerCancellation = false
                 )
             ).collect { refundStatus ->
                 onRefundStatusChanged(
@@ -877,22 +857,7 @@ class CardReaderPaymentController(
         }
     }
 
-    internal fun requestRefundCollectionCancellation() {
-        when (val state = paymentState.value) {
-            is CardReaderInteracRefundState.LoadingData -> cancelRefundBeforeCollection = true
-            is CardReaderInteracRefundState.CollectingInteracRefund -> {
-                if (!state.isDismissBlocked) {
-                    runCatching { cancelRefundCollection?.invoke() }.onFailure {
-                        WooLog.e(WooLog.T.CARD_READER, "Unable to cancel refund collection", it)
-                    }
-                }
-            }
-            else -> Unit
-        }
-    }
-
     fun stop() {
-        cancelRefundCollection = null
         try {
             paymentDataForRetry?.let {
                 cardReaderManager.cancelPayment(it)

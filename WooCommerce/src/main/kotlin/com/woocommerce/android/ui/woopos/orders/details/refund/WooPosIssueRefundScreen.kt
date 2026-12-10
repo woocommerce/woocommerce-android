@@ -268,8 +268,12 @@ fun WooPosIssueRefundScreen(
                 WooPosRefundState.Content.RefundStep.ReaderDisconnected,
                 is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
                     if (viewModel.onDismissRequest()) {
-                        viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-                        viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+                        if (viewModel.canSubmitRefund()) {
+                            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+                            viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+                        } else {
+                            handleDismiss()
+                        }
                     }
                 }
                 WooPosRefundState.Content.RefundStep.Processing,

@@ -125,6 +125,5 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
         refreshProductsSignal = refreshProductsSignal,
         crashLogging = crashLogging,
         allowCancelledStatus = false,
-        exposesRefundCollectionCancellation = true,
     )
 }

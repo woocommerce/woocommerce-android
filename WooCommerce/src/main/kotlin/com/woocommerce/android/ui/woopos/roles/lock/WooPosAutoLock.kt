@@ -35,9 +35,9 @@ class WooPosAutoLock @Inject constructor(
     private val userActivity = MutableStateFlow(0L)
     private val foregrounded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var inactivityDeadline: Long? = null
-    internal class PaymentOwner(val onBackgroundLock: (() -> Unit)? = null)
+    internal class PaymentOwner
 
-    internal enum class PaymentActivity { Idle, Collecting, TapToPay }
+    internal enum class PaymentActivity { Idle, Collecting, TapToPay, Refund }
 
     private val activePayments = mutableMapOf<PaymentOwner, PaymentActivity>()
     private val _isPaymentInProgress = MutableStateFlow(false)
@@ -90,11 +90,14 @@ class WooPosAutoLock @Inject constructor(
     }
 
     internal fun onPaymentActivityChanged(owner: PaymentOwner, activity: PaymentActivity) {
-        if (activity == PaymentActivity.Idle) activePayments.remove(owner) else activePayments[owner] = activity
-        val paying = activePayments.isNotEmpty()
-        if (_isPaymentInProgress.value == paying) return
-        _isPaymentInProgress.value = paying
-        if (!paying && owner.onBackgroundLock != null) {
+        val finishedRefund = if (activity == PaymentActivity.Idle) {
+            activePayments.remove(owner) == PaymentActivity.Refund
+        } else {
+            activePayments[owner] = activity
+            false
+        }
+        _isPaymentInProgress.value = activePayments.isNotEmpty()
+        if (finishedRefund && activePayments.isEmpty()) {
             inactivityDeadline = null
             onUserActivity()
         }
@@ -103,10 +106,7 @@ class WooPosAutoLock @Inject constructor(
     suspend fun onAppBackgrounded() {
         // Stripe's Tap to Pay screen runs in another process, so showing it also stops this app's activities.
         if (PaymentActivity.TapToPay in activePayments.values) return
-        if (!isUnlocked || !preferences().locksInBackground) return
-        if (!isUnlocked) return
-        accessSession.lock(LockReason.BACKGROUND)
-        activePayments.keys.toList().forEach { it.onBackgroundLock?.invoke() }
+        if (isUnlocked && preferences().locksInBackground) lockUnlockedSession(LockReason.BACKGROUND)
     }
 
     suspend fun onNewOrderStarted() {

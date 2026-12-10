@@ -258,19 +258,10 @@ class WooPosRefundViewModel @AssistedInject constructor(
     internal fun canSubmitRefund(): Boolean = refundApprovalScope == accessSession.approvalScope() &&
         coordinator.canSubmitRefund(orderId, accessSession) && orderId !in coordinator.blockedRefundOrders
 
-    private val hasProtectedSubmissionInProgress: Boolean
-        get() = isSubmitted && accessSession.isEnabled && refundJob?.isActive == true
-
     fun onDismissRequest(): Boolean {
+        if (accessSession.state.value.isLocked) return false
         val step = (_state.value as? WooPosRefundState.Content)?.step
-        if (!hasProtectedSubmissionInProgress) return step?.isNonCancelable() != true
-
-        if (step == WooPosRefundState.Content.RefundStep.PreparingReader ||
-            (step is WooPosRefundState.Content.RefundStep.ReadyForRefund && !step.isDismissBlocked)
-        ) {
-            refundSubmissionProcessor.requestRefundCollectionCancellation()
-        }
-        return false
+        return step?.isNonCancelable() != true
     }
 
     fun onUIEvent(event: WooPosRefundUIEvent) {
@@ -280,7 +271,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RetryLoadRefundableItems -> loadRefundableItems()
             WooPosRefundUIEvent.RefreshRefundableItems -> refreshRefundableItems()
             WooPosRefundUIEvent.RetryCreateRefund -> contentStateBeforeRefund?.let(::processRefund)
-            WooPosRefundUIEvent.CancelRefund -> if (!hasProtectedSubmissionInProgress) cancelRefundSubmission()
+            WooPosRefundUIEvent.CancelRefund -> cancelRefundSubmission()
             else -> {
                 if (!canSubmitRefund()) return
                 val currentState = _state.value as? WooPosRefundState.Content ?: return
