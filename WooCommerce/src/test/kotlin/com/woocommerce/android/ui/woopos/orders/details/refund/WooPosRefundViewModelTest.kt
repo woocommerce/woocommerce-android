@@ -55,6 +55,7 @@ import java.util.Date
 
 /** The store version these tests report; availability verdicts are recorded against it. */
 private const val MIN_VERSION = ResolveRefundFlow.MIN_WC_VERSION_FOR_SERVER_REFUNDS
+private const val REFUND_SENT_ORDER_UPDATE_FAILED_MESSAGE = "The refund was sent to the customer."
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WooPosRefundViewModelTest {
@@ -2516,6 +2517,53 @@ class WooPosRefundViewModelTest {
             assertThat(errorState.message).isEqualTo("The card was refunded, but your store wasn't updated.")
             assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
+
+    @Test
+    fun `given the store refunded the payment but failed to update the order, when refunding, then only back to order is offered`() =
+        runTest {
+            // GIVEN
+            givenRefundSentOrderUpdateFailed()
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+
+            // THEN
+            val errorState = viewModel.state.value as WooPosRefundState.Error
+            assertThat(errorState.title)
+                .isEqualTo(R.string.woopos_refund_error_refund_sent_order_update_failed_title)
+            assertThat(errorState.message).isEqualTo(REFUND_SENT_ORDER_UPDATE_FAILED_MESSAGE)
+            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
+        }
+
+    private suspend fun givenRefundSentOrderUpdateFailed() {
+        val refundableItems = listOf(testRefundableItem)
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(refundableItems)
+        whenever(groupRefundItems.invoke(eq(refundableItems), eq(testOrder), any())).thenReturn(
+            listOf(
+                RefundRequestItem(
+                    itemId = 1L,
+                    quantity = 1,
+                    refundTotal = BigDecimal("20.00"),
+                    refundTax = emptyList()
+                )
+            )
+        )
+        whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+            flowOf(
+                WooPosRefundSubmissionState.Processing,
+                WooPosRefundSubmissionState.Failure(
+                    message = REFUND_SENT_ORDER_UPDATE_FAILED_MESSAGE,
+                    apiErrorCode = "woocommerce_refund_post_payment_error",
+                )
+            )
+        )
+    }
 
     @Test
     fun `given the card was refunded, when the failure claims to be retryable, then no recovery is offered`() =
