@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -25,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +46,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
@@ -212,20 +208,6 @@ private fun SecurityCards(
                 } else {
                     CashierActions(stacked, { onChangePIN(WooPosLocalRole.CASHIER) }, onDeleteCashierPIN)
                 }
-            }
-            SecurityDivider()
-            TextButton(
-                onClick = {},
-                colors = securityTextButtonColors(),
-                shape = RoundedCornerShape(WooPosCornerRadius.None.value),
-                contentPadding = PaddingValues(WooPosSpacing.None.value),
-            ) {
-                WooPosText(
-                    text = stringResource(R.string.woopos_security_learn_more),
-                    style = WooPosTypography.BodyMedium,
-                    textDecoration = TextDecoration.Underline,
-                    textAlign = TextAlign.Start,
-                )
             }
         }
         lockSettings()
@@ -493,11 +475,6 @@ private fun LockSettingsCard(
         }
     }
 }
-
-@Composable
-private fun securityTextButtonColors() = ButtonDefaults.textButtonColors(
-    contentColor = WooPosTheme.colors.textLink,
-)
 
 @Composable
 private fun inactivityLabel(timeout: WooPosInactivityLockTimeout): String = when (timeout) {

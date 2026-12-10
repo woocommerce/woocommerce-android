@@ -23,8 +23,10 @@ import com.woocommerce.android.ui.woopos.splash.navigateToSplashScreen
 @Suppress("CyclomaticComplexMethod")
 fun NavHostController.handleNavigationEvent(
     event: WooPosNavigationEvent,
+    isLocked: Boolean,
     onExitRequested: (WooPosNavigationEvent.Exit) -> Unit,
 ) {
+    if (isLocked && event is WooPosNavigationEvent.Presentation) return
     when (event) {
         is WooPosNavigationEvent.OpenSplashScreen -> navigateToSplashScreen()
         is WooPosNavigationEvent.Exit -> onExitRequested(event)

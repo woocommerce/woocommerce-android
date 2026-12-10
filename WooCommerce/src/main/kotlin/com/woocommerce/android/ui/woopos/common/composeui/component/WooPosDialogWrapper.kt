@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 internal val LocalWooPosModalStyle = staticCompositionLocalOf<WooPosPhoneModalStyle> { WooPosPhoneModalStyle.Dialog }
 
@@ -54,11 +56,17 @@ fun WooPosDialogWrapper(
     phoneStyle: WooPosPhoneModalStyle = WooPosPhoneModalStyle.Dialog,
     onCloseClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
+    keepBehindLock: Boolean = false,
     closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
     val style = phoneStyle.resolveFor(breakpoint)
+    val locked = LocalWooPosLocked.current
+    val dismissOnLock = !keepBehindLock && style != WooPosPhoneModalStyle.BottomSheet
+    LaunchedEffect(locked, isVisible, dismissOnLock) {
+        if (locked && isVisible && dismissOnLock) onDismissRequest()
+    }
     CompositionLocalProvider(LocalWooPosModalStyle provides style) {
         when (style) {
             WooPosPhoneModalStyle.Dialog -> WooPosCenterDialog(

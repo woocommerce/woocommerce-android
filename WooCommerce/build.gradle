@@ -230,6 +230,12 @@ android {
     }
 }
 
+tasks.withType(Test).configureEach {
+    if (name == 'testJalapenoDebugUnitTest') {
+        maxHeapSize = '1g'
+    }
+}
+
 dependencies {
     if (isComposeScreenshotTestsEnabled) {
         screenshotTestImplementation(libs.androidx.compose.ui.tooling.main)

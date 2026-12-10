@@ -284,6 +284,7 @@ fun WooPosCardReaderConnectionDialogContent(
     onExitFinished: () -> Unit = {},
 ) {
     WooPosDialogWrapper(
+        keepBehindLock = true,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_card_reader_connection_dialog_background_content_description

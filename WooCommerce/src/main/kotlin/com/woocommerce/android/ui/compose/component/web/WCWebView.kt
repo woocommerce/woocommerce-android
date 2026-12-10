@@ -48,6 +48,7 @@ fun WCWebView(
     captureBackPresses: Boolean = true,
     disablePopups: Boolean = false,
     authenticator: WebViewAuthenticator? = null,
+    onRelease: (WebView) -> Unit = {},
     webViewNavigator: WebViewNavigator = rememberWebViewNavigator(),
     webViewClient: WCWebViewClient = remember { WCWebViewClient() },
     webChromeClient: WCWebChromeClient = remember { WCWebChromeClient() },
@@ -153,7 +154,8 @@ fun WCWebView(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(webViewAlpha)
+                .alpha(webViewAlpha),
+            onRelease = { webView?.let(onRelease) },
         )
 
         if (progressIndicator is Linear) {

@@ -30,7 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -141,8 +141,7 @@ internal fun WooPosApprovalTabletContent(
 @Composable
 private fun ApprovalCloseHeader(onDismiss: () -> Unit, enabled: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        WooPosBackButton(
-            iconRes = R.drawable.ic_close_24dp,
+        WooPosCloseButton(
             contentDescription = stringResource(R.string.close),
             onClick = onDismiss,
             enabled = enabled,

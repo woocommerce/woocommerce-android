@@ -28,9 +28,10 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 @Composable
 fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modifier = Modifier) {
     val (title, message) = when (role) {
-        WooPosLocalRole.ADMIN -> R.string.woopos_security_success to R.string.woopos_security_success_message
+        WooPosLocalRole.ADMIN ->
+            R.string.woopos_security_admin_pin_saved_title to R.string.woopos_security_admin_pin_saved_message
         WooPosLocalRole.CASHIER ->
-            R.string.woopos_security_cashier_success to R.string.woopos_security_cashier_success_message
+            R.string.woopos_security_cashier_pin_saved_title to R.string.woopos_security_cashier_pin_saved_message
     }
     SecurityMessage(R.drawable.woopos_check_circle, title, message, modifier)
 }

@@ -133,6 +133,8 @@ import com.woocommerce.android.ui.products.details.ProductDetailFragment
 import com.woocommerce.android.ui.products.list.ProductListFragmentDirections
 import com.woocommerce.android.ui.reviews.ReviewListFragmentDirections
 import com.woocommerce.android.ui.sitepicker.SitePickerFragmentArgs
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.tab.WooPosTabController
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.PackageUtils
@@ -143,6 +145,9 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.widgets.AppRatingDialog
 import com.woocommerce.android.widgets.DisabledAppBarLayoutBehavior
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.login.LoginAnalyticsListener
@@ -232,6 +237,9 @@ class MainActivity :
 
     @Inject
     override lateinit var backPressTracker: BackPressTracker
+
+    @Inject
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     private val viewModel: MainActivityViewModel by viewModels()
 
@@ -370,19 +378,58 @@ class MainActivity :
         return super.onCreateOptionsMenu(menu)
     }
 
+    private val _resolvingPOSLaunch = MutableStateFlow(true)
+    internal val resolvingPOSLaunch = _resolvingPOSLaunch.asStateFlow()
+    private var posLaunchJob: Job? = null
+    private var resumePending = false
+    private var restoredContentState: Bundle? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        restoredContentState = savedInstanceState?.takeIf { it.containsKey(KEY_BOTTOM_NAV_POSITION) }
 
         // Verify authenticated session
         if (!presenter.userIsLoggedIn()) {
             showLoginScreen()
-            return
+        } else {
+            if (isLauncherEntry()) {
+                splashScreen.setKeepOnScreenCondition { resolvingPOSLaunch.value }
+            }
+            resolvePOSEntry(savedInstanceState)
         }
+        if (bundle != null && resolvingPOSLaunch.value) {
+            supportFragmentManager.findFragmentById(R.id.nav_host_fragment_main)?.let { host ->
+                supportFragmentManager.beginTransaction().setMaxLifecycle(host, Lifecycle.State.CREATED).commitNow()
+            }
+        }
+    }
 
+    private fun isLauncherEntry() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+
+    private fun resolvePOSEntry(savedInstanceState: Bundle?) {
+        posLaunchJob?.cancel()
+        _resolvingPOSLaunch.value = true
+        posLaunchJob = lifecycleScope.launch {
+            if (!WooPosActivity.admitEntry(this@MainActivity, shouldReopenPOS, fromLauncher = isLauncherEntry())) {
+                return@launch
+            }
+            if (!::binding.isInitialized) {
+                initializeMainContent(savedInstanceState?.let { restoredContentState })
+            } else {
+                binding.root.isVisible = true
+                if (savedInstanceState == null) handleMainIntent()
+            }
+            _resolvingPOSLaunch.value = false
+            if (resumePending && ::binding.isInitialized) onMainContentResumed()
+        }
+        if (resolvingPOSLaunch.value && ::binding.isInitialized) binding.root.isVisible = false
+    }
+
+    private fun initializeMainContent(savedInstanceState: Bundle?) {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         // AppBarLayout installs a default elevation animator from its Material style.
@@ -423,6 +470,9 @@ class MainActivity :
         posTabController.initialize(this, binding, navController)
 
         presenter.takeView(this)
+        supportFragmentManager.beginTransaction()
+            .setMaxLifecycle(navHostFragment, Lifecycle.State.RESUMED)
+            .commitNowAllowingStateLoss()
 
         // fetch the site list if the database has been downgraded - otherwise the site picker will be displayed,
         // which we don't want in this situation
@@ -480,6 +530,12 @@ class MainActivity :
 
     override fun onResume() {
         super.onResume()
+        resumePending = true
+        if (::binding.isInitialized && !resolvingPOSLaunch.value) onMainContentResumed()
+    }
+
+    private fun onMainContentResumed() {
+        resumePending = false
         AnalyticsTracker.trackViewShown(this)
 
         // Track if App was opened from a widget
@@ -504,7 +560,8 @@ class MainActivity :
     }
 
     override fun onPause() {
-        binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
+        resumePending = false
+        if (::binding.isInitialized) binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         super.onPause()
     }
 
@@ -518,6 +575,10 @@ class MainActivity :
         }
 
         setIntent(intent)
+        resolvePOSEntry(null)
+    }
+
+    private fun handleMainIntent() {
         initFragment(null)
 
         viewModel.handleIncomingAppLink(intent.data)
@@ -532,8 +593,15 @@ class MainActivity :
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
-        outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
+        if (::binding.isInitialized) {
+            outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
+            outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
+        } else {
+            restoredContentState?.let { restored ->
+                outState.putInt(KEY_BOTTOM_NAV_POSITION, restored.getInt(KEY_BOTTOM_NAV_POSITION))
+                outState.putInt(KEY_UNFILLED_ORDER_COUNT, restored.getInt(KEY_UNFILLED_ORDER_COUNT))
+            }
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -647,6 +715,7 @@ class MainActivity :
     }
 
     private fun removeSubtitle() {
+        if (!::binding.isInitialized) return
         binding.appBarLayout.removeOnOffsetChangedListener(appBarOffsetListener)
         if (binding.toolbarSubtitle.isGone) return
         binding.toolbarSubtitle.clearAnimation()
