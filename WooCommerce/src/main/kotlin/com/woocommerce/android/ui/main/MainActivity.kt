@@ -416,7 +416,7 @@ class MainActivity :
                 return@launch
             }
             if (!::binding.isInitialized) {
-                initializeMainContent(savedInstanceState)
+                initializeMainContent(savedInstanceState?.takeIf { it.containsKey(KEY_BOTTOM_NAV_POSITION) })
             } else {
                 binding.root.isVisible = true
                 if (savedInstanceState == null) handleMainIntent()

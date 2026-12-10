@@ -187,6 +187,7 @@ class LoginActivity :
         private const val KEY_UNIFIED_TRACKER_SOURCE = "KEY_UNIFIED_TRACKER_SOURCE"
         private const val KEY_UNIFIED_TRACKER_FLOW = "KEY_UNIFIED_TRACKER_FLOW"
         private const val KEY_CONNECT_SITE_INFO = "KEY_CONNECT_SITE_INFO"
+        private const val KEY_LOGIN_INITIALIZED = "KEY_LOGIN_INITIALIZED"
 
         const val LOGIN_WITH_SITE_ADDRESS_ACTION = "login_with_site_address"
         const val LOGIN_WITH_WPCOM_EMAIL_ACTION = "login_with_wpcom_email"
@@ -271,8 +272,9 @@ class LoginActivity :
         }
         lifecycleScope.launch {
             if (!WooPosActivity.admitEntry(this@LoginActivity, shouldReopenPOS)) return@launch
-            initializeLogin(savedInstanceState)
-            if (savedInstanceState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
+            val initializedState = savedInstanceState?.takeIf { it.getBoolean(KEY_LOGIN_INITIALIZED) }
+            initializeLogin(initializedState)
+            if (initializedState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
             _resolvingPOSEntry.value = false
         }
         if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
@@ -412,6 +414,7 @@ class LoginActivity :
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
+        outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized)
         outState.putString(KEY_UNIFIED_TRACKER_SOURCE, unifiedLoginTracker.getSource().value)
         outState.putParcelable(KEY_CONNECT_SITE_INFO, connectSiteInfo)
         unifiedLoginTracker.getFlow()?.value?.let {
