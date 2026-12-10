@@ -86,7 +86,8 @@ class WooPosPINIntegrationTest {
     private val lockSettings = WooPosLockSettings(
         PreferenceDataStoreFactory.create(scope = CoroutineScope(containmentStoreJob + Dispatchers.IO)) {
             File(directory, "containment.preferences_pb")
-        }
+        },
+        CoroutineScope(containmentStoreJob + Dispatchers.IO),
     )
     private val encrypted = WooPosEncryptedPINStorage(context, KEY_ALIAS)
     private val attempts = WooPosFilePINAttemptStorage(context)
@@ -218,7 +219,7 @@ class WooPosPINIntegrationTest {
         try {
             val autoLock = WooPosAutoLock(
                 session,
-                WooPosLockSettings(lockPreferences),
+                WooPosLockSettings(lockPreferences, storeScope),
                 selectedSite,
                 WooPosElapsedTime(),
             )

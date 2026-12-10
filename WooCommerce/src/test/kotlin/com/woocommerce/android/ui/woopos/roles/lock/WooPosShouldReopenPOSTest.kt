@@ -36,6 +36,49 @@ class WooPosShouldReopenPOSTest {
     private val restore = WooPosShouldReopenPOS(flags, selectedSite, settings, fixture.rateLimiter())
 
     @Test
+    fun `given Roles is on and no active POS is saved, when deciding instantly, then POS may not reopen`() {
+        // GIVEN
+        whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
+        whenever(selectedSite.getSelectedSiteId()).thenReturn(1)
+        whenever(settings.mayReopenPOS(1)).thenReturn(false)
+
+        // WHEN
+        val mayReopen = restore.mayReopen()
+
+        // THEN
+        assertThat(mayReopen).isFalse()
+    }
+
+    @Test
+    fun `given flags are loading and POS may be active, when deciding instantly, then POS may reopen`() {
+        // GIVEN
+        whenever(flags.areRemoteFlagsLoaded).thenReturn(false)
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        whenever(selectedSite.getSelectedSiteId()).thenReturn(1)
+        whenever(settings.mayReopenPOS(1)).thenReturn(true)
+
+        // WHEN
+        val mayReopen = restore.mayReopen()
+
+        // THEN
+        assertThat(mayReopen).isTrue()
+    }
+
+    @Test
+    fun `given Roles is known off, when deciding instantly, then POS may not reopen`() {
+        // GIVEN
+        whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+
+        // WHEN
+        val mayReopen = restore.mayReopen()
+
+        // THEN
+        assertThat(mayReopen).isFalse()
+        verifyNoInteractions(settings)
+    }
+
+    @Test
     fun `given Roles is known off, when checking whether to reopen POS, then skip the site and storage reads`() =
         runTest {
             // GIVEN

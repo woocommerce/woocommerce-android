@@ -30,7 +30,6 @@ import com.woocommerce.android.ui.login.InvoluntaryLogoutReason
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
-import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
@@ -129,19 +128,15 @@ class AppInitializerTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given Roles is known off, when an admitted Activity resumes, then run the ordinary startup age checks`() {
+    fun `given no protected POS can reopen, when an Activity resumes, then run the ordinary startup age checks`() {
         // GIVEN
         val activity = mock<ComponentActivity>()
         val lifecycle = LifecycleRegistry(activity)
         whenever(activity.lifecycle).thenReturn(lifecycle)
         lifecycle.currentState = STARTED
-        sut.featureFlagRepository = mock {
-            on { areRemoteFlagsLoaded } doReturn true
-            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn false
-        }
         val restore = mock<WooPosShouldReopenPOS>()
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.shouldReopenPOS = Lazy { restore }
+        sut.shouldReopenPOS = restore
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN
@@ -150,7 +145,7 @@ class AppInitializerTest : BaseUnitTest() {
         // THEN
         verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
         verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
-        verifyNoInteractions(restore)
+        verifyBlocking(restore, never()) { invoke() }
         lifecycle.currentState = DESTROYED
     }
 
@@ -163,14 +158,13 @@ class AppInitializerTest : BaseUnitTest() {
         val lifecycle = LifecycleRegistry(activity)
         whenever(activity.lifecycle).thenReturn(lifecycle)
         lifecycle.currentState = RESUMED
-        sut.featureFlagRepository = mock {
-            on { areRemoteFlagsLoaded } doReturn true
-            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
-        }
         var shouldRestore = true
-        val restore = mock<WooPosShouldReopenPOS> { on { invoke() }.doSuspendableAnswer { shouldRestore } }
+        val restore = mock<WooPosShouldReopenPOS> {
+            on { mayReopen() } doReturn true
+            on { invoke() }.doSuspendableAnswer { shouldRestore }
+        }
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.shouldReopenPOS = Lazy { restore }
+        sut.shouldReopenPOS = restore
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN
@@ -195,14 +189,13 @@ class AppInitializerTest : BaseUnitTest() {
         val lifecycle = LifecycleRegistry(activity)
         whenever(activity.lifecycle).thenReturn(lifecycle)
         lifecycle.currentState = RESUMED
-        sut.featureFlagRepository = mock {
-            on { areRemoteFlagsLoaded } doReturn true
-            on { isEnabled(FeatureFlag.WOO_POS_ROLES) } doReturn true
-        }
         val read = CompletableDeferred<Boolean>()
-        val restore = mock<WooPosShouldReopenPOS> { on { invoke() }.doSuspendableAnswer { read.await() } }
+        val restore = mock<WooPosShouldReopenPOS> {
+            on { mayReopen() } doReturn true
+            on { invoke() }.doSuspendableAnswer { read.await() }
+        }
         val ageChecker = mock<AgeEligibilityChecker>()
-        sut.shouldReopenPOS = Lazy { restore }
+        sut.shouldReopenPOS = restore
         sut.ageEligibilityChecker = Lazy { ageChecker }
 
         // WHEN

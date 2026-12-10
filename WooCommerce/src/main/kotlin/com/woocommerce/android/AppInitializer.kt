@@ -147,7 +147,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     // Required to ensure feature flags are initialized
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
-    @Inject lateinit var shouldReopenPOS: Lazy<WooPosShouldReopenPOS>
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
 
@@ -386,9 +386,9 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         val owner = activity as? LifecycleOwner ?: return
         if (activity is WooPosEntryActivity) return
         owner.lifecycleScope.launch {
-            if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
+            if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
                 owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
-                if (!WooPosActivity.awaitStartupAdmission(activity, shouldReopenPOS.get())) return@launch
+                if (!WooPosActivity.awaitStartupAdmission(activity, shouldReopenPOS)) return@launch
                 if (owner.lifecycle.currentState != RESUMED) return@launch
             }
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
@@ -397,8 +397,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (WooPosActivity.requiresStartupAdmission(featureFlagRepository)) {
-            WooPosActivity.containMainTask(activity, shouldReopenPOS.get())
+        if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
+            WooPosActivity.containMainTask(activity, shouldReopenPOS)
         }
     }
 

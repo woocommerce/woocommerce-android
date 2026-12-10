@@ -43,7 +43,6 @@ import com.woocommerce.android.ui.woopos.support.WooPosGetSupportFacade
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEntryPointKeeper
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
-import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.WooLog
 import dagger.Lazy
@@ -78,6 +77,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     @Inject lateinit var featureFlags: FeatureFlagRepository
 
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
     @Inject lateinit var accessSessionProvider: Lazy<WooPosAccessSession>
 
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
@@ -106,7 +107,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         startOrder = savedInstanceState?.takeIf { hasInitializedSession }?.getLong(STATE_START_ORDER) ?: ++startCount
         hasInitializedSession = true
         splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }
-        if (requiresStartupAdmission(featureFlags)) protectWindow(this, true)
+        if (requiresStartupAdmission(shouldReopenPOS)) protectWindow(this, true)
         saleSiteId = selectedSite.getOrNull()?.id
         lifecycle.addObserver(wooPosCouponCreationFacade)
         onBackPressedDispatcher.addCallback(this) {}
@@ -270,9 +271,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             !it.isFinishing && it.saleSiteId != null && it.saleSiteId == it.selectedSite.getOrNull()?.id
         }
 
-        internal fun requiresStartupAdmission(featureFlags: FeatureFlagRepository): Boolean =
-            !featureFlags.areRemoteFlagsLoaded || featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES) ||
-                activeSaleOwner()?.isProtected == true
+        internal fun requiresStartupAdmission(shouldReopenPOS: WooPosShouldReopenPOS): Boolean =
+            activeSaleOwner()?.isProtected == true || shouldReopenPOS.mayReopen()
 
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession

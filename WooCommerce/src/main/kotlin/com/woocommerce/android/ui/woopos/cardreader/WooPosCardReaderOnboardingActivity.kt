@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosSessionWebView
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.WooPosWebScope
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webScope
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.util.ext.isGestureNavigation
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
@@ -44,8 +45,10 @@ class WooPosCardReaderOnboardingActivity :
 
     @Inject lateinit var featureFlags: FeatureFlagRepository
 
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
     private val posSession get() = WooPosActivity.sessionFor(this)
-    private val canUseDefaultWebView get() = !WooPosActivity.requiresStartupAdmission(featureFlags)
+    private val canUseDefaultWebView get() = !WooPosActivity.requiresStartupAdmission(shouldReopenPOS)
     internal val needsPOSOwner get() = posSession == null && !canUseDefaultWebView
 
     override val webViewRoute: Route

@@ -11,6 +11,10 @@ class WooPosShouldReopenPOS @Inject constructor(
     private val lockSettings: WooPosLockSettings,
     private val rateLimiter: WooPosLocalRateLimiter,
 ) {
+    fun mayReopen(): Boolean =
+        (!featureFlags.areRemoteFlagsLoaded || featureFlags.isEnabled(FeatureFlag.WOO_POS_ROLES)) &&
+            lockSettings.mayReopenPOS(selectedSite.getSelectedSiteId())
+
     suspend operator fun invoke(): Boolean {
         if (!featureFlags.areRemoteFlagsLoaded) {
             if (selectedSite.getOrNull() == null) return false

@@ -6,12 +6,21 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -27,10 +36,13 @@ class WooPosLockSettingsTest {
     private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.createWithPath(
         produceFile = { file.toString().toPath() }
     )
-    private val lockSettings = WooPosLockSettings(dataStore)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lockSettings = WooPosLockSettings(dataStore, scope)
+    private val idleScope = CoroutineScope(Job().apply { cancel() })
 
     @After
     fun tearDown() {
+        scope.cancel()
         Files.deleteIfExists(file)
     }
 
@@ -46,6 +58,75 @@ class WooPosLockSettingsTest {
         // THEN
         assertThat(lockSettings.shouldReopenPOS(SITE_ID)).isFalse()
         assertThat(lockSettings.shouldReopenPOS(SITE_ID + 1)).isTrue()
+    }
+
+    @Test
+    fun `given saved settings are not loaded yet, when checking whether POS may reopen, then it may`() {
+        // GIVEN
+        val loading = mock<DataStore<Preferences>> { on { data }.thenReturn(flow { awaitCancellation() }) }
+
+        // WHEN
+        val mayReopen = WooPosLockSettings(loading, scope).mayReopenPOS(SITE_ID)
+
+        // THEN
+        assertThat(mayReopen).isTrue()
+    }
+
+    @Test
+    fun `given saved settings cannot be read, when checking whether POS may reopen, then it may`() {
+        // GIVEN
+        val failing = mock<DataStore<Preferences>> { on { data }.thenReturn(flow { throw IOException() }) }
+
+        // WHEN
+        val mayReopen = WooPosLockSettings(failing, scope).mayReopenPOS(SITE_ID)
+
+        // THEN
+        assertThat(mayReopen).isTrue()
+    }
+
+    @Test
+    fun `given no active POS is saved, when checking whether POS may reopen, then it may not`() = runTest {
+        // GIVEN
+        lockSettings.setPOSActive(SITE_ID + 1, true) { true }
+
+        // WHEN
+        awaitMayReopen(SITE_ID + 1, expected = true)
+
+        // THEN
+        assertThat(lockSettings.mayReopenPOS(SITE_ID)).isFalse()
+    }
+
+    @Test
+    fun `given POS becomes active and then exits, when checking whether POS may reopen, then it follows the marker`() =
+        runTest {
+            // GIVEN
+            lockSettings.setPOSActive(SITE_ID, true) { true }
+            awaitMayReopen(SITE_ID, expected = true)
+
+            // WHEN
+            lockSettings.setPOSActive(SITE_ID, false) { true }
+
+            // THEN
+            awaitMayReopen(SITE_ID, expected = false)
+        }
+
+    @Test
+    fun `given active POS, when the POS data store is cleared on logout, then POS may not reopen`() = runTest {
+        // GIVEN
+        lockSettings.setPOSActive(SITE_ID, true) { true }
+        awaitMayReopen(SITE_ID, expected = true)
+
+        // WHEN
+        dataStore.edit { it.clear() }
+
+        // THEN
+        awaitMayReopen(SITE_ID, expected = false)
+    }
+
+    private suspend fun awaitMayReopen(siteId: Int, expected: Boolean) = withContext(Dispatchers.Default) {
+        withTimeout(WAIT_MS) {
+            while (lockSettings.mayReopenPOS(siteId) != expected) delay(POLL_MS)
+        }
     }
 
     @Test
@@ -111,7 +192,7 @@ class WooPosLockSettingsTest {
             }
 
             // WHEN
-            val result = WooPosLockSettings(failingDataStore).update(SITE_ID) { it.copy(locksAfterSale = true) }
+            val result = WooPosLockSettings(failingDataStore, scope).update(SITE_ID) { it.copy(locksAfterSale = true) }
 
             // THEN
             assertThat(result).isFalse()
@@ -133,7 +214,7 @@ class WooPosLockSettingsTest {
             }
 
             // WHEN
-            val observed = WooPosLockSettings(flakyDataStore).preferences(SITE_ID).take(2).toList()
+            val observed = WooPosLockSettings(flakyDataStore, idleScope).preferences(SITE_ID).take(2).toList()
 
             // THEN
             assertThat(observed).containsExactly(
@@ -150,7 +231,7 @@ class WooPosLockSettingsTest {
         }
 
         // WHEN
-        val preferences = WooPosLockSettings(failingDataStore).preferences(SITE_ID).first()
+        val preferences = WooPosLockSettings(failingDataStore, scope).preferences(SITE_ID).first()
 
         // THEN
         assertThat(preferences.locksAfterSale).isTrue()
@@ -164,7 +245,7 @@ class WooPosLockSettingsTest {
         }
 
         // WHEN
-        val reopens = WooPosLockSettings(failingDataStore).shouldReopenPOS(SITE_ID)
+        val reopens = WooPosLockSettings(failingDataStore, scope).shouldReopenPOS(SITE_ID)
 
         // THEN
         assertThat(reopens).isTrue()
@@ -184,5 +265,7 @@ class WooPosLockSettingsTest {
 
     private companion object {
         const val SITE_ID = 1
+        const val WAIT_MS = 5_000L
+        const val POLL_MS = 10L
     }
 }
