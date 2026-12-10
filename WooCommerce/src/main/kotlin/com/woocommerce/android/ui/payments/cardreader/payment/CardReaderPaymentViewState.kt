@@ -376,6 +376,7 @@ sealed class InteracRefundFlowError(val message: UiString) {
     object Generic : InteracRefundFlowError(
         UiStringRes(R.string.card_reader_interac_refund_refund_failed_unexpected_error_state)
     )
+    object CardNotRead : InteracRefundFlowError(Generic.message)
     object NonRetryableGeneric :
         InteracRefundFlowError(UiStringRes(R.string.card_reader_interac_refund_refund_failed_unexpected_error_state)),
         NonRetryableError
