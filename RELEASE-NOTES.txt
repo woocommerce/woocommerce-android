@@ -4,7 +4,7 @@
 
 26.3
 -----
-- [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds.
+- [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds. [https://github.com/woocommerce/woocommerce-android/pull/17027]
 - [*] [POS] On phones, Settings and Orders now use the same background for the list and the details, and Settings slides to the details like Orders [https://github.com/woocommerce/woocommerce-android/pull/17014]
 - [*] My Store: the "Stats may be up to 12 hours delayed" footer now looks the same on the Performance and Top performers cards, and no longer loses its margins or info icon when the text wraps [https://github.com/woocommerce/woocommerce-android/pull/17011]
 - [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [https://github.com/woocommerce/woocommerce-android/pull/16948]
