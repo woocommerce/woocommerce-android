@@ -32,7 +32,7 @@ class WPComRemoteConfigRepository @Inject constructor(
     private val buildConfigWrapper: BuildConfigWrapper,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
     private val currentTimeProvider: CurrentTimeProvider,
-) {
+) : RemoteConfigProvider {
     private val isFetching = AtomicBoolean(false)
 
     @Volatile
@@ -49,7 +49,7 @@ class WPComRemoteConfigRepository @Inject constructor(
         private set
 
     /** The override, then the fetched value, then the default, skipping values of the wrong type. */
-    fun <T : Any> value(key: RemoteConfigKey<T>): T {
+    override fun <T : Any> value(key: RemoteConfigKey<T>): T {
         listOf("override" to overrides, "fetched" to fetchedConfig).forEach { (layer, values) ->
             val value = values[key.wireName] ?: return@forEach
             key.decode(value)?.let { return it }
