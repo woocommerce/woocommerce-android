@@ -294,18 +294,18 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                 )
                 activity.finish()
             } catch (e: ActivityNotFoundException) {
-                showPOSRetry(activity, e)
+                showPOSRetry(activity, fromLauncher, e)
             } catch (e: SecurityException) {
-                showPOSRetry(activity, e)
+                showPOSRetry(activity, fromLauncher, e)
             }
         }
 
-        private fun showPOSRetry(activity: Activity, e: Exception) {
+        private fun showPOSRetry(activity: Activity, fromLauncher: Boolean, e: Exception) {
             WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
             AlertDialog.Builder(activity)
                 .setMessage(R.string.woopos_launch_retry_message)
                 .setCancelable(false)
-                .setPositiveButton(R.string.retry) { _, _ -> showPOS(activity) }
+                .setPositiveButton(R.string.retry) { _, _ -> showPOS(activity, fromLauncher) }
                 .show()
         }
 
