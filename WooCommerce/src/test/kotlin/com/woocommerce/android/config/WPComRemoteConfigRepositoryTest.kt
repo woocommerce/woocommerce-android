@@ -50,6 +50,8 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
         lenient().doAnswer { invocation -> savedConfig = invocation.getArgument(0) }
             .whenever(it).remoteConfigSavedConfig = any()
         lenient().doAnswer { overrides }.whenever(it).remoteConfigOverrides
+        lenient().doAnswer { invocation -> overrides = invocation.getArgument(0) }
+            .whenever(it).remoteConfigOverrides = any()
     }
     private var overrides = ""
     private var isDebug = true
@@ -373,6 +375,31 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
 
         assertThat(sut.value(KEY)).isEqualTo("12.0")
     }
+
+    @Test
+    fun `when setting an override, then values use it without a fetch and it survives a relaunch`() = testBlocking {
+        val sut = createSut()
+
+        sut.setOverride(WIRE_NAME, JsonPrimitive("12.0"))
+
+        assertThat(sut.value(KEY)).isEqualTo("12.0")
+        assertThat(createSut().value(KEY)).isEqualTo("12.0")
+        verify(restClient, never()).fetchConfig(any(), any())
+    }
+
+    @Test
+    fun `given an override over a fetched value, when removing all overrides, then the fetched value is back after a relaunch too`() =
+        testBlocking {
+            givenFetchSucceeds()
+            val sut = createSut()
+            sut.refresh()
+            sut.setOverride(WIRE_NAME, JsonPrimitive("12.0"))
+
+            sut.removeAllOverrides()
+
+            assertThat(sut.value(KEY)).isEqualTo("11.0")
+            assertThat(createSut().value(KEY)).isEqualTo("11.0")
+        }
 
     // Saved copy
 
