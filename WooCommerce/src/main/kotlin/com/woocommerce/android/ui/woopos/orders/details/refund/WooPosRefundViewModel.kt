@@ -155,6 +155,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             val orderAndRefundsResult = fetchOrderAndRefunds()
             if (orderAndRefundsResult.isFailure) {
                 _state.value = WooPosRefundState.Error(
+                    title = R.string.woopos_refund_loading_error_title,
                     message = resourceProvider.getString(R.string.error_generic),
                     errorType = WooPosRefundState.Error.ErrorType.Loading
                 )
@@ -176,6 +177,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
                     "${paymentMethodResult.exceptionOrNull()?.message}"
                 )
                 _state.value = WooPosRefundState.Error(
+                    title = R.string.woopos_refund_loading_error_title,
                     message = resourceProvider.getString(R.string.error_generic),
                     errorType = WooPosRefundState.Error.ErrorType.Loading
                 )
@@ -622,6 +624,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosAnalyticsEvent.Event.RefundProcessingPreconditionFailed(refundFlow, reason)
         )
         _state.value = WooPosRefundState.Error(
+            title = R.string.woopos_refund_creating_error_title,
             message = resourceProvider.getString(R.string.error_generic),
             errorType = WooPosRefundState.Error.ErrorType.Processing
         )
