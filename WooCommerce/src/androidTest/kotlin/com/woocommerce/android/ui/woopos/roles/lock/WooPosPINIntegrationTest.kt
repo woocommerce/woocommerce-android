@@ -324,15 +324,17 @@ class WooPosPINIntegrationTest {
     }
 
     private fun createSession(limiter: WooPosLocalRateLimiter): WooPosAccessSession {
+        lateinit var session: WooPosAccessSession
         val analytics = WooPosRolesAnalyticsTracker(
             analyticsTracker,
-            flags,
+            { session },
             store,
             selectedSite,
             WooPosAppPinningState(context),
             limiter,
         )
-        return WooPosAccessSession(flags, selectedSite, limiter, analytics, lockSettings)
+        session = WooPosAccessSession(flags, selectedSite, limiter, analytics, lockSettings)
+        return session
     }
 
     @Suppress("DEPRECATION")

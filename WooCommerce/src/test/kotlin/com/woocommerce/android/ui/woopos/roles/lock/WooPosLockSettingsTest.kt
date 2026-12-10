@@ -47,6 +47,41 @@ class WooPosLockSettingsTest {
     }
 
     @Test
+    fun `given authentication wins, when queued cleanup runs, then current lock settings remain`() = runTest {
+        // GIVEN
+        lockSettings.setPOSActive(SITE_ID, true) { true }
+        lockSettings.update(SITE_ID) { it.copy(locksAfterSale = true) }
+
+        // WHEN
+        lockSettings.clear { false }
+
+        // THEN
+        assertThat(lockSettings.shouldReopenPOS(SITE_ID)).isTrue()
+        assertThat(lockSettings.preferences(SITE_ID).first().locksAfterSale).isTrue()
+    }
+
+    @Test
+    fun `given settings for two stores, when local protection data is cleared, then defaults return and other POS data stays`() = runTest {
+        // GIVEN
+        val other = intPreferencesKey("catalog_sync_version")
+        dataStore.edit { it[other] = 3 }
+        listOf(SITE_ID, SITE_ID + 1).forEach { id ->
+            lockSettings.setPOSActive(id, true) { true }
+            lockSettings.update(id) { it.copy(locksInBackground = false, locksAfterSale = true) }
+        }
+
+        // WHEN
+        lockSettings.clear()
+
+        // THEN
+        listOf(SITE_ID, SITE_ID + 1).forEach { id ->
+            assertThat(lockSettings.shouldReopenPOS(id)).isFalse()
+            assertThat(lockSettings.preferences(id).first()).isEqualTo(WooPosLockPreferences())
+        }
+        assertThat(dataStore.data.first()[other]).isEqualTo(3)
+    }
+
+    @Test
     fun `given active POS, when its marker is cleared, then only that store stops reopening`() = runTest {
         // GIVEN
         lockSettings.setPOSActive(SITE_ID, true) { true }

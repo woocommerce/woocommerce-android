@@ -80,10 +80,10 @@ class AccountRepositoryTest : BaseUnitTest() {
     private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher = mock()
     private val notificationMessageHandler: NotificationMessageHandler = mock()
     private val localPINStore: WooPosLocalPINStore = mock {
-        on { clearAll() } doReturn Result.success(Unit)
+        on { clearAll(any()) } doReturn Result.success(Unit)
     }
     private val rateLimiter: WooPosLocalRateLimiter = mock {
-        on { clearAllAttempts() } doReturn Result.success(Unit)
+        on { clearAllAttempts(any()) } doReturn Result.success(Unit)
     }
     private val appCoroutineScope = CoroutineScope(coroutinesTestRule.testDispatcher)
     private val dispatcher = FakeDispatcher().apply {
@@ -112,7 +112,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         registerDevice = registerDevice,
         posDataStore = posDataStore,
         analyticsTracker = analyticsTracker,
-        clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter),
+        clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter, mock()),
         remoteFeatureFlagRepository = remoteFeatureFlagRepository,
         loggedOutFeatureFlagsFetcher = loggedOutFeatureFlagsFetcher,
         notificationMessageHandler = notificationMessageHandler,
@@ -124,8 +124,8 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(repository.logout()).isTrue()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+        verify(rateLimiter).clearAllAttempts(any())
     }
 
     @Test
@@ -133,7 +133,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         // GIVEN
         val gate = CompletableDeferred<Unit>()
         var erased = false
-        whenever(localPINStore.clearAll()).doSuspendableAnswer {
+        whenever(localPINStore.clearAll(any())).doSuspendableAnswer {
             gate.await()
             erased = true
             Result.success(Unit)
@@ -154,14 +154,14 @@ class AccountRepositoryTest : BaseUnitTest() {
     fun `given PIN erasure fails after sign out, when logging out, then logout still succeeds`() = testBlocking {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
-        whenever(localPINStore.clearAll()).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        whenever(localPINStore.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
 
         // WHEN
         assertThat(repository.logout()).isTrue()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+        verify(rateLimiter, never()).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -183,7 +183,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(repository.logout()).isFalse()
 
         // THEN
-        verify(localPINStore, never()).clearAll()
+        verify(localPINStore, never()).clearAll(any())
         verify(selectedSite, never()).reset()
     }
 
@@ -191,14 +191,14 @@ class AccountRepositoryTest : BaseUnitTest() {
     fun `given account closes but PIN erasure fails, when closing account, then closure remains successful`() = testBlocking {
         // GIVEN
         whenever(closeAccountStore.closeAccount()).thenReturn(CloseAccountStore.CloseAccountResult())
-        whenever(localPINStore.clearAll()).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        whenever(localPINStore.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
 
         // WHEN
         assertThat(repository.closeAccount()).isEqualTo(AccountRepository.CloseAccountResult.Success)
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+        verify(rateLimiter, never()).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -219,8 +219,8 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         assertThat(logout.isCancelled).isTrue()
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+        verify(rateLimiter).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -244,8 +244,8 @@ class AccountRepositoryTest : BaseUnitTest() {
         advanceUntilIdle()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+        verify(rateLimiter).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -254,7 +254,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
         val gate = CompletableDeferred<Unit>()
-        whenever(localPINStore.clearAll()).doSuspendableAnswer {
+        whenever(localPINStore.clearAll(any())).doSuspendableAnswer {
             gate.await()
             Result.success(Unit)
         }
@@ -269,8 +269,8 @@ class AccountRepositoryTest : BaseUnitTest() {
         gate.complete(Unit)
         assertThat(result.await()).isTrue()
         inOrder(localPINStore, rateLimiter, selectedSite) {
-            verify(localPINStore).clearAll()
-            verify(rateLimiter).clearAllAttempts()
+            verify(localPINStore).clearAll(any())
+            verify(rateLimiter).clearAllAttempts(any())
             verify(selectedSite).reset()
         }
     }
