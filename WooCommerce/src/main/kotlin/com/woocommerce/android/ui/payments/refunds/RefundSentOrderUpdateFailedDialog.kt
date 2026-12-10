@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.payments.refunds
 
 import android.app.Dialog
 import android.os.Bundle
-import android.view.LayoutInflater
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -17,7 +16,7 @@ class RefundSentOrderUpdateFailedDialog : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val binding = ConfirmationDialogBinding.inflate(LayoutInflater.from(requireContext()))
+        val binding = ConfirmationDialogBinding.inflate(layoutInflater)
         binding.confirmationDialogHeader.setText(R.string.order_refunds_refund_sent_order_update_failed_title)
         binding.confirmationDialogMessage.setText(R.string.order_refunds_refund_sent_order_update_failed_message)
 
