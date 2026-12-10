@@ -83,6 +83,7 @@ class WooPosReceiptPrinterSetupDialogTest {
             WooPosTheme {
                 WooPosReceiptPrinterSetupDialogContent(
                     state = state,
+                    keepBehindLock = false,
                     onDismiss = {},
                     onGrantPermissionClicked = {},
                     onOpenAppSettingsClicked = {},

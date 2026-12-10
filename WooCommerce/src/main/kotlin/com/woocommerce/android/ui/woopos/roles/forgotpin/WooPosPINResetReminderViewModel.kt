@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.woopos.roles.forgotpin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +17,7 @@ import javax.inject.Inject
 class WooPosPINResetReminderViewModel @Inject constructor(
     private val reminder: WooPosPINResetReminder,
     private val accessSession: WooPosAccessSession,
+    private val analytics: WooPosRolesAnalyticsTracker,
 ) : ViewModel() {
     private val host = MutableStateFlow<Host?>(null)
     private val _state = MutableStateFlow<Presentation>(Presentation.Waiting)
@@ -61,6 +64,7 @@ class WooPosPINResetReminderViewModel @Inject constructor(
         if (!canPresent()) return
         _state.value = Presentation.Presented(ready.pending, isVisible = true)
         viewModelScope.launch {
+            analytics.track(Event.PINRecoveryReminderShown)
             if (!reminder.consume(ready.pending) && !reminder.isCurrent(ready.pending)) {
                 val current = _state.value as? Presentation.Presented
                 if (current?.pending == ready.pending) _state.compareAndSet(current, Presentation.Dismissed)

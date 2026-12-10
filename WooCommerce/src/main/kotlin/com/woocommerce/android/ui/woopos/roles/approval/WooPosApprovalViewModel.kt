@@ -8,6 +8,9 @@ import com.woocommerce.android.ui.woopos.roles.pin.PIN_COUNTDOWN_INTERVAL_MILLIS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.PINFailureReason
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -23,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class WooPosApprovalViewModel @Inject constructor(
     private val accessSession: WooPosAccessSession,
+    private val analytics: WooPosRolesAnalyticsTracker,
 ) : ViewModel() {
     private val _state = MutableStateFlow<WooPosApprovalState?>(null)
     internal val state = _state.asStateFlow()
@@ -73,10 +77,13 @@ class WooPosApprovalViewModel @Inject constructor(
 
     private fun beginApproval(action: WooPosApprovalAction, perform: suspend () -> Boolean) {
         val scope = accessSession.approvalScope() ?: return
-        val request = PendingAction(scope, action, perform)
+        val request = PendingAction(scope, action, accessSession.approvalAnalyticsProperties(), perform)
         pending = request
         _state.value = WooPosApprovalState(action, WooPosPINEntryStatus.Initializing)
-        job = viewModelScope.launch { refreshWait(request) }
+        job = viewModelScope.launch {
+            analytics.track(Event.ApprovalRequested(action.capability, request.requesterProperties))
+            refreshWait(request)
+        }
     }
 
     internal fun onUIEvent(event: WooPosApprovalUIEvent) {
@@ -106,10 +113,9 @@ class WooPosApprovalViewModel @Inject constructor(
                 dismiss()
                 return@launch
             }
+            trackApprovalResult(request, result)
             when (result) {
-                is WooPosLocalRateLimiterResult.Authenticated -> {
-                    complete(request)
-                }
+                is WooPosLocalRateLimiterResult.Authenticated -> complete(request)
                 is WooPosLocalRateLimiterResult.Incorrect ->
                     if (result.remainingSeconds > 0) {
                         waitAndRefresh(request, result.remainingSeconds)
@@ -121,6 +127,27 @@ class WooPosApprovalViewModel @Inject constructor(
                 WooPosLocalRateLimiterResult.Unavailable -> show(request, WooPosPINEntryStatus.StorageUnavailable)
             }
         }
+    }
+
+    private fun trackApprovalResult(request: PendingAction, result: WooPosLocalRateLimiterResult) {
+        val event = when (result) {
+            is WooPosLocalRateLimiterResult.Authenticated ->
+                Event.ApprovalGranted(request.action.capability, request.requesterProperties)
+            is WooPosLocalRateLimiterResult.Incorrect -> Event.ApprovalFailed(
+                request.action.capability,
+                if (result.remainingSeconds > 0) PINFailureReason.RATE_LIMITED else PINFailureReason.INCORRECT_PIN,
+                result.remainingSeconds.takeIf { it > 0 },
+            )
+            is WooPosLocalRateLimiterResult.Waiting -> Event.ApprovalFailed(
+                request.action.capability,
+                PINFailureReason.RATE_LIMITED,
+                result.remainingSeconds
+            )
+            WooPosLocalRateLimiterResult.Unavailable,
+            WooPosLocalRateLimiterResult.ProtectionOff ->
+                Event.ApprovalFailed(request.action.capability, PINFailureReason.VERIFICATION_ERROR)
+        }
+        analytics.track(event)
     }
 
     private suspend fun complete(request: PendingAction) {
@@ -196,6 +223,7 @@ class WooPosApprovalViewModel @Inject constructor(
     private class PendingAction(
         val scope: WooPosAccessSession.ApprovalScope,
         val action: WooPosApprovalAction,
+        val requesterProperties: Map<String, Any>,
         val perform: suspend () -> Boolean,
     )
 }

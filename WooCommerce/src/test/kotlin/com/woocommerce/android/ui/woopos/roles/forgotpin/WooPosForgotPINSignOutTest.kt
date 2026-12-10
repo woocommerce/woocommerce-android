@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.woopos.roles.forgotpin
 import com.woocommerce.android.ui.appwidgets.WidgetUpdater
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.payments.cardreader.ClearCardReaderDataAction
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -15,6 +17,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class WooPosForgotPINSignOutTest {
+    private val analytics: WooPosRolesAnalyticsTracker = mock()
     private val reminder: WooPosPINResetReminder = mock {
         on { savePending() } doReturn PENDING_REMINDER
     }
@@ -26,6 +29,7 @@ class WooPosForgotPINSignOutTest {
         accountRepository,
         clearCardReaderData,
         statsWidgetUpdaters,
+        analytics,
     )
 
     @Test
@@ -39,7 +43,8 @@ class WooPosForgotPINSignOutTest {
 
             // THEN
             assertThat(result).isTrue()
-            inOrder(reminder, accountRepository, clearCardReaderData) {
+            inOrder(analytics, reminder, accountRepository, clearCardReaderData) {
+                verify(analytics).track(Event.ForgotPINSignOutTapped)
                 verify(reminder).savePending()
                 verify(accountRepository).logout()
                 verify(clearCardReaderData).invoke()

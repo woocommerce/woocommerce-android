@@ -24,6 +24,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 fun WooPosErrorScreen(
     modifier: Modifier = Modifier,
     icon: ImageVector = WooPosIcons.ErrorX,
+    iconContentDescription: String? = stringResource(id = R.string.woopos_error_icon_content_description),
     message: String,
     reason: String,
     primaryButton: WooPosErrorScreenButtonState? = null,
@@ -33,7 +34,7 @@ fun WooPosErrorScreen(
         Icon(
             modifier = Modifier.size(WooPosComponentSize.Small.value),
             imageVector = icon,
-            contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
+            contentDescription = iconContentDescription,
             tint = WooPosTheme.colors.unspecified,
         )
 
