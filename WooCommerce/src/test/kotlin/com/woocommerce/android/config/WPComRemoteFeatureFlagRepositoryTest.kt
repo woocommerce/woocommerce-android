@@ -2,15 +2,20 @@ package com.woocommerce.android.config
 
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.network.rest.wpcom.mobile.FeatureFlagsError
@@ -92,6 +97,33 @@ class WPComRemoteFeatureFlagRepositoryTest : BaseUnitTest() {
                 marketingVersion = any(),
                 platform = any()
             )
+        }
+
+    @Test
+    fun `when clearCachedFeatureFlags is called, then the store clears the cached flags`() = testBlocking {
+        sut.clearCachedFeatureFlags()
+
+        verify(featureFlagStore).clearFeatureFlags()
+    }
+
+    @Test
+    fun `given a fetch is in progress, when clearCachedFeatureFlags is called, then it clears after the fetch ends`() =
+        testBlocking {
+            val fetchDone = CompletableDeferred<Unit>()
+            featureFlagStore.stub {
+                on { fetchFeatureFlags(any(), any(), any(), any(), any()) } doSuspendableAnswer {
+                    fetchDone.await()
+                    FeatureFlagsStore.FeatureFlagsResult(emptyMap())
+                }
+            }
+            launch { sut.fetchAndCacheFeatureFlags() }
+
+            val clearJob = launch { sut.clearCachedFeatureFlags() }
+            verify(featureFlagStore, never()).clearFeatureFlags()
+
+            fetchDone.complete(Unit)
+            clearJob.join()
+            verify(featureFlagStore).clearFeatureFlags()
         }
 
     private companion object {

@@ -14,6 +14,7 @@
 - [*] Orders: a product or variation that was deleted from the store is now removed from a new order with a message naming it, instead of "Unable to save changes" [https://github.com/woocommerce/woocommerce-android/pull/16961]
 - [*] Orders: fixed a crash when opening the order list offline after more than 1,000 orders had loaded [https://github.com/woocommerce/woocommerce-android/pull/16990]
 - [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
+- [Internal] Remote feature flags are now fetched while logged out and cleared on logout [https://github.com/woocommerce/woocommerce-android/pull/16975]
 - [Internal] Opening a store's login link while logged in to another store now asks to log out first, like scanning a login QR code does [https://github.com/woocommerce/woocommerce-android/pull/16968]
 - [Internal] Magic login links opened while logged in no longer switch the app to another account; only a store logged in with site credentials accepts the link its Jetpack setup just sent [https://github.com/woocommerce/woocommerce-android/pull/16918]
 - [*] [POS] Learn more in the onboarding guide plays new videos made for phones and tablets [https://github.com/woocommerce/woocommerce-android/pull/16993]
