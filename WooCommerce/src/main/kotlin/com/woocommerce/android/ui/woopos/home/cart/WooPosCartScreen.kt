@@ -13,15 +13,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -51,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,9 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.isNotNullOrEmpty
@@ -110,39 +110,56 @@ fun WooPosCartScreen(
 }
 
 @Composable
+@Suppress("DestructuringDeclarationWithTooManyEntries")
 fun WooPosCartScreen(
     modifier: Modifier = Modifier,
     state: WooPosCartState,
     onUIEvent: (WooPosCartUIEvent) -> Unit,
     presentation: WooPosCartPresentation,
 ) {
-    Box(
+    ConstraintLayout(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceBright)
     ) {
-        if (state.body == WooPosCartState.Body.Empty) {
-            CartBodyEmpty(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxHeight(),
-                onBarcodeSetupClicked = { onUIEvent(WooPosCartUIEvent.BarcodeSetupClicked) }
-            )
-        }
+        val (toolbar, body, checkoutButton) = createRefs()
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            CartToolbar(
-                toolbar = state.toolbar,
-                onClearAllClicked = { onUIEvent(WooPosCartUIEvent.ClearAllClicked) },
-                onBackClicked = { onUIEvent(WooPosCartUIEvent.BackClicked) },
-                presentation = presentation,
-            )
+        CartToolbar(
+            modifier = Modifier.constrainAs(toolbar) {
+                top.linkTo(parent.top)
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+            },
+            toolbar = state.toolbar,
+            onClearAllClicked = { onUIEvent(WooPosCartUIEvent.ClearAllClicked) },
+            onBackClicked = { onUIEvent(WooPosCartUIEvent.BackClicked) },
+            presentation = presentation,
+        )
 
-            if (state.body is WooPosCartState.Body.WithItems) {
+        when (state.body) {
+            WooPosCartState.Body.Empty -> {
+                CartBodyEmpty(
+                    modifier = Modifier.constrainAs(body) {
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        height = Dimension.fillToConstraints
+                    },
+                    onBarcodeSetupClicked = { onUIEvent(WooPosCartUIEvent.BarcodeSetupClicked) }
+                )
+            }
+
+            is WooPosCartState.Body.WithItems -> {
+                val productsTopMargin = WooPosSpacing.Large.value
                 CartBodyWithItems(
-                    modifier = Modifier
-                        .padding(top = WooPosSpacing.Large.value)
-                        .weight(1f),
+                    modifier = Modifier.constrainAs(body) {
+                        top.linkTo(toolbar.bottom, margin = productsTopMargin)
+                        bottom.linkTo(parent.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        height = Dimension.fillToConstraints
+                    },
                     items = state.body.itemsInCart,
                     areItemsRemovable = state.areItemsRemovable,
                     isCustomAmountDiscountNotAppliedNoteVisible = state.isCustomAmountDiscountNotAppliedNoteVisible,
@@ -159,7 +176,11 @@ fun WooPosCartScreen(
                     exit = fadeOut(animationSpec = tween(300)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
+                        .constrainAs(checkoutButton) {
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                        }
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceBright,
@@ -334,6 +355,7 @@ private fun ScrollToTopHandler(
 }
 
 @Composable
+@Suppress("DestructuringDeclarationWithTooManyEntries")
 private fun CartToolbar(
     modifier: Modifier = Modifier,
     toolbar: WooPosCartState.Toolbar,
@@ -358,26 +380,38 @@ private fun CartToolbar(
         label = "phoneTitleMargin"
     )
 
-    Row(
+    ConstraintLayout(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .height(WooPosComponentSize.XSmall.value),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(WooPosComponentSize.XSmall.value)
     ) {
+        val (backButton, title, spacer, itemsCount, clearAllButton) = createRefs()
+
         when (presentation) {
-            WooPosCartPresentation.Pane -> PaneToolbarTitle(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                isBackIconVisible = isBackIconVisible,
-                iconSize = iconSize,
-                titleOffset = titleOffset,
-                onBackClicked = onBackClicked,
-            )
-            is WooPosCartPresentation.PhoneSheet -> Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
+            WooPosCartPresentation.Pane -> AnimatedVisibility(
+                visible = isBackIconVisible,
+                enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(),
+                exit = fadeOut(animationSpec = tween(300)) + shrinkHorizontally()
+            ) {
+                WooPosBackButton(
+                    modifier = Modifier
+                        .constrainAs(backButton) {
+                            start.linkTo(parent.start)
+                            centerVerticallyTo(parent)
+                        }
+                        .padding(start = WooPosSpacing.Small.value),
+                    contentDescription = stringResource(R.string.woopos_cart_back_content_description),
+                    iconModifier = Modifier
+                        .size(iconSize)
+                        .offset(y = 4.dp)
+                ) { onBackClicked() }
+            }
+            is WooPosCartPresentation.PhoneSheet -> Box(
+                modifier = Modifier.constrainAs(backButton) {
+                    start.linkTo(parent.start)
+                    centerVerticallyTo(parent)
+                }
             ) {
                 AnimatedVisibility(
                     visible = isBackIconVisible,
@@ -390,13 +424,42 @@ private fun CartToolbar(
                         onClick = presentation.onBack,
                     )
                 }
-                CartTitle(
-                    modifier = Modifier.padding(start = phoneTitleMargin, end = WooPosSpacing.XSmall.value)
-                )
             }
         }
 
+        WooPosText(
+            text = stringResource(R.string.woopos_cart_title),
+            style = WooPosTypography.Heading,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier
+                .constrainAs(title) {
+                    when (presentation) {
+                        WooPosCartPresentation.Pane -> start.linkTo(parent.start, margin = titleOffset)
+                        is WooPosCartPresentation.PhoneSheet -> start.linkTo(backButton.end, margin = phoneTitleMargin)
+                    }
+                    centerVerticallyTo(parent)
+                }
+                .padding(
+                    start = when (presentation) {
+                        WooPosCartPresentation.Pane -> WooPosSpacing.Medium.value
+                        is WooPosCartPresentation.PhoneSheet -> 0.dp
+                    },
+                    end = WooPosSpacing.XSmall.value,
+                )
+        )
+
+        Spacer(
+            modifier = Modifier
+                .constrainAs(spacer) {
+                    start.linkTo(title.end)
+                    end.linkTo(itemsCount.start)
+                    width = Dimension.fillToConstraints
+                }
+        )
+
         toolbar.itemsCount?.let {
+            val itemsEndMargin = WooPosSpacing.Medium.value
             WooPosText(
                 text = it,
                 style = WooPosTypography.BodySmall,
@@ -404,60 +467,32 @@ private fun CartToolbar(
                 maxLines = 1,
                 modifier = Modifier
                     .testTag(WooPosTestTags.CART_ITEMS_COUNT)
-                    .padding(end = WooPosSpacing.Medium.value)
+                    .constrainAs(itemsCount) {
+                        end.linkTo(
+                            if (toolbar.isClearAllButtonVisible) {
+                                clearAllButton.start
+                            } else {
+                                parent.end
+                            },
+                            margin = itemsEndMargin,
+                        )
+                        centerVerticallyTo(parent)
+                    }
             )
         }
 
         if (toolbar.isClearAllButtonVisible) {
             ClearCartButton(
-                modifier = Modifier.padding(end = WooPosSpacing.Medium.value),
+                modifier = Modifier
+                    .constrainAs(clearAllButton) {
+                        end.linkTo(parent.end)
+                        centerVerticallyTo(parent)
+                    }
+                    .padding(end = WooPosSpacing.Medium.value),
                 onClearCartClicked = onClearAllClicked
             )
         }
     }
-}
-
-@Composable
-private fun PaneToolbarTitle(
-    modifier: Modifier,
-    isBackIconVisible: Boolean,
-    iconSize: Dp,
-    titleOffset: Dp,
-    onBackClicked: () -> Unit,
-) {
-    Box(modifier = modifier) {
-        AnimatedVisibility(
-            visible = isBackIconVisible,
-            enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(),
-            exit = fadeOut(animationSpec = tween(300)) + shrinkHorizontally()
-        ) {
-            WooPosBackButton(
-                modifier = Modifier.padding(start = WooPosSpacing.Small.value),
-                contentDescription = stringResource(R.string.woopos_cart_back_content_description),
-                iconModifier = Modifier
-                    .size(iconSize)
-                    .offset(y = 4.dp)
-            ) { onBackClicked() }
-        }
-        CartTitle(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = titleOffset)
-                .padding(start = WooPosSpacing.Medium.value, end = WooPosSpacing.XSmall.value)
-        )
-    }
-}
-
-@Composable
-private fun CartTitle(modifier: Modifier = Modifier) {
-    WooPosText(
-        text = stringResource(R.string.woopos_cart_title),
-        style = WooPosTypography.Heading,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -540,15 +575,21 @@ private fun ProductItem(
         shadowType = ShadowType.Soft,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
     ) {
-        CartItemRow(
-            leading = {
-                WooPosItemImage(
-                    imageUrl = item.imageUrl,
-                    placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
-                    placeholderIconSize = 36.dp
-                )
-            }
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            WooPosItemImage(
+                imageUrl = item.imageUrl,
+                modifier = Modifier
+                    .width(WooPosComponentSize.Medium.value)
+                    .fillMaxHeight()
+                    .heightIn(min = WooPosComponentSize.Medium.value),
+                placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
+                placeholderIconSize = 36.dp
+            )
+
             Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
 
             Column(
@@ -643,33 +684,39 @@ private fun CouponItem(
         shadowType = ShadowType.Soft,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
     ) {
-        CartItemRow(
-            leading = {
-                Box(
-                    modifier = Modifier.background(
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(
                         when (item.validationState) {
                             CouponValidationState.Invalid -> MaterialTheme.colorScheme.error
                             CouponValidationState.Unknown -> MaterialTheme.colorScheme.surfaceDim
                             is CouponValidationState.Valid -> WooPosTheme.colors.success
                         }
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_sell_24dp),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            when (item.validationState) {
-                                CouponValidationState.Invalid -> MaterialTheme.colorScheme.onError
-                                CouponValidationState.Unknown -> WooPosTheme.colors.onSurfaceVariantLowest
-                                is CouponValidationState.Valid -> WooPosTheme.colors.onSuccess
-                            }
-                        ),
-                        modifier = Modifier.size(36.dp.toAdaptiveIconSize())
                     )
-                }
+                    .width(WooPosComponentSize.Medium.value)
+                    .fillMaxHeight()
+                    .heightIn(min = WooPosComponentSize.Medium.value),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_sell_24dp),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(
+                        when (item.validationState) {
+                            CouponValidationState.Invalid -> MaterialTheme.colorScheme.onError
+                            CouponValidationState.Unknown -> WooPosTheme.colors.onSurfaceVariantLowest
+                            is CouponValidationState.Valid -> WooPosTheme.colors.onSuccess
+                        }
+                    ),
+                    modifier = Modifier.size(36.dp.toAdaptiveIconSize())
+                )
             }
-        ) {
+
             Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
 
             Column(
@@ -759,19 +806,25 @@ private fun CustomAmountItem(
         shadowType = ShadowType.Soft,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
     ) {
-        CartItemRow(
+        Row(
             modifier = Modifier
+                .height(IntrinsicSize.Min)
                 .clickable(enabled = canRemoveItems, onClickLabel = editClickLabel) {
                     onUIEvent(WooPosCartUIEvent.EditCustomAmountClicked(item))
                 }
                 .semantics(mergeDescendants = true) { contentDescription = itemContentDescription },
-            leading = {
-                WooPosCustomAmountInitialsAvatar(
-                    name = item.name,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
-            }
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            WooPosCustomAmountInitialsAvatar(
+                name = item.name,
+                modifier = Modifier
+                    .clearAndSetSemantics { }
+                    .width(WooPosComponentSize.Medium.value)
+                    .fillMaxHeight()
+                    .heightIn(min = WooPosComponentSize.Medium.value),
+            )
+
             Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
 
             Column(
@@ -903,21 +956,27 @@ private fun ErrorItem(
         shadowType = ShadowType.Soft,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
     ) {
-        CartItemRow(
-            leading = {
-                Box(
-                    modifier = Modifier.background(MaterialTheme.colorScheme.error),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_inventory_2_24dp),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.size(36.dp.toAdaptiveIconSize())
-                    )
-                }
-            }
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.error)
+                    .width(WooPosComponentSize.Medium.value)
+                    .fillMaxHeight()
+                    .heightIn(min = WooPosComponentSize.Medium.value),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_inventory_2_24dp),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onError),
+                    modifier = Modifier.size(36.dp.toAdaptiveIconSize())
+                )
+            }
+
             Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
 
             Column(
@@ -952,39 +1011,6 @@ private fun ErrorItem(
                 RemoveItemFromCartButton(item, onUIEvent)
             }
             Spacer(modifier = Modifier.width(WooPosSpacing.Small.value))
-        }
-    }
-}
-
-/**
- * A row whose [leading] slot is a fixed-width square that stretches to the row's height.
- * Measures [content] once and sizes [leading] from it, instead of a second intrinsic measure pass.
- */
-@Composable
-private fun CartItemRow(
-    modifier: Modifier = Modifier,
-    leading: @Composable () -> Unit,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val leadingSize = WooPosComponentSize.Medium.value
-    Layout(
-        contents = listOf(
-            leading,
-            { Row(verticalAlignment = Alignment.CenterVertically, content = content) },
-        ),
-        modifier = modifier,
-    ) { (leadingMeasurables, contentMeasurables), constraints ->
-        val leadingPx = leadingSize.roundToPx()
-        val contentWidth = (constraints.maxWidth - leadingPx).coerceAtLeast(0)
-        val contentPlaceable = contentMeasurables.first().measure(
-            Constraints(minWidth = contentWidth, maxWidth = contentWidth, maxHeight = constraints.maxHeight)
-        )
-        val height = maxOf(contentPlaceable.height, leadingPx, constraints.minHeight)
-            .coerceAtMost(constraints.maxHeight)
-        val leadingPlaceable = leadingMeasurables.first().measure(Constraints.fixed(leadingPx, height))
-        layout(constraints.maxWidth, height) {
-            leadingPlaceable.placeRelative(0, 0)
-            contentPlaceable.placeRelative(leadingPx, (height - contentPlaceable.height) / 2)
         }
     }
 }
