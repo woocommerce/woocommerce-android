@@ -1,7 +1,7 @@
 package com.woocommerce.android.notifications.push
 
 import com.woocommerce.android.config.RemoteConfigKeys
-import com.woocommerce.android.config.WPComRemoteConfigRepository
+import com.woocommerce.android.config.RemoteConfigProvider
 import com.woocommerce.android.notifications.push.CheckWooPluginPushNotificationsSupport.Result
 import com.woocommerce.android.util.FetchActiveWCPluginVersion
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
@@ -23,20 +23,20 @@ class CheckWooPluginPushNotificationsSupportTest : BaseUnitTest() {
     private val getWooCorePluginCachedVersion: GetWooCorePluginCachedVersion = mock()
     private val site = SiteModel().apply { siteId = 123L }
     private val minSupportedWooVersion = RemoteConfigKeys.PushNotificationsMinWooVersion.defaultValue
-    private val remoteConfigRepository: WPComRemoteConfigRepository = mock {
+    private val remoteConfig: RemoteConfigProvider = mock {
         on { value(RemoteConfigKeys.PushNotificationsMinWooVersion) } doReturn minSupportedWooVersion
     }
 
     private val sut = CheckWooPluginPushNotificationsSupport(
         fetchActiveWCPluginVersion,
         getWooCorePluginCachedVersion,
-        remoteConfigRepository
+        remoteConfig
     )
 
     @Test
     fun `given remote config raises the minimum, when invoked, then an older version needs an update`() =
         testBlocking {
-            whenever(remoteConfigRepository.value(RemoteConfigKeys.PushNotificationsMinWooVersion)).thenReturn("11.0")
+            whenever(remoteConfig.value(RemoteConfigKeys.PushNotificationsMinWooVersion)).thenReturn("11.0")
             whenever(fetchActiveWCPluginVersion(site)).thenReturn("10.9.2")
 
             val result = sut(site, forceRefresh = true)
