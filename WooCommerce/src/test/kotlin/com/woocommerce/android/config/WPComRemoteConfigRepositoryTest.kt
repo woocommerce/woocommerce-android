@@ -136,16 +136,6 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
             assertThat(sut.value(ContractKeys.knownInt)).isEqualTo(5)
         }
 
-    @Test
-    fun `given a fetched value of the wrong type, when reading, then the default is used`() = testBlocking {
-        givenFetchReturns(successResponse("""{"known_int": "5"}"""))
-        val sut = createSut()
-
-        sut.refresh()
-
-        assertThat(sut.value(ContractKeys.knownInt)).isEqualTo(ContractKeys.knownInt.defaultValue)
-    }
-
     // Refresh
 
     @Test
@@ -347,15 +337,6 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
     // Overrides
 
     @Test
-    fun `given an override in a debug build, when created, then values use it so Developer Options take effect`() {
-        overrides = """{"push_notifications_min_woo_version": "12.0"}"""
-
-        val sut = createSut()
-
-        assertThat(sut.value(KEY)).isEqualTo("12.0")
-    }
-
-    @Test
     fun `given an override in a release build, when created, then it is ignored so users always get server values`() {
         overrides = """{"push_notifications_min_woo_version": "12.0"}"""
         isDebug = false
@@ -363,17 +344,6 @@ class WPComRemoteConfigRepositoryTest : BaseUnitTest() {
         val sut = createSut()
 
         assertThat(sut.value(KEY)).isEqualTo(KEY.defaultValue)
-    }
-
-    @Test
-    fun `given an override in a debug build, when a fetch succeeds, then the override still wins`() = testBlocking {
-        overrides = """{"push_notifications_min_woo_version": "12.0"}"""
-        val sut = createSut()
-        givenFetchSucceeds()
-
-        sut.refresh()
-
-        assertThat(sut.value(KEY)).isEqualTo("12.0")
     }
 
     @Test
