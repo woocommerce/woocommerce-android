@@ -4,6 +4,7 @@
 
 26.3
 -----
+- [Internal] The minimum WooCommerce version for push notifications now comes from WordPress.com remote config, and Developer Options has a Remote config screen to view and override values [https://github.com/woocommerce/woocommerce-android/pull/17024]
 - [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds. [https://github.com/woocommerce/woocommerce-android/pull/17027]
 - [***] [POS] Receipts can now be printed on Star Micronics printers. Connect a printer in Settings › Hardware › Receipt printers, then tap Print receipt after a payment [https://github.com/woocommerce/woocommerce-android/pull/17016]
 - [*] [POS] On phones, Settings and Orders now use the same background for the list and the details, and Settings slides to the details like Orders [https://github.com/woocommerce/woocommerce-android/pull/17014]
