@@ -353,7 +353,6 @@ class WooPosCardReaderConnectionViewModelTest {
             title = "Test",
             message = "Test message",
             primaryButton = null,
-            onDismissClicked = {},
         )
         val viewModel = createViewModel()
 

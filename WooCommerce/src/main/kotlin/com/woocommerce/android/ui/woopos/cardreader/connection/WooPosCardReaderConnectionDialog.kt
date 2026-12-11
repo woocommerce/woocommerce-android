@@ -355,34 +355,38 @@ fun WooPosCardReaderConnectionDialogContent(
                     ErrorContent(
                         title = stringResource(R.string.woopos_card_reader_scanning_failed_title),
                         message = currentState.errorMessage,
-                        onRetryClicked = currentState.onRetryClicked,
-                        onCancelClicked = currentState.onCancelClicked,
+                        actions = {
+                            ErrorPrimaryAction(
+                                text = stringResource(R.string.woopos_card_reader_retry_button),
+                                onClick = currentState.onRetryClicked,
+                            )
+                        },
                     )
                 }
                 is WooPosCardReaderConnectionState.ConnectingFailed -> {
                     ErrorContent(
                         title = stringResource(R.string.woopos_card_reader_connecting_failed_title),
                         message = currentState.errorMessage,
-                        onRetryClicked = currentState.onRetryClicked,
-                        onCancelClicked = currentState.onCancelClicked,
+                        actions = {
+                            ErrorPrimaryAction(
+                                text = stringResource(R.string.woopos_card_reader_retry_button),
+                                onClick = currentState.onRetryClicked,
+                            )
+                        },
                     )
                 }
-                is WooPosCardReaderConnectionState.ConnectingFailedBatteryLow -> {
-                    BatteryLowErrorContent(
-                        onCancelClicked = currentState.onCancelClicked,
-                    )
+                WooPosCardReaderConnectionState.ConnectingFailedBatteryLow -> {
+                    BatteryLowErrorContent()
                 }
                 is WooPosCardReaderConnectionState.BluetoothDisabled -> {
                     BluetoothDisabledContent(
                         onEnableBluetoothClicked = currentState.onEnableBluetoothClicked,
-                        onCancelClicked = currentState.onCancelClicked,
                         onHintClick = onHintClick,
                     )
                 }
                 is WooPosCardReaderConnectionState.LocationDisabled -> {
                     LocationDisabledContent(
                         onEnableLocationClicked = currentState.onEnableLocationClicked,
-                        onCancelClicked = currentState.onCancelClicked,
                         onHintClick = onHintClick,
                     )
                 }
@@ -391,7 +395,6 @@ fun WooPosCardReaderConnectionDialogContent(
                         title = stringResource(R.string.woopos_card_reader_location_permission_title),
                         message = stringResource(R.string.woopos_card_reader_location_permission_message),
                         onRequestPermissionClicked = currentState.onRequestPermissionClicked,
-                        onCancelClicked = currentState.onCancelClicked,
                         onHintClick = onHintClick,
                     )
                 }
@@ -400,7 +403,6 @@ fun WooPosCardReaderConnectionDialogContent(
                         title = stringResource(R.string.woopos_card_reader_local_network_permission_title),
                         message = stringResource(R.string.woopos_card_reader_local_network_permission_message),
                         onRequestPermissionClicked = currentState.onRequestPermissionClicked,
-                        onCancelClicked = currentState.onCancelClicked,
                         onHintClick = onHintClick,
                     )
                 }
@@ -409,24 +411,21 @@ fun WooPosCardReaderConnectionDialogContent(
                         title = stringResource(R.string.woopos_card_reader_bluetooth_permission_title),
                         message = stringResource(R.string.woopos_card_reader_bluetooth_permission_message),
                         onRequestPermissionClicked = currentState.onRequestPermissionClicked,
-                        onCancelClicked = currentState.onCancelClicked,
                         onHintClick = onHintClick,
                     )
                 }
-                is WooPosCardReaderConnectionState.InvalidMerchantAddress -> {
+                WooPosCardReaderConnectionState.InvalidMerchantAddress -> {
                     ErrorContent(
                         title = stringResource(R.string.woopos_card_reader_invalid_address_title),
                         message = stringResource(R.string.woopos_card_reader_invalid_address_message),
-                        onRetryClicked = null,
-                        onCancelClicked = currentState.onCancelClicked,
+                        actions = {},
                     )
                 }
-                is WooPosCardReaderConnectionState.InvalidPostalCode -> {
+                WooPosCardReaderConnectionState.InvalidPostalCode -> {
                     ErrorContent(
                         title = stringResource(R.string.woopos_card_reader_invalid_postal_code_title),
                         message = stringResource(R.string.woopos_card_reader_invalid_postal_code_message),
-                        onRetryClicked = null,
-                        onCancelClicked = currentState.onCancelClicked,
+                        actions = {},
                     )
                 }
                 is WooPosCardReaderConnectionState.UpdateRequired -> {
@@ -448,8 +447,12 @@ fun WooPosCardReaderConnectionDialogContent(
                     ErrorContent(
                         title = stringResource(R.string.woopos_card_reader_update_failed_title),
                         message = currentState.errorMessage,
-                        onRetryClicked = currentState.onRetryClicked,
-                        onCancelClicked = currentState.onCancelClicked,
+                        actions = {
+                            ErrorPrimaryAction(
+                                text = stringResource(R.string.woopos_card_reader_retry_button),
+                                onClick = currentState.onRetryClicked,
+                            )
+                        },
                     )
                 }
                 is WooPosCardReaderConnectionState.UpdateFailedBatteryLow -> {
@@ -462,9 +465,11 @@ fun WooPosCardReaderConnectionDialogContent(
                     ErrorContent(
                         title = currentState.title,
                         message = currentState.message,
-                        onRetryClicked = currentState.primaryButton?.onClick,
-                        onCancelClicked = currentState.onDismissClicked,
-                        retryButtonLabel = currentState.primaryButton?.label,
+                        actions = {
+                            currentState.primaryButton?.let { button ->
+                                ErrorPrimaryAction(text = button.label, onClick = button.onClick)
+                            }
+                        },
                     )
                 }
             }
@@ -696,9 +701,7 @@ private fun ConnectedContent(readerName: String) {
 private fun ErrorContent(
     title: String,
     message: String,
-    onRetryClicked: (() -> Unit)?,
-    onCancelClicked: () -> Unit,
-    retryButtonLabel: String? = null,
+    actions: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val linkColor = MaterialTheme.colorScheme.primary
@@ -706,24 +709,7 @@ private fun ErrorContent(
     CardReaderDialogContent(
         title = title,
         icon = WooPosIcons.CardReaderError,
-        actions = {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-            if (onRetryClicked != null) {
-                WooPosButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = retryButtonLabel ?: stringResource(R.string.woopos_card_reader_retry_button),
-                    onClick = onRetryClicked,
-                )
-                Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-            }
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_button),
-                onClick = onCancelClicked,
-            )
-        },
+        actions = actions,
     ) {
         val annotatedMessage = buildAnnotatedStringWithLinks(
             text = message,
@@ -743,21 +729,28 @@ private fun ErrorContent(
 }
 
 @Composable
-private fun BatteryLowErrorContent(
-    onCancelClicked: () -> Unit,
-) {
+private fun BatteryLowErrorContent() {
     ErrorContent(
         title = stringResource(R.string.woopos_card_reader_battery_low_title),
         message = stringResource(R.string.woopos_card_reader_battery_low_message),
-        onRetryClicked = null,
-        onCancelClicked = onCancelClicked,
+        actions = {},
+    )
+}
+
+@Composable
+private fun ErrorPrimaryAction(text: String, onClick: () -> Unit) {
+    Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+    WooPosButton(
+        modifier = Modifier.fillMaxWidth(),
+        text = text,
+        onClick = onClick,
     )
 }
 
 @Composable
 private fun BluetoothDisabledContent(
     onEnableBluetoothClicked: () -> Unit,
-    onCancelClicked: () -> Unit,
     onHintClick: () -> Unit,
 ) {
     CardReaderDialogContent(
@@ -770,14 +763,6 @@ private fun BluetoothDisabledContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(R.string.woopos_card_reader_enable_bluetooth_button),
                 onClick = onEnableBluetoothClicked,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_button),
-                onClick = onCancelClicked,
             )
         },
         hint = {
@@ -799,7 +784,6 @@ private fun BluetoothDisabledContent(
 @Composable
 private fun LocationDisabledContent(
     onEnableLocationClicked: () -> Unit,
-    onCancelClicked: () -> Unit,
     onHintClick: () -> Unit,
 ) {
     CardReaderDialogContent(
@@ -812,14 +796,6 @@ private fun LocationDisabledContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(R.string.woopos_card_reader_enable_location_button),
                 onClick = onEnableLocationClicked,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_button),
-                onClick = onCancelClicked,
             )
         },
         hint = {
@@ -843,7 +819,6 @@ private fun MissingPermissionContent(
     title: String,
     message: String,
     onRequestPermissionClicked: () -> Unit,
-    onCancelClicked: () -> Unit,
     onHintClick: () -> Unit,
 ) {
     CardReaderDialogContent(
@@ -856,14 +831,6 @@ private fun MissingPermissionContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(R.string.woopos_card_reader_grant_permission_button),
                 onClick = onRequestPermissionClicked,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_button),
-                onClick = onCancelClicked,
             )
         },
         hint = {
@@ -1001,8 +968,15 @@ private fun UpdateBatteryLowErrorContent(
     ErrorContent(
         title = stringResource(R.string.woopos_card_reader_update_failed_title),
         message = batteryMessage,
-        onRetryClicked = null,
-        onCancelClicked = onCancelClicked,
+        actions = {
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_card_reader_cancel_button),
+                onClick = onCancelClicked,
+            )
+        },
     )
 }
 
@@ -1218,7 +1192,6 @@ fun WooPosCardReaderConnectionDialogConnectingFailedPreview() {
             state = WooPosCardReaderConnectionState.ConnectingFailed(
                 errorMessage = "The reader has a critically low battery. Please charge the reader before use.",
                 onRetryClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1233,9 +1206,7 @@ fun WooPosCardReaderConnectionDialogBatteryLowPreview() {
         WooPosCardReaderConnectionDialogContent(
             isVisible = true,
             phoneStyle = cardReaderConnectionPhoneStyle(),
-            state = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow(
-                onCancelClicked = {},
-            ),
+            state = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
             onBackPressed = {},
             onDismiss = {},
         )
@@ -1251,7 +1222,6 @@ fun WooPosCardReaderConnectionDialogBluetoothDisabledPreview() {
             phoneStyle = cardReaderConnectionPhoneStyle(),
             state = WooPosCardReaderConnectionState.BluetoothDisabled(
                 onEnableBluetoothClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1268,7 +1238,6 @@ fun WooPosCardReaderConnectionDialogLocationDisabledPreview() {
             phoneStyle = cardReaderConnectionPhoneStyle(),
             state = WooPosCardReaderConnectionState.LocationDisabled(
                 onEnableLocationClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1285,7 +1254,6 @@ fun WooPosCardReaderConnectionDialogMissingBluetoothPermissionPreview() {
             phoneStyle = cardReaderConnectionPhoneStyle(),
             state = WooPosCardReaderConnectionState.MissingBluetoothPermission(
                 onRequestPermissionClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1312,7 +1280,6 @@ fun WooPosCardReaderConnectionDialogMissingLocalNetworkPermissionPreview() {
                     siteUrlHash = null,
                 ),
                 onRequestPermissionClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1329,7 +1296,6 @@ fun WooPosCardReaderConnectionDialogMissingLocationPermissionPreview() {
             phoneStyle = cardReaderConnectionPhoneStyle(),
             state = WooPosCardReaderConnectionState.MissingLocationPermission(
                 onRequestPermissionClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1395,7 +1361,6 @@ fun WooPosCardReaderConnectionDialogUpdateFailedPreview() {
             state = WooPosCardReaderConnectionState.UpdateFailed(
                 errorMessage = "Software update failed. Please try again.",
                 onRetryClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1413,7 +1378,6 @@ fun WooPosCardReaderConnectionDialogScanningFailedPreview() {
             state = WooPosCardReaderConnectionState.ScanningFailed(
                 errorMessage = "Could not find any card readers. Please try again.",
                 onRetryClicked = {},
-                onCancelClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
@@ -1428,9 +1392,7 @@ fun WooPosCardReaderConnectionDialogInvalidAddressPreview() {
         WooPosCardReaderConnectionDialogContent(
             isVisible = true,
             phoneStyle = cardReaderConnectionPhoneStyle(),
-            state = WooPosCardReaderConnectionState.InvalidMerchantAddress(
-                onCancelClicked = {},
-            ),
+            state = WooPosCardReaderConnectionState.InvalidMerchantAddress,
             onBackPressed = {},
             onDismiss = {},
         )
@@ -1444,9 +1406,7 @@ fun WooPosCardReaderConnectionDialogInvalidPostalCodePreview() {
         WooPosCardReaderConnectionDialogContent(
             isVisible = true,
             phoneStyle = cardReaderConnectionPhoneStyle(),
-            state = WooPosCardReaderConnectionState.InvalidPostalCode(
-                onCancelClicked = {},
-            ),
+            state = WooPosCardReaderConnectionState.InvalidPostalCode,
             onBackPressed = {},
             onDismiss = {},
         )
@@ -1468,7 +1428,6 @@ fun WooPosCardReaderConnectionDialogOnboardingErrorPreview() {
                     label = "Skip",
                     onClick = {},
                 ),
-                onDismissClicked = {},
             ),
             onBackPressed = {},
             onDismiss = {},
