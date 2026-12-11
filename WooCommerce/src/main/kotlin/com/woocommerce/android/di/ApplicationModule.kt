@@ -6,7 +6,9 @@ import com.google.firebase.remoteconfig.remoteConfig
 import com.woocommerce.android.analytics.ExperimentTracker
 import com.woocommerce.android.analytics.FirebaseTracker
 import com.woocommerce.android.config.FirebaseRemoteConfigRepository
+import com.woocommerce.android.config.RemoteConfigProvider
 import com.woocommerce.android.config.RemoteConfigRepository
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.tracker.DataStoreTrackerRepository
 import com.woocommerce.android.tracker.TrackerRepository
 import dagger.Binds
@@ -47,6 +49,9 @@ abstract class ApplicationModule {
 
     @Binds
     abstract fun bindRemoteConfigRepository(repository: FirebaseRemoteConfigRepository): RemoteConfigRepository
+
+    @Binds
+    abstract fun bindRemoteConfigProvider(repository: WPComRemoteConfigRepository): RemoteConfigProvider
 
     @Binds
     abstract fun bindFirebaseTracker(tracker: FirebaseTracker): ExperimentTracker

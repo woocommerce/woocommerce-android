@@ -69,6 +69,10 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var remoteFeatureFlagsDeviceId by AppPrefs::remoteFeatureFlagsDeviceId
 
+    var remoteConfigSavedConfig by AppPrefs::remoteConfigSavedConfig
+
+    var remoteConfigOverrides by AppPrefs::remoteConfigOverrides
+
     var isInstallReferrerChecked by AppPrefs::isInstallReferrerChecked
 
     var debugInstallReferrerOverride by AppPrefs::debugInstallReferrerOverride
