@@ -7,6 +7,7 @@ import com.woocommerce.android.R
  * Refund API errors returned by the wc/v3 refund preview/create endpoints, mapped to
  * cashier-facing messages. These errors usually mean the order changed since the screen was
  * loaded, for example another register refunded part of the order in the meantime.
+ * [RefundSentOrderUpdateFailed] is different: the gateway already refunded, so it must never be retried.
  *
  * Matched on the raw API error code carried by `WooError.apiErrorCode` rather than on a
  * `WooErrorType`: the codes are refund-specific, so typing them in FluxC's shared error enum
@@ -43,6 +44,11 @@ enum class WooPosRefundApiError(
     InvalidAmount(
         R.string.woopos_refund_error_invalid_amount,
         WooPosRefundState.Recovery.None,
+    ),
+
+    RefundSentOrderUpdateFailed(
+        R.string.woopos_refund_error_refund_sent_order_update_failed,
+        WooPosRefundState.Recovery.None,
     );
 
     companion object {
@@ -55,6 +61,7 @@ enum class WooPosRefundApiError(
             "woocommerce_rest_refund_exceeds_remaining" -> AmountExceedsOrderRemaining
             "woocommerce_rest_refund_total_exceeds_line" -> AmountExceedsItemRemaining
             "woocommerce_rest_invalid_refund_amount" -> InvalidAmount
+            "woocommerce_refund_post_payment_error" -> RefundSentOrderUpdateFailed
             else -> null
         }
     }
