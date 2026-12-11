@@ -27,46 +27,28 @@ sealed interface WooPosCardReaderConnectionState {
     data class ScanningFailed(
         val errorMessage: String,
         val onRetryClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class BluetoothDisabled(
         val onEnableBluetoothClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class LocationDisabled(
         val onEnableLocationClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class MissingLocationPermission(
         val onRequestPermissionClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class MissingLocalNetworkPermission(
         val phone: WooPosDiscoveredReader.Phone,
         val onRequestPermissionClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class MissingBluetoothPermission(
         val onRequestPermissionClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class ReaderFound(
         val reader: FoundReader,
@@ -105,28 +87,13 @@ sealed interface WooPosCardReaderConnectionState {
     data class ConnectingFailed(
         val errorMessage: String,
         val onRetryClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
-    data class ConnectingFailedBatteryLow(
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    data object ConnectingFailedBatteryLow : WooPosCardReaderConnectionState
 
-    data class InvalidMerchantAddress(
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    data object InvalidMerchantAddress : WooPosCardReaderConnectionState
 
-    data class InvalidPostalCode(
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    data object InvalidPostalCode : WooPosCardReaderConnectionState
 
     data class Connected(
         val readerName: String,
@@ -155,10 +122,7 @@ sealed interface WooPosCardReaderConnectionState {
     data class UpdateFailed(
         val errorMessage: String,
         val onRetryClicked: () -> Unit,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class UpdateFailedBatteryLow(
         val currentBatteryLevel: Float?,
@@ -171,10 +135,7 @@ sealed interface WooPosCardReaderConnectionState {
         val title: String,
         val message: String,
         val primaryButton: PrimaryButton?,
-        val onDismissClicked: () -> Unit,
     ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-
         data class PrimaryButton(
             val label: String,
             val onClick: () -> Unit,
