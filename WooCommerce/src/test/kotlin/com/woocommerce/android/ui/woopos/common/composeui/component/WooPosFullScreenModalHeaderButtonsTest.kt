@@ -9,10 +9,9 @@ class WooPosFullScreenModalHeaderButtonsTest {
     private val onCloseClick: () -> Unit = {}
 
     @Test
-    fun `given a title and no back, when resolving buttons, then close is before the title`() {
+    fun `given no back, when resolving buttons, then close is before the title`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            hasTitle = true,
             onBackClick = null,
             onCloseClick = onCloseClick,
         )
@@ -24,10 +23,9 @@ class WooPosFullScreenModalHeaderButtonsTest {
     }
 
     @Test
-    fun `given a title and back, when resolving buttons, then back is before the title and close is after it`() {
+    fun `given back, when resolving buttons, then back is before the title and close is after it`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            hasTitle = true,
             onBackClick = onBackClick,
             onCloseClick = onCloseClick,
         )
@@ -42,25 +40,9 @@ class WooPosFullScreenModalHeaderButtonsTest {
     }
 
     @Test
-    fun `given no title and no back, when resolving buttons, then close is at the end`() {
+    fun `given no buttons, when resolving buttons, then the header has no buttons`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            hasTitle = false,
-            onBackClick = null,
-            onCloseClick = onCloseClick,
-        )
-
-        // THEN
-        assertThat(result).isEqualTo(
-            WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(onCloseClick))
-        )
-    }
-
-    @Test
-    fun `given a title and no buttons, when resolving buttons, then the header has no buttons`() {
-        // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(
-            hasTitle = true,
             onBackClick = null,
             onCloseClick = null,
         )

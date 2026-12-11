@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -43,7 +42,7 @@ private const val ANIMATION_DURATION_MS = 300
 @Composable
 fun WooPosFullScreenModal(
     isVisible: Boolean,
-    title: String?,
+    title: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
@@ -118,13 +117,12 @@ internal data class WooPosFullScreenModalHeaderButtons(
 
     companion object {
         fun of(
-            hasTitle: Boolean,
             onBackClick: (() -> Unit)?,
             onCloseClick: (() -> Unit)?,
         ): WooPosFullScreenModalHeaderButtons {
             val back = onBackClick?.let { Button.Back(it) }
             val close = onCloseClick?.let { Button.Close(it) }
-            return when (back != null || !hasTitle) {
+            return when (back != null) {
                 true -> WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
                 false -> WooPosFullScreenModalHeaderButtons(leading = close, trailing = null)
             }
@@ -134,13 +132,12 @@ internal data class WooPosFullScreenModalHeaderButtons(
 
 @Composable
 private fun FullScreenModalHeader(
-    title: String?,
+    title: String,
     onBackClick: (() -> Unit)?,
     onCloseClick: (() -> Unit)?,
     closeButtonEnabled: Boolean,
 ) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(
-        hasTitle = title != null,
         onBackClick = onBackClick,
         onCloseClick = onCloseClick,
     )
@@ -172,25 +169,17 @@ private fun FullScreenModalHeader(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         buttons.leading?.let { headerButton(it) }
-        if (title == null) {
-            Spacer(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = WooPosIconSize.XLarge.value)
-            )
-        } else {
-            WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-        }
+        WooPosText(
+            text = title,
+            style = WooPosTypography.Heading,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+        )
         buttons.trailing?.let { headerButton(it) }
     }
 }
