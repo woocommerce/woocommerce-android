@@ -5,31 +5,67 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
 class WooPosFullScreenModalHeaderButtonsTest {
+    private val onBackClick: () -> Unit = {}
+    private val onCloseClick: () -> Unit = {}
 
     @Test
     fun `given a title and no back, when resolving buttons, then close is before the title`() {
-        // When
-        val result = WooPosFullScreenModalHeaderButtons.of(hasTitle = true, hasBack = false, hasClose = true)
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            hasTitle = true,
+            onBackClick = null,
+            onCloseClick = onCloseClick,
+        )
 
-        // Then
-        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = Button.CLOSE, trailing = null))
+        // THEN
+        assertThat(result).isEqualTo(
+            WooPosFullScreenModalHeaderButtons(leading = Button.Close(onCloseClick), trailing = null)
+        )
     }
 
     @Test
     fun `given a title and back, when resolving buttons, then back is before the title and close is after it`() {
-        // When
-        val result = WooPosFullScreenModalHeaderButtons.of(hasTitle = true, hasBack = true, hasClose = true)
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            hasTitle = true,
+            onBackClick = onBackClick,
+            onCloseClick = onCloseClick,
+        )
 
-        // Then
-        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = Button.BACK, trailing = Button.CLOSE))
+        // THEN
+        assertThat(result).isEqualTo(
+            WooPosFullScreenModalHeaderButtons(
+                leading = Button.Back(onBackClick),
+                trailing = Button.Close(onCloseClick),
+            )
+        )
     }
 
     @Test
     fun `given no title and no back, when resolving buttons, then close is at the end`() {
-        // When
-        val result = WooPosFullScreenModalHeaderButtons.of(hasTitle = false, hasBack = false, hasClose = true)
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            hasTitle = false,
+            onBackClick = null,
+            onCloseClick = onCloseClick,
+        )
 
-        // Then
-        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.CLOSE))
+        // THEN
+        assertThat(result).isEqualTo(
+            WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(onCloseClick))
+        )
+    }
+
+    @Test
+    fun `given a title and no buttons, when resolving buttons, then the header has no buttons`() {
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            hasTitle = true,
+            onBackClick = null,
+            onCloseClick = null,
+        )
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
     }
 }
