@@ -163,7 +163,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        onCloseClick = if (state.showsCloseButton()) onDismiss else null,
+        onCloseClick = onDismiss,
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {
@@ -280,11 +280,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
             }
         }
     }
-}
-
-private fun WooPosReceiptPrinterConnectionState.showsCloseButton(): Boolean = when (this) {
-    Idle, Searching, is FoundOne, is FoundMultiple, is Connecting, is Connected -> true
-    is MissingBluetoothPermission, BluetoothOff, NoPrintersFound, DiscoveryFailed, is ConnectionFailed -> false
 }
 
 internal data class SetupButton(
