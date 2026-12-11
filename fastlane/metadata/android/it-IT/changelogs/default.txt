@@ -1,2 +1,0 @@
-26.2:
-A partire da WooCommerce 11.1, gli importi dei rimborsi provengono direttamente dal tuo negozio, così rimborsi esattamente ciò che vedi. I nuovi ordini non fanno più saltare l'elenco degli ordini e puoi usare uno scanner di codici a barre esterno senza accesso alla fotocamera. In più, abbiamo introdotto correzioni per Tocca per pagare e per il pagamento nel POS e risolto il problema degli ordini a cui mancavano prodotti dopo aver disattivato plugin per le imposte come AvaTax.

@@ -1,2 +1,0 @@
-26.2:
-İade tutarları artık WooCommerce 11.1 ve üzeri sürümlerdeki mağazanızdan geliyor, dolayısıyla gördüğünüz para iadesi. Yeni siparişler artık sipariş listenizi hızlandırmıyor ve kamera erişimi olmadan harici bir barkod tarayıcısı kullanabilirsiniz. Ayrıca Tap to Pay'in ve POS'ta ödeme işleminin ve AvaTax gibi vergi eklentilerini kapattıktan sonra eksik ürünler için düzeltmeler yapın.

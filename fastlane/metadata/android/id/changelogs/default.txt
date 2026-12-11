@@ -1,2 +1,0 @@
-26.2:
-Data jumlah pengembalian dana kini diambil dari toko dengan WooCommerce versi 11.1 dan di atasnya, jadi otomatis sesuai dengan yang terlihat. Pesanan baru tidak lagi menyebabkan daftar pesanan melompat, dan Anda dapat menggunakan pemindai barcode eksternal tanpa akses kamera. Perbaikan fitur Ketuk untuk Bayar dan checkout di POS, dan penanganan masalah pesanan yang produknya hilang setelah menonaktifkan plugin pajak seperti AvaTax.
