@@ -8,7 +8,7 @@ sealed interface WooPosPhoneModalStyle {
     data object BottomSheet : WooPosPhoneModalStyle
 
     data class FullScreen(
-        val title: String,
+        val title: String?,
         val onBackClick: (() -> Unit)? = null,
     ) : WooPosPhoneModalStyle
 }

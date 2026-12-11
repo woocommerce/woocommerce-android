@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +43,7 @@ private const val ANIMATION_DURATION_MS = 300
 @Composable
 fun WooPosFullScreenModal(
     isVisible: Boolean,
-    title: String,
+    title: String?,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
@@ -132,7 +133,7 @@ internal data class WooPosFullScreenModalHeaderButtons(
 
 @Composable
 private fun FullScreenModalHeader(
-    title: String,
+    title: String?,
     onBackClick: (() -> Unit)?,
     onCloseClick: (() -> Unit)?,
     closeButtonEnabled: Boolean,
@@ -169,17 +170,20 @@ private fun FullScreenModalHeader(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         buttons.leading?.let { headerButton(it) }
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
+        when (title) {
+            null -> Spacer(modifier = Modifier.weight(1f))
+            else -> WooPosText(
+                text = title,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+        }
         buttons.trailing?.let { headerButton(it) }
     }
 }
@@ -216,6 +220,30 @@ fun WooPosFullScreenModalCloseBeforeTitlePreview() {
         WooPosFullScreenModal(
             isVisible = true,
             title = "Barcode scanner",
+            onDismissRequest = {},
+            onCloseClick = {},
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WooPosText(
+                    text = "Content in the center, buttons at the bottom.",
+                    style = WooPosTypography.BodyLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@WooPosPreview
+fun WooPosFullScreenModalNoTitlePreview() {
+    WooPosTheme {
+        WooPosFullScreenModal(
+            isVisible = true,
+            title = null,
             onDismissRequest = {},
             onCloseClick = {},
         ) {
