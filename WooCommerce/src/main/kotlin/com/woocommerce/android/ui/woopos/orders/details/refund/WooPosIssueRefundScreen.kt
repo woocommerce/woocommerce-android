@@ -1073,12 +1073,7 @@ private fun ErrorContent(
     errorState: WooPosRefundState.Error,
     modifier: Modifier = Modifier,
 ) {
-    val title = when (errorState.errorType) {
-        WooPosRefundState.Error.ErrorType.Loading ->
-            stringResource(R.string.woopos_refund_loading_error_title)
-        WooPosRefundState.Error.ErrorType.Processing ->
-            stringResource(R.string.woopos_refund_creating_error_title)
-    }
+    val title = stringResource(errorState.title)
 
     Column(
         modifier = modifier.fillMaxSize(),

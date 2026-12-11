@@ -21,7 +21,8 @@ sealed class WooPosRefundSubmissionState {
      *
      * A code that [WooPosRefundApiError] recognises makes the failure non-retryable by default:
      * those are deterministic validation rejections, so resubmitting the same request produces the
-     * same rejection. Recovering needs the order data refreshed or the selection changed.
+     * same rejection. Recovering needs the order data refreshed or the selection changed. A refund
+     * that was already sent is also non-retryable, because resubmitting would refund twice.
      */
     data class Failure(
         val message: String,
