@@ -218,6 +218,33 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given interac refund, when refund confirmed, then submit button is enabled again`() {
+        testBlocking {
+            // GIVEN
+            val chargeId = "charge_id"
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(networkStatus.isConnected()).thenReturn(true)
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment(chargeId)).thenReturn(
+                PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success(
+                    cardBrand = "visa",
+                    cardLast4 = "1234",
+                    paymentMethodType = "interac_present"
+                )
+            )
+            whenever(resourceProvider.getString(R.string.order_refunds_manual_refund))
+                .thenReturn("Credit/Debit card")
+            initViewModel()
+
+            // WHEN
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isTrue()
+        }
+    }
+
+    @Test
     fun `given interac refund, when refund confirmed, then snack bar is not triggered`() {
         testBlocking {
             val chargeId = "charge_id"
