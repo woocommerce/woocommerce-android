@@ -1,2 +1,0 @@
-26.2 :
-Les montants remboursés proviennent désormais de votre boutique sur WooCommerce 11.1 et versions ultérieures. Vous voyez donc ce qui est remboursé. Les nouvelles commandes ne font plus grimper votre liste de commandes et vous pouvez utiliser un scanner de code-barres externe sans accès à l’appareil photo. Ainsi que des correctifs pour Tap to pay et valider la commande dans POS, et pour les commandes de produits manquants après avoir désactivé les extensions de taxe comme AvaTax.

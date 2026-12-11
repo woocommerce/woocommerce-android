@@ -1,2 +1,0 @@
-26.2:
-Rückerstattungsbeträge werden ab WooCommerce 11.1 über deinen Shop bereitgestellt. Du siehst also exakt, was erstattet wird. Bei neuen Bestellungen gerät deine Bestellliste nicht mehr durcheinander und du kannst einen externen Barcodescanner ohne Kamerazugriff verwenden. Außerdem gibt es Fehlerbehebungen für „Tap to Pay“ und die Bezahlfunktion in POS sowie für Bestellungen, bei denen nach dem Hinzufügen von Steuer-Plugins wie AvaTax Produkte fehlten.

@@ -1,2 +1,0 @@
-26.2:
-I WooCommerce 11.1 och senare kommer återbetalningsbeloppen nu från din butik, så det du ser är det belopp som återbetalas. Nya beställningar får inte längre din beställningslista att hoppa till, och du kan använda en extern streckkodsläsare utan att behöva kameraåtkomst. Plus korrigeringar för Tryck för att betala och kassa i POS, och för beställningar som saknar produkter efter att ha inaktiverat momstillägg, som AvaTax.
