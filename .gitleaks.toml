@@ -16,11 +16,17 @@ regexTarget = "line"
 regexes = ['''"(?:order_key|payment_url)"\s*:''']
 
 [[allowlists]]
-description = "Fake keys and tokens in unit tests, listed by file"
+description = "Fake keys and tokens in unit tests: only these values, in these files"
 targetRules = ["generic-api-key"]
+condition = "AND"
 paths = [
   '''^WooCommerce/src/test/kotlin/com/woocommerce/android/background/LastUpdateDataStoreTest\.kt$''',
   '''^WooCommerce/src/test/kotlin/com/woocommerce/android/ui/login/qrlogin/QrLoginPayloadParserTest\.kt$''',
+]
+# Only these values, in these files. The regexes match the secret Gitleaks extracts, not the whole line.
+regexes = [
+  '''^1-ORDERS-123456$''',
+  '''^8a3f5b9e2c4d7168f0a2b4c6e8f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7$''',
 ]
 
 [[allowlists]]
