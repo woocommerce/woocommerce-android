@@ -107,6 +107,23 @@ fun WooPosFullScreenModal(
     }
 }
 
+internal data class WooPosFullScreenModalHeaderButtons(
+    val leading: Button?,
+    val trailing: Button?,
+) {
+    enum class Button { BACK, CLOSE }
+
+    companion object {
+        fun of(hasTitle: Boolean, hasBack: Boolean, hasClose: Boolean): WooPosFullScreenModalHeaderButtons {
+            val close = Button.CLOSE.takeIf { hasClose }
+            return when (hasBack || !hasTitle) {
+                true -> WooPosFullScreenModalHeaderButtons(leading = Button.BACK.takeIf { hasBack }, trailing = close)
+                false -> WooPosFullScreenModalHeaderButtons(leading = close, trailing = null)
+            }
+        }
+    }
+}
+
 @Composable
 private fun FullScreenModalHeader(
     title: String?,
@@ -114,13 +131,31 @@ private fun FullScreenModalHeader(
     onCloseClick: (() -> Unit)?,
     closeButtonEnabled: Boolean,
 ) {
+    val buttons = WooPosFullScreenModalHeaderButtons.of(
+        hasTitle = title != null,
+        hasBack = onBackClick != null,
+        hasClose = onCloseClick != null,
+    )
+    val headerButton: @Composable (WooPosFullScreenModalHeaderButtons.Button) -> Unit = { button ->
+        when (button) {
+            WooPosFullScreenModalHeaderButtons.Button.BACK -> WooPosBackButton(
+                contentDescription = stringResource(R.string.back),
+                onClick = { onBackClick?.invoke() },
+            )
+            WooPosFullScreenModalHeaderButtons.Button.CLOSE -> WooPosCloseButton(
+                contentDescription = stringResource(R.string.close),
+                onClick = { onCloseClick?.invoke() },
+                enabled = closeButtonEnabled,
+            )
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = WooPosIconSize.XLarge.value)
             .padding(
-                start = if (onBackClick != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
+                start = if (buttons.leading != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
                 end = WooPosSpacing.Small.value,
                 top = WooPosSpacing.Small.value,
                 bottom = WooPosSpacing.Small.value,
@@ -128,12 +163,7 @@ private fun FullScreenModalHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        if (onBackClick != null) {
-            WooPosBackButton(
-                contentDescription = stringResource(R.string.back),
-                onClick = onBackClick,
-            )
-        }
+        buttons.leading?.let { headerButton(it) }
         if (title == null) {
             Spacer(
                 modifier = Modifier
@@ -153,13 +183,7 @@ private fun FullScreenModalHeader(
                     .semantics { heading() },
             )
         }
-        if (onCloseClick != null) {
-            WooPosCloseButton(
-                contentDescription = stringResource(R.string.close),
-                onClick = onCloseClick,
-                enabled = closeButtonEnabled,
-            )
-        }
+        buttons.trailing?.let { headerButton(it) }
     }
 }
 
