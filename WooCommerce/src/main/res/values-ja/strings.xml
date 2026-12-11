@@ -1,11 +1,130 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-17 09:58:39+0000
+Translation-Revision-Date: 2026-12-01 09:55:36+0000
 Plural-Forms: nplurals=1; plural=0;
 Generator: GlotPress/2.4.0-alpha
 Language: ja_JP
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="woopos_receipt_notes">メモ</string>
+    <string name="woopos_receipt_amount_paid">支払額</string>
+    <string name="woopos_receipt_taxes">税</string>
+    <string name="woopos_receipt_shipping">配送料</string>
+    <string name="woopos_receipt_discount_with_coupons">割引 (%1$s)</string>
+    <string name="woopos_receipt_discount">割引</string>
+    <string name="woopos_receipt_subtotal">小計</string>
+    <string name="woopos_receipt_item_and_quantity">%1$sx%2$s</string>
+    <string name="woopos_receipt_item_with_attributes">%1$s。 %2$s</string>
+    <string name="woopos_receipt_card_brand_and_last4">%1$s - %2$s</string>
+    <string name="woopos_receipt_payment_method">決済方法</string>
+    <string name="woopos_receipt_order_number">注文番号%1$s</string>
+    <string name="woopos_receipt_date_paid">支払日</string>
+    <string name="woopos_print_receipt_failure_retry_button">再試行</string>
+    <string name="woopos_print_receipt_failure_generic_message">印刷中にエラーが発生しました。 もう一度お試しください。</string>
+    <string name="woopos_print_receipt_failure_generic_title">レシートを印刷できませんでした</string>
+    <string name="woopos_print_receipt_failure_printer_offline_message">プリンターが近くにあり、電源が入っていること、Bluetooth がオンになっていることを確認してから、もう一度お試しください。</string>
+    <string name="woopos_print_receipt_failure_printer_offline_title">プリンターに接続できません</string>
+    <string name="woopos_print_receipt_failure_cover_open_message">プリンターのカバーを閉じてから、もう一度お試しください。</string>
+    <string name="woopos_print_receipt_failure_cover_open_title">プリンターのカバーが開いています</string>
+    <string name="woopos_print_receipt_failure_paper_empty_message">ロール紙が正しくセットされていることを確認してから、もう一度お試しください。</string>
+    <string name="woopos_print_receipt_failure_paper_empty_title">プリンターの用紙を確認してください</string>
+    <string name="woopos_print_receipt_failure_dialog_background_content_description">レシート印刷失敗時のダイアログ</string>
+    <string name="woopos_receipt_printer_setup_cancel_button">キャンセル</string>
+    <string name="woopos_receipt_printer_setup_open_settings_button">設定を開く</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">Bluetooth へのアクセスが許可されていません。 「設定を開く」をタップして「近くの端末」へのアクセスを許可した後、この画面に戻ってプリンターを検索してください。</string>
+    <string name="woopos_receipt_printer_setup_grant_permission_button">権限を付与</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_message">レシートプリンターを検索して接続するには、Bluetooth の権限が必要です。</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_title">Bluetooth の権限が必要</string>
+    <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">Bluetooth をオンにする</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_message">レシートプリンターを検索して接続するには、Bluetooth をオンにしてください。</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_title">Bluetooth がオフです</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_message">プリンターに接続できませんでした。 もう一度お試しください。</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_title">エラーが発生しました</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_message">Bluetooth がオンになっていることを確認してから、もう一度検索してください。</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_title">プリンターを検索できませんでした</string>
+    <string name="woopos_receipt_printer_setup_open_bluetooth_settings_button">Bluetooth 設定を開く</string>
+    <string name="woopos_receipt_printer_setup_search_again_button">もう一度検索</string>
+    <string name="woopos_receipt_printer_setup_no_printers_message">プリンターの電源が入っていること、Android の Bluetooth 設定でペアリングされていることを確認してから、もう一度検索してください。</string>
+    <string name="woopos_receipt_printer_setup_no_printers_title">プリンターが見つかりません</string>
+    <string name="woopos_receipt_printer_setup_connecting_message">プリンターに接続しています。しばらくお待ちください</string>
+    <string name="woopos_receipt_printer_setup_connecting_title">接続中</string>
+    <string name="woopos_receipt_printer_setup_printer_icon_content_description">Bluetooth プリンター</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_description">プリンターを選択</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_title">複数のプリンターが見つかりました</string>
+    <string name="woopos_receipt_printer_setup_keep_searching_button">検索を続ける</string>
+    <string name="woopos_receipt_printer_setup_connect_to_printer_button">プリンターに接続</string>
+    <string name="woopos_receipt_printer_setup_found_message">このプリンターに接続しますか ?</string>
+    <string name="woopos_receipt_printer_setup_found_title">%1$sを検出 </string>
+    <string name="woopos_receipt_printer_setup_searching_message">プリンターの電源が入っていることを確認してください</string>
+    <string name="woopos_receipt_printer_setup_searching_title">プリンターを検索しています</string>
+    <string name="woopos_receipt_printer_setup_dialog_background_content_description">レシートプリンターの設定ダイアログ</string>
+    <string name="woopos_print_receipt_success_content_description">レシートを印刷しました</string>
+    <string name="woopos_print_receipt_button">レシートを印刷</string>
+    <string name="woopos_approval_exit">POS を終了するには、管理者 PIN を入力してください。</string>
+    <string name="woopos_approval_issue_refund">注文%1$sの返金を行うには、管理者 PIN を入力してください。</string>
+    <string name="woopos_approval_create_coupon">クーポンを作成するには、管理者 PIN を入力してください。</string>
+    <string name="woopos_approval_required">承認が必要です</string>
+    <string name="woopos_lock_wait">入力ミスが上限回数に達しました。\n%1$s後に再度お試しください。</string>
+    <string name="woopos_lock_unavailable">エラーが発生しました。 後ほど、もう一度お試しください。</string>
+    <string name="woopos_lock_incorrect">PIN が正しくありません。 もう一度お試しください。</string>
+    <string name="woopos_lock_forgot_pin">PIN をお忘れですか ?</string>
+    <string name="woopos_role_active">現在の権限: %1$s</string>
+    <string name="woopos_role_cashier">レジ担当者</string>
+    <string name="woopos_role_admin">管理者</string>
+    <string name="woopos_security_set_up">セットアップ</string>
+    <string name="woopos_security_app_pinning_detail">POS を画面に表示したままにし、他のアプリに切り替わらないようにします。</string>
+    <string name="woopos_security_app_pinning">アプリの固定</string>
+    <string name="woopos_security_device_security">端末のセキュリティ</string>
+    <string name="woopos_security_never">なし</string>
+    <string name="woopos_security_lock_after">無操作状態がしばらく続いた後</string>
+    <string name="woopos_security_lock_after_sale">販売ごとに POS をロック</string>
+    <string name="woopos_security_lock_on_background">アプリがバックグラウンドに移行したら POS をロック</string>
+    <string name="woopos_security_lock_on_launch">POS の起動時に PIN を必須にする</string>
+    <string name="woopos_security_lock_settings">ロック設定</string>
+    <string name="woopos_security_learn_more">権限グループの詳細</string>
+    <string name="woopos_security_lock_after_selection">次の時間が経過したら POS をロック: %1$s</string>
+    <string name="woopos_security_set_up_app_pinning">アプリの固定を設定</string>
+    <string name="woopos_security_cashier_pin_actions">レジ担当者 PIN の管理</string>
+    <string name="woopos_security_set_up_cashier_pin">レジ担当者 PIN を設定</string>
+    <string name="woopos_security_delete_cashier_pin">レジ担当者 PIN を削除</string>
+    <string name="woopos_security_change_cashier_pin">レジ担当者 PIN を変更</string>
+    <string name="woopos_security_change_admin_pin">管理者 PIN を変更</string>
+    <string name="woopos_security_delete">削除</string>
+    <string name="woopos_security_change">変更</string>
+    <string name="woopos_security_approve_disable">PIN 保護をオフにするには管理者 PIN を入力してください。 管理者 PIN とレジ担当者 PIN の両方が削除されます。 POS は今後 PIN の入力を求めません。</string>
+    <string name="woopos_security_approve_admin_change">管理者 PIN を変更するには、現在の PIN を入力してください。</string>
+    <string name="woopos_security_enable_pin_protection_detail">POS のロック解除や保護された設定へのアクセスに PIN を必須にします。</string>
+    <string name="woopos_security_cashier_pin_detail">POS のロックを解除できますが、保護された設定にはアクセスできません。</string>
+    <string name="woopos_security_cashier_pin">レジ担当者 PIN</string>
+    <string name="woopos_security_admin_pin_detail">POS のすべての機能と設定にアクセスできます。</string>
+    <string name="woopos_security_admin_pin">管理者 PIN</string>
+    <string name="woopos_security_enable_pin_protection">PIN 保護を有効化</string>
+    <string name="woopos_security_pin_protection">PIN 保護</string>
+    <string name="woopos_security_cashier_success_message">チームはこの PIN を使用して販売できます。 クーポンの作成、返金処理、POS の終了には管理者の承認が必要です。</string>
+    <string name="woopos_security_cashier_success">レジ担当者 PIN が設定されました</string>
+    <string name="woopos_security_confirm_cashier_pin">レジ担当者 PIN を再入力</string>
+    <string name="woopos_security_choose_cashier_pin">レジ担当者 PIN を決める</string>
+    <string name="woopos_security_save_failed">更新できませんでした もう一度お試しください。</string>
+    <string name="woopos_security_success_message">管理者 PIN を使用して POS のロックを解除すると、すべての機能を利用できます。</string>
+    <string name="woopos_security_success">管理者 PIN が設定されました</string>
+    <string name="woopos_security_pin_taken">この PIN はすでに使用されています。 別の PIN を選択してください。</string>
+    <string name="woopos_security_mismatch">PIN が一致しませんでした。 もう一度お試しください。</string>
+    <string name="woopos_security_confirm_pin">管理者 PIN を再入力</string>
+    <string name="woopos_security_choose_pin">管理者 PIN を決める</string>
+    <string name="woopos_security_get_started">開始する</string>
+    <string name="woopos_security_description">PIN を使用して、チームがアプリで実行できる操作を管理します。</string>
+    <string name="woopos_security_setup">アクセス制御を設定</string>
+    <string name="woopos_settings_security_subtitle">PIN とロック設定を管理</string>
+    <string name="woopos_settings_security_category">セキュリティ</string>
+    <string name="woopos_settings_hardware_receipt_printers_disconnect_button">プリンターの接続を解除</string>
+    <string name="woopos_settings_hardware_receipt_printers_device_name_title">端末名</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_subtitle">レシートプリンターを接続してレシートの印刷を開始</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_title">プリンターを接続</string>
+    <string name="woopos_settings_hardware_receipt_printers_subtitle">レシートプリンターの接続を管理</string>
+    <string name="woopos_settings_hardware_receipt_printers">レシートプリンター</string>
+    <string name="order_refunds_calculating">返金額を計算中</string>
+    <string name="barcode_scanning_camera_permission_permanently_denied_message">カメラでスキャンするには、端末の設定でカメラへのアクセスを許可してください。</string>
+    <string name="barcode_scanning_camera_permission_denied_message">カメラでスキャンするには、カメラへのアクセスを許可してください。</string>
     <string name="woopos_payment_status_check_failed_message">支払い状況を確認できませんでした。 インターネット接続を確認して、もう一度お試しください。</string>
     <string name="woopos_totals_payment_not_confirmed_check_status">支払いステータスを確認</string>
     <string name="woopos_totals_payment_not_confirmed_message">この支払いを確認できなかったため、すでにカードに請求が行われている可能性があります。 別の支払い方法を選択する前に、支払いステータスを確認してください。</string>
@@ -4316,5 +4435,8 @@ Language: ja_JP
     </plurals>
     <plurals name="woopos_orders_items_subtotal_count_plural">
         <item quantity="other">商品小計 (%d点の商品)</item>
+    </plurals>
+    <plurals name="woopos_security_minutes">
+        <item quantity="other">%1$d分</item>
     </plurals>
 </resources>

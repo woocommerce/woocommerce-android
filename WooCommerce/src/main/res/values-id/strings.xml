@@ -1,11 +1,130 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-17 09:57:45+0000
+Translation-Revision-Date: 2026-12-01 09:55:23+0000
 Plural-Forms: nplurals=2; plural=n > 1;
 Generator: GlotPress/2.4.0-alpha
 Language: id
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="woopos_receipt_notes">Catatan</string>
+    <string name="woopos_receipt_amount_paid">Jumlah yang Dibayarkan</string>
+    <string name="woopos_receipt_taxes">Pajak</string>
+    <string name="woopos_receipt_shipping">Pengiriman</string>
+    <string name="woopos_receipt_discount_with_coupons">Diskon (%1$s)</string>
+    <string name="woopos_receipt_discount">Diskon</string>
+    <string name="woopos_receipt_subtotal">Subtotal</string>
+    <string name="woopos_receipt_item_and_quantity">%1$s x%2$s</string>
+    <string name="woopos_receipt_item_with_attributes">%1$s. %2$s</string>
+    <string name="woopos_receipt_card_brand_and_last4">%1$s - %2$s</string>
+    <string name="woopos_receipt_payment_method">Metode Pembayaran</string>
+    <string name="woopos_receipt_order_number">Pesanan #%1$s</string>
+    <string name="woopos_receipt_date_paid">Tanggal Dibayar</string>
+    <string name="woopos_print_receipt_failure_retry_button">Coba lagi</string>
+    <string name="woopos_print_receipt_failure_generic_message">Terjadi masalah saat mencetak. Coba lagi.</string>
+    <string name="woopos_print_receipt_failure_generic_title">Tidak dapat mencetak tanda terima</string>
+    <string name="woopos_print_receipt_failure_printer_offline_message">Pastikan printer menyala dan berada di sekitar dengan Bluetooth aktif, lalu coba lagi.</string>
+    <string name="woopos_print_receipt_failure_printer_offline_title">Tidak dapat menjangkau printer</string>
+    <string name="woopos_print_receipt_failure_cover_open_message">Tutup penutup printer, lalu coba lagi.</string>
+    <string name="woopos_print_receipt_failure_cover_open_title">Penutup printer terbuka</string>
+    <string name="woopos_print_receipt_failure_paper_empty_message">Pastikan gulungan kertas terpasang dengan benar, lalu coba lagi.</string>
+    <string name="woopos_print_receipt_failure_paper_empty_title">Periksa kertas printer</string>
+    <string name="woopos_print_receipt_failure_dialog_background_content_description">Dialog gagal mencetak tanda terima</string>
+    <string name="woopos_receipt_printer_setup_cancel_button">Batalkan</string>
+    <string name="woopos_receipt_printer_setup_open_settings_button">Buka Pengaturan</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">Akses Bluetooth dinonaktifkan. Ketuk Buka Pengaturan dan izinkan Perangkat Sekitar, lalu kembali untuk mencari printer.</string>
+    <string name="woopos_receipt_printer_setup_grant_permission_button">Izinkan akses</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_message">Izin Bluetooth diperlukan untuk mencari dan menghubungkan ke printer tanda terima.</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_title">Izin Bluetooth diperlukan</string>
+    <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">Aktifkan Bluetooth</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_message">Aktifkan Bluetooth untuk mencari dan menghubungkan ke printer tanda terima.</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_title">Bluetooth tidak aktif</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_message">Tidak dapat terhubung ke printer. Coba lagi.</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_title">Terjadi masalah</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_message">Pastikan Bluetooth aktif, lalu cari lagi.</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_title">Tidak dapat mencari printer</string>
+    <string name="woopos_receipt_printer_setup_open_bluetooth_settings_button">Buka pengaturan Bluetooth</string>
+    <string name="woopos_receipt_printer_setup_search_again_button">Cari lagi</string>
+    <string name="woopos_receipt_printer_setup_no_printers_message">Pastikan printer menyala dan saling berpasangan pada pengaturan Android Bluetooth, lalu cari lagi.</string>
+    <string name="woopos_receipt_printer_setup_no_printers_title">Printer tidak ditemukan</string>
+    <string name="woopos_receipt_printer_setup_connecting_message">Harap tunggu kami menghubungkan ke printer</string>
+    <string name="woopos_receipt_printer_setup_connecting_title">Menghubungkan</string>
+    <string name="woopos_receipt_printer_setup_printer_icon_content_description">Printer Bluetooth</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_description">Pilih printer</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_title">Ditemukan beberapa printer</string>
+    <string name="woopos_receipt_printer_setup_keep_searching_button">Terus cari</string>
+    <string name="woopos_receipt_printer_setup_connect_to_printer_button">Hubungkan ke printer</string>
+    <string name="woopos_receipt_printer_setup_found_message">Anda ingin terhubung ke printer ini?</string>
+    <string name="woopos_receipt_printer_setup_found_title">Ditemukan %1$s</string>
+    <string name="woopos_receipt_printer_setup_searching_message">Pastikan printer menyala</string>
+    <string name="woopos_receipt_printer_setup_searching_title">Mencari printer</string>
+    <string name="woopos_receipt_printer_setup_dialog_background_content_description">Dialog penyiapan printer tanda terima</string>
+    <string name="woopos_print_receipt_success_content_description">Tanda terima dicetak</string>
+    <string name="woopos_print_receipt_button">Cetak tanda terima</string>
+    <string name="woopos_approval_exit">Masukkan PIN Admin untuk keluar dari Point of Sale.</string>
+    <string name="woopos_approval_issue_refund">Masukkan PIN Admin untuk menerbitkan pengembalian dana pesanan %1$s.</string>
+    <string name="woopos_approval_create_coupon">Masukkan PIN Admin untuk membuat kupon.</string>
+    <string name="woopos_approval_required">Persetujuan dibutuhkan</string>
+    <string name="woopos_lock_wait">Terlalu banyak upaya gagal.\nCoba lagi setelah %1$s.</string>
+    <string name="woopos_lock_unavailable">Terjadi masalah. Coba lagi nanti.</string>
+    <string name="woopos_lock_incorrect">PIN salah. Coba lagi.</string>
+    <string name="woopos_lock_forgot_pin">Lupa PIN?</string>
+    <string name="woopos_role_active">Peran saat ini: %1$s</string>
+    <string name="woopos_role_cashier">Kasir</string>
+    <string name="woopos_role_admin">Administrator</string>
+    <string name="woopos_security_set_up">Siapkan</string>
+    <string name="woopos_security_app_pinning_detail">Biarkan POS terus terbuka dan cegah beralih ke aplikasi lain.</string>
+    <string name="woopos_security_app_pinning">Penyematan Aplikasi</string>
+    <string name="woopos_security_device_security">Keamanan perangkat</string>
+    <string name="woopos_security_never">Tidak pernah</string>
+    <string name="woopos_security_lock_after">Setelah periode tidak aktif</string>
+    <string name="woopos_security_lock_after_sale">Kunci POS setelah setiap penjualan</string>
+    <string name="woopos_security_lock_on_background">Kunci POS ketika aplikasi memasuki latar belakang</string>
+    <string name="woopos_security_lock_on_launch">Wajibkan PIN untuk meluncurkan POS</string>
+    <string name="woopos_security_lock_settings">Kunci pengaturan</string>
+    <string name="woopos_security_learn_more">Pelajari lebih lanjut tentang peran</string>
+    <string name="woopos_security_lock_after_selection">Kunci POS setelah: %1$s</string>
+    <string name="woopos_security_set_up_app_pinning">Siapkan Penyematan Aplikasi</string>
+    <string name="woopos_security_cashier_pin_actions">Tindakan PIN Kasir</string>
+    <string name="woopos_security_set_up_cashier_pin">Siapkan PIN Kasir</string>
+    <string name="woopos_security_delete_cashier_pin">Hapus PIN Kasir</string>
+    <string name="woopos_security_change_cashier_pin">Ubah PIN Kasir</string>
+    <string name="woopos_security_change_admin_pin">Ubah PIN Admin</string>
+    <string name="woopos_security_delete">Hapus</string>
+    <string name="woopos_security_change">Ubah</string>
+    <string name="woopos_security_approve_disable">Masukkan PIN Admin untuk menonaktifkan perlindungan PIN. PIN Admin dan PIN Kasir akan dihapus. POS tidak akan meminta PIN lagi.</string>
+    <string name="woopos_security_approve_admin_change">Masukkan PIN Admin saat ini untuk mengubahnya.</string>
+    <string name="woopos_security_enable_pin_protection_detail">Wajibkan PIN untuk membuka kunci POS dan mengakses pengaturan terproteksi.</string>
+    <string name="woopos_security_cashier_pin_detail">Buka kunci POS tanpa akses ke pengaturan yang diproteksi.</string>
+    <string name="woopos_security_cashier_pin">PIN Kasir</string>
+    <string name="woopos_security_admin_pin_detail">Akses penuh ke POS dan pengaturannya.</string>
+    <string name="woopos_security_admin_pin">PIN Admin</string>
+    <string name="woopos_security_enable_pin_protection">Aktifkan perlindungan PIN</string>
+    <string name="woopos_security_pin_protection">Perlindungan PIN</string>
+    <string name="woopos_security_cashier_success_message">Tim Anda dapat menggunakan PIN ini untuk menjual. Membuat kupon, menerbitkan pengembalian dana, dan keluar dari POS memerlukan persetujuan admin.</string>
+    <string name="woopos_security_cashier_success">PIN kasir telah diatur</string>
+    <string name="woopos_security_confirm_cashier_pin">Konfirmasi PIN kasir</string>
+    <string name="woopos_security_choose_cashier_pin">Pilih PIN kasir</string>
+    <string name="woopos_security_save_failed">Tidak dapat memperbarui PIN. Coba lagi.</string>
+    <string name="woopos_security_success_message">Gunakan PIN admin untuk membuka kunci Point of Sale dengan akses penuh.</string>
+    <string name="woopos_security_success">PIN admin telah diatur</string>
+    <string name="woopos_security_pin_taken">PIN ini sudah digunakan. Pilih PIN lain.</string>
+    <string name="woopos_security_mismatch">PIN tidak cocok. Coba lagi.</string>
+    <string name="woopos_security_confirm_pin">Konfirmasi PIN admin</string>
+    <string name="woopos_security_choose_pin">Pilih PIN admin</string>
+    <string name="woopos_security_get_started">Mulai sekarang</string>
+    <string name="woopos_security_description">Gunakan PIN untuk mengelola apa yang dapat dilakukan tim Anda dalam aplikasi.</string>
+    <string name="woopos_security_setup">Siapkan kontrol akses</string>
+    <string name="woopos_settings_security_subtitle">Kelola PIN dan kunci pengaturan</string>
+    <string name="woopos_settings_security_category">Keamanan</string>
+    <string name="woopos_settings_hardware_receipt_printers_disconnect_button">Putus koneksi printer</string>
+    <string name="woopos_settings_hardware_receipt_printers_device_name_title">Nama perangkat</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_subtitle">Hubungkan printer tanda terima dan mulai cetak tanda terima</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_title">Hubungkan printer</string>
+    <string name="woopos_settings_hardware_receipt_printers_subtitle">Kelola koneksi printer tanda terima</string>
+    <string name="woopos_settings_hardware_receipt_printers">Printer tanda terima</string>
+    <string name="order_refunds_calculating">Menghitung pengembalian dana</string>
+    <string name="barcode_scanning_camera_permission_permanently_denied_message">Untuk memindai menggunakan kamera, izinkan akses kamera pada pengaturan perangkat.</string>
+    <string name="barcode_scanning_camera_permission_denied_message">Untuk memindai menggunakan kamera, izinkan akses kamera.</string>
     <string name="woopos_payment_status_check_failed_message">Kami tidak dapat memeriksa status pembayaran. Periksa koneksi internet Anda dan coba lagi.</string>
     <string name="woopos_totals_payment_not_confirmed_check_status">Periksa status pembayaran</string>
     <string name="woopos_totals_payment_not_confirmed_message">Kami tidak dapat mengonfirmasi pembayaran ini, jadi mungkin tagihan sudah dipotong dari kartu Anda. Periksa status pembayaran sebelum memilih metode pembayaran lain.</string>
@@ -4316,5 +4435,8 @@ Language: id
     </plurals>
     <plurals name="woopos_orders_items_subtotal_count_plural">
         <item quantity="other">Subtotal item (%d item)</item>
+    </plurals>
+    <plurals name="woopos_security_minutes">
+        <item quantity="other">%1$d menit</item>
     </plurals>
 </resources>

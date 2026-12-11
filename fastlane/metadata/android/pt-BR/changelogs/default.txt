@@ -1,0 +1,2 @@
+26.2:
+Os valores de reembolso agora vêm da sua loja no WooCommerce 11.1 e superior, então o que você vê é o que é reembolsado. Novos pedidos não rolam mais a lista de pedidos, e você pode usar um leitor de código de barras externo sem acesso à câmera. Também fizemos correções no Tap to Pay e na finalização da compra no POS e em pedidos de produtos que sumiram após a desativação de plugins de impostos, como o AvaTax.

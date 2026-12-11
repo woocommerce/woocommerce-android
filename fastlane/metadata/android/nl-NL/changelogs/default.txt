@@ -1,0 +1,2 @@
+26.2:
+Restitutiebedragen komen nu uit je winkel op WooCommerce 11.1 en hoger, dus wat je ziet is wat wordt terugbetaald. Nieuwe bestellingen zorgen er niet langer voor dat je bestellijst springt, en je kunt een externe barcodescanner gebruiken zonder cameratoegang. Plus oplossingen voor Tap to Pay en afrekenen in POS, en voor bestellingen van ontbrekende producten na het uitschakelen van belasting plugins zoals AvaTax.
