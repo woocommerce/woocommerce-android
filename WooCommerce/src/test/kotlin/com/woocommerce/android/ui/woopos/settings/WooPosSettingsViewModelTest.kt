@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.settings
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventReceiver
@@ -249,6 +250,7 @@ class WooPosSettingsViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value.showingDetail).isTrue()
+        assertThat(viewModel.state.value.visiblePane).isEqualTo(WooPosListDetailPane.Detail)
     }
 
     @Test
@@ -263,6 +265,7 @@ class WooPosSettingsViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value.showingDetail).isFalse()
+        assertThat(viewModel.state.value.visiblePane).isEqualTo(WooPosListDetailPane.List)
         assertThat(viewModel.state.value.selectedCategory).isEqualTo(WooPosSettingsCategory.HARDWARE)
         assertThat(viewModel.state.value.currentDestination)
             .isEqualTo(WooPosSettingsDetailDestination.Hardware.Overview)

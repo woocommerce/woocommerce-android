@@ -4484,6 +4484,7 @@
     <string name="woopos_refund_error_invalid_amount">The refund amount isn\'t valid.</string>
     <string name="woopos_refund_error_refund_sent_order_update_failed_title">Refund sent but order update failed</string>
     <string name="woopos_refund_error_refund_sent_order_update_failed">The refund was sent to the customer. Don\'t refund this order again. Check the order details. The customer might not get a refund email.</string>
+    <string name="woopos_refund_outcome_unconfirmed">The refund result could not be confirmed. Check the original order in your store before issuing another refund.</string>
     <string name="woopos_refund_error_store_not_updated">The card was refunded, but your store wasn\'t updated. Record this refund in your store admin.</string>
     <string name="woopos_refund_review_remaining_items_button">Review remaining items</string>
     <string name="woopos_orders_details_net_payment_label">Total Net</string>
@@ -4743,7 +4744,7 @@
     <string name="woopos_onboarding_guide_sell_in_person_title">Sell in person with Point of Sale</string>
     <string name="woopos_onboarding_guide_sell_in_person_message">Take payments with Tap to Pay on Android, a card reader, or cash.</string>
     <string name="woopos_onboarding_guide_same_store_title">Same store, more ways to sell</string>
-    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in&#8209;person sales.</string>
+    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in‑person sales.</string>
     <string name="woopos_onboarding_guide_simple_sale_title">Selling in person is simple</string>
     <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
     <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>
