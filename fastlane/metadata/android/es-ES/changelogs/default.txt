@@ -1,0 +1,2 @@
+26.2:
+Los importes de los reembolsos ahora provienen de tu tienda en WooCommerce 11.1 o superior, por lo que lo que ves es lo que se reembolsa. Los nuevos pedidos ya no hacen saltar tu lista de pedidos, y puedes usar un escáner de código de barras externo sin acceso a la cámara. Además, incluye correcciones para Tap to Pay y el pago en el punto de venta, y para los pedidos a los que les faltaban productos tras desactivar plugins de impuestos como AvaTax.
