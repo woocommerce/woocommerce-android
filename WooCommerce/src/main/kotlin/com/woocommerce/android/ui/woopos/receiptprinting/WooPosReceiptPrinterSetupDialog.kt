@@ -235,7 +235,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                         text = stringResource(R.string.woopos_receipt_printer_setup_open_bluetooth_settings_button),
                         onClick = onOpenBluetoothSettingsClicked,
                     ),
-                    onCancelClicked = onDismiss,
                 )
 
                 DiscoveryFailed -> MessageContent(
@@ -246,7 +245,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
                     ),
-                    onCancelClicked = onDismiss,
                 )
 
                 is ConnectionFailed -> MessageContent(
@@ -257,14 +255,12 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
                     ),
-                    onCancelClicked = onDismiss,
                 )
 
                 is MissingBluetoothPermission -> MissingBluetoothPermissionContent(
                     permanentlyDenied = currentState.permanentlyDenied,
                     onGrantPermissionClicked = onGrantPermissionClicked,
                     onOpenAppSettingsClicked = onOpenAppSettingsClicked,
-                    onCancelClicked = onDismiss,
                 )
 
                 BluetoothOff -> MessageContent(
@@ -275,7 +271,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                         text = stringResource(R.string.woopos_receipt_printer_setup_turn_on_bluetooth_button),
                         onClick = onEnableBluetoothClicked,
                     ),
-                    onCancelClicked = onDismiss,
                 )
             }
         }
@@ -319,7 +314,6 @@ internal fun MessageContent(
     primaryButtonContentDescription: String? = null,
     secondaryButton: SetupButton? = null,
     link: SetupButton? = null,
-    onCancelClicked: (() -> Unit)? = null,
 ) {
     WooPosConnectionDialogContent(
         title = title,
@@ -336,7 +330,6 @@ internal fun MessageContent(
                 primaryButton = primaryButton,
                 primaryButtonContentDescription = primaryButtonContentDescription,
                 secondaryButton = secondaryButton,
-                onCancelClicked = onCancelClicked,
             )
         },
     ) {
@@ -370,7 +363,6 @@ private fun SetupActions(
     primaryButton: SetupButton,
     primaryButtonContentDescription: String?,
     secondaryButton: SetupButton?,
-    onCancelClicked: (() -> Unit)?,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
@@ -391,16 +383,6 @@ private fun SetupActions(
                 onClick = secondaryButton.onClick,
             )
         }
-
-        if (onCancelClicked != null) {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_receipt_printer_setup_cancel_button),
-                onClick = onCancelClicked,
-            )
-        }
     }
 }
 
@@ -409,7 +391,6 @@ private fun MissingBluetoothPermissionContent(
     permanentlyDenied: Boolean,
     onGrantPermissionClicked: () -> Unit,
     onOpenAppSettingsClicked: () -> Unit,
-    onCancelClicked: () -> Unit,
 ) {
     val title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_title)
     if (permanentlyDenied) {
@@ -421,7 +402,6 @@ private fun MissingBluetoothPermissionContent(
                 text = stringResource(R.string.woopos_receipt_printer_setup_open_settings_button),
                 onClick = onOpenAppSettingsClicked,
             ),
-            onCancelClicked = onCancelClicked,
         )
     } else {
         MessageContent(
@@ -432,7 +412,6 @@ private fun MissingBluetoothPermissionContent(
                 text = stringResource(R.string.woopos_receipt_printer_setup_grant_permission_button),
                 onClick = onGrantPermissionClicked,
             ),
-            onCancelClicked = onCancelClicked,
         )
     }
 }
