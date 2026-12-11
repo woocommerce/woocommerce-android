@@ -1012,7 +1012,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given refund sent but order update failed, when refund confirmed again, then no second request is sent`() {
+    fun `given refund request running, when refund confirmed again, then no second request is sent`() {
         testBlocking {
             // GIVEN
             val order = createTestOrder(paymentMethod = "cod")
@@ -1048,9 +1048,21 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             )
             assertThat(viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled).isFalse()
             assertThat(viewModel.isRefundInProgress).isTrue()
+        }
+    }
+
+    @Test
+    fun `given refund sent but order update failed, when refund confirmed again, then no second request is sent`() {
+        testBlocking {
+            // GIVEN
+            val order = createTestOrder(paymentMethod = "cod")
+            whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+            whenever(networkStatus.isConnected()).thenReturn(true)
+            givenRefundResult(refundSentOrderUpdateFailedResult())
+            initViewModel()
+            viewModel.onRefundConfirmed(true)
 
             // WHEN
-            refundResponse.complete(refundSentOrderUpdateFailedResult())
             viewModel.onRefundConfirmed(true)
 
             // THEN
