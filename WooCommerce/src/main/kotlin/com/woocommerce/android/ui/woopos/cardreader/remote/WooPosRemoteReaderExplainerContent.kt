@@ -78,7 +78,7 @@ fun WooPosRemoteReaderExplainerContent(
                 text = stringResource(R.string.woopos_remote_ttp_explainer_allow_local_network),
                 onClick = onAllowClicked,
             )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
         }
 
         WooPosButton(

@@ -4,6 +4,7 @@
 
 26.4
 -----
+- [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 - [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
 
 
