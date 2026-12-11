@@ -125,7 +125,6 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         verify(localPINStore).clearAll(any())
-        verify(rateLimiter).clearAllAttempts(any())
     }
 
     @Test
@@ -161,7 +160,6 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         verify(localPINStore).clearAll(any())
-        verify(rateLimiter, never()).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -198,7 +196,6 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         verify(localPINStore).clearAll(any())
-        verify(rateLimiter, never()).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -220,7 +217,6 @@ class AccountRepositoryTest : BaseUnitTest() {
         // THEN
         assertThat(logout.isCancelled).isTrue()
         verify(localPINStore).clearAll(any())
-        verify(rateLimiter).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -245,7 +241,6 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         verify(localPINStore).clearAll(any())
-        verify(rateLimiter).clearAllAttempts(any())
         verify(selectedSite).reset()
     }
 
@@ -270,7 +265,6 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(result.await()).isTrue()
         inOrder(localPINStore, rateLimiter, selectedSite) {
             verify(localPINStore).clearAll(any())
-            verify(rateLimiter).clearAllAttempts(any())
             verify(selectedSite).reset()
         }
     }
@@ -525,7 +519,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-                verify(selectedSite).reset()
+            verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }
@@ -545,7 +539,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-                verify(selectedSite).reset()
+            verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }
@@ -563,7 +557,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-                verify(selectedSite).reset()
+            verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }

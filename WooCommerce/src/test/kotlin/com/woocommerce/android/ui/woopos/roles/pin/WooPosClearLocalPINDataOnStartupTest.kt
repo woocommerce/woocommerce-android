@@ -29,17 +29,6 @@ class WooPosClearLocalPINDataOnStartupTest {
     private val clear: WooPosClearLocalPINData = mock()
 
     @Test
-    fun `given logged-out startup, when starting, then cleanup runs in the background without invalidating sessions`() = runTest {
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        verifyNoInteractions(clear)
-        runCurrent()
-
-        // THEN
-        verify(clear).invoke(any(), eq(false))
-    }
-
-    @Test
     fun `given queued cleanup, when login wins, then authenticated data is preserved`() = runTest {
         // GIVEN
         WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
@@ -56,6 +45,7 @@ class WooPosClearLocalPINDataOnStartupTest {
     fun `given a pending clear, when login completes, then its storage commit is no longer allowed`() = runTest {
         // GIVEN
         WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
+        verifyNoInteractions(clear)
         runCurrent()
         val commit = argumentCaptor<() -> Boolean>()
         verify(clear).invoke(commit.capture(), eq(false))
@@ -69,77 +59,50 @@ class WooPosClearLocalPINDataOnStartupTest {
     }
 
     @Test
-    fun `given WPCom authentication, when starting, then PIN data is preserved`() = runTest {
+    fun `given stored authentication, when starting, then PIN data is preserved`() = runTest {
         // GIVEN
-        whenever(account.hasAccessToken()).thenReturn(true)
-
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        runCurrent()
-
-        // THEN
-        verifyNoInteractions(clear, site, credentials)
-    }
-
-    @Test
-    fun `given application password authentication, when starting, then PIN data is preserved`() = runTest {
-        // GIVEN
-        val selected = SiteModel().apply { origin = SiteModel.ORIGIN_WPAPI }
-        whenever(site.getOrNull()).thenReturn(selected)
-        whenever(credentials.hasCredentials(selected)).thenReturn(true)
-
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        runCurrent()
-
-        // THEN
-        verifyNoInteractions(clear)
-    }
-
-    @Test
-    fun `given saved site credentials during password regeneration, when starting, then PIN data is preserved`() = runTest {
-        // GIVEN
-        whenever(site.getOrNull()).thenReturn(
-            SiteModel().apply {
-                origin = SiteModel.ORIGIN_WPAPI
-                username = "test-user"
-                password = "test-password"
+        val cachedSite = SiteModel().apply { origin = SiteModel.ORIGIN_WPAPI }
+        val directSite = SiteModel().apply {
+            origin = SiteModel.ORIGIN_WPAPI
+            username = "test-user"
+            password = "test-password"
+        }
+        listOf(
+            Triple(true, null, Result.failure<Boolean>(IllegalStateException())),
+            Triple(false, cachedSite, Result.success(true)),
+            Triple(false, directSite, Result.failure<Boolean>(IllegalStateException())),
+        ).forEach { (hasToken, selected, applicationPassword) ->
+            val account: AccountStore = mock { on { hasAccessToken() }.thenReturn(hasToken) }
+            val site: SelectedSite = mock { on { getOrNull() }.thenReturn(selected) }
+            val credentials: ApplicationPasswordsStore = mock {
+                on { hasCredentials(any()) }.thenAnswer { applicationPassword.getOrThrow() }
             }
-        )
+            val clear: WooPosClearLocalPINData = mock()
 
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        runCurrent()
+            // WHEN
+            WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
+            runCurrent()
 
-        // THEN
-        verifyNoInteractions(clear, credentials)
+            // THEN
+            verifyNoInteractions(clear)
+        }
     }
 
     @Test
-    fun `given a selected site without credentials, when starting, then stale PIN data is cleared`() = runTest {
-        // GIVEN
-        whenever(site.getOrNull()).thenReturn(SiteModel().apply { origin = SiteModel.ORIGIN_WPAPI })
+    fun `given missing or unreadable credentials, when starting, then stale PIN data is cleared`() = runTest {
+        listOf(Result.success(false), Result.failure<Boolean>(IllegalStateException())).forEach { result ->
+            // GIVEN
+            val selected = SiteModel().apply { origin = SiteModel.ORIGIN_WPAPI }
+            whenever(site.getOrNull()).thenReturn(selected)
+            whenever(credentials.hasCredentials(selected)).thenAnswer { result.getOrThrow() }
+            val clear: WooPosClearLocalPINData = mock()
 
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        runCurrent()
+            // WHEN
+            WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
+            runCurrent()
 
-        // THEN
-        verify(clear).invoke(any(), eq(false))
-    }
-
-    @Test
-    fun `given credential read failure, when starting, then startup is treated as unauthenticated`() = runTest {
-        // GIVEN
-        val selected = SiteModel().apply { origin = SiteModel.ORIGIN_WPAPI }
-        whenever(site.getOrNull()).thenReturn(selected)
-        whenever(credentials.hasCredentials(selected)).thenThrow(IllegalStateException())
-
-        // WHEN
-        WooPosClearLocalPINDataOnStartup(account, site, credentials, clear, backgroundScope)()
-        runCurrent()
-
-        // THEN
-        verify(clear).invoke(any(), eq(false))
+            // THEN
+            verify(clear).invoke(any(), eq(false))
+        }
     }
 }

@@ -141,9 +141,8 @@ unavailable or its duration is invalid; it does not mean zero. Keep valid zero d
 
 ## Roles M1
 
-Roles events and the extra `loaded` properties use the effective Roles value captured for the POS session.
-Existing local PINs (including unreadable PIN storage) keep Roles enabled without reading `WOO_POS_ROLES`.
-Without PINs, the remote flag can disable Roles; its local default is enabled.
+Roles events and extra `loaded` properties use the session snapshot: local PINs or unreadable PIN storage
+keep Roles enabled without reading `WOO_POS_ROLES`; otherwise it uses the flag, whose local default is enabled.
 `loaded` includes known `access_control_mode` (`none` or `local`), native Boolean
 `cashier_pin_configured`, and native Boolean `device_security_active`. Unknown values are omitted.
 The device snapshot uses the first OS reading in this POS session; later known App Pinning changes

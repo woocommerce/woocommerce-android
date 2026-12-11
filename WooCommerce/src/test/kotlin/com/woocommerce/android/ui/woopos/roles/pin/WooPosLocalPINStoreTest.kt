@@ -24,23 +24,6 @@ class WooPosLocalPINStoreTest {
     private val authenticator = WooPosPINAuthenticator(coroutineRule.testDispatchers)
 
     @Test
-    fun `given queued startup cleanup, when authentication and PIN creation win, then the new PIN survives`() = runTest {
-        // GIVEN
-        var authenticated = false
-        val cleanup = async { store.clearAll { !authenticated } }
-
-        // WHEN
-        authenticated = true
-        store.setPIN(1, WooPosLocalRole.ADMIN, "1111").getOrThrow()
-        val result = cleanup.await()
-
-        // THEN
-        assertThat(result.exceptionOrNull()).isEqualTo(WooPosPINError.StaleRequest)
-        assertThat(authenticator.authenticate(store.getPINs(1).getOrThrow(), "1111").getOrThrow())
-            .isEqualTo(WooPosLocalRole.ADMIN)
-    }
-
-    @Test
     fun `given no Admin PIN, when reading PINs, then protection is off`() = runTest {
         assertThat(store.getPINs(1).getOrThrow()).isEmpty()
         assertThat(authenticator.authenticate(store.getPINs(1).getOrThrow(), "1234").getOrThrow()).isNull()
@@ -203,7 +186,13 @@ class WooPosLocalPINStoreTest {
     fun `given multiple stores, when clearing for logout, then all local PINs are removed`() = runTest {
         // GIVEN
         store.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
+        var authenticated = false
+        val cleanup = async { store.clearAll { !authenticated } }
+        authenticated = true
         store.setPIN(2, WooPosLocalRole.ADMIN, "5678").getOrThrow()
+        assertThat(cleanup.await().exceptionOrNull()).isEqualTo(WooPosPINError.StaleRequest)
+        assertThat(authenticator.authenticate(store.getPINs(2).getOrThrow(), "5678").getOrThrow())
+            .isEqualTo(WooPosLocalRole.ADMIN)
 
         // WHEN
         store.clearAll().getOrThrow()

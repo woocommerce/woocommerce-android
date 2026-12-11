@@ -99,42 +99,37 @@ class WooPosAccessSession @Inject constructor(
 
     suspend fun initialize() = initialize(retrying = false)
 
+    @Suppress("ReturnCount")
     private suspend fun initialize(retrying: Boolean) {
         if (rolesEnabledSnapshot == false || retired) return
         val id = localSiteId
-        val initialEntry = id == null && !retrying && _state.value.status == WooPosPINEntryStatus.Initializing
         val request = ++generation.value
         if (id == null || !isSessionCurrent) {
             _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
-            if (initialEntry) trackLock(LockReason.ENTRY)
             return
         }
         val protection = rateLimiter.isProtectionEnabled(id)
         if (!isCurrent(request)) return
-        if (resolveRolesEnabled(protection)) {
-            val previous = _state.value
-            _state.value = stateAfterProtectionRead(protection)
-            val protect = protection.getOrDefault(true)
-            val saved = lockSettings.setPOSActive(id, protect) { isCurrent(request) }
-            if (!isCurrent(request)) return
-            if (!saved && protect) {
-                _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
-            }
-            if (_state.value.isLocked) {
-                trackInitializationLock(previous, retrying)
-                refreshWait()
-            }
-        } else {
-            _state.value = WooPosAccessSessionState.Unprotected
-        }
-    }
-
-    private fun resolveRolesEnabled(protection: Result<Boolean>): Boolean {
         if (rolesEnabledSnapshot == null) {
             rolesEnabledSnapshot = protection.getOrDefault(true) ||
                 featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)
         }
-        return rolesEnabledSnapshot == true
+        if (rolesEnabledSnapshot == false) {
+            _state.value = WooPosAccessSessionState.Unprotected
+            return
+        }
+        val previous = _state.value
+        _state.value = stateAfterProtectionRead(protection)
+        val protect = protection.getOrDefault(true)
+        val saved = lockSettings.setPOSActive(id, protect) { isCurrent(request) }
+        if (!isCurrent(request)) return
+        if (!saved && protect) {
+            _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.StorageUnavailable)
+        }
+        if (_state.value.isLocked) {
+            trackInitializationLock(previous, retrying)
+            refreshWait()
+        }
     }
 
     internal suspend fun preparePINActivation(canCommit: () -> Boolean): Boolean {
@@ -146,15 +141,11 @@ class WooPosAccessSession @Inject constructor(
 
     internal suspend fun end(): Boolean {
         if (retired) return false
-        if (rolesEnabledSnapshot == false) {
-            retired = true
-            generation.value++
-            return true
-        }
         val protected = isEnabled
         val id = localSiteId ?: return !protected
         retired = true
         generation.value++
+        if (rolesEnabledSnapshot == false) return true
         val cleared = lockSettings.setPOSActive(id, false) {
             id == selectedSite.getOrNull()?.id && initialLogoutVersion == logoutVersion.value
         }

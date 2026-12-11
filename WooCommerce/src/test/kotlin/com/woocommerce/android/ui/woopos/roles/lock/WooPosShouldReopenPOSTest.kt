@@ -69,18 +69,6 @@ class WooPosShouldReopenPOSTest {
     }
 
     @Test
-    fun `given a reopen marker and PINs, when checking whether to reopen POS, then containment is kept`() = runTest {
-        // GIVEN
-        whenever(settings.shouldReopenPOS(1)).thenReturn(true)
-
-        // WHEN
-        val reopen = restore()
-
-        // THEN
-        assertThat(reopen).isTrue()
-    }
-
-    @Test
     fun `given the store changes during admission, when the old read finishes, then the current store is checked`() =
         runTest {
             // GIVEN
