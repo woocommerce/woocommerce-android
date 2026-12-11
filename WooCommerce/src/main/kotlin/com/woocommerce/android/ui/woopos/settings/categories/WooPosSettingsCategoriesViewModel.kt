@@ -21,8 +21,11 @@ class WooPosSettingsCategoriesViewModel @Inject constructor(
 
     init {
         val categories = WooPosSettingsCategory.entries.filter {
-            it != WooPosSettingsCategory.LOCAL_CATALOG ||
-                productsDataSource.getCurrentSyncStrategy() != WooPosProductsDataSource.SyncStrategy.REMOTE
+            when (it) {
+                WooPosSettingsCategory.LOCAL_CATALOG ->
+                    productsDataSource.getCurrentSyncStrategy() != WooPosProductsDataSource.SyncStrategy.REMOTE
+                else -> true
+            }
         }
         viewModelScope.launch {
             accessSession.approvalScopeChanges.collect {

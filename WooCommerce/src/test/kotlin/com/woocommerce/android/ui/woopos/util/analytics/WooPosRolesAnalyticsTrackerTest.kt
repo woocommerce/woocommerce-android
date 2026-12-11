@@ -64,26 +64,6 @@ class WooPosRolesAnalyticsTrackerTest {
     }
 
     @Test
-    fun `given session initialization in progress, when loading analytics, then wait for the effective Roles value`() = runTest {
-        // GIVEN
-        val state = MutableStateFlow<WooPosAccessSessionState>(
-            WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
-        )
-        whenever(accessSession.state).thenReturn(state)
-        whenever(accessSession.rolesEnabled).thenReturn(false)
-        whenever(store.getPINs(SITE_ID)).thenReturn(Result.success(emptyMap()))
-        val properties = async(start = CoroutineStart.UNDISPATCHED) { analytics.loadedProperties() }
-        assertThat(properties.isCompleted).isFalse()
-
-        // WHEN
-        whenever(accessSession.rolesEnabled).thenReturn(true)
-        state.value = WooPosAccessSessionState.Unprotected
-
-        // THEN
-        assertThat(properties.await()).containsEntry("access_control_mode", "none")
-    }
-
-    @Test
     fun `given Roles off, when tracking and loading, then no event or Roles data is read`() = runTest {
         // GIVEN
         whenever(accessSession.rolesEnabled).thenReturn(false)
@@ -151,9 +131,18 @@ class WooPosRolesAnalyticsTrackerTest {
     fun `given no saved PINs, when loading, then access mode is none and Cashier is false`() = runTest {
         // GIVEN
         whenever(store.getPINs(SITE_ID)).thenReturn(Result.success(emptyMap()))
+        val state = MutableStateFlow<WooPosAccessSessionState>(
+            WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
+        )
+        whenever(accessSession.state).thenReturn(state)
+        whenever(accessSession.rolesEnabled).thenReturn(false)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { analytics.loadedProperties() }
+        assertThat(pending.isCompleted).isFalse()
 
         // WHEN
-        val properties = analytics.loadedProperties()
+        whenever(accessSession.rolesEnabled).thenReturn(true)
+        state.value = WooPosAccessSessionState.Unprotected
+        val properties = pending.await()
 
         // THEN
         assertThat(properties).containsEntry("access_control_mode", "none")
