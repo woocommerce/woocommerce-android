@@ -75,6 +75,12 @@ class DeveloperOptionsFragment : BaseFragment() {
                     )
                 }
 
+                is DeveloperOptionsViewModel.DeveloperOptionsEvents.OpenRemoteConfig -> {
+                    findNavController().navigate(
+                        DeveloperOptionsFragmentDirections.actionDeveloperOptionsFragmentToDevRemoteConfigFragment()
+                    )
+                }
+
                 is DeveloperOptionsViewModel.DeveloperOptionsEvents.OpenStoreDesignSystemComponentCatalog -> {
                     findNavController().navigate(
                         DeveloperOptionsFragmentDirections
