@@ -4,7 +4,7 @@
 
 26.4
 -----
-
+- [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 
 26.3
 -----
