@@ -13,6 +13,9 @@ agents:
 
 steps:
   - label: Gradle Wrapper Validation
+    notify:
+      - github_commit_status:
+          context: buildkite/woocommerce-android/gradle-wrapper-validation
     command: validate_gradle_wrapper
     agents:
       queue: linter
@@ -25,6 +28,9 @@ steps:
     steps:
 
       - label: ":danger: Danger - PR Check"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/danger-danger-pr-check
         command: danger
         key: danger
         if: "build.pull_request.id != null"
@@ -35,11 +41,12 @@ steps:
           queue: "linter"
 
       - label: "detekt"
-        command: |
-          if .buildkite/commands/should-skip-job.sh --job-type validation; then
-            exit 0
-          fi
-          ./gradlew detektAll
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/detekt
+            even-if-skipped: true
+        command: ./gradlew detektAll
         plugins: [$CI_TOOLKIT]
         artifact_paths:
           - "**/build/reports/detekt/detekt.html"
@@ -48,22 +55,31 @@ steps:
       # unqualified task name fans out to every app/library module that registers it, each analyzing its
       # debug variant — which PRs already compile — so only detekt's analysis pass is extra.
       - label: "detekt (type resolution)"
-        command: |
-          if .buildkite/commands/should-skip-job.sh --job-type validation; then
-            exit 0
-          fi
-          ./gradlew detektWithTypeResolutionPR
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/detekt-type-resolution
+        command: ./gradlew detektWithTypeResolutionPR
         plugins: [$CI_TOOLKIT]
         artifact_paths:
           - "**/build/reports/detekt/detektWithTypeResolutionPR.xml"
 
       - label: "lint"
+        skip: "$SKIP_BUILD"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/lint
+            even-if-skipped: true
         command: .buildkite/commands/lint.sh
         plugins: [$CI_TOOLKIT]
         artifact_paths:
           - "**/build/reports/lint-results*.*"
 
       - label: "Dependency Tree Diff"
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/dependency-tree-diff
         command: comment_with_dependency_diff 'woocommerce' 'vanillaReleaseRuntimeClasspath'
         if: build.pull_request.id != null
         plugins: [$CI_TOOLKIT]
@@ -71,6 +87,10 @@ steps:
           - "**/build/reports/diff/*"
 
       - label: "Merged Manifest Diff"
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/merged-manifest-diff
         command: ".buildkite/commands/diff-merged-manifest.sh vanillaRelease"
         if: build.pull_request.id != null
         plugins: [$CI_TOOLKIT]
@@ -85,8 +105,12 @@ steps:
       - input: Create a Mobile Prototype Build?
         prompt: Share a Mobile Prototype Build via Firebase App Distribution?
         key: mobile_prototype_build_triggered
-        if: build.branch == "trunk"
+        if: build.branch == "trunk" && '$SKIP_BUILD' == 'false'
       - label: ":firebase: Mobile Prototype Build"
+        skip: "$SKIP_BUILD"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/firebase-mobile-prototype-build
         # Buildkite considers this implicitly satisfied if `depends_on` step is skipped due to `if:` condition, so this will run unconditionally on PRs
         # https://buildkite.com/docs/pipelines/configure/dependencies#how-skipped-steps-affect-dependencies
         depends_on: mobile_prototype_build_triggered
@@ -98,7 +122,12 @@ steps:
       - input: Create a Wear Prototype Build?
         prompt: Share a Wear Prototype Build? (it will be uploaded to AWS S3)
         key: wear_prototype_build_triggered
+        if: "'$SKIP_BUILD' == 'false'"
       - label: ":amazon-s3: Wear Prototype Build"
+        skip: "$SKIP_BUILD"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/amazon-s3-wear-prototype-build
         depends_on: wear_prototype_build_triggered
         command: .buildkite/commands/prototype-build.sh WooCommerce-Wear
         plugins: [$CI_TOOLKIT]
@@ -110,6 +139,11 @@ steps:
     steps:
 
       - label: "Unit tests"
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/unit-tests
+            even-if-skipped: true
         key: unit-tests
         command: .buildkite/commands/run-unit-tests.sh
         plugins:
@@ -121,6 +155,11 @@ steps:
           - "**/build/test-results/merged-test-results.xml"
 
       - label: "Instrumented tests"
+        skip: "$SKIP_VALIDATION"
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/instrumented-tests
+            even-if-skipped: true
         command: .buildkite/commands/run-instrumented-tests.sh
         plugins:
           - $CI_TOOLKIT
@@ -132,6 +171,10 @@ steps:
 
 
   - label: "🐘 Populate Gradle build cache"
+    skip: "$SKIP_BUILD"
+    notify:
+      - github_commit_status:
+          context: buildkite/woocommerce-android/populate-gradle-build-cache
     command: .buildkite/commands/gradle-cache-build.sh
     plugins: [$CI_TOOLKIT]
 
@@ -142,6 +185,9 @@ steps:
     continue_on_failure: true
 
   - label: ":claude: 🕵️ Build Analysis"
+    notify:
+      - github_commit_status:
+          context: buildkite/woocommerce-android/claude-build-analysis
     command: .buildkite/commands/upload-claude-analysis.sh
     agents:
       queue: upload
