@@ -111,13 +111,21 @@ internal data class WooPosFullScreenModalHeaderButtons(
     val leading: Button?,
     val trailing: Button?,
 ) {
-    enum class Button { BACK, CLOSE }
+    sealed interface Button {
+        data class Back(val onClick: () -> Unit) : Button
+        data class Close(val onClick: () -> Unit) : Button
+    }
 
     companion object {
-        fun of(hasTitle: Boolean, hasBack: Boolean, hasClose: Boolean): WooPosFullScreenModalHeaderButtons {
-            val close = Button.CLOSE.takeIf { hasClose }
-            return when (hasBack || !hasTitle) {
-                true -> WooPosFullScreenModalHeaderButtons(leading = Button.BACK.takeIf { hasBack }, trailing = close)
+        fun of(
+            hasTitle: Boolean,
+            onBackClick: (() -> Unit)?,
+            onCloseClick: (() -> Unit)?,
+        ): WooPosFullScreenModalHeaderButtons {
+            val back = onBackClick?.let { Button.Back(it) }
+            val close = onCloseClick?.let { Button.Close(it) }
+            return when (back != null || !hasTitle) {
+                true -> WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
                 false -> WooPosFullScreenModalHeaderButtons(leading = close, trailing = null)
             }
         }
@@ -133,18 +141,18 @@ private fun FullScreenModalHeader(
 ) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(
         hasTitle = title != null,
-        hasBack = onBackClick != null,
-        hasClose = onCloseClick != null,
+        onBackClick = onBackClick,
+        onCloseClick = onCloseClick,
     )
     val headerButton: @Composable (WooPosFullScreenModalHeaderButtons.Button) -> Unit = { button ->
         when (button) {
-            WooPosFullScreenModalHeaderButtons.Button.BACK -> WooPosBackButton(
+            is WooPosFullScreenModalHeaderButtons.Button.Back -> WooPosBackButton(
                 contentDescription = stringResource(R.string.back),
-                onClick = { onBackClick?.invoke() },
+                onClick = button.onClick,
             )
-            WooPosFullScreenModalHeaderButtons.Button.CLOSE -> WooPosCloseButton(
+            is WooPosFullScreenModalHeaderButtons.Button.Close -> WooPosCloseButton(
                 contentDescription = stringResource(R.string.close),
-                onClick = { onCloseClick?.invoke() },
+                onClick = button.onClick,
                 enabled = closeButtonEnabled,
             )
         }
@@ -196,6 +204,30 @@ fun WooPosFullScreenModalPreview() {
             title = "Set up barcode scanner",
             onDismissRequest = {},
             onBackClick = {},
+            onCloseClick = {},
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WooPosText(
+                    text = "Content in the center, buttons at the bottom.",
+                    style = WooPosTypography.BodyLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@WooPosPreview
+fun WooPosFullScreenModalCloseBeforeTitlePreview() {
+    WooPosTheme {
+        WooPosFullScreenModal(
+            isVisible = true,
+            title = "Barcode scanner",
+            onDismissRequest = {},
             onCloseClick = {},
         ) {
             Column(
