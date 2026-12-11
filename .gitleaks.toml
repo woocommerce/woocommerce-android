@@ -8,9 +8,20 @@ gitleaks_version = "8.30.1"
 useDefault = true
 
 [[allowlists]]
-description = "Fake order keys and tokens in unit tests and in the API mocks of instrumented tests, in every module"
+description = "Order keys, alone or in payment URLs, in the tests and API mocks of every module: order IDs, not credentials"
 targetRules = ["generic-api-key"]
 paths = ['''^(?:.+/)?src/(?:androidTest|test|testFixtures)/''']
+condition = "AND"
+regexTarget = "line"
+regexes = ['''"(?:order_key|payment_url)"\s*:''']
+
+[[allowlists]]
+description = "Fake keys and tokens in unit tests, listed by file"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^WooCommerce/src/test/kotlin/com/woocommerce/android/background/LastUpdateDataStoreTest\.kt$''',
+  '''^WooCommerce/src/test/kotlin/com/woocommerce/android/ui/login/qrlogin/QrLoginPayloadParserTest\.kt$''',
+]
 
 [[allowlists]]
 description = "Sample encrypted logging key in the fallback for secrets.properties, for builds without access to the real secrets"
