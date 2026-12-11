@@ -18,6 +18,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     BACK_PRESSED,
     VIEW_SHOWN,
     APPLICATION_STORE_SNAPSHOT,
+    REMOTE_CONFIG_FETCH_FAILED(siteless = true),
 
     // -- Login
     SIGNED_IN(siteless = true),

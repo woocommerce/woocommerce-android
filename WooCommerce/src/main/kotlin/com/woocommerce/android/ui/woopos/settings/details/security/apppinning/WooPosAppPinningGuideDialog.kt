@@ -76,6 +76,7 @@ fun WooPosAppPinningGuideDialog(
         phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
         onCloseClick = onDismissRequest,
         onDismissRequest = onDismissRequest,
+        keepBehindLock = true,
     ) {
         GuideContent(
             slide = shownSlide,

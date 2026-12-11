@@ -4138,6 +4138,7 @@
     <string name="woopos_settings_help_get_support_subtitle">Contact our support team</string>
 
     <string name="woopos_exit_confirmation_title">Exit POS</string>
+    <string name="woopos_exit_unpin_first">Unpin Woo before exiting POS.</string>
     <string name="woopos_get_support_title">Get Support</string>
     <string name="woopos_product_limitations_title">Where are my products?</string>
     <string name="woopos_documentation_title">Documentation</string>
@@ -4147,17 +4148,17 @@
     <string name="woopos_security_setup">Set up access control</string>
     <string name="woopos_security_description">Use PINs to manage what your team can do in the app.</string>
     <string name="woopos_security_get_started">Get started</string>
-    <string name="woopos_security_choose_pin">Choose your admin PIN</string>
-    <string name="woopos_security_confirm_pin">Confirm your admin PIN</string>
+    <string name="woopos_security_choose_admin_pin_title">Choose your Admin PIN</string>
+    <string name="woopos_security_confirm_admin_pin_title">Confirm your Admin PIN</string>
     <string name="woopos_security_mismatch">The PINs didn’t match. Try again.</string>
     <string name="woopos_security_pin_taken">This PIN is already taken. Please choose a different PIN.</string>
-    <string name="woopos_security_success">Your admin PIN is set</string>
-    <string name="woopos_security_success_message">Use your admin PIN to unlock Point of Sale with full access.</string>
+    <string name="woopos_security_admin_pin_saved_title">Your Admin PIN is set</string>
+    <string name="woopos_security_admin_pin_saved_message">Use your Admin PIN to unlock POS with full access.</string>
     <string name="woopos_security_save_failed">Couldn’t update PINs. Try again.</string>
-    <string name="woopos_security_choose_cashier_pin">Choose a cashier PIN</string>
-    <string name="woopos_security_confirm_cashier_pin">Confirm the cashier PIN</string>
-    <string name="woopos_security_cashier_success">Your cashier PIN is set</string>
-    <string name="woopos_security_cashier_success_message">Your team can use this PIN to sell. Creating coupons, issuing refunds and exiting POS require admin approval.</string>
+    <string name="woopos_security_choose_cashier_pin_title">Choose a Cashier PIN</string>
+    <string name="woopos_security_confirm_cashier_pin_title">Confirm the Cashier PIN</string>
+    <string name="woopos_security_cashier_pin_saved_title">Your Cashier PIN is set</string>
+    <string name="woopos_security_cashier_pin_saved_message">Your team can use this PIN to sell. Creating coupons, issuing refunds and exiting POS require Admin approval.</string>
     <string name="woopos_security_pin_protection">PIN protection</string>
     <string name="woopos_security_enable_pin_protection">Enable PIN protection</string>
     <string name="woopos_security_admin_pin">Admin PIN</string>
@@ -4176,7 +4177,6 @@
     <string name="woopos_security_cashier_pin_actions">Cashier PIN actions</string>
     <string name="woopos_security_set_up_app_pinning">Set up App Pinning</string>
     <string name="woopos_security_lock_after_selection">Lock POS after: %1$s</string>
-    <string name="woopos_security_learn_more">Learn more about roles</string>
     <string name="woopos_security_lock_settings">Lock settings</string>
     <string name="woopos_security_lock_settings_save_failed">Couldn’t save lock settings. Try again.</string>
     <string name="woopos_security_lock_on_background">Lock POS when app goes to background</string>
@@ -4244,7 +4244,9 @@
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
     <string name="woopos_approval_issue_refund">Enter the Admin PIN to issue a refund for order %1$s.</string>
-    <string name="woopos_approval_exit">Enter the Admin PIN to exit Point of Sale.</string>
+    <string name="woopos_approval_exit_pos">Enter the Admin PIN to exit POS.</string>
+    <string name="woopos_web_admin_required_title">Admin access required</string>
+    <string name="woopos_web_admin_required_message">Store pages open only when POS is unlocked with the Admin PIN.</string>
     <string name="woopos_orders_title">Orders</string>
     <string name="woopos_order_title">Order %s</string>
     <string name="woopos_exit_dialog_confirmation_close_content_description">Close</string>
@@ -4477,6 +4479,7 @@
     <string name="woopos_refund_error_amount_exceeds_order_remaining">The refund amount is more than what\'s left to refund on this order.</string>
     <string name="woopos_refund_error_amount_exceeds_item_remaining">The refund amount is more than what\'s left to refund for this item.</string>
     <string name="woopos_refund_error_invalid_amount">The refund amount isn\'t valid.</string>
+    <string name="woopos_refund_outcome_unconfirmed">The refund result could not be confirmed. Check the original order in your store before issuing another refund.</string>
     <string name="woopos_refund_error_store_not_updated">The card was refunded, but your store wasn\'t updated. Record this refund in your store admin.</string>
     <string name="woopos_refund_review_remaining_items_button">Review remaining items</string>
     <string name="woopos_orders_details_net_payment_label">Total Net</string>
@@ -4537,6 +4540,7 @@
     <string name="woopos_search_orders_error_description">Please try again.</string>
 
     <string name="woopos_eligibility_exit_pos_label">Exit POS</string>
+    <string name="woopos_launch_retry_message">POS could not open. Try again to return to the register.</string>
     <string name="woopos_eligibility_retry_check_label">Retry</string>
     <string name="woopos_eligibility_reason_woocommerce_plugin_not_found">Please make sure the WooCommerce plugin is installed and activated from your WordPress admin. If there is still an issue, contact support for assistance.</string>
     <string name="woopos_eligibility_reason_unsupported_woocommerce_version">Your WooCommerce version is not supported. The POS system requires WooCommerce version %1$s or above. Please update WooCommerce to the latest version.</string>
@@ -4662,6 +4666,7 @@
     <string name="woopos_card_reader_update_battery_low_message_with_level">The reader battery is at %d%%, which is too low to install this update. Please charge your reader to at least 50%% and try again.</string>
 
     <string name="woopos_receipt_printer_setup_dialog_background_content_description">Receipt printer setup dialog</string>
+    <string name="woopos_receipt_printer_setup_phone_title">Receipt printer</string>
     <string name="woopos_receipt_printer_setup_searching_title">Searching for printers</string>
     <string name="woopos_receipt_printer_setup_searching_message">Make sure your printer is turned on</string>
     <string name="woopos_receipt_printer_setup_found_title">Found %1$s</string>
@@ -4734,7 +4739,7 @@
     <string name="woopos_onboarding_guide_sell_in_person_title">Sell in person with Point of Sale</string>
     <string name="woopos_onboarding_guide_sell_in_person_message">Take payments with Tap to Pay on Android, a card reader, or cash.</string>
     <string name="woopos_onboarding_guide_same_store_title">Same store, more ways to sell</string>
-    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in&#8209;person sales.</string>
+    <string name="woopos_onboarding_guide_same_store_message">A single source of truth for products, prices, stock, and orders across online and in‑person sales.</string>
     <string name="woopos_onboarding_guide_simple_sale_title">Selling in person is simple</string>
     <string name="woopos_onboarding_guide_simple_sale_message">Add items to the cart, tap Check out, and choose a payment method.</string>
     <string name="woopos_onboarding_guide_start_selling_button">Start selling in person</string>

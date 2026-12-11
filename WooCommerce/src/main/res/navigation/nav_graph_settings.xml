@@ -175,6 +175,9 @@
             android:id="@+id/action_developerOptionsFragment_to_devFeatureFlagsFragment"
             app:destination="@id/devFeatureFlagsFragment" />
         <action
+            android:id="@+id/action_developerOptionsFragment_to_devRemoteConfigFragment"
+            app:destination="@id/devRemoteConfigFragment" />
+        <action
             android:id="@+id/action_developerOptionsFragment_to_storeDesignSystemComponentCatalogFragment"
             app:destination="@id/storeDesignSystemComponentCatalogFragment" />
         <action
@@ -185,6 +188,10 @@
         android:id="@+id/devFeatureFlagsFragment"
         android:name="com.woocommerce.android.ui.prefs.developer.DevFeatureFlagsFragment"
         android:label="DevFeatureFlagsFragment" />
+    <fragment
+        android:id="@+id/devRemoteConfigFragment"
+        android:name="com.woocommerce.android.ui.prefs.developer.DevRemoteConfigFragment"
+        android:label="DevRemoteConfigFragment" />
     <fragment
         android:id="@+id/storeDesignSystemComponentCatalogFragment"
         android:name="com.woocommerce.android.ui.prefs.developer.StoreDesignSystemComponentCatalogFragment"
