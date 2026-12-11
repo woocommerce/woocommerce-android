@@ -107,6 +107,30 @@ fun WooPosFullScreenModal(
     }
 }
 
+internal data class WooPosFullScreenModalHeaderButtons(
+    val leading: Button?,
+    val trailing: Button?,
+) {
+    sealed interface Button {
+        data class Back(val onClick: () -> Unit) : Button
+        data class Close(val onClick: () -> Unit) : Button
+    }
+
+    companion object {
+        fun of(
+            onBackClick: (() -> Unit)?,
+            onCloseClick: (() -> Unit)?,
+        ): WooPosFullScreenModalHeaderButtons {
+            val back = onBackClick?.let { Button.Back(it) }
+            val close = onCloseClick?.let { Button.Close(it) }
+            return when (back != null) {
+                true -> WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
+                false -> WooPosFullScreenModalHeaderButtons(leading = close, trailing = null)
+            }
+        }
+    }
+}
+
 @Composable
 private fun FullScreenModalHeader(
     title: String?,
@@ -114,13 +138,30 @@ private fun FullScreenModalHeader(
     onCloseClick: (() -> Unit)?,
     closeButtonEnabled: Boolean,
 ) {
+    val buttons = WooPosFullScreenModalHeaderButtons.of(
+        onBackClick = onBackClick,
+        onCloseClick = onCloseClick,
+    )
+    val headerButton: @Composable (WooPosFullScreenModalHeaderButtons.Button) -> Unit = { button ->
+        when (button) {
+            is WooPosFullScreenModalHeaderButtons.Button.Back -> WooPosBackButton(
+                contentDescription = stringResource(R.string.back),
+                onClick = button.onClick,
+            )
+            is WooPosFullScreenModalHeaderButtons.Button.Close -> WooPosCloseButton(
+                contentDescription = stringResource(R.string.close),
+                onClick = button.onClick,
+                enabled = closeButtonEnabled,
+            )
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = WooPosIconSize.XLarge.value)
             .padding(
-                start = if (onBackClick != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
+                start = if (buttons.leading != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
                 end = WooPosSpacing.Small.value,
                 top = WooPosSpacing.Small.value,
                 bottom = WooPosSpacing.Small.value,
@@ -128,20 +169,10 @@ private fun FullScreenModalHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        if (onBackClick != null) {
-            WooPosBackButton(
-                contentDescription = stringResource(R.string.back),
-                onClick = onBackClick,
-            )
-        }
-        if (title == null) {
-            Spacer(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = WooPosIconSize.XLarge.value)
-            )
-        } else {
-            WooPosText(
+        buttons.leading?.let { headerButton(it) }
+        when (title) {
+            null -> Spacer(modifier = Modifier.weight(1f))
+            else -> WooPosText(
                 text = title,
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
@@ -153,13 +184,7 @@ private fun FullScreenModalHeader(
                     .semantics { heading() },
             )
         }
-        if (onCloseClick != null) {
-            WooPosCloseButton(
-                contentDescription = stringResource(R.string.close),
-                onClick = onCloseClick,
-                enabled = closeButtonEnabled,
-            )
-        }
+        buttons.trailing?.let { headerButton(it) }
     }
 }
 
@@ -172,6 +197,54 @@ fun WooPosFullScreenModalPreview() {
             title = "Set up barcode scanner",
             onDismissRequest = {},
             onBackClick = {},
+            onCloseClick = {},
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WooPosText(
+                    text = "Content in the center, buttons at the bottom.",
+                    style = WooPosTypography.BodyLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@WooPosPreview
+fun WooPosFullScreenModalCloseBeforeTitlePreview() {
+    WooPosTheme {
+        WooPosFullScreenModal(
+            isVisible = true,
+            title = "Barcode scanner",
+            onDismissRequest = {},
+            onCloseClick = {},
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WooPosText(
+                    text = "Content in the center, buttons at the bottom.",
+                    style = WooPosTypography.BodyLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@WooPosPreview
+fun WooPosFullScreenModalNoTitlePreview() {
+    WooPosTheme {
+        WooPosFullScreenModal(
+            isVisible = true,
+            title = null,
+            onDismissRequest = {},
             onCloseClick = {},
         ) {
             Column(

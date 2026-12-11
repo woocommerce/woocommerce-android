@@ -32,14 +32,14 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun phone_scanning_showsOnlyStepTitleAndCloseDismisses() {
+    fun phone_scanning_showsHeaderAndStepTitlesAndCloseDismisses() {
         var dismissCount = 0
         showState(DpSize(400.dp, 800.dp), onDismiss = { dismissCount++ })
 
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
-            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
+            .assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertDoesNotExist()
@@ -60,7 +60,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     }
 
     @Test
-    fun phone_readerFound_showsActionsWithoutGenericTitle() {
+    fun phone_readerFound_showsActionsUnderHeaderTitle() {
         val reader = WooPosCardReaderConnectionState.FoundReader(
             id = "reader-id",
             name = "Reader",
@@ -77,8 +77,8 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_keep_searching_button))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
-            .assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
+            .assertIsDisplayed()
     }
 
     private fun showState(
@@ -95,7 +95,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
                     WooPosCardReaderConnectionDialogContent(
                         isVisible = true,
                         state = state,
-                        phoneStyle = cardReaderConnectionPhoneStyle,
+                        phoneStyle = cardReaderConnectionPhoneStyle(),
                         onBackPressed = {},
                         onDismiss = onDismiss,
                     )

@@ -4554,6 +4554,7 @@
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
     <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
+    <string name="woopos_card_reader_connection_phone_title">Card reader</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>
@@ -4695,7 +4696,6 @@
     <string name="woopos_receipt_printer_setup_grant_permission_button">Grant permission</string>
     <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">Bluetooth access is turned off. Tap Open Settings and allow Nearby devices, then come back to search for your printer.</string>
     <string name="woopos_receipt_printer_setup_open_settings_button">Open Settings</string>
-    <string name="woopos_receipt_printer_setup_cancel_button">Cancel</string>
 
     <string name="woopos_print_receipt_failure_dialog_background_content_description">Receipt printing failed dialog</string>
     <string name="woopos_print_receipt_failure_paper_empty_title">Check the printer paper</string>
