@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosFloatingControlsHeight
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.isPreviewMode
@@ -83,14 +86,16 @@ private fun WooPosHomeScreen(
             is WooPosHomeState.ScreenPositionState.Cart,
             WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals -> productsWidthDp
 
-            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals -> productsWidthDp - cartWidthDp
+            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals,
+            WooPosHomeState.ScreenPositionState.Checkout.Receipt -> productsWidthDp - cartWidthDp
         },
         label = "productsWidthAnimatedDp"
     )
 
     val totalsWidthAnimatedDp by animateDpAsState(
         when (state.screenPositionState) {
-            is WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals -> screenWidthDp
+            WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals,
+            WooPosHomeState.ScreenPositionState.Checkout.Receipt -> screenWidthDp
             WooPosHomeState.ScreenPositionState.Products,
             is WooPosHomeState.ScreenPositionState.Cart,
             WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals -> totalsWidthDp
@@ -121,24 +126,27 @@ private fun WooPosHomeScreen(
     Box(
         modifier = Modifier.wooPosHomeRootContainer(state, onHomeUIEvent)
     ) {
-        Row(
-            modifier = Modifier
-                .horizontalScroll(scrollState, enabled = false)
-                .fillMaxWidth(),
-        ) {
-            WooPosHomeProductsPane(
+        val floatingToolbarHeight = WooPosComponentSize.Small.value + WooPosSpacing.Large.value
+        CompositionLocalProvider(LocalWooPosFloatingControlsHeight provides floatingToolbarHeight) {
+            Row(
                 modifier = Modifier
-                    .width(productsWidthDp)
-            )
-            WooPosHomeCartPane(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surfaceBright)
-                    .width(cartWidthDp)
-            )
-            WooPosHomeTotalsPane(
-                modifier = Modifier
-                    .width(totalsWidthDp),
-            )
+                    .horizontalScroll(scrollState, enabled = false)
+                    .fillMaxWidth(),
+            ) {
+                WooPosHomeProductsPane(
+                    modifier = Modifier
+                        .width(productsWidthDp)
+                )
+                WooPosHomeCartPane(
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceBright)
+                        .width(cartWidthDp)
+                )
+                WooPosHomeTotalsPane(
+                    modifier = Modifier
+                        .width(totalsWidthDp),
+                )
+            }
         }
 
         if (!isPreviewMode()) {

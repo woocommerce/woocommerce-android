@@ -90,6 +90,9 @@ class WooPosProductsViewModel @Inject constructor(
                     is ParentToChildrenEvent.RemoveProductsClicked,
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.ProductsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    ParentToChildrenEvent.CreateCouponClicked,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent,
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
                 }

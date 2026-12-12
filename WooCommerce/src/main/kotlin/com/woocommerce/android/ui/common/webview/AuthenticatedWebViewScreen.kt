@@ -13,27 +13,14 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
 import com.woocommerce.android.ui.compose.component.web.WCWebView
-import org.wordpress.android.fluxc.network.UserAgent
 
 @Composable
-fun AuthenticatedWebViewScreen(viewViewModel: AuthenticatedWebViewViewModel) {
-    AuthenticatedWebViewScreen(
-        viewState = viewViewModel.viewState,
-        wpcomWebViewAuthenticator = viewViewModel.webViewAuthenticator,
-        userAgent = viewViewModel.userAgent,
-        onUrlLoaded = viewViewModel::onUrlLoaded,
-        onClose = viewViewModel::onClose
-    )
-}
-
-@Composable
-private fun AuthenticatedWebViewScreen(
-    viewState: AuthenticatedWebViewViewModel.ViewState,
-    wpcomWebViewAuthenticator: WebViewAuthenticator,
-    userAgent: UserAgent,
-    onUrlLoaded: (String) -> Unit,
-    onClose: () -> Unit
+fun AuthenticatedWebViewScreen(
+    viewModel: AuthenticatedWebViewViewModel,
+    host: AuthenticatedWebViewHost?,
 ) {
+    val viewState = viewModel.viewState
+    val onClose = viewModel::onClose
     BackHandler(onBack = onClose)
     Scaffold(
         topBar = {
@@ -57,15 +44,23 @@ private fun AuthenticatedWebViewScreen(
             )
         }
     ) { paddingValues ->
-        WCWebView(
-            url = viewState.urlToLoad,
-            userAgent = userAgent,
-            authenticator = wpcomWebViewAuthenticator,
-            onUrlLoaded = onUrlLoaded,
-            captureBackPresses = viewState.captureBackButton,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
-        )
+        val modifier = Modifier.padding(paddingValues).fillMaxSize()
+        if (host == null) {
+            viewModel.DefaultWebContent(modifier)
+        } else {
+            host.AuthenticatedWebContent(viewModel, modifier)
+        }
     }
+}
+
+@Composable
+internal fun AuthenticatedWebViewViewModel.DefaultWebContent(modifier: Modifier) {
+    WCWebView(
+        url = viewState.urlToLoad,
+        userAgent = userAgent,
+        modifier = modifier,
+        onUrlLoaded = ::onUrlLoaded,
+        captureBackPresses = viewState.captureBackButton,
+        authenticator = webViewAuthenticator,
+    )
 }

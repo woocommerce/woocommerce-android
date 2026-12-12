@@ -10,11 +10,13 @@ import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.SearchState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.Tab
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsNavigationData
 import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncRequirement
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncStatusChecker
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SearchButtonTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant
@@ -24,6 +26,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -42,6 +46,7 @@ class WooPosItemsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val syncStatusChecker: WooPosFullSyncStatusChecker,
     private val dateTimeProvider: DateTimeProvider,
+    private val couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
     private var preservedStateBeforeOpeningSubScreen: WooPosItemsToolbarViewState? = null
     private val _viewState = MutableStateFlow<WooPosItemsToolbarViewState>(initialState())
@@ -64,6 +69,13 @@ class WooPosItemsViewModel @Inject constructor(
 
         viewModelScope.launch {
             preferencesRepository.setWasOpenedOnce(true)
+        }
+
+        viewModelScope.launch {
+            _viewState
+                .map { it is WooPosItemsToolbarViewState.CouponList }
+                .distinctUntilChanged()
+                .collect { couponCreationAvailability.onCouponsTabSelectionChanged(it) }
         }
 
         refreshBannerState()
@@ -93,6 +105,19 @@ class WooPosItemsViewModel @Inject constructor(
         analyticsTracker.track(
             WooPosAnalyticsEvent.Event.LocalCatalogStaleWarningShown(hoursSinceLastSync)
         )
+    }
+
+    internal fun onUIEventWithApproval(
+        event: WooPosItemsUIEvent,
+        requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
+    ) {
+        if (event == WooPosItemsUIEvent.AddCouponIconClicked) {
+            requestApproval(WooPosApprovalAction.CreateCoupon) {
+                if (viewState.value is WooPosItemsToolbarViewState.CouponList) onUIEvent(event)
+            }
+        } else {
+            onUIEvent(event)
+        }
     }
 
     fun onUIEvent(event: WooPosItemsUIEvent) {
@@ -144,6 +169,8 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.RemoveProductsClicked,
                     is ParentToChildrenEvent.ProductsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
 
                     ParentToChildrenEvent.RefreshProductList,
@@ -152,6 +179,8 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> _viewState.value = initialState()
 
                     is ParentToChildrenEvent.ItemClickedInItemsList -> handleItemClicked(event)
+
+                    ParentToChildrenEvent.CreateCouponClicked -> createAndAddCoupon()
                 }
             }
         }

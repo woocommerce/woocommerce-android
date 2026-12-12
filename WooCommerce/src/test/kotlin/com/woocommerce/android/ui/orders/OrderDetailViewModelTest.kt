@@ -9,7 +9,10 @@ import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.takeIfNotEqualTo
+import com.woocommerce.android.model.Address
+import com.woocommerce.android.model.AmbiguousLocation
 import com.woocommerce.android.model.GiftCardSummary
+import com.woocommerce.android.model.Location
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.model.Order.OrderStatus
 import com.woocommerce.android.model.OrderNote
@@ -30,6 +33,7 @@ import com.woocommerce.android.ui.orders.OrderNavigationTarget.StartWooShippingL
 import com.woocommerce.android.ui.orders.creation.shipping.GetShippingMethodsWithOtherValue
 import com.woocommerce.android.ui.orders.creation.shipping.RefreshShippingMethods
 import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
+import com.woocommerce.android.ui.orders.details.FetchMissingStateNames
 import com.woocommerce.android.ui.orders.details.GetOrderSubscriptions
 import com.woocommerce.android.ui.orders.details.GetShippingLabelSupport
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentArgs
@@ -38,7 +42,6 @@ import com.woocommerce.android.ui.orders.details.OrderDetailTracker
 import com.woocommerce.android.ui.orders.details.OrderDetailViewModel
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState.OrderInfo
-import com.woocommerce.android.ui.orders.details.OrderDetailsTransactionLauncher
 import com.woocommerce.android.ui.orders.details.OrderProduct
 import com.woocommerce.android.ui.orders.details.OrderProductMapper
 import com.woocommerce.android.ui.orders.details.ShippingLabelOnboardingRepository
@@ -63,6 +66,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -72,6 +76,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
@@ -147,7 +152,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         allOrderIds = arrayOf(ORDER_ID).toLongArray()
     ).toSavedStateHandle()
 
-    private val orderDetailsTransactionLauncher = mock<OrderDetailsTransactionLauncher>()
     private val orderProductMapper = OrderProductMapper()
     private val productDetailRepository: ProductDetailRepository = mock()
     private val featureFlagRepository: FeatureFlagRepository = mock()
@@ -192,6 +196,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     private val getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue = mock()
     private val refreshShippingMethods: RefreshShippingMethods = mock()
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch = mock()
+    private val fetchMissingStateNames: FetchMissingStateNames = mock()
 
     private fun createViewModel() {
         createViewModel(newSavedState = savedState)
@@ -214,7 +219,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 shippingLabelRepository,
                 shippingEligibilityDataStore,
                 getWooShippingShipments,
-                orderDetailsTransactionLauncher,
                 getOrderSubscriptions,
                 orderProductMapper,
                 productDetailRepository,
@@ -223,6 +227,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 analyticsTracker,
                 refreshShippingMethods,
                 isStoreCurrencyMatch,
+                fetchMissingStateNames,
                 getShippingMethodsWithOtherValue,
             )
         )
@@ -484,6 +489,44 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             viewModel.start()
 
             assertThat(currentViewStateValue!!.orderInfo!!.isVirtualOrder).isFalse()
+        }
+
+    @Test
+    fun `given state names were fetched, when the order is fetched, then the order is reloaded with them`() =
+        testBlocking {
+            val sichuan = AmbiguousLocation.Defined(Location(code = "CN24", name = "Sichuan / 四川", parentCode = "CN"))
+            val china = Location(code = "CN", name = "China")
+            val fetchedOrder = order.copy(
+                customer = order.customer?.copy(
+                    billingAddress = Address.EMPTY.copy(country = china, state = AmbiguousLocation.Raw("CN24"))
+                )
+            )
+            val reloadedOrder = fetchedOrder.copy(
+                customer = fetchedOrder.customer?.copy(
+                    billingAddress = fetchedOrder.billingAddress.copy(state = sichuan)
+                )
+            )
+            doReturn(null, reloadedOrder).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(fetchedOrder).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(
+                fetchMissingStateNames(listOf(fetchedOrder.billingAddress, fetchedOrder.shippingAddress))
+            ).thenReturn(true)
+
+            viewModel.start()
+
+            assertThat(currentViewStateValue!!.orderInfo!!.order!!.billingAddress.state).isEqualTo(sichuan)
+        }
+
+    @Test
+    fun `given no state names were fetched, when the order is fetched, then the order is not reloaded`() =
+        testBlocking {
+            doReturn(null).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(fetchMissingStateNames(listOf(order.billingAddress, order.shippingAddress))).thenReturn(false)
+
+            viewModel.start()
+
+            verify(orderDetailRepository, times(1)).getOrderById(any())
         }
 
     @Test
@@ -1656,7 +1699,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1669,7 +1711,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1682,7 +1723,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShippingLabels(any(), any())
-        verify(orderDetailsTransactionLauncher).onShippingLabelFetchingCompleted()
     }
 
     @Test
@@ -1700,7 +1740,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
 
     @Test
@@ -1718,7 +1757,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
 
     @Test
@@ -1736,8 +1774,61 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
 
         verify(orderDetailRepository, never()).fetchOrderShipmentTrackingList(any())
-        verify(orderDetailsTransactionLauncher).onShipmentTrackingFetchingCompleted()
     }
+
+    @Test
+    fun `given all order data is fetched, when the screen starts and refreshes, then order detail waiting time is tracked once`() =
+        testBlocking {
+            // GIVEN
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+
+            // WHEN
+            viewModel.start()
+            viewModel.onRefreshRequested()
+
+            // THEN
+            verify(analyticsTracker, times(1)).track(
+                eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED),
+                argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+            )
+        }
+
+    @Test
+    fun `given order notes never finish fetching, when the screen starts, then order detail waiting time is not tracked`() =
+        testBlocking {
+            // GIVEN
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(orderDetailRepository.fetchOrderNotes(any())).doSuspendableAnswer {
+                CompletableDeferred<Boolean>().await()
+            }
+
+            // WHEN
+            viewModel.start()
+
+            // THEN
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED), any())
+        }
+
+    @Test
+    fun `given the screen is stopped before all order data is fetched, when the data finishes fetching, then order detail waiting time is not tracked`() =
+        testBlocking {
+            // GIVEN
+            val orderNotesFetch = CompletableDeferred<Boolean>()
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            whenever(orderDetailRepository.fetchOrderNotes(any())).doSuspendableAnswer { orderNotesFetch.await() }
+            viewModel.start()
+            viewModel.onScreenStopped()
+
+            // WHEN
+            orderNotesFetch.complete(true)
+
+            // THEN
+            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED), any())
+        }
 
     @Test
     fun `when there is no info about the plugins, then optimistically fetch plugin data`() = testBlocking {

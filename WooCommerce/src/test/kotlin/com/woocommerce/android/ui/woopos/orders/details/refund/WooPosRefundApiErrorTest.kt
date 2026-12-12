@@ -16,6 +16,7 @@ class WooPosRefundApiErrorTest {
             "woocommerce_rest_refund_exceeds_remaining" to WooPosRefundApiError.AmountExceedsOrderRemaining,
             "woocommerce_rest_refund_total_exceeds_line" to WooPosRefundApiError.AmountExceedsItemRemaining,
             "woocommerce_rest_invalid_refund_amount" to WooPosRefundApiError.InvalidAmount,
+            "woocommerce_refund_post_payment_error" to WooPosRefundApiError.RefundSentOrderUpdateFailed,
         )
 
         expectedMappings.forEach { (code, expected) ->
@@ -54,6 +55,7 @@ class WooPosRefundApiErrorTest {
             WooPosRefundApiError.AmountExceedsItemRemaining to WooPosRefundState.Recovery.RefreshItems,
             WooPosRefundApiError.OrderNotRefundable to WooPosRefundState.Recovery.None,
             WooPosRefundApiError.InvalidAmount to WooPosRefundState.Recovery.None,
+            WooPosRefundApiError.RefundSentOrderUpdateFailed to WooPosRefundState.Recovery.None,
         )
 
         // THEN

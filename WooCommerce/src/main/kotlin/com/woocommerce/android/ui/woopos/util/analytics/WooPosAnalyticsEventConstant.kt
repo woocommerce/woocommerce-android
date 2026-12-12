@@ -1,6 +1,23 @@
 package com.woocommerce.android.ui.woopos.util.analytics
 
 object WooPosAnalyticsEventConstant {
+    enum class LockReason(val value: String) {
+        ENTRY("entry"), MANUAL("manual"), BACKGROUND("background"), INACTIVITY("inactivity"),
+        AFTER_SALE("after_sale"), FAIL_CLOSED("fail_closed")
+    }
+
+    enum class PINFailureReason(val value: String) {
+        INCORRECT_PIN("incorrect_pin"), RATE_LIMITED("rate_limited"), VERIFICATION_ERROR("verification_error")
+    }
+
+    enum class SecurityOpenSource(val value: String) {
+        SETTINGS("settings"), RECOVERY_REMINDER("recovery_reminder")
+    }
+
+    enum class DeviceSecurityGuideSource(val value: String) {
+        PIN_SETUP("pin_setup"), SECURITY("security")
+    }
+
     const val TAP_TO_PAY_READER_MODEL = "TAP_TO_PAY_DEVICE"
 
     enum class CardReaderTransport(val value: String) {
@@ -112,6 +129,19 @@ object WooPosAnalyticsEventConstant {
         PRODUCT("product"),
         VARIATION("variation"),
         COUPON("coupon");
+
+        override fun toString(): String {
+            return value
+        }
+
+        companion object {
+            const val SOURCE = "source"
+        }
+    }
+
+    enum class ReceiptPrinterSetupSource(val value: String) {
+        SETTINGS("settings"),
+        PRINT_RECEIPT("print_receipt");
 
         override fun toString(): String {
             return value

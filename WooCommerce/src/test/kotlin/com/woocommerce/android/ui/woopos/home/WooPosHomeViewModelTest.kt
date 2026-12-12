@@ -6,16 +6,19 @@ import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
-import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.ExitPosClicked
 import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.SystemBackClicked
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,6 +29,7 @@ import org.junit.After
 import org.junit.Rule
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -47,6 +51,7 @@ class WooPosHomeViewModelTest {
     private val parentToChildrenEventSender: WooPosParentToChildrenEventSender = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val soundHelper: WooPosSoundHelper = mock()
+    private val autoLock: WooPosAutoLock = mock()
     private val preferencesRepository: WooPosPreferencesRepository = mock {
         on { isPaymentSuccessSoundEnabled } doReturn flowOf(true)
     }
@@ -78,6 +83,21 @@ class WooPosHomeViewModelTest {
         }
 
     @Test
+    fun `when create coupon clicked, then pass event to children`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.CreateCouponClicked)
+            )
+
+            // WHEN
+            createViewModel()
+
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.CreateCouponClicked)
+        }
+
+    @Test
     fun `given state checkout, when SystemBackClicked passed, then BackFromCheckoutToCartClicked event should be sent`() =
         runTest {
             // GIVEN
@@ -96,7 +116,39 @@ class WooPosHomeViewModelTest {
         }
 
     @Test
-    fun `given state is Cart, when SystemBackClicked passed, then should show exit confirmation dialog`() = runTest {
+    fun `given state checkout, when PhoneBackFromCheckoutClicked passed, then back to Products with the cart closed`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.CheckoutClicked(emptyList()))
+            )
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        }
+
+    @Test
+    fun `given state is Products, when PhoneBackFromCheckoutClicked passed, then state does not change`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow())
+        val viewModel = createViewModel()
+        val stateBefore = viewModel.state.value
+
+        // WHEN
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(stateBefore)
+    }
+
+    @Test
+    fun `given home can go back, when SystemBackClicked passed, then exit confirmation is shown`() = runTest {
         // GIVEN
         val eventsFlow = MutableSharedFlow<ChildToParentEvent>()
         whenever(childrenToParentEventReceiver.events).thenReturn(eventsFlow)
@@ -106,13 +158,11 @@ class WooPosHomeViewModelTest {
         viewModel.onUIEvent(SystemBackClicked)
 
         // THEN
-        assertThat(viewModel.state.value.dialogState).isEqualTo(
-            WooPosHomeState.DialogState.ExitConfirmationDialog
-        )
+        assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.ExitConfirmationDialog)
     }
 
     @Test
-    fun `given state checkout is paid, when SystemBackClicked passed, then OrderSuccessfullyPaid event should be sent`() =
+    fun `given a receipt is shown, when SystemBackClicked, then starts a new order and notifies auto-lock`() =
         runTest {
             // GIVEN
             whenever(childrenToParentEventReceiver.events).thenReturn(
@@ -124,14 +174,89 @@ class WooPosHomeViewModelTest {
             viewModel.onUIEvent(SystemBackClicked)
 
             // THEN
-            verify(parentToChildrenEventSender).sendToChildren(
-                ParentToChildrenEvent.OrderSuccessfullyPaid(
-                    PaymentMethod.CARD
-                )
-            )
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+            verify(autoLock).onNewOrderStarted()
         }
+
+    @Test
+    fun `given a receipt is shown, when a new transaction starts, then notifies auto-lock once`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        events.emit(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+
+        // WHEN
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock).onNewOrderStarted()
+    }
+
+    @Test
+    fun `given a delayed after-sale lock, when Back is repeated, then the receipt stays until one lock completes`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+            )
+            val gate = CompletableDeferred<Unit>()
+            whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(SystemBackClicked)
+            viewModel.onUIEvent(SystemBackClicked)
+
+            // THEN
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+            gate.complete(Unit)
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+            verify(autoLock).onNewOrderStarted()
+        }
+
+    @Test
+    fun `given a receipt, when phone Back is repeated, then Products waits for one after-sale lock`() = runTest {
+        whenever(childrenToParentEventReceiver.events).thenReturn(
+            flowOf(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+        )
+        val gate = CompletableDeferred<Unit>()
+        whenever(autoLock.onNewOrderStarted()).doSuspendableAnswer { gate.await() }
+        val viewModel = createViewModel()
+
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneBackFromCheckoutClicked)
+
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+        gate.complete(Unit)
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock).onNewOrderStarted()
+    }
+
+    @Test
+    fun `given a failed payment, when a new transaction starts, then does not notify after-sale auto-lock`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        events.emit(ChildToParentEvent.PaymentFailed)
+
+        // WHEN
+        events.emit(ChildToParentEvent.OnNewTransactionStarted)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+        verify(autoLock, never()).onNewOrderStarted()
+    }
 
     @Test
     fun `when OrderSuccessfullyPaid with EXTERNAL received, then event forwarded and sound played`() =
@@ -150,7 +275,7 @@ class WooPosHomeViewModelTest {
             )
             verify(soundHelper).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -170,7 +295,7 @@ class WooPosHomeViewModelTest {
             )
             verify(soundHelper).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -198,14 +323,29 @@ class WooPosHomeViewModelTest {
             val viewModel = createViewModel()
 
             // WHEN
-            viewModel.onUIEvent(ExitPosClicked)
+            viewModel.onExitConfirmed()
 
             // THEN
             verify(analyticsTracker).track(ExitConfirmed)
         }
 
     @Test
-    fun `given state is Cart NotEmpty, when ExitPosClicked passed, then exit confirmation dialog should be shown`() =
+    fun `given phone cart is open, when cart emptied, then products are shown`() = runTest {
+        // GIVEN
+        val eventsFlow = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(eventsFlow)
+        val viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneOpenCartClicked)
+
+        // WHEN
+        eventsFlow.emit(ChildToParentEvent.CartEmptied)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+    }
+
+    @Test
+    fun `when ExitPosClicked comes from the toolbar, then exit confirmation is shown`() =
         runTest {
             // GIVEN
             val eventsFlow = MutableSharedFlow<ChildToParentEvent>()
@@ -216,9 +356,27 @@ class WooPosHomeViewModelTest {
             eventsFlow.emit(ChildToParentEvent.ExitPosClicked)
 
             // THEN
-            assertThat(viewModel.state.value.dialogState).isEqualTo(
-                WooPosHomeState.DialogState.ExitConfirmationDialog
-            )
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.ExitConfirmationDialog)
+        }
+
+    @Test
+    fun `given exit confirmation is visible, when Exit is pressed twice, then one exit confirmation is sent`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(MutableSharedFlow<ChildToParentEvent>())
+            val viewModel = createViewModel()
+            viewModel.onUIEvent(SystemBackClicked)
+
+            viewModel.navigationEvent.test {
+                // WHEN
+                viewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
+                viewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ExitConfirmed)
+                assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+                expectNoEvents()
+            }
         }
 
     @Test
@@ -332,7 +490,7 @@ class WooPosHomeViewModelTest {
             ParentToChildrenEvent.OrderSuccessfullyPaid(PaymentMethod.CASH)
         )
         assertThat(viewModel.state.value.screenPositionState)
-            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
     }
 
     @Test
@@ -365,7 +523,7 @@ class WooPosHomeViewModelTest {
             // THEN
             verify(soundHelper, never()).playChaChing()
             assertThat(viewModel.state.value.screenPositionState)
-                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.FullScreenTotals)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
         }
 
     @Test
@@ -429,6 +587,32 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
+    fun `given a receipt, when opening orders, then the receipt still requires after-sale lock on the next order`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val viewModel = createViewModel()
+            events.emit(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+
+            // WHEN
+            viewModel.navigationEvent.test {
+                events.emit(ChildToParentEvent.NavigationEvent.ToOrders)
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToOrders)
+                assertThat(viewModel.state.value.screenPositionState)
+                    .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+                verify(autoLock, never()).onNewOrderStarted()
+            }
+            verify(parentToChildrenEventSender, never()).sendToChildren(
+                ParentToChildrenEvent.BackFromCheckoutToCartClicked
+            )
+            events.emit(ChildToParentEvent.OnNewTransactionStarted)
+            verify(autoLock).onNewOrderStarted()
+        }
+
+    @Test
     fun `given home outside Checkout, when opening orders, then checkout is not cancelled`() = runTest {
         // GIVEN
         val events = MutableSharedFlow<ChildToParentEvent>()
@@ -469,7 +653,7 @@ class WooPosHomeViewModelTest {
         val events = MutableSharedFlow<ChildToParentEvent>()
         whenever(childrenToParentEventReceiver.events).thenReturn(events)
         val viewModel = createViewModel()
-        events.emit(ChildToParentEvent.ExitPosClicked)
+        viewModel.onUIEvent(SystemBackClicked)
         assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.ExitConfirmationDialog)
 
         // WHEN
@@ -530,6 +714,176 @@ class WooPosHomeViewModelTest {
         }
     }
 
+    @Test
+    fun `when receipt printer setup is requested, then the setup dialog is shown`() = runTest {
+        // GIVEN
+        whenever(childrenToParentEventReceiver.events).thenReturn(
+            flowOf(ChildToParentEvent.ShowReceiptPrinterSetupDialog)
+        )
+
+        // WHEN
+        val viewModel = createViewModel()
+
+        // THEN
+        assertThat(viewModel.state.value.dialogState)
+            .isEqualTo(WooPosHomeState.DialogState.ReceiptPrinterSetupDialog)
+    }
+
+    @Test
+    fun `given the receipt printer setup dialog is shown, when it is dismissed, then it is hidden and children are not told`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.ShowReceiptPrinterSetupDialog)
+            )
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.DismissReceiptPrinterSetupDialog)
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+            verify(parentToChildrenEventSender, never())
+                .sendToChildren(ParentToChildrenEvent.ReceiptPrinterConnected)
+        }
+
+    @Test
+    fun `given the receipt printer setup dialog is shown, when a printer connects, then it is hidden and children are told`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.ShowReceiptPrinterSetupDialog)
+            )
+            val viewModel = createViewModel()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.ReceiptPrinterConnected)
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+            verify(parentToChildrenEventSender)
+                .sendToChildren(ParentToChildrenEvent.ReceiptPrinterConnected)
+        }
+
+    @Test
+    fun `given the success screen is shown, when a print failure is reported, then the failure dialog is shown`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(
+                    ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH),
+                    ChildToParentEvent.ShowPrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty),
+                )
+            )
+
+            // WHEN
+            val viewModel = createViewModel()
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState)
+                .isEqualTo(WooPosHomeState.DialogState.PrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty))
+        }
+
+    @Test
+    fun `given a new order was started, when a print failure is reported, then the failure dialog is not shown`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(
+                    ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH),
+                    ChildToParentEvent.OnNewTransactionStarted,
+                    ChildToParentEvent.ShowPrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty),
+                )
+            )
+
+            // WHEN
+            val viewModel = createViewModel()
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+        }
+
+    @Test
+    fun `given another dialog is open on the success screen, when a print failure is reported, then that dialog stays`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(
+                    ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH),
+                    ChildToParentEvent.ExitPosClicked,
+                    ChildToParentEvent.ShowPrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty),
+                )
+            )
+
+            // WHEN
+            val viewModel = createViewModel()
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState)
+                .isEqualTo(WooPosHomeState.DialogState.ExitConfirmationDialog)
+        }
+
+    @Test
+    fun `given the print failure dialog is shown, when it is dismissed, then it is hidden and children are not told`() =
+        runTest {
+            // GIVEN
+            val viewModel = createViewModelWithPrintFailureDialog()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosHomeUIEvent.DismissPrintReceiptFailureDialog)
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+            verify(parentToChildrenEventSender, never())
+                .sendToChildren(argThat { this is ParentToChildrenEvent.PrintReceiptFailureActionSelected })
+        }
+
+    @Test
+    fun `given the print failure dialog is shown, when retry is selected, then it is hidden and children are told`() =
+        runTest {
+            // GIVEN
+            val viewModel = createViewModelWithPrintFailureDialog()
+
+            // WHEN
+            viewModel.onUIEvent(
+                WooPosHomeUIEvent.PrintReceiptFailureActionSelected(WooPosPrintReceiptFailureAction.Retry)
+            )
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+            verify(parentToChildrenEventSender).sendToChildren(
+                ParentToChildrenEvent.PrintReceiptFailureActionSelected(WooPosPrintReceiptFailureAction.Retry)
+            )
+        }
+
+    @Test
+    fun `given the print failure dialog is shown, when email receipt is selected, then it is hidden and children are told`() =
+        runTest {
+            // GIVEN
+            val viewModel = createViewModelWithPrintFailureDialog()
+
+            // WHEN
+            viewModel.onUIEvent(
+                WooPosHomeUIEvent.PrintReceiptFailureActionSelected(WooPosPrintReceiptFailureAction.EmailReceipt)
+            )
+
+            // THEN
+            assertThat(viewModel.state.value.dialogState).isEqualTo(WooPosHomeState.DialogState.Hidden)
+            verify(parentToChildrenEventSender).sendToChildren(
+                ParentToChildrenEvent.PrintReceiptFailureActionSelected(WooPosPrintReceiptFailureAction.EmailReceipt)
+            )
+        }
+
+    private fun createViewModelWithPrintFailureDialog(): WooPosHomeViewModel {
+        whenever(childrenToParentEventReceiver.events).thenReturn(
+            flowOf(
+                ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH),
+                ChildToParentEvent.ShowPrintReceiptFailureDialog(WooPosPrintReceiptFailure.PaperEmpty),
+            )
+        )
+        return createViewModel()
+    }
+
     private fun createViewModel(): WooPosHomeViewModel {
         return WooPosHomeViewModel(
             childrenToParentEventReceiver,
@@ -537,6 +891,7 @@ class WooPosHomeViewModelTest {
             analyticsTracker,
             soundHelper,
             preferencesRepository,
+            autoLock,
             SavedStateHandle()
         ).also { viewModel = it }
     }

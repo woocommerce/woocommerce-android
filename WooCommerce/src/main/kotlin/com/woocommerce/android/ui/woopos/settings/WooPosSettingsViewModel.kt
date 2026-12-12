@@ -3,11 +3,16 @@ package com.woocommerce.android.ui.woopos.settings
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventReceiver
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventSender
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.HardwareTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.HelpTapped
@@ -16,11 +21,16 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SettingsClosed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SettingsOpened
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.StoreDetailsTapped
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,19 +38,52 @@ import javax.inject.Inject
 @HiltViewModel
 class WooPosSettingsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
+    private val rolesAnalytics: WooPosRolesAnalyticsTracker,
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver,
     private val parentToChildEventSender: WooPosParentToChildrenEventSender,
+    private val accessSession: WooPosAccessSession,
+    private val selectedSite: SelectedSite,
     savedState: SavedStateHandle,
+    featureFlagRepository: FeatureFlagRepository,
 ) : ViewModel() {
     private val _state: MutableStateFlow<WooPosSettingsState> = savedState.getStateFlow(
         scope = viewModelScope,
-        initialValue = WooPosSettingsState(),
+        initialValue = savedState.get<String>(SETTINGS_CATEGORY_KEY)
+            ?.let { WooPosSettingsCategory.valueOf(it) }
+            ?.let { WooPosSettingsState(selectedCategory = it, showingDetail = true) }
+            ?: WooPosSettingsState(),
         key = KEY_STATE,
     )
     val state: StateFlow<WooPosSettingsState> = _state
 
     init {
+        if (_state.value.showsSecurity && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
+            _state.value = WooPosSettingsState()
+        }
+        if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
         listenToChildEvents()
+        updateSecurityOnAccessChange()
+    }
+
+    private fun updateSecurityOnAccessChange() {
+        viewModelScope.launch {
+            combine(accessSession.approvalScopeChanges, selectedSite.observe()) { _, site -> site?.id }
+                .collect { siteId ->
+                    val settings = _state.value
+                    if (!settings.showsSecurity) return@collect
+
+                    val guide = settings.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
+                    if ((guide != null && guide.siteId != siteId) ||
+                        !accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
+                    ) {
+                        _state.value = WooPosSettingsState()
+                    } else if (settings.dialogState is WooPosSettingsDialogState.PinSetupDialog &&
+                        accessSession.state.value.isLocked
+                    ) {
+                        hideDialog()
+                    }
+                }
+        }
     }
 
     private fun listenToChildEvents() {
@@ -55,6 +98,9 @@ class WooPosSettingsViewModel @Inject constructor(
                     }
                     is ChildToParentEvent.SettingsEvent.ShowCardReaderUpdateDialog -> {
                         showCardReaderUpdateDialog()
+                    }
+                    is ChildToParentEvent.SettingsEvent.ShowReceiptPrinterSetupDialog -> {
+                        showReceiptPrinterSetupDialog()
                     }
                     else -> Unit
                 }
@@ -88,7 +134,6 @@ class WooPosSettingsViewModel @Inject constructor(
 
     private fun trackCategorySelection(category: WooPosSettingsCategory) {
         val event = when (category) {
-            // TODO WOOMOB-4602: Add Security tracking with PIN setup integration.
             WooPosSettingsCategory.SECURITY -> return
             WooPosSettingsCategory.STORE -> StoreDetailsTapped
             WooPosSettingsCategory.PAYMENTS -> PaymentsTapped
@@ -118,8 +163,37 @@ class WooPosSettingsViewModel @Inject constructor(
         }
     }
 
-    fun showPinSetupDialog() {
-        _state.update { it.copy(dialogState = WooPosSettingsDialogState.PinSetupDialog) }
+    fun showPinSetupDialog(role: WooPosLocalRole, changingPIN: Boolean) {
+        _state.update { it.copy(dialogState = WooPosSettingsDialogState.PinSetupDialog(role, changingPIN)) }
+    }
+
+    fun showAppPinningGuide() {
+        if (_state.value.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog) return
+        val source = if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) {
+            DeviceSecurityGuideSource.PIN_SETUP
+        } else {
+            DeviceSecurityGuideSource.SECURITY
+        }
+        val siteId = selectedSite.getOrNull()?.id
+        val dialog = if (siteId != null && accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)) {
+            WooPosSettingsDialogState.AppPinningGuideDialog(WooPosAppPinningGuideSlide.SEARCH_SETTINGS, siteId)
+        } else {
+            WooPosSettingsDialogState.Hidden
+        }
+        _state.update { it.copy(dialogState = dialog) }
+        if (dialog is WooPosSettingsDialogState.AppPinningGuideDialog) {
+            rolesAnalytics.track(WooPosAnalyticsEvent.Event.DeviceSecurityGuideOpened(source))
+        }
+    }
+
+    fun showAppPinningGuideSlide(slide: WooPosAppPinningGuideSlide) {
+        _state.update {
+            if (it.dialogState is WooPosSettingsDialogState.AppPinningGuideDialog) {
+                it.copy(dialogState = it.dialogState.copy(slide = slide))
+            } else {
+                it
+            }
+        }
     }
 
     fun showProductInfoDialog() {
@@ -154,6 +228,12 @@ class WooPosSettingsViewModel @Inject constructor(
     fun showCardReaderUpdateDialog() {
         _state.update { currentState ->
             currentState.copy(dialogState = WooPosSettingsDialogState.CardReaderUpdateDialog)
+        }
+    }
+
+    fun showReceiptPrinterSetupDialog() {
+        _state.update { currentState ->
+            currentState.copy(dialogState = WooPosSettingsDialogState.ReceiptPrinterSetupDialog)
         }
     }
 

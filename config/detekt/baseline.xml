@@ -294,13 +294,8 @@
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `given a date range selected, then has expected visitors values`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `given a view model with on existent delta then delta is not shown`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when a new range is selected, the update stats its call with the right visible cards`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when all data is fetched successfully then all transaction conditions are satisfied`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when dismiss feedback is pressed then dismiss feedback event is tracked`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when dismiss feedback is pressed then feedback status is saved as DISMISSED`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch orders fails then performance transaction order condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch products fails then performance transaction products condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch revenue fails then performance transaction revenue condition is not satisfied`()</ID>
-    <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when fetch visitors fails then performance transaction visitors condition is not satisfied`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when see report is pressed then interaction tracked`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when see report is pressed then track see report event`()</ID>
     <ID>UnitTestNamingRule:AnalyticsHubViewModelTest.kt$AnalyticsHubViewModelTest$@Test fun `when send feedback is pressed then feedback status is saved as GIVEN`()</ID>
@@ -1148,11 +1143,6 @@
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can get shipping titles from the cached shipping methods then refresh is NOT call`()</ID>
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can't get shipping titles from the cached shipping methods then refresh is call`()</ID>
     <ID>UnitTestNamingRule:OrderDetailViewModelTest.kt$OrderDetailViewModelTest$@Test fun `when we can't get shipping titles from the cached shipping methods then refresh is called one time`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should abort transaction if on destroy`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should not allow to successfully finish transaction after abort`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should not finish transaction if not all conditions are met`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should start transaction on create`()</ID>
-    <ID>UnitTestNamingRule:OrderDetailsTransactionLauncherTest.kt$OrderDetailsTransactionLauncherTest$@Test fun `should successfully finish transaction if all conditions are met`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is absent in json when mapping then orderEntity createdVia is empty string`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is present in json when mapping then orderEntity createdVia is parsed`()</ID>
     <ID>UnitTestNamingRule:OrderDtoMapperTest.kt$OrderDtoMapperTest$@Test fun `given created_via is rest-api in json when mapping then orderEntity createdVia is parsed`()</ID>
@@ -1217,10 +1207,6 @@
     <ID>UnitTestNamingRule:OrderFullfillViewModelTest.kt$OrderFullfillViewModelTest$@Test fun `refresh shipping tracking items when an item is added`()</ID>
     <ID>UnitTestNamingRule:OrderItemTest.kt$OrderItemTest$@Test fun `should ignore empty values from the String description`()</ID>
     <ID>UnitTestNamingRule:OrderItemTest.kt$OrderItemTest$@Test fun `should parse attributeList to String description correctly`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should abort transaction if on destroy`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should not allow to successfully finish transaction after abort`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should start transaction on create`()</ID>
-    <ID>UnitTestNamingRule:OrderListTransactionLauncherTest.kt$OrderListTransactionLauncherTest$@Test fun `should successfully finish transaction if list fetch condition is met`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display 'No orders yet' empty view when no orders for site for ALL tab`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display 'Try test order' empty view when shouldShowCreateTestOrderScreen is true`()</ID>
     <ID>UnitTestNamingRule:OrderListViewModelTest.kt$OrderListViewModelTest$@Test fun `Display Loading empty view for any order list tab`()</ID>
@@ -1296,9 +1282,6 @@
     <ID>UnitTestNamingRule:OrdersDaoDecoratorTest.kt$OrdersDaoDecoratorTest$@Test fun testDeleteOrdersForSite()</ID>
     <ID>UnitTestNamingRule:OrdersDaoDecoratorTest.kt$OrdersDaoDecoratorTest$@Test fun testGetOrdersForSite()</ID>
     <ID>UnitTestNamingRule:OrdersDaoDecoratorTest.kt$OrdersDaoDecoratorTest$@Test fun testInsertAndUpdateOrder()</ID>
-    <ID>UnitTestNamingRule:OrdersRealAPI.kt$OrdersRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiOrderDetails()</ID>
-    <ID>UnitTestNamingRule:OrdersRealAPI.kt$OrdersRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiOrdersFilter()</ID>
-    <ID>UnitTestNamingRule:OrdersRealAPI.kt$OrdersRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiOrdersSearch()</ID>
     <ID>UnitTestNamingRule:OrdersRepositoryTest.kt$OrdersRepositoryTest$@Test fun `getStoredOrders returns empty list when no orders are available`()</ID>
     <ID>UnitTestNamingRule:OrdersRepositoryTest.kt$OrdersRepositoryTest$@Test fun `getStoredOrders returns orders sorted by descending dateCreated`()</ID>
     <ID>UnitTestNamingRule:OrdersUITest.kt$OrdersUITest$@Retry(numberOfTimes = 1) @Test fun e2eCreateOrderTest()</ID>
@@ -1638,10 +1621,6 @@
     <ID>UnitTestNamingRule:ProductsDaoTest.kt$ProductsDaoTest$@Test fun testInsertOrUpdateProduct()</ID>
     <ID>UnitTestNamingRule:ProductsDaoTest.kt$ProductsDaoTest$@Test fun testInsertOrUpdateProductWithDecimalQuantity()</ID>
     <ID>UnitTestNamingRule:ProductsDaoTest.kt$ProductsDaoTest$@Test fun testInsertOrUpdateProducts()</ID>
-    <ID>UnitTestNamingRule:ProductsRealAPI.kt$ProductsRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiProductsFilter()</ID>
-    <ID>UnitTestNamingRule:ProductsRealAPI.kt$ProductsRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiProductsSearchBySKU()</ID>
-    <ID>UnitTestNamingRule:ProductsRealAPI.kt$ProductsRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiProductsSearchUsual()</ID>
-    <ID>UnitTestNamingRule:ProductsRealAPI.kt$ProductsRealAPI$@Retry(numberOfTimes = 1) @Test fun e2eRealApiProductsSort()</ID>
     <ID>UnitTestNamingRule:ProductsRestClientTest.kt$ProductsRestClientTest$@Test fun `returns error on unsuccessful fetch`()</ID>
     <ID>UnitTestNamingRule:ProductsRestClientTest.kt$ProductsRestClientTest$@Test fun `returns products on successful fetch`()</ID>
     <ID>UnitTestNamingRule:ProductsStoreTest.kt$ProductsStoreTest$@Test fun fetchProductsAction()</ID>
@@ -1840,9 +1819,6 @@
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, then when try another account is clicked, logout is initiated`()</ID>
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, when need help finding email is clicked, find email dialog is displayed`()</ID>
     <ID>UnitTestNamingRule:SitePickerViewModelTest.kt$SitePickerViewModelTest$@Test fun `given user is logging in, when view connected sites is clicked, site list is displayed`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the app is not debug and user did not disabled tracking, enable performance monitoring`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the debug app, disable performance monitoring`()</ID>
-    <ID>UnitTestNamingRule:SpecifyPerformanceMonitoringConfigTest.kt$SpecifyPerformanceMonitoringConfigTest$@Test fun `given the user disabled tracking, disable performance monitoring`()</ID>
     <ID>UnitTestNamingRule:SplitShipmentTest.kt$SplitShipmentTest$@Test fun `when shipment has multiple quantity, endpoint should be called with valid format`()</ID>
     <ID>UnitTestNamingRule:SplitShipmentTest.kt$SplitShipmentTest$@Test fun `when shipment has single quantity, endpoint should be called with empty subItems`()</ID>
     <ID>UnitTestNamingRule:StatsRepositoryTests.kt$StatsRepositoryTests$@Test fun `when bundle report requests fails then an error is returned`()</ID>
@@ -2288,11 +2264,6 @@
     <ID>UnitTestNamingRule:WooPosTotalsViewModelTest.kt$WooPosTotalsViewModelTest$@Test fun `initial state is loading`()</ID>
     <ID>UnitTestNamingRule:WooPosTotalsViewModelTest.kt$WooPosTotalsViewModelTest$@Test fun `when RetryClicked event is triggered, should retry creating order and show loading state`()</ID>
     <ID>UnitTestNamingRule:WooPosVariationsViewModelTest.kt$WooPosVariationsViewModelTest$@Test fun `given variable product, getNameForPOS returns correct name when parent product has variation enabled attributes`()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldDecodeUrl()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldKeepOnlyPathAndMethodQueryParametersForRestApiCalls()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceBlogIdWithPlaceholder()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceLabelIdWithPlaceholder()</ID>
-    <ID>UnitTestNamingRule:WooRequestFormatterTest.kt$WooRequestFormatterTest$@Test fun shouldReplaceOrderIdWithPlaceholder()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onContentTypeClick should trigger ShowContentTypeDialog event`()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onContentTypeSelected should update contentType in viewState`()</ID>
     <ID>UnitTestNamingRule:WooShippingCustomsFormViewModelTest.kt$WooShippingCustomsFormViewModelTest$@Test fun `onCountrySelectorClick should trigger ShowCountrySelector event with possible locations`()</ID>

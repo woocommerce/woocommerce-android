@@ -2,9 +2,55 @@
 *** Use [*****] to indicate smoke tests of all critical flows should be run on the final APK before release (e.g. major library or targetSdk updates).
 *** For entries which are touching the Android Wear app's, start entry with `[WEAR]` too.
 
+26.4
+-----
+- [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
+- [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
+
+
+26.3
+-----
+- [Internal] The minimum WooCommerce version for push notifications now comes from WordPress.com remote config, and Developer Options has a Remote config screen to view and override values [https://github.com/woocommerce/woocommerce-android/pull/17024]
+- [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds. [https://github.com/woocommerce/woocommerce-android/pull/17027]
+- [***] [POS] Receipts can now be printed on Star Micronics printers. Connect a printer in Settings › Hardware › Receipt printers, then tap Print receipt after a payment [https://github.com/woocommerce/woocommerce-android/pull/17016]
+- [*] [POS] On phones, Settings and Orders now use the same background for the list and the details, and Settings slides to the details like Orders [https://github.com/woocommerce/woocommerce-android/pull/17014]
+- [*] My Store: the "Stats may be up to 12 hours delayed" footer now looks the same on the Performance and Top performers cards, and no longer loses its margins or info icon when the text wraps [https://github.com/woocommerce/woocommerce-android/pull/17011]
+- [Internal] [WEAR] Sentry performance monitoring (traces, profiling, database and network spans) is removed. Crash reporting is unchanged [https://github.com/woocommerce/woocommerce-android/pull/16948]
+- [*] [POS] Buttons on payment result, error and empty screens now sit at the bottom of the screen with the same width everywhere [https://github.com/woocommerce/woocommerce-android/pull/17006]
+- [Internal] Login: approving the browser login after editing the password on the store credentials screen no longer crashes the app [https://github.com/woocommerce/woocommerce-android/pull/16999]
+- [*] [POS] A double tap on Continue in Review refund no longer cancels the refund [https://github.com/woocommerce/woocommerce-android/pull/16987]
+- [*] [POS] Tablets show a short onboarding guide the first time POS is opened [https://github.com/woocommerce/woocommerce-android/pull/16982]
+- [*] [POS] Coupon search now shows a hint before you type, when there are no recent searches [https://github.com/woocommerce/woocommerce-android/pull/16940]
+- [*] Orders: a product or variation that was deleted from the store is now removed from a new order with a message naming it, instead of "Unable to save changes" [https://github.com/woocommerce/woocommerce-android/pull/16961]
+- [*] Orders: fixed a crash when opening the order list offline after more than 1,000 orders had loaded [https://github.com/woocommerce/woocommerce-android/pull/16990]
+- [Internal] Site-credentials logins ignore Woo push notifications from other stores, once the store's WooCommerce returns its WordPress.com blog ID when registering for push [https://github.com/woocommerce/woocommerce-android/pull/16901]
+- [Internal] Remote feature flags are now fetched while logged out and cleared on logout [https://github.com/woocommerce/woocommerce-android/pull/16975]
+- [Internal] Opening a store's login link while logged in to another store now asks to log out first, like scanning a login QR code does [https://github.com/woocommerce/woocommerce-android/pull/16968]
+- [Internal] Magic login links opened while logged in no longer switch the app to another account; only a store logged in with site credentials accepts the link its Jetpack setup just sent [https://github.com/woocommerce/woocommerce-android/pull/16918]
+- [*] [POS] Learn more in the onboarding guide plays new videos made for phones and tablets [https://github.com/woocommerce/woocommerce-android/pull/16993]
+- [*] Orders: fixed a crash after refunding a shipping label on stores using WooCommerce Shipping & Tax [https://github.com/woocommerce/woocommerce-android/pull/17008]
+- [*] Orders: tapping Next on the refund screen while offline now says the network is unavailable, instead of "Something went wrong with the refund" [https://github.com/woocommerce/woocommerce-android/pull/17002]
+- [*] Orders: a customer note or shipping address added to an order now shows right away in order details, instead of only after reopening the order [https://github.com/woocommerce/woocommerce-android/pull/17001]
+- [*] [POS] On phones the POS menu moved to the top right next to search, and Create coupon is now in that menu on the Coupons tab [https://github.com/woocommerce/woocommerce-android/pull/16996]
+- [*] [POS] The card reader connection screen now slides in and out on phones and fades in and out on tablets, instead of appearing and disappearing at once [https://github.com/woocommerce/woocommerce-android/pull/17005]
+- [*] [POS] Tapping Continue on the refund screen while offline now asks to check the internet connection, instead of "Couldn't calculate the refund total" [https://github.com/woocommerce/woocommerce-android/pull/17007]
+- [Internal] Dashboard: `dashboard_main_stats_date` is tracked only when the merchant changes the Performance card's date range, not every time the card appears [https://github.com/woocommerce/woocommerce-android/pull/17012]
+
+
 26.2
 -----
+- [*] [POS] Leaving checkout while Tap to Pay is still getting ready no longer starts the payment afterwards [https://github.com/woocommerce/woocommerce-android/pull/16928]
+- [Internal] [POS] Track receipt printing and printer setup analytics events, with the same names as iOS [https://github.com/woocommerce/woocommerce-android/pull/16894]
+- [*] [POS] When a phone used as card reader cancels or times out the card read, the tablet now shows the same message as Tap to Pay [https://github.com/woocommerce/woocommerce-android/pull/16907]
+- [*] [POS] Checkout shows the missing product screen, not a general error, when a product in the cart was deleted from the store [https://github.com/woocommerce/woocommerce-android/pull/16905]
+- [*] Fixed an issue where external barcode scanners could not be used without camera permission [https://github.com/woocommerce/woocommerce-android/pull/16876]
+- [**] Order refunds: on stores with WooCommerce 11.1 or newer, the refund amount now comes from the store, so it matches what the store refunds [https://github.com/woocommerce/woocommerce-android/pull/16863]
+- [*] Orders: the list no longer jumps away from where you scrolled when a new order arrives [https://github.com/woocommerce/woocommerce-android/pull/16868]
 - [Internal] The excerpt logged for a store's error page is now built off the main thread [https://github.com/woocommerce/woocommerce-android/pull/16836]
+- [*] [POS] The tablet now lists a phone as a card reader when the two devices are logged in to the same store in different ways [https://github.com/woocommerce/woocommerce-android/pull/16829]
+- [*] Orders created with some tax plugins (like AvaTax) now show their products again after the plugin is turned off [https://github.com/woocommerce/woocommerce-android/pull/16888]
+- [Internal] Support session debug builds no longer create application passwords on Jetpack stores [https://github.com/woocommerce/woocommerce-android/pull/16848]
+- [*] Order details now show state names instead of codes like CN24 for countries with numeric state codes, such as China and Thailand [https://github.com/woocommerce/woocommerce-android/pull/16924]
 
 26.1
 -----

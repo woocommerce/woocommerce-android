@@ -82,6 +82,7 @@ object AppPrefs {
         SELECTED_SHIPMENT_TRACKING_PROVIDER_NAME,
         SELECTED_SHIPMENT_TRACKING_PROVIDER_IS_CUSTOM,
         LOGIN_SITE_ADDRESS,
+        JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT,
         SITE_PICKER_ERROR_MESSAGE,
         DATABASE_DOWNGRADED,
         ORDER_SUMMARY_MIGRATED,
@@ -255,7 +256,11 @@ object AppPrefs {
         STORE_SUGGESTION_ROLLOUT_BUCKET,
 
         // Anonymous device id sent in remote feature flag requests to keep rollout bucketing stable
-        REMOTE_FEATURE_FLAGS_DEVICE_ID
+        REMOTE_FEATURE_FLAGS_DEVICE_ID,
+
+        REMOTE_CONFIG_SAVED_CONFIG,
+
+        REMOTE_CONFIG_OVERRIDES
     }
 
     fun init(context: Context) {
@@ -404,6 +409,14 @@ object AppPrefs {
     var remoteFeatureFlagsDeviceId: String
         get() = getString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, "")
         set(value) = setString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, value)
+
+    var remoteConfigSavedConfig: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, value)
+
+    var remoteConfigOverrides: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, value)
 
     var isInstallReferrerChecked: Boolean
         get() = getBoolean(UndeletablePrefKey.INSTALL_REFERRER_CHECKED, false)
@@ -783,6 +796,14 @@ object AppPrefs {
 
     fun removeLoginSiteAddress() {
         remove(DeletablePrefKey.LOGIN_SITE_ADDRESS)
+    }
+
+    var jetpackSetupMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
+
+    fun removeJetpackSetupMagicLinkRequestedAt() {
+        remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT)
     }
 
     fun setLoginUserBypassedJetpackRequired(bypassedLogin: Boolean = true) {

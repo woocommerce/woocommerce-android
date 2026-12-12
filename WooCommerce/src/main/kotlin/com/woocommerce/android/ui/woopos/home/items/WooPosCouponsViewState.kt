@@ -3,6 +3,9 @@ package com.woocommerce.android.ui.woopos.home.items
 sealed class WooPosCouponsViewState(
     open val pullToRefreshState: WooPosPullToRefreshState,
 ) {
+    val canCreateCoupon: Boolean
+        get() = this is Content || this is Empty
+
     data class Content(
         override val items: List<WooPosItemSelectionViewState>,
         override val paginationState: WooPosPaginationState = WooPosPaginationState.None,

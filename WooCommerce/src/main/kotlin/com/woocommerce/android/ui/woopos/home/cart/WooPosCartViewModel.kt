@@ -147,6 +147,7 @@ class WooPosCartViewModel @Inject constructor(
                 _state.value = currentState.copy(
                     body = WooPosCartState.Body.Empty
                 )
+                sendEventToParent(ChildToParentEvent.CartEmptied)
             }
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
@@ -168,6 +169,7 @@ class WooPosCartViewModel @Inject constructor(
     ) {
         val currentState = _state.value
         _state.value = if (currentState.body.amountOfItems == items.size) {
+            sendEventToParent(ChildToParentEvent.CartEmptied)
             currentState.copy(body = WooPosCartState.Body.Empty)
         } else {
             currentState.copy(
@@ -243,6 +245,9 @@ class WooPosCartViewModel @Inject constructor(
                     ParentToChildrenEvent.SearchEvent.Started,
                     ParentToChildrenEvent.RefreshProductList,
                     is ParentToChildrenEvent.CouponsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    ParentToChildrenEvent.CreateCouponClicked,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent -> Unit
 
                     is ParentToChildrenEvent.CouponsValidationFailed -> {
@@ -457,7 +462,9 @@ class WooPosCartViewModel @Inject constructor(
                 analyticsTracker.track(InteractionWithCustomerStarted)
             }
 
-            itemClicked.await()?.let {
+            val item = itemClicked.await()
+            if (item == null && event.itemData is WooPosItemsViewModel.ItemClickedData.Coupon) return@launch
+            item?.let {
                 updateCartItem(it)
             }
             event.eventForTracking?.let {
@@ -480,8 +487,8 @@ class WooPosCartViewModel @Inject constructor(
         return productVariation.toCartListItem(itemNumber, product)
     }
 
-    private suspend fun handleCouponClicked(couponId: Long): WooPosCartItemViewState {
-        val coupon = getCouponById(couponId)!!
+    private suspend fun handleCouponClicked(couponId: Long): WooPosCartItemViewState? {
+        val coupon = getCouponById(couponId) ?: return null
         return WooPosCartItemViewState.Coupon(
             itemNumber = getItemNumber(),
             id = couponId,

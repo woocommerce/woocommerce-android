@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,8 +23,10 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemList
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemSelectionViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsLoadingIndicator
@@ -71,7 +71,8 @@ private fun WooPosCouponsSearchScreen(
             label = "WooPosCouponsSearchScreenCrossfade"
         ) { currentStateClass ->
             when (currentStateClass) {
-                WooPosCouponsSearchViewState.EmptySearchQuery::class.java -> {
+                WooPosCouponsSearchViewState.EmptySearchQuery.NoRecentSearches::class.java,
+                WooPosCouponsSearchViewState.EmptySearchQuery.RecentSearches::class.java -> {
                     if (state is WooPosCouponsSearchViewState.EmptySearchQuery) {
                         WooPosCouponsEmptySearchQueryStateScreen(
                             modifier = Modifier.imePadding(),
@@ -115,8 +116,6 @@ private fun WooPosCouponsSearchScreen(
                         WooPosErrorScreen(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = WooPosSpacing.Medium.value)
-                                .verticalScroll(rememberScrollState())
                                 .imePadding(),
                             message = stringResource(id = R.string.woopos_search_coupons_error_title),
                             reason = stringResource(id = R.string.woopos_search_items_error_description),
@@ -155,6 +154,7 @@ private fun WooPosCouponsSearchContent(
     onUIEvent: (WooPosCouponsSearchUiEvent) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
 
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
@@ -169,6 +169,7 @@ private fun WooPosCouponsSearchContent(
         animateItems = false,
         onItemClicked = {
             if (it is WooPosItemSelectionViewState.Coupon) {
+                if (isPhone) focusManager.clearFocus()
                 onUIEvent(WooPosCouponsSearchUiEvent.OnCouponClicked(it))
             }
         },

@@ -1,5 +1,4 @@
 import com.google.gms.googleservices.GoogleServicesTask
-import io.sentry.android.gradle.extensions.InstrumentationFeature
 import io.sentry.android.gradle.tasks.SentryCliExecTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -62,10 +61,7 @@ fladle {
     environmentVariables = [
             // Per-test timeout (AndroidJUnitRunner), unlike `testTimeout` above which applies to a whole shard.
             // A hanging test fails with a stack trace instead of the whole shard timing out.
-            "timeout_msec": "180000",
-            "API_URL"     : secretProperties.getProperty("e2eApiUrl", ""),
-            "API_EMAIL"   : secretProperties.getProperty("e2eApiEmail", ""),
-            "API_PASSWORD": secretProperties.getProperty("e2eApiPassword", "")
+            "timeout_msec": "180000"
     ]
 }
 
@@ -82,17 +78,13 @@ sentry {
     includeSourceContext = shouldUploadToSentry
     autoUploadSourceContext = true
     tracingInstrumentation {
-        enabled = true
-        features = [InstrumentationFeature.DATABASE]
-        logcat {
-            enabled = false
-        }
+        enabled = false
     }
     autoInstallation {
         enabled = false
     }
     includeDependenciesReport = false
-    /* Sentry won't send source context or add performance instrumentations for debug builds
+    /* Sentry won't send source context for debug builds
     so we can save build times. Sending events will still work in debug builds
     (if enabled in WCCrashLoggingDataProvider).
     */
@@ -140,10 +132,7 @@ android {
         targetSdkVersion gradle.ext.targetSdkVersion
 
         testInstrumentationRunner 'com.woocommerce.android.WooCommerceTestRunner'
-        testInstrumentationRunnerArguments clearPackageData: 'true',
-                API_URL: secretProperties.getProperty("e2eApiUrl", ""),
-                API_EMAIL: secretProperties.getProperty("e2eApiEmail", ""),
-                API_PASSWORD: secretProperties.getProperty("e2eApiPassword", "")
+        testInstrumentationRunnerArguments clearPackageData: 'true'
         // TODO remove this once the hilt migration is complete
         javaCompileOptions.annotationProcessorOptions.arguments['dagger.hilt.disableModulesHaveInstallInCheck'] = 'true'
 
@@ -238,6 +227,12 @@ android {
         animationsDisabled = true
         execution 'ANDROIDX_TEST_ORCHESTRATOR'
         unitTests.includeAndroidResources = true
+    }
+}
+
+tasks.withType(Test).configureEach {
+    if (name == 'testJalapenoDebugUnitTest') {
+        maxHeapSize = '1g'
     }
 }
 

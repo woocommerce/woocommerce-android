@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -14,8 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -28,8 +32,9 @@ fun WooPosEmptyScreen(
     modifier: Modifier = Modifier,
     title: String,
     message: String,
-    contentDescription: String,
+    contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
+    iconSize: DpSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
 ) {
     WooPosItemsEmptyListInternal(
         modifier = modifier,
@@ -37,8 +42,7 @@ fun WooPosEmptyScreen(
         message = message,
         contentDescription = contentDescription,
         icon = icon,
-        actionLabel = null,
-        onActionClicked = null
+        iconSize = iconSize,
     )
 }
 
@@ -47,31 +51,41 @@ fun WooPosEmptyScreen(
     modifier: Modifier = Modifier,
     title: String,
     message: String,
-    contentDescription: String,
+    contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
+    iconSize: DpSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
     actionLabel: String,
     onActionClicked: (() -> Unit),
 ) {
-    WooPosItemsEmptyListInternal(
+    WooPosStatusScreenLayout(
         modifier = modifier,
-        title = title,
-        message = message,
-        contentDescription = contentDescription,
-        icon = icon,
-        actionLabel = actionLabel,
-        onActionClicked = onActionClicked
+        message = {
+            EmptyScreenMessage(
+                title = title,
+                message = message,
+                contentDescription = contentDescription,
+                icon = icon,
+                iconSize = iconSize,
+            )
+        },
+        buttons = {
+            WooPosButton(
+                text = actionLabel,
+                onClick = onActionClicked,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
     )
 }
 
 @Composable
 private fun WooPosItemsEmptyListInternal(
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
     title: String,
     message: String,
-    contentDescription: String,
-    icon: ImageVector = WooPosIcons.NotFound,
-    actionLabel: String?,
-    onActionClicked: (() -> Unit)? = null,
+    contentDescription: String?,
+    icon: ImageVector,
+    iconSize: DpSize,
 ) {
     Box(
         modifier = modifier.verticalScroll(rememberScrollState()),
@@ -81,41 +95,51 @@ private fun WooPosItemsEmptyListInternal(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(
-                modifier = Modifier.size(WooPosComponentSize.Small.value),
-                imageVector = icon,
+            EmptyScreenMessage(
+                title = title,
+                message = message,
                 contentDescription = contentDescription,
+                icon = icon,
+                iconSize = iconSize,
             )
 
             Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-            WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosText(
-                text = message,
-                style = WooPosTypography.BodyLarge,
-                fontWeight = FontWeight.Normal,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-            if (onActionClicked != null && actionLabel != null) {
-                WooPosButton(
-                    text = actionLabel,
-                    onClick = onActionClicked,
-                    modifier = Modifier.wooPosFullScreenActionButton()
-                )
-            }
         }
     }
+}
+
+@Composable
+private fun EmptyScreenMessage(
+    title: String,
+    message: String,
+    contentDescription: String?,
+    icon: ImageVector,
+    iconSize: DpSize,
+) {
+    Image(
+        modifier = Modifier.size(width = iconSize.width, height = iconSize.height),
+        imageVector = icon,
+        contentDescription = contentDescription,
+    )
+
+    Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
+
+    WooPosText(
+        text = title,
+        modifier = Modifier.semantics { heading() },
+        style = WooPosTypography.Heading,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    )
+
+    Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+
+    WooPosText(
+        text = message,
+        style = WooPosTypography.BodyLarge,
+        fontWeight = FontWeight.Normal,
+        textAlign = TextAlign.Center
+    )
 }
 
 @WooPosPreview

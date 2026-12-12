@@ -420,7 +420,9 @@ class WCOrderStore @Inject internal constructor(
         orderListDescriptor: WCOrderListDescriptor,
         orderIds: List<Long>
     ): Map<Long, OrderEntity> {
-        val orders = ordersDaoDecorator.getOrdersForSiteByRemoteIds(orderListDescriptor.site.localId(), orderIds)
+        val orders = orderIds.chunked(IDS_QUERY_CHUNK_SIZE).flatMap { orderIdsChunk ->
+            ordersDaoDecorator.getOrdersForSiteByRemoteIds(orderListDescriptor.site.localId(), orderIdsChunk)
+        }
         return orders.associateBy { it.orderId }
     }
 
@@ -1132,9 +1134,7 @@ class WCOrderStore @Inject internal constructor(
                     dateModified = order.dateModified
                 }
             }.let { orderSummaries: List<WCOrderSummaryModel> ->
-                coroutineEngine.launch(API, this, "fetchOrdersListFirstPage") {
-                    orderSummaryDao.upsertOrderSummaries(orderSummaries)
-                }
+                orderSummaryDao.upsertOrderSummaries(orderSummaries)
             }
 
             if (deleteOldData) {

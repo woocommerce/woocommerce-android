@@ -69,6 +69,10 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var remoteFeatureFlagsDeviceId by AppPrefs::remoteFeatureFlagsDeviceId
 
+    var remoteConfigSavedConfig by AppPrefs::remoteConfigSavedConfig
+
+    var remoteConfigOverrides by AppPrefs::remoteConfigOverrides
+
     var isInstallReferrerChecked by AppPrefs::isInstallReferrerChecked
 
     var debugInstallReferrerOverride by AppPrefs::debugInstallReferrerOverride
@@ -240,6 +244,10 @@ open class AppPrefsWrapper @Inject constructor() {
     fun setLoginSiteAddress(loginSiteAddress: String) = AppPrefs.setLoginSiteAddress(loginSiteAddress)
 
     fun removeLoginSiteAddress() = AppPrefs.removeLoginSiteAddress()
+
+    var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
+
+    fun removeJetpackSetupMagicLinkRequestedAt() = AppPrefs.removeJetpackSetupMagicLinkRequestedAt()
 
     fun getLoginSiteAddress() = AppPrefs.getLoginSiteAddress().takeIf { it.isNotEmpty() }
 

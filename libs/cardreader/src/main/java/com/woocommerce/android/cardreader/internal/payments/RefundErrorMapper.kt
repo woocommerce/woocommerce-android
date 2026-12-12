@@ -4,6 +4,7 @@ import com.stripe.stripeterminal.external.models.TerminalErrorCode
 import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.InteracRefundFailure
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.Cancelled
+import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.CardNotRead
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.Generic
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType.NoNetwork
@@ -19,6 +20,9 @@ internal class RefundErrorMapper {
             TerminalErrorCode.STRIPE_API_CONNECTION_ERROR -> NoNetwork
             TerminalErrorCode.CANCELED,
             TerminalErrorCode.CANCELED_BY_READER -> Cancelled
+            TerminalErrorCode.CARD_INSERT_NOT_READ,
+            TerminalErrorCode.CARD_SWIPE_NOT_READ,
+            TerminalErrorCode.CARD_READ_TIMED_OUT -> CardNotRead
             else -> Generic
         }
         return InteracRefundFailure(type, exception.errorMessage, refundParams)

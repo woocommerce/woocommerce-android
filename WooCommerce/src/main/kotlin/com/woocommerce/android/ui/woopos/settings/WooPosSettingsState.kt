@@ -3,7 +3,10 @@ package com.woocommerce.android.ui.woopos.settings
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
+import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
+import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
@@ -16,6 +19,14 @@ data class WooPosSettingsState(
 ) : Parcelable {
     val canGoBack: Boolean
         get() = currentDestination.parentDestination != null
+
+    val visiblePane: WooPosListDetailPane
+        get() = if (showingDetail) WooPosListDetailPane.Detail else WooPosListDetailPane.List
+
+    internal val showsSecurity: Boolean
+        get() = currentDestination is WooPosSettingsDetailDestination.Security ||
+            dialogState is WooPosSettingsDialogState.PinSetupDialog ||
+            dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
 }
 
 sealed class WooPosSettingsDetailDestination : Parcelable {
@@ -34,7 +45,7 @@ sealed class WooPosSettingsDetailDestination : Parcelable {
             override val parentDestination: WooPosSettingsDetailDestination? = null
 
             @IgnoredOnParcel
-            override val childDestinations: List<Hardware> = listOf(BarcodeScanners, CardReaders)
+            override val childDestinations: List<Hardware> = listOf(BarcodeScanners, CardReaders, ReceiptPrinters)
         }
 
         @Parcelize
@@ -53,6 +64,18 @@ sealed class WooPosSettingsDetailDestination : Parcelable {
         data object CardReaders : Hardware() {
             @IgnoredOnParcel
             override val titleRes: Int = R.string.woopos_settings_hardware_card_readers
+
+            @IgnoredOnParcel
+            override val parentDestination: Hardware = Overview
+
+            @IgnoredOnParcel
+            override val childDestinations: List<WooPosSettingsDetailDestination> = emptyList()
+        }
+
+        @Parcelize
+        data object ReceiptPrinters : Hardware() {
+            @IgnoredOnParcel
+            override val titleRes: Int = R.string.woopos_settings_hardware_receipt_printers
 
             @IgnoredOnParcel
             override val parentDestination: Hardware = Overview
@@ -144,7 +167,13 @@ sealed class WooPosSettingsDialogState : Parcelable {
     data object ScanningSetupDialog : WooPosSettingsDialogState()
 
     @Parcelize
-    data object PinSetupDialog : WooPosSettingsDialogState()
+    data class PinSetupDialog(val role: WooPosLocalRole, val changingPIN: Boolean) : WooPosSettingsDialogState()
+
+    @Parcelize
+    data class AppPinningGuideDialog(
+        val slide: WooPosAppPinningGuideSlide,
+        val siteId: Int,
+    ) : WooPosSettingsDialogState()
 
     @Parcelize
     data class SyncErrorDialog(
@@ -157,4 +186,7 @@ sealed class WooPosSettingsDialogState : Parcelable {
 
     @Parcelize
     data object CardReaderUpdateDialog : WooPosSettingsDialogState()
+
+    @Parcelize
+    data object ReceiptPrinterSetupDialog : WooPosSettingsDialogState()
 }

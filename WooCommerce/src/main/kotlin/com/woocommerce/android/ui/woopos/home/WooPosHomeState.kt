@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.home
 
 import android.os.Parcelable
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
@@ -10,6 +11,22 @@ data class WooPosHomeState(
     val screenPositionState: ScreenPositionState,
     val dialogState: DialogState = DialogState.Hidden,
 ) : Parcelable {
+    val isPhoneCartSheetVisible: Boolean
+        get() = when (screenPositionState) {
+            ScreenPositionState.Products -> false
+            ScreenPositionState.Cart,
+            is ScreenPositionState.Checkout -> dialogState == DialogState.Hidden
+        }
+
+    val phoneScreen: PhoneScreen
+        get() = when (screenPositionState) {
+            ScreenPositionState.Products,
+            ScreenPositionState.Cart -> PhoneScreen.Products
+            is ScreenPositionState.Checkout -> PhoneScreen.Checkout
+        }
+
+    enum class PhoneScreen { Products, Checkout }
+
     @Parcelize
     sealed class ScreenPositionState : Parcelable {
         @Parcelize
@@ -25,6 +42,9 @@ data class WooPosHomeState(
 
             @Parcelize
             data object FullScreenTotals : Checkout()
+
+            @Parcelize
+            data object Receipt : Checkout()
         }
     }
 
@@ -50,5 +70,11 @@ data class WooPosHomeState(
 
         @Parcelize
         data object CardReaderConnectionDialog : DialogState()
+
+        @Parcelize
+        data object ReceiptPrinterSetupDialog : DialogState()
+
+        @Parcelize
+        data class PrintReceiptFailureDialog(val failure: WooPosPrintReceiptFailure) : DialogState()
     }
 }

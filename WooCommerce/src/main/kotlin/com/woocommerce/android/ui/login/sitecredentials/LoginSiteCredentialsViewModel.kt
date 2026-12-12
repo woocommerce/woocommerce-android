@@ -20,7 +20,6 @@ import com.woocommerce.android.extensions.combine
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.model.UiString.UiStringText
-import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
 import com.woocommerce.android.ui.login.WPApiSiteRepository
@@ -347,7 +346,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
         val failure = formUnexpectedResponse.value ?: return
         unexpectedResponseTracker.trackActionTapped(failure, Action.CONTACT_SUPPORT)
         triggerEvent(
-            unexpectedResponseSupport.contactSupportEvent(failure, siteAddress, HelpOrigin.LOGIN_USERNAME_PASSWORD)
+            unexpectedResponseSupport.contactSupportEvent(failure, siteAddress)
         )
     }
 
@@ -360,7 +359,11 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     fun onUnexpectedResponseBrowserLoginClick() {
         if (!offersBrowserLogin.value) return
         val tutorial = savedStateHandle.remove<ApplicationPasswordTutorial>(TUTORIAL_AFTER_ALERT_KEY)
-        if (tutorial != null) triggerEvent(tutorial.toEvent()) else onStartWebAuthorizationClick()
+        if (tutorial != null && fetchedSiteId.value != -1) {
+            triggerEvent(tutorial.toEvent())
+        } else {
+            onStartWebAuthorizationClick()
+        }
     }
 
     fun onResetPasswordClick() {

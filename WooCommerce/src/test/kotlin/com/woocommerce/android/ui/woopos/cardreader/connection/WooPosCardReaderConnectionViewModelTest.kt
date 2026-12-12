@@ -14,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -169,6 +170,19 @@ class WooPosCardReaderConnectionViewModelTest {
     }
 
     @Test
+    fun `when onDialogClosed called, then delegates to controller onDialogClosed`() = runTest {
+        // GIVEN
+        setupControllerMocks()
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onDialogClosed()
+
+        // THEN
+        verify(controller).onDialogClosed()
+    }
+
+    @Test
     fun `given Scanning state, when onBackPressed, then calls controller cancel`() = runTest {
         // GIVEN
         setupControllerMocks()
@@ -194,6 +208,44 @@ class WooPosCardReaderConnectionViewModelTest {
 
         // THEN
         verify(controller).cancel()
+    }
+
+    @Test
+    fun `given UpdateRequired state, when onBackPressed, then the update keeps running`() = runTest {
+        // GIVEN
+        setupControllerMocks()
+        var cancelCount = 0
+        controllerStateFlow.value = WooPosCardReaderConnectionState.UpdateRequired(
+            progress = 0.5f,
+            onCancelClicked = { cancelCount++ },
+        )
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onBackPressed()
+
+        // THEN
+        assertThat(cancelCount).isEqualTo(0)
+        verify(controller, never()).cancel()
+    }
+
+    @Test
+    fun `given UpdateAvailable state, when onBackPressed, then the update keeps running`() = runTest {
+        // GIVEN
+        setupControllerMocks()
+        var cancelCount = 0
+        controllerStateFlow.value = WooPosCardReaderConnectionState.UpdateAvailable(
+            progress = 0.5f,
+            onCancelClicked = { cancelCount++ },
+        )
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onBackPressed()
+
+        // THEN
+        assertThat(cancelCount).isEqualTo(0)
+        verify(controller, never()).cancel()
     }
 
     @Test

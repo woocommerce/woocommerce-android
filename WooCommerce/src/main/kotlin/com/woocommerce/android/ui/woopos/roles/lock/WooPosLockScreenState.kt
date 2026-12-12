@@ -1,18 +1,16 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+
 data class WooPosLockScreenState(
     val isLocked: Boolean = false,
     val enteredDigits: Int = 0,
-    val status: Status = Status.Idle,
+    val status: WooPosPINEntryStatus = WooPosPINEntryStatus.Idle,
+    val forgotPIN: WooPosForgotPINState = WooPosForgotPINState.HIDDEN,
 ) {
     val canEnterPIN: Boolean
-        get() = isLocked && (status == Status.Idle || status == Status.Incorrect)
+        get() = isLocked && status.canEnterPIN && forgotPIN == WooPosForgotPINState.HIDDEN
 
-    sealed interface Status {
-        data object Idle : Status
-        data object Checking : Status
-        data object Incorrect : Status
-        data class Wait(val remainingSeconds: Long) : Status
-        data object StorageUnavailable : Status
-    }
+    val canUseForgotPIN: Boolean
+        get() = isLocked && status != WooPosPINEntryStatus.Initializing && status != WooPosPINEntryStatus.Checking
 }

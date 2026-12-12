@@ -8,6 +8,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -45,10 +46,13 @@ class AppShortcutsHandler @Inject constructor(
             .setLongLabel(context.getString(label))
             .setIcon(IconCompat.createWithResource(context, icon))
             .setIntent(
-                Intent(context, MainActivity::class.java).apply {
-                    action = this@toShortcutInfo.action
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                }
+                WooPosEntryActivity.wrap(
+                    context,
+                    Intent(context, MainActivity::class.java).apply {
+                        action = this@toShortcutInfo.action
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    }
+                )
             )
             .build()
     }

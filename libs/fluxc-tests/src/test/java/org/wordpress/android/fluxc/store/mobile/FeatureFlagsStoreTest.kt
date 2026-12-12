@@ -81,6 +81,13 @@ class FeatureFlagsStoreTest {
         assertEquals(FeatureFlagsResult(errorResult), response)
     }
 
+    @Test
+    fun `when clear f-flags is triggered, then cached flags are deleted`() = test {
+        store.clearFeatureFlags()
+
+        verify(featureFlagConfigDao).clear()
+    }
+
     companion object {
         private const val BUILD_NUMBER_PARAM = "build_number_param"
         private const val DEVICE_ID_PARAM = "device_id_param"

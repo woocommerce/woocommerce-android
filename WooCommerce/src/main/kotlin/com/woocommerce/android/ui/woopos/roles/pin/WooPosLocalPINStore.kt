@@ -22,25 +22,61 @@ class WooPosLocalPINStore @Inject constructor(
         load(localSiteId)
     }
 
-    suspend fun setPIN(localSiteId: Int, role: WooPosLocalRole, pin: String): Result<Unit> = operation {
+    suspend fun validatePINUniqueness(localSiteId: Int, role: WooPosLocalRole, pin: String): Result<Unit> = operation {
         if (!WooPosPINHash.isValidPIN(pin)) throw WooPosPINError.InvalidFormat
-        val pins = load(localSiteId).toMutableMap()
-        if (role != WooPosLocalRole.ADMIN && WooPosLocalRole.ADMIN !in pins) throw WooPosPINError.AdminRequired
-        if (pins.any { (storedRole, hash) -> storedRole != role && hash.matches(pin) }) {
-            throw WooPosPINError.MatchesOtherRole
-        }
-        pins[role] = WooPosPINHash.create(pin)
-        storage.write(localSiteId, codec.encode(pins))
+        load(localSiteId).requireUniquePIN(role, pin)
     }
 
-    suspend fun removePIN(localSiteId: Int, role: WooPosLocalRole): Result<Unit> = operation {
+    suspend fun createPIN(
+        localSiteId: Int,
+        role: WooPosLocalRole,
+        pin: String,
+        canCommit: () -> Boolean,
+    ): Result<Unit> = savePIN(localSiteId, role, pin, WriteMode.CREATE, canCommit)
+
+    suspend fun replacePIN(
+        localSiteId: Int,
+        role: WooPosLocalRole,
+        pin: String,
+        canCommit: () -> Boolean,
+    ): Result<Unit> = savePIN(localSiteId, role, pin, WriteMode.REPLACE, canCommit)
+
+    suspend fun setPIN(
+        localSiteId: Int,
+        role: WooPosLocalRole,
+        pin: String,
+    ): Result<Unit> = savePIN(localSiteId, role, pin, WriteMode.UPSERT) { true }
+
+    private suspend fun savePIN(
+        localSiteId: Int,
+        role: WooPosLocalRole,
+        pin: String,
+        mode: WriteMode,
+        canCommit: () -> Boolean,
+    ): Result<Unit> = operation {
+        if (!WooPosPINHash.isValidPIN(pin)) throw WooPosPINError.InvalidFormat
+        val pins = load(localSiteId).toMutableMap()
+        if (mode == WriteMode.CREATE && role in pins) throw WooPosPINError.AlreadyExists
+        if (mode == WriteMode.REPLACE && role !in pins) throw WooPosPINError.StaleRequest
+        if (role != WooPosLocalRole.ADMIN && WooPosLocalRole.ADMIN !in pins) throw WooPosPINError.AdminRequired
+        pins.requireUniquePIN(role, pin)
+        pins[role] = WooPosPINHash.create(pin)
+        if (!storage.write(localSiteId, codec.encode(pins), canCommit)) throw WooPosPINError.StaleRequest
+    }
+
+    suspend fun removePIN(
+        localSiteId: Int,
+        role: WooPosLocalRole,
+        canCommit: () -> Boolean,
+    ): Result<Unit> = operation {
         require(localSiteId > 0)
-        if (role == WooPosLocalRole.ADMIN) {
-            storage.write(localSiteId, null)
+        val updated = if (role == WooPosLocalRole.ADMIN) {
+            null
         } else {
             val pins = load(localSiteId) - role
-            storage.write(localSiteId, pins.takeIf { it.isNotEmpty() }?.let(codec::encode))
+            pins.takeIf { it.isNotEmpty() }?.let(codec::encode)
         }
+        if (!storage.write(localSiteId, updated, canCommit)) throw WooPosPINError.StaleRequest
     }
 
     suspend fun clearAll(): Result<Unit> = operation { storage.clearAll() }
@@ -48,6 +84,12 @@ class WooPosLocalPINStore @Inject constructor(
     private fun load(localSiteId: Int): Map<WooPosLocalRole, WooPosPINHash> {
         require(localSiteId > 0)
         return storage.read(localSiteId)?.let(codec::decode).orEmpty()
+    }
+
+    private fun Map<WooPosLocalRole, WooPosPINHash>.requireUniquePIN(role: WooPosLocalRole, pin: String) {
+        if (any { (storedRole, hash) -> storedRole != role && hash.matches(pin) }) {
+            throw WooPosPINError.MatchesOtherRole
+        }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -65,4 +107,6 @@ class WooPosLocalPINStore @Inject constructor(
             }
         }
     }
+
+    private enum class WriteMode { CREATE, REPLACE, UPSERT }
 }

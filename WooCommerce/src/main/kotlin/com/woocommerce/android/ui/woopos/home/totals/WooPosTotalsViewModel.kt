@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.R
 import com.woocommerce.android.WooException
+import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.CardReaderStatus.Connected
 import com.woocommerce.android.cardreader.connection.ReaderType
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam.PaymentOrRefund
@@ -48,6 +50,14 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Payme
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Totals
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosIncrementalSyncReason
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosPerformLocalCatalogIncrementalSync
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptCoordinator
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptEvent
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentOwner
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.util.FeatureFlag
@@ -57,6 +67,7 @@ import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +75,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import java.math.BigDecimal
@@ -93,6 +109,9 @@ class WooPosTotalsViewModel @Inject constructor(
     private val builtInReaderConnector: WooPosBuiltInReaderConnector,
     private val remoteReaderPaymentFlow: WooPosRemoteReaderPaymentFlow,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
+    private val autoLock: WooPosAutoLock,
+    private val accessSession: WooPosAccessSession,
+    printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory,
     savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -101,6 +120,7 @@ class WooPosTotalsViewModel @Inject constructor(
         private const val KEY_STATE = "woo_pos_totals_data_state"
         private const val KEY_IS_TAP_TO_PAY_PAYMENT = "woo_pos_is_tap_to_pay_payment"
         private const val TAP_TO_PAY_SOURCE = "woo_pos_checkout"
+        private const val TAP_TO_PAY_CONNECT_SETTLE_TIMEOUT_MS = 30_000L
         private val InitialState = WooPosTotalsViewState.Idle
         private val DISCOUNTED_LINE_TOLERANCE = BigDecimal("0.005")
     }
@@ -128,12 +148,17 @@ class WooPosTotalsViewModel @Inject constructor(
         key = KEY_STATE,
     )
 
+    private val printReceiptCoordinator =
+        printReceiptCoordinatorFactory.create(viewModelScope, dataState.map { it.orderId })
+    val printReceiptButtonState: StateFlow<WooPosPrintReceiptButtonState> = printReceiptCoordinator.buttonState
+
     // Persisted hook handed to `CardReaderPaymentController` so the SDK-overlay-up state survives
     // process death — the controller flips this when the Stripe overlay opens/closes.
     private var isTTPPaymentInProgress: Boolean by TTPPaymentProgressDelegate(savedState)
 
     private var cardReaderPaymentController: CardReaderPaymentController? = null
     private var remotePaymentJob: Job? = null
+    private var tapToPayConnectJob: Job? = null
     private var paymentAnalyticsJob: Job? = null
     private var activePaymentMode: PaymentMode? = null
 
@@ -144,6 +169,8 @@ class WooPosTotalsViewModel @Inject constructor(
     // Persisted ViewModel-side flag covering the entire TTP flow (connect → SDK overlay → terminal).
     // Drives the `listenToPaymentState` mode dispatch and silences the reader-status observer.
     private var isTapToPayPayment: Boolean by TTPPaymentProgressDelegate(savedState, KEY_IS_TAP_TO_PAY_PAYMENT)
+    private val paymentOwner = PaymentOwner()
+    private var isOtherPaymentMethodOpen = false
 
     // Country can't change for the lifetime of the VM, so resolve once and reuse.
     private var cardPaymentEnabledForCountry: Boolean? = null
@@ -167,8 +194,43 @@ class WooPosTotalsViewModel @Inject constructor(
 
     init {
         listenUpEvents()
+        listenPrintReceiptEvents()
         observeCardReaderStatus()
+        observeLock()
         trackTapToPayUnavailableReasonIfNeeded()
+        viewModelScope.launch {
+            uiState.map { it.isPaymentInProgress }.distinctUntilChanged().collect { reportPaymentActivity() }
+        }
+    }
+
+    private fun reportPaymentActivity() {
+        val activity = when {
+            isTapToPayPayment -> PaymentActivity.TapToPay
+            uiState.value.isPaymentInProgress -> PaymentActivity.Collecting
+            else -> PaymentActivity.Idle
+        }
+        autoLock.onPaymentActivityChanged(paymentOwner, activity)
+    }
+
+    private fun updateTapToPayActivity(isActive: Boolean) {
+        isTapToPayPayment = isActive
+        reportPaymentActivity()
+    }
+
+    private fun observeLock() {
+        viewModelScope.launch {
+            accessSession.state.map { it.isLocked }.distinctUntilChanged().filter { it }.collect {
+                // Locking leaves card checkout as Back does, so a locked POS never waits for a card.
+                // A capture that has started continues, and Cash or Scan to Pay keeps its screen.
+                val isCapturing = isCaptureStarting ||
+                    cardReaderPaymentController?.paymentState?.value is CardReaderPaymentState.PaymentCapturing
+                if (isCapturing || isOtherPaymentMethodOpen) return@collect
+                val state = uiState.value
+                val isCardCheckout = state is WooPosTotalsViewState.Checkout &&
+                    (state.isPaymentInProgress || state.readerStatus !is WooPosTotalsViewState.ReaderStatus.Unavailable)
+                if (isCardCheckout || state is WooPosTotalsViewState.Loading) handleBackPress()
+            }
+        }
     }
 
     private fun trackTapToPayUnavailableReasonIfNeeded() {
@@ -191,8 +253,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private suspend fun handleReaderStatus(effective: WooPosEffectiveReaderStatus, data: TotalsDataState) {
-        if (isTapToPayPayment) return
-        if (isCaptureStarting) return
+        if (isOtherPaymentMethodOpen || isTapToPayPayment || isCaptureStarting) return
         val state = uiState.value as? WooPosTotalsViewState.Checkout ?: return
         if (!state.isCardPaymentEnabledForCountry) return
         when (effective) {
@@ -249,6 +310,19 @@ class WooPosTotalsViewModel @Inject constructor(
         resetTapToPayProgress()
         cancelRemotePaymentAction()
         activePaymentMode = null
+        cancelTapToPayConnect()
+    }
+
+    private fun cancelTapToPayConnect() {
+        val connectJob = tapToPayConnectJob ?: return
+        tapToPayConnectJob = null
+        connectJob.cancel()
+        viewModelScope.launch {
+            withTimeoutOrNull(TAP_TO_PAY_CONNECT_SETTLE_TIMEOUT_MS) {
+                cardReaderFacade.readerStatus.first { it !is CardReaderStatus.Connecting }
+            }
+            if (!isTapToPayPayment) builtInReaderConnector.disconnectIfConnected()
+        }
     }
 
     private fun cancelCreateOrderDraftAction() {
@@ -268,6 +342,9 @@ class WooPosTotalsViewModel @Inject constructor(
             }
 
             WooPosTotalsUIEvent.OnStartReceiptFlowClicked -> handleEmailReceiptClicked()
+
+            WooPosTotalsUIEvent.OnPrintReceiptClicked ->
+                printReceiptCoordinator.onPrintReceiptClicked(dataState.value.orderId)
 
             WooPosTotalsUIEvent.OnCashPaymentClicked -> handleOtherPaymentMethodClicked(OtherPaymentMethod.CASH)
 
@@ -309,11 +386,30 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleEmailReceiptClicked() {
+        printReceiptCoordinator.ignorePendingFailure()
         viewModelScope.launch {
             totalsAnalyticsTracker.trackEmailReceiptTapped()
             childrenToParentEventSender.sendToParent(
                 ToEmailReceipt(dataState.value.orderId)
             )
+        }
+    }
+
+    private fun listenPrintReceiptEvents() {
+        viewModelScope.launch {
+            printReceiptCoordinator.events.collect { event ->
+                when (event) {
+                    WooPosPrintReceiptEvent.ShowPrinterSetup ->
+                        childrenToParentEventSender.sendToParent(ChildToParentEvent.ShowReceiptPrinterSetupDialog)
+
+                    is WooPosPrintReceiptEvent.PrintFailed -> {
+                        if (event.orderId != dataState.value.orderId) return@collect
+                        childrenToParentEventSender.sendToParent(
+                            ChildToParentEvent.ShowPrintReceiptFailureDialog(event.failure)
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -324,7 +420,11 @@ class WooPosTotalsViewModel @Inject constructor(
             return@launch
         }
         // The card reader must not take a card while the order is being paid another way.
+        isOtherPaymentMethodOpen = true
         stopPaymentCollection()
+        (uiState.value as? WooPosTotalsViewState.Checkout)?.let {
+            uiState.value = it.copy(readerStatus = WooPosTotalsViewState.ReaderStatus.Unavailable)
+        }
         when (method) {
             OtherPaymentMethod.CASH -> {
                 totalsAnalyticsTracker.trackCashPaymentTapped()
@@ -342,6 +442,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleScreenResumed() {
+        isOtherPaymentMethodOpen = false
         if (activePaymentMode != null) return
         viewModelScope.launch { handleReaderStatus(effectiveReaderStatusProvider.current(), dataState.value) }
     }
@@ -364,7 +465,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun launchTapToPayConnect(orderId: Long) {
         if (cardPaymentEnabledForCountry == false) return
         if (isTapToPayPayment) return
-        isTapToPayPayment = true
+        updateTapToPayActivity(true)
         setTapToPayInProgress(true)
         viewModelScope.launch { attemptTapToPayConnect(orderId) }
     }
@@ -377,12 +478,17 @@ class WooPosTotalsViewModel @Inject constructor(
             resetTapToPayProgress()
             return
         }
-        builtInReaderConnector.connect().fold(
+        val connection = viewModelScope.async { builtInReaderConnector.connect() }
+        tapToPayConnectJob = connection
+        val result = connection.await()
+        if (tapToPayConnectJob !== connection) return
+        tapToPayConnectJob = null
+        result.fold(
             onSuccess = {
                 activePaymentMode = PaymentMode.BLUETOOTH
                 createCardReaderPaymentController(orderId, CardReaderType.BUILT_IN)
                 cardReaderPaymentController?.start()
-                listenToPaymentState()
+                listenToPaymentState(orderId)
             },
             onFailure = { error ->
                 wooPosLogWrapper.e("Tap to Pay connection failed", error)
@@ -417,7 +523,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun resetTapToPayProgress() {
-        isTapToPayPayment = false
+        updateTapToPayActivity(false)
         setTapToPayInProgress(false)
     }
 
@@ -455,11 +561,12 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleGoBackToCheckoutClickedWhenPaymentFailed() {
+        if (isPaymentInFlight()) return
         leaveFailedPayment {
-            childrenToParentEventSender.sendToParent(ChildToParentEvent.GoBackToCheckoutAfterFailedPayment)
-            if (lastFailedPaymentWasTapToPay()) {
+            if (isTapToPayFlowActive()) {
                 returnToCheckoutAfterTapToPayFailed()
             } else {
+                childrenToParentEventSender.sendToParent(ChildToParentEvent.GoBackToCheckoutAfterFailedPayment)
                 retryPaymentCollectionFromScratch()
             }
         }
@@ -502,6 +609,8 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
+    private fun isTapToPayFlowActive(): Boolean = isTapToPayPayment || lastFailedPaymentWasTapToPay()
+
     private fun lastFailedPaymentWasTapToPay(): Boolean =
         cardReaderPaymentController?.paymentState?.value is
         CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment
@@ -509,8 +618,9 @@ class WooPosTotalsViewModel @Inject constructor(
     private suspend fun returnToCheckoutAfterTapToPayFailed() {
         cardReaderPaymentController?.stop()
         cardReaderPaymentController = null
-        isTapToPayPayment = false
         isTTPPaymentInProgress = false
+        builtInReaderConnector.disconnectIfConnected()
+        updateTapToPayActivity(false)
         childrenToParentEventSender.sendToParent(
             ChildToParentEvent.ReturnedFromCardReaderPaymentToCheckout
         )
@@ -549,7 +659,7 @@ class WooPosTotalsViewModel @Inject constructor(
             is CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment -> {
                 val sdkRetry = paymentState.onRetry
                 if (sdkRetry != null) {
-                    isTapToPayPayment = true
+                    updateTapToPayActivity(true)
                     sdkRetry.invoke()
                 } else {
                     returnToCheckoutAfterTapToPayFailed()
@@ -576,10 +686,14 @@ class WooPosTotalsViewModel @Inject constructor(
                     if (isPaymentInFlight()) return@launch
 
                     leaveFailedPayment {
-                        childrenToParentEventSender.sendToParent(
-                            ChildToParentEvent.ReturnedFromCardReaderPaymentToCheckout
-                        )
-                        retryPaymentCollectionFromScratch()
+                        if (isTapToPayFlowActive()) {
+                            returnToCheckoutAfterTapToPayFailed()
+                        } else {
+                            childrenToParentEventSender.sendToParent(
+                                ChildToParentEvent.ReturnedFromCardReaderPaymentToCheckout
+                            )
+                            retryPaymentCollectionFromScratch()
+                        }
                     }
                 }
 
@@ -665,17 +779,19 @@ class WooPosTotalsViewModel @Inject constructor(
         } else {
             val orderId = dataState.value.orderId
             check(orderId != EMPTY_ORDER_ID)
+            val readerStatus = cardReaderFacade.readerStatus.value
             if (
-                cardReaderFacade.readerStatus.value is Connected &&
+                readerStatus is Connected &&
+                !ReaderType.isBuiltInReaderType(readerStatus.cardReader.type) &&
                 dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) == 1
             ) {
                 val state = uiState.value
                 check(state is WooPosTotalsViewState.Checkout)
                 check(uiState.value is WooPosTotalsViewState.Checkout)
                 activePaymentMode = PaymentMode.BLUETOOTH
-                createCardReaderPaymentController(dataState.value.orderId)
+                createCardReaderPaymentController(orderId)
                 cardReaderPaymentController?.start()
-                listenToPaymentState()
+                listenToPaymentState(orderId)
             }
         }
     }
@@ -722,7 +838,7 @@ class WooPosTotalsViewModel @Inject constructor(
             )
             when (result) {
                 WooPosRemoteReaderPaymentFlow.Result.Completed -> {
-                    notifyOrderPaidByCard()
+                    notifyOrderPaidByCard(orderId, cardDetails = null)
                 }
                 is WooPosRemoteReaderPaymentFlow.Result.Failed -> {
                     uiState.value = PaymentFailed(
@@ -754,15 +870,12 @@ class WooPosTotalsViewModel @Inject constructor(
             parentToChildrenEventReceiver.events.collect { event ->
                 when (event) {
                     is ParentToChildrenEvent.CheckoutClicked -> {
+                        isOtherPaymentMethodOpen = false
                         onCartDataReceived(event.itemClickedDataList)
                         totalsAnalyticsTracker.incrementCheckoutButtonTaps()
                     }
 
-                    is ParentToChildrenEvent.BackFromCheckoutToCartClicked -> {
-                        cancelPaymentAction()
-                        cancelCreateOrderDraftAction()
-                        uiState.value = InitialState
-                    }
+                    is ParentToChildrenEvent.BackFromCheckoutToCartClicked -> leaveCheckout()
 
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> {
                         if (event.paymentMethod == PaymentMethod.CASH) {
@@ -787,6 +900,16 @@ class WooPosTotalsViewModel @Inject constructor(
                         }
                     }
 
+                    ParentToChildrenEvent.ReceiptPrinterConnected ->
+                        printReceiptCoordinator.onPrinterConnected(dataState.value.orderId)
+
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected -> when (event.action) {
+                        WooPosPrintReceiptFailureAction.Retry ->
+                            printReceiptCoordinator.onPrintRetryClicked(dataState.value.orderId)
+
+                        WooPosPrintReceiptFailureAction.EmailReceipt -> handleEmailReceiptClicked()
+                    }
+
                     is ParentToChildrenEvent.SearchEvent.RecentSearchSelected,
                     is ParentToChildrenEvent.ItemClickedInItemsList,
                     is ParentToChildrenEvent.SearchEvent.ChangedQuery,
@@ -794,6 +917,7 @@ class WooPosTotalsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderCreated,
                     ParentToChildrenEvent.SearchEvent.Started,
                     ParentToChildrenEvent.RemoveCouponsClicked,
+                    ParentToChildrenEvent.CreateCouponClicked,
                     ParentToChildrenEvent.RefreshProductList,
                     ParentToChildrenEvent.CouponsValidationFailed,
                     is ParentToChildrenEvent.BarcodeEvent,
@@ -806,19 +930,26 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
+    private fun leaveCheckout() {
+        cancelPaymentAction()
+        cancelCreateOrderDraftAction()
+        uiState.value = InitialState
+        isOtherPaymentMethodOpen = false
+    }
+
     private fun onCartDataReceived(newCartData: List<WooPosItemsViewModel.ItemClickedData>) {
         deletedVariationFromApiError = null
         dataState.value = dataState.value.copy(itemClickedDataList = newCartData)
         createOrderDraft(dataState.value.itemClickedDataList)
     }
 
-    private fun listenToPaymentState() {
+    private fun listenToPaymentState(orderId: Long) {
         viewModelScope.launch {
             cardReaderPaymentController?.paymentState?.collect { paymentState ->
                 if (isTapToPayPayment) {
-                    handleTapToPayPaymentState(paymentState)
+                    handleTapToPayPaymentState(paymentState, orderId)
                 } else {
-                    handleExternalReaderPaymentState(paymentState)
+                    handleExternalReaderPaymentState(paymentState, orderId)
                 }
             }
         }
@@ -829,11 +960,12 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun notifyOrderPaidByCard() {
+    private suspend fun notifyOrderPaidByCard(orderId: Long, cardDetails: CardDetails?) {
+        printReceiptCoordinator.onOrderPaidByCard(orderId, cardDetails)
         childrenToParentEventSender.sendToParent(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD))
     }
 
-    private suspend fun handleTapToPayPaymentState(paymentState: CardReaderPaymentOrRefundState) {
+    private suspend fun handleTapToPayPaymentState(paymentState: CardReaderPaymentOrRefundState, orderId: Long) {
         when (paymentState) {
             is CardReaderPaymentState.LoadingData ->
                 setTapToPayProgress(WooPosTotalsViewState.TapToPayProgress.SdkActive)
@@ -844,17 +976,16 @@ class WooPosTotalsViewModel @Inject constructor(
                 isTTPPaymentInProgress = false
                 resetTapToPayProgress()
                 viewModelScope.launch { builtInReaderConnector.disconnectIfConnected() }
-                notifyOrderPaidByCard()
+                notifyOrderPaidByCard(orderId, paymentState.cardDetails)
             }
 
             is CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment -> {
                 wooPosLogWrapper.e("Tap to Pay payment failed: ${paymentState.errorType}")
                 isTTPPaymentInProgress = false
-                resetTapToPayProgress()
-                viewModelScope.launch { builtInReaderConnector.disconnectIfConnected() }
                 if (paymentState.errorType == PaymentFlowError.Canceled) {
                     returnToCheckoutAfterTapToPayFailed()
                 } else {
+                    resetTapToPayProgress()
                     uiState.value = buildBuiltInPaymentFailedState(paymentState)
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
                 }
@@ -873,7 +1004,10 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun handleExternalReaderPaymentState(paymentState: CardReaderPaymentOrRefundState) {
+    private suspend fun handleExternalReaderPaymentState(
+        paymentState: CardReaderPaymentOrRefundState,
+        orderId: Long,
+    ) {
         when (paymentState) {
             is CardReaderPaymentState.ProcessingPayment -> handleProcessingPaymentState(paymentState)
 
@@ -882,7 +1016,7 @@ class WooPosTotalsViewModel @Inject constructor(
             is CardReaderPaymentState.PaymentCapturing -> handleCapturingPaymentState()
 
             is CardReaderPaymentState.PaymentSuccessful ->
-                notifyOrderPaidByCard()
+                notifyOrderPaidByCard(orderId, paymentState.cardDetails)
 
             is CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment -> {
                 uiState.value = buildPaymentFailedState(paymentState)
@@ -999,6 +1133,8 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
+        if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()
     }
@@ -1058,6 +1194,14 @@ class WooPosTotalsViewModel @Inject constructor(
                     message = resourceProvider.getString(R.string.woopos_totals_product_not_found_error),
                     reason = resourceProvider.getString(R.string.woopos_totals_product_not_found_reason),
                     isRemoveProductSupported = deletedVariationFromApiError != null
+                )
+            }
+            wooError != null && wooError.type == WooErrorType.INVALID_PRODUCT_ID -> {
+                totalsAnalyticsTracker.trackCheckoutOutdatedItemDetectedScreenShown()
+                uiState.value = WooPosTotalsViewState.ProductNotFoundError(
+                    message = resourceProvider.getString(R.string.woopos_totals_product_not_found_error),
+                    reason = resourceProvider.getString(R.string.woopos_totals_product_not_found_reason),
+                    isRemoveProductSupported = false
                 )
             }
             else -> {
@@ -1233,6 +1377,7 @@ class WooPosTotalsViewModel @Inject constructor(
             uiState.value = WooPosTotalsViewState.PaymentSuccess(
                 orderTotalText = orderTotalText
             )
+            isOtherPaymentMethodOpen = false
         }
     }
 
@@ -1281,10 +1426,6 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun buildTotalsReaderNotConnectedError(): WooPosTotalsViewState.ReaderStatus.Disconnected =
         WooPosTotalsViewState.ReaderStatus.Disconnected(
             title = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title),
-            subtitle = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_subtitle),
-            actionButtonLabel = resourceProvider.getString(
-                R.string.woopos_success_totals_error_reader_not_connected_cta_button_label
-            ),
         )
 
     @Parcelize
