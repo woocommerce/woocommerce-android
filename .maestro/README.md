@@ -207,8 +207,8 @@ selection is an error in both the runner and doctor.
 `--rerun-failed report.xml` reads failed/flaky JUnit test cases and runs only those flow files. It still honors
 store, device, APK, repeat, and profile options.
 
-When something stops the run part way, such as a device running out of storage, an emulator that never boots or
-Ctrl-C, the runner prints what stopped it and where, then the command to finish the run:
+When something stops the run part way, such as a device running out of storage, an emulator that never boots, a
+device that disconnects mid-flow or Ctrl-C, the runner prints what stopped it and where, then the command to finish the run:
 
 ```
 --- Run interrupted
