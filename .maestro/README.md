@@ -186,16 +186,32 @@ Common variants:
 Profiles are copy/paste-safe presets:
 
 - `core`: the `smoke_core` flows, with quarantine and Android system surfaces excluded.
-- `full`: every flow except the quarantined ones, for release smoke testing. The phone flows run on `--device`, then the
-  POS flows run on the tablet passed with `--pos-device`, in the same run, so they never share the lab store at once.
+- `full`: every flow except the quarantined ones, for release smoke testing. The phone flows run on `--device` and the
+  POS flows on the tablet passed with `--pos-device`, at the same time, in one run with one seed, cleanup and report.
   The phone needs to be an English Pixel Launcher AVD with the production app discoverable as `Woo` in the app drawer,
   for the app shortcuts flow.
 - `pos`: the POS flows only, quarantine excluded, on the tablet passed with `--device`.
 
 `full` and `pos` seed their fixtures without `--seed`, because they include destructive flows. A selection that mixes
 phone and POS flows needs `--pos-device`. A selection of only POS flows runs on `--pos-device` when it is given.
-`--device` and `--pos-device` take an AVD name too. The runner starts an AVD that isn't running, and starts the
-tablet only when the POS flows begin, stopping the phone it started first.
+`--device` and `--pos-device` take an AVD name too. The runner starts an AVD that isn't running.
+
+When a run has phone and POS flows, it runs them in two lanes at once, one flow on each device. The output says so,
+and each line starts with the lane it comes from:
+
+```
+--- Running 2 flows in parallel: one on the phone, one on the POS tablet
+phone │ 35 flow(s) x 1 on emulator-5556
+pos   │ 2 flow(s) x 1 on emulator-5554
+phone │ [1/35] login_not_wp_site (repeat 1/1)
+pos   │ [1/2] pos_search_and_coupons (repeat 1/1)
+```
+
+The report keeps the run order. If one lane stops early, the other one finishes its flows, and the summary names the
+lane and the flows left to run. Both lanes use the lab store, and the POS cash payment creates an order there while
+the phone flows run. Pass `--no-parallel` to run the POS flows after the phone flows instead, for example while
+investigating a failure that could come from that overlap. With `--no-parallel` the runner starts a tablet AVD only
+when the POS flows begin, stopping the phone it started first.
 
 Use `--plan` with a profile or tag selection to print the exact store, repeat count, filters, and ordered flow list.
 Planning is side-effect-free: it does not load credentials, create output directories, or call Maestro/ADB.
