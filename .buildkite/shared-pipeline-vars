@@ -6,3 +6,22 @@
 export CI_TOOLKIT="automattic/a8c-ci-toolkit#8.0.1"
 export TEST_COLLECTOR="test-collector#v1.10.1"
 export CLAUDE_PLUGIN="iangmaia/claude-summarize#ce99c67dd57cdf236c3daca82b86a335fd5e9cc2"
+
+# Resolve the whole push range once. An unverified push, tag or manual build runs in full.
+push_base=''
+if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] && [ -z "${BUILDKITE_TAG:-}" ] &&
+   [ "${BUILDKITE_PULL_REQUEST:-}" = false ] && [ "${BUILDKITE_BRANCH:-}" = trunk ]; then
+  case "${BUILDKITE_SOURCE:-}" in
+    webhook|api|trigger_job)
+      push_base=$(.buildkite/commands/push-base.sh) || {
+        echo 'Running the full pipeline because the comparison base is unavailable.' >&2
+        push_base=''
+      }
+      ;;
+  esac
+fi
+for job_type in build validation; do
+  skip_var="SKIP_$(printf '%s' "$job_type" | tr 'a-z-' 'A-Z_')"
+  skip_reason=$(.buildkite/commands/should-skip-job.sh "$job_type" "$push_base") || skip_reason=false
+  export "$skip_var=$skip_reason"
+done
