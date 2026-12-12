@@ -11,6 +11,8 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.legacyComposeView
+import com.woocommerce.android.ui.dialog.WooDialog
+import com.woocommerce.android.util.WooPermissionUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -49,6 +51,7 @@ class NewOrderNotificationSettingsFragment : BaseFragment() {
 
     override fun onStop() {
         super.onStop()
+        WooDialog.onCleared()
         sharedViewModel.savePendingNotificationPreferences()
     }
 
@@ -60,6 +63,9 @@ class NewOrderNotificationSettingsFragment : BaseFragment() {
                     event.actionText,
                     event.action
                 )
+                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
+                    WooPermissionUtils.showNotificationChannelSettings(requireContext(), event.channelId)
+                is MultiLiveEvent.Event.ShowDialog -> event.showDialog()
             }
         }
         sharedViewModel.event.observe(viewLifecycleOwner) { event ->

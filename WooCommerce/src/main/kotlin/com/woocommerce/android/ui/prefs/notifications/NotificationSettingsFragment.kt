@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.prefs.notifications
 
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +15,8 @@ import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.legacyComposeView
+import com.woocommerce.android.ui.dialog.WooDialog
+import com.woocommerce.android.util.WooPermissionUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -62,6 +63,7 @@ class NotificationSettingsFragment : BaseFragment() {
 
     override fun onStop() {
         super.onStop()
+        WooDialog.onCleared()
         if (navArgs.showSmarterNotifications) {
             sharedViewModel.savePendingNotificationPreferences()
         }
@@ -71,11 +73,14 @@ class NotificationSettingsFragment : BaseFragment() {
         viewModel.event.observe(viewLifecycleOwner) { event ->
             when (event) {
                 is NotificationSettingsViewModel.OpenDeviceNotificationSettings -> openDeviceNotificationSettings()
+                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
+                    openNotificationChannelSettings(event.channelId)
                 is MultiLiveEvent.Event.ShowActionStringSnackbar -> uiMessageResolver.showActionSnack(
                     event.message,
                     event.actionText,
                     event.action
                 )
+                is MultiLiveEvent.Event.ShowDialog -> event.showDialog()
             }
         }
         if (!navArgs.showSmarterNotifications) return
@@ -107,12 +112,7 @@ class NotificationSettingsFragment : BaseFragment() {
     }
 
     private fun openNotificationChannelSettings(channelId: String) {
-        val intent = Intent().apply {
-            action = Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
-            putExtra(Settings.EXTRA_APP_PACKAGE, requireActivity().packageName)
-            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
-        }
-        requireActivity().startActivity(intent)
+        WooPermissionUtils.showNotificationChannelSettings(requireContext(), channelId)
     }
 
     private fun openNewOrderNotificationSettings() {

@@ -17,7 +17,6 @@ import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.notifications.NotificationChannelType
 import com.woocommerce.android.notifications.NotificationChannelsHandler
 import com.woocommerce.android.notifications.NotificationChannelsHandler.NewOrderNotificationSoundStatus
-import com.woocommerce.android.notifications.ShowTestNotification
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningTracker
@@ -43,6 +42,7 @@ import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.OnAddingProductViaScanningFailed
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowErrorSnack
 import com.woocommerce.android.ui.orders.list.ShouldUpdateOrdersList
+import com.woocommerce.android.ui.prefs.notifications.OrderNotificationSoundFixHandler
 import com.woocommerce.android.util.advanceTimeAndRun
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.observeForTesting
@@ -80,6 +80,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.reset
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.model.WCOrderListDescriptor
@@ -121,7 +122,7 @@ class OrderListViewModelTest : BaseUnitTest() {
     private val barcodeScanningTracker = mock<BarcodeScanningTracker>()
     private val notificationChannelsHandler = mock<NotificationChannelsHandler>()
     private val appPrefs = mock<AppPrefsWrapper>()
-    private val showTestNotification = mock<ShowTestNotification>()
+    private val orderNotificationSoundFixHandler = mock<OrderNotificationSoundFixHandler>()
     private val shouldUpdateOrdersList = mock<ShouldUpdateOrdersList>()
     private val observeOrdersListLastUpdate = mock<ObserveOrdersListLastUpdate>()
     private val orderListItemDataSource = mock<OrderListItemDataSource>()
@@ -174,7 +175,7 @@ class OrderListViewModelTest : BaseUnitTest() {
         barcodeScanningTracker = barcodeScanningTracker,
         notificationChannelsHandler = notificationChannelsHandler,
         appPrefs = appPrefs,
-        showTestNotification = showTestNotification,
+        orderNotificationSoundFixHandler = orderNotificationSoundFixHandler,
         dateUtils = mock(),
         shouldUpdateOrdersList = shouldUpdateOrdersList,
         observeOrdersListLastUpdate = observeOrdersListLastUpdate,
@@ -1307,40 +1308,64 @@ class OrderListViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when cha-ching dialog is shown, then clicking turn on sound should re-create notification channel`() = testBlocking {
-        // given
-        whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
-            .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
-        whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
-        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+    fun `when cha-ching dialog is shown, then clicking turn on sound marks dialog as dismissed and fixes sound`() =
+        testBlocking {
+            // given
+            whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+                .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
+            whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
+            whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+            whenever(
+                orderNotificationSoundFixHandler.fix(
+                    source = eq(OrderNotificationSoundFixHandler.Source.ORDER_LIST),
+                    coroutineScope = any(),
+                    triggerEvent = any()
+                )
+            ).doAnswer { invocation ->
+                @Suppress("UNCHECKED_CAST")
+                val triggerEvent = invocation.arguments[2] as (Event) -> Unit
+                triggerEvent(Event.Exit)
+                NewOrderNotificationSoundStatus.DEFAULT
+            }
+            val dialog = viewModel.event.runAndCaptureValues {
+                viewModel.loadOrders()
+            }.first { it is Event.ShowDialog } as Event.ShowDialog
 
-        // when
-        val event = viewModel.event.runAndCaptureValues {
-            viewModel.loadOrders()
-        }.first { it is Event.ShowDialog } as Event.ShowDialog
-        event.positiveBtnAction!!.onClick(null, 0)
+            // when
+            val events = viewModel.event.runAndCaptureValues {
+                checkNotNull(dialog.positiveBtnAction).onClick(null, 0)
+            }
 
-        // then
-        verify(notificationChannelsHandler).recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
-    }
+            // then
+            verify(appPrefs).chaChingSoundIssueDialogDismissed = true
+            verify(orderNotificationSoundFixHandler).fix(
+                source = eq(OrderNotificationSoundFixHandler.Source.ORDER_LIST),
+                coroutineScope = eq(viewModel),
+                triggerEvent = any()
+            )
+            assertThat(events.last()).isEqualTo(Event.Exit)
+        }
 
     @Test
-    fun `when cha-ching dialog is shown, then clicking turn keep silent should mark dialog as dismissed`() = testBlocking {
-        // given
-        whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
-            .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
-        whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
-        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+    fun `when cha-ching dialog is shown, then clicking keep silent marks dialog as dismissed and skips sound fix`() =
+        testBlocking {
+            // given
+            whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
+                .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
+            whenever(appPrefs.chaChingSoundIssueDialogDismissed).thenReturn(false)
+            whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+            val dialog = viewModel.event.runAndCaptureValues {
+                viewModel.loadOrders()
+            }.first { it is Event.ShowDialog } as Event.ShowDialog
 
-        // when
-        val event = viewModel.event.runAndCaptureValues {
-            viewModel.loadOrders()
-        }.first { it is Event.ShowDialog } as Event.ShowDialog
-        event.negativeBtnAction!!.onClick(null, 0)
+            // when
+            checkNotNull(dialog.negativeBtnAction).onClick(null, 0)
 
-        // then
-        verify(appPrefs).chaChingSoundIssueDialogDismissed = true
-    }
+            // then
+            verify(analyticsTracker).track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
+            verify(appPrefs).chaChingSoundIssueDialogDismissed = true
+            verifyNoInteractions(orderNotificationSoundFixHandler)
+        }
 
     @Test
     fun `given cha-ching dialog dismissed, when order list is loaded, then don't show a dialog`() = testBlocking {
