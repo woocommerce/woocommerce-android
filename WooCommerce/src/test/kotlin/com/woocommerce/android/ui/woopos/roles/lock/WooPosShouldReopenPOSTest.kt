@@ -2,8 +2,6 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -14,7 +12,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -25,20 +22,16 @@ class WooPosShouldReopenPOSTest {
     @get:Rule
     val coroutines = WooPosCoroutineTestRule()
 
-    private val flags: FeatureFlagRepository = mock {
-        on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
-    }
     private val selectedSite: SelectedSite = mock {
         on { getOrNull() }.thenReturn(SiteModel().apply { id = 1 })
     }
     private val fixture = WooPosLocalRateLimiterTestFixture(coroutines.testDispatchers)
     private val settings = fixture.lockSettings
-    private val restore = WooPosShouldReopenPOS(flags, selectedSite, settings, fixture.rateLimiter())
+    private val restore = WooPosShouldReopenPOS(selectedSite, settings, fixture.rateLimiter())
 
     @Test
-    fun `given Roles is on and no active POS is saved, when deciding instantly, then POS may not reopen`() {
+    fun `given no active POS is saved, when deciding instantly, then POS may not reopen`() {
         // GIVEN
-        whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
         whenever(selectedSite.getSelectedSiteId()).thenReturn(1)
         whenever(settings.mayReopenPOS(1)).thenReturn(false)
 
@@ -50,10 +43,8 @@ class WooPosShouldReopenPOSTest {
     }
 
     @Test
-    fun `given flags are loading and POS may be active, when deciding instantly, then POS may reopen`() {
+    fun `given POS may be active, when deciding instantly, then PIN admission must run regardless of flags`() {
         // GIVEN
-        whenever(flags.areRemoteFlagsLoaded).thenReturn(false)
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
         whenever(selectedSite.getSelectedSiteId()).thenReturn(1)
         whenever(settings.mayReopenPOS(1)).thenReturn(true)
 
@@ -65,70 +56,17 @@ class WooPosShouldReopenPOSTest {
     }
 
     @Test
-    fun `given Roles is known off, when deciding instantly, then POS may not reopen`() {
+    fun `given no selected site, when checking whether to reopen POS, then login remains available`() = runTest {
         // GIVEN
-        whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        whenever(selectedSite.getOrNull()).thenReturn(null)
 
         // WHEN
-        val mayReopen = restore.mayReopen()
+        val reopen = restore()
 
         // THEN
-        assertThat(mayReopen).isFalse()
+        assertThat(reopen).isFalse()
         verifyNoInteractions(settings)
     }
-
-    @Test
-    fun `given Roles is known off, when checking whether to reopen POS, then skip the site and storage reads`() =
-        runTest {
-            // GIVEN
-            whenever(flags.areRemoteFlagsLoaded).thenReturn(true)
-            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-
-            // WHEN
-            val reopen = restore()
-
-            // THEN
-            assertThat(reopen).isFalse()
-            verify(flags, never()).awaitRemoteFlagsLoaded()
-            verifyNoInteractions(selectedSite, settings)
-            assertThat(fixture.pinReads).isZero()
-        }
-
-    @Test
-    fun `given flags are loading and no site is selected, when checking whether to reopen POS, then do not wait`() =
-        runTest {
-            // GIVEN
-            whenever(flags.areRemoteFlagsLoaded).thenReturn(false)
-            whenever(selectedSite.getOrNull()).thenReturn(null)
-
-            // WHEN
-            val reopen = restore()
-
-            // THEN
-            assertThat(reopen).isFalse()
-            verify(flags, never()).awaitRemoteFlagsLoaded()
-        }
-
-    @Test
-    fun `given flags are loading for a selected site, when Roles resolves on, then honor the saved POS mode`() =
-        runTest {
-            // GIVEN
-            val flagsLoaded = CompletableDeferred<Unit>()
-            whenever(flags.awaitRemoteFlagsLoaded()).doSuspendableAnswer { flagsLoaded.await() }
-            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-            whenever(settings.shouldReopenPOS(1)).thenReturn(true)
-
-            // WHEN
-            val reopen = async { restore() }
-            runCurrent()
-            assertThat(reopen.isCompleted).isFalse()
-            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
-            flagsLoaded.complete(Unit)
-
-            // THEN
-            assertThat(reopen.await()).isTrue()
-        }
 
     @Test
     fun `given the store changes during admission, when the old read finishes, then the current store is checked`() =

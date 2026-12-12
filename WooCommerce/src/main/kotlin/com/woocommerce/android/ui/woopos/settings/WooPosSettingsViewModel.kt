@@ -24,8 +24,6 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +42,6 @@ class WooPosSettingsViewModel @Inject constructor(
     private val accessSession: WooPosAccessSession,
     private val selectedSite: SelectedSite,
     savedState: SavedStateHandle,
-    featureFlagRepository: FeatureFlagRepository,
 ) : ViewModel() {
     private val _state: MutableStateFlow<WooPosSettingsState> = savedState.getStateFlow(
         scope = viewModelScope,
@@ -57,9 +54,6 @@ class WooPosSettingsViewModel @Inject constructor(
     val state: StateFlow<WooPosSettingsState> = _state
 
     init {
-        if (_state.value.showsSecurity && !featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)) {
-            _state.value = WooPosSettingsState()
-        }
         if (_state.value.dialogState is WooPosSettingsDialogState.PinSetupDialog) hideDialog()
         listenToChildEvents()
         updateSecurityOnAccessChange()
@@ -73,7 +67,9 @@ class WooPosSettingsViewModel @Inject constructor(
                     if (!settings.showsSecurity) return@collect
 
                     val guide = settings.dialogState as? WooPosSettingsDialogState.AppPinningGuideDialog
-                    if ((guide != null && guide.siteId != siteId) ||
+                    val rolesDisabled = !accessSession.rolesEnabled && !accessSession.state.value.isLocked
+                    val guideChangedSite = guide != null && guide.siteId != siteId
+                    if (rolesDisabled || guideChangedSite ||
                         !accessSession.canRetainProtectedState(WooPosCapability.MANAGE_STORE_SETTINGS)
                     ) {
                         _state.value = WooPosSettingsState()

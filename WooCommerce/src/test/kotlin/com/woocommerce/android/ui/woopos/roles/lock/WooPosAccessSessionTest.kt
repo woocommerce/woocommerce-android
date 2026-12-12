@@ -55,7 +55,12 @@ class WooPosAccessSessionTest {
     fun `given flag off, when initialized and locked, then POS remains unprotected`() = runTest {
         // GIVEN
         whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-        val session = session(fixture())
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        val session = session(fixture)
+        assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.Initializing)
+        assertThat(session.allows(WooPosCapability.MANAGE_STORE_SETTINGS)).isFalse()
+        assertThat(fixture.pinReads).isZero()
+        verifyNoInteractions(flags)
 
         // WHEN
         session.initialize()
@@ -70,7 +75,11 @@ class WooPosAccessSessionTest {
     @Test
     fun `given protection on without an operator, when initializing, then full lock is immediate`() = runTest {
         // GIVEN
-        val session = session(fixture())
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        val fixture = fixture().apply {
+            pins = pins.map { it.filterKeys { role -> role == WooPosLocalRole.ADMIN } }
+        }
+        val session = session(fixture)
         assertThat(session.state.value.isLocked).isTrue()
 
         // WHEN
@@ -80,6 +89,9 @@ class WooPosAccessSessionTest {
         assertThat((session.state.value.status == WooPosPINEntryStatus.Idle)).isTrue()
         assertThat(session.state.value.activeRole).isNull()
         assertThat(session.isEnabled).isTrue()
+        session.unlock("1234")
+        assertThat(session.canSetUpPINs()).isTrue()
+        verifyNoInteractions(flags)
     }
 
     @Test
@@ -120,6 +132,7 @@ class WooPosAccessSessionTest {
     fun `given source read failure, when initializing or entering PIN, then POS stays locked without charging`() = runTest {
         // GIVEN
         val fixture = fixture().apply { pins = Result.failure(IllegalStateException()) }
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
         val session = session(fixture)
 
         // WHEN
@@ -130,12 +143,15 @@ class WooPosAccessSessionTest {
         assertThat(session.state.value.isLocked).isTrue()
         assertThat(session.state.value.status).isEqualTo(WooPosPINEntryStatus.StorageUnavailable)
         assertThat(fixture.records).isEmpty()
+        assertThat(session.rolesEnabled).isTrue()
+        verifyNoInteractions(flags)
         verify(analytics, never()).track(argThat { this is Event.UnlockFailed })
     }
 
     @Test
     fun `when wrong then correct Cashier PINs are entered, then only correct configured PIN activates its permissions`() = runTest {
         // GIVEN
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
         val fixture = fixture()
         val session = session(fixture)
         session.initialize()
@@ -156,6 +172,7 @@ class WooPosAccessSessionTest {
         assertThat(fixture.records.getValue(1).failures).isEqualTo(1)
         verify(analytics).track(Event.UnlockFailed(PINFailureReason.INCORRECT_PIN))
         verify(analytics).track(Event.UnlockSuccess(fixture.cashier, WooPosLockPreferences()))
+        verifyNoInteractions(flags)
     }
 
     @Test
@@ -378,7 +395,11 @@ class WooPosAccessSessionTest {
     fun `given first PIN setup with failed attempt persistence, when activating, then the session stays locked`() = runTest {
         // GIVEN
         val fixture = fixture()
+        val configured = fixture.pins
+        fixture.pins = Result.success(emptyMap())
         val session = session(fixture)
+        session.initialize()
+        fixture.pins = configured
         fixture.writeError = true
 
         // WHEN
@@ -483,6 +504,8 @@ class WooPosAccessSessionTest {
         // GIVEN
         val fixture = fixture()
         val session = session(fixture)
+        session.initialize()
+        clearInvocations(fixture.lockSettings)
 
         // WHEN
         session.unlock("1234")
@@ -781,7 +804,7 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `given initial unknown site, when entry initializes twice, then one entry lock is recorded`() = runTest {
+    fun `given initial unknown site, when entry initializes twice, then access stays blocked without site analytics`() = runTest {
         // GIVEN
         whenever(selectedSite.getOrNull()).thenReturn(null)
         val session = session(fixture())
@@ -791,8 +814,8 @@ class WooPosAccessSessionTest {
         session.initialize()
 
         // THEN
-        verify(analytics).track(Event.Locked(LockReason.ENTRY))
-        verifyNoMoreInteractions(analytics)
+        assertThat(session.state.value.isLocked).isTrue()
+        verifyNoInteractions(analytics)
     }
 
     @Test
@@ -811,6 +834,70 @@ class WooPosAccessSessionTest {
 
         // THEN
         verifyNoInteractions(analytics)
+    }
+
+    @Test
+    fun `given no PINs, when remote flips in either direction, then only the next session changes`() = runTest {
+        listOf(true, false).forEach { enabled ->
+            // GIVEN
+            val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(enabled)
+            val current = session(fixture)
+            current.initialize()
+
+            // WHEN
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(!enabled)
+            current.initialize()
+            val next = session(fixture)
+            next.initialize()
+
+            // THEN
+            assertThat(current.rolesEnabled).isEqualTo(enabled)
+            assertThat(current.canSetUpPINs()).isEqualTo(enabled)
+            assertThat(next.rolesEnabled).isEqualTo(!enabled)
+            assertThat(next.canSetUpPINs()).isEqualTo(!enabled)
+        }
+    }
+
+    @Test
+    fun `given PINs only on the previous site and remote off, when switching sites, then Roles is off for the new site`() = runTest {
+        // GIVEN
+        val fixture = fixture()
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        whenever(fixture.store.getPINs(2)).thenReturn(Result.success(emptyMap()))
+        val previous = session(fixture)
+        previous.initialize()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+        val next = session(fixture)
+        next.initialize()
+
+        // THEN
+        assertThat(previous.rolesEnabled).isFalse()
+        assertThat(next.rolesEnabled).isFalse()
+        assertThat(next.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
+    }
+
+    @Test
+    fun `given a remote-off unprotected session, when the site changes, then its old authority is rejected`() = runTest {
+        // GIVEN
+        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
+        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        val previous = session(fixture)
+        previous.initialize()
+        assertThat(previous.allows(WooPosCapability.EXIT_POS)).isTrue()
+
+        // WHEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+        val current = session(fixture)
+        current.initialize()
+
+        // THEN
+        assertThat(previous.allows(WooPosCapability.EXIT_POS)).isFalse()
+        assertThat(current.allows(WooPosCapability.EXIT_POS)).isTrue()
+        assertThat(current.end()).isTrue()
+        assertThat(current.allows(WooPosCapability.EXIT_POS)).isFalse()
     }
 
     private fun session(

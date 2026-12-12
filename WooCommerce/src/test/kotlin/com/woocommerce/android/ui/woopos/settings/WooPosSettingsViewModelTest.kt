@@ -25,8 +25,6 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.DeviceSecurityGuideSource
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosRolesAnalyticsTracker
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,9 +60,6 @@ class WooPosSettingsViewModelTest {
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val childToParentEventReceiver: WooPosChildrenToParentEventReceiver = mock()
     private val parentToChildEventSender: WooPosParentToChildrenEventSender = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock {
-        on { isEnabled(FeatureFlag.WOO_POS_ROLES) }.thenReturn(true)
-    }
     private val site = MutableStateFlow<SiteModel?>(SiteModel().apply { id = 1 })
     private val selectedSite: SelectedSite = mock {
         on { observe() }.thenReturn(site)
@@ -73,6 +68,7 @@ class WooPosSettingsViewModelTest {
     private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unlocked(ADMIN))
     private val sessionCurrent = MutableStateFlow(true)
     private val accessSession: WooPosAccessSession = mock {
+        on { rolesEnabled }.thenReturn(true)
         on { state }.thenReturn(sessionState)
         on { canRetainProtectedState(any()) }.thenAnswer {
             sessionCurrent.value && (sessionState.value.isLocked || sessionState.value.allows(it.getArgument(0)))
@@ -425,7 +421,7 @@ class WooPosSettingsViewModelTest {
             val savedState = SavedStateHandle()
             createViewModel(savedState).onCategorySelected(WooPosSettingsCategory.SECURITY)
             advanceUntilIdle()
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+            whenever(accessSession.rolesEnabled).thenReturn(false)
 
             // WHEN
             val restored = createViewModel(savedState)
@@ -707,7 +703,7 @@ class WooPosSettingsViewModelTest {
             val savedState = SavedStateHandle()
             createViewModel(savedState).showAppPinningGuide()
             advanceUntilIdle()
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+            whenever(accessSession.rolesEnabled).thenReturn(false)
 
             // WHEN
             val restored = createViewModel(savedState)
@@ -759,7 +755,6 @@ class WooPosSettingsViewModelTest {
             accessSession = accessSession,
             selectedSite = selectedSite,
             savedState = savedState,
-            featureFlagRepository = featureFlagRepository,
         )
     }
 

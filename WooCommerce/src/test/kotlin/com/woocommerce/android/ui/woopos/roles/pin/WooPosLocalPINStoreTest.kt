@@ -5,6 +5,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -185,7 +186,13 @@ class WooPosLocalPINStoreTest {
     fun `given multiple stores, when clearing for logout, then all local PINs are removed`() = runTest {
         // GIVEN
         store.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
+        var authenticated = false
+        val cleanup = async { store.clearAll { !authenticated } }
+        authenticated = true
         store.setPIN(2, WooPosLocalRole.ADMIN, "5678").getOrThrow()
+        assertThat(cleanup.await().exceptionOrNull()).isEqualTo(WooPosPINError.StaleRequest)
+        assertThat(authenticator.authenticate(store.getPINs(2).getOrThrow(), "5678").getOrThrow())
+            .isEqualTo(WooPosLocalRole.ADMIN)
 
         // WHEN
         store.clearAll().getOrThrow()

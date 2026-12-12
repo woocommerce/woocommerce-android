@@ -53,6 +53,7 @@ class WooPosLocalRateLimiterTest {
         val fixture = fixture()
         val rateLimiter = fixture.rateLimiter()
         repeat(4) { rateLimiter.authenticate(1, "0000") }
+        rateLimiter.clearAllAttempts { false }
 
         // WHEN
         val cashier = rateLimiter.authenticate(1, "5678")

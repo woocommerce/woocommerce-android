@@ -2,15 +2,16 @@ package com.woocommerce.android.ui.woopos.util.analytics
 
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningState
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +38,9 @@ class WooPosRolesAnalyticsTrackerTest {
     val coroutineRule = WooPosCoroutineTestRule()
 
     private val tracker: WooPosAnalyticsTracker = mock()
-    private val flags: FeatureFlagRepository = mock()
+    private val accessSession: WooPosAccessSession = mock {
+        on { state }.thenReturn(MutableStateFlow(WooPosAccessSessionState.Unprotected))
+    }
     private val store: WooPosLocalPINStore = mock()
     private val selectedSite: SelectedSite = mock()
     private val appPinning: WooPosAppPinningState = mock()
@@ -45,18 +48,25 @@ class WooPosRolesAnalyticsTrackerTest {
     private val rateLimiter: WooPosLocalRateLimiter = mock {
         on { logoutVersion }.thenReturn(this@WooPosRolesAnalyticsTrackerTest.logoutVersion)
     }
-    private val analytics = WooPosRolesAnalyticsTracker(tracker, flags, store, selectedSite, appPinning, rateLimiter)
+    private val analytics = WooPosRolesAnalyticsTracker(
+        tracker,
+        { accessSession },
+        store,
+        selectedSite,
+        appPinning,
+        rateLimiter,
+    )
 
     @Before
     fun setUp() {
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(true)
+        whenever(accessSession.rolesEnabled).thenReturn(true)
         whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = SITE_ID })
     }
 
     @Test
     fun `given Roles off, when tracking and loading, then no event or Roles data is read`() = runTest {
         // GIVEN
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        whenever(accessSession.rolesEnabled).thenReturn(false)
 
         // WHEN
         analytics.track(Event.Locked(LockReason.ENTRY))
@@ -121,9 +131,18 @@ class WooPosRolesAnalyticsTrackerTest {
     fun `given no saved PINs, when loading, then access mode is none and Cashier is false`() = runTest {
         // GIVEN
         whenever(store.getPINs(SITE_ID)).thenReturn(Result.success(emptyMap()))
+        val state = MutableStateFlow<WooPosAccessSessionState>(
+            WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
+        )
+        whenever(accessSession.state).thenReturn(state)
+        whenever(accessSession.rolesEnabled).thenReturn(false)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { analytics.loadedProperties() }
+        assertThat(pending.isCompleted).isFalse()
 
         // WHEN
-        val properties = analytics.loadedProperties()
+        whenever(accessSession.rolesEnabled).thenReturn(true)
+        state.value = WooPosAccessSessionState.Unprotected
+        val properties = pending.await()
 
         // THEN
         assertThat(properties).containsEntry("access_control_mode", "none")
@@ -232,7 +251,7 @@ class WooPosRolesAnalyticsTrackerTest {
     }
 
     @Test
-    fun `given a credential read in progress, when Roles is disabled, then all Roles fields are omitted`() = runTest {
+    fun `given a credential read in progress, when the session retires, then all Roles fields are omitted`() = runTest {
         // GIVEN
         val pins = CompletableDeferred<Result<Map<WooPosLocalRole, WooPosPINHash>>>()
         whenever(store.getPINs(SITE_ID)).doSuspendableAnswer { pins.await() }
@@ -240,7 +259,7 @@ class WooPosRolesAnalyticsTrackerTest {
         val properties = async(start = CoroutineStart.UNDISPATCHED) { analytics.loadedProperties() }
 
         // WHEN
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+        whenever(accessSession.rolesEnabled).thenReturn(false)
         pins.complete(Result.success(emptyMap()))
 
         // THEN

@@ -57,6 +57,7 @@ import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINDataOnStartup
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
@@ -122,6 +123,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Inject lateinit var fluxCCrashLogger: FluxCCrashLogger
 
     @Inject lateinit var dispatcher: Dispatcher
+
+    @Inject lateinit var posStartupCleanup: WooPosClearLocalPINDataOnStartup
 
     @Inject lateinit var accountStore: AccountStore
 
@@ -258,6 +261,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         FluxCCrashLoggerProvider.initLogger(fluxCCrashLogger)
 
         AppRatingDialog.init(application)
+
+        posStartupCleanup()
 
         initAnalytics()
 
