@@ -336,6 +336,7 @@ if [[ -z "$APK_PATH" ]]; then
   exit 2
 fi
 
+OUTPUT_ROOT_OPTION="$OUTPUT_ROOT"
 OUTPUT_ROOT="${OUTPUT_ROOT:-$DEFAULT_OUTPUT_ROOT}"
 OUTPUT_DIR="$OUTPUT_ROOT/$TIMESTAMP"
 RECORDINGS_DIR="$OUTPUT_DIR/recordings"
@@ -720,6 +721,11 @@ is_attached() {
     [[ "$(adb -s "$serial" emu avd name 2>/dev/null | tr -d '\r' | head -n 1 || true)" == "$1" ]] && return 0
   done
   return 1
+}
+
+# Whether adb still lists the device as connected.
+device_connected() {
+  adb devices 2>/dev/null | tr -d '\r' | awk -v serial="$1" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }'
 }
 
 is_avd() {
@@ -1228,6 +1234,9 @@ common_run_args() {
     printf '%s\0%s\0' --apk "$APK_PATH"
   fi
   printf '%s\0%s\0' --repeat "$repeat"
+  if [[ -n "$OUTPUT_ROOT_OPTION" ]]; then
+    printf '%s\0%s\0' --output-dir "$OUTPUT_ROOT_OPTION"
+  fi
   if [[ "$PARALLEL" == "no" ]]; then
     printf '%s\0' --no-parallel
   fi
@@ -1953,6 +1962,11 @@ lane_exit() {
     rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
   fi
   if [[ "$status" -ne 0 ]]; then
+    # A device that disconnects between flows makes the next adb command fail; name the
+    # device instead of that command.
+    if [[ -z "$INTERRUPT_REASON" ]] && ! device_connected "$DEVICE_SERIAL"; then
+      INTERRUPT_REASON="lost the connection to $DEVICE_SERIAL"
+    fi
     printf '%s\n' "${INTERRUPT_REASON:-${ERROR_REASON:-the lane exited with status $status}}" >"$state.stopped"
   fi
   exit "$status"
@@ -2040,6 +2054,11 @@ run_lane() {
 
       first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
       IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
+      # A device that disconnects mid-flow fails the attempt. Stop here, so the flow counts
+      # as interrupted and the resume command runs it again, instead of a failure and a retry.
+      if [[ "$first_exit" -ne 0 ]] && ! device_connected "$DEVICE_SERIAL"; then
+        abort "lost the connection to $DEVICE_SERIAL during the flow"
+      fi
       status="PASS"
       duration="$first_duration"
       media="$first_media"
@@ -2065,6 +2084,9 @@ run_lane() {
           fi
           retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
           IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
+          if [[ "$retry_exit" -ne 0 ]] && ! device_connected "$DEVICE_SERIAL"; then
+            abort "lost the connection to $DEVICE_SERIAL during the flow"
+          fi
           duration=$((first_duration + retry_duration))
           if [[ "$retry_exit" -eq 0 ]]; then
             status="FLAKY"

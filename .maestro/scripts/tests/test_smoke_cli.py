@@ -319,6 +319,8 @@ class SmokeCliContractTest(unittest.TestCase):
         hierarchies: dict[str, dict[str, str]] | None = None,
         release_app_failure: str = "",
         failing_adb_command: str = "",
+        lost_device_flow: str = "",
+        lost_device_adb_command: str = "",
         maestro_seconds: float = 0,
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
@@ -333,6 +335,9 @@ class SmokeCliContractTest(unittest.TestCase):
         if device_store_host:
             store_marker.write_text(device_store_host + "\n")
         first_attempt_marker = temporary_path / "first-attempt-failed"
+        # Once this exists, the device is gone: adb no longer lists it and every other adb
+        # command fails, as with an emulator that was killed.
+        device_lost_marker = temporary_path / "device-lost"
 
         maestro = fake_bin / "maestro"
         maestro.write_text(
@@ -363,6 +368,11 @@ class SmokeCliContractTest(unittest.TestCase):
             )
             + "".join(f"case \"$*\" in *{name}.yaml*) exit 1 ;; esac\n" for name in failing_flows)
             + (
+                f"case \"$*\" in *{lost_device_flow}.yaml*) : > '{device_lost_marker}'; exit 1 ;; esac\n"
+                if lost_device_flow
+                else ""
+            )
+            + (
                 f"if [ ! -f '{first_attempt_marker}' ]; then\n"
                 f"  : > '{first_attempt_marker}'\n"
                 "  exit 1\n"
@@ -378,6 +388,16 @@ class SmokeCliContractTest(unittest.TestCase):
         adb = fake_bin / "adb"
         adb.write_text(
             "#!/bin/sh\n"
+            + (
+                f"if printf '%s\\n' \"$*\" | grep -q '{lost_device_adb_command}'; then : > '{device_lost_marker}'; fi\n"
+                if lost_device_adb_command
+                else ""
+            )
+            + f"if [ -f '{device_lost_marker}' ]; then\n"
+            "  if [ \"${1:-}\" = devices ]; then printf 'List of devices attached\\n'; exit 0; fi\n"
+            "  echo \"error: device not found\" >&2\n"
+            "  exit 1\n"
+            "fi\n"
             + (
                 f"if printf '%s\\n' \"$*\" | grep -q '{failing_adb_command}'; then\n"
                 "  echo 'error: device offline' >&2\n"
@@ -562,6 +582,87 @@ class SmokeCliContractTest(unittest.TestCase):
             r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
         )
         self.assertFalse((next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8") == "")
+
+    def test_device_lost_mid_flow_stops_the_run_and_keeps_that_flow_for_the_resume(self) -> None:
+        flows = self.flow_list("dashboard_stats", "orders_list_and_search", "products_list_and_sort")
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="orders_list_and_search",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "orders_list_and_search.yaml")), 1, maestro_args)
+        self.assertNotIn("retrying once", result.stdout)
+        self.assertEqual(maestro_runs(maestro_args, "products_list_and_sort.yaml"), [], maestro_args)
+        self.assertIn("Stopped at: [2/3] orders_list_and_search", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554 during the flow", result.stdout)
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+        run_dir = next(output.iterdir())
+        remaining_text = (run_dir / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="orders_list_and_search"', remaining_text)
+        self.assertIn('name="products_list_and_sort"', remaining_text)
+        self.assertNotIn("dashboard_stats", remaining_text)
+        self.assertNotIn("orders_list_and_search", (run_dir / "tmp" / "results.log").read_text(encoding="utf-8"))
+
+    def test_device_lost_during_the_last_flow_still_reports_the_interruption(self) -> None:
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="dashboard_stats",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 1, maestro_args)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554 during the flow", result.stdout)
+        self.assertIn('name="dashboard_stats"', (next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8"))
+
+    def test_device_lost_between_flows_is_named_instead_of_the_adb_command(self) -> None:
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_adb_command="pm clear",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554\n", result.stdout)
+
+    def test_resume_command_keeps_the_output_dir(self) -> None:
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        output_root = Path(temporary_directory.name) / "custom output"
+
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--output-dir",
+            str(output_root),
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="dashboard_stats",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        remaining = next(output_root.iterdir()) / "remaining.xml"
+        self.assertIn(
+            f"--rerun-failed '{remaining}' ",
+            result.stdout,
+        )
+        self.assertIn(f"--output-dir '{output_root}' ", result.stdout)
 
     def test_run_that_stops_before_the_first_flow_says_to_run_the_same_command_again(self) -> None:
         result, maestro_args, output = self.run_with_recorded_maestro_args(
