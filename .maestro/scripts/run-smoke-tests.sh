@@ -1024,7 +1024,8 @@ upgrade_app() {
   fi
   # The device may now have the release or no app, so put the --apk build back for the next flows.
   echo "  the upgrade could not be set up, so the --apk build is installed again"
-  python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$DEVICE_SERIAL" --apk "$APK_PATH" || exit 1
+  ensure_release_app_or_abort "the upgrade could not be set up, and putting the --apk build back on $DEVICE_SERIAL failed" \
+    --device "$DEVICE_SERIAL" --apk "$APK_PATH"
 }
 
 # A push only reaches a signed-in device, so for a flow tagged push_new_order the
@@ -1141,8 +1142,283 @@ reset_app_locale() {
   fi
 }
 
+xml_escape() {
+  python3 -c 'import html,sys; print(html.escape(sys.stdin.read()), end="")'
+}
+
+join_csv() {
+  local old_ifs="$IFS"
+  IFS=","
+  printf '%s' "$*"
+  IFS="$old_ifs"
+}
+
+shell_arg() {
+  local value="$1"
+  if [[ "$value" =~ ^[A-Za-z0-9_./:=,+@%-]+$ ]]; then
+    printf '%s' "$value"
+  else
+    printf "'%s'" "$(printf '%s' "$value" | sed "s/'/'\\\\''/g")"
+  fi
+}
+
+render_command() {
+  local first="yes"
+  local arg
+  for arg in "$@"; do
+    if [[ "$first" == "yes" ]]; then
+      first="no"
+    else
+      printf ' '
+    fi
+    shell_arg "$arg"
+  done
+}
+
+# A profile that later tag options changed is written as the tags it resolved to.
+selection_args() {
+  if [[ -n "$PROFILE" && "$TAGS_AFTER_PROFILE" == "no" ]]; then
+    printf '%s\0%s\0' --profile "$PROFILE"
+    if [[ "$INCLUDE_QUARANTINE" == "yes" ]]; then
+      printf '%s\0' --include-quarantine
+    fi
+    return
+  fi
+  if [[ ${#INCLUDE_TAGS[@]} -gt 0 ]]; then
+    printf '%s\0%s\0' --include-tags "$(join_csv "${INCLUDE_TAGS[@]}")"
+  fi
+  if [[ ${#EXCLUDE_TAGS[@]} -gt 0 ]]; then
+    printf '%s\0%s\0' --exclude-tags "$(join_csv "${EXCLUDE_TAGS[@]}")"
+  else
+    # The runner rejects an empty --exclude-tags, and without the option it skips
+    # quarantine.
+    printf '%s\0' --include-quarantine
+  fi
+}
+
+# A single flow or a rerun of an earlier report narrows the tag selection.
+target_args() {
+  if [[ -n "$TARGET" ]]; then
+    printf '%s\0' "$TARGET"
+  elif [[ -n "$RERUN_FAILED_FILE" ]]; then
+    printf '%s\0%s\0' --rerun-failed "$RERUN_FAILED_FILE"
+  fi
+}
+
+# Takes an optional repeat count, for a command that must not repeat the selection.
+common_run_args() {
+  local repeat="${1:-$REPEAT}"
+  if [[ -n "$STORE_OVERRIDE" ]]; then
+    printf '%s\0%s\0' --store "$STORE_OVERRIDE"
+  fi
+  if [[ -n "$DEVICE_SELECTOR" ]]; then
+    printf '%s\0%s\0' --device "$DEVICE_SELECTOR"
+  fi
+  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
+    printf '%s\0%s\0' --pos-device "$POS_DEVICE_SELECTOR"
+  fi
+  if [[ -n "$APK_PATH" ]]; then
+    printf '%s\0%s\0' --apk "$APK_PATH"
+  fi
+  printf '%s\0%s\0' --repeat "$repeat"
+  if [[ "$SEED" == "yes" ]]; then
+    printf '%s\0' --seed
+  else
+    printf '%s\0' --no-seed
+  fi
+  printf '%s\0' --no-open
+}
+
+build_current_command() {
+  local args=(".maestro/scripts/run-smoke-tests.sh")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(target_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(common_run_args)
+  render_command "${args[@]}"
+}
+
+# Takes an optional report, defaulting to this run's, and repeat count.
+build_rerun_failed_command() {
+  local report="${1:-$JUNIT_FILE}" repeat="${2:-$REPEAT}"
+  local args=(".maestro/scripts/run-smoke-tests.sh" "--rerun-failed" "$report")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(common_run_args "$repeat")
+  render_command "${args[@]}"
+}
+
+build_doctor_command() {
+  local args=(".maestro/scripts/doctor.sh")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  if [[ -n "$STORE_OVERRIDE" ]]; then
+    args+=(--store "$STORE_OVERRIDE")
+  fi
+  args+=(--device "${DEVICE_SELECTOR:-$PHONE_SERIAL}")
+  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
+    args+=(--pos-device "$POS_DEVICE_SELECTOR")
+  fi
+  if [[ "$SEED" == "yes" ]]; then
+    args+=(--seed)
+  fi
+  render_command "${args[@]}"
+}
+
+# What stopped the run, for the summary the EXIT trap prints. abort() names the
+# cause for the failures the runner expects; the ERR trap records any other command
+# that stopped the run under set -e.
+INTERRUPT_REASON=""
+ERROR_REASON=""
+FLOWS_STARTED="no"
+RUN_COMPLETED="no"
+CURRENT_RUN_INDEX=0
+CURRENT_REPEAT=0
+CURRENT_FLOW=""
+RUN_FLOWS=()
+RESULTS=()
+RESULTS_LOG="$TMP_DIR/results.log"
+REMAINING_FILE="$OUTPUT_DIR/remaining.xml"
+INTERRUPTION_HTML=""
+
+abort() {
+  INTERRUPT_REASON="$1"
+  exit 1
+}
+
+# A failure inside a command substitution sets ERROR_REASON in that subshell only, so
+# only a failure that stops this shell reaches the summary.
+on_error() {
+  local status="$1" line="$2" command="$3" where="${FUNCNAME[1]:-main}"
+  command="${command//$'\n'/ }"
+  if [[ ${#command} -gt 160 ]]; then
+    command="${command:0:157}..."
+  fi
+  ERROR_REASON="command failed with exit status $status (run-smoke-tests.sh:$line, in $where): $command"
+}
+
+# Runs ensure_release_app.py and stops the run with its error line when it fails.
+ensure_release_app_or_abort() {
+  local context="$1"
+  shift
+  local stderr_file="$TMP_DIR/ensure-release-app.stderr"
+  if python3 "$ENSURE_RELEASE_APP_SCRIPT" "$@" 2>"$stderr_file"; then
+    cat "$stderr_file" >&2
+    return 0
+  fi
+  cat "$stderr_file" >&2
+  abort "$context: $(grep -v '^[[:space:]]*$' "$stderr_file" | tail -n 1 | sed 's/^Production release app check failed: //')"
+}
+
+# Keeps a flow's result, and checkpoints it to tmp/results.log as soon as the flow
+# finishes, so a run that stops later still has it on disk.
+record_result() {
+  RESULTS+=("$1")
+  printf '%s\n' "$1" >>"$RESULTS_LOG"
+  CURRENT_FLOW=""
+}
+
+# Called from the EXIT trap when the run stops early. Says what stopped it and, once
+# flows have started, writes a partial report plus remaining.xml, which lists the flow
+# that was running and every flow that never started, for --rerun-failed.
+report_interruption() {
+  local exit_code="$1" reason stopped_at position flow repeat name not_run=0 command
+  local flow_count=${#RUN_FLOWS[@]} seen=" " remaining=()
+  reason="${INTERRUPT_REASON:-$ERROR_REASON}"
+  echo
+  if [[ "$FLOWS_STARTED" != "yes" ]]; then
+    # The runner's own checks already explain an early exit without a recorded cause.
+    [[ -z "$reason" ]] && return 0
+    echo "--- Run stopped before the first flow"
+    echo "Cause: $reason"
+    echo "Fix the cause, then run the same command again:"
+    echo "  $(build_current_command)"
+    return 0
+  fi
+  reason="${reason:-the runner exited with status $exit_code; see the output above}"
+
+  if [[ -n "$CURRENT_FLOW" ]]; then
+    stopped_at="[$CURRENT_RUN_INDEX/$TOTAL_RUNS] $CURRENT_FLOW"
+    RESULTS+=("INTERRUPTED|$CURRENT_REPEAT|$CURRENT_FLOW|0|||$reason|0")
+    remaining+=("$CURRENT_FLOW")
+    seen="$seen$CURRENT_FLOW "
+  else
+    stopped_at="after [$CURRENT_RUN_INDEX/$TOTAL_RUNS], between flows"
+  fi
+  for ((position = CURRENT_RUN_INDEX + 1; position <= TOTAL_RUNS; position++)); do
+    flow="${RUN_FLOWS[$(((position - 1) % flow_count))]}"
+    repeat=$(((position - 1) / flow_count + 1))
+    name="$(basename "$flow" .yaml)"
+    RESULTS+=("NOT_RUN|$repeat|$name|0||||0")
+    not_run=$((not_run + 1))
+    if [[ "$seen" != *" $name "* ]]; then
+      remaining+=("$name")
+      seen="$seen$name "
+    fi
+  done
+
+  if [[ ${#remaining[@]} -gt 0 ]]; then
+    {
+      printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+      printf '<testsuite name="woocommerce-android-maestro-smoke-remaining" tests="%d" failures="%d">\n' \
+        "${#remaining[@]}" "${#remaining[@]}"
+      for name in "${remaining[@]}"; do
+        printf '  <testcase classname="maestro.remaining" name="%s"><failure message="NOT_FINISHED">the run was interrupted</failure></testcase>\n' "$name"
+      done
+      printf '</testsuite>\n'
+    } >"$REMAINING_FILE"
+    # Each remaining flow runs once: --rerun-failed does not carry repeats over.
+    command="$(build_rerun_failed_command "$REMAINING_FILE" 1)"
+  fi
+
+  SUITE_DURATION=$(($(date +%s) - SUITE_START))
+  CLEANUP_FAILED=0
+  if [[ "$CLEANUP_STATUS" == "FAIL" ]]; then
+    CLEANUP_FAILED=1
+    CLEANUP_ERROR="fixture cleanup failed; see the output above"
+  fi
+  REPORT_TOTAL_RUNS=$((TOTAL_RUNS + CLEANUP_FAILED))
+  REPORT_FAILURES=$((FAILED + CLEANUP_FAILED))
+  INTERRUPTION_HTML="<section class=\"interruption\"><h2>Run interrupted</h2>"
+  INTERRUPTION_HTML+="<p><strong>Stopped at:</strong> $(printf '%s' "$stopped_at" | xml_escape)<br>"
+  INTERRUPTION_HTML+="<strong>Cause:</strong> $(printf '%s' "$reason" | xml_escape)</p>"
+  if [[ -n "${command:-}" ]]; then
+    INTERRUPTION_HTML+="<p>Fix the cause, then run the ${#remaining[@]} flow(s) that didn't finish:</p>"
+    INTERRUPTION_HTML+="<pre><code>$(printf '%s' "$command" | xml_escape)</code></pre>"
+  fi
+  INTERRUPTION_HTML+="</section>"$'\n'
+  write_reports
+
+  echo "--- Run interrupted"
+  echo "Stopped at: $stopped_at"
+  echo "Cause:      $reason"
+  echo "Finished:   $((PASSED + FAILED)) of $TOTAL_RUNS flow executions ($PASSED passed, $FAILED failed)"
+  echo "Report:     $REPORT_FILE (partial)"
+  if [[ -n "${command:-}" ]]; then
+    echo "Fix the cause, then run the ${#remaining[@]} flow(s) that didn't finish:"
+    echo "  $command"
+    if [[ "$REPEAT" -gt 1 ]]; then
+      echo "That runs each remaining flow once; the run asked for --repeat $REPEAT."
+    fi
+  fi
+}
+
 cleanup_on_exit() {
   local exit_code=$? serial
+  # Failures while cleaning up must not replace the cause the summary reports.
+  trap - ERR
   # Attempts record from a command substitution, so the recorder's PID never
   # reaches this shell; stop it on each device and drop unpulled recordings.
   for serial in "${RUN_DEVICES[@]}"; do
@@ -1150,7 +1426,10 @@ cleanup_on_exit() {
     adb -s "$serial" shell "rm -f /sdcard/maestro_*.mp4" >/dev/null 2>&1 || true
   done
   if [[ "$CLEANUP_DONE" != "yes" && "$CLEANUP" == "yes" && "$SEED" == "yes" && -f "$MANIFEST_FILE" ]]; then
-    if ! "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab; then
+    if "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab; then
+      CLEANUP_STATUS="PASS"
+    else
+      CLEANUP_STATUS="FAIL"
       exit_code=1
     fi
   fi
@@ -1163,17 +1442,23 @@ cleanup_on_exit() {
   for serial in ${STARTED_SERIALS[@]+"${STARTED_SERIALS[@]}"}; do
     adb -s "$serial" emu kill >/dev/null 2>&1 || true
   done
+  if [[ "$exit_code" -ne 0 && "$RUN_COMPLETED" != "yes" ]]; then
+    report_interruption "$exit_code" || true
+  fi
   exit "$exit_code"
 }
 trap cleanup_on_exit EXIT
 # Exiting runs the EXIT trap once; trapping INT and TERM with it too ran it twice.
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'INTERRUPT_REASON="the run was stopped (SIGINT)"; exit 130' INT
+trap 'INTERRUPT_REASON="the run was stopped (SIGTERM)"; exit 143' TERM
+# errtrace makes the ERR trap fire inside functions too, where the failing command is.
+set -E
+trap 'on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
 prepare_run_device() {
   local serial="$1"
   prepare_device_settings "$serial"
-  python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$serial" --apk "$APK_PATH"
+  ensure_release_app_or_abort "could not install the --apk build on $serial" --device "$serial" --apk "$APK_PATH"
 }
 
 start_pos_device() {
@@ -1183,7 +1468,9 @@ start_pos_device() {
     adb -s "$PHONE_SERIAL" emu kill >/dev/null 2>&1 || true
   fi
   echo "--- Starting the $POS_DEVICE_AVD emulator"
-  POS_DEVICE_SERIAL="$(start_avd "$POS_DEVICE_AVD")"
+  if ! POS_DEVICE_SERIAL="$(start_avd "$POS_DEVICE_AVD")"; then
+    abort "the $POS_DEVICE_AVD emulator did not finish booting"
+  fi
   STARTED_SERIALS+=("$POS_DEVICE_SERIAL")
   RUN_DEVICES+=("$POS_DEVICE_SERIAL")
   python3 "$CHECK_DEVICE_LOCALE_SCRIPT" --device "$POS_DEVICE_SERIAL"
@@ -1271,138 +1558,6 @@ path.write_text(text)
 PY
 }
 
-xml_escape() {
-  python3 -c 'import html,sys; print(html.escape(sys.stdin.read()), end="")'
-}
-
-join_csv() {
-  local old_ifs="$IFS"
-  IFS=","
-  printf '%s' "$*"
-  IFS="$old_ifs"
-}
-
-shell_arg() {
-  local value="$1"
-  if [[ "$value" =~ ^[A-Za-z0-9_./:=,+@%-]+$ ]]; then
-    printf '%s' "$value"
-  else
-    printf "'%s'" "$(printf '%s' "$value" | sed "s/'/'\\\\''/g")"
-  fi
-}
-
-render_command() {
-  local first="yes"
-  local arg
-  for arg in "$@"; do
-    if [[ "$first" == "yes" ]]; then
-      first="no"
-    else
-      printf ' '
-    fi
-    shell_arg "$arg"
-  done
-}
-
-# A profile that later tag options changed is written as the tags it resolved to.
-selection_args() {
-  if [[ -n "$PROFILE" && "$TAGS_AFTER_PROFILE" == "no" ]]; then
-    printf '%s\0%s\0' --profile "$PROFILE"
-    if [[ "$INCLUDE_QUARANTINE" == "yes" ]]; then
-      printf '%s\0' --include-quarantine
-    fi
-    return
-  fi
-  if [[ ${#INCLUDE_TAGS[@]} -gt 0 ]]; then
-    printf '%s\0%s\0' --include-tags "$(join_csv "${INCLUDE_TAGS[@]}")"
-  fi
-  if [[ ${#EXCLUDE_TAGS[@]} -gt 0 ]]; then
-    printf '%s\0%s\0' --exclude-tags "$(join_csv "${EXCLUDE_TAGS[@]}")"
-  else
-    # The runner rejects an empty --exclude-tags, and without the option it skips
-    # quarantine.
-    printf '%s\0' --include-quarantine
-  fi
-}
-
-# A single flow or a rerun of an earlier report narrows the tag selection.
-target_args() {
-  if [[ -n "$TARGET" ]]; then
-    printf '%s\0' "$TARGET"
-  elif [[ -n "$RERUN_FAILED_FILE" ]]; then
-    printf '%s\0%s\0' --rerun-failed "$RERUN_FAILED_FILE"
-  fi
-}
-
-common_run_args() {
-  if [[ -n "$STORE_OVERRIDE" ]]; then
-    printf '%s\0%s\0' --store "$STORE_OVERRIDE"
-  fi
-  if [[ -n "$DEVICE_SELECTOR" ]]; then
-    printf '%s\0%s\0' --device "$DEVICE_SELECTOR"
-  fi
-  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
-    printf '%s\0%s\0' --pos-device "$POS_DEVICE_SELECTOR"
-  fi
-  if [[ -n "$APK_PATH" ]]; then
-    printf '%s\0%s\0' --apk "$APK_PATH"
-  fi
-  printf '%s\0%s\0' --repeat "$REPEAT"
-  if [[ "$SEED" == "yes" ]]; then
-    printf '%s\0' --seed
-  else
-    printf '%s\0' --no-seed
-  fi
-  printf '%s\0' --no-open
-}
-
-build_current_command() {
-  local args=(".maestro/scripts/run-smoke-tests.sh")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(target_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(common_run_args)
-  render_command "${args[@]}"
-}
-
-build_rerun_failed_command() {
-  local args=(".maestro/scripts/run-smoke-tests.sh" "--rerun-failed" "$JUNIT_FILE")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(common_run_args)
-  render_command "${args[@]}"
-}
-
-build_doctor_command() {
-  local args=(".maestro/scripts/doctor.sh")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  if [[ -n "$STORE_OVERRIDE" ]]; then
-    args+=(--store "$STORE_OVERRIDE")
-  fi
-  args+=(--device "${DEVICE_SELECTOR:-$PHONE_SERIAL}")
-  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
-    args+=(--pos-device "$POS_DEVICE_SELECTOR")
-  fi
-  if [[ "$SEED" == "yes" ]]; then
-    args+=(--seed)
-  fi
-  render_command "${args[@]}"
-}
-
-RESULTS=()
 PASSED=0
 FLAKY=0
 FAILED=0
@@ -1538,17 +1693,157 @@ forget_store() {
   adb -s "$DEVICE_SERIAL" shell rm -f "$STORE_MARKER" >/dev/null 2>&1 || true
 }
 
+# Writes report.xml and report.html from RESULTS. A run that was interrupted also has
+# INTERRUPTED and NOT_RUN entries, which the reports show as an error and as skipped.
+write_reports() {
+  local result status repeat_index name duration media log_rel error recovery msg cleanup_message
+  local artifact media_items media_item media_label error_html
+  local interrupted=0 not_run=0 interrupted_counts="" not_run_label=""
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    case "${result%%|*}" in
+      INTERRUPTED) interrupted=$((interrupted + 1)) ;;
+      NOT_RUN) not_run=$((not_run + 1)) ;;
+    esac
+  done
+  if [[ "$interrupted" -gt 0 || "$not_run" -gt 0 ]]; then
+    interrupted_counts=" errors=\"$interrupted\" skipped=\"$not_run\""
+    not_run_label=", $interrupted interrupted, $not_run not run"
+  fi
+{
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+  printf '<testsuite name="woocommerce-android-maestro-smoke" tests="%d" failures="%d"%s time="%d">\n' \
+    "$REPORT_TOTAL_RUNS" "$REPORT_FAILURES" "$interrupted_counts" "$SUITE_DURATION"
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
+    printf '  <testcase classname="maestro.%s" name="%s" time="%s">' "$repeat_index" "$name" "$duration"
+    if [[ "$status" == "FAIL" ]]; then
+      msg="$(printf '%s' "${error:-$status}" | xml_escape)"
+      printf '<failure message="%s">%s</failure>' "$status" "$msg"
+    elif [[ "$status" == "INTERRUPTED" ]]; then
+      msg="$(printf '%s' "$error" | xml_escape)"
+      printf '<error message="INTERRUPTED">%s</error>' "$msg"
+    elif [[ "$status" == "NOT_RUN" ]]; then
+      printf '<skipped message="not run: the run was interrupted"/>'
+    elif [[ "$status" == "FLAKY" || "$status" == "FLAKY_RECOVERY" ]]; then
+      printf '<properties><property name="maestro.status" value="%s"/></properties>' "$status"
+    fi
+    printf '</testcase>\n'
+  done
+  if [[ "$CLEANUP_FAILED" -ne 0 ]]; then
+    cleanup_message="$(printf '%s' "${CLEANUP_ERROR:-Fixture cleanup failed}" | xml_escape)"
+    printf '  <testcase classname="maestro.teardown" name="fixture_cleanup"><failure message="SETUP_ERROR">%s</failure></testcase>\n' "$cleanup_message"
+  fi
+  printf '</testsuite>\n'
+} > "$JUNIT_FILE"
+
+  CURRENT_COMMAND_HTML="$(build_current_command | xml_escape)"
+  RERUN_FAILED_COMMAND_HTML="$(build_rerun_failed_command | xml_escape)"
+  DOCTOR_COMMAND_HTML="$(build_doctor_command | xml_escape)"
+  OPEN_REPORT_COMMAND_HTML="$(render_command open "$REPORT_FILE" | xml_escape)"
+
+{
+  cat <<HTML_HEAD
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WooCommerce Android Maestro smoke report</title>
+<style>
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 24px auto; max-width: 1100px; padding: 0 20px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+th { background: #f6f8fa; }
+.PASS { color: #136f2d; font-weight: 700; }
+.FLAKY, .FLAKY_RECOVERY { color: #9a6700; font-weight: 700; }
+.FAIL, .INTERRUPTED { color: #9a1111; font-weight: 700; }
+.NOT_RUN { color: #57606a; }
+.interruption { border: 1px solid #d1242f; border-radius: 8px; padding: 12px; background: #fff5f5; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+.commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 20px; }
+.command-card { border: 1px solid #d8dee4; border-radius: 8px; padding: 12px; }
+.command-card h2 { font-size: 15px; margin: 0 0 8px; }
+@media (max-width: 760px) { .commands { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>WooCommerce Android Maestro smoke report</h1>
+<p><strong>Run:</strong> <code>$SUITE_RUN_ID</code> | <strong>Store:</strong> $RUN_STORES_LABEL | <strong>Device:</strong> <code>$PHONE_SERIAL</code>${POS_DEVICE_SERIAL:+ | <strong>POS device:</strong> <code>$POS_DEVICE_SERIAL</code>} | <strong>Duration:</strong> ${SUITE_DURATION}s</p>
+<p><strong>Result:</strong> $PASSED passed ($FLAKY flaky), $FAILED failed$not_run_label out of $TOTAL_RUNS flow executions. <strong>Cleanup:</strong> $CLEANUP_STATUS.</p>
+$INTERRUPTION_HTML<section class="commands">
+  <div class="command-card">
+    <h2>Run the same selection</h2>
+    <pre><code>$CURRENT_COMMAND_HTML</code></pre>
+  </div>
+  <div class="command-card">
+    <h2>Rerun failed or flaky flows</h2>
+    <pre><code>$RERUN_FAILED_COMMAND_HTML</code></pre>
+  </div>
+  <div class="command-card">
+    <h2>Pre-flight doctor</h2>
+    <pre><code>$DOCTOR_COMMAND_HTML</code></pre>
+  </div>
+  <div class="command-card">
+    <h2>Open this report</h2>
+    <pre><code>$OPEN_REPORT_COMMAND_HTML</code></pre>
+  </div>
+</section>
+<table>
+<thead><tr><th>Repeat</th><th>Flow</th><th>Status</th><th>Duration</th><th>Recovery</th><th>Artifact</th><th>Error</th></tr></thead>
+<tbody>
+HTML_HEAD
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
+    artifact=""
+    if [[ -n "$media" ]]; then
+      IFS=',' read -r -a media_items <<< "$media"
+      for media_item in "${media_items[@]}"; do
+        case "$media_item" in
+          recordings/*) media_label="recording" ;;
+          screenshots/*) media_label="screenshots" ;;
+          *) media_label="media" ;;
+        esac
+        artifact="$artifact${artifact:+ | }<a href=\"$media_item\">$media_label</a>"
+      done
+    fi
+    if [[ -n "$log_rel" && -f "$OUTPUT_DIR/$log_rel" ]]; then
+      artifact="$artifact ${artifact:+| }<a href=\"$log_rel\">log</a>"
+    fi
+    error_html="$(printf '%s' "$error" | xml_escape)"
+    printf '<tr><td>%s</td><td><code>%s</code></td><td class="%s">%s</td><td>%ss</td><td>%s</td><td>%s</td><td>%s</td></tr>\n' \
+      "$repeat_index" "$name" "$status" "$status" "$duration" "${recovery:-0}" "$artifact" "$error_html"
+  done
+  if [[ "$CLEANUP_FAILED" -ne 0 ]]; then
+    error_html="$(printf '%s' "${CLEANUP_ERROR:-Fixture cleanup failed}" | xml_escape)"
+    printf '<tr><td>-</td><td><code>fixture_cleanup</code></td><td class="FAIL">SETUP_ERROR</td><td>-</td><td>0</td><td><a href="logs/fixture-cleanup.log">log</a></td><td>%s</td></tr>\n' "$error_html"
+  fi
+  cat <<HTML_FOOT
+</tbody>
+</table>
+<p><a href="report.xml">JUnit XML</a> | <a href="tmp/run-manifest.json">run manifest</a> | <a href="tmp/orphan-sweep.json">orphan sweep report</a></p>
+</body>
+</html>
+HTML_FOOT
+} > "$REPORT_FILE"
+}
+
+RUN_FLOWS=("${ORDERED_FLOWS[@]}")
+: >"$RESULTS_LOG"
+FLOWS_STARTED="yes"
 run_index=0
 for repeat_index in $(seq 1 "$REPEAT"); do
   for flow in "${ORDERED_FLOWS[@]}"; do
     run_index=$((run_index + 1))
     base="$(basename "$flow" .yaml)"
     echo "[$run_index/$TOTAL_RUNS] $base (repeat $repeat_index/$REPEAT)"
+    CURRENT_RUN_INDEX="$run_index"
+    CURRENT_REPEAT="$repeat_index"
+    CURRENT_FLOW="$base"
     target_store="$(flow_store "$flow")"
     block_error="$(store_auth_block_error "$target_store")"
     if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
       echo "  FAIL (skipped: $block_error)"
-      RESULTS+=("FAIL|$repeat_index|$base|0|||$block_error|0")
+      record_result "FAIL|$repeat_index|$base|0|||$block_error|0"
       FAILED=$((FAILED + 1))
       continue
     fi
@@ -1600,7 +1895,7 @@ for repeat_index in $(seq 1 "$REPEAT"); do
     fi
 
     if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
-      RESULTS+=("FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0")
+      record_result "FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0"
       echo "  FAIL in 0s"
       FAILED=$((FAILED + 1))
       ACTIVE_STORE=""
@@ -1674,7 +1969,7 @@ for repeat_index in $(seq 1 "$REPEAT"); do
       media="$kept_media"
     fi
 
-    RESULTS+=("$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery")
+    record_result "$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery"
     echo "  $status in ${duration}s"
     if flow_has_any_tag "$flow" home_widget; then
       remove_home_widgets
@@ -1688,6 +1983,7 @@ for repeat_index in $(seq 1 "$REPEAT"); do
     fi
   done
 done
+RUN_COMPLETED="yes"
 
 SUITE_END=$(date +%s)
 SUITE_DURATION=$((SUITE_END - SUITE_START))
@@ -1711,115 +2007,7 @@ REPORT_TOTAL_RUNS=$((TOTAL_RUNS + CLEANUP_FAILED))
 REPORT_FAILURES=$((FAILED + CLEANUP_FAILED))
 
 echo "--- Generating reports"
-{
-  printf '<?xml version="1.0" encoding="UTF-8"?>\n'
-  printf '<testsuite name="woocommerce-android-maestro-smoke" tests="%d" failures="%d" time="%d">\n' \
-    "$REPORT_TOTAL_RUNS" "$REPORT_FAILURES" "$SUITE_DURATION"
-  for result in "${RESULTS[@]}"; do
-    IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
-    printf '  <testcase classname="maestro.%s" name="%s" time="%s">' "$repeat_index" "$name" "$duration"
-    if [[ "$status" == "FAIL" ]]; then
-      msg="$(printf '%s' "${error:-$status}" | xml_escape)"
-      printf '<failure message="%s">%s</failure>' "$status" "$msg"
-    elif [[ "$status" == "FLAKY" || "$status" == "FLAKY_RECOVERY" ]]; then
-      printf '<properties><property name="maestro.status" value="%s"/></properties>' "$status"
-    fi
-    printf '</testcase>\n'
-  done
-  if [[ "$CLEANUP_FAILED" -ne 0 ]]; then
-    cleanup_message="$(printf '%s' "${CLEANUP_ERROR:-Fixture cleanup failed}" | xml_escape)"
-    printf '  <testcase classname="maestro.teardown" name="fixture_cleanup"><failure message="SETUP_ERROR">%s</failure></testcase>\n' "$cleanup_message"
-  fi
-  printf '</testsuite>\n'
-} > "$JUNIT_FILE"
-
-CURRENT_COMMAND_HTML="$(build_current_command | xml_escape)"
-RERUN_FAILED_COMMAND_HTML="$(build_rerun_failed_command | xml_escape)"
-DOCTOR_COMMAND_HTML="$(build_doctor_command | xml_escape)"
-OPEN_REPORT_COMMAND_HTML="$(render_command open "$REPORT_FILE" | xml_escape)"
-
-{
-  cat <<HTML_HEAD
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>WooCommerce Android Maestro smoke report</title>
-<style>
-body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 24px auto; max-width: 1100px; padding: 0 20px; }
-table { width: 100%; border-collapse: collapse; }
-th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
-th { background: #f6f8fa; }
-.PASS { color: #136f2d; font-weight: 700; }
-.FLAKY, .FLAKY_RECOVERY { color: #9a6700; font-weight: 700; }
-.FAIL { color: #9a1111; font-weight: 700; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
-.commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 20px; }
-.command-card { border: 1px solid #d8dee4; border-radius: 8px; padding: 12px; }
-.command-card h2 { font-size: 15px; margin: 0 0 8px; }
-@media (max-width: 760px) { .commands { grid-template-columns: 1fr; } }
-</style>
-</head>
-<body>
-<h1>WooCommerce Android Maestro smoke report</h1>
-<p><strong>Run:</strong> <code>$SUITE_RUN_ID</code> | <strong>Store:</strong> $RUN_STORES_LABEL | <strong>Device:</strong> <code>$PHONE_SERIAL</code>${POS_DEVICE_SERIAL:+ | <strong>POS device:</strong> <code>$POS_DEVICE_SERIAL</code>} | <strong>Duration:</strong> ${SUITE_DURATION}s</p>
-<p><strong>Result:</strong> $PASSED passed ($FLAKY flaky), $FAILED failed out of $TOTAL_RUNS flow executions. <strong>Cleanup:</strong> $CLEANUP_STATUS.</p>
-<section class="commands">
-  <div class="command-card">
-    <h2>Run the same selection</h2>
-    <pre><code>$CURRENT_COMMAND_HTML</code></pre>
-  </div>
-  <div class="command-card">
-    <h2>Rerun failed or flaky flows</h2>
-    <pre><code>$RERUN_FAILED_COMMAND_HTML</code></pre>
-  </div>
-  <div class="command-card">
-    <h2>Pre-flight doctor</h2>
-    <pre><code>$DOCTOR_COMMAND_HTML</code></pre>
-  </div>
-  <div class="command-card">
-    <h2>Open this report</h2>
-    <pre><code>$OPEN_REPORT_COMMAND_HTML</code></pre>
-  </div>
-</section>
-<table>
-<thead><tr><th>Repeat</th><th>Flow</th><th>Status</th><th>Duration</th><th>Recovery</th><th>Artifact</th><th>Error</th></tr></thead>
-<tbody>
-HTML_HEAD
-  for result in "${RESULTS[@]}"; do
-    IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
-    artifact=""
-    if [[ -n "$media" ]]; then
-      IFS=',' read -r -a media_items <<< "$media"
-      for media_item in "${media_items[@]}"; do
-        case "$media_item" in
-          recordings/*) media_label="recording" ;;
-          screenshots/*) media_label="screenshots" ;;
-          *) media_label="media" ;;
-        esac
-        artifact="$artifact${artifact:+ | }<a href=\"$media_item\">$media_label</a>"
-      done
-    fi
-    if [[ -n "$log_rel" && -f "$OUTPUT_DIR/$log_rel" ]]; then
-      artifact="$artifact ${artifact:+| }<a href=\"$log_rel\">log</a>"
-    fi
-    error_html="$(printf '%s' "$error" | xml_escape)"
-    printf '<tr><td>%s</td><td><code>%s</code></td><td class="%s">%s</td><td>%ss</td><td>%s</td><td>%s</td><td>%s</td></tr>\n' \
-      "$repeat_index" "$name" "$status" "$status" "$duration" "${recovery:-0}" "$artifact" "$error_html"
-  done
-  if [[ "$CLEANUP_FAILED" -ne 0 ]]; then
-    error_html="$(printf '%s' "${CLEANUP_ERROR:-Fixture cleanup failed}" | xml_escape)"
-    printf '<tr><td>-</td><td><code>fixture_cleanup</code></td><td class="FAIL">SETUP_ERROR</td><td>-</td><td>0</td><td><a href="logs/fixture-cleanup.log">log</a></td><td>%s</td></tr>\n' "$error_html"
-  fi
-  cat <<HTML_FOOT
-</tbody>
-</table>
-<p><a href="report.xml">JUnit XML</a> | <a href="tmp/run-manifest.json">run manifest</a> | <a href="tmp/orphan-sweep.json">orphan sweep report</a></p>
-</body>
-</html>
-HTML_FOOT
-} > "$REPORT_FILE"
+write_reports
 
 echo "Report: $REPORT_FILE"
 echo "JUnit:  $JUNIT_FILE"
