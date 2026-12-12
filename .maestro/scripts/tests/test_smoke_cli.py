@@ -25,14 +25,37 @@ LAB_STORE_ENV = {
 }
 
 
-def release_app_stub(directory: Path, record: Path) -> Path:
-    """Stand in for ensure_release_app.py so runner tests never call GitHub or install anything."""
+INSUFFICIENT_STORAGE_ERROR = (
+    "adb: failed to install WooCommerce.apk: "
+    "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location]"
+)
+
+
+def release_app_stub(directory: Path, record: Path, failure: str = "") -> Path:
+    """Stand in for ensure_release_app.py so runner tests never call GitHub or install anything.
+
+    failure "install" fails every --apk install; "upgrade" fails the upgrade setup and then
+    the --apk install that puts the build back, as a device without free space does.
+    """
     stub = directory / "ensure-release-app"
+    upgrade_marker = directory / "upgrade-attempted"
     body = (
         "#!/usr/bin/env python3\n"
-        "import sys\n"
+        "import pathlib, sys\n"
         f"with open({str(record)!r}, 'a', encoding='utf-8') as handle:\n"
         "    handle.write('RELEASE_APP:' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        f"failure = {failure!r}\n"
+        f"marker = pathlib.Path({str(upgrade_marker)!r})\n"
+        "def fail():\n"
+        f"    print('Production release app check failed: ' + {INSUFFICIENT_STORAGE_ERROR!r}, file=sys.stderr)\n"
+        "    sys.exit(1)\n"
+        "if failure == 'install' and '--apk' in sys.argv:\n"
+        "    fail()\n"
+        "if failure == 'upgrade' and '--latest-release' in sys.argv:\n"
+        "    marker.touch()\n"
+        "    fail()\n"
+        "if failure == 'upgrade' and '--apk' in sys.argv and marker.exists():\n"
+        "    fail()\n"
     )
     stub.write_text(body)
     stub.chmod(0o755)
@@ -294,6 +317,8 @@ class SmokeCliContractTest(unittest.TestCase):
         failing_flows: tuple[str, ...] = (),
         attached_devices: tuple[str, ...] = ("emulator-5554",),
         hierarchies: dict[str, dict[str, str]] | None = None,
+        release_app_failure: str = "",
+        failing_adb_command: str = "",
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -350,7 +375,15 @@ class SmokeCliContractTest(unittest.TestCase):
         adb = fake_bin / "adb"
         adb.write_text(
             "#!/bin/sh\n"
-            "if printf '%s\\n' \"$*\" | grep -q 'cat /data/local/tmp/woo-maestro-store'; then\n"
+            + (
+                f"if printf '%s\\n' \"$*\" | grep -q '{failing_adb_command}'; then\n"
+                "  echo 'error: device offline' >&2\n"
+                "  exit 1\n"
+                "fi\n"
+                if failing_adb_command
+                else ""
+            )
+            + "if printf '%s\\n' \"$*\" | grep -q 'cat /data/local/tmp/woo-maestro-store'; then\n"
             f"  cat '{store_marker}' 2>/dev/null\n"
             "  exit 0\n"
             "fi\n"
@@ -398,7 +431,7 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_OUTPUT_DIR": str(temporary_path / "output"),
                 "WOO_MAESTRO_SEED_SCRIPT": str(seed_script),
                 "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
-                    release_app_stub(temporary_path, maestro_args)
+                    release_app_stub(temporary_path, maestro_args, release_app_failure)
                 ),
                 **env_overrides,
             }
@@ -454,6 +487,112 @@ class SmokeCliContractTest(unittest.TestCase):
         latest = lines.index("RELEASE_APP:--device emulator-5554 --latest-release")
         upgrade = lines.index("RELEASE_APP:--device emulator-5554 --upgrade-to /tmp/WooCommerce-vanilla-release.apk")
         self.assertLess(latest, upgrade)
+
+    def flow_list(self, *names: str) -> str:
+        """A JUnit report that makes --rerun-failed run these flows in this order."""
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        report = Path(temporary_directory.name) / "flows.xml"
+        report.write_text(
+            "<testsuite>"
+            + "".join(f'<testcase name="{name}"><failure message="failed" /></testcase>' for name in names)
+            + "</testsuite>",
+            encoding="utf-8",
+        )
+        return str(report)
+
+    def test_interrupted_run_names_the_cause_and_how_to_finish_the_remaining_flows(self) -> None:
+        flows = self.flow_list("dashboard_stats", "install_upgrade", "orders_list_and_search")
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            release_app_failure="upgrade",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 1, maestro_args)
+        self.assertEqual(maestro_runs(maestro_args, "orders_list_and_search.yaml"), [], maestro_args)
+        self.assertIn("--- Run interrupted", result.stdout)
+        self.assertIn("Stopped at: [2/3] install_upgrade", result.stdout)
+        self.assertIn(
+            "Cause:      the upgrade could not be set up, and putting the --apk build back on emulator-5554 failed: "
+            + INSUFFICIENT_STORAGE_ERROR,
+            result.stdout,
+        )
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+
+        run_dir = next(output.iterdir())
+        remaining = run_dir / "remaining.xml"
+        self.assertIn(f"  .maestro/scripts/run-smoke-tests.sh --rerun-failed {remaining} ", result.stdout)
+        self.assertIn("--repeat 1 ", result.stdout)
+        remaining_text = remaining.read_text(encoding="utf-8")
+        self.assertLess(remaining_text.index('name="install_upgrade"'), remaining_text.index('name="orders_list_and_search"'))
+        self.assertNotIn("dashboard_stats", remaining_text)
+
+        reports = report_texts(output)
+        self.assertIn('<testcase classname="maestro.1" name="dashboard_stats"', reports["report.xml"])
+        self.assertIn('<error message="INTERRUPTED">', reports["report.xml"])
+        self.assertIn('errors="1" skipped="1"', reports["report.xml"])
+        self.assertIn("INSUFFICIENT_STORAGE", reports["report.html"])
+        self.assertIn("Run interrupted", reports["report.html"])
+        self.assertIn("PASS|1|dashboard_stats|", (run_dir / "tmp" / "results.log").read_text(encoding="utf-8"))
+
+    def test_unexpected_command_failure_is_reported_with_its_location(self) -> None:
+        result, _, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_adb_command="pm clear",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
+        )
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8") == "")
+
+    def test_run_that_stops_before_the_first_flow_says_to_run_the_same_command_again(self) -> None:
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            release_app_failure="install",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(maestro_runs(maestro_args, "dashboard_stats.yaml"), [])
+        self.assertIn("--- Run stopped before the first flow", result.stdout)
+        self.assertIn(
+            "Cause: could not install the --apk build on emulator-5554: " + INSUFFICIENT_STORAGE_ERROR, result.stdout
+        )
+        self.assertIn("  .maestro/scripts/run-smoke-tests.sh .maestro/flows/dashboard_stats.yaml", result.stdout)
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").exists())
+
+    def test_completed_run_does_not_report_an_interruption(self) -> None:
+        result, _, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_flows=("dashboard_stats",),
+        )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("interrupted", result.stdout.lower())
+        self.assertNotIn("Run stopped", result.stdout)
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").exists())
+        self.assertNotIn("Run interrupted", report_texts(output)["report.html"])
 
     def test_wpcom_email_verification_skips_retry_and_remaining_same_store_flows(self) -> None:
         shared = ("login_not_woo_store", "hub_menu_admin_and_store", "google_for_woo")

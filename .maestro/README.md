@@ -207,6 +207,24 @@ selection is an error in both the runner and doctor.
 `--rerun-failed report.xml` reads failed/flaky JUnit test cases and runs only those flow files. It still honors
 store, device, APK, repeat, and profile options.
 
+When something stops the run part way, such as a device running out of storage, an emulator that never boots or
+Ctrl-C, the runner prints what stopped it and where, then the command to finish the run:
+
+```
+--- Run interrupted
+Stopped at: [30/37] install_upgrade
+Cause:      the upgrade could not be set up, and putting the --apk build back on emulator-5556 failed: adb: failed to install ...: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: ...]
+Finished:   29 of 37 flow executions (27 passed, 2 failed)
+Report:     ~/woocommerce-maestro-output/<timestamp>/report.html (partial)
+Fix the cause, then run the 8 flow(s) that didn't finish:
+  .maestro/scripts/run-smoke-tests.sh --rerun-failed ~/woocommerce-maestro-output/<timestamp>/remaining.xml ...
+```
+
+`remaining.xml` lists the flow that was running and every flow that never started. The partial report keeps the
+finished flows and marks the rest interrupted or not run, and `tmp/results.log` records each flow's result as it
+finishes. The command runs each remaining flow once, even when the run used `--repeat`. A run that stops before its
+first flow prints the cause and the same command to run again.
+
 The runner:
 
 - requires `--apk <path>`, checks with `aapt` that it is the non-debuggable production package
