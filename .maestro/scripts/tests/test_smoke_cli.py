@@ -319,6 +319,7 @@ class SmokeCliContractTest(unittest.TestCase):
         hierarchies: dict[str, dict[str, str]] | None = None,
         release_app_failure: str = "",
         failing_adb_command: str = "",
+        maestro_seconds: float = 0,
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -339,6 +340,8 @@ class SmokeCliContractTest(unittest.TestCase):
             "if [ \"${1:-}\" = --version ]; then printf '%s\\n' '2.9.0'; exit 0; fi\n"
             f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
             f"env | grep -E '^(MAESTRO_)?WOO_' | sort >> '{maestro_args}'\n"
+            # A flow that takes a while shows whether another flow started meanwhile.
+            + (f"sleep {maestro_seconds}\nprintf 'DONE:%s\\n' \"$*\" >> '{maestro_args}'\n" if maestro_seconds else "")
             + hierarchy_snippets(temporary_path, hierarchies or {})
             # Maestro 2.9.0 writes named screenshots under --debug-output, in a
             # directory named after the flow, never into the working directory.
@@ -1062,7 +1065,7 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertIn("The selection has POS flows, which need a tablet. Pass --pos-device", result.stderr)
         self.assertFalse(adb_marker.exists())
 
-    def test_pos_flows_run_last_on_the_pos_device(self) -> None:
+    def run_phone_and_pos_flows(self, *extra_args: str, **harness: object):
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
         report = Path(temporary_directory.name) / "report.xml"
@@ -1073,32 +1076,101 @@ class SmokeCliContractTest(unittest.TestCase):
             "</testsuite></testsuites>",
             encoding="utf-8",
         )
-
-        result, args, _ = self.run_with_recorded_maestro_args(
+        return self.run_with_recorded_maestro_args(
             "--device",
             "emulator-5554",
             "--pos-device",
             "emulator-5556",
             "--rerun-failed",
             str(report),
-            env_overrides={
-                "MAESTRO_WOO_LAB_JETPACK_STORE_URL": "https://lab.example.com/",
-                "MAESTRO_WOO_LAB_WPCOM_EMAIL": "lab@example.com",
-                "MAESTRO_WOO_LAB_WPCOM_PASSWORD": "lab-password",
-            },
+            *extra_args,
+            env_overrides=LAB_STORE_ENV,
             attached_devices=("emulator-5554", "emulator-5556"),
+            **harness,
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        runs = [line for line in args.splitlines() if line.startswith("ARGS:")]
-        self.assertEqual(2, len(runs))
-        self.assertIn("--device emulator-5554", runs[0])
-        self.assertTrue(runs[0].endswith("hub_menu_settings.yaml"))
-        self.assertIn("--device emulator-5556", runs[1])
-        self.assertTrue(runs[1].endswith("pos_search_and_coupons.yaml"))
+    def test_pos_flows_run_on_the_pos_device_at_the_same_time_as_the_phone_flows(self) -> None:
+        result, args, output = self.run_phone_and_pos_flows(maestro_seconds=2)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        events = [line for line in args.splitlines() if line.startswith(("ARGS:", "DONE:"))]
+        self.assertEqual(4, len(events), args)
+        # Both flows start before either one finishes.
+        self.assertTrue(events[0].startswith("ARGS:") and events[1].startswith("ARGS:"), events)
+        phone_run = next(line for line in events if line.startswith("ARGS:") and "hub_menu_settings.yaml" in line)
+        pos_run = next(line for line in events if line.startswith("ARGS:") and "pos_search_and_coupons.yaml" in line)
+        self.assertIn("--device emulator-5554", phone_run)
+        self.assertIn("--device emulator-5556", pos_run)
         for serial in ("emulator-5554", "emulator-5556"):
             self.assertIn(f"ADB:-s {serial} shell settings put secure autofill_service null", args)
             self.assertIn(f"ADB:-s {serial} shell settings put secure autofill_service {GOOGLE_AUTOFILL_SERVICE}", args)
+
+        self.assertIn("--- Running 2 flows in parallel: one on the phone, one on the POS tablet", result.stdout)
+        self.assertIn("phone │ 1 flow(s) x 1 on emulator-5554", result.stdout)
+        self.assertIn("pos   │ 1 flow(s) x 1 on emulator-5556", result.stdout)
+        self.assertIn("phone │ [1/1] hub_menu_settings (repeat 1/1)", result.stdout)
+        self.assertIn("pos   │ [1/1] pos_search_and_coupons (repeat 1/1)", result.stdout)
+        self.assertIn("phone │ --- The phone lane finished: 1 passed (0 flaky), 0 failed", result.stdout)
+        self.assertIn("Result: 2 passed (0 flaky), 0 failed out of 2 flow executions", result.stdout)
+        # The report keeps run order, whichever lane finished first.
+        report = report_texts(output)["report.xml"]
+        self.assertLess(report.index('name="hub_menu_settings"'), report.index('name="pos_search_and_coupons"'))
+
+    def test_no_parallel_runs_the_pos_flows_after_the_phone_flows(self) -> None:
+        result, args, _ = self.run_phone_and_pos_flows("--no-parallel", maestro_seconds=1)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        events = [line for line in args.splitlines() if line.startswith(("ARGS:", "DONE:"))]
+        self.assertEqual(4, len(events), args)
+        self.assertTrue(events[0].startswith("ARGS:") and events[0].endswith("hub_menu_settings.yaml"), events)
+        self.assertTrue(events[1].startswith("DONE:") and events[1].endswith("hub_menu_settings.yaml"), events)
+        self.assertIn("--device emulator-5556", events[2])
+        self.assertTrue(events[2].endswith("pos_search_and_coupons.yaml"), events)
+        self.assertNotIn("in parallel", result.stdout)
+        self.assertNotIn("│", result.stdout)
+        self.assertIn("[phone 1/1] hub_menu_settings (repeat 1/1)", result.stdout)
+        self.assertIn("--- Running the POS flows on emulator-5556", result.stdout)
+        self.assertIn("[pos 1/1] pos_search_and_coupons (repeat 1/1)", result.stdout)
+
+    def test_a_lane_that_stops_leaves_the_other_lane_to_finish_and_names_only_its_own_remaining_flows(self) -> None:
+        flows = self.flow_list("install_upgrade", "hub_menu_settings", "pos_search_and_coupons")
+
+        result, args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--pos-device",
+            "emulator-5556",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            attached_devices=("emulator-5554", "emulator-5556"),
+            release_app_failure="upgrade",
+            maestro_seconds=1,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(maestro_runs(args, "hub_menu_settings.yaml"), [], args)
+        self.assertEqual(len(maestro_runs(args, "pos_search_and_coupons.yaml")), 1, args)
+        self.assertIn("--- Run interrupted", result.stdout)
+        self.assertIn("Stopped at: [phone 1/2] install_upgrade", result.stdout)
+        self.assertIn(
+            "Cause:      the upgrade could not be set up, and putting the --apk build back on emulator-5554 failed: "
+            + INSUFFICIENT_STORAGE_ERROR
+            + " (in the phone lane)",
+            result.stdout,
+        )
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+        self.assertIn("--pos-device emulator-5556", result.stdout)
+
+        run_dir = next(output.iterdir())
+        remaining_text = (run_dir / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="install_upgrade"', remaining_text)
+        self.assertIn('name="hub_menu_settings"', remaining_text)
+        self.assertNotIn("pos_search_and_coupons", remaining_text)
+        report = report_texts(output)["report.xml"]
+        self.assertIn('name="pos_search_and_coupons"', report)
+        self.assertIn('<error message="INTERRUPTED">', report)
 
     def test_a_rerun_of_only_pos_flows_runs_them_on_the_pos_device(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()

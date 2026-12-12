@@ -15,7 +15,7 @@ It does NOT own the test-runner mechanics. Ordering, per-flow recording, report 
 
 1. **APK (`--apk`)** — ask what to test first: a GitHub release, the current checkout, or a local APK path. Then prepare the production release APK the runner will install.
 2. **Tooling** — set up the pinned Maestro and Java with `.maestro/scripts/configure-toolchain.sh`, and confirm `adb` is on PATH.
-3. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. Pass AVD names and the runner starts them, the tablet only when the POS flows begin. Choose the runner `--device` and `--pos-device` values with the user.
+3. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. Pass AVD names and the runner starts them. Choose the runner `--device` and `--pos-device` values with the user.
 4. **`.env.local`** — check it with `lint-env.py` and the doctor, which name missing variables without printing values.
 5. **Handoff** — print the exact CLI command, with `--apk <apk path>`. If the user explicitly asks ("run it", "go ahead", etc.), invoke the script for them and stream its output.
 
@@ -71,7 +71,7 @@ source .maestro/scripts/configure-toolchain.sh && .maestro/scripts/run-smoke-tes
 Tell the user:
 
 - Without `--profile`, the runner runs `smoke_core` only and excludes `quarantine`.
-- `full` runs every flow except the quarantined ones: the phone flows on `--device`, then the POS flows on the tablet passed with `--pos-device`.
+- `full` runs every flow except the quarantined ones: the phone flows on `--device` and, at the same time, the POS flows on the tablet passed with `--pos-device`. Each output line starts with its lane (`phone │` or `pos   │`). `--no-parallel` runs the POS flows after the phone flows.
 - Each flow runs against the store it needs: `store_shared` flows on the shared store, the rest on the lab store. `--store lab|shared` forces one store for every flow, and the runner refuses destructive flows on the shared store.
 - Destructive flows need seeded fixtures. `full` and `pos` seed them without `--seed`, and cleanup deletes what the run created when it exits.
 - It captures and restores device animation settings.
@@ -88,4 +88,4 @@ When the script exits, read the last line of its output (it prints `Report:` and
 - The skill's job ends at handoff. Don't reinvent the test-runner behaviour here — if something about per-flow recording, ordering, or artifact location needs to change, change it in `.maestro/scripts/run-smoke-tests.sh`.
 - `.env.local` is git-ignored. Never stage or commit it, even if the user asks you to save their credentials.
 - Artifacts default to `$HOME/woocommerce-maestro-output/` (outside the repo) — the repo's `.gitignore` still excludes the legacy `.maestro/output/` path for safety.
-- Do NOT parallelize. `adb shell screenrecord` only supports one invocation per device, and Maestro runs one flow at a time against a single emulator. The script runs sequentially by design.
+- Do NOT run more flows at once than the runner does. `adb shell screenrecord` only supports one invocation per device, and Maestro runs one flow at a time against a single emulator. The runner already runs the POS flows on their own device alongside the phone flows; it never runs two flows on one device.

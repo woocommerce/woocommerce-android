@@ -45,6 +45,7 @@ OPEN_REPORT="auto"
 RECORD="yes"
 SEED="no"
 SEED_EXPLICIT="no"
+PARALLEL="yes"
 PROFILE_SEEDS="no"
 CLEANUP="yes"
 SWEEP_DRY_RUN="no"
@@ -89,7 +90,9 @@ Options:
   --device serial|avd-name    Device serial or emulator AVD name. An AVD that isn't running is started.
   --pos-device serial|avd-name
                               Tablet for the POS flows. Needed when the selection also has phone flows.
-                              An AVD that isn't running is started when the POS flows begin.
+                              An AVD that isn't running is started before the flows begin. The POS
+                              flows run at the same time as the phone flows, each on its own device.
+  --no-parallel               Run the POS flows after the phone flows instead of at the same time.
   --apk path                  Required unless --plan. Path to a production release APK (non-debuggable
                               com.woocommerce.android) from `gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk'`
                               or `./gradlew :WooCommerce:assembleVanillaRelease`. The runner validates it,
@@ -210,6 +213,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --include-quarantine)
       INCLUDE_QUARANTINE="yes"
+      shift
+      ;;
+    --no-parallel)
+      PARALLEL="no"
       shift
       ;;
     --no-seed)
@@ -1221,6 +1228,9 @@ common_run_args() {
     printf '%s\0%s\0' --apk "$APK_PATH"
   fi
   printf '%s\0%s\0' --repeat "$repeat"
+  if [[ "$PARALLEL" == "no" ]]; then
+    printf '%s\0' --no-parallel
+  fi
   if [[ "$SEED" == "yes" ]]; then
     printf '%s\0' --seed
   else
@@ -1284,9 +1294,9 @@ INTERRUPT_REASON=""
 ERROR_REASON=""
 FLOWS_STARTED="no"
 RUN_COMPLETED="no"
-CURRENT_RUN_INDEX=0
-CURRENT_REPEAT=0
-CURRENT_FLOW=""
+LANES_DIR="$TMP_DIR/lanes"
+LANE_NAMES=()
+LANE_OUTPUT_PIDS=()
 RUN_FLOWS=()
 RESULTS=()
 RESULTS_LOG="$TMP_DIR/results.log"
@@ -1313,7 +1323,8 @@ on_error() {
 ensure_release_app_or_abort() {
   local context="$1"
   shift
-  local stderr_file="$TMP_DIR/ensure-release-app.stderr"
+  local stderr_file
+  stderr_file="$(mktemp "$TMP_DIR/ensure-release-app.XXXXXX")"
   if python3 "$ENSURE_RELEASE_APP_SCRIPT" "$@" 2>"$stderr_file"; then
     cat "$stderr_file" >&2
     return 0
@@ -1322,19 +1333,57 @@ ensure_release_app_or_abort() {
   abort "$context: $(grep -v '^[[:space:]]*$' "$stderr_file" | tail -n 1 | sed 's/^Production release app check failed: //')"
 }
 
-# Keeps a flow's result, and checkpoints it to tmp/results.log as soon as the flow
-# finishes, so a run that stops later still has it on disk.
+# Checkpoints a flow's result to tmp/results.log as soon as the flow finishes, so the
+# run keeps it when a lane or the whole run stops later. Each lane runs in a subshell,
+# so this file, not an array, is how results reach the run. A line is far shorter than
+# PIPE_BUF, so appends from two lanes don't interleave.
 record_result() {
-  RESULTS+=("$1")
   printf '%s\n' "$1" >>"$RESULTS_LOG"
-  CURRENT_FLOW=""
+  rm -f "${LANE_STATE:-}.current"
+}
+
+# Reads the results the lanes checkpointed, in run order rather than the order the two
+# lanes finished them in.
+collect_results() {
+  local line lines=() repeat flow name result_repeat result_name
+  RESULTS=()
+  [[ -f "$RESULTS_LOG" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -n "$line" ]] && lines+=("$line")
+  done <"$RESULTS_LOG"
+  for repeat in $(seq 1 "$REPEAT"); do
+    for flow in ${RUN_FLOWS[@]+"${RUN_FLOWS[@]}"}; do
+      name="$(basename "$flow" .yaml)"
+      for line in ${lines[@]+"${lines[@]}"}; do
+        IFS='|' read -r _ result_repeat result_name _ <<<"$line"
+        if [[ "$result_repeat" == "$repeat" && "$result_name" == "$name" ]]; then
+          RESULTS+=("$line")
+        fi
+      done
+    done
+  done
+}
+
+count_results() {
+  local result status
+  PASSED=0
+  FLAKY=0
+  FAILED=0
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    status="${result%%|*}"
+    case "$status" in
+      PASS) PASSED=$((PASSED + 1)) ;;
+      FLAKY) PASSED=$((PASSED + 1)); FLAKY=$((FLAKY + 1)) ;;
+      FAIL) FAILED=$((FAILED + 1)) ;;
+    esac
+  done
 }
 
 # Called from the EXIT trap when the run stops early. Says what stopped it and, once
 # flows have started, writes a partial report plus remaining.xml, which lists the flow
 # that was running and every flow that never started, for --rerun-failed.
 report_interruption() {
-  local exit_code="$1" reason stopped_at position flow repeat name not_run=0 command
+  local exit_code="$1" reason stopped_at position flow repeat name result not_run=0 command
   local flow_count=${#RUN_FLOWS[@]} seen=" " remaining=()
   reason="${INTERRUPT_REASON:-$ERROR_REASON}"
   echo
@@ -1349,18 +1398,49 @@ report_interruption() {
   fi
   reason="${reason:-the runner exited with status $exit_code; see the output above}"
 
-  if [[ -n "$CURRENT_FLOW" ]]; then
-    stopped_at="[$CURRENT_RUN_INDEX/$TOTAL_RUNS] $CURRENT_FLOW"
-    RESULTS+=("INTERRUPTED|$CURRENT_REPEAT|$CURRENT_FLOW|0|||$reason|0")
-    remaining+=("$CURRENT_FLOW")
-    seen="$seen$CURRENT_FLOW "
-  else
-    stopped_at="after [$CURRENT_RUN_INDEX/$TOTAL_RUNS], between flows"
+  stop_lanes
+  collect_results
+  count_results
+
+  # A flow that a lane was running when the run stopped is INTERRUPTED.
+  local lane state label base stopped=() done_runs=" "
+  for lane in ${LANE_NAMES[@]+"${LANE_NAMES[@]}"}; do
+    [[ -f "$LANES_DIR/$lane.current" ]] || continue
+    IFS='|' read -r label repeat base <"$LANES_DIR/$lane.current"
+    stopped+=("$label $base")
+    RESULTS+=("INTERRUPTED|$repeat|$base|0|||$reason|0")
+    remaining+=("$base")
+    seen="$seen$base "
+    done_runs="$done_runs$repeat:$base "
+  done
+  # The cause a lane recorded is more precise than the exit status of the run.
+  if [[ -z "${INTERRUPT_REASON:-}${ERROR_REASON:-}" ]]; then
+    for lane in ${LANE_NAMES[@]+"${LANE_NAMES[@]}"}; do
+      if [[ -f "$LANES_DIR/$lane.stopped" ]]; then
+        reason="$(cat "$LANES_DIR/$lane.stopped")"
+        if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+          reason="$reason (in the $lane lane)"
+        fi
+        break
+      fi
+    done
   fi
-  for ((position = CURRENT_RUN_INDEX + 1; position <= TOTAL_RUNS; position++)); do
+  if [[ ${#stopped[@]} -gt 0 ]]; then
+    stopped_at="$(printf '%s, ' "${stopped[@]}")"
+    stopped_at="${stopped_at%, }"
+  else
+    stopped_at="between flows, after $((PASSED + FAILED)) of $TOTAL_RUNS"
+  fi
+  # Every flow execution with no result yet is NOT_RUN.
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    IFS='|' read -r state repeat name _ <<<"$result"
+    done_runs="$done_runs$repeat:$name "
+  done
+  for ((position = 1; position <= TOTAL_RUNS; position++)); do
     flow="${RUN_FLOWS[$(((position - 1) % flow_count))]}"
     repeat=$(((position - 1) / flow_count + 1))
     name="$(basename "$flow" .yaml)"
+    [[ "$done_runs" == *" $repeat:$name "* ]] && continue
     RESULTS+=("NOT_RUN|$repeat|$name|0||||0")
     not_run=$((not_run + 1))
     if [[ "$seen" != *" $name "* ]]; then
@@ -1419,6 +1499,10 @@ cleanup_on_exit() {
   local exit_code=$? serial
   # Failures while cleaning up must not replace the cause the summary reports.
   trap - ERR
+  # Lanes still running must stop before cleanup deletes their fixtures and devices.
+  if declare -F stop_lanes >/dev/null; then
+    stop_lanes
+  fi
   # Attempts record from a command substitution, so the recorder's PID never
   # reaches this shell; stop it on each device and drop unpulled recordings.
   for serial in "${RUN_DEVICES[@]}"; do
@@ -1462,8 +1546,9 @@ prepare_run_device() {
 }
 
 start_pos_device() {
-  # The phone flows are done, so an emulator this run started for them can go.
-  if [[ "$REPEAT" -eq 1 && " ${STARTED_SERIALS[*]-} " == *" $PHONE_SERIAL "* ]]; then
+  # Run one after the other, the phone flows are done, so an emulator this run started for
+  # them can go.
+  if [[ "$PARALLEL_LANES" != "yes" && "$REPEAT" -eq 1 && " ${STARTED_SERIALS[*]-} " == *" $PHONE_SERIAL "* ]]; then
     restore_device_settings
     adb -s "$PHONE_SERIAL" emu kill >/dev/null 2>&1 || true
   fi
@@ -1827,161 +1912,310 @@ HTML_FOOT
 } > "$REPORT_FILE"
 }
 
-RUN_FLOWS=("${ORDERED_FLOWS[@]}")
-: >"$RESULTS_LOG"
-FLOWS_STARTED="yes"
-run_index=0
-for repeat_index in $(seq 1 "$REPEAT"); do
-  for flow in "${ORDERED_FLOWS[@]}"; do
-    run_index=$((run_index + 1))
-    base="$(basename "$flow" .yaml)"
-    echo "[$run_index/$TOTAL_RUNS] $base (repeat $repeat_index/$REPEAT)"
-    CURRENT_RUN_INDEX="$run_index"
-    CURRENT_REPEAT="$repeat_index"
-    CURRENT_FLOW="$base"
-    target_store="$(flow_store "$flow")"
-    block_error="$(store_auth_block_error "$target_store")"
-    if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
-      echo "  FAIL (skipped: $block_error)"
-      record_result "FAIL|$repeat_index|$base|0|||$block_error|0"
-      FAILED=$((FAILED + 1))
-      continue
-    fi
-    flow_device="$PHONE_SERIAL"
-    if [[ "$USES_POS_DEVICE" == "yes" ]] && flow_has_any_tag "$flow" pos_tablet; then
-      if [[ -z "$POS_DEVICE_SERIAL" ]]; then
-        start_pos_device
+# A run with phone and POS flows has two lanes: the phone flows on --device and the POS
+# flows on --pos-device. They run at the same time unless --no-parallel is given. Each lane
+# runs in its own subshell, so its device, store and per-flow state stay its own; it shares
+# only what it writes under tmp/: results.log, and lanes/<lane>.current (the flow it is
+# running), lanes/<lane>.stopped (why it stopped early) and lanes/<lane>.pid.
+PHONE_LANE_FLOWS=()
+POS_LANE_FLOWS=()
+for flow in "${ORDERED_FLOWS[@]}"; do
+  if [[ "$USES_POS_DEVICE" == "yes" ]] && flow_has_any_tag "$flow" pos_tablet; then
+    POS_LANE_FLOWS+=("$flow")
+  else
+    PHONE_LANE_FLOWS+=("$flow")
+  fi
+done
+if [[ ${#POS_LANE_FLOWS[@]} -gt 0 ]]; then
+  LANE_NAMES=(phone pos)
+else
+  LANE_NAMES=(device)
+fi
+PARALLEL_LANES="no"
+if [[ ${#LANE_NAMES[@]} -gt 1 && "$PARALLEL" == "yes" ]]; then
+  PARALLEL_LANES="yes"
+fi
+
+# The label a flow has in the summary: [phone 3/35] when the run has two lanes, else [3/37].
+lane_label() {
+  if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+    printf '[%s %s/%s]' "$1" "$2" "$3"
+  else
+    printf '[%s/%s]' "$2" "$3"
+  fi
+}
+
+lane_exit() {
+  local status=$? state="$1"
+  trap - ERR
+  reset_app_locale
+  if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
+    rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
+  fi
+  if [[ "$status" -ne 0 ]]; then
+    printf '%s\n' "${INTERRUPT_REASON:-${ERROR_REASON:-the lane exited with status $status}}" >"$state.stopped"
+  fi
+  exit "$status"
+}
+
+# Runs in a subshell: run_lane <lane> <device serial> <flow>...
+run_lane() {
+  local lane="$1"
+  DEVICE_SERIAL="$2"
+  shift 2
+  local lane_flows=("$@")
+  local lane_total=$((${#lane_flows[@]} * REPEAT)) lane_index=0 lane_start label summary_label
+  LANE_STATE="$LANES_DIR/$lane"
+  trap "lane_exit '$LANE_STATE'" EXIT
+  trap 'INTERRUPT_REASON="the run was stopped (SIGINT)"; exit 130' INT
+  trap 'INTERRUPT_REASON="the run was stopped (SIGTERM)"; exit 143' TERM
+  # $PPID of a direct child is this subshell, which the EXIT trap of the run stops.
+  sh -c 'echo "$PPID"' >"$LANE_STATE.pid"
+  lane_start=$(date +%s)
+  MAESTRO_DEVICE_ARGS=(--device "$DEVICE_SERIAL")
+  ACTIVE_STORE=""
+  PASSED=0
+  FLAKY=0
+  FAILED=0
+  for repeat_index in $(seq 1 "$REPEAT"); do
+    for flow in "${lane_flows[@]}"; do
+      lane_index=$((lane_index + 1))
+      base="$(basename "$flow" .yaml)"
+      summary_label="$(lane_label "$lane" "$lane_index" "$lane_total")"
+      # In parallel the line prefix already names the lane.
+      label="$summary_label"
+      if [[ "$PARALLEL_LANES" == "yes" ]]; then
+        label="[$lane_index/$lane_total]"
       fi
-      flow_device="$POS_DEVICE_SERIAL"
-    fi
-    if [[ "$flow_device" != "$DEVICE_SERIAL" ]]; then
-      echo "--- Switching to $flow_device"
-      DEVICE_SERIAL="$flow_device"
-      MAESTRO_DEVICE_ARGS=(--device "$DEVICE_SERIAL")
-      # The app on this device may be signed in to any store, so check it again.
-      ACTIVE_STORE=""
-    fi
-    if [[ "$(flow_store "$flow")" != "$ACTIVE_STORE" ]]; then
-      switch_store "$(flow_store "$flow")"
-    fi
-    # A flow that fails or is stopped half way can leave the app signed in to
-    # another site, so the marker names a store only between flows.
-    forget_store
-    LAST_PREFLOW_AUTH_BLOCK=""
-    LAST_PREFLOW_AUTH_ERROR=""
-    reset_app_locale
-    if flow_has_any_tag "$flow" app_locale_de; then
-      set_app_locale de-DE "$base"
-    fi
-    APP_UPGRADED="no"
-    if flow_has_any_tag "$flow" app_upgrade; then
-      upgrade_app "$base"
-    fi
-    if flow_has_any_tag "$flow" home_widget; then
-      remove_home_widgets
-    fi
-    PUSH_ORDER_NUMBER=""
-    PUSH_ORDER_TOTAL=""
-    if flow_has_any_tag "$flow" push_new_order; then
-      create_push_order "$base"
-    fi
-    NO_JETPACK_DISCONNECTED="no"
-    if flow_has_any_tag "$flow" no_jetpack_store; then
-      reset_no_jetpack_store
-    fi
-    JETPACK_DISCONNECTED="no"
-    if flow_has_any_tag "$flow" jetpack_not_connected; then
-      disconnect_jetpack_not_connected_store
-    fi
-
-    if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
-      record_result "FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0"
-      echo "  FAIL in 0s"
-      FAILED=$((FAILED + 1))
-      ACTIVE_STORE=""
-      continue
-    fi
-
-    first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
-    IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
-    status="PASS"
-    duration="$first_duration"
-    media="$first_media"
-    log_rel="$first_log"
-    error="$first_error"
-    recovery="$first_recovery"
-
-    if [[ "$first_exit" -ne 0 ]]; then
-      if [[ -n "$first_auth_block" ]]; then
-        echo "  WordPress.com verification challenge detected; skipping retry"
-        echo "  $first_error"
-        status="FAIL"
+      echo "$label $base (repeat $repeat_index/$REPEAT)"
+      printf '%s|%s|%s\n' "$summary_label" "$repeat_index" "$base" >"$LANE_STATE.current"
+      target_store="$(flow_store "$flow")"
+      block_error="$(store_auth_block_error "$target_store")"
+      if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
+        echo "  FAIL (skipped: $block_error)"
+        record_result "FAIL|$repeat_index|$base|0|||$block_error|0"
         FAILED=$((FAILED + 1))
-        mark_store_auth_blocked "$ACTIVE_STORE" "$first_error"
-      elif flow_has_any_tag "$flow" destructive; then
-        echo "  destructive flow failed; automatic retry is disabled"
-        status="FAIL"
+        continue
+      fi
+      if [[ "$(flow_store "$flow")" != "$ACTIVE_STORE" ]]; then
+        switch_store "$(flow_store "$flow")"
+      fi
+      # A flow that fails or is stopped half way can leave the app signed in to
+      # another site, so the marker names a store only between flows.
+      forget_store
+      LAST_PREFLOW_AUTH_BLOCK=""
+      LAST_PREFLOW_AUTH_ERROR=""
+      reset_app_locale
+      if flow_has_any_tag "$flow" app_locale_de; then
+        set_app_locale de-DE "$base"
+      fi
+      APP_UPGRADED="no"
+      if flow_has_any_tag "$flow" app_upgrade; then
+        upgrade_app "$base"
+      fi
+      if flow_has_any_tag "$flow" home_widget; then
+        remove_home_widgets
+      fi
+      PUSH_ORDER_NUMBER=""
+      PUSH_ORDER_TOTAL=""
+      if flow_has_any_tag "$flow" push_new_order; then
+        create_push_order "$base"
+      fi
+      NO_JETPACK_DISCONNECTED="no"
+      if flow_has_any_tag "$flow" no_jetpack_store; then
+        reset_no_jetpack_store
+      fi
+      JETPACK_DISCONNECTED="no"
+      if flow_has_any_tag "$flow" jetpack_not_connected; then
+        disconnect_jetpack_not_connected_store
+      fi
+
+      if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
+        record_result "FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0"
+        echo "  FAIL in 0s"
         FAILED=$((FAILED + 1))
-      else
-        echo "  first attempt failed; retrying once"
-        if flow_has_any_tag "$flow" home_widget; then
-          remove_home_widgets
-        fi
-        retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
-        IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
-        duration=$((first_duration + retry_duration))
-        if [[ "$retry_exit" -eq 0 ]]; then
-          status="FLAKY"
-          PASSED=$((PASSED + 1))
-          FLAKY=$((FLAKY + 1))
-        else
+        ACTIVE_STORE=""
+        continue
+      fi
+
+      first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
+      IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
+      status="PASS"
+      duration="$first_duration"
+      media="$first_media"
+      log_rel="$first_log"
+      error="$first_error"
+      recovery="$first_recovery"
+
+      if [[ "$first_exit" -ne 0 ]]; then
+        if [[ -n "$first_auth_block" ]]; then
+          echo "  WordPress.com verification challenge detected; skipping retry"
+          echo "  $first_error"
           status="FAIL"
           FAILED=$((FAILED + 1))
-          media="${retry_media:-$first_media}"
-          log_rel="$retry_log"
-          error="${retry_error:-$first_error}"
-          if [[ -n "$retry_auth_block" ]]; then
-            echo "  $retry_error"
-            mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
+          mark_store_auth_blocked "$ACTIVE_STORE" "$first_error"
+        elif flow_has_any_tag "$flow" destructive; then
+          echo "  destructive flow failed; automatic retry is disabled"
+          status="FAIL"
+          FAILED=$((FAILED + 1))
+        else
+          echo "  first attempt failed; retrying once"
+          if flow_has_any_tag "$flow" home_widget; then
+            remove_home_widgets
           fi
+          retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
+          IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
+          duration=$((first_duration + retry_duration))
+          if [[ "$retry_exit" -eq 0 ]]; then
+            status="FLAKY"
+            PASSED=$((PASSED + 1))
+            FLAKY=$((FLAKY + 1))
+          else
+            status="FAIL"
+            FAILED=$((FAILED + 1))
+            media="${retry_media:-$first_media}"
+            log_rel="$retry_log"
+            error="${retry_error:-$first_error}"
+            if [[ -n "$retry_auth_block" ]]; then
+              echo "  $retry_error"
+              mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
+            fi
+          fi
+          recovery=$((first_recovery + retry_recovery))
         fi
-        recovery=$((first_recovery + retry_recovery))
+      elif [[ "${first_recovery:-0}" -gt 0 ]]; then
+        status="FLAKY_RECOVERY"
+        PASSED=$((PASSED + 1))
+        FLAKY=$((FLAKY + 1))
+      else
+        PASSED=$((PASSED + 1))
+        [[ -n "$first_log" ]] && rm -f "$OUTPUT_DIR/$first_log" 2>/dev/null || true
+        # A clean pass drops its recording but keeps the named screenshots, and
+        # the report only links what is left.
+        kept_media=""
+        if [[ -n "$first_media" ]]; then
+          IFS=',' read -r -a media_entries <<< "$first_media"
+          for media_entry in "${media_entries[@]}"; do
+            case "$media_entry" in
+              recordings/*) rm -f "$OUTPUT_DIR/$media_entry" 2>/dev/null || true ;;
+              *) kept_media="${kept_media:+$kept_media,}$media_entry" ;;
+            esac
+          done
+        fi
+        media="$kept_media"
       fi
-    elif [[ "${first_recovery:-0}" -gt 0 ]]; then
-      status="FLAKY_RECOVERY"
-      PASSED=$((PASSED + 1))
-      FLAKY=$((FLAKY + 1))
-    else
-      PASSED=$((PASSED + 1))
-      [[ -n "$first_log" ]] && rm -f "$OUTPUT_DIR/$first_log" 2>/dev/null || true
-      # A clean pass drops its recording but keeps the named screenshots, and
-      # the report only links what is left.
-      kept_media=""
-      if [[ -n "$first_media" ]]; then
-        IFS=',' read -r -a media_entries <<< "$first_media"
-        for media_entry in "${media_entries[@]}"; do
-          case "$media_entry" in
-            recordings/*) rm -f "$OUTPUT_DIR/$media_entry" 2>/dev/null || true ;;
-            *) kept_media="${kept_media:+$kept_media,}$media_entry" ;;
-          esac
-        done
-      fi
-      media="$kept_media"
-    fi
 
-    record_result "$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery"
-    echo "  $status in ${duration}s"
-    if flow_has_any_tag "$flow" home_widget; then
-      remove_home_widgets
-    fi
-    # Login flows and failed flows can end signed in to another site, so the next
-    # flow signs in again.
-    if flow_has_any_tag "$flow" login || [[ "$status" == "FAIL" ]]; then
-      ACTIVE_STORE=""
-    else
-      remember_store
+      record_result "$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery"
+      echo "  $status in ${duration}s"
+      if flow_has_any_tag "$flow" home_widget; then
+        remove_home_widgets
+      fi
+      # Login flows and failed flows can end signed in to another site, so the next
+      # flow signs in again.
+      if flow_has_any_tag "$flow" login || [[ "$status" == "FAIL" ]]; then
+        ACTIVE_STORE=""
+      else
+        remember_store
+      fi
+    done
+  done
+  if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+    echo "--- The $lane lane finished: $PASSED passed ($FLAKY flaky), $FAILED failed in $(($(date +%s) - lane_start))s"
+  fi
+}
+
+# Prefixes each line with the lane it comes from, so parallel output stays readable.
+prefix_lines() {
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    printf '%s%s\n' "$1" "$line"
+  done
+}
+
+# A lane always runs as a background job that the run waits for. Run in the foreground
+# behind `|| true`, bash would ignore set -e inside it, and a failing command would no
+# longer stop the lane.
+start_lane() {
+  local lane="$1"
+  shift
+  if [[ "$PARALLEL_LANES" == "yes" ]]; then
+    ( run_lane "$lane" "$@" ) 2>&1 | prefix_lines "$(printf '%-5s │ ' "$lane")" &
+  else
+    ( run_lane "$lane" "$@" ) &
+  fi
+  LANE_OUTPUT_PIDS+=("$!")
+}
+
+wait_for_lanes() {
+  local pid
+  for pid in ${LANE_OUTPUT_PIDS[@]+"${LANE_OUTPUT_PIDS[@]}"}; do
+    wait "$pid" || true
+  done
+  LANE_OUTPUT_PIDS=()
+}
+
+# Stops lanes that are still running, Maestro included, so the summary reads their final
+# state. A lane gets TERM before its children, so it stops instead of starting another flow.
+stop_lanes() {
+  local pid_file pid descendants
+  for pid_file in "$LANES_DIR"/*.pid; do
+    [[ -f "$pid_file" ]] || continue
+    pid="$(cat "$pid_file")"
+    if kill -0 "$pid" 2>/dev/null; then
+      descendants="$(descendant_pids "$pid")"
+      kill -TERM "$pid" 2>/dev/null || true
+      # shellcheck disable=SC2086
+      [[ -n "$descendants" ]] && kill -TERM $descendants 2>/dev/null || true
     fi
   done
+  wait_for_lanes
+}
+
+descendant_pids() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    printf '%s ' "$child"
+    descendant_pids "$child"
+  done
+}
+
+RUN_FLOWS=("${ORDERED_FLOWS[@]}")
+mkdir -p "$LANES_DIR"
+: >"$RESULTS_LOG"
+FLOWS_STARTED="yes"
+if [[ "$PARALLEL_LANES" == "yes" ]]; then
+  if [[ -z "$POS_DEVICE_SERIAL" ]]; then
+    start_pos_device
+  fi
+  echo "--- Running 2 flows in parallel: one on the phone, one on the POS tablet"
+  echo "$(printf '%-5s │ ' phone)${#PHONE_LANE_FLOWS[@]} flow(s) x $REPEAT on $PHONE_SERIAL"
+  echo "$(printf '%-5s │ ' pos)${#POS_LANE_FLOWS[@]} flow(s) x $REPEAT on $POS_DEVICE_SERIAL"
+  echo "Each line below starts with the lane it comes from. Pass --no-parallel to run them one after the other."
+  start_lane phone "$PHONE_SERIAL" "${PHONE_LANE_FLOWS[@]}"
+  start_lane pos "$POS_DEVICE_SERIAL" "${POS_LANE_FLOWS[@]}"
+  wait_for_lanes
+elif [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+  start_lane phone "$PHONE_SERIAL" "${PHONE_LANE_FLOWS[@]}"
+  wait_for_lanes
+  if [[ -f "$LANES_DIR/phone.stopped" ]]; then
+    echo "--- The phone flows stopped early; the POS flows still run"
+  fi
+  if [[ -z "$POS_DEVICE_SERIAL" ]]; then
+    start_pos_device
+  fi
+  echo "--- Running the POS flows on $POS_DEVICE_SERIAL"
+  start_lane pos "$POS_DEVICE_SERIAL" "${POS_LANE_FLOWS[@]}"
+  wait_for_lanes
+else
+  start_lane device "$PHONE_SERIAL" "${ORDERED_FLOWS[@]}"
+  wait_for_lanes
+fi
+collect_results
+count_results
+for lane in "${LANE_NAMES[@]}"; do
+  if [[ -f "$LANES_DIR/$lane.stopped" || -f "$LANES_DIR/$lane.current" ]]; then
+    exit 1
+  fi
 done
 RUN_COMPLETED="yes"
 
