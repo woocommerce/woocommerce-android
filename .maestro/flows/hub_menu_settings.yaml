@@ -46,7 +46,9 @@ tags:
 # ── Open every first-level Settings item ─────────────────────────────
 # P2: "Smoke test all items (ignore Delete Account)". Each item opens and
 # comes back; Settings can return scrolled to the top, so the row is
-# scrolled back into view. Rows whose screen repeats the row's title wait for the row to
+# scrolled back into view. The scroll before each tap centers the row: Maestro
+# counts a row clipped at the bottom edge as fully visible, and on tall phones
+# the tap then lands on the system navigation bar. Rows whose screen repeats the row's title wait for the row to
 # leave the screen first. Rows shown only in some setups are skipped: Developers
 # (debug builds), Enable push notifications, Install Jetpack, Themes (WPComAtomic
 # sites) and What's New.
@@ -62,6 +64,7 @@ tags:
       id: "option_help_and_support"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_help_and_support"
 - extendedWaitUntil:
@@ -79,6 +82,7 @@ tags:
       id: "option_troubleshoot_connection"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_troubleshoot_connection"
 - extendedWaitUntil:
@@ -97,6 +101,7 @@ tags:
       id: "option_site_plugins"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_site_plugins"
 - extendedWaitUntil:
@@ -114,6 +119,7 @@ tags:
       id: "option_store_name"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_store_name"
 - extendedWaitUntil:
@@ -131,6 +137,7 @@ tags:
       id: "option_notifications"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_notifications"
 - extendedWaitUntil:
@@ -148,6 +155,7 @@ tags:
       id: "option_theme"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_theme"
 - extendedWaitUntil:
@@ -172,6 +180,7 @@ tags:
       id: "option_privacy"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_privacy"
 - extendedWaitUntil:
@@ -193,6 +202,7 @@ tags:
       id: "option_beta_features"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_beta_features"
 - extendedWaitUntil:
@@ -214,6 +224,7 @@ tags:
       id: "option_send_feedback"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_send_feedback"
 - extendedWaitUntil:
@@ -231,6 +242,7 @@ tags:
       id: "option_about"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_about"
 - extendedWaitUntil:
@@ -248,6 +260,7 @@ tags:
       id: "option_licenses"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_licenses"
 - extendedWaitUntil:
@@ -269,6 +282,7 @@ tags:
       id: "option_account_settings"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn:
     id: "option_account_settings"
 - extendedWaitUntil:
