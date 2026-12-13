@@ -30,6 +30,7 @@ class WooPosCouponsViewModel @Inject constructor(
     private val fromChildToParentEventSender: WooPosChildrenToParentEventSender,
     private val couponCreationFacade: WooPosCouponCreationFacade,
     private val analyticsTracker: WooPosAnalyticsTracker,
+    private val couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
     private val _viewState =
         MutableStateFlow<WooPosCouponsViewState>(WooPosCouponsViewState.Loading())
@@ -46,6 +47,9 @@ class WooPosCouponsViewModel @Inject constructor(
             listViewStateManager.viewState.collect { newState ->
                 _viewState.value = newState
             }
+        }
+        viewModelScope.launch {
+            _viewState.collect { couponCreationAvailability.onCouponsListReadinessChanged(it.canCreateCoupon) }
         }
 
         fetchCoupons(WooPosCouponsListRefreshType.INITIAL)

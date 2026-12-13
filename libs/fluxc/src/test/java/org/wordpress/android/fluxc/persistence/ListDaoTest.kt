@@ -57,6 +57,29 @@ class ListDaoTest {
 
     // endregion
 
+    // region getListBlocking
+    @Test
+    fun `given no list exists, when get list blocking, then returns null`() {
+        val result = dao.getListBlocking(testDescriptor)
+
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun `given list inserted, when get list blocking, then returns list`() = runTest {
+        dao.insertOrUpdateList(testDescriptor, ListState.CAN_LOAD_MORE, LAST_MODIFIED)
+
+        val result = dao.getListBlocking(testDescriptor)
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.descriptorUniqueIdentifierDbValue).isEqualTo(testDescriptor.uniqueIdentifier.value)
+        assertThat(result.descriptorTypeIdentifierDbValue).isEqualTo(testDescriptor.typeIdentifier.value)
+        assertThat(result.lastModified).isEqualTo(LAST_MODIFIED)
+        assertThat(result.stateDbValue).isEqualTo(ListState.CAN_LOAD_MORE.value)
+    }
+
+    // endregion
+
     // region insertOrUpdateList
     @Test
     fun `given existing list, when update list state, then state is updated`() = runTest {
@@ -128,7 +151,7 @@ class ListDaoTest {
             ListItemModel(listId = list.id, remoteItemId = 20L)
         ))
 
-        val result = dao.getListItems(testDescriptor)
+        val result = dao.getListItemsBlocking(testDescriptor)
 
         assertThat(result).hasSize(2)
         assertThat(result.map { it.remoteItemId }).containsExactly(10L, 20L)
@@ -136,7 +159,7 @@ class ListDaoTest {
 
     @Test
     fun `given no list exists, when get list items, then returns empty`() = runTest {
-        val result = dao.getListItems(testDescriptor)
+        val result = dao.getListItemsBlocking(testDescriptor)
 
         assertThat(result).isEmpty()
     }
@@ -221,6 +244,53 @@ class ListDaoTest {
         assertThat(result.map { it.remoteItemId }).containsExactly(1L, 2L, 3L, 4L)
     }
 
+    // endregion
+
+    // region replaceFirstPage
+    @Test
+    fun `given more items than the first page, when replace first page, then later items are kept`() = runTest {
+        val list = dao.insertOrUpdateList(testDescriptor, ListState.CAN_LOAD_MORE, LAST_MODIFIED)
+        dao.insertItems(listOf(4L, 3L, 2L, 1L).map { ListItemModel(list.id, it) })
+
+        dao.replaceFirstPage(list.id, listOf(5L, 4L, 3L).map { ListItemModel(list.id, it) })
+
+        val result = dao.getListItems(list.id)
+        assertThat(result.map { it.remoteItemId }).containsExactly(5L, 4L, 3L, 2L, 1L)
+    }
+
+    @Test
+    fun `given an item missing from the first page, when replace first page, then that item is removed`() = runTest {
+        val list = dao.insertOrUpdateList(testDescriptor, ListState.CAN_LOAD_MORE, LAST_MODIFIED)
+        dao.insertItems(listOf(4L, 3L, 2L, 1L).map { ListItemModel(list.id, it) })
+
+        dao.replaceFirstPage(list.id, listOf(4L, 2L).map { ListItemModel(list.id, it) })
+
+        val result = dao.getListItems(list.id)
+        assertThat(result.map { it.remoteItemId }).containsExactly(4L, 2L, 1L)
+    }
+
+    @Test
+    fun `given a first page that ends with a new item, when replace first page, then later items are kept`() = runTest {
+        val list = dao.insertOrUpdateList(testDescriptor, ListState.CAN_LOAD_MORE, LAST_MODIFIED)
+        dao.insertItems(listOf(5L, 4L, 2L, 1L).map { ListItemModel(list.id, it) })
+
+        dao.replaceFirstPage(list.id, listOf(5L, 4L, 3L).map { ListItemModel(list.id, it) })
+
+        val result = dao.getListItems(list.id)
+        assertThat(result.map { it.remoteItemId }).containsExactly(5L, 4L, 3L, 2L, 1L)
+    }
+
+    @Test
+    fun `given a first page that ends before the saved items, when replace first page, then saved items are dropped`() =
+        runTest {
+            val list = dao.insertOrUpdateList(testDescriptor, ListState.CAN_LOAD_MORE, LAST_MODIFIED)
+            dao.insertItems(listOf(2L, 1L).map { ListItemModel(list.id, it) })
+
+            dao.replaceFirstPage(list.id, listOf(9L, 8L, 7L).map { ListItemModel(list.id, it) })
+
+            val result = dao.getListItems(list.id)
+            assertThat(result.map { it.remoteItemId }).containsExactly(9L, 8L, 7L)
+        }
     // endregion
 
     private companion object {

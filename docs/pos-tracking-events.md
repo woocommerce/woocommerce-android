@@ -138,3 +138,24 @@ Use the first released version/build that contains these fields as that platform
 boundaries can differ. No runtime timing-version property is emitted. Within each cohort, count the eligible
 terminal events and the events with each timing property. A missing property means its start boundary is
 unavailable or its duration is invalid; it does not mean zero. Keep valid zero durations in timing distributions.
+
+## Roles M1
+
+Roles events and the extra `loaded` properties are gated by `WOO_POS_ROLES`.
+`loaded` includes known `access_control_mode` (`none` or `local`), native Boolean
+`cashier_pin_configured`, and native Boolean `device_security_active`. Unknown values are omitted.
+The device snapshot uses the first OS reading in this POS session; later known App Pinning changes
+use `device_security_state_changed`. Completing the guide does not establish an active OS session.
+Lock preferences are not included on `loaded`.
+
+Every `lock_setting_changed.new_value` is a String: `"true"`/`"false"` for switches and
+`"never"`/`"1"`/`"2"`/`"5"`/`"10"`/`"15"` for inactivity minutes. `unlock_success` keeps native
+Boolean switch snapshots and includes the applied preferences, including defaults.
+Capabilities are sorted identifiers encoded as one JSON String. Approval requests capture the
+requester's properties once and retain them for the grant; the approver does not replace the operator.
+PIN failures describe complete submitted checks, with `verification_error` for local verification errors.
+Polling, canceled requests and operation failures after accepted approval do not emit PIN failures.
+
+Roles outcomes use the existing tracker queue without suspending security or recovery operations.
+The existing Android sink adds POS/device and store context. Inspect the pre-upload JSON to verify
+native types; warehouse String flattening alone does not establish the emitted type.

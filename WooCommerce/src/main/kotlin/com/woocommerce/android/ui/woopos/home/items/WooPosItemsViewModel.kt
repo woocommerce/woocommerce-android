@@ -3,30 +3,31 @@ package com.woocommerce.android.ui.woopos.home.items
 import android.os.Parcelable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
-import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.SearchState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState.Tab
+import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsNavigationData
 import com.woocommerce.android.ui.woopos.localcatalog.DateTimeProvider
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncRequirement
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosFullSyncStatusChecker
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.SearchButtonTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
-import com.woocommerce.android.viewmodel.ResourceProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -45,7 +46,7 @@ class WooPosItemsViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val syncStatusChecker: WooPosFullSyncStatusChecker,
     private val dateTimeProvider: DateTimeProvider,
-    private val resourceProvider: ResourceProvider,
+    private val couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
     private var preservedStateBeforeOpeningSubScreen: WooPosItemsToolbarViewState? = null
     private val _viewState = MutableStateFlow<WooPosItemsToolbarViewState>(initialState())
@@ -68,6 +69,13 @@ class WooPosItemsViewModel @Inject constructor(
 
         viewModelScope.launch {
             preferencesRepository.setWasOpenedOnce(true)
+        }
+
+        viewModelScope.launch {
+            _viewState
+                .map { it is WooPosItemsToolbarViewState.CouponList }
+                .distinctUntilChanged()
+                .collect { couponCreationAvailability.onCouponsTabSelectionChanged(it) }
         }
 
         refreshBannerState()
@@ -97,6 +105,19 @@ class WooPosItemsViewModel @Inject constructor(
         analyticsTracker.track(
             WooPosAnalyticsEvent.Event.LocalCatalogStaleWarningShown(hoursSinceLastSync)
         )
+    }
+
+    internal fun onUIEventWithApproval(
+        event: WooPosItemsUIEvent,
+        requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
+    ) {
+        if (event == WooPosItemsUIEvent.AddCouponIconClicked) {
+            requestApproval(WooPosApprovalAction.CreateCoupon) {
+                if (viewState.value is WooPosItemsToolbarViewState.CouponList) onUIEvent(event)
+            }
+        } else {
+            onUIEvent(event)
+        }
     }
 
     fun onUIEvent(event: WooPosItemsUIEvent) {
@@ -147,15 +168,10 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.BarcodeEvent,
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.RemoveProductsClicked,
-                    is ParentToChildrenEvent.ProductsRemoved -> Unit
-
-                    is ParentToChildrenEvent.CustomAmountSubmitted -> {
-                        if (_viewState.value is WooPosItemsToolbarViewState.CustomAmountForm) {
-                            navigateBackFromSubScreen()
-                        }
-                    }
-
-                    is ParentToChildrenEvent.ShowCustomAmountForm -> openCustomAmountForm(event.editing)
+                    is ParentToChildrenEvent.ProductsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
+                    is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
 
                     ParentToChildrenEvent.RefreshProductList,
                     is ParentToChildrenEvent.SettingsEvent.RetrySyncRequested -> refreshBannerState()
@@ -163,25 +179,11 @@ class WooPosItemsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> _viewState.value = initialState()
 
                     is ParentToChildrenEvent.ItemClickedInItemsList -> handleItemClicked(event)
+
+                    ParentToChildrenEvent.CreateCouponClicked -> createAndAddCoupon()
                 }
             }
         }
-    }
-
-    private fun openCustomAmountForm(editing: WooPosCartItemViewState.CustomAmount?) {
-        searchHelper.updateLoadingState(isLoading = false)
-        if (_viewState.value !is WooPosItemsToolbarViewState.CustomAmountForm) {
-            preservedStateBeforeOpeningSubScreen = _viewState.value
-        }
-        _viewState.value = WooPosItemsToolbarViewState.CustomAmountForm(
-            tabs = listOf(
-                Tab.Variations(
-                    name = resourceProvider.getString(R.string.woopos_custom_amount_form_title),
-                    highlightLevel = Tab.HighlightLevel.Full,
-                )
-            ),
-            editing = editing,
-        )
     }
 
     private fun handleItemClicked(event: ParentToChildrenEvent.ItemClickedInItemsList) {
@@ -217,7 +219,6 @@ class WooPosItemsViewModel @Inject constructor(
                 is WooPosItemsToolbarViewState.ProductList -> WooPosAnalyticsEventConstant.ItemsListSource.PRODUCT
                 is WooPosItemsToolbarViewState.CouponList -> WooPosAnalyticsEventConstant.ItemsListSource.COUPON
                 is WooPosItemsToolbarViewState.VariationList -> WooPosAnalyticsEventConstant.ItemsListSource.PRODUCT
-                is WooPosItemsToolbarViewState.CustomAmountForm -> WooPosAnalyticsEventConstant.ItemsListSource.PRODUCT
             }
             val event = SearchButtonTapped(source = source)
             analyticsTracker.track(event)
@@ -228,8 +229,7 @@ class WooPosItemsViewModel @Inject constructor(
         // No-op if we're not actually on a sub-screen — guards against races where a back-event arrives
         // after the items list has already been restored (e.g. submit + back fired in quick succession).
         when (_viewState.value) {
-            is WooPosItemsToolbarViewState.VariationList,
-            is WooPosItemsToolbarViewState.CustomAmountForm -> {
+            is WooPosItemsToolbarViewState.VariationList -> {
                 _viewState.value = preservedStateBeforeOpeningSubScreen ?: initialState()
                 preservedStateBeforeOpeningSubScreen = null
             }

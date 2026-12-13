@@ -33,6 +33,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosQrCode
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -150,38 +151,34 @@ private fun PayInPersonSelected(
     onCollectOnRegisterClicked: () -> Unit,
     onShowQrAgainClicked: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(WooPosSpacing.Large.value),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        WooPosText(
-            text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        WooPosText(
-            text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_message),
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_collect),
-            onClick = onCollectOnRegisterClicked,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_show_qr),
-            onClick = onShowQrAgainClicked,
-        )
-    }
+    WooPosStatusScreenLayout(
+        message = {
+            WooPosText(
+                text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_title),
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosText(
+                text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_message),
+                style = WooPosTypography.BodyLarge,
+                textAlign = TextAlign.Center,
+            )
+        },
+        buttons = {
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_collect),
+                onClick = onCollectOnRegisterClicked,
+            )
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_scan_to_pay_pay_in_person_show_qr),
+                onClick = onShowQrAgainClicked,
+            )
+        },
+    )
 }
 
 @Composable
@@ -190,32 +187,28 @@ private fun Failed(
     onRetryClicked: () -> Unit,
     onCancelClicked: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(WooPosSpacing.Large.value),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        WooPosText(
-            text = state.message,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-        WooPosButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_scan_to_pay_retry),
-            onClick = onRetryClicked,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-        WooPosOutlinedButton(
-            modifier = Modifier.fillMaxWidth(),
-            text = stringResource(R.string.woopos_scan_to_pay_cancel),
-            onClick = onCancelClicked,
-        )
-    }
+    WooPosStatusScreenLayout(
+        message = {
+            WooPosText(
+                text = state.message,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+        },
+        buttons = {
+            WooPosButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_scan_to_pay_retry),
+                onClick = onRetryClicked,
+            )
+            WooPosOutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.woopos_scan_to_pay_cancel),
+                onClick = onCancelClicked,
+            )
+        },
+    )
 }
 
 @Composable

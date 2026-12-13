@@ -1,26 +1,13 @@
 package com.woocommerce.android.ui.woopos.home.phone
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,9 +20,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackgroundOverlay
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.common.composeui.component.toItemsUIEvent
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.home.items.WOO_POS_ITEMS_TOOLBAR_HEIGHT
@@ -47,7 +34,6 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosItemsUIEvent
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponsScreen
 import com.woocommerce.android.ui.woopos.home.items.coupons.search.WooPosCouponsSearchScreen
-import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormScreen
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsScreen
 import com.woocommerce.android.ui.woopos.home.items.search.WooPosItemsSearchScreen
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsScreen
@@ -55,6 +41,7 @@ import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarS
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarViewModel
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosToolbarPopUpMenu
+import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 
 @Composable
 fun WooPosPhoneProductsScreen(
@@ -64,21 +51,28 @@ fun WooPosPhoneProductsScreen(
 ) {
     val itemsState by itemsViewModel.viewState.collectAsState()
     val toolbarState by toolbarViewModel.state.collectAsState()
+    val requestApproval = LocalWooPosRequestApproval.current
 
     WooPosPhoneProductsContent(
         modifier = modifier,
         itemsState = itemsState,
         menu = toolbarState.menu,
         onMenuClicked = {
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked, requestApproval)
         },
         onMenuDismissed = {
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked)
+            toolbarViewModel.onUiEvent(
+                WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked,
+                requestApproval,
+            )
         },
         onMenuItemClicked = { menuItem ->
-            toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
+            toolbarViewModel.onUiEvent(
+                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem),
+                requestApproval,
+            )
         },
-        onItemsUIEvent = { itemsViewModel.onUIEvent(it) },
+        onItemsUIEvent = { event -> itemsViewModel.onUIEventWithApproval(event, requestApproval) },
     )
 }
 
@@ -105,7 +99,7 @@ private fun WooPosPhoneProductsContent(
                 onSearchEvent = { onItemsUIEvent(it.toItemsUIEvent()) },
                 onBackClicked = { onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked) },
                 onAddCouponEvent = { onItemsUIEvent(WooPosItemsUIEvent.AddCouponIconClicked) },
-                leadingContent = if (itemsState.backNavigation) {
+                trailingContent = if (itemsState.backNavigation) {
                     null
                 } else {
                     { PhoneMenuButton(onMenuClicked) }
@@ -121,13 +115,11 @@ private fun WooPosPhoneProductsContent(
                 state = itemsState,
                 productsContent = {
                     WooPosProductsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         listState = productsListState,
                     )
                 },
                 couponsContent = {
                     WooPosCouponsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         listState = couponsListState,
                     )
                 },
@@ -135,53 +127,15 @@ private fun WooPosPhoneProductsContent(
                 couponsSearchContent = { WooPosCouponsSearchScreen() },
                 variationsContent = { data ->
                     WooPosVariationsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                        modifier = Modifier,
                         variableProductData = data,
                         onBackClicked = {
                             onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked)
                         },
                     )
                 },
-                customAmountFormContent = { editing ->
-                    WooPosCustomAmountFormScreen(
-                        editing = editing,
-                        onBackClick = {
-                            onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked)
-                        },
-                        submitButtonPadding = PaddingValues(
-                            start = WooPosSpacing.Medium.value,
-                            top = WooPosSpacing.Medium.value,
-                            end = WooPosSpacing.Medium.value,
-                            bottom = WooPosSpacing.Medium.value + WooPosSpacing.Small.value,
-                        ),
-                    )
-                },
                 modifier = Modifier.weight(1f),
             )
-        }
-
-        AnimatedVisibility(
-            visible = itemsState is WooPosItemsToolbarViewState.CouponList,
-            enter = scaleIn() + fadeIn(),
-            exit = scaleOut() + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(WooPosSpacing.Medium.value),
-        ) {
-            FloatingActionButton(
-                onClick = { onItemsUIEvent(WooPosItemsUIEvent.AddCouponIconClicked) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_add),
-                    contentDescription = stringResource(
-                        id = R.string.woopos_phone_items_add_coupon_fab_accessibility_label,
-                    ),
-                )
-            }
         }
 
         WooPosBackgroundOverlay(
@@ -193,12 +147,13 @@ private fun WooPosPhoneProductsContent(
         if (menu is Menu.Visible) {
             WooPosToolbarPopUpMenu(
                 menuItems = menu.items,
+                activeRole = menu.activeRole,
                 onClick = onMenuItemClicked,
                 modifier = Modifier
                     .statusBarsPadding()
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopEnd)
                     .padding(
-                        start = WooPosSpacing.Small.value,
+                        end = WooPosSpacing.Medium.value,
                         top = WOO_POS_ITEMS_TOOLBAR_HEIGHT,
                     )
             )
@@ -208,19 +163,11 @@ private fun WooPosPhoneProductsContent(
 
 @Composable
 private fun PhoneMenuButton(onClick: () -> Unit) {
-    IconButton(
+    WooPosCircularIconButton(
+        icon = ImageVector.vectorResource(R.drawable.ic_menu_more_vert),
+        contentDescription = stringResource(R.string.woopos_menu_toolbar_content_description),
         onClick = onClick,
-        modifier = Modifier
-            .padding(horizontal = WooPosSpacing.Small.value)
-            .size(WooPosIconSize.Large.value),
-    ) {
-        Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_menu_more_vert),
-            contentDescription = stringResource(R.string.woopos_menu_toolbar_content_description),
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(WooPosIconSize.Small.value),
-        )
-    }
+    )
 }
 
 @Composable

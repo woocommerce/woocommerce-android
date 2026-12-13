@@ -16,6 +16,7 @@ internal sealed class CardReaderRemoteMessage {
     data class ConnectAck(
         override val requestId: String,
         val readerSerial: String?,
+        val supportsCancelPayment: Boolean,
     ) : CardReaderRemoteMessage()
 
     data class CollectPaymentRequest(
@@ -37,6 +38,10 @@ internal sealed class CardReaderRemoteMessage {
         val terminalPaymentPreparation: PaymentInfo.TerminalPaymentPreparation?,
     ) : CardReaderRemoteMessage()
 
+    data class CancelPayment(
+        override val requestId: String,
+    ) : CardReaderRemoteMessage()
+
     data class PaymentIntentResult(
         override val requestId: String,
         val paymentIntentId: String,
@@ -48,6 +53,7 @@ internal sealed class CardReaderRemoteMessage {
         override val requestId: String,
         val code: String,
         val description: String,
+        val stripeErrorCode: String? = null,
     ) : CardReaderRemoteMessage()
 
     data class Ping(

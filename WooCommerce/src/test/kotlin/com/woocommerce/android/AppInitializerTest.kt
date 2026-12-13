@@ -2,7 +2,10 @@ package com.woocommerce.android
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle.State.CREATED
+import androidx.lifecycle.Lifecycle.State.DESTROYED
+import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -14,18 +17,23 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.network.ConnectionChangeReceiver
 import com.woocommerce.android.network.WPComSiteInvalidationNotifier
 import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.common.RefreshWPSettings
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.InvoluntaryLogoutReason
+import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import dagger.Lazy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -36,12 +44,14 @@ import org.mockito.MockedStatic
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.model.AccountModel
@@ -66,6 +76,7 @@ class AppInitializerTest : BaseUnitTest() {
     private val application: Application = mock()
     private val networkStatusMock: NetworkStatus = mock()
     private val registerDeviceMock: RegisterDevice = mock()
+    private val remoteConfigRepositoryMock: WPComRemoteConfigRepository = mock()
     private val backgroundUpdatesDisabledMock: BackgroundUpdatesDisabled = mock()
     private val connectionReceiverMock: ConnectionChangeReceiver = mock()
     private val appWidgetManagerMock: AppWidgetManager = mock()
@@ -104,6 +115,7 @@ class AppInitializerTest : BaseUnitTest() {
             this.crashReportingSettingSync = Lazy { mock() }
             this.posLocalCatalogScheduler = posLocalCatalogSchedulerMock
             this.wpComSiteInvalidationNotifier = this@AppInitializerTest.wpComSiteInvalidationNotifier
+            this.remoteConfigRepository = Lazy { remoteConfigRepositoryMock }
             this.appCoroutineScope = TestScope(coroutinesTestRule.testDispatcher)
             setPrivateApplication(application)
             setConnectionReceiverRegistered()
@@ -116,6 +128,88 @@ class AppInitializerTest : BaseUnitTest() {
     fun tearDown() {
         processLifecycle.currentState = CREATED
         analyticsTrackerStaticMock.close()
+    }
+
+    @Test
+    fun `given no protected POS can reopen, when an Activity resumes, then run the ordinary startup age checks`() {
+        // GIVEN
+        val activity = mock<ComponentActivity>()
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = STARTED
+        val restore = mock<WooPosShouldReopenPOS>()
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.shouldReopenPOS = restore
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+
+        // THEN
+        verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
+        verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
+        verifyBlocking(restore, never()) { invoke() }
+        lifecycle.currentState = DESTROYED
+    }
+
+    @Test
+    fun `given POS becomes protected after Main admission, when Main resumes, then age checks wait for exit`() {
+        // GIVEN
+        val activity = mock<MainActivity> {
+            on { resolvingPOSLaunch } doReturn MutableStateFlow(false)
+        }
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = RESUMED
+        var shouldRestore = true
+        val restore = mock<WooPosShouldReopenPOS> {
+            on { mayReopen() } doReturn true
+            on { invoke() }.doSuspendableAnswer { shouldRestore }
+        }
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.shouldReopenPOS = restore
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+
+        // THEN
+        verifyBlocking(restore) { invoke() }
+        verifyNoInteractions(ageChecker)
+
+        shouldRestore = false
+        sut.onActivityResumed(activity)
+
+        verifyBlocking(ageChecker) { checkAgeOnStartup(activity) }
+        verifyBlocking(ageChecker) { retryAfterReturningFromPlayStore(activity) }
+        lifecycle.currentState = DESTROYED
+    }
+
+    @Test
+    fun `given admission is pending, when the Activity stops before admission finishes, then skip the age checks`() {
+        // GIVEN
+        val activity = mock<ComponentActivity>()
+        val lifecycle = LifecycleRegistry(activity)
+        whenever(activity.lifecycle).thenReturn(lifecycle)
+        lifecycle.currentState = RESUMED
+        val read = CompletableDeferred<Boolean>()
+        val restore = mock<WooPosShouldReopenPOS> {
+            on { mayReopen() } doReturn true
+            on { invoke() }.doSuspendableAnswer { read.await() }
+        }
+        val ageChecker = mock<AgeEligibilityChecker>()
+        sut.shouldReopenPOS = restore
+        sut.ageEligibilityChecker = Lazy { ageChecker }
+
+        // WHEN
+        sut.onActivityResumed(activity)
+        lifecycle.currentState = CREATED
+        read.complete(false)
+
+        // THEN
+        verifyBlocking(restore) { invoke() }
+        verifyNoInteractions(ageChecker)
+        lifecycle.currentState = DESTROYED
     }
 
     @Test
@@ -179,6 +273,27 @@ class AppInitializerTest : BaseUnitTest() {
         // THEN
         verify(registerDeviceMock).kickoff(RegisterDevice.Trigger.APP_FOREGROUND)
     }
+
+    @Test
+    fun `when app comes from background, then remote config is refreshed so it runs on launch and every foreground`() =
+        testBlocking {
+            appWidgetManagerMock.stub {
+                on { installedProviders } doReturn emptyList()
+            }
+
+            mockStatic(WorkManagerImpl::class.java).use {
+                whenever(WorkManagerImpl.getInstance(application)).thenReturn(workManagerMock)
+
+                mockStatic(AppWidgetManager::class.java).use {
+                    whenever(AppWidgetManager.getInstance(application)).thenReturn(appWidgetManagerMock)
+
+                    sut.onAppComesFromBackground()
+                    coroutinesTestRule.testDispatcher.scheduler.advanceUntilIdle()
+                }
+            }
+
+            verify(remoteConfigRepositoryMock).refresh()
+        }
 
     @Test
     fun `when account fetch completes, then push registration is not triggered directly`() = testBlocking {

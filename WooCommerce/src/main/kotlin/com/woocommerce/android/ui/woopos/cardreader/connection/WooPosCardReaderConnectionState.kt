@@ -136,18 +136,14 @@ sealed interface WooPosCardReaderConnectionState {
 
     data class UpdateRequired(
         val progress: Float,
-        val showCancelWarning: Boolean,
         val onCancelClicked: () -> Unit,
-        val onBackClicked: () -> Unit,
     ) : WooPosCardReaderConnectionState {
         override val showCloseButton: Boolean = false
     }
 
     data class UpdateAvailable(
         val progress: Float,
-        val showCancelWarning: Boolean,
         val onCancelClicked: () -> Unit,
-        val onBackClicked: () -> Unit,
     ) : WooPosCardReaderConnectionState {
         override val showCloseButton: Boolean = false
     }

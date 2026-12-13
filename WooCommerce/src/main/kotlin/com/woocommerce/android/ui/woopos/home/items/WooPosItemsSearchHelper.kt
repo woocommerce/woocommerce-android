@@ -73,9 +73,11 @@ class WooPosItemsSearchHelper @Inject constructor(
                     is ParentToChildrenEvent.MissingVariationEvent -> Unit
                     is ParentToChildrenEvent.ProductsRemoved -> Unit
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> Unit
+                    is ParentToChildrenEvent.ReceiptPrinterConnected -> Unit
+                    ParentToChildrenEvent.CreateCouponClicked -> Unit
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected -> Unit
                     is ParentToChildrenEvent.SettingsEvent -> Unit
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
-                    is ParentToChildrenEvent.ShowCustomAmountForm -> Unit
                 }
             }
         }
@@ -130,8 +132,6 @@ class WooPosItemsSearchHelper @Inject constructor(
             is WooPosItemsToolbarViewState.ProductList -> R.string.woopos_search_products_and_variations
             is WooPosItemsToolbarViewState.CouponList -> R.string.woopos_search_coupons
             is WooPosItemsToolbarViewState.VariationList -> error("Search is not applicable for variations list")
-            is WooPosItemsToolbarViewState.CustomAmountForm ->
-                error("Search is not applicable for custom amount form")
         }
 
         viewStateFlow.value = viewStateFlow.value.copy(
@@ -186,7 +186,6 @@ class WooPosItemsSearchHelper @Inject constructor(
         is WooPosItemsToolbarViewState.CouponList -> false
         is WooPosItemsToolbarViewState.ProductList -> true
         is WooPosItemsToolbarViewState.VariationList -> false
-        is WooPosItemsToolbarViewState.CustomAmountForm -> false
     }
 
     private fun getCurrentSearchVisibleState(): SearchState.Visible? {
@@ -204,7 +203,6 @@ class WooPosItemsSearchHelper @Inject constructor(
             is WooPosItemsToolbarViewState.ProductList -> this.copy(search = search)
             is WooPosItemsToolbarViewState.CouponList -> this.copy(search = search)
             is WooPosItemsToolbarViewState.VariationList -> this
-            is WooPosItemsToolbarViewState.CustomAmountForm -> this
         }
     }
 }

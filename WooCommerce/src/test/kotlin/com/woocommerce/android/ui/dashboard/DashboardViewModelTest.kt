@@ -47,7 +47,6 @@ class DashboardViewModelTest : BaseUnitTest() {
     private val appPrefsWrapper: AppPrefsWrapper = mock()
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter = mock()
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
-    private val myStoreTransactionLauncher: DashboardTransactionLauncher = mock()
     private val shouldShowPrivacyBanner: ShouldShowPrivacyBanner = mock {
         on { invoke() } doReturn true
     }
@@ -84,7 +83,6 @@ class DashboardViewModelTest : BaseUnitTest() {
         viewModel = DashboardViewModel(
             savedState = SavedStateHandle(),
             appPrefsWrapper = appPrefsWrapper,
-            dashboardTransactionLauncher = myStoreTransactionLauncher,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
             usageTracksEventEmitter = usageTracksEventEmitter,
             resourceProvider = resourceProvider,

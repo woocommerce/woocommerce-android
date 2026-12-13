@@ -229,6 +229,11 @@ for ( $i = count( $product_ids ); $i < $target; $i++ ) {
   $product->save();
   $added_products++;
 }
+// The sample products are imported as plain posts, which leaves out the product
+// lookup table rows that SKU search reads, and caches built before this keep the
+// missing rows.
+wc_update_product_lookup_tables();
+WC_Cache_Helper::get_transient_version( "product", true );
 $products = wc_get_products( array( "limit" => 10, "status" => "publish", "type" => "simple" ) );
 if ( ! $products ) { echo "ERR:no published simple products\n"; return; }
 $email = "maestro.customer@example.com";

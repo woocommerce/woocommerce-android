@@ -1,6 +1,15 @@
 <!--
 Contains editorialized release notes. Developer notes in `RELEASE-NOTES.txt` are generated from PR titles and labels at code freeze; see `docs/release-notes.md`.
 -->
+## 26.3
+Woo POS can now print receipts on Star Micronics printers, and a new PIN lock with Admin and Cashier roles controls who can refund or change settings. POS on phones has a cleaner layout, and tablets show a quick guide the first time. Notes and addresses added to orders now show right away. Plus fixes for refunds, offline orders, and crashes.
+
+## 26.2
+Refund amounts now come from your store on WooCommerce 11.1 and up, so what you see is what gets refunded. New orders no longer make your orders list jump, and you can use an external barcode scanner without camera access. Plus fixes for Tap to Pay and checkout in POS, and for orders missing products after turning off tax plugins like AvaTax.
+
+## 26.1
+Custom amounts in Woo POS now open on their own screen, so you can set the amount, name, and taxes before adding them to the cart. Orders show the customer's shipping phone with the shipping address, and long product names wrap instead of being cut off. Plus fixes for POS card payments, product photos, custom date range stats, and sign-in.
+
 ## 26.0
 You can now add and edit attributes on every product type, and choose if each one shows on the product page or is used for variations. Shipping labels show carrier outage notices, two-step login explains your verification options, and POS stops waiting for a card while you take cash. Plus fixes for crashes, refunds, variations, and dark mode.
 

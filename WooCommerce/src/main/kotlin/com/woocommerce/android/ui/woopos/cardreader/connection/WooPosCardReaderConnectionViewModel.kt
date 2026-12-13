@@ -72,25 +72,17 @@ class WooPosCardReaderConnectionViewModel @Inject constructor(
         controller.cancel()
     }
 
+    fun onDialogClosed() {
+        controller.onDialogClosed()
+    }
+
     fun onBackPressed() {
-        when (val currentState = state.value) {
+        when (state.value) {
             is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {
                 controller.hideRemoteTapToPayExplainer()
             }
-            is WooPosCardReaderConnectionState.UpdateRequired -> {
-                if (currentState.showCancelWarning) {
-                    dismissDialog()
-                } else {
-                    currentState.onBackClicked()
-                }
-            }
-            is WooPosCardReaderConnectionState.UpdateAvailable -> {
-                if (currentState.showCancelWarning) {
-                    dismissDialog()
-                } else {
-                    currentState.onBackClicked()
-                }
-            }
+            is WooPosCardReaderConnectionState.UpdateRequired,
+            is WooPosCardReaderConnectionState.UpdateAvailable -> Unit
             is WooPosCardReaderConnectionState.OnboardingError,
             is WooPosCardReaderConnectionState.BluetoothDisabled,
             is WooPosCardReaderConnectionState.Connected,

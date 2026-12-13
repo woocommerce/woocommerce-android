@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition
@@ -61,6 +63,7 @@ fun WooPosMoneyInputField(
     preselectText: Boolean = false,
     fillWidth: Boolean = false,
 ) {
+    val onUserActivity = LocalWooPosUserActivity.current
     val visualTransformation = remember(currencySymbol, currencyPosition) {
         CurrencyVisualTransformation(
             currencySymbol = currencySymbol,
@@ -141,6 +144,7 @@ fun WooPosMoneyInputField(
         BasicTextField(
             value = textFieldValue,
             onValueChange = onValueChange@{ updatedValue ->
+                onUserActivity()
                 if (updatedValue.text == textFieldValue.text) {
                     textFieldValue = updatedValue
                     return@onValueChange
@@ -196,8 +200,28 @@ fun WooPosInputField(
     contentAlignment: Alignment = Alignment.CenterStart,
     labelMaxLines: Int = 1,
     fillWidth: Boolean = false,
+    preselectText: Boolean = false,
 ) {
+    val onUserActivity = LocalWooPosUserActivity.current
     var labelWidth by remember { mutableIntStateOf(0) }
+
+    // Mirrors the String overload of BasicTextField, but lets the initial selection cover the whole text.
+    var textFieldValueState by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = value,
+                selection = if (preselectText) TextRange(0, value.length) else TextRange.Zero,
+            )
+        )
+    }
+    val textFieldValue = textFieldValueState.copy(text = value)
+    SideEffect {
+        if (textFieldValue.selection != textFieldValueState.selection ||
+            textFieldValue.composition != textFieldValueState.composition
+        ) {
+            textFieldValueState = textFieldValue
+        }
+    }
 
     Box(
         modifier = modifier.background(WooPosTheme.colors.transparent),
@@ -226,8 +250,12 @@ fun WooPosInputField(
             else -> Modifier.width(IntrinsicSize.Min)
         }
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = textFieldValue,
+            onValueChange = { newValue ->
+                onUserActivity()
+                textFieldValueState = newValue
+                if (value != newValue.text) onValueChange(newValue.text)
+            },
             textStyle = textStyle.style.copy(color = textColor),
             singleLine = true,
             keyboardActions = keyboardActions,

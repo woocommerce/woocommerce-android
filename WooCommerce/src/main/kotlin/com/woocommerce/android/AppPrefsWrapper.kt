@@ -54,6 +54,8 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var qrLoginRolloutBucket by AppPrefs::qrLoginRolloutBucket
 
+    var storeSuggestionRolloutBucket by AppPrefs::storeSuggestionRolloutBucket
+
     open var orderSummaryMigrated by AppPrefs::orderSummaryMigrated
     open var gatewayMigrated by AppPrefs::gatewayMigrated
 
@@ -66,6 +68,18 @@ open class AppPrefsWrapper @Inject constructor() {
     var wooCorePushDeviceUUID by AppPrefs::wooCorePushDeviceUUID
 
     var remoteFeatureFlagsDeviceId by AppPrefs::remoteFeatureFlagsDeviceId
+
+    var remoteConfigSavedConfig by AppPrefs::remoteConfigSavedConfig
+
+    var remoteConfigOverrides by AppPrefs::remoteConfigOverrides
+
+    var isInstallReferrerChecked by AppPrefs::isInstallReferrerChecked
+
+    var debugInstallReferrerOverride by AppPrefs::debugInstallReferrerOverride
+
+    var debugInstallReferrerClickTimestampSeconds by AppPrefs::debugInstallReferrerClickTimestampSeconds
+
+    var suggestedStoreLoginUrl by AppPrefs::suggestedStoreLoginUrl
 
     fun getAppInstallationDate() = AppPrefs.installationDate
 
@@ -230,6 +244,10 @@ open class AppPrefsWrapper @Inject constructor() {
     fun setLoginSiteAddress(loginSiteAddress: String) = AppPrefs.setLoginSiteAddress(loginSiteAddress)
 
     fun removeLoginSiteAddress() = AppPrefs.removeLoginSiteAddress()
+
+    var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
+
+    fun removeJetpackSetupMagicLinkRequestedAt() = AppPrefs.removeJetpackSetupMagicLinkRequestedAt()
 
     fun getLoginSiteAddress() = AppPrefs.getLoginSiteAddress().takeIf { it.isNotEmpty() }
 

@@ -82,6 +82,7 @@ object AppPrefs {
         SELECTED_SHIPMENT_TRACKING_PROVIDER_NAME,
         SELECTED_SHIPMENT_TRACKING_PROVIDER_IS_CUSTOM,
         LOGIN_SITE_ADDRESS,
+        JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT,
         SITE_PICKER_ERROR_MESSAGE,
         DATABASE_DOWNGRADED,
         ORDER_SUMMARY_MIGRATED,
@@ -244,8 +245,22 @@ object AppPrefs {
 
         QR_LOGIN_ROLLOUT_BUCKET,
 
+        INSTALL_REFERRER_CHECKED,
+
+        DEBUG_INSTALL_REFERRER_OVERRIDE,
+
+        DEBUG_INSTALL_REFERRER_CLICK_TIMESTAMP,
+
+        SUGGESTED_STORE_LOGIN_URL,
+
+        STORE_SUGGESTION_ROLLOUT_BUCKET,
+
         // Anonymous device id sent in remote feature flag requests to keep rollout bucketing stable
-        REMOTE_FEATURE_FLAGS_DEVICE_ID
+        REMOTE_FEATURE_FLAGS_DEVICE_ID,
+
+        REMOTE_CONFIG_SAVED_CONFIG,
+
+        REMOTE_CONFIG_OVERRIDES
     }
 
     fun init(context: Context) {
@@ -395,6 +410,30 @@ object AppPrefs {
         get() = getString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, "")
         set(value) = setString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, value)
 
+    var remoteConfigSavedConfig: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, value)
+
+    var remoteConfigOverrides: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, value)
+
+    var isInstallReferrerChecked: Boolean
+        get() = getBoolean(UndeletablePrefKey.INSTALL_REFERRER_CHECKED, false)
+        set(value) = setBoolean(UndeletablePrefKey.INSTALL_REFERRER_CHECKED, value)
+
+    var debugInstallReferrerOverride: String
+        get() = getString(UndeletablePrefKey.DEBUG_INSTALL_REFERRER_OVERRIDE, "")
+        set(value) = setString(UndeletablePrefKey.DEBUG_INSTALL_REFERRER_OVERRIDE, value)
+
+    var debugInstallReferrerClickTimestampSeconds: Long
+        get() = getLong(UndeletablePrefKey.DEBUG_INSTALL_REFERRER_CLICK_TIMESTAMP)
+        set(value) = setLong(UndeletablePrefKey.DEBUG_INSTALL_REFERRER_CLICK_TIMESTAMP, value)
+
+    var suggestedStoreLoginUrl: String
+        get() = getString(UndeletablePrefKey.SUGGESTED_STORE_LOGIN_URL, "")
+        set(value) = setString(UndeletablePrefKey.SUGGESTED_STORE_LOGIN_URL, value)
+
     var isUserAgeEligibleForAppUse: Boolean
         get() = getBoolean(key = UndeletablePrefKey.IS_USER_AGE_ELIGIBLE_FOR_APP_USE, default = true)
         set(value) = setBoolean(key = UndeletablePrefKey.IS_USER_AGE_ELIGIBLE_FOR_APP_USE, value = value)
@@ -429,6 +468,14 @@ object AppPrefs {
             ?.let { getInt(it) }
         set(value) {
             value?.let { setInt(UndeletablePrefKey.QR_LOGIN_ROLLOUT_BUCKET, it) }
+        }
+
+    var storeSuggestionRolloutBucket: Int?
+        get() = UndeletablePrefKey.STORE_SUGGESTION_ROLLOUT_BUCKET
+            .takeIf { exists(it) }
+            ?.let { getInt(it) }
+        set(value) {
+            value?.let { setInt(UndeletablePrefKey.STORE_SUGGESTION_ROLLOUT_BUCKET, it) }
         }
 
     private const val FEATURE_FLAG_OVERRIDE_PREFIX = "feature_flag_override"
@@ -749,6 +796,14 @@ object AppPrefs {
 
     fun removeLoginSiteAddress() {
         remove(DeletablePrefKey.LOGIN_SITE_ADDRESS)
+    }
+
+    var jetpackSetupMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
+
+    fun removeJetpackSetupMagicLinkRequestedAt() {
+        remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT)
     }
 
     fun setLoginUserBypassedJetpackRequired(bypassedLogin: Boolean = true) {

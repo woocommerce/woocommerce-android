@@ -13,6 +13,7 @@ import com.woocommerce.android.ui.login.UnifiedLoginTracker.Step
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Authenticating
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Error
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Idle
+import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SigningOut
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WaitingForApproval
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WarningSessionReplace
 import com.woocommerce.android.ui.login.qrlogin.flow.AuthPhase
@@ -84,12 +85,16 @@ class QrLoginScannerViewModel @Inject constructor(
     }
 
     /**
-     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser.
-     * Reuses the same parse → route pipeline as a scanned QR, minus the camera.
+     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser, or a
+     * `woocommerce://app-login?...` one while logged in. Reuses the same parse → route pipeline as a
+     * scanned QR, minus the camera.
      */
     fun onDeepLinkPayload(raw: String) {
         if (!isIdle()) return
-        handlePayload(parser.parse(raw))
+        when (val payload = parser.parse(raw)) {
+            is QrLoginPayload.AppLogin -> handleHandoff(PendingHandoff.AppLoginDeepLink(raw))
+            else -> handlePayload(payload)
+        }
     }
 
     private fun isIdle(): Boolean = !terminalEventDispatched && _uiState.value is Idle
@@ -157,6 +162,10 @@ class QrLoginScannerViewModel @Inject constructor(
                 triggerEvent(
                     Dispatch.RouteToAppLoginWpComEmail(siteUrl = pending.siteUrl, wpComEmail = pending.wpComEmail)
                 )
+            }
+            is PendingHandoff.AppLoginDeepLink -> {
+                terminalEventDispatched = true
+                triggerEvent(Dispatch.RestartWithAppLoginLink(link = pending.link))
             }
         }
     }
@@ -312,7 +321,7 @@ class QrLoginScannerViewModel @Inject constructor(
      * sessions, plus prefs / analytics / Zendesk / DataStore cleanup) and then resume the
      * original payload action exactly as if the user had been signed out from the start.
      *
-     * We flip into [Authenticating] for the duration of the logout so the UI gives feedback while
+     * We flip into [SigningOut] for the duration of the logout so the UI gives feedback while
      * [AccountRepository.logout] talks to the server.
      *
      * If logout fails (only the wp.com path can; it returns false without running cleanup, so
@@ -323,7 +332,7 @@ class QrLoginScannerViewModel @Inject constructor(
     fun onConfirmSessionReplace() {
         val pending = (_uiState.value as? WarningSessionReplace)?.pending ?: return
         unifiedLoginTracker.trackClick(Click.SUBMIT)
-        _uiState.value = Authenticating(AuthPhase.Scan)
+        _uiState.value = SigningOut
         launch {
             if (accountRepository.logout()) {
                 resumePending(pending)
@@ -354,6 +363,7 @@ class QrLoginScannerViewModel @Inject constructor(
         data class RouteToSiteAddressEntry(val siteUrl: String) : Dispatch()
         data class RouteToAppLoginCredentials(val siteUrl: String, val username: String) : Dispatch()
         data class RouteToAppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : Dispatch()
+        data class RestartWithAppLoginLink(val link: String) : Dispatch()
     }
 
     sealed interface UiState {
@@ -368,6 +378,7 @@ class QrLoginScannerViewModel @Inject constructor(
         ) : UiState
         data class Error(val reason: ErrorReason, val retryable: Boolean) : UiState
         data class WarningSessionReplace(val pending: PendingHandoff) : UiState
+        data object SigningOut : UiState
     }
 
     /**
@@ -381,6 +392,7 @@ class QrLoginScannerViewModel @Inject constructor(
         data class SiteUrlPrefill(val siteUrl: String) : PendingHandoff
         data class AppLoginCredentials(val siteUrl: String, val username: String) : PendingHandoff
         data class AppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : PendingHandoff
+        data class AppLoginDeepLink(val link: String) : PendingHandoff
     }
 
     private companion object {

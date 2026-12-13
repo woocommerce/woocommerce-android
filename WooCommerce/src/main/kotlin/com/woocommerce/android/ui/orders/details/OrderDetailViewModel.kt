@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.orders.details
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
@@ -14,9 +13,11 @@ import com.google.android.material.snackbar.Snackbar
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.R.string
 import com.woocommerce.android.analytics.AnalyticsEvent
+import com.woocommerce.android.analytics.AnalyticsEvent.ORDER_DETAIL_WAITING_TIME_LOADED
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_SHIPPING_LINES_COUNT
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.analytics.IsScreenInTwoPaneLayout
+import com.woocommerce.android.analytics.ScreenLoadTimeTracker
 import com.woocommerce.android.analytics.deviceTypeToAnalyticsString
 import com.woocommerce.android.extensions.whenNotNullNorEmpty
 import com.woocommerce.android.model.Order
@@ -113,7 +114,6 @@ class OrderDetailViewModel @Inject constructor(
     private val shippingLabelRepository: WooShippingLabelRepository,
     private val eligibilityDataStore: WooShippingEligibilityDataStore,
     private val getWooShippingShipments: GetShipments,
-    private val orderDetailsTransactionLauncher: OrderDetailsTransactionLauncher,
     private val getOrderSubscriptions: GetOrderSubscriptions,
     private val orderProductMapper: OrderProductMapper,
     private val productDetailRepository: ProductDetailRepository,
@@ -122,12 +122,17 @@ class OrderDetailViewModel @Inject constructor(
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val refreshShippingMethods: RefreshShippingMethods,
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
+    private val fetchMissingStateNames: FetchMissingStateNames,
     getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue,
 ) : ScopedViewModel(savedState) {
     private val navArgs: OrderDetailFragmentArgs by savedState.navArgs()
     private val shippingPluginSupport = async(start = LAZY) { getShippingLabelSupport() }
 
-    val performanceObserver: LifecycleObserver = orderDetailsTransactionLauncher
+    private val waitingTimeTracker = ScreenLoadTimeTracker(
+        event = ORDER_DETAIL_WAITING_TIME_LOADED,
+        conditions = LoadCondition.entries.toSet(),
+        analyticsTracker = analyticsTracker
+    )
 
     private val _order = MutableStateFlow<Order?>(null)
 
@@ -218,13 +223,13 @@ class OrderDetailViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        orderDetailsTransactionLauncher.clear()
         _productList.removeObserver(productListObserver)
     }
 
     private var pluginsInformation: Map<String, WooPlugin> = HashMap()
 
     init {
+        waitingTimeTracker.start()
         launch {
             pluginsInformation = orderDetailRepository.getOrderDetailsPluginsInfo()
         }
@@ -795,12 +800,19 @@ class OrderDetailViewModel @Inject constructor(
 
     private fun fetchOrderAsync() = async {
         val fetchedOrder = orderDetailRepository.fetchOrderById(navArgs.orderId)
-        orderDetailsTransactionLauncher.onOrderFetched()
+        waitingTimeTracker.onLoaded(LoadCondition.ORDER_FETCHED)
         if (fetchedOrder != null) {
             _order.value = fetchedOrder
+            loadMissingStateNames(fetchedOrder)
             fetchOrderProducts()
         } else {
             triggerEvent(ShowSnackbar(string.order_error_fetch_generic))
+        }
+    }
+
+    private fun loadMissingStateNames(order: Order) = launch {
+        if (fetchMissingStateNames(listOf(order.billingAddress, order.shippingAddress))) {
+            reloadOrderDetails()
         }
     }
 
@@ -808,7 +820,7 @@ class OrderDetailViewModel @Inject constructor(
         if (!orderDetailRepository.fetchOrderNotes(navArgs.orderId)) {
             triggerEvent(ShowSnackbar(string.order_error_fetch_notes_generic))
         }
-        orderDetailsTransactionLauncher.onNotesFetched()
+        waitingTimeTracker.onLoaded(LoadCondition.NOTES_FETCHED)
     }
 
     private suspend fun loadOrderRefunds(): ListInfo<Refund> {
@@ -852,7 +864,7 @@ class OrderDetailViewModel @Inject constructor(
         } else if (support.isWooTaxLegacySupported()) {
             orderDetailRepository.fetchSLCreationEligibility(navArgs.orderId)
         }
-        orderDetailsTransactionLauncher.onPackageCreationEligibleFetched()
+        waitingTimeTracker.onLoaded(LoadCondition.PACKAGE_CREATION_ELIGIBLE_FETCHED)
     }
 
     private suspend fun loadShipmentTracking(
@@ -869,7 +881,7 @@ class OrderDetailViewModel @Inject constructor(
 
     private fun fetchOrderRefundsAsync() = async {
         orderDetailRepository.fetchOrderRefunds(navArgs.orderId)
-        orderDetailsTransactionLauncher.onRefundsFetched()
+        waitingTimeTracker.onLoaded(LoadCondition.REFUNDS_FETCHED)
     }
 
     private fun fetchShipmentTrackingAsync() = async {
@@ -880,21 +892,21 @@ class OrderDetailViewModel @Inject constructor(
             appPrefs.setTrackingExtensionAvailable(result == SUCCESS)
         }
 
-        orderDetailsTransactionLauncher.onShipmentTrackingFetchingCompleted()
+        waitingTimeTracker.onLoaded(LoadCondition.SHIPMENT_TRACKINGS_FETCHED)
     }
 
     private fun fetchShipmentsAsync() = async {
         if (isRevampWooShippingEnabled()) {
             shippingLabelRepository.fetchConfig(selectedSite.get(), navArgs.orderId)
         }
-        orderDetailsTransactionLauncher.onShipmentsFetchingCompleted()
+        waitingTimeTracker.onLoaded(LoadCondition.SHIPMENTS_FETCHED)
     }
 
     private fun fetchOrderShippingLabelsAsync() = async {
         if (shippingPluginSupport.await().isWooTaxLegacySupported()) {
             orderDetailRepository.fetchOrderShippingLabels(navArgs.orderId, isRevampWooShippingEnabled())
         }
-        orderDetailsTransactionLauncher.onShippingLabelFetchingCompleted()
+        waitingTimeTracker.onLoaded(LoadCondition.SHIPPING_LABEL_FETCHED)
     }
 
     private fun fetchOrderSubscriptionsAsync() = async {
@@ -907,7 +919,7 @@ class OrderDetailViewModel @Inject constructor(
                 }
             }
         }
-        orderDetailsTransactionLauncher.onSubscriptionsFetched()
+        waitingTimeTracker.onLoaded(LoadCondition.SUBSCRIPTIONS_FETCHED)
     }
 
     private suspend fun loadWooShippingShipments(): ListInfo<ShipmentUIModel> {
@@ -1083,8 +1095,21 @@ class OrderDetailViewModel @Inject constructor(
         )
     }
 
+    fun onScreenStopped() = waitingTimeTracker.abort()
+
     private suspend fun isRevampWooShippingEnabled() = shippingPluginSupport.await().isWooShippingSupported()
 
     data class ListInfo<T>(val isVisible: Boolean = true, val list: List<T> = emptyList())
     data class TrashOrder(val orderId: Long) : MultiLiveEvent.Event()
+
+    private enum class LoadCondition {
+        ORDER_FETCHED,
+        SHIPMENTS_FETCHED,
+        SHIPPING_LABEL_FETCHED,
+        NOTES_FETCHED,
+        REFUNDS_FETCHED,
+        SHIPMENT_TRACKINGS_FETCHED,
+        PACKAGE_CREATION_ELIGIBLE_FETCHED,
+        SUBSCRIPTIONS_FETCHED,
+    }
 }

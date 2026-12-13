@@ -142,6 +142,7 @@ class OrderCreateEditFormFragment :
     private var createOrderMenuItem: MenuItem? = null
     private var progressDialog: CustomProgressDialog? = null
     private var orderUpdateFailureSnackBar: Snackbar? = null
+    private var deletedProductsSnackBar: Snackbar? = null
 
     private val args: OrderCreateEditFormFragmentArgs by navArgs()
 
@@ -250,6 +251,7 @@ class OrderCreateEditFormFragment :
         super.onPause()
         progressDialog?.dismiss()
         orderUpdateFailureSnackBar?.dismiss()
+        deletedProductsSnackBar?.dismiss()
     }
 
     override fun onDestroy() {
@@ -1221,6 +1223,15 @@ class OrderCreateEditFormFragment :
             is OpenBarcodeScanningFragment -> navigateToBarcodeScanning()
             is VMKilledWhenScanningInProgress -> ToastUtils.showToast(context, event.message)
             is OnCouponRejectedByBackend -> uiMessageResolver.getSnack(stringResId = event.message).show()
+            is OnDeletedProductsRemoved -> {
+                deletedProductsSnackBar = uiMessageResolver.getIndefiniteActionSnack(
+                    // Passed as an argument, so a product name containing % isn't read as a format specifier
+                    message = "%s",
+                    event.message,
+                    actionText = getString(R.string.dismiss),
+                    actionListener = {}
+                ).also { it.show() }
+            }
             is OnTotalsSectionHeightChanged -> updateScrollViewPadding(binding, event.newHeight)
             is OnSelectedProductsSyncRequested -> syncSelectedProducts()
             is ShowCustomAmountBottomSheet -> displayCustomAmountTypeBottomSheet()

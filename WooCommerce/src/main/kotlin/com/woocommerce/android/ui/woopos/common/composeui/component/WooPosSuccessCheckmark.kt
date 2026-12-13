@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.update
 fun WooPosSuccessCheckmark(
     contentDescription: String,
     modifier: Modifier = Modifier,
-    onAnimationStageChanged: (WooPosSuccessCheckmarkAnimationStage) -> Unit = {}
 ) {
     val isInstrumentedTest = remember {
         try {
@@ -56,12 +55,12 @@ fun WooPosSuccessCheckmark(
     val animationStage = animationStateFlow.collectAsState().value
     savedAnimationStage.value = animationStage
 
-    LaunchedEffect(animationStage) {
-        onAnimationStageChanged(animationStage)
-    }
-
     val size by animateDpAsState(
-        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.CIRCLE) 166.dp else 0.dp,
+        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.CIRCLE) {
+            WOO_POS_SUCCESS_CHECKMARK_SIZE
+        } else {
+            0.dp
+        },
         label = "Circle Size"
     )
     val iconSize by animateDpAsState(
@@ -100,6 +99,8 @@ private suspend fun startSuccessCheckmarkAnimations(
     stateFlow.update { WooPosSuccessCheckmarkAnimationStage.ICON }
     stateFlow.update { WooPosSuccessCheckmarkAnimationStage.FINISHED }
 }
+
+val WOO_POS_SUCCESS_CHECKMARK_SIZE = 166.dp
 
 enum class WooPosSuccessCheckmarkAnimationStage {
     INITIAL,

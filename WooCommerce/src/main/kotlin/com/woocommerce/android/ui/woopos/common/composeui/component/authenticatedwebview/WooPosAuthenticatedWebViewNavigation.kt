@@ -16,6 +16,7 @@ import java.net.URLEncoder
 private const val WEBVIEW_ROUTE = "webview"
 private const val WEBVIEW_URL_KEY = "url"
 private const val WEBVIEW_TITLE_KEY = "title"
+internal const val WEBVIEW_DESTINATION = "$WEBVIEW_ROUTE/{$WEBVIEW_URL_KEY}?$WEBVIEW_TITLE_KEY={$WEBVIEW_TITLE_KEY}"
 
 fun NavController.navigateToWebViewScreen(url: String, title: String = "") {
     val encodedUrl = URLEncoder.encode(url, "UTF-8")
@@ -27,7 +28,7 @@ fun NavGraphBuilder.webViewScreen(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
 ) {
     composable(
-        route = "$WEBVIEW_ROUTE/{$WEBVIEW_URL_KEY}?$WEBVIEW_TITLE_KEY={$WEBVIEW_TITLE_KEY}",
+        route = WEBVIEW_DESTINATION,
         arguments = listOf(
             navArgument(WEBVIEW_URL_KEY) { type = NavType.StringType },
             navArgument(WEBVIEW_TITLE_KEY) {
@@ -56,6 +57,7 @@ fun NavGraphBuilder.webViewScreen(
             title = title,
             authenticator = viewModel.webViewAuthenticator,
             userAgent = viewModel.userAgent,
+            session = viewModel.accessSession,
             onBackClick = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
         )
     }

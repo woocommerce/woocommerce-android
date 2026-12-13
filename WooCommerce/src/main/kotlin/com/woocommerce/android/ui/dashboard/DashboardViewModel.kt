@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.dashboard
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -67,7 +66,6 @@ class DashboardViewModel @Inject constructor(
     private val appPrefsWrapper: AppPrefsWrapper,
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
-    dashboardTransactionLauncher: DashboardTransactionLauncher,
     shouldShowPrivacyBanner: ShouldShowPrivacyBanner,
     private val dashboardRepository: DashboardRepository,
     private val analyticsScheduledImportRepository: AnalyticsScheduledImportRepository,
@@ -91,8 +89,6 @@ class DashboardViewModel @Inject constructor(
             DashboardWidget.Type.POPULAR_PRODUCTS
         )
     }
-
-    val performanceObserver: LifecycleObserver = dashboardTransactionLauncher
 
     // Tracks whether the collapsing toolbar was fully expanded (vertical offset == 0) the last time the
     // dashboard was visible, so it can be restored to the same state when returning to the tab. See

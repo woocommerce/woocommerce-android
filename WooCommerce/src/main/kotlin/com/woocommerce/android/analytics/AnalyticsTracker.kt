@@ -274,6 +274,12 @@ class AnalyticsTracker private constructor(
         const val KEY_POS_ONBOARDING_STATE = "onboarding_state"
         const val KEY_API_ERROR_CODE = "api_error_code"
         const val KEY_HTTP_STATUS_CODE = "http_status_code"
+        const val KEY_STATUS_CODE = "status_code"
+        const val KEY_CODE = "code"
+        const val VALUE_REMOTE_CONFIG_HTTP_STATUS = "http_status"
+        const val VALUE_REMOTE_CONFIG_UNKNOWN_IDENTIFIER = "unknown_identifier"
+        const val VALUE_REMOTE_CONFIG_API_ERROR = "api_error"
+        const val VALUE_REMOTE_CONFIG_DECODING = "decoding"
 
         const val KEY_SORT_ORDER = "order"
         const val VALUE_DEVICE_TYPE_REGULAR = "regular"
@@ -486,6 +492,9 @@ class AnalyticsTracker private constructor(
 
         const val KEY_REFUND_IS_FULL = "is_full"
         const val KEY_REFUND_METHOD = "gateway"
+        const val KEY_REFUND_FLOW = "refund_flow"
+        const val VALUE_REFUND_FLOW_SERVER_COMPUTED = "server_computed"
+        const val VALUE_REFUND_FLOW_LOCAL = "local"
         const val KEY_AMOUNT = "amount"
         const val KEY_AMOUNT_NORMALIZED = "amount_normalized"
         const val KEY_URL_WAS_NORMALIZED_TO_HTTPS = "url_was_normalized_to_https"
@@ -571,6 +580,12 @@ class AnalyticsTracker private constructor(
         // -- Onboarding
         const val VALUE_LOGIN_ONBOARDING_IS_FINAL_PAGE = "is_final_page"
 
+        // -- Login store suggestion
+        const val KEY_UTM_CAMPAIGN = "utm_campaign"
+        const val KEY_HAS_SITE_HOST = "has_site_host"
+        const val KEY_WPCOM_LOGIN_CHECK = "wpcom_login_check"
+        const val KEY_IS_IN_ROLLOUT = "is_in_rollout"
+
         // -- Jetpack Installation
         const val VALUE_JETPACK_INSTALLATION_SOURCE_WEB = "web"
 
@@ -616,6 +631,9 @@ class AnalyticsTracker private constructor(
 
         // -- Application passwords
         const val KEY_IS_APP_IN_FOREGROUND = "is_app_in_foreground"
+        const val VALUE_STEP_BEFORE_APPROVAL = "before_approval"
+        const val VALUE_STEP_DURING_APPROVAL = "during_approval"
+        const val VALUE_STEP_AFTER_APPROVAL = "after_approval"
 
         const val VALUE_OTHER = "other"
         const val VALUE_STEP_WEB_CHECKOUT = "web_checkout"

@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.login.qrlogin
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,11 +25,11 @@ import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 
 /**
  * Fullscreen "Signing you in…" view shown while the QR exchange + site fetch + eligibility check
- * runs. Replaces a centered ProgressDialog so the screen has a consistent surface instead of a
- * small dialog floating on a scrim.
+ * runs, or "Signing you out…" while a session replace logs out. Replaces a centered ProgressDialog
+ * so the screen has a consistent surface instead of a small dialog floating on a scrim.
  */
 @Composable
-fun QrLoginAuthenticatingScreen() {
+fun QrLoginAuthenticatingScreen(@StringRes message: Int = R.string.login_qr_scanner_authenticating) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -40,7 +41,7 @@ fun QrLoginAuthenticatingScreen() {
         CircularProgressIndicator(modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(dimensionResource(id = R.dimen.major_150)))
         Text(
-            text = stringResource(id = R.string.login_qr_scanner_authenticating),
+            text = stringResource(id = message),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center

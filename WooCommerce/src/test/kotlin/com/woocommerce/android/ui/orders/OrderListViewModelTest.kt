@@ -70,6 +70,7 @@ import org.junit.Test
 import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
@@ -169,7 +170,6 @@ class OrderListViewModelTest : BaseUnitTest() {
         getWCOrderListDescriptorWithFilters = getWCOrderListDescriptorWithFilters,
         getWCOrderListDescriptorWithFiltersAndSearchQuery = getWCOrderListDescriptorWithFiltersAndSearchQuery,
         getSelectedOrderFiltersCount = getSelectedOrderFiltersCount,
-        orderListTransactionLauncher = mock(),
         analyticsTracker = analyticsTracker,
         barcodeScanningTracker = barcodeScanningTracker,
         notificationChannelsHandler = notificationChannelsHandler,
@@ -1679,6 +1679,61 @@ class OrderListViewModelTest : BaseUnitTest() {
                 )
             )
         }
+    }
+
+    @Test
+    fun `given the first page is fetched, when orders are loaded, then order list waiting time is tracked once`() {
+        // given
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+
+        // when
+        viewModel.loadOrders()
+
+        // then
+        verify(analyticsTracker, times(1)).track(
+            eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED),
+            argThat<Map<String, *>> { get(AnalyticsTracker.KEY_WAITING_TIME) is Double }
+        )
+    }
+
+    @Test
+    fun `given the first page is still fetching, when orders are loaded, then order list waiting time is not tracked`() {
+        // given
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(true))
+
+        // when
+        viewModel.loadOrders()
+
+        // then
+        verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED), any())
+    }
+
+    @Test
+    fun `given the screen is stopped, when the first page is fetched, then order list waiting time is not tracked`() {
+        // given
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(MutableLiveData(false))
+        viewModel.onScreenStopped()
+
+        // when
+        viewModel.loadOrders()
+
+        // then
+        verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED), any())
+    }
+
+    @Test
+    fun `given the screen is stopped mid-load, when the first page is fetched, then order list waiting time is not tracked`() {
+        // given
+        val isFetchingFirstPage = MutableLiveData(true)
+        whenever(pagedListWrapper.isFetchingFirstPage).doReturn(isFetchingFirstPage)
+        viewModel.loadOrders()
+        viewModel.onScreenStopped()
+
+        // when
+        isFetchingFirstPage.value = false
+
+        // then
+        verify(analyticsTracker, never()).track(eq(AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED), any())
     }
 
     private fun givenActiveSearchQuery(query: String) {

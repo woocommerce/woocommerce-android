@@ -26,9 +26,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideScreen
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 
 @Composable
@@ -43,7 +45,13 @@ fun WooPosSplashScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit) {
 
     when (val currentState = state.value) {
         is WooPosSplashState.Loading -> {
-            Loading()
+            WooPosLoadingScreen()
+        }
+        is WooPosSplashState.OnboardingGuide -> {
+            WooPosOnboardingGuideScreen(
+                onStartPos = viewModel::onOnboardingGuideCompleted,
+                onExitPos = { onNavigationEvent(WooPosNavigationEvent.BackFromSplashClicked) },
+            )
         }
         is WooPosSplashState.Syncing,
         is WooPosSplashState.SyncPreparing,
@@ -96,21 +104,12 @@ internal fun WooPosSplashNavigationEffect(
             is WooPosSplashState.NotEligible ->
                 onNavigationEvent(WooPosNavigationEvent.OpenEligibilityScreenFromSplash(state.reason))
             is WooPosSplashState.Loading,
+            is WooPosSplashState.OnboardingGuide,
             is WooPosSplashState.Syncing,
             is WooPosSplashState.SyncPreparing,
             is WooPosSplashState.SyncProgress,
             is WooPosSplashState.SyncFailed -> Unit
         }
-    }
-}
-
-@Composable
-private fun Loading() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
     }
 }
 
@@ -232,7 +231,7 @@ private fun SyncFailed(
 @WooPosPreview
 fun WooPosSplashScreenLoadingPreview() {
     WooPosTheme {
-        Loading()
+        WooPosLoadingScreen()
     }
 }
 

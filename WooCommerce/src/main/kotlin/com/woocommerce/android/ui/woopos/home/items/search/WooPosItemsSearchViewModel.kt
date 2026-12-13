@@ -239,9 +239,11 @@ class WooPosItemsSearchViewModel @Inject constructor(
                     is ParentToChildrenEvent.RemoveProductsClicked -> Unit
                     is ParentToChildrenEvent.ProductsRemoved -> Unit
                     is ParentToChildrenEvent.MissingVariationEvent -> Unit
+                    is ParentToChildrenEvent.ReceiptPrinterConnected -> Unit
+                    ParentToChildrenEvent.CreateCouponClicked -> Unit
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected -> Unit
                     is ParentToChildrenEvent.SettingsEvent -> Unit
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
-                    is ParentToChildrenEvent.ShowCustomAmountForm -> Unit
                     is ParentToChildrenEvent.ItemClickedInItemsList -> {
                         if (event.itemData is ItemClickedData.Product.Variation &&
                             searchHelper.isSearchOpen()

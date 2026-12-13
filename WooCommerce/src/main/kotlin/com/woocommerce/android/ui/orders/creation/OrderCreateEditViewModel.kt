@@ -12,6 +12,7 @@ import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.AppPrefs
+import com.woocommerce.android.R
 import com.woocommerce.android.R.string
 import com.woocommerce.android.WooException
 import com.woocommerce.android.analytics.AnalyticsEvent
@@ -216,6 +217,7 @@ class OrderCreateEditViewModel @Inject constructor(
     private val wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler,
     private val isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported,
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
+    private val getDeletedOrderItems: GetDeletedOrderItems,
     dateUtils: DateUtils,
     autoSyncOrder: AutoSyncOrder,
     autoSyncPriceModifier: AutoSyncPriceModifier,
@@ -1496,15 +1498,16 @@ class OrderCreateEditViewModel @Inject constructor(
                             )
 
                         is OrderUpdateStatus.Failed -> {
-                            if (updateStatus.isInvalidCouponFailure()) {
-                                _orderDraft.update { currentDraft -> currentDraft.copy(couponLines = emptyList()) }
-                                triggerEvent(OnCouponRejectedByBackend)
-                            } else {
-                                viewState = viewState.copy(
-                                    isUpdatingOrderDraft = false,
-                                    showOrderUpdateSnackbar = true,
-                                    isRecalculateNeeded = viewState.isTwoPaneLayout
-                                )
+                            when {
+                                updateStatus.isInvalidCouponFailure() -> {
+                                    _orderDraft.update { currentDraft -> currentDraft.copy(couponLines = emptyList()) }
+                                    triggerEvent(OnCouponRejectedByBackend)
+                                }
+
+                                updateStatus.isInvalidProductFailure() && mode is Mode.Creation ->
+                                    removeDeletedNewItems()
+
+                                else -> showOrderUpdateFailure()
                             }
                             trackOrderSyncFailed(updateStatus.throwable)
                         }
@@ -1513,7 +1516,7 @@ class OrderCreateEditViewModel @Inject constructor(
                             viewState = viewState.copy(
                                 isUpdatingOrderDraft = false,
                                 showOrderUpdateSnackbar = false,
-                                isEditable = isOrderEditable(updateStatus)
+                                isEditable = isOrderEditable(updateStatus.order)
                             )
                             try {
                                 ignoreIfOrderJustUpdatedFromRemote = true
@@ -1579,8 +1582,50 @@ class OrderCreateEditViewModel @Inject constructor(
     private fun OrderUpdateStatus.Failed.isInvalidCouponFailure() =
         (this.throwable as? WooException)?.error?.type == WooErrorType.INVALID_COUPON
 
-    private fun isOrderEditable(updateStatus: OrderUpdateStatus.Succeeded) =
-        (updateStatus.order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
+    private fun OrderUpdateStatus.Failed.isInvalidProductFailure() =
+        (this.throwable as? WooException)?.error?.type == WooErrorType.INVALID_PRODUCT_ID
+
+    private fun showOrderUpdateFailure() {
+        viewState = viewState.copy(
+            isUpdatingOrderDraft = false,
+            showOrderUpdateSnackbar = true,
+            isRecalculateNeeded = viewState.isTwoPaneLayout
+        )
+    }
+
+    // The store rejects a new item whose product was deleted without saying which one,
+    // and the user can't remove items that aren't synced yet, so find and remove them here.
+    private suspend fun removeDeletedNewItems() {
+        val deletedIds = getDeletedOrderItems(_orderDraft.value.items.filterNot { it.isSynced() })
+            .map { it.uniqueId }
+            .toSet()
+        fun Order.Item.isDeletedNewItem() = !isSynced() && uniqueId in deletedIds
+
+        val removedItems = _orderDraft.value.items.filter { it.isDeletedNewItem() }
+        if (removedItems.isEmpty()) {
+            showOrderUpdateFailure()
+            return
+        }
+
+        viewState = viewState.copy(isUpdatingOrderDraft = false, isEditable = isOrderEditable(_orderDraft.value))
+        _orderDraft.update { draft -> draft.updateItems(draft.items.filterNot { it.isDeletedNewItem() }) }
+        _pendingSelectedItems.value = _orderDraft.value.selectedItems()
+        val names = removedItems.joinToString { item ->
+            item.attributesDescription.takeIf { it.isNotEmpty() }?.let { "${item.name} ($it)" } ?: item.name
+        }
+        triggerEvent(
+            OnDeletedProductsRemoved(
+                resourceProvider.getPluralString(
+                    R.plurals.order_sync_deleted_products_removed,
+                    removedItems.size,
+                    names
+                )
+            )
+        )
+    }
+
+    private fun isOrderEditable(order: Order) =
+        (order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
 
     private fun trackOrderCreationFailure(it: Throwable) {
         tracker.track(
@@ -2186,6 +2231,8 @@ object OnCouponRejectedByBackend : Event() {
     @StringRes
     val message: Int = string.order_sync_coupon_removed
 }
+
+data class OnDeletedProductsRemoved(val message: String) : Event()
 
 data class OnTotalsSectionHeightChanged(
     val newHeight: Int

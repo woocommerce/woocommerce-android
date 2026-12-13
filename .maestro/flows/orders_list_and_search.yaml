@@ -4,7 +4,7 @@
 #
 # Verifies:
 #   - Orders list loads with order data
-#   - Search for an order by number or keyword
+#   - Search for an order by number and by customer name, and a search with no results
 #   - Scrolling loads the next page of orders
 appId: com.woocommerce.android
 name: "Orders - List and search"
@@ -125,6 +125,47 @@ tags:
     label: "Non-matching order is filtered out (search actually ran)"
 
 - takeScreenshot: orders_search_results
+
+# The lab store's orders are billed to "Maestro Order 001" to "Maestro Order 100".
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "order_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "order_list_search_field"
+- inputText: "Maestro Order 030"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      text: "Maestro Order 030"
+      childOf:
+        id: "order_list"
+    timeout: 15000
+    label: "Searching by customer name finds the order"
+- assertNotVisible:
+    text: "#\\d+"
+    childOf:
+      id: "order_list"
+    index: 1
+    label: "Searching by customer name finds only that order"
+- takeScreenshot: orders_search_customer_name
+
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "order_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "order_list_search_field"
+- inputText: "${SUITE_RUN_ID} no order"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "order_list_empty"
+    timeout: 15000
+    label: "A search that matches no order shows the empty state"
+- takeScreenshot: orders_search_no_results
 
 # Go back from search
 - back
