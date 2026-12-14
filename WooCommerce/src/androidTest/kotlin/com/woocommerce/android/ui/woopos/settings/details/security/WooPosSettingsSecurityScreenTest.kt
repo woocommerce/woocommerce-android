@@ -39,6 +39,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -46,7 +47,6 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,10 +87,10 @@ class WooPosSettingsSecurityScreenTest {
 
     @Test
     fun lockRowsCoverTheCardFromEdgeToEdgeUpToEachDivider() {
-        val size = DpSize(1024.dp, 680.dp)
-        val breakpoint = WooPosBreakpoint.SmallTablet
-        renderSecurity(size, 1f, dark = false, breakpoint)
-        val cardWidth = size.width - WooPosSpacing.Medium.resolveFor(breakpoint) * 2
+        renderSecurity(DpSize(1024.dp, 680.dp), 1f, dark = false, WooPosBreakpoint.SmallTablet)
+        val card = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_settings))
+            .onParent()
+            .getUnclippedBoundsInRoot()
         val rows = listOf(
             R.string.woopos_security_lock_on_background,
             R.string.woopos_security_lock_after_sale,
@@ -99,7 +99,10 @@ class WooPosSettingsSecurityScreenTest {
             composeTestRule.onNodeWithText(context.getString(it)).getUnclippedBoundsInRoot()
         }
 
-        rows.forEach { assertThat(it.width.value).isCloseTo(cardWidth.value, offset(1f)) }
+        rows.forEach { row ->
+            assertThat(row.left).isEqualTo(card.left)
+            assertThat(row.right).isEqualTo(card.right)
+        }
         rows.zipWithNext { previous, next ->
             assertThat((next.top - previous.bottom).value).isBetween(0f, 2f)
         }
