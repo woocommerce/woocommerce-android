@@ -273,6 +273,37 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given a card refund, when it ends after inactivity, then lock starts a fresh interval`() = runTest {
+        val refundOwner = PaymentOwner()
+        startInactivityTimer()
+        autoLock.onPaymentActivityChanged(refundOwner, PaymentActivity.Refund)
+        runCurrent()
+
+        advanceTimeBy(ONE_MINUTE + 1)
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE + 1)
+        autoLock.lockManually()
+        verify(accessSession, never()).lock(any())
+
+        autoLock.onPaymentActivityChanged(refundOwner, PaymentActivity.Idle)
+        autoLock.onAppForegrounded()
+        runCurrent()
+        advanceTimeBy(ONE_MINUTE)
+        verify(accessSession, never()).lock(any())
+        advanceTimeBy(1)
+        verify(accessSession).lock(LockReason.INACTIVITY)
+    }
+
+    @Test
+    fun `given a card refund, when POS goes to background, then POS locks and the refund stays active`() = runTest {
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Refund)
+
+        autoLock.onAppBackgrounded()
+
+        verify(accessSession).lock(LockReason.BACKGROUND)
+        assertThat(autoLock.isPaymentInProgress.value).isTrue()
+    }
+
+    @Test
     fun `given background locking is on, when the app goes to background, then POS locks`() = runTest {
         // WHEN
         autoLock.onAppBackgrounded()

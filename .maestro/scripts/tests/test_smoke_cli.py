@@ -25,14 +25,37 @@ LAB_STORE_ENV = {
 }
 
 
-def release_app_stub(directory: Path, record: Path) -> Path:
-    """Stand in for ensure_release_app.py so runner tests never call GitHub or install anything."""
+INSUFFICIENT_STORAGE_ERROR = (
+    "adb: failed to install WooCommerce.apk: "
+    "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location]"
+)
+
+
+def release_app_stub(directory: Path, record: Path, failure: str = "") -> Path:
+    """Stand in for ensure_release_app.py so runner tests never call GitHub or install anything.
+
+    failure "install" fails every --apk install; "upgrade" fails the upgrade setup and then
+    the --apk install that puts the build back, as a device without free space does.
+    """
     stub = directory / "ensure-release-app"
+    upgrade_marker = directory / "upgrade-attempted"
     body = (
         "#!/usr/bin/env python3\n"
-        "import sys\n"
+        "import pathlib, sys\n"
         f"with open({str(record)!r}, 'a', encoding='utf-8') as handle:\n"
         "    handle.write('RELEASE_APP:' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        f"failure = {failure!r}\n"
+        f"marker = pathlib.Path({str(upgrade_marker)!r})\n"
+        "def fail():\n"
+        f"    print('Production release app check failed: ' + {INSUFFICIENT_STORAGE_ERROR!r}, file=sys.stderr)\n"
+        "    sys.exit(1)\n"
+        "if failure == 'install' and '--apk' in sys.argv:\n"
+        "    fail()\n"
+        "if failure == 'upgrade' and '--latest-release' in sys.argv:\n"
+        "    marker.touch()\n"
+        "    fail()\n"
+        "if failure == 'upgrade' and '--apk' in sys.argv and marker.exists():\n"
+        "    fail()\n"
     )
     stub.write_text(body)
     stub.chmod(0o755)
@@ -294,6 +317,13 @@ class SmokeCliContractTest(unittest.TestCase):
         failing_flows: tuple[str, ...] = (),
         attached_devices: tuple[str, ...] = ("emulator-5554",),
         hierarchies: dict[str, dict[str, str]] | None = None,
+        release_app_failure: str = "",
+        failing_adb_command: str = "",
+        lost_device_flow: str = "",
+        lost_device_adb_command: str = "",
+        maestro_seconds: float = 0,
+        started_avd: str = "",
+        maestro_output_line: str = "",
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -307,13 +337,19 @@ class SmokeCliContractTest(unittest.TestCase):
         if device_store_host:
             store_marker.write_text(device_store_host + "\n")
         first_attempt_marker = temporary_path / "first-attempt-failed"
+        # Once this exists, the device is gone: adb no longer lists it and every other adb
+        # command fails, as with an emulator that was killed.
+        device_lost_marker = temporary_path / "device-lost"
 
         maestro = fake_bin / "maestro"
         maestro.write_text(
             "#!/bin/sh\n"
             "if [ \"${1:-}\" = --version ]; then printf '%s\\n' '2.9.0'; exit 0; fi\n"
-            f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
+            + (f"printf '%s\\n' '{maestro_output_line}'\n" if maestro_output_line else "")
+            + f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
             f"env | grep -E '^(MAESTRO_)?WOO_' | sort >> '{maestro_args}'\n"
+            # A flow that takes a while shows whether another flow started meanwhile.
+            + (f"sleep {maestro_seconds}\nprintf 'DONE:%s\\n' \"$*\" >> '{maestro_args}'\n" if maestro_seconds else "")
             + hierarchy_snippets(temporary_path, hierarchies or {})
             # Maestro 2.9.0 writes named screenshots under --debug-output, in a
             # directory named after the flow, never into the working directory.
@@ -335,6 +371,11 @@ class SmokeCliContractTest(unittest.TestCase):
             )
             + "".join(f"case \"$*\" in *{name}.yaml*) exit 1 ;; esac\n" for name in failing_flows)
             + (
+                f"case \"$*\" in *{lost_device_flow}.yaml*) : > '{device_lost_marker}'; exit 1 ;; esac\n"
+                if lost_device_flow
+                else ""
+            )
+            + (
                 f"if [ ! -f '{first_attempt_marker}' ]; then\n"
                 f"  : > '{first_attempt_marker}'\n"
                 "  exit 1\n"
@@ -347,10 +388,50 @@ class SmokeCliContractTest(unittest.TestCase):
         java = fake_bin / "java"
         java.write_text("#!/bin/sh\nprintf '%s\\n' 'openjdk version \"21.0.8\"' >&2\n")
         java.chmod(0o755)
+        android_home = temporary_path / "android-sdk"
+        avd_booted_marker = temporary_path / "avd-booted"
+        if started_avd:
+            # The runner starts this AVD itself; it boots as the first attached serial.
+            (android_home / "emulator").mkdir(parents=True)
+            emulator = android_home / "emulator" / "emulator"
+            emulator.write_text(
+                "#!/bin/sh\n"
+                f"if [ \"${{1:-}}\" = -list-avds ]; then printf '%s\\n' '{started_avd}'; else : > '{avd_booted_marker}'; fi\n"
+                "exit 0\n"
+            )
+            emulator.chmod(0o755)
         adb = fake_bin / "adb"
         adb.write_text(
             "#!/bin/sh\n"
-            "if printf '%s\\n' \"$*\" | grep -q 'cat /data/local/tmp/woo-maestro-store'; then\n"
+            + (
+                # Shutting the emulator down makes adb stop listing it, like the real one.
+                f"case \"$*\" in devices) printf 'List of devices attached\\n'; "
+                f"if [ -f '{avd_booted_marker}' ] && [ ! -f '{device_lost_marker}' ]; then printf 'emulator-5554\\tdevice\\n'; fi; exit 0 ;; "
+                f"*'emu kill'*) : > '{device_lost_marker}'; exit 0 ;; "
+                f"*'emu avd name'*) printf '%s\\n' '{started_avd}'; exit 0 ;; "
+                "*'getprop sys.boot_completed'*) printf '1\\n'; exit 0 ;; esac\n"
+                if started_avd
+                else ""
+            )
+            + (
+                f"if printf '%s\\n' \"$*\" | grep -q '{lost_device_adb_command}'; then : > '{device_lost_marker}'; fi\n"
+                if lost_device_adb_command
+                else ""
+            )
+            + f"if [ -f '{device_lost_marker}' ]; then\n"
+            "  if [ \"${1:-}\" = devices ]; then printf 'List of devices attached\\n'; exit 0; fi\n"
+            "  echo \"error: device not found\" >&2\n"
+            "  exit 1\n"
+            "fi\n"
+            + (
+                f"if printf '%s\\n' \"$*\" | grep -q '{failing_adb_command}'; then\n"
+                "  echo 'error: device offline' >&2\n"
+                "  exit 1\n"
+                "fi\n"
+                if failing_adb_command
+                else ""
+            )
+            + "if printf '%s\\n' \"$*\" | grep -q 'cat /data/local/tmp/woo-maestro-store'; then\n"
             f"  cat '{store_marker}' 2>/dev/null\n"
             "  exit 0\n"
             "fi\n"
@@ -398,8 +479,9 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_OUTPUT_DIR": str(temporary_path / "output"),
                 "WOO_MAESTRO_SEED_SCRIPT": str(seed_script),
                 "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
-                    release_app_stub(temporary_path, maestro_args)
+                    release_app_stub(temporary_path, maestro_args, release_app_failure)
                 ),
+                "ANDROID_HOME": str(android_home),
                 **env_overrides,
             }
         )
@@ -454,6 +536,214 @@ class SmokeCliContractTest(unittest.TestCase):
         latest = lines.index("RELEASE_APP:--device emulator-5554 --latest-release")
         upgrade = lines.index("RELEASE_APP:--device emulator-5554 --upgrade-to /tmp/WooCommerce-vanilla-release.apk")
         self.assertLess(latest, upgrade)
+
+    def flow_list(self, *names: str) -> str:
+        """A JUnit report that makes --rerun-failed run these flows in this order."""
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        report = Path(temporary_directory.name) / "flows.xml"
+        report.write_text(
+            "<testsuite>"
+            + "".join(f'<testcase name="{name}"><failure message="failed" /></testcase>' for name in names)
+            + "</testsuite>",
+            encoding="utf-8",
+        )
+        return str(report)
+
+    def test_interrupted_run_names_the_cause_and_how_to_finish_the_remaining_flows(self) -> None:
+        flows = self.flow_list("dashboard_stats", "install_upgrade", "orders_list_and_search")
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            release_app_failure="upgrade",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 1, maestro_args)
+        self.assertEqual(maestro_runs(maestro_args, "orders_list_and_search.yaml"), [], maestro_args)
+        self.assertIn("--- Run interrupted", result.stdout)
+        self.assertIn("Stopped at: [2/3] install_upgrade", result.stdout)
+        self.assertIn(
+            "Cause:      the upgrade could not be set up, and putting the --apk build back on emulator-5554 failed: "
+            + INSUFFICIENT_STORAGE_ERROR,
+            result.stdout,
+        )
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+
+        run_dir = next(output.iterdir())
+        remaining = run_dir / "remaining.xml"
+        self.assertIn(f"  .maestro/scripts/run-smoke-tests.sh --rerun-failed {remaining} ", result.stdout)
+        self.assertIn("--repeat 1 ", result.stdout)
+        remaining_text = remaining.read_text(encoding="utf-8")
+        self.assertLess(remaining_text.index('name="install_upgrade"'), remaining_text.index('name="orders_list_and_search"'))
+        self.assertNotIn("dashboard_stats", remaining_text)
+
+        reports = report_texts(output)
+        self.assertIn('<testcase classname="maestro.1" name="dashboard_stats"', reports["report.xml"])
+        self.assertIn('<error message="INTERRUPTED">', reports["report.xml"])
+        self.assertIn('errors="1" skipped="1"', reports["report.xml"])
+        self.assertIn("INSUFFICIENT_STORAGE", reports["report.html"])
+        self.assertIn("Run interrupted", reports["report.html"])
+        self.assertIn("PASS|1|dashboard_stats|", (run_dir / "tmp" / "results.log").read_text(encoding="utf-8"))
+
+    def test_unexpected_command_failure_is_reported_with_its_location(self) -> None:
+        result, _, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_adb_command="pm clear",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
+        )
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8") == "")
+
+    def test_unexpected_failure_on_an_emulator_the_runner_started_names_the_command(self) -> None:
+        # Cleanup shuts that emulator down before the summary, which must not read as lost.
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "Test_Phone_AVD",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_adb_command="pm clear",
+            attached_devices=(),
+            started_avd="Test_Phone_AVD",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--- Starting the Test_Phone_AVD emulator", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
+        )
+        self.assertNotIn("lost the connection", result.stdout)
+
+    def test_device_lost_mid_flow_stops_the_run_and_keeps_that_flow_for_the_resume(self) -> None:
+        flows = self.flow_list("dashboard_stats", "orders_list_and_search", "products_list_and_sort")
+
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="orders_list_and_search",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "orders_list_and_search.yaml")), 1, maestro_args)
+        self.assertNotIn("retrying once", result.stdout)
+        self.assertEqual(maestro_runs(maestro_args, "products_list_and_sort.yaml"), [], maestro_args)
+        self.assertIn("Stopped at: [2/3] orders_list_and_search", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554 during the flow", result.stdout)
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+        run_dir = next(output.iterdir())
+        remaining_text = (run_dir / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="orders_list_and_search"', remaining_text)
+        self.assertIn('name="products_list_and_sort"', remaining_text)
+        self.assertNotIn("dashboard_stats", remaining_text)
+        self.assertNotIn("orders_list_and_search", (run_dir / "tmp" / "results.log").read_text(encoding="utf-8"))
+
+    def test_device_lost_during_the_last_flow_still_reports_the_interruption(self) -> None:
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="dashboard_stats",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(maestro_runs(maestro_args, "dashboard_stats.yaml")), 1, maestro_args)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554 during the flow", result.stdout)
+        self.assertIn('name="dashboard_stats"', (next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8"))
+
+    def test_device_lost_between_flows_is_named_instead_of_the_adb_command(self) -> None:
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_adb_command="pm clear",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Stopped at: [1/1] dashboard_stats", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5554\n", result.stdout)
+
+    def test_resume_command_keeps_the_output_dir(self) -> None:
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        output_root = Path(temporary_directory.name) / "custom output"
+
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--output-dir",
+            str(output_root),
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            lost_device_flow="dashboard_stats",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        remaining = next(output_root.iterdir()) / "remaining.xml"
+        self.assertIn(
+            f"--rerun-failed '{remaining}' ",
+            result.stdout,
+        )
+        self.assertIn(f"--output-dir '{output_root}' ", result.stdout)
+
+    def test_run_that_stops_before_the_first_flow_says_to_run_the_same_command_again(self) -> None:
+        result, maestro_args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            release_app_failure="install",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(maestro_runs(maestro_args, "dashboard_stats.yaml"), [])
+        self.assertIn("--- Run stopped before the first flow", result.stdout)
+        self.assertIn(
+            "Cause: could not install the --apk build on emulator-5554: " + INSUFFICIENT_STORAGE_ERROR, result.stdout
+        )
+        self.assertIn("  .maestro/scripts/run-smoke-tests.sh .maestro/flows/dashboard_stats.yaml", result.stdout)
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").exists())
+
+    def test_completed_run_does_not_report_an_interruption(self) -> None:
+        result, _, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_flows=("dashboard_stats",),
+        )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("interrupted", result.stdout.lower())
+        self.assertNotIn("Run stopped", result.stdout)
+        self.assertFalse((next(output.iterdir()) / "remaining.xml").exists())
+        self.assertNotIn("Run interrupted", report_texts(output)["report.html"])
 
     def test_wpcom_email_verification_skips_retry_and_remaining_same_store_flows(self) -> None:
         shared = ("login_not_woo_store", "hub_menu_admin_and_store", "google_for_woo")
@@ -923,7 +1213,7 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertIn("The selection has POS flows, which need a tablet. Pass --pos-device", result.stderr)
         self.assertFalse(adb_marker.exists())
 
-    def test_pos_flows_run_last_on_the_pos_device(self) -> None:
+    def run_phone_and_pos_flows(self, *extra_args: str, **harness: object):
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
         report = Path(temporary_directory.name) / "report.xml"
@@ -934,32 +1224,117 @@ class SmokeCliContractTest(unittest.TestCase):
             "</testsuite></testsuites>",
             encoding="utf-8",
         )
-
-        result, args, _ = self.run_with_recorded_maestro_args(
+        return self.run_with_recorded_maestro_args(
             "--device",
             "emulator-5554",
             "--pos-device",
             "emulator-5556",
             "--rerun-failed",
             str(report),
-            env_overrides={
-                "MAESTRO_WOO_LAB_JETPACK_STORE_URL": "https://lab.example.com/",
-                "MAESTRO_WOO_LAB_WPCOM_EMAIL": "lab@example.com",
-                "MAESTRO_WOO_LAB_WPCOM_PASSWORD": "lab-password",
-            },
+            *extra_args,
+            env_overrides=LAB_STORE_ENV,
             attached_devices=("emulator-5554", "emulator-5556"),
+            **harness,
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        runs = [line for line in args.splitlines() if line.startswith("ARGS:")]
-        self.assertEqual(2, len(runs))
-        self.assertIn("--device emulator-5554", runs[0])
-        self.assertTrue(runs[0].endswith("hub_menu_settings.yaml"))
-        self.assertIn("--device emulator-5556", runs[1])
-        self.assertTrue(runs[1].endswith("pos_search_and_coupons.yaml"))
+    def test_pos_flows_run_on_the_pos_device_at_the_same_time_as_the_phone_flows(self) -> None:
+        result, args, output = self.run_phone_and_pos_flows(maestro_seconds=2)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        events = [line for line in args.splitlines() if line.startswith(("ARGS:", "DONE:"))]
+        self.assertEqual(4, len(events), args)
+        # Both flows start before either one finishes.
+        self.assertTrue(events[0].startswith("ARGS:") and events[1].startswith("ARGS:"), events)
+        phone_run = next(line for line in events if line.startswith("ARGS:") and "hub_menu_settings.yaml" in line)
+        pos_run = next(line for line in events if line.startswith("ARGS:") and "pos_search_and_coupons.yaml" in line)
+        self.assertIn("--device emulator-5554", phone_run)
+        self.assertIn("--device emulator-5556", pos_run)
         for serial in ("emulator-5554", "emulator-5556"):
             self.assertIn(f"ADB:-s {serial} shell settings put secure autofill_service null", args)
             self.assertIn(f"ADB:-s {serial} shell settings put secure autofill_service {GOOGLE_AUTOFILL_SERVICE}", args)
+
+        self.assertIn("--- Running 2 flows in parallel: one on the phone, one on the POS tablet", result.stdout)
+        self.assertIn("phone │ 1 flow(s) x 1 on emulator-5554", result.stdout)
+        self.assertIn("pos   │ 1 flow(s) x 1 on emulator-5556", result.stdout)
+        self.assertIn("phone │ [1/1] hub_menu_settings (repeat 1/1)", result.stdout)
+        self.assertIn("pos   │ [1/1] pos_search_and_coupons (repeat 1/1)", result.stdout)
+        self.assertIn("phone │ --- The phone lane finished: 1 passed (0 flaky), 0 failed", result.stdout)
+        self.assertIn("Result: 2 passed (0 flaky), 0 failed out of 2 flow executions", result.stdout)
+        # The report keeps run order, whichever lane finished first.
+        report = report_texts(output)["report.xml"]
+        self.assertLess(report.index('name="hub_menu_settings"'), report.index('name="pos_search_and_coupons"'))
+
+    def test_no_parallel_runs_the_pos_flows_after_the_phone_flows(self) -> None:
+        result, args, _ = self.run_phone_and_pos_flows("--no-parallel", maestro_seconds=1)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        events = [line for line in args.splitlines() if line.startswith(("ARGS:", "DONE:"))]
+        self.assertEqual(4, len(events), args)
+        self.assertTrue(events[0].startswith("ARGS:") and events[0].endswith("hub_menu_settings.yaml"), events)
+        self.assertTrue(events[1].startswith("DONE:") and events[1].endswith("hub_menu_settings.yaml"), events)
+        self.assertIn("--device emulator-5556", events[2])
+        self.assertTrue(events[2].endswith("pos_search_and_coupons.yaml"), events)
+        self.assertNotIn("in parallel", result.stdout)
+        self.assertNotIn("│", result.stdout)
+        self.assertIn("[phone 1/1] hub_menu_settings (repeat 1/1)", result.stdout)
+        self.assertIn("--- Running the POS flows on emulator-5556", result.stdout)
+        self.assertIn("[pos 1/1] pos_search_and_coupons (repeat 1/1)", result.stdout)
+
+    def test_a_verification_challenge_in_the_phone_lane_skips_the_pos_lane_logins(self) -> None:
+        hierarchies = {
+            "hub_menu_settings.yaml": {
+                "hub_menu_settings/screen-hierarchy/step-002-wait.json": CLEAN_HIERARCHY,
+                "hub_menu_settings/screen-hierarchy/step-010-assert.json": EMAIL_CODE_HIERARCHY,
+            }
+        }
+
+        result, args, _ = self.run_phone_and_pos_flows("--no-parallel", "--no-record", hierarchies=hierarchies)
+
+        self.assertEqual(maestro_runs(args, "pos_search_and_coupons.yaml"), [], result.stdout)
+        self.assertIn(
+            "(skipped: WordPress.com requested an email verification code for the lab store account",
+            result.stdout,
+        )
+
+    def test_a_lane_that_stops_leaves_the_other_lane_to_finish_and_names_only_its_own_remaining_flows(self) -> None:
+        flows = self.flow_list("install_upgrade", "hub_menu_settings", "pos_search_and_coupons")
+
+        result, args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--pos-device",
+            "emulator-5556",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            attached_devices=("emulator-5554", "emulator-5556"),
+            release_app_failure="upgrade",
+            maestro_seconds=1,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(maestro_runs(args, "hub_menu_settings.yaml"), [], args)
+        self.assertEqual(len(maestro_runs(args, "pos_search_and_coupons.yaml")), 1, args)
+        self.assertIn("--- Run interrupted", result.stdout)
+        self.assertIn("Stopped at: [phone 1/2] install_upgrade", result.stdout)
+        self.assertIn(
+            "Cause:      the upgrade could not be set up, and putting the --apk build back on emulator-5554 failed: "
+            + INSUFFICIENT_STORAGE_ERROR
+            + " (in the phone lane)",
+            result.stdout,
+        )
+        self.assertIn("Finished:   1 of 3 flow executions (1 passed, 0 failed)", result.stdout)
+        self.assertIn("--pos-device emulator-5556", result.stdout)
+
+        run_dir = next(output.iterdir())
+        remaining_text = (run_dir / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="install_upgrade"', remaining_text)
+        self.assertIn('name="hub_menu_settings"', remaining_text)
+        self.assertNotIn("pos_search_and_coupons", remaining_text)
+        report = report_texts(output)["report.xml"]
+        self.assertIn('name="pos_search_and_coupons"', report)
+        self.assertIn('<error message="INTERRUPTED">', report)
 
     def test_a_rerun_of_only_pos_flows_runs_them_on_the_pos_device(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
@@ -1151,6 +1526,21 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("primary locale is es-ES; Maestro flows require English", result.stderr)
         self.assertEqual(args, "")
+
+    def test_pass_through_a_recovery_step_counts_as_passed_and_flaky(self) -> None:
+        result, _, output_root = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            maestro_output_line="✅ Run recovery_dismiss_dialog.yaml",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("1 passed (1 flaky), 0 failed", result.stdout)
+        report = next(output_root.glob("*/report.xml")).read_text(encoding="utf-8")
+        self.assertIn('<property name="maestro.status" value="FLAKY_RECOVERY"/>', report)
 
     def test_pass_on_retry_is_reported_as_flaky_without_failing_the_run(self) -> None:
         env = {

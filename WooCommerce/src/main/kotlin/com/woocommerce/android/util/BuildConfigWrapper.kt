@@ -8,5 +8,6 @@ import javax.inject.Inject
 class BuildConfigWrapper @Inject constructor() {
     val debug = BuildConfig.DEBUG
     val versionName = BuildConfig.VERSION_NAME
+    val applicationId = BuildConfig.APPLICATION_ID
     val isSupportSession = BuildConfig.DEBUG && BuildConfig.SUPPORT_SESSION
 }

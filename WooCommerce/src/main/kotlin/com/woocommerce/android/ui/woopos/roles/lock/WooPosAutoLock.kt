@@ -37,7 +37,7 @@ class WooPosAutoLock @Inject constructor(
     private var inactivityDeadline: Long? = null
     internal class PaymentOwner
 
-    internal enum class PaymentActivity { Idle, Collecting, TapToPay }
+    internal enum class PaymentActivity { Idle, Collecting, TapToPay, Refund }
 
     private val activePayments = mutableMapOf<PaymentOwner, PaymentActivity>()
     private val _isPaymentInProgress = MutableStateFlow(false)
@@ -90,8 +90,17 @@ class WooPosAutoLock @Inject constructor(
     }
 
     internal fun onPaymentActivityChanged(owner: PaymentOwner, activity: PaymentActivity) {
-        if (activity == PaymentActivity.Idle) activePayments.remove(owner) else activePayments[owner] = activity
+        val finishedRefund = if (activity == PaymentActivity.Idle) {
+            activePayments.remove(owner) == PaymentActivity.Refund
+        } else {
+            activePayments[owner] = activity
+            false
+        }
         _isPaymentInProgress.value = activePayments.isNotEmpty()
+        if (finishedRefund && activePayments.isEmpty()) {
+            inactivityDeadline = null
+            onUserActivity()
+        }
     }
 
     suspend fun onAppBackgrounded() {

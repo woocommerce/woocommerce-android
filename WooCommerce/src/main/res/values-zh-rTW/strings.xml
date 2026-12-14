@@ -1,11 +1,130 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-Translation-Revision-Date: 2026-11-17 09:58:37+0000
+Translation-Revision-Date: 2026-12-01 09:55:52+0000
 Plural-Forms: nplurals=1; plural=0;
 Generator: GlotPress/2.4.0-alpha
 Language: zh_TW
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="woopos_receipt_notes">備註</string>
+    <string name="woopos_receipt_amount_paid">付款金額</string>
+    <string name="woopos_receipt_taxes">稅金</string>
+    <string name="woopos_receipt_shipping">運費</string>
+    <string name="woopos_receipt_discount_with_coupons">折扣 (%1$s)</string>
+    <string name="woopos_receipt_discount">折扣</string>
+    <string name="woopos_receipt_subtotal">小計</string>
+    <string name="woopos_receipt_item_and_quantity">%1$sx%2$s</string>
+    <string name="woopos_receipt_item_with_attributes">%1$s。 %2$s</string>
+    <string name="woopos_receipt_card_brand_and_last4">%1$s - %2$s</string>
+    <string name="woopos_receipt_payment_method">付款方式</string>
+    <string name="woopos_receipt_order_number">訂單號碼 #%1$s</string>
+    <string name="woopos_receipt_date_paid">付款日期</string>
+    <string name="woopos_print_receipt_failure_retry_button">重試</string>
+    <string name="woopos_print_receipt_failure_generic_message">列印時發生錯誤， 請再試一次。</string>
+    <string name="woopos_print_receipt_failure_generic_title">無法列印收據</string>
+    <string name="woopos_print_receipt_failure_printer_offline_message">請確認印表機已開啟並在附近，且裝置的藍牙已開啟，然後再試一次。</string>
+    <string name="woopos_print_receipt_failure_printer_offline_title">無法連線至印表機</string>
+    <string name="woopos_print_receipt_failure_cover_open_message">請闔上印表機蓋，然後再試一次。</string>
+    <string name="woopos_print_receipt_failure_cover_open_title">印表機蓋已打開</string>
+    <string name="woopos_print_receipt_failure_paper_empty_message">請確認已將紙捲放至定位，然後再試一次。</string>
+    <string name="woopos_print_receipt_failure_paper_empty_title">檢查印表機紙張</string>
+    <string name="woopos_print_receipt_failure_dialog_background_content_description">收據列印失敗對話方塊</string>
+    <string name="woopos_receipt_printer_setup_cancel_button">取消</string>
+    <string name="woopos_receipt_printer_setup_open_settings_button">開啟設定</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">藍牙存取已關閉。 點選「開啟設定」並允許「附近的裝置」，然後返回搜尋你的印表機。</string>
+    <string name="woopos_receipt_printer_setup_grant_permission_button">授予權限</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_message">需要藍牙權限，才能尋找並連線至收據印表機。</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_permission_title">需要藍牙權限</string>
+    <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">開啟藍牙</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_message">開啟藍牙以尋找並連線至收據印表機。</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_title">藍牙已關閉</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_message">無法連線至你的印表機， 請再試一次。</string>
+    <string name="woopos_receipt_printer_setup_connection_failed_title">發生錯誤</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_message">確認藍牙是否開啟，然後再次搜尋。</string>
+    <string name="woopos_receipt_printer_setup_discovery_failed_title">無法搜尋印表機</string>
+    <string name="woopos_receipt_printer_setup_open_bluetooth_settings_button">開啟藍牙設定</string>
+    <string name="woopos_receipt_printer_setup_search_again_button">再次搜尋</string>
+    <string name="woopos_receipt_printer_setup_no_printers_message">請確認印表機是否開啟並在 Android 藍牙設定中配對，然後再次搜尋。</string>
+    <string name="woopos_receipt_printer_setup_no_printers_title">找不到印表機</string>
+    <string name="woopos_receipt_printer_setup_connecting_message">請稍候，我們正在連線至你的印表機</string>
+    <string name="woopos_receipt_printer_setup_connecting_title">正在連線</string>
+    <string name="woopos_receipt_printer_setup_printer_icon_content_description">藍牙印表機</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_description">選擇印表機</string>
+    <string name="woopos_receipt_printer_setup_multiple_found_title">找到多部印表機</string>
+    <string name="woopos_receipt_printer_setup_keep_searching_button">繼續搜尋</string>
+    <string name="woopos_receipt_printer_setup_connect_to_printer_button">連線至印表機</string>
+    <string name="woopos_receipt_printer_setup_found_message">是否要連線至這部印表機？</string>
+    <string name="woopos_receipt_printer_setup_found_title">找到「%1$s」</string>
+    <string name="woopos_receipt_printer_setup_searching_message">確認印表機是否開啟</string>
+    <string name="woopos_receipt_printer_setup_searching_title">搜尋印表機</string>
+    <string name="woopos_receipt_printer_setup_dialog_background_content_description">收據印表機設定對話方塊</string>
+    <string name="woopos_print_receipt_success_content_description">已列印收據</string>
+    <string name="woopos_print_receipt_button">列印收據</string>
+    <string name="woopos_approval_exit">輸入管理員 PIN 以結束「銷售點」。</string>
+    <string name="woopos_approval_issue_refund">輸入管理員 PIN 以核發訂單 %1$s 退款。</string>
+    <string name="woopos_approval_create_coupon">輸入管理員 PIN 以建立優惠券。</string>
+    <string name="woopos_approval_required">需要核准</string>
+    <string name="woopos_lock_wait">輸入錯誤次數過多。\n請在 %1$s後再試一次。</string>
+    <string name="woopos_lock_unavailable">發生錯誤， 請稍後再試一次。</string>
+    <string name="woopos_lock_incorrect">PIN 不正確， 請再試一次。</string>
+    <string name="woopos_lock_forgot_pin">忘記 PIN？</string>
+    <string name="woopos_role_active">目前的角色：%1$s</string>
+    <string name="woopos_role_cashier">收銀員</string>
+    <string name="woopos_role_admin">管理員</string>
+    <string name="woopos_security_set_up">設定</string>
+    <string name="woopos_security_app_pinning_detail">將 POS 固定在畫面上，並防止改用其他應用程式。</string>
+    <string name="woopos_security_app_pinning">應用程式釘選</string>
+    <string name="woopos_security_device_security">裝置安全性</string>
+    <string name="woopos_security_never">永不</string>
+    <string name="woopos_security_lock_after">閒置一段時間後</string>
+    <string name="woopos_security_lock_after_sale">每次銷售後鎖定 POS</string>
+    <string name="woopos_security_lock_on_background">應用程式移至背景時鎖定 POS</string>
+    <string name="woopos_security_lock_on_launch">需要 PIN 才能啟動 POS</string>
+    <string name="woopos_security_lock_settings">鎖定設定</string>
+    <string name="woopos_security_learn_more">深入了解角色</string>
+    <string name="woopos_security_lock_after_selection">以下時間後未使用即鎖定 POS：%1$s</string>
+    <string name="woopos_security_set_up_app_pinning">設定「應用程式釘選」</string>
+    <string name="woopos_security_cashier_pin_actions">收銀員 PIN 動作</string>
+    <string name="woopos_security_set_up_cashier_pin">設定收銀員 PIN</string>
+    <string name="woopos_security_delete_cashier_pin">刪除收銀員 PIN</string>
+    <string name="woopos_security_change_cashier_pin">變更收銀員 PIN</string>
+    <string name="woopos_security_change_admin_pin">變更管理員 PIN</string>
+    <string name="woopos_security_delete">刪除</string>
+    <string name="woopos_security_change">變更</string>
+    <string name="woopos_security_approve_disable">輸入管理員 PIN 以關閉 PIN 保護。 系統將會移除管理員和收銀員 PIN。 POS 不會再要求 PIN。</string>
+    <string name="woopos_security_approve_admin_change">輸入目前的管理員 PIN 以變更。</string>
+    <string name="woopos_security_enable_pin_protection_detail">需要 PIN 才能解鎖 POS 並存取受保護的設定。</string>
+    <string name="woopos_security_cashier_pin_detail">可解鎖 POS，但無法存取受保護的設定。</string>
+    <string name="woopos_security_cashier_pin">收銀員 PIN</string>
+    <string name="woopos_security_admin_pin_detail">完整存取 POS 及其設定。</string>
+    <string name="woopos_security_admin_pin">管理員 PIN</string>
+    <string name="woopos_security_enable_pin_protection">啟用 PIN 保護</string>
+    <string name="woopos_security_pin_protection">PIN 保護</string>
+    <string name="woopos_security_cashier_success_message">你的團隊可使用此 PIN 進行銷售。 建立優惠券、核發退款和結束 POS 需要經過管理員核准。</string>
+    <string name="woopos_security_cashier_success">已設定收銀員 PIN</string>
+    <string name="woopos_security_confirm_cashier_pin">確認收銀員 PIN</string>
+    <string name="woopos_security_choose_cashier_pin">選擇收銀員 PIN</string>
+    <string name="woopos_security_save_failed">無法更新 PIN。 請再試一次。</string>
+    <string name="woopos_security_success_message">使用你的管理員 PIN，解鎖「銷售點」的完整存取。</string>
+    <string name="woopos_security_success">已設定你的管理員 PIN</string>
+    <string name="woopos_security_pin_taken">此 PIN 已有人使用， 請選擇其他 PIN。</string>
+    <string name="woopos_security_mismatch">PIN 不相符。 請再試一次。</string>
+    <string name="woopos_security_confirm_pin">確認管理員 PIN</string>
+    <string name="woopos_security_choose_pin">選擇你的管理員 PIN</string>
+    <string name="woopos_security_get_started">開始使用</string>
+    <string name="woopos_security_description">使用 PIN 來管理團隊在應用程式可以執行的動作。</string>
+    <string name="woopos_security_setup">設定存取控制</string>
+    <string name="woopos_settings_security_subtitle">管理 PIN 和鎖定設定</string>
+    <string name="woopos_settings_security_category">安全性</string>
+    <string name="woopos_settings_hardware_receipt_printers_disconnect_button">中斷印表機連線</string>
+    <string name="woopos_settings_hardware_receipt_printers_device_name_title">裝置名稱</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_subtitle">連線至收據印表機，並開始列印收據</string>
+    <string name="woopos_settings_hardware_receipt_printers_connect_title">連線至印表機</string>
+    <string name="woopos_settings_hardware_receipt_printers_subtitle">管理收據印表機連線</string>
+    <string name="woopos_settings_hardware_receipt_printers">收據印表機</string>
+    <string name="order_refunds_calculating">計算退款</string>
+    <string name="barcode_scanning_camera_permission_permanently_denied_message">若要使用相機掃描，請在裝置設定中允許相機存取。</string>
+    <string name="barcode_scanning_camera_permission_denied_message">若要使用相機掃描，請允許相機存取。</string>
     <string name="woopos_payment_status_check_failed_message">我們無法檢查付款狀態。 請檢查你的網際網路連線並再試一次。</string>
     <string name="woopos_totals_payment_not_confirmed_check_status">檢查付款狀態</string>
     <string name="woopos_totals_payment_not_confirmed_message">我們無法確認此付款，信用卡可能已經產生扣款。 請先檢查付款狀態，再使用其他付款方式。</string>
@@ -4316,5 +4435,8 @@ Language: zh_TW
     </plurals>
     <plurals name="woopos_orders_items_subtotal_count_plural">
         <item quantity="other">項目小計 (%d 個商品)</item>
+    </plurals>
+    <plurals name="woopos_security_minutes">
+        <item quantity="other">%1$d 分鐘</item>
     </plurals>
 </resources>

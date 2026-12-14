@@ -20,6 +20,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
+import com.woocommerce.android.ui.analytics.ranges.toDashBoardTrackingGranularityString
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
@@ -141,12 +142,14 @@ class DashboardStatsViewModel @AssistedInject constructor(
         usageTracksEventEmitter.interacted()
         if (selectionType != SelectionType.CUSTOM) {
             parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+            trackRangeChangeIfNeeded(selectionType)
             appPrefsWrapper.setActiveStatsTab(selectionType.name)
         } else {
             when {
                 dateRangeState.value?.customRange == null -> onEditCustomRangeTapped()
                 else -> {
                     parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+                    trackRangeChangeIfNeeded(SelectionType.CUSTOM)
                     appPrefsWrapper.setActiveStatsTab(SelectionType.CUSTOM.name)
                 }
             }
@@ -176,6 +179,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 AnalyticsTracker.KEY_IS_EDITING to (dateRangeState.value?.customRange != null),
             )
         )
+
+        trackRangeChangeIfNeeded(SelectionType.CUSTOM, customRange = range)
 
         viewModelScope.launch {
             customDateRangeDataStore.updateDateRange(range)
@@ -469,6 +474,18 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 it.subtotals?.netRevenue
             )
         }
+
+    private fun trackRangeChangeIfNeeded(selectionType: SelectionType, customRange: StatsTimeRange? = null) {
+        val currentState = dateRangeState.value
+        val isRangeChanged = currentState?.rangeSelection?.selectionType != selectionType ||
+            (customRange != null && currentState.customRange != customRange)
+        if (!isRangeChanged) return
+
+        analyticsTrackerWrapper.track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to selectionType.toDashBoardTrackingGranularityString())
+        )
+    }
 
     private fun trackEventForStatsCard(event: AnalyticsEvent, properties: Map<String, Any> = emptyMap()) {
         analyticsTrackerWrapper.track(

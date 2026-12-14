@@ -43,6 +43,7 @@ import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.home.LocalWooPosHomeBarcodeInputBlocked
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeViewModel
+import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_ROUTE
 import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
@@ -115,7 +116,12 @@ private fun WooPosContent(
     val approvalState by approvalViewModel.state.collectAsState()
     val locked = LocalWooPosLocked.current
 
-    LaunchedEffect(locked) { if (locked) rootController.closeWebPageOnLock() }
+    LaunchedEffect(locked) {
+        if (locked) {
+            rootController.closeWebPageOnLock()
+            if (rootController.currentDestination?.route == REFUND_REASON_ROUTE) rootController.popBackStack()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approvalViewModel.dismiss() }
     DisposableEffect(rootController, approvalViewModel) {
         val listener = NavController.OnDestinationChangedListener { _, _, _ -> approvalViewModel.dismiss() }

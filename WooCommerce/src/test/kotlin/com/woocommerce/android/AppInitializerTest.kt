@@ -17,6 +17,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.network.ConnectionChangeReceiver
 import com.woocommerce.android.network.WPComSiteInvalidationNotifier
 import com.woocommerce.android.notifications.push.RegisterDevice
@@ -75,6 +76,7 @@ class AppInitializerTest : BaseUnitTest() {
     private val application: Application = mock()
     private val networkStatusMock: NetworkStatus = mock()
     private val registerDeviceMock: RegisterDevice = mock()
+    private val remoteConfigRepositoryMock: WPComRemoteConfigRepository = mock()
     private val backgroundUpdatesDisabledMock: BackgroundUpdatesDisabled = mock()
     private val connectionReceiverMock: ConnectionChangeReceiver = mock()
     private val appWidgetManagerMock: AppWidgetManager = mock()
@@ -113,6 +115,7 @@ class AppInitializerTest : BaseUnitTest() {
             this.crashReportingSettingSync = Lazy { mock() }
             this.posLocalCatalogScheduler = posLocalCatalogSchedulerMock
             this.wpComSiteInvalidationNotifier = this@AppInitializerTest.wpComSiteInvalidationNotifier
+            this.remoteConfigRepository = Lazy { remoteConfigRepositoryMock }
             this.appCoroutineScope = TestScope(coroutinesTestRule.testDispatcher)
             setPrivateApplication(application)
             setConnectionReceiverRegistered()
@@ -270,6 +273,27 @@ class AppInitializerTest : BaseUnitTest() {
         // THEN
         verify(registerDeviceMock).kickoff(RegisterDevice.Trigger.APP_FOREGROUND)
     }
+
+    @Test
+    fun `when app comes from background, then remote config is refreshed so it runs on launch and every foreground`() =
+        testBlocking {
+            appWidgetManagerMock.stub {
+                on { installedProviders } doReturn emptyList()
+            }
+
+            mockStatic(WorkManagerImpl::class.java).use {
+                whenever(WorkManagerImpl.getInstance(application)).thenReturn(workManagerMock)
+
+                mockStatic(AppWidgetManager::class.java).use {
+                    whenever(AppWidgetManager.getInstance(application)).thenReturn(appWidgetManagerMock)
+
+                    sut.onAppComesFromBackground()
+                    coroutinesTestRule.testDispatcher.scheduler.advanceUntilIdle()
+                }
+            }
+
+            verify(remoteConfigRepositoryMock).refresh()
+        }
 
     @Test
     fun `when account fetch completes, then push registration is not triggered directly`() = testBlocking {

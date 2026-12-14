@@ -45,6 +45,7 @@ OPEN_REPORT="auto"
 RECORD="yes"
 SEED="no"
 SEED_EXPLICIT="no"
+PARALLEL="yes"
 PROFILE_SEEDS="no"
 CLEANUP="yes"
 SWEEP_DRY_RUN="no"
@@ -89,7 +90,9 @@ Options:
   --device serial|avd-name    Device serial or emulator AVD name. An AVD that isn't running is started.
   --pos-device serial|avd-name
                               Tablet for the POS flows. Needed when the selection also has phone flows.
-                              An AVD that isn't running is started when the POS flows begin.
+                              An AVD that isn't running is started before the flows begin. The POS
+                              flows run at the same time as the phone flows, each on its own device.
+  --no-parallel               Run the POS flows after the phone flows instead of at the same time.
   --apk path                  Required unless --plan. Path to a production release APK (non-debuggable
                               com.woocommerce.android) from `gh release download <tag> --repo woocommerce/woocommerce-android --pattern 'WooCommerce-<tag>-universal.apk'`
                               or `./gradlew :WooCommerce:assembleVanillaRelease`. The runner validates it,
@@ -212,6 +215,10 @@ while [[ $# -gt 0 ]]; do
       INCLUDE_QUARANTINE="yes"
       shift
       ;;
+    --no-parallel)
+      PARALLEL="no"
+      shift
+      ;;
     --no-seed)
       SEED="no"
       SEED_EXPLICIT="yes"
@@ -329,6 +336,7 @@ if [[ -z "$APK_PATH" ]]; then
   exit 2
 fi
 
+OUTPUT_ROOT_OPTION="$OUTPUT_ROOT"
 OUTPUT_ROOT="${OUTPUT_ROOT:-$DEFAULT_OUTPUT_ROOT}"
 OUTPUT_DIR="$OUTPUT_ROOT/$TIMESTAMP"
 RECORDINGS_DIR="$OUTPUT_DIR/recordings"
@@ -715,6 +723,22 @@ is_attached() {
   return 1
 }
 
+# Whether adb still lists the device as connected.
+device_listed() {
+  adb devices 2>/dev/null | tr -d '\r' | awk -v serial="$1" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }'
+}
+
+# Emulators this run shut down on purpose, which must not count as lost.
+STOPPED_SERIALS=" "
+
+# Checks twice, so a device that is offline for a moment doesn't count as lost.
+device_connected() {
+  [[ "$STOPPED_SERIALS" == *" $1 "* ]] && return 0
+  device_listed "$1" && return 0
+  sleep 2
+  device_listed "$1"
+}
+
 is_avd() {
   "$EMULATOR" -list-avds 2>/dev/null | grep -qx "$1"
 }
@@ -937,19 +961,17 @@ wpcom_auth_block_message() {
   esac
 }
 
-LAB_AUTH_BLOCK_ERROR=""
-SHARED_AUTH_BLOCK_ERROR=""
+# Kept in a file, because the lanes run in subshells and a block one lane hits must
+# also stop the other lane from logging in to the same account.
 mark_store_auth_blocked() {
   case "$1" in
-    lab) LAB_AUTH_BLOCK_ERROR="$2" ;;
-    shared) SHARED_AUTH_BLOCK_ERROR="$2" ;;
+    lab | shared) printf '%s' "$2" >"$TMP_DIR/auth-block-$1" ;;
   esac
 }
 
 store_auth_block_error() {
   case "$1" in
-    lab) printf '%s' "$LAB_AUTH_BLOCK_ERROR" ;;
-    shared) printf '%s' "$SHARED_AUTH_BLOCK_ERROR" ;;
+    lab | shared) cat "$TMP_DIR/auth-block-$1" 2>/dev/null || true ;;
   esac
 }
 
@@ -1024,7 +1046,8 @@ upgrade_app() {
   fi
   # The device may now have the release or no app, so put the --apk build back for the next flows.
   echo "  the upgrade could not be set up, so the --apk build is installed again"
-  python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$DEVICE_SERIAL" --apk "$APK_PATH" || exit 1
+  ensure_release_app_or_abort "the upgrade could not be set up, and putting the --apk build back on $DEVICE_SERIAL failed" \
+    --device "$DEVICE_SERIAL" --apk "$APK_PATH"
 }
 
 # A push only reaches a signed-in device, so for a flow tagged push_new_order the
@@ -1141,8 +1164,371 @@ reset_app_locale() {
   fi
 }
 
+xml_escape() {
+  python3 -c 'import html,sys; print(html.escape(sys.stdin.read()), end="")'
+}
+
+join_csv() {
+  local old_ifs="$IFS"
+  IFS=","
+  printf '%s' "$*"
+  IFS="$old_ifs"
+}
+
+shell_arg() {
+  local value="$1"
+  if [[ "$value" =~ ^[A-Za-z0-9_./:=,+@%-]+$ ]]; then
+    printf '%s' "$value"
+  else
+    printf "'%s'" "$(printf '%s' "$value" | sed "s/'/'\\\\''/g")"
+  fi
+}
+
+render_command() {
+  local first="yes"
+  local arg
+  for arg in "$@"; do
+    if [[ "$first" == "yes" ]]; then
+      first="no"
+    else
+      printf ' '
+    fi
+    shell_arg "$arg"
+  done
+}
+
+# A profile that later tag options changed is written as the tags it resolved to.
+selection_args() {
+  if [[ -n "$PROFILE" && "$TAGS_AFTER_PROFILE" == "no" ]]; then
+    printf '%s\0%s\0' --profile "$PROFILE"
+    if [[ "$INCLUDE_QUARANTINE" == "yes" ]]; then
+      printf '%s\0' --include-quarantine
+    fi
+    return
+  fi
+  if [[ ${#INCLUDE_TAGS[@]} -gt 0 ]]; then
+    printf '%s\0%s\0' --include-tags "$(join_csv "${INCLUDE_TAGS[@]}")"
+  fi
+  if [[ ${#EXCLUDE_TAGS[@]} -gt 0 ]]; then
+    printf '%s\0%s\0' --exclude-tags "$(join_csv "${EXCLUDE_TAGS[@]}")"
+  else
+    # The runner rejects an empty --exclude-tags, and without the option it skips
+    # quarantine.
+    printf '%s\0' --include-quarantine
+  fi
+}
+
+# A single flow or a rerun of an earlier report narrows the tag selection.
+target_args() {
+  if [[ -n "$TARGET" ]]; then
+    printf '%s\0' "$TARGET"
+  elif [[ -n "$RERUN_FAILED_FILE" ]]; then
+    printf '%s\0%s\0' --rerun-failed "$RERUN_FAILED_FILE"
+  fi
+}
+
+# Takes an optional repeat count, for a command that must not repeat the selection.
+common_run_args() {
+  local repeat="${1:-$REPEAT}"
+  if [[ -n "$STORE_OVERRIDE" ]]; then
+    printf '%s\0%s\0' --store "$STORE_OVERRIDE"
+  fi
+  if [[ -n "$DEVICE_SELECTOR" ]]; then
+    printf '%s\0%s\0' --device "$DEVICE_SELECTOR"
+  fi
+  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
+    printf '%s\0%s\0' --pos-device "$POS_DEVICE_SELECTOR"
+  fi
+  if [[ -n "$APK_PATH" ]]; then
+    printf '%s\0%s\0' --apk "$APK_PATH"
+  fi
+  printf '%s\0%s\0' --repeat "$repeat"
+  if [[ -n "$OUTPUT_ROOT_OPTION" ]]; then
+    printf '%s\0%s\0' --output-dir "$OUTPUT_ROOT_OPTION"
+  fi
+  if [[ "$PARALLEL" == "no" ]]; then
+    printf '%s\0' --no-parallel
+  fi
+  if [[ "$SEED" == "yes" ]]; then
+    printf '%s\0' --seed
+  else
+    printf '%s\0' --no-seed
+  fi
+  printf '%s\0' --no-open
+}
+
+build_current_command() {
+  local args=(".maestro/scripts/run-smoke-tests.sh")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(target_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(common_run_args)
+  render_command "${args[@]}"
+}
+
+# Takes an optional report, defaulting to this run's, and repeat count.
+build_rerun_failed_command() {
+  local report="${1:-$JUNIT_FILE}" repeat="${2:-$REPEAT}"
+  local args=(".maestro/scripts/run-smoke-tests.sh" "--rerun-failed" "$report")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(common_run_args "$repeat")
+  render_command "${args[@]}"
+}
+
+build_doctor_command() {
+  local args=(".maestro/scripts/doctor.sh")
+  local value
+  while IFS= read -r -d '' value; do
+    args+=("$value")
+  done < <(selection_args)
+  if [[ -n "$STORE_OVERRIDE" ]]; then
+    args+=(--store "$STORE_OVERRIDE")
+  fi
+  args+=(--device "${DEVICE_SELECTOR:-$PHONE_SERIAL}")
+  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
+    args+=(--pos-device "$POS_DEVICE_SELECTOR")
+  fi
+  if [[ "$SEED" == "yes" ]]; then
+    args+=(--seed)
+  fi
+  render_command "${args[@]}"
+}
+
+# What stopped the run, for the summary the EXIT trap prints. abort() names the
+# cause for the failures the runner expects; the ERR trap records any other command
+# that stopped the run under set -e.
+INTERRUPT_REASON=""
+ERROR_REASON=""
+FLOWS_STARTED="no"
+RUN_COMPLETED="no"
+LANES_DIR="$TMP_DIR/lanes"
+LANE_NAMES=()
+LANE_OUTPUT_PIDS=()
+RUN_FLOWS=()
+RESULTS=()
+RESULTS_LOG="$TMP_DIR/results.log"
+REMAINING_FILE="$OUTPUT_DIR/remaining.xml"
+INTERRUPTION_HTML=""
+
+abort() {
+  INTERRUPT_REASON="$1"
+  exit 1
+}
+
+# A failure inside a command substitution sets ERROR_REASON in that subshell only, so
+# only a failure that stops this shell reaches the summary.
+on_error() {
+  local status="$1" line="$2" command="$3" where="${FUNCNAME[1]:-main}"
+  command="${command//$'\n'/ }"
+  if [[ ${#command} -gt 160 ]]; then
+    command="${command:0:157}..."
+  fi
+  ERROR_REASON="command failed with exit status $status (run-smoke-tests.sh:$line, in $where): $command"
+}
+
+# Runs ensure_release_app.py and stops the run with its error line when it fails.
+ensure_release_app_or_abort() {
+  local context="$1"
+  shift
+  local stderr_file
+  stderr_file="$(mktemp "$TMP_DIR/ensure-release-app.XXXXXX")"
+  if python3 "$ENSURE_RELEASE_APP_SCRIPT" "$@" 2>"$stderr_file"; then
+    cat "$stderr_file" >&2
+    return 0
+  fi
+  cat "$stderr_file" >&2
+  abort "$context: $(grep -v '^[[:space:]]*$' "$stderr_file" | tail -n 1 | sed 's/^Production release app check failed: //')"
+}
+
+# Checkpoints a flow's result to tmp/results.log as soon as the flow finishes, so the
+# run keeps it when a lane or the whole run stops later. Each lane runs in a subshell,
+# so this file, not an array, is how results reach the run. A line is far shorter than
+# PIPE_BUF, so appends from two lanes don't interleave.
+record_result() {
+  printf '%s\n' "$1" >>"$RESULTS_LOG"
+  rm -f "${LANE_STATE:-}.current"
+}
+
+# Reads the results the lanes checkpointed, in run order rather than the order the two
+# lanes finished them in.
+collect_results() {
+  local line lines=() repeat flow name result_repeat result_name
+  RESULTS=()
+  [[ -f "$RESULTS_LOG" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -n "$line" ]] && lines+=("$line")
+  done <"$RESULTS_LOG"
+  for repeat in $(seq 1 "$REPEAT"); do
+    for flow in ${RUN_FLOWS[@]+"${RUN_FLOWS[@]}"}; do
+      name="$(basename "$flow" .yaml)"
+      for line in ${lines[@]+"${lines[@]}"}; do
+        IFS='|' read -r _ result_repeat result_name _ <<<"$line"
+        if [[ "$result_repeat" == "$repeat" && "$result_name" == "$name" ]]; then
+          RESULTS+=("$line")
+        fi
+      done
+    done
+  done
+}
+
+count_results() {
+  local result status
+  PASSED=0
+  FLAKY=0
+  FAILED=0
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    status="${result%%|*}"
+    case "$status" in
+      PASS) PASSED=$((PASSED + 1)) ;;
+      FLAKY | FLAKY_RECOVERY) PASSED=$((PASSED + 1)); FLAKY=$((FLAKY + 1)) ;;
+      FAIL) FAILED=$((FAILED + 1)) ;;
+    esac
+  done
+}
+
+# Called from the EXIT trap when the run stops early. Says what stopped it and, once
+# flows have started, writes a partial report plus remaining.xml, which lists the flow
+# that was running and every flow that never started, for --rerun-failed.
+report_interruption() {
+  local exit_code="$1" reason stopped_at position flow repeat name result not_run=0 command
+  local flow_count=${#RUN_FLOWS[@]} seen=" " remaining=()
+  reason="${INTERRUPT_REASON:-$ERROR_REASON}"
+  echo
+  if [[ "$FLOWS_STARTED" != "yes" ]]; then
+    # The runner's own checks already explain an early exit without a recorded cause.
+    [[ -z "$reason" ]] && return 0
+    echo "--- Run stopped before the first flow"
+    echo "Cause: $reason"
+    echo "Fix the cause, then run the same command again:"
+    echo "  $(build_current_command)"
+    return 0
+  fi
+  reason="${reason:-the runner exited with status $exit_code; see the output above}"
+
+  stop_lanes
+  collect_results
+  count_results
+
+  # A flow that a lane was running when the run stopped is INTERRUPTED.
+  local lane state label base stopped=() done_runs=" "
+  for lane in ${LANE_NAMES[@]+"${LANE_NAMES[@]}"}; do
+    [[ -f "$LANES_DIR/$lane.current" ]] || continue
+    IFS='|' read -r label repeat base <"$LANES_DIR/$lane.current"
+    stopped+=("$label $base")
+    RESULTS+=("INTERRUPTED|$repeat|$base|0|||$reason|0")
+    remaining+=("$base")
+    seen="$seen$base "
+    done_runs="$done_runs$repeat:$base "
+  done
+  # The cause a lane recorded is more precise than the exit status of the run.
+  if [[ -z "${INTERRUPT_REASON:-}${ERROR_REASON:-}" ]]; then
+    for lane in ${LANE_NAMES[@]+"${LANE_NAMES[@]}"}; do
+      if [[ -f "$LANES_DIR/$lane.stopped" ]]; then
+        reason="$(cat "$LANES_DIR/$lane.stopped")"
+        if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+          reason="$reason (in the $lane lane)"
+        fi
+        break
+      fi
+    done
+  fi
+  if [[ ${#stopped[@]} -gt 0 ]]; then
+    stopped_at="$(printf '%s, ' "${stopped[@]}")"
+    stopped_at="${stopped_at%, }"
+  else
+    stopped_at="between flows, after $((PASSED + FAILED)) of $TOTAL_RUNS"
+  fi
+  # Every flow execution with no result yet is NOT_RUN.
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    IFS='|' read -r state repeat name _ <<<"$result"
+    done_runs="$done_runs$repeat:$name "
+  done
+  for ((position = 1; position <= TOTAL_RUNS; position++)); do
+    flow="${RUN_FLOWS[$(((position - 1) % flow_count))]}"
+    repeat=$(((position - 1) / flow_count + 1))
+    name="$(basename "$flow" .yaml)"
+    [[ "$done_runs" == *" $repeat:$name "* ]] && continue
+    RESULTS+=("NOT_RUN|$repeat|$name|0||||0")
+    not_run=$((not_run + 1))
+    if [[ "$seen" != *" $name "* ]]; then
+      remaining+=("$name")
+      seen="$seen$name "
+    fi
+  done
+
+  if [[ ${#remaining[@]} -gt 0 ]]; then
+    {
+      printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+      printf '<testsuite name="woocommerce-android-maestro-smoke-remaining" tests="%d" failures="%d">\n' \
+        "${#remaining[@]}" "${#remaining[@]}"
+      for name in "${remaining[@]}"; do
+        printf '  <testcase classname="maestro.remaining" name="%s"><failure message="NOT_FINISHED">the run was interrupted</failure></testcase>\n' "$name"
+      done
+      printf '</testsuite>\n'
+    } >"$REMAINING_FILE"
+    # Each remaining flow runs once: --rerun-failed does not carry repeats over.
+    command="$(build_rerun_failed_command "$REMAINING_FILE" 1)"
+  fi
+
+  SUITE_DURATION=$(($(date +%s) - SUITE_START))
+  CLEANUP_FAILED=0
+  if [[ "$CLEANUP_STATUS" == "FAIL" ]]; then
+    CLEANUP_FAILED=1
+    CLEANUP_ERROR="fixture cleanup failed; see the output above"
+  fi
+  REPORT_TOTAL_RUNS=$((TOTAL_RUNS + CLEANUP_FAILED))
+  REPORT_FAILURES=$((FAILED + CLEANUP_FAILED))
+  INTERRUPTION_HTML="<section class=\"interruption\"><h2>Run interrupted</h2>"
+  INTERRUPTION_HTML+="<p><strong>Stopped at:</strong> $(printf '%s' "$stopped_at" | xml_escape)<br>"
+  INTERRUPTION_HTML+="<strong>Cause:</strong> $(printf '%s' "$reason" | xml_escape)</p>"
+  if [[ -n "${command:-}" ]]; then
+    INTERRUPTION_HTML+="<p>Fix the cause, then run the ${#remaining[@]} flow(s) that didn't finish:</p>"
+    INTERRUPTION_HTML+="<pre><code>$(printf '%s' "$command" | xml_escape)</code></pre>"
+  fi
+  INTERRUPTION_HTML+="</section>"$'\n'
+  write_reports
+
+  echo "--- Run interrupted"
+  echo "Stopped at: $stopped_at"
+  echo "Cause:      $reason"
+  echo "Finished:   $((PASSED + FAILED)) of $TOTAL_RUNS flow executions ($PASSED passed, $FAILED failed)"
+  echo "Report:     $REPORT_FILE (partial)"
+  if [[ -n "${command:-}" ]]; then
+    echo "Fix the cause, then run the ${#remaining[@]} flow(s) that didn't finish:"
+    echo "  $command"
+    if [[ "$REPEAT" -gt 1 ]]; then
+      echo "That runs each remaining flow once; the run asked for --repeat $REPEAT."
+    fi
+  fi
+}
+
 cleanup_on_exit() {
   local exit_code=$? serial
+  # Failures while cleaning up must not replace the cause the summary reports.
+  trap - ERR
+  # Lanes still running must stop before cleanup deletes their fixtures and devices.
+  if declare -F stop_lanes >/dev/null; then
+    stop_lanes
+  fi
+  # A device that disconnects between flows makes the next adb command fail; name the
+  # device instead of that command. Check before the emulators this run started are
+  # shut down below, and only when no lane already recorded why it stopped.
+  if [[ "$exit_code" -ne 0 && "$RUN_COMPLETED" != "yes" && -z "$INTERRUPT_REASON" && -n "${DEVICE_SERIAL:-}" ]] \
+    && ! ls "${LANES_DIR:-/nonexistent}"/*.stopped >/dev/null 2>&1 \
+    && ! device_connected "$DEVICE_SERIAL"; then
+    INTERRUPT_REASON="lost the connection to $DEVICE_SERIAL"
+  fi
   # Attempts record from a command substitution, so the recorder's PID never
   # reaches this shell; stop it on each device and drop unpulled recordings.
   for serial in "${RUN_DEVICES[@]}"; do
@@ -1150,7 +1536,10 @@ cleanup_on_exit() {
     adb -s "$serial" shell "rm -f /sdcard/maestro_*.mp4" >/dev/null 2>&1 || true
   done
   if [[ "$CLEANUP_DONE" != "yes" && "$CLEANUP" == "yes" && "$SEED" == "yes" && -f "$MANIFEST_FILE" ]]; then
-    if ! "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab; then
+    if "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab; then
+      CLEANUP_STATUS="PASS"
+    else
+      CLEANUP_STATUS="FAIL"
       exit_code=1
     fi
   fi
@@ -1163,27 +1552,37 @@ cleanup_on_exit() {
   for serial in ${STARTED_SERIALS[@]+"${STARTED_SERIALS[@]}"}; do
     adb -s "$serial" emu kill >/dev/null 2>&1 || true
   done
+  if [[ "$exit_code" -ne 0 && "$RUN_COMPLETED" != "yes" ]]; then
+    report_interruption "$exit_code" || true
+  fi
   exit "$exit_code"
 }
 trap cleanup_on_exit EXIT
 # Exiting runs the EXIT trap once; trapping INT and TERM with it too ran it twice.
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'INTERRUPT_REASON="the run was stopped (SIGINT)"; exit 130' INT
+trap 'INTERRUPT_REASON="the run was stopped (SIGTERM)"; exit 143' TERM
+# errtrace makes the ERR trap fire inside functions too, where the failing command is.
+set -E
+trap 'on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
 prepare_run_device() {
   local serial="$1"
   prepare_device_settings "$serial"
-  python3 "$ENSURE_RELEASE_APP_SCRIPT" --device "$serial" --apk "$APK_PATH"
+  ensure_release_app_or_abort "could not install the --apk build on $serial" --device "$serial" --apk "$APK_PATH"
 }
 
 start_pos_device() {
-  # The phone flows are done, so an emulator this run started for them can go.
-  if [[ "$REPEAT" -eq 1 && " ${STARTED_SERIALS[*]-} " == *" $PHONE_SERIAL "* ]]; then
+  # Run one after the other, the phone flows are done, so an emulator this run started for
+  # them can go.
+  if [[ "$PARALLEL_LANES" != "yes" && "$REPEAT" -eq 1 && " ${STARTED_SERIALS[*]-} " == *" $PHONE_SERIAL "* ]]; then
     restore_device_settings
     adb -s "$PHONE_SERIAL" emu kill >/dev/null 2>&1 || true
+    STOPPED_SERIALS+="$PHONE_SERIAL "
   fi
   echo "--- Starting the $POS_DEVICE_AVD emulator"
-  POS_DEVICE_SERIAL="$(start_avd "$POS_DEVICE_AVD")"
+  if ! POS_DEVICE_SERIAL="$(start_avd "$POS_DEVICE_AVD")"; then
+    abort "the $POS_DEVICE_AVD emulator did not finish booting"
+  fi
   STARTED_SERIALS+=("$POS_DEVICE_SERIAL")
   RUN_DEVICES+=("$POS_DEVICE_SERIAL")
   python3 "$CHECK_DEVICE_LOCALE_SCRIPT" --device "$POS_DEVICE_SERIAL"
@@ -1271,138 +1670,6 @@ path.write_text(text)
 PY
 }
 
-xml_escape() {
-  python3 -c 'import html,sys; print(html.escape(sys.stdin.read()), end="")'
-}
-
-join_csv() {
-  local old_ifs="$IFS"
-  IFS=","
-  printf '%s' "$*"
-  IFS="$old_ifs"
-}
-
-shell_arg() {
-  local value="$1"
-  if [[ "$value" =~ ^[A-Za-z0-9_./:=,+@%-]+$ ]]; then
-    printf '%s' "$value"
-  else
-    printf "'%s'" "$(printf '%s' "$value" | sed "s/'/'\\\\''/g")"
-  fi
-}
-
-render_command() {
-  local first="yes"
-  local arg
-  for arg in "$@"; do
-    if [[ "$first" == "yes" ]]; then
-      first="no"
-    else
-      printf ' '
-    fi
-    shell_arg "$arg"
-  done
-}
-
-# A profile that later tag options changed is written as the tags it resolved to.
-selection_args() {
-  if [[ -n "$PROFILE" && "$TAGS_AFTER_PROFILE" == "no" ]]; then
-    printf '%s\0%s\0' --profile "$PROFILE"
-    if [[ "$INCLUDE_QUARANTINE" == "yes" ]]; then
-      printf '%s\0' --include-quarantine
-    fi
-    return
-  fi
-  if [[ ${#INCLUDE_TAGS[@]} -gt 0 ]]; then
-    printf '%s\0%s\0' --include-tags "$(join_csv "${INCLUDE_TAGS[@]}")"
-  fi
-  if [[ ${#EXCLUDE_TAGS[@]} -gt 0 ]]; then
-    printf '%s\0%s\0' --exclude-tags "$(join_csv "${EXCLUDE_TAGS[@]}")"
-  else
-    # The runner rejects an empty --exclude-tags, and without the option it skips
-    # quarantine.
-    printf '%s\0' --include-quarantine
-  fi
-}
-
-# A single flow or a rerun of an earlier report narrows the tag selection.
-target_args() {
-  if [[ -n "$TARGET" ]]; then
-    printf '%s\0' "$TARGET"
-  elif [[ -n "$RERUN_FAILED_FILE" ]]; then
-    printf '%s\0%s\0' --rerun-failed "$RERUN_FAILED_FILE"
-  fi
-}
-
-common_run_args() {
-  if [[ -n "$STORE_OVERRIDE" ]]; then
-    printf '%s\0%s\0' --store "$STORE_OVERRIDE"
-  fi
-  if [[ -n "$DEVICE_SELECTOR" ]]; then
-    printf '%s\0%s\0' --device "$DEVICE_SELECTOR"
-  fi
-  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
-    printf '%s\0%s\0' --pos-device "$POS_DEVICE_SELECTOR"
-  fi
-  if [[ -n "$APK_PATH" ]]; then
-    printf '%s\0%s\0' --apk "$APK_PATH"
-  fi
-  printf '%s\0%s\0' --repeat "$REPEAT"
-  if [[ "$SEED" == "yes" ]]; then
-    printf '%s\0' --seed
-  else
-    printf '%s\0' --no-seed
-  fi
-  printf '%s\0' --no-open
-}
-
-build_current_command() {
-  local args=(".maestro/scripts/run-smoke-tests.sh")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(target_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(common_run_args)
-  render_command "${args[@]}"
-}
-
-build_rerun_failed_command() {
-  local args=(".maestro/scripts/run-smoke-tests.sh" "--rerun-failed" "$JUNIT_FILE")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(common_run_args)
-  render_command "${args[@]}"
-}
-
-build_doctor_command() {
-  local args=(".maestro/scripts/doctor.sh")
-  local value
-  while IFS= read -r -d '' value; do
-    args+=("$value")
-  done < <(selection_args)
-  if [[ -n "$STORE_OVERRIDE" ]]; then
-    args+=(--store "$STORE_OVERRIDE")
-  fi
-  args+=(--device "${DEVICE_SELECTOR:-$PHONE_SERIAL}")
-  if [[ -n "$POS_DEVICE_SELECTOR" ]]; then
-    args+=(--pos-device "$POS_DEVICE_SELECTOR")
-  fi
-  if [[ "$SEED" == "yes" ]]; then
-    args+=(--seed)
-  fi
-  render_command "${args[@]}"
-}
-
-RESULTS=()
 PASSED=0
 FLAKY=0
 FAILED=0
@@ -1538,189 +1805,37 @@ forget_store() {
   adb -s "$DEVICE_SERIAL" shell rm -f "$STORE_MARKER" >/dev/null 2>&1 || true
 }
 
-run_index=0
-for repeat_index in $(seq 1 "$REPEAT"); do
-  for flow in "${ORDERED_FLOWS[@]}"; do
-    run_index=$((run_index + 1))
-    base="$(basename "$flow" .yaml)"
-    echo "[$run_index/$TOTAL_RUNS] $base (repeat $repeat_index/$REPEAT)"
-    target_store="$(flow_store "$flow")"
-    block_error="$(store_auth_block_error "$target_store")"
-    if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
-      echo "  FAIL (skipped: $block_error)"
-      RESULTS+=("FAIL|$repeat_index|$base|0|||$block_error|0")
-      FAILED=$((FAILED + 1))
-      continue
-    fi
-    flow_device="$PHONE_SERIAL"
-    if [[ "$USES_POS_DEVICE" == "yes" ]] && flow_has_any_tag "$flow" pos_tablet; then
-      if [[ -z "$POS_DEVICE_SERIAL" ]]; then
-        start_pos_device
-      fi
-      flow_device="$POS_DEVICE_SERIAL"
-    fi
-    if [[ "$flow_device" != "$DEVICE_SERIAL" ]]; then
-      echo "--- Switching to $flow_device"
-      DEVICE_SERIAL="$flow_device"
-      MAESTRO_DEVICE_ARGS=(--device "$DEVICE_SERIAL")
-      # The app on this device may be signed in to any store, so check it again.
-      ACTIVE_STORE=""
-    fi
-    if [[ "$(flow_store "$flow")" != "$ACTIVE_STORE" ]]; then
-      switch_store "$(flow_store "$flow")"
-    fi
-    # A flow that fails or is stopped half way can leave the app signed in to
-    # another site, so the marker names a store only between flows.
-    forget_store
-    LAST_PREFLOW_AUTH_BLOCK=""
-    LAST_PREFLOW_AUTH_ERROR=""
-    reset_app_locale
-    if flow_has_any_tag "$flow" app_locale_de; then
-      set_app_locale de-DE "$base"
-    fi
-    APP_UPGRADED="no"
-    if flow_has_any_tag "$flow" app_upgrade; then
-      upgrade_app "$base"
-    fi
-    if flow_has_any_tag "$flow" home_widget; then
-      remove_home_widgets
-    fi
-    PUSH_ORDER_NUMBER=""
-    PUSH_ORDER_TOTAL=""
-    if flow_has_any_tag "$flow" push_new_order; then
-      create_push_order "$base"
-    fi
-    NO_JETPACK_DISCONNECTED="no"
-    if flow_has_any_tag "$flow" no_jetpack_store; then
-      reset_no_jetpack_store
-    fi
-    JETPACK_DISCONNECTED="no"
-    if flow_has_any_tag "$flow" jetpack_not_connected; then
-      disconnect_jetpack_not_connected_store
-    fi
-
-    if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
-      RESULTS+=("FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0")
-      echo "  FAIL in 0s"
-      FAILED=$((FAILED + 1))
-      ACTIVE_STORE=""
-      continue
-    fi
-
-    first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
-    IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
-    status="PASS"
-    duration="$first_duration"
-    media="$first_media"
-    log_rel="$first_log"
-    error="$first_error"
-    recovery="$first_recovery"
-
-    if [[ "$first_exit" -ne 0 ]]; then
-      if [[ -n "$first_auth_block" ]]; then
-        echo "  WordPress.com verification challenge detected; skipping retry"
-        echo "  $first_error"
-        status="FAIL"
-        FAILED=$((FAILED + 1))
-        mark_store_auth_blocked "$ACTIVE_STORE" "$first_error"
-      elif flow_has_any_tag "$flow" destructive; then
-        echo "  destructive flow failed; automatic retry is disabled"
-        status="FAIL"
-        FAILED=$((FAILED + 1))
-      else
-        echo "  first attempt failed; retrying once"
-        if flow_has_any_tag "$flow" home_widget; then
-          remove_home_widgets
-        fi
-        retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
-        IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
-        duration=$((first_duration + retry_duration))
-        if [[ "$retry_exit" -eq 0 ]]; then
-          status="FLAKY"
-          PASSED=$((PASSED + 1))
-          FLAKY=$((FLAKY + 1))
-        else
-          status="FAIL"
-          FAILED=$((FAILED + 1))
-          media="${retry_media:-$first_media}"
-          log_rel="$retry_log"
-          error="${retry_error:-$first_error}"
-          if [[ -n "$retry_auth_block" ]]; then
-            echo "  $retry_error"
-            mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
-          fi
-        fi
-        recovery=$((first_recovery + retry_recovery))
-      fi
-    elif [[ "${first_recovery:-0}" -gt 0 ]]; then
-      status="FLAKY_RECOVERY"
-      PASSED=$((PASSED + 1))
-      FLAKY=$((FLAKY + 1))
-    else
-      PASSED=$((PASSED + 1))
-      [[ -n "$first_log" ]] && rm -f "$OUTPUT_DIR/$first_log" 2>/dev/null || true
-      # A clean pass drops its recording but keeps the named screenshots, and
-      # the report only links what is left.
-      kept_media=""
-      if [[ -n "$first_media" ]]; then
-        IFS=',' read -r -a media_entries <<< "$first_media"
-        for media_entry in "${media_entries[@]}"; do
-          case "$media_entry" in
-            recordings/*) rm -f "$OUTPUT_DIR/$media_entry" 2>/dev/null || true ;;
-            *) kept_media="${kept_media:+$kept_media,}$media_entry" ;;
-          esac
-        done
-      fi
-      media="$kept_media"
-    fi
-
-    RESULTS+=("$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery")
-    echo "  $status in ${duration}s"
-    if flow_has_any_tag "$flow" home_widget; then
-      remove_home_widgets
-    fi
-    # Login flows and failed flows can end signed in to another site, so the next
-    # flow signs in again.
-    if flow_has_any_tag "$flow" login || [[ "$status" == "FAIL" ]]; then
-      ACTIVE_STORE=""
-    else
-      remember_store
-    fi
+# Writes report.xml and report.html from RESULTS. A run that was interrupted also has
+# INTERRUPTED and NOT_RUN entries, which the reports show as an error and as skipped.
+write_reports() {
+  local result status repeat_index name duration media log_rel error recovery msg cleanup_message
+  local artifact media_items media_item media_label error_html
+  local interrupted=0 not_run=0 interrupted_counts="" not_run_label=""
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
+    case "${result%%|*}" in
+      INTERRUPTED) interrupted=$((interrupted + 1)) ;;
+      NOT_RUN) not_run=$((not_run + 1)) ;;
+    esac
   done
-done
-
-SUITE_END=$(date +%s)
-SUITE_DURATION=$((SUITE_END - SUITE_START))
-
-CLEANUP_FAILED=0
-if [[ "$SEED" == "yes" && "$CLEANUP" == "yes" && -f "$MANIFEST_FILE" ]]; then
-  echo "--- Cleaning run-owned fixtures"
-  CLEANUP_LOG="$LOGS_DIR/fixture-cleanup.log"
-  if "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab >"$CLEANUP_LOG" 2>&1; then
-    CLEANUP_STATUS="PASS"
-  else
-    CLEANUP_STATUS="FAIL"
-    CLEANUP_FAILED=1
-    CLEANUP_ERROR="$(tail -n 1 "$CLEANUP_LOG" | tr '|' '/' || true)"
+  if [[ "$interrupted" -gt 0 || "$not_run" -gt 0 ]]; then
+    interrupted_counts=" errors=\"$interrupted\" skipped=\"$not_run\""
+    not_run_label=", $interrupted interrupted, $not_run not run"
   fi
-  CLEANUP_DONE="yes"
-elif [[ "$SEED" == "yes" ]]; then
-  CLEANUP_STATUS="SKIPPED"
-fi
-REPORT_TOTAL_RUNS=$((TOTAL_RUNS + CLEANUP_FAILED))
-REPORT_FAILURES=$((FAILED + CLEANUP_FAILED))
-
-echo "--- Generating reports"
 {
   printf '<?xml version="1.0" encoding="UTF-8"?>\n'
-  printf '<testsuite name="woocommerce-android-maestro-smoke" tests="%d" failures="%d" time="%d">\n' \
-    "$REPORT_TOTAL_RUNS" "$REPORT_FAILURES" "$SUITE_DURATION"
-  for result in "${RESULTS[@]}"; do
+  printf '<testsuite name="woocommerce-android-maestro-smoke" tests="%d" failures="%d"%s time="%d">\n' \
+    "$REPORT_TOTAL_RUNS" "$REPORT_FAILURES" "$interrupted_counts" "$SUITE_DURATION"
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
     IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
     printf '  <testcase classname="maestro.%s" name="%s" time="%s">' "$repeat_index" "$name" "$duration"
     if [[ "$status" == "FAIL" ]]; then
       msg="$(printf '%s' "${error:-$status}" | xml_escape)"
       printf '<failure message="%s">%s</failure>' "$status" "$msg"
+    elif [[ "$status" == "INTERRUPTED" ]]; then
+      msg="$(printf '%s' "$error" | xml_escape)"
+      printf '<error message="INTERRUPTED">%s</error>' "$msg"
+    elif [[ "$status" == "NOT_RUN" ]]; then
+      printf '<skipped message="not run: the run was interrupted"/>'
     elif [[ "$status" == "FLAKY" || "$status" == "FLAKY_RECOVERY" ]]; then
       printf '<properties><property name="maestro.status" value="%s"/></properties>' "$status"
     fi
@@ -1733,10 +1848,10 @@ echo "--- Generating reports"
   printf '</testsuite>\n'
 } > "$JUNIT_FILE"
 
-CURRENT_COMMAND_HTML="$(build_current_command | xml_escape)"
-RERUN_FAILED_COMMAND_HTML="$(build_rerun_failed_command | xml_escape)"
-DOCTOR_COMMAND_HTML="$(build_doctor_command | xml_escape)"
-OPEN_REPORT_COMMAND_HTML="$(render_command open "$REPORT_FILE" | xml_escape)"
+  CURRENT_COMMAND_HTML="$(build_current_command | xml_escape)"
+  RERUN_FAILED_COMMAND_HTML="$(build_rerun_failed_command | xml_escape)"
+  DOCTOR_COMMAND_HTML="$(build_doctor_command | xml_escape)"
+  OPEN_REPORT_COMMAND_HTML="$(render_command open "$REPORT_FILE" | xml_escape)"
 
 {
   cat <<HTML_HEAD
@@ -1752,7 +1867,9 @@ th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; vertical
 th { background: #f6f8fa; }
 .PASS { color: #136f2d; font-weight: 700; }
 .FLAKY, .FLAKY_RECOVERY { color: #9a6700; font-weight: 700; }
-.FAIL { color: #9a1111; font-weight: 700; }
+.FAIL, .INTERRUPTED { color: #9a1111; font-weight: 700; }
+.NOT_RUN { color: #57606a; }
+.interruption { border: 1px solid #d1242f; border-radius: 8px; padding: 12px; background: #fff5f5; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
 .commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 20px; }
@@ -1764,8 +1881,8 @@ pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; paddin
 <body>
 <h1>WooCommerce Android Maestro smoke report</h1>
 <p><strong>Run:</strong> <code>$SUITE_RUN_ID</code> | <strong>Store:</strong> $RUN_STORES_LABEL | <strong>Device:</strong> <code>$PHONE_SERIAL</code>${POS_DEVICE_SERIAL:+ | <strong>POS device:</strong> <code>$POS_DEVICE_SERIAL</code>} | <strong>Duration:</strong> ${SUITE_DURATION}s</p>
-<p><strong>Result:</strong> $PASSED passed ($FLAKY flaky), $FAILED failed out of $TOTAL_RUNS flow executions. <strong>Cleanup:</strong> $CLEANUP_STATUS.</p>
-<section class="commands">
+<p><strong>Result:</strong> $PASSED passed ($FLAKY flaky), $FAILED failed$not_run_label out of $TOTAL_RUNS flow executions. <strong>Cleanup:</strong> $CLEANUP_STATUS.</p>
+$INTERRUPTION_HTML<section class="commands">
   <div class="command-card">
     <h2>Run the same selection</h2>
     <pre><code>$CURRENT_COMMAND_HTML</code></pre>
@@ -1787,7 +1904,7 @@ pre { background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px; paddin
 <thead><tr><th>Repeat</th><th>Flow</th><th>Status</th><th>Duration</th><th>Recovery</th><th>Artifact</th><th>Error</th></tr></thead>
 <tbody>
 HTML_HEAD
-  for result in "${RESULTS[@]}"; do
+  for result in ${RESULTS[@]+"${RESULTS[@]}"}; do
     IFS='|' read -r status repeat_index name duration media log_rel error recovery <<< "$result"
     artifact=""
     if [[ -n "$media" ]]; then
@@ -1820,6 +1937,353 @@ HTML_HEAD
 </html>
 HTML_FOOT
 } > "$REPORT_FILE"
+}
+
+# A run with phone and POS flows has two lanes: the phone flows on --device and the POS
+# flows on --pos-device. They run at the same time unless --no-parallel is given. Each lane
+# runs in its own subshell, so its device, store and per-flow state stay its own; it shares
+# only what it writes under tmp/: results.log, and lanes/<lane>.current (the flow it is
+# running), lanes/<lane>.stopped (why it stopped early) and lanes/<lane>.pid.
+PHONE_LANE_FLOWS=()
+POS_LANE_FLOWS=()
+for flow in "${ORDERED_FLOWS[@]}"; do
+  if [[ "$USES_POS_DEVICE" == "yes" ]] && flow_has_any_tag "$flow" pos_tablet; then
+    POS_LANE_FLOWS+=("$flow")
+  else
+    PHONE_LANE_FLOWS+=("$flow")
+  fi
+done
+if [[ ${#POS_LANE_FLOWS[@]} -gt 0 ]]; then
+  LANE_NAMES=(phone pos)
+else
+  LANE_NAMES=(device)
+fi
+PARALLEL_LANES="no"
+if [[ ${#LANE_NAMES[@]} -gt 1 && "$PARALLEL" == "yes" ]]; then
+  PARALLEL_LANES="yes"
+fi
+
+# The label a flow has in the summary: [phone 3/35] when the run has two lanes, else [3/37].
+lane_label() {
+  if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+    printf '[%s %s/%s]' "$1" "$2" "$3"
+  else
+    printf '[%s/%s]' "$2" "$3"
+  fi
+}
+
+lane_exit() {
+  local status=$? state="$1"
+  trap - ERR
+  # A finished lane's PID can be reused; stop_lanes must not signal that process.
+  rm -f "$state.pid"
+  reset_app_locale
+  if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
+    rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
+  fi
+  if [[ "$status" -ne 0 ]]; then
+    # A device that disconnects between flows makes the next adb command fail; name the
+    # device instead of that command.
+    if [[ -z "$INTERRUPT_REASON" ]] && ! device_connected "$DEVICE_SERIAL"; then
+      INTERRUPT_REASON="lost the connection to $DEVICE_SERIAL"
+    fi
+    printf '%s\n' "${INTERRUPT_REASON:-${ERROR_REASON:-the lane exited with status $status}}" >"$state.stopped"
+  fi
+  exit "$status"
+}
+
+# Runs in a subshell: run_lane <lane> <device serial> <flow>...
+run_lane() {
+  local lane="$1"
+  DEVICE_SERIAL="$2"
+  shift 2
+  local lane_flows=("$@")
+  local lane_total=$((${#lane_flows[@]} * REPEAT)) lane_index=0 lane_start label summary_label
+  LANE_STATE="$LANES_DIR/$lane"
+  trap "lane_exit '$LANE_STATE'" EXIT
+  trap 'INTERRUPT_REASON="the run was stopped (SIGINT)"; exit 130' INT
+  trap 'INTERRUPT_REASON="the run was stopped (SIGTERM)"; exit 143' TERM
+  # $PPID of a direct child is this subshell, which the EXIT trap of the run stops.
+  sh -c 'echo "$PPID"' >"$LANE_STATE.pid"
+  lane_start=$(date +%s)
+  MAESTRO_DEVICE_ARGS=(--device "$DEVICE_SERIAL")
+  ACTIVE_STORE=""
+  PASSED=0
+  FLAKY=0
+  FAILED=0
+  for repeat_index in $(seq 1 "$REPEAT"); do
+    for flow in "${lane_flows[@]}"; do
+      lane_index=$((lane_index + 1))
+      base="$(basename "$flow" .yaml)"
+      summary_label="$(lane_label "$lane" "$lane_index" "$lane_total")"
+      # In parallel the line prefix already names the lane.
+      label="$summary_label"
+      if [[ "$PARALLEL_LANES" == "yes" ]]; then
+        label="[$lane_index/$lane_total]"
+      fi
+      echo "$label $base (repeat $repeat_index/$REPEAT)"
+      printf '%s|%s|%s\n' "$summary_label" "$repeat_index" "$base" >"$LANE_STATE.current"
+      target_store="$(flow_store "$flow")"
+      block_error="$(store_auth_block_error "$target_store")"
+      if [[ -n "$block_error" ]] && single_flow_uses_wpcom_credentials "$flow"; then
+        echo "  FAIL (skipped: $block_error)"
+        record_result "FAIL|$repeat_index|$base|0|||$block_error|0"
+        FAILED=$((FAILED + 1))
+        continue
+      fi
+      if [[ "$(flow_store "$flow")" != "$ACTIVE_STORE" ]]; then
+        switch_store "$(flow_store "$flow")"
+      fi
+      # A flow that fails or is stopped half way can leave the app signed in to
+      # another site, so the marker names a store only between flows.
+      forget_store
+      LAST_PREFLOW_AUTH_BLOCK=""
+      LAST_PREFLOW_AUTH_ERROR=""
+      reset_app_locale
+      if flow_has_any_tag "$flow" app_locale_de; then
+        set_app_locale de-DE "$base"
+      fi
+      APP_UPGRADED="no"
+      if flow_has_any_tag "$flow" app_upgrade; then
+        upgrade_app "$base"
+      fi
+      if flow_has_any_tag "$flow" home_widget; then
+        remove_home_widgets
+      fi
+      PUSH_ORDER_NUMBER=""
+      PUSH_ORDER_TOTAL=""
+      if flow_has_any_tag "$flow" push_new_order; then
+        create_push_order "$base"
+      fi
+      NO_JETPACK_DISCONNECTED="no"
+      if flow_has_any_tag "$flow" no_jetpack_store; then
+        reset_no_jetpack_store
+      fi
+      JETPACK_DISCONNECTED="no"
+      if flow_has_any_tag "$flow" jetpack_not_connected; then
+        disconnect_jetpack_not_connected_store
+      fi
+
+      if [[ -n "$LAST_PREFLOW_AUTH_BLOCK" ]]; then
+        record_result "FAIL|$repeat_index|$base|0||logs/${base}_login_before_flow.log|$LAST_PREFLOW_AUTH_ERROR|0"
+        echo "  FAIL in 0s"
+        FAILED=$((FAILED + 1))
+        ACTIVE_STORE=""
+        continue
+      fi
+
+      first="$(run_one_attempt "$flow" "$base" 1 "$repeat_index")"
+      IFS='|' read -r first_exit first_duration first_media first_log first_error first_recovery first_auth_block <<< "$first"
+      # A device that disconnects mid-flow fails the attempt. Stop here, so the flow counts
+      # as interrupted and the resume command runs it again, instead of a failure and a retry.
+      if [[ "$first_exit" -ne 0 ]] && ! device_connected "$DEVICE_SERIAL"; then
+        abort "lost the connection to $DEVICE_SERIAL during the flow"
+      fi
+      status="PASS"
+      duration="$first_duration"
+      media="$first_media"
+      log_rel="$first_log"
+      error="$first_error"
+      recovery="$first_recovery"
+
+      if [[ "$first_exit" -ne 0 ]]; then
+        if [[ -n "$first_auth_block" ]]; then
+          echo "  WordPress.com verification challenge detected; skipping retry"
+          echo "  $first_error"
+          status="FAIL"
+          FAILED=$((FAILED + 1))
+          mark_store_auth_blocked "$ACTIVE_STORE" "$first_error"
+        elif flow_has_any_tag "$flow" destructive; then
+          echo "  destructive flow failed; automatic retry is disabled"
+          status="FAIL"
+          FAILED=$((FAILED + 1))
+        else
+          echo "  first attempt failed; retrying once"
+          if flow_has_any_tag "$flow" home_widget; then
+            remove_home_widgets
+          fi
+          retry="$(run_one_attempt "$flow" "$base" 2 "$repeat_index")"
+          IFS='|' read -r retry_exit retry_duration retry_media retry_log retry_error retry_recovery retry_auth_block <<< "$retry"
+          if [[ "$retry_exit" -ne 0 ]] && ! device_connected "$DEVICE_SERIAL"; then
+            abort "lost the connection to $DEVICE_SERIAL during the flow"
+          fi
+          duration=$((first_duration + retry_duration))
+          if [[ "$retry_exit" -eq 0 ]]; then
+            status="FLAKY"
+            PASSED=$((PASSED + 1))
+            FLAKY=$((FLAKY + 1))
+          else
+            status="FAIL"
+            FAILED=$((FAILED + 1))
+            media="${retry_media:-$first_media}"
+            log_rel="$retry_log"
+            error="${retry_error:-$first_error}"
+            if [[ -n "$retry_auth_block" ]]; then
+              echo "  $retry_error"
+              mark_store_auth_blocked "$ACTIVE_STORE" "$retry_error"
+            fi
+          fi
+          recovery=$((first_recovery + retry_recovery))
+        fi
+      elif [[ "${first_recovery:-0}" -gt 0 ]]; then
+        status="FLAKY_RECOVERY"
+        PASSED=$((PASSED + 1))
+        FLAKY=$((FLAKY + 1))
+      else
+        PASSED=$((PASSED + 1))
+        [[ -n "$first_log" ]] && rm -f "$OUTPUT_DIR/$first_log" 2>/dev/null || true
+        # A clean pass drops its recording but keeps the named screenshots, and
+        # the report only links what is left.
+        kept_media=""
+        if [[ -n "$first_media" ]]; then
+          IFS=',' read -r -a media_entries <<< "$first_media"
+          for media_entry in "${media_entries[@]}"; do
+            case "$media_entry" in
+              recordings/*) rm -f "$OUTPUT_DIR/$media_entry" 2>/dev/null || true ;;
+              *) kept_media="${kept_media:+$kept_media,}$media_entry" ;;
+            esac
+          done
+        fi
+        media="$kept_media"
+      fi
+
+      record_result "$status|$repeat_index|$base|$duration|$media|$log_rel|$error|$recovery"
+      echo "  $status in ${duration}s"
+      if flow_has_any_tag "$flow" home_widget; then
+        remove_home_widgets
+      fi
+      # Login flows and failed flows can end signed in to another site, so the next
+      # flow signs in again.
+      if flow_has_any_tag "$flow" login || [[ "$status" == "FAIL" ]]; then
+        ACTIVE_STORE=""
+      else
+        remember_store
+      fi
+    done
+  done
+  if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+    echo "--- The $lane lane finished: $PASSED passed ($FLAKY flaky), $FAILED failed in $(($(date +%s) - lane_start))s"
+  fi
+}
+
+# Prefixes each line with the lane it comes from, so parallel output stays readable.
+prefix_lines() {
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    printf '%s%s\n' "$1" "$line"
+  done
+}
+
+# A lane always runs as a background job that the run waits for. Run in the foreground
+# behind `|| true`, bash would ignore set -e inside it, and a failing command would no
+# longer stop the lane.
+start_lane() {
+  local lane="$1"
+  shift
+  if [[ "$PARALLEL_LANES" == "yes" ]]; then
+    ( run_lane "$lane" "$@" ) 2>&1 | prefix_lines "$(printf '%-5s │ ' "$lane")" &
+  else
+    ( run_lane "$lane" "$@" ) &
+  fi
+  LANE_OUTPUT_PIDS+=("$!")
+}
+
+wait_for_lanes() {
+  local pid
+  for pid in ${LANE_OUTPUT_PIDS[@]+"${LANE_OUTPUT_PIDS[@]}"}; do
+    wait "$pid" || true
+  done
+  LANE_OUTPUT_PIDS=()
+}
+
+# Stops lanes that are still running, Maestro included, so the summary reads their final
+# state. A lane gets TERM before its children, so it stops instead of starting another flow.
+stop_lanes() {
+  local pid_file pid descendants
+  for pid_file in "$LANES_DIR"/*.pid; do
+    [[ -f "$pid_file" ]] || continue
+    pid="$(cat "$pid_file")"
+    if kill -0 "$pid" 2>/dev/null; then
+      descendants="$(descendant_pids "$pid")"
+      kill -TERM "$pid" 2>/dev/null || true
+      # shellcheck disable=SC2086
+      [[ -n "$descendants" ]] && kill -TERM $descendants 2>/dev/null || true
+    fi
+  done
+  wait_for_lanes
+}
+
+descendant_pids() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    printf '%s ' "$child"
+    descendant_pids "$child"
+  done
+}
+
+RUN_FLOWS=("${ORDERED_FLOWS[@]}")
+mkdir -p "$LANES_DIR"
+: >"$RESULTS_LOG"
+FLOWS_STARTED="yes"
+if [[ "$PARALLEL_LANES" == "yes" ]]; then
+  if [[ -z "$POS_DEVICE_SERIAL" ]]; then
+    start_pos_device
+  fi
+  echo "--- Running 2 flows in parallel: one on the phone, one on the POS tablet"
+  echo "$(printf '%-5s │ ' phone)${#PHONE_LANE_FLOWS[@]} flow(s) x $REPEAT on $PHONE_SERIAL"
+  echo "$(printf '%-5s │ ' pos)${#POS_LANE_FLOWS[@]} flow(s) x $REPEAT on $POS_DEVICE_SERIAL"
+  echo "Each line below starts with the lane it comes from. Pass --no-parallel to run them one after the other."
+  start_lane phone "$PHONE_SERIAL" "${PHONE_LANE_FLOWS[@]}"
+  start_lane pos "$POS_DEVICE_SERIAL" "${POS_LANE_FLOWS[@]}"
+  wait_for_lanes
+elif [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
+  start_lane phone "$PHONE_SERIAL" "${PHONE_LANE_FLOWS[@]}"
+  wait_for_lanes
+  if [[ -f "$LANES_DIR/phone.stopped" ]]; then
+    echo "--- The phone flows stopped early; the POS flows still run"
+  fi
+  if [[ -z "$POS_DEVICE_SERIAL" ]]; then
+    start_pos_device
+  fi
+  echo "--- Running the POS flows on $POS_DEVICE_SERIAL"
+  start_lane pos "$POS_DEVICE_SERIAL" "${POS_LANE_FLOWS[@]}"
+  wait_for_lanes
+else
+  start_lane device "$PHONE_SERIAL" "${ORDERED_FLOWS[@]}"
+  wait_for_lanes
+fi
+collect_results
+count_results
+for lane in "${LANE_NAMES[@]}"; do
+  if [[ -f "$LANES_DIR/$lane.stopped" || -f "$LANES_DIR/$lane.current" ]]; then
+    exit 1
+  fi
+done
+RUN_COMPLETED="yes"
+
+SUITE_END=$(date +%s)
+SUITE_DURATION=$((SUITE_END - SUITE_START))
+
+CLEANUP_FAILED=0
+if [[ "$SEED" == "yes" && "$CLEANUP" == "yes" && -f "$MANIFEST_FILE" ]]; then
+  echo "--- Cleaning run-owned fixtures"
+  CLEANUP_LOG="$LOGS_DIR/fixture-cleanup.log"
+  if "$SEED_SCRIPT" cleanup --manifest "$MANIFEST_FILE" --store lab >"$CLEANUP_LOG" 2>&1; then
+    CLEANUP_STATUS="PASS"
+  else
+    CLEANUP_STATUS="FAIL"
+    CLEANUP_FAILED=1
+    CLEANUP_ERROR="$(tail -n 1 "$CLEANUP_LOG" | tr '|' '/' || true)"
+  fi
+  CLEANUP_DONE="yes"
+elif [[ "$SEED" == "yes" ]]; then
+  CLEANUP_STATUS="SKIPPED"
+fi
+REPORT_TOTAL_RUNS=$((TOTAL_RUNS + CLEANUP_FAILED))
+REPORT_FAILURES=$((FAILED + CLEANUP_FAILED))
+
+echo "--- Generating reports"
+write_reports
 
 echo "Report: $REPORT_FILE"
 echo "JUnit:  $JUNIT_FILE"
