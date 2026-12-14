@@ -536,22 +536,16 @@ private fun WooPosDiscardRefundChangesDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_refund_discard_changes_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onDismissRequest)),
+        header = WooPosModalHeader.Shown(
+            title = stringResource(R.string.woopos_refund_discard_changes_title),
+            close = WooPosModalHeader.Action(onDismissRequest),
+        ),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_refund_discard_changes_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
             WooPosText(
                 text = stringResource(R.string.woopos_refund_discard_changes_message),
                 style = WooPosTypography.BodyLarge,

@@ -11,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -39,7 +36,7 @@ internal fun WooPosForgotPINDialog(
         isVisible = state != WooPosForgotPINState.HIDDEN,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
         header = WooPosModalHeader.Shown(
-            title = null,
+            title = stringResource(R.string.woopos_forgot_pin_log_out_title),
             close = WooPosModalHeader.Action(onCancel, enabled = !isSigningOut)
         ),
         onDismissRequest = onCancel,
@@ -48,15 +45,6 @@ internal fun WooPosForgotPINDialog(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_forgot_pin_log_out_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
             WooPosText(
                 text = stringResource(R.string.woopos_forgot_pin_log_out_message),
                 style = WooPosTypography.BodyLarge,
