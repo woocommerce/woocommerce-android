@@ -111,8 +111,8 @@ fun WooPosFullScreenModal(
 }
 
 internal data class WooPosFullScreenModalHeaderButtons(
-    val leading: Button?,
-    val trailing: Button?,
+    val leading: Button.Back?,
+    val trailing: Button.Close?,
 ) {
     sealed interface Button {
         val action: WooPosModalHeader.Action
