@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -103,6 +105,40 @@ SHARED_STORE_ENV = {
     "MAESTRO_WOO_NOT_A_WOO_STORE_SITE_ADMIN_USERNAME": "admin",
     "MAESTRO_WOO_NOT_A_WOO_STORE_SITE_ADMIN_PASSWORD": "secret",
 }
+
+
+def run_and_interrupt(
+    command: list[str], env: dict[str, str], markers: tuple[str, ...]
+) -> subprocess.CompletedProcess[str]:
+    """Runs the runner and, once every marker has been printed, sends SIGINT to its whole
+    process group, as Ctrl-C in a terminal does."""
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stderr:
+        process = subprocess.Popen(
+            command,
+            cwd=REPO_ROOT,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            start_new_session=True,
+        )
+        assert process.stdout is not None
+        output = []
+        pending = list(markers)
+        for line in process.stdout:
+            output.append(line)
+            pending = [marker for marker in pending if marker not in line]
+            if not pending:
+                # Lets Maestro get going in the flow before the Ctrl-C.
+                time.sleep(2)
+                os.killpg(process.pid, signal.SIGINT)
+                break
+        output.append(process.stdout.read())
+        process.stdout.close()
+        process.wait(timeout=120)
+        stderr.seek(0)
+        return subprocess.CompletedProcess(command, process.returncode, "".join(output), stderr.read())
 
 
 def maestro_runs(maestro_args: str, flow: str) -> list[str]:
@@ -324,6 +360,8 @@ class SmokeCliContractTest(unittest.TestCase):
         maestro_seconds: float = 0,
         started_avd: str = "",
         maestro_output_line: str = "",
+        lost_device_serial: str = "",
+        interrupt_on: tuple[str, ...] = (),
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -418,11 +456,27 @@ class SmokeCliContractTest(unittest.TestCase):
                 if lost_device_adb_command
                 else ""
             )
-            + f"if [ -f '{device_lost_marker}' ]; then\n"
-            "  if [ \"${1:-}\" = devices ]; then printf 'List of devices attached\\n'; exit 0; fi\n"
-            "  echo \"error: device not found\" >&2\n"
-            "  exit 1\n"
-            "fi\n"
+            + (
+                # Only that device is gone: the other one keeps working.
+                f"if [ -f '{device_lost_marker}' ]; then\n"
+                "  if [ \"${1:-}\" = devices ]; then\n"
+                "    printf 'List of devices attached\\n'\n"
+                + "".join(
+                    f"    printf '%s\\tdevice\\n' '{serial}'\n"
+                    for serial in attached_devices
+                    if serial != lost_device_serial
+                )
+                + "    exit 0\n"
+                "  fi\n"
+                f"  case \" $* \" in *' -s {lost_device_serial} '*) echo \"error: device not found\" >&2; exit 1 ;; esac\n"
+                "fi\n"
+                if lost_device_serial
+                else f"if [ -f '{device_lost_marker}' ]; then\n"
+                "  if [ \"${1:-}\" = devices ]; then printf 'List of devices attached\\n'; exit 0; fi\n"
+                "  echo \"error: device not found\" >&2\n"
+                "  exit 1\n"
+                "fi\n"
+            )
             + (
                 f"if printf '%s\\n' \"$*\" | grep -q '{failing_adb_command}'; then\n"
                 "  echo 'error: device offline' >&2\n"
@@ -485,15 +539,18 @@ class SmokeCliContractTest(unittest.TestCase):
                 **env_overrides,
             }
         )
-        result = subprocess.run(
-            [str(RUNNER), "--no-open", *args],
-            cwd=REPO_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-            stdin=subprocess.DEVNULL,
-        )
+        if interrupt_on:
+            result = run_and_interrupt([str(RUNNER), "--no-open", *args], env, interrupt_on)
+        else:
+            result = subprocess.run(
+                [str(RUNNER), "--no-open", *args],
+                cwd=REPO_ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+                stdin=subprocess.DEVNULL,
+            )
         return (
             result,
             maestro_args.read_text(encoding="utf-8") if maestro_args.exists() else "",
@@ -1294,6 +1351,92 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertIn(
             "(skipped: WordPress.com requested an email verification code for the lab store account",
             result.stdout,
+        )
+
+    def test_ctrl_c_mid_flow_stops_the_run_and_keeps_that_flow_for_the_resume(self) -> None:
+        flows = self.flow_list("dashboard_stats", "orders_list_and_search")
+
+        result, args, output = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            maestro_seconds=6,
+            interrupt_on=("[1/2] dashboard_stats",),
+        )
+
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertIn("Stopped at: [1/2] dashboard_stats", result.stdout)
+        self.assertIn("Cause:      the run was stopped (SIGINT)", result.stdout)
+        self.assertNotIn("DONE:", args)
+        run_dir = next(output.iterdir())
+        remaining_text = (run_dir / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="dashboard_stats"', remaining_text)
+        self.assertIn('name="orders_list_and_search"', remaining_text)
+        # Nothing failed before the stop, so only the resume command is offered.
+        report_html = (run_dir / "report.html").read_text(encoding="utf-8")
+        self.assertNotIn("Rerun failed or flaky flows", report_html)
+        self.assertNotIn("Rerun failed flows", report_html)
+
+    def test_ctrl_c_during_parallel_lanes_stops_both_lanes_and_their_flows(self) -> None:
+        result, _, output = self.run_phone_and_pos_flows(
+            "--no-record",
+            maestro_seconds=6,
+            interrupt_on=("phone │ [1/1] hub_menu_settings", "pos   │ [1/1] pos_search_and_coupons"),
+        )
+
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertIn("Cause:      the run was stopped (SIGINT)", result.stdout)
+        remaining_text = (next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="hub_menu_settings"', remaining_text)
+        self.assertIn('name="pos_search_and_coupons"', remaining_text)
+        # Background lanes ignore SIGINT; the run must stop their Maestro runs itself, or
+        # they would finish after it exits.
+        time.sleep(7)
+        self.assertNotIn("DONE:", (output.parent / "maestro-args").read_text(encoding="utf-8"))
+
+    def test_a_device_lost_in_one_lane_leaves_the_other_lane_to_finish(self) -> None:
+        result, args, output = self.run_phone_and_pos_flows(
+            "--no-record",
+            maestro_seconds=1,
+            lost_device_flow="pos_search_and_coupons",
+            lost_device_serial="emulator-5556",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DONE:", args)
+        self.assertIn("phone │ --- The phone lane finished: 1 passed (0 flaky), 0 failed", result.stdout)
+        self.assertIn("Cause:      lost the connection to emulator-5556 during the flow (in the pos lane)", result.stdout)
+        remaining_text = (next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8")
+        self.assertIn('name="pos_search_and_coupons"', remaining_text)
+        self.assertNotIn("hub_menu_settings", remaining_text)
+
+    def test_when_both_lanes_stop_both_causes_are_named(self) -> None:
+        flows = self.flow_list("install_upgrade", "pos_search_and_coupons")
+
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--pos-device",
+            "emulator-5556",
+            "--no-record",
+            "--rerun-failed",
+            flows,
+            env_overrides=LAB_STORE_ENV,
+            attached_devices=("emulator-5554", "emulator-5556"),
+            release_app_failure="upgrade",
+            lost_device_flow="pos_search_and_coupons",
+            lost_device_serial="emulator-5556",
+            maestro_seconds=1,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertRegex(
+            result.stdout,
+            r"Cause: +the upgrade could not be set up.*\(in the phone lane\); "
+            r"lost the connection to emulator-5556 during the flow \(in the pos lane\)",
         )
 
     def test_a_lane_that_stops_leaves_the_other_lane_to_finish_and_names_only_its_own_remaining_flows(self) -> None:
