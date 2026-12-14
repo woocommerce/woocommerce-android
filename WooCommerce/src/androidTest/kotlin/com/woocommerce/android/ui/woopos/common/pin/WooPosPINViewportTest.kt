@@ -328,9 +328,11 @@ class WooPosPINViewportTest {
         val heading = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .fetchSemanticsNode().boundsInRoot
         val keypad = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
-        assertThat(heading.center.x)
-            .describedAs("The heading and keypad must share one centered column: %s", scenario)
-            .isCloseTo(keypad.center.x, offset(2f))
+        if (scenario.flow == Flow.LOCK) {
+            assertThat(heading.center.x)
+                .describedAs("The heading and keypad must share one centered column: %s", scenario)
+                .isCloseTo(keypad.center.x, offset(2f))
+        }
         assertThat(heading.bottom)
             .describedAs("The heading must be above the keypad: %s", scenario)
             .isLessThanOrEqualTo(keypad.top)
