@@ -13,6 +13,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
@@ -118,11 +119,11 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun bottomSheet_hasNoHeader() {
+    fun bottomSheet_showsTheHeaderTitleWithoutButtons() {
         setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = header(withBack = true))
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
-        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
+        composeTestRule.onNodeWithText(TITLE).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
     }

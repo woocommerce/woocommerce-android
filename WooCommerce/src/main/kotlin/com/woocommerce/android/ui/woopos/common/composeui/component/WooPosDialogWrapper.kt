@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -90,6 +91,7 @@ fun WooPosDialogWrapper(
                         bottom = WooPosSpacing.XLarge.value,
                     )
                 ) {
+                    BottomSheetTitle(shownHeader)
                     content()
                 }
             }
@@ -193,6 +195,22 @@ private fun ModalHeader(header: WooPosModalHeader) {
         is WooPosModalHeader.Shown -> {
             WooPosModalHeaderRow(header = header)
             Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
+        }
+    }
+}
+
+// A sheet closes by drag and scrim and has no Back, so it shows only the header title.
+@Composable
+private fun BottomSheetTitle(header: WooPosModalHeader) {
+    val title = when (header) {
+        WooPosModalHeader.None -> null
+        is WooPosModalHeader.Shown -> header.title
+    }
+    when (title) {
+        null -> Unit
+        else -> {
+            WooPosModalHeaderRow(WooPosModalHeader.Shown(title = title, close = null))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
         }
     }
 }
