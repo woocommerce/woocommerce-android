@@ -1,8 +1,6 @@
 package com.woocommerce.android.ui.woopos.root
 
 import android.app.Dialog
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -27,7 +25,7 @@ internal class WooPosRecentsCover(private val activity: ComponentActivity) : Def
         cover = Dialog(activity, android.R.style.Theme_Material_NoActionBar).apply {
             setCancelable(false)
             checkNotNull(window).apply {
-                setBackgroundDrawable(ColorDrawable(Color.BLACK))
+                setBackgroundDrawableResource(android.R.color.black)
                 setWindowAnimations(0)
                 addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             }
