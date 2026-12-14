@@ -118,11 +118,13 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun bottomSheet_noneHeader_hasNoCloseButton() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = WooPosModalHeader.None)
+    fun bottomSheet_hasNoHeader() {
+        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = header(withBack = true))
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
+        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
     }
 
     @Test

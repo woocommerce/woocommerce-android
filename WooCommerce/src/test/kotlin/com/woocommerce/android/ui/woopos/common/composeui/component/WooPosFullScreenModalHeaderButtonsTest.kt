@@ -118,15 +118,19 @@ class WooPosFullScreenModalHeaderButtonsTest {
     }
 
     @Test
-    fun `given a shown header with only close, when resolving it, then it stays shown`() {
+    fun `given a shown header with only a title, only close or only back, when resolving it, then it stays shown`() {
         // GIVEN
-        val header = WooPosModalHeader.Shown(title = null, close = close)
+        val headers = listOf(
+            WooPosModalHeader.Shown(title = TITLE, close = null),
+            WooPosModalHeader.Shown(title = null, close = close),
+            WooPosModalHeader.Shown(title = null, close = null, back = back),
+        )
 
         // WHEN
-        val result = header.orNoneWhenEmpty()
+        val result = headers.map { it.orNoneWhenEmpty() }
 
         // THEN
-        assertThat(result).isEqualTo(header)
+        assertThat(result).isEqualTo(headers)
     }
 
     private companion object {

@@ -90,7 +90,6 @@ fun WooPosDialogWrapper(
                         bottom = WooPosSpacing.XLarge.value,
                     )
                 ) {
-                    ModalHeader(shownHeader)
                     content()
                 }
             }
