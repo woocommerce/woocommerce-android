@@ -212,7 +212,7 @@ fun WooPosFullScreenModalPreview() {
 
 @Composable
 @WooPosPreview
-fun WooPosFullScreenModalCloseBeforeTitlePreview() {
+fun WooPosFullScreenModalCloseOnlyPreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
