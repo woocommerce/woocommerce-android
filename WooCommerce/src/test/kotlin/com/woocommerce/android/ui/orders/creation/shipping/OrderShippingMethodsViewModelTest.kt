@@ -1,14 +1,22 @@
 package com.woocommerce.android.ui.orders.creation.shipping
 
 import com.woocommerce.android.model.ShippingMethod
+import com.woocommerce.android.model.ShippingZone
+import com.woocommerce.android.ui.orders.creation.shipping.OrderShippingMethodsViewModel.ShippingMethodUI
+import com.woocommerce.android.ui.orders.creation.shipping.OrderShippingMethodsViewModel.ViewState
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -21,9 +29,11 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
     private val selectedArgs
         get() = OrderShippingMethodsFragmentArgs("other")
 
-    private val getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue = mock()
+    private val observeShippingPickerOptions: ObserveShippingPickerOptions = mock()
 
-    private val refreshShippingMethods: RefreshShippingMethods = mock()
+    private val refreshShippingPickerOptions: RefreshShippingPickerOptions = mock {
+        on { invoke() } doReturn ShippingPickerRefreshResult(methods = Result.success(Unit), hasZones = false)
+    }
 
     private val defaultShippingMethods = listOf(
         ShippingMethod(id = "free_shipping", "Free Shipping"),
@@ -31,17 +41,28 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
         ShippingMethod(id = "local_pickup", "Local Pick Up"),
     )
 
+    private val savedZones = listOf(
+        ShippingZone(
+            id = 1L,
+            name = "US",
+            methods = listOf(
+                ShippingMethod(id = "flat_rate", title = "2-Day", instanceId = "3"),
+                ShippingMethod(id = "flat_rate", title = "Per item", instanceId = "4"),
+            )
+        )
+    )
+
     fun setup(args: OrderShippingMethodsFragmentArgs) {
         viewModel = OrderShippingMethodsViewModel(
             savedStateHandle = args.toSavedStateHandle(),
-            getShippingMethodsWithOtherValue = getShippingMethodsWithOtherValue,
-            refreshShippingMethods = refreshShippingMethods
+            observeShippingPickerOptions = observeShippingPickerOptions,
+            refreshShippingPickerOptions = refreshShippingPickerOptions
         )
     }
 
     @Test
     fun `given there is no shipping method selected, make sure selection is empty`() = testBlocking {
-        whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(flowOf(defaultShippingMethods))
+        givenOptions(defaultShippingMethods)
         setup(noSelectedArgs)
         val viewState = viewModel.viewState.first()
         assertThat(viewState).isNotNull
@@ -53,7 +74,7 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given there is a shipping method selected, make sure the item is marked as selected`() = testBlocking {
-        whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(flowOf(defaultShippingMethods))
+        givenOptions(defaultShippingMethods)
         setup(selectedArgs)
         val viewState = viewModel.viewState.first()
         assertThat(viewState).isNotNull
@@ -66,7 +87,7 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
     @Test
     fun `given there is no shipping method selected, if the selection changes, the the item is marked as selected`() =
         testBlocking {
-            whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(flowOf(defaultShippingMethods))
+            givenOptions(defaultShippingMethods)
 
             setup(noSelectedArgs)
 
@@ -85,8 +106,7 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given refresh is called and succeed then update view state`() = testBlocking {
-        whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(flowOf(defaultShippingMethods))
-        whenever(refreshShippingMethods.invoke()).doReturn(Result.success(emptyList()))
+        givenOptions(defaultShippingMethods)
         setup(noSelectedArgs)
 
         viewModel.refresh()
@@ -101,10 +121,175 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
 
     @Test
     fun `verify data is refreshed on init`() = testBlocking {
-        whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(flowOf(defaultShippingMethods))
-        whenever(refreshShippingMethods.invoke()).doReturn(Result.success(emptyList()))
+        givenOptions(defaultShippingMethods)
         setup(noSelectedArgs)
 
-        verify(refreshShippingMethods).invoke()
+        verify(refreshShippingPickerOptions).invoke()
     }
+
+    @Test
+    fun `when the refresh has not ended, then saved methods and zones are shown`() = testBlocking {
+        givenOptions(defaultShippingMethods, savedZones)
+        givenRefreshPending()
+
+        setup(noSelectedArgs)
+
+        assertThat(state().zones).hasSize(1)
+        assertThat(state().zones.first().name).isEqualTo("US")
+        assertThat(state().zones.first().methods.map { it.method.title }).containsExactly("2-Day", "Per item")
+        assertThat(state().methods.map { it.method }).isEqualTo(defaultShippingMethods)
+        assertThat(state().isLoadingZones).isFalse()
+    }
+
+    @Test
+    fun `when the saved options change, then the zones are updated`() = testBlocking {
+        val optionsFlow = givenOptionsFlow(savedZones)
+        val fetchedZones = listOf(
+            savedZones.first().copy(
+                methods = listOf(ShippingMethod(id = "flat_rate", title = "Express", instanceId = "3"))
+            )
+        )
+        whenever(refreshShippingPickerOptions.invoke()).doSuspendableAnswer {
+            optionsFlow.value = ShippingPickerOptions(defaultShippingMethods, fetchedZones)
+            succeededRefresh(hasZones = true)
+        }
+
+        setup(noSelectedArgs)
+
+        assertThat(state().zones.first().methods.map { it.method.title }).containsExactly("Express")
+    }
+
+    @Test
+    fun `given no saved options, when the refresh fails, then the error is shown`() = testBlocking {
+        whenever(observeShippingPickerOptions.invoke()).doReturn(emptyFlow())
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(failedRefresh)
+
+        setup(noSelectedArgs)
+
+        assertThat(viewModel.viewState.value).isEqualTo(ViewState.Error)
+    }
+
+    @Test
+    fun `given saved options, when the refresh on open fails, then saved options stay shown`() = testBlocking {
+        givenOptions(defaultShippingMethods, savedZones)
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(failedRefresh)
+
+        setup(noSelectedArgs)
+
+        assertThat(state().zones.first().methods).hasSize(2)
+        assertThat(state().methods.map { it.method }).isEqualTo(defaultShippingMethods)
+    }
+
+    @Test
+    fun `when the picker refreshes or retries, then the options are refreshed again`() = testBlocking {
+        givenOptions(defaultShippingMethods, savedZones)
+        setup(noSelectedArgs)
+
+        viewModel.refresh()
+        viewModel.retry()
+
+        verify(refreshShippingPickerOptions, times(3)).invoke()
+    }
+
+    @Test
+    fun `given a method type selected, when the picker opens, then no zone method is selected`() =
+        testBlocking {
+            givenOptions(defaultShippingMethods + ShippingMethod(id = "flat_rate", title = "Flat rate"), savedZones)
+
+            setup(OrderShippingMethodsFragmentArgs("flat_rate"))
+
+            assertThat(state().zones.flatMap { it.methods }.none { it.isSelected }).isTrue()
+            assertThat(state().methods.single { it.isSelected }.method.title).isEqualTo("Flat rate")
+        }
+
+    @Test
+    fun `when a zone method is selected, then only that instance is marked as selected`() =
+        testBlocking {
+            givenOptions(defaultShippingMethods + ShippingMethod(id = "flat_rate", title = "Flat rate"), savedZones)
+            setup(noSelectedArgs)
+
+            viewModel.onMethodSelected(ShippingMethodUI(savedZones.first().methods[1]))
+
+            assertThat(selectedMethods()).containsExactly(savedZones.first().methods[1])
+            assertThat(viewModel.event.value).isEqualTo(ShippingMethodSelected(savedZones.first().methods[1]))
+        }
+
+    @Test
+    fun `given a zone method selected, when the picker opens, then only that instance is selected`() =
+        testBlocking {
+            givenOptions(defaultShippingMethods + ShippingMethod(id = "flat_rate", title = "Flat rate"), savedZones)
+
+            setup(OrderShippingMethodsFragmentArgs(selectedMethodId = "flat_rate", selectedInstanceId = "4"))
+
+            assertThat(selectedMethods()).containsExactly(savedZones.first().methods[1])
+        }
+
+    @Test
+    fun `given no saved zones, when the refresh has not ended, then zones are loading`() = testBlocking {
+        givenOptions(defaultShippingMethods)
+        givenRefreshPending()
+
+        setup(noSelectedArgs)
+
+        assertThat(state().isLoadingZones).isTrue()
+    }
+
+    @Test
+    fun `given the refresh found zones, when the zones are saved, then zones stop loading`() = testBlocking {
+        val optionsFlow = givenOptionsFlow()
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(succeededRefresh(hasZones = true))
+        setup(noSelectedArgs)
+        assertThat(state().isLoadingZones).isTrue()
+
+        optionsFlow.value = ShippingPickerOptions(defaultShippingMethods, savedZones)
+
+        assertThat(state().isLoadingZones).isFalse()
+        assertThat(state().zones).hasSize(1)
+    }
+
+    @Test
+    fun `given no saved zones, when the refresh finds no zones, then zones stop loading`() = testBlocking {
+        givenOptions(defaultShippingMethods)
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(succeededRefresh(hasZones = false))
+
+        setup(noSelectedArgs)
+
+        assertThat(state().isLoadingZones).isFalse()
+    }
+
+    @Test
+    fun `given saved zones, when the picker is pulled to refresh, then zones are not loading`() = testBlocking {
+        givenOptions(defaultShippingMethods, savedZones)
+        setup(noSelectedArgs)
+        givenRefreshPending()
+
+        viewModel.refresh()
+
+        assertThat(state().isRefreshing).isTrue()
+        assertThat(state().isLoadingZones).isFalse()
+    }
+
+    private val failedRefresh
+        get() = ShippingPickerRefreshResult(methods = Result.failure(Exception()), hasZones = false)
+
+    private fun succeededRefresh(hasZones: Boolean) =
+        ShippingPickerRefreshResult(methods = Result.success(Unit), hasZones = hasZones)
+
+    private fun state() = viewModel.viewState.value as ViewState.ShippingMethodsState
+
+    private fun selectedMethods() =
+        (state().zones.flatMap { it.methods } + state().methods).filter { it.isSelected }.map { it.method }
+
+    private suspend fun givenRefreshPending() {
+        whenever(refreshShippingPickerOptions.invoke()).doSuspendableAnswer { awaitCancellation() }
+    }
+
+    private fun givenOptions(methods: List<ShippingMethod>, zones: List<ShippingZone> = emptyList()) {
+        whenever(observeShippingPickerOptions.invoke()).doReturn(flowOf(ShippingPickerOptions(methods, zones)))
+    }
+
+    private fun givenOptionsFlow(zones: List<ShippingZone> = emptyList()) =
+        MutableStateFlow(ShippingPickerOptions(defaultShippingMethods, zones)).also {
+            whenever(observeShippingPickerOptions.invoke()).doReturn(it)
+        }
 }

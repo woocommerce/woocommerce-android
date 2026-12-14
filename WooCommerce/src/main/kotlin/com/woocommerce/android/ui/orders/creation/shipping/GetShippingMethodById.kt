@@ -4,9 +4,11 @@ import com.woocommerce.android.model.ShippingMethod
 import javax.inject.Inject
 
 class GetShippingMethodById @Inject constructor(
-    private val shippingMethodsRepository: ShippingMethodsRepository
+    private val shippingMethodsRepository: ShippingMethodsRepository,
+    private val shippingZonesRepository: ShippingZonesRepository
 ) {
-    suspend operator fun invoke(shippingMethodId: String?): ShippingMethod {
+    suspend operator fun invoke(shippingMethodId: String?, instanceId: String? = null): ShippingMethod {
+        getZoneMethod(instanceId)?.let { return it }
         return when {
             shippingMethodId.isNullOrEmpty() -> shippingMethodsRepository.getNAShippingMethod()
             shippingMethodId == ShippingMethodsRepository.OTHER_ID -> shippingMethodsRepository.getOtherShippingMethod()
@@ -16,5 +18,14 @@ class GetShippingMethodById @Inject constructor(
                 result ?: shippingMethodsRepository.getOtherShippingMethod()
             }
         }
+    }
+
+    private suspend fun getZoneMethod(instanceId: String?): ShippingMethod? {
+        if (instanceId.isNullOrEmpty() || instanceId == ShippingZonesRepository.NO_INSTANCE_ID) return null
+
+        return shippingZonesRepository.getShippingZoneMethod(instanceId)
+            ?: shippingZonesRepository.fetchShippingZonesAndSaveResults()
+                .takeUnless { it.isError }
+                ?.let { shippingZonesRepository.getShippingZoneMethod(instanceId) }
     }
 }

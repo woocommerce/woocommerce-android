@@ -50,7 +50,7 @@ class OrderShippingViewModel @Inject constructor(
         navArgs.currentShippingLine?.let { shippingLine: Order.ShippingLine ->
             launch {
                 viewState.value = ViewState.ShippingState(
-                    method = getShippingMethodById(shippingLine.methodId),
+                    method = getShippingMethodById(shippingLine.methodId, shippingLine.instanceId),
                     name = shippingLine.methodTitle,
                     amount = shippingLine.total,
                     instanceId = shippingLine.instanceId,
@@ -63,41 +63,33 @@ class OrderShippingViewModel @Inject constructor(
 
     fun onNameChanged(name: String) {
         (viewState.value as? ViewState.ShippingState)?.let {
-            viewState.value = it.copy(
-                name = name,
-                isSaveChangesEnabled = isSaveChangesEnabled(newName = name)
-            )
+            updateState(it.copy(name = name))
         }
     }
 
     fun onAmountChanged(amount: BigDecimal) {
         (viewState.value as? ViewState.ShippingState)?.let {
-            viewState.value = it.copy(
-                amount = amount,
-                isSaveChangesEnabled = isSaveChangesEnabled(newAmount = amount)
-            )
+            updateState(it.copy(amount = amount))
         }
     }
 
-    private fun isSaveChangesEnabled(
-        newName: String? = null,
-        newAmount: BigDecimal? = null,
-        newMethodId: String? = null
-    ): Boolean {
-        val state = viewState.value as? ViewState.ShippingState ?: return false
-        val name = newName ?: state.name
-        val amount = newAmount ?: state.amount
-        val methodId = newMethodId ?: state.method?.id
+    private fun updateState(state: ViewState.ShippingState) {
+        viewState.value = state.copy(isSaveChangesEnabled = isSaveChangesEnabled(state))
+    }
+
+    private fun isSaveChangesEnabled(state: ViewState.ShippingState): Boolean {
         val canEditValues = navArgs.currentShippingLine?.let { shippingLine: Order.ShippingLine ->
-            shippingLine.methodId != methodId ||
-                shippingLine.methodTitle != name ||
-                shippingLine.total != amount
+            shippingLine.methodId != state.method?.id ||
+                shippingLine.methodTitle != state.name ||
+                shippingLine.total != state.amount ||
+                shippingLine.instanceId != state.instanceId
         } ?: true
         return canEditValues
     }
 
     fun onSelectMethod() {
-        triggerEvent(SelectShippingMethod((viewState.value as? ViewState.ShippingState)?.method?.id))
+        val method = (viewState.value as? ViewState.ShippingState)?.method
+        triggerEvent(SelectShippingMethod(currentMethodId = method?.id, currentInstanceId = method?.instanceId))
     }
 
     fun onMethodSelected(selected: ShippingMethod) {
@@ -106,12 +98,49 @@ class OrderShippingViewModel @Inject constructor(
                 AnalyticsEvent.ORDER_SHIPPING_METHOD_SELECTED,
                 mapOf(AnalyticsTracker.KEY_SHIPPING_METHOD to selected.id)
             )
-            viewState.value = it.copy(
-                method = selected,
-                isSaveChangesEnabled = isSaveChangesEnabled(newMethodId = selected.id)
-            )
+            val previous = it.method
+            val newState = if (previous?.instanceId != null) {
+                replaceZoneFilledValues(it, previous, selected)
+            } else if (selected.instanceId != null) {
+                it.copy(
+                    method = selected,
+                    name = selected.title,
+                    amount = selected.cost ?: it.amount,
+                    instanceId = selected.instanceId
+                )
+            } else {
+                it.copy(method = selected, instanceId = instanceIdForNonZoneMethod())
+            }
+            updateState(newState)
         }
     }
+
+    private fun replaceZoneFilledValues(
+        state: ViewState.ShippingState,
+        previous: ShippingMethod,
+        selected: ShippingMethod
+    ): ViewState.ShippingState {
+        val isNameZoneFilled = state.name == previous.title
+        val isAmountZoneFilled = state.amount.compareTo(previous.cost ?: BigDecimal.ZERO) == 0
+        val isZoneMethod = selected.instanceId != null
+        return state.copy(
+            method = selected,
+            name = when {
+                !isNameZoneFilled -> state.name
+                isZoneMethod -> selected.title
+                else -> null
+            },
+            amount = when {
+                !isAmountZoneFilled -> state.amount
+                isZoneMethod -> selected.cost ?: BigDecimal.ZERO
+                else -> BigDecimal.ZERO
+            },
+            instanceId = if (isZoneMethod) selected.instanceId else instanceIdForNonZoneMethod()
+        )
+    }
+
+    private fun instanceIdForNonZoneMethod(): String? =
+        navArgs.currentShippingLine?.instanceId?.let { ShippingZonesRepository.NO_INSTANCE_ID }
 
     fun onSaveChanges() {
         val state = viewState.value as? ViewState.ShippingState ?: return
@@ -169,4 +198,7 @@ fun ShippingUpdateResult.getMethodIdOrDefault() = if (this.methodId.isNullOrEmpt
 
 data class UpdateShipping(val shippingUpdate: ShippingUpdateResult) : MultiLiveEvent.Event()
 data class RemoveShipping(val id: Long) : MultiLiveEvent.Event()
-data class SelectShippingMethod(val currentMethodId: String?) : MultiLiveEvent.Event()
+data class SelectShippingMethod(
+    val currentMethodId: String?,
+    val currentInstanceId: String? = null
+) : MultiLiveEvent.Event()
