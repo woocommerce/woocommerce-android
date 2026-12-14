@@ -200,10 +200,14 @@ private fun BoxWithConstraintsScope.LockContent(
                 },
                 message = { spacing ->
                     val statusHeight = min(layout.statusHeight, maxHeight)
+                    val messageScroll = rememberScrollState()
+                    LaunchedEffect(state.enteredDigits, state.status::class) {
+                        messageScroll.scrollTo(0)
+                    }
                     Column(
-                        Modifier.widthIn(max = CONTENT_MAX_WIDTH)
+                        Modifier.widthIn(max = lockContentWidth(isCompactHeight))
                             .heightIn(max = maxHeight)
-                            .verticalScroll(rememberScrollState(), reverseScrolling = true),
+                            .verticalScroll(messageScroll, reverseScrolling = true),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -269,6 +273,8 @@ private fun BoxWithConstraintsScope.LockContent(
     }
 }
 
+private fun lockContentWidth(isCompactHeight: Boolean) = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH
+
 @Composable
 private fun footerSpacing(isCompactHeight: Boolean) = if (isCompactHeight) 0.dp else WooPosSpacing.XLarge.value
 
@@ -292,7 +298,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     val titleStyle = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
     val textMeasurer = rememberTextMeasurer()
     val contentWidth = maxWidth - metrics.horizontalPadding * 2
-    val textWidth = min(CONTENT_MAX_WIDTH, contentWidth)
+    val textWidth = min(lockContentWidth(isCompactHeight), contentWidth)
     val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() }.coerceAtLeast(0))
     val titleHeight = with(density) {
         textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height.toDp()

@@ -40,6 +40,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
@@ -144,10 +145,22 @@ class WooPosPINViewportTest {
     @Test
     fun shortLockScreenKeepsDotsAndKeysVisibleWithForgotPINBelow() {
         val scenario = Scenario(DpSize(490.dp, 300.dp), 2f, Flow.LOCK)
-        setScenarioContent(mutableStateOf(scenario))
+        val digits = mutableStateOf(0)
+        setScenarioContent(mutableStateOf(scenario)) {
+            WooPosLockScreen(
+                state = WooPosLockScreenState(isLocked = true, enteredDigits = digits.value),
+                onUIEvent = { if (it is WooPosLockScreenUIEvent.DigitTapped) digits.value++ },
+            )
+        }
 
         val dots = composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
         assertThat(dots.getUnclippedBoundsInRoot().height.value).isCloseTo(PIN_DOT_SIZE.value, offset(1f))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_lock_enter_pin)).performScrollTo()
+        composeTestRule.onNodeWithText("1").performTouchInput { click() }
+        composeTestRule.runOnIdle { assertThat(digits.value).isEqualTo(1) }
+        val visibleDots = dots.fetchSemanticsNode()
+        assertThat(visibleDots.boundsInRoot.height)
+            .isCloseTo(visibleDots.layoutInfo.height.toFloat(), offset(2f))
         assertCompleteKeypad(scenario)
     }
 
