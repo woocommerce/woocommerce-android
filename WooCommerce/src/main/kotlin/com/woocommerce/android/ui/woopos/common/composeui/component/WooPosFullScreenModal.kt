@@ -123,10 +123,7 @@ internal data class WooPosFullScreenModalHeaderButtons(
         ): WooPosFullScreenModalHeaderButtons {
             val back = onBackClick?.let { Button.Back(it) }
             val close = onCloseClick?.let { Button.Close(it) }
-            return when (back != null) {
-                true -> WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
-                false -> WooPosFullScreenModalHeaderButtons(leading = close, trailing = null)
-            }
+            return WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
         }
     }
 }
