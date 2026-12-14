@@ -59,12 +59,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -142,10 +141,9 @@ fun WooPosSettingsSecurityPINSetupDialog(
             widthFraction = 0.55f,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
-            header = WooPosModalHeader.None,
+            header = shown.modalHeader(onBack = goBack, onClose = close),
             onDismissRequest = close,
         ) {
-            BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
             PINSetupDialogContent(
                 shown,
                 resolvedChooseTitle,
@@ -167,7 +165,18 @@ private fun PINSetupPhoneContent(
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
 ) {
-    WooPosPINPhoneLayout(header = { PINSetupHeader(state, onUIEvent, onClose) }) {
+    val header = state.modalHeader(
+        onBack = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
+        onClose = onClose,
+    )
+    WooPosPINPhoneLayout(
+        header = {
+            when (header) {
+                WooPosModalHeader.None -> Spacer(Modifier.height(WooPosIconSize.XLarge.value))
+                is WooPosModalHeader.Shown -> WooPosModalHeaderRow(header)
+            }
+        },
+    ) {
         val bodyHeight = maxHeight
         when (state) {
             is Entry -> PINSetupPhoneEntry(state, chooseTitle, confirmTitle, onUIEvent)
@@ -255,7 +264,12 @@ private fun PINSetupDialogContent(
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PINSetupHeader(state, onUIEvent, onClose)
+            // Takes the place of the modal header the entry steps have, so the dialog keeps its height.
+            when (state) {
+                is Entry -> Unit
+                is Saving, is Completion, AccessUnavailable ->
+                    Spacer(Modifier.height(WooPosIconSize.XLarge.value + WooPosSpacing.Large.value))
+            }
             when (state) {
                 is Entry -> PINSetupEntryLayout(
                     entry = state,
@@ -289,36 +303,6 @@ private fun PINSetupProgress() {
             .size(WooPosComponentSize.Medium.value)
             .progressSemantics()
     )
-}
-
-@Composable
-private fun PINSetupHeader(
-    state: WooPosSettingsSecurityPINSetupState,
-    onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
-    onClose: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = WooPosIconSize.XLarge.value),
-    ) {
-        if ((state as? Entry)?.page == Page.CONFIRM) {
-            WooPosBackButton(
-                modifier = Modifier.align(Alignment.CenterStart),
-                contentDescription = stringResource(R.string.back),
-                enabled = state.canGoBack,
-                onClick = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
-            )
-        }
-        if (state is Entry) {
-            WooPosCloseButton(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                contentDescription = stringResource(R.string.close),
-                enabled = state.canClose,
-                onClick = onClose,
-            )
-        }
-    }
 }
 
 @Composable
@@ -623,3 +607,15 @@ private val STATUS_MIN_HEIGHT = 84.dp
 private val PHONE_COMPACT_STATUS_HEIGHT = 28.dp
 private val PHONE_STATUS_HEIGHT = 48.dp
 private val DOT_TRACK_PADDING = 10.dp
+
+internal fun WooPosSettingsSecurityPINSetupState.modalHeader(
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+): WooPosModalHeader = when (this) {
+    is Entry -> WooPosModalHeader.Shown(
+        title = null,
+        close = WooPosModalHeader.Action(onClose, enabled = canClose),
+        back = WooPosModalHeader.Action(onBack, enabled = canGoBack).takeIf { page == Page.CONFIRM },
+    )
+    is Saving, is Completion, AccessUnavailable -> WooPosModalHeader.None
+}
