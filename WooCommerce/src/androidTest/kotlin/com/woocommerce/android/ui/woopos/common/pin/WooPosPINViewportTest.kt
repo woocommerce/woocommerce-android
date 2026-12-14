@@ -330,6 +330,9 @@ class WooPosPINViewportTest {
     private fun assertSingleColumn(scenario: Scenario) {
         val dots = composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
             .fetchSemanticsNodes()
+        if (scenario.phase == 0) {
+            assertThat(dots).describedAs("PIN dots must be shown: %s", scenario).isNotEmpty()
+        }
         dots.forEach { dot ->
             assertThat(dot.boundsInRoot.height)
                 .describedAs("PIN dots must be fully visible: %s", scenario)

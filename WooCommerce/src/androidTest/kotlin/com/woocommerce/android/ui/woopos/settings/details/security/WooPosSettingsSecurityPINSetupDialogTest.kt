@@ -409,6 +409,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
 
         composeTestRule.runOnIdle { state.value = Confirm(ADMIN) }
 
+        composeTestRule.onNodeWithText(confirmTitle).assertIsDisplayed()
         assertThat(lineCount(confirmTitle)).isGreaterThan(1)
         assertThat(composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()).isEqualTo(keypadBounds)
     }
