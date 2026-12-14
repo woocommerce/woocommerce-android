@@ -304,6 +304,9 @@ data class WCProductModel(
     }
 
     fun getDownloadableFiles(): List<WCProductFileModel> {
+        fun JsonObject.getPrimitiveAsString(property: String) =
+            get(property)?.takeIf { it.isJsonPrimitive }?.asString
+
         if (downloads.isEmpty()) return emptyList()
         val fileList = ArrayList<WCProductFileModel>()
         try {
@@ -311,9 +314,9 @@ data class WCProductModel(
                 with(jsonElement.asJsonObject) {
                     fileList.add(
                             WCProductFileModel(
-                                    id = this.getString("id"),
-                                    name = this.getString("name") ?: "",
-                                    url = this.getString("file") ?: ""
+                                    id = getPrimitiveAsString("id"),
+                                    name = getPrimitiveAsString("name") ?: "",
+                                    url = getPrimitiveAsString("file") ?: ""
                             )
                     )
                 }
