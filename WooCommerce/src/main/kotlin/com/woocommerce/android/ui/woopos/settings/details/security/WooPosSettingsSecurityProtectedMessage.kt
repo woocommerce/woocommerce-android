@@ -65,7 +65,7 @@ private fun SecurityMessage(
         )
         WooPosText(
             text = stringResource(title),
-            style = WooPosTypography.BodyXLarge,
+            style = WooPosTypography.Heading,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

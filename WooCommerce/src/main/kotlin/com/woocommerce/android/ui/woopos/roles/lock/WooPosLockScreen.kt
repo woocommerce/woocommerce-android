@@ -133,14 +133,16 @@ fun WooPosLockScreen(
     } else {
         val keyFilter = remember { WooPosLockKeyFilter() }
         UnfocusedTypingEffect(keyFilter)
-        BoxWithConstraints(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { keyFilter.onKeyEvent(it.nativeKeyEvent) }
-                .background(MaterialTheme.colorScheme.surfaceBright)
-                .safeDrawingPadding(),
+                .background(MaterialTheme.colorScheme.surfaceBright),
         ) {
-            LockContent(state, onUIEvent, animateIntro)
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                LockContent(state, onUIEvent, animateIntro)
+            }
+            WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
         }
     }
 }
@@ -166,7 +168,12 @@ private fun BoxWithConstraintsScope.LockContent(
 ) {
     val isCompactHeight = maxHeight < COMPACT_HEIGHT
     val metrics = lockMetrics(isCompactHeight)
-    val layout = calculateLockLayout(metrics, isCompactHeight)
+    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        PIN_PAD_PHONE_KEY_SIZE
+    } else {
+        PIN_PAD_TABLET_KEY_SIZE
+    }
+    val layout = calculateLockLayout(metrics, isCompactHeight, preferredKeySize)
     val intro = rememberLockIntro(animates = animateIntro && layout.showsIllustration)
     val showsBlockedPINPad = state.isLocked && state.status.showsBlockedPINPad
     val contentModifier = Modifier.graphicsLayer {
@@ -189,7 +196,7 @@ private fun BoxWithConstraintsScope.LockContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosPINPadLayout(
-                preferredKeySize = layout.keySize,
+                preferredKeySize = preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
                 messageHeight = { _, spacing ->
@@ -267,7 +274,6 @@ private fun BoxWithConstraintsScope.LockContent(
                 LockIllustration(shackleAngle = { intro.shackleAngle })
             }
         }
-        WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
     }
 }
 
@@ -285,6 +291,7 @@ private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metri
 private fun BoxWithConstraintsScope.calculateLockLayout(
     metrics: WooPosLockScreenLayout.Metrics,
     isCompactHeight: Boolean,
+    preferredKeySize: Dp,
 ): WooPosLockScreenLayout {
     val density = LocalDensity.current
     val title = stringResource(R.string.woopos_lock_enter_pin)
@@ -309,11 +316,6 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
             width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
             height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
-    }
-    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        PIN_PAD_PHONE_KEY_SIZE
-    } else {
-        PIN_PAD_TABLET_KEY_SIZE
     }
     return WooPosLockScreenLayout.calculate(
         viewport = DpSize(maxWidth, maxHeight),

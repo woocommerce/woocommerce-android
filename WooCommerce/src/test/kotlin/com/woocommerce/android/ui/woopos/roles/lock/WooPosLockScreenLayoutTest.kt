@@ -25,14 +25,13 @@ class WooPosLockScreenLayoutTest {
     )
 
     @Test
-    fun `given a tall tablet, when laid out, then it keeps the illustration and design key size`() {
+    fun `given a tall tablet, when laid out, then it keeps the illustration and padding`() {
         // WHEN
         val layout = calculate(DpSize(800.dp, 1200.dp), tablet, preferredKeySize = 90.dp)
 
         // THEN
         assertThat(layout).isEqualTo(
             WooPosLockScreenLayout(
-                90.dp,
                 40.dp,
                 showsIllustration = true,
                 statusHeight = 48.dp,
@@ -50,7 +49,6 @@ class WooPosLockScreenLayoutTest {
         // THEN
         assertThat(layout).isEqualTo(
             WooPosLockScreenLayout(
-                90.dp,
                 16.dp,
                 showsIllustration = true,
                 statusHeight = 48.dp,
@@ -61,7 +59,7 @@ class WooPosLockScreenLayoutTest {
     }
 
     @Test
-    fun `given large text in a short window, when laid out, then it hides the illustration and keeps full keys`() {
+    fun `given large text in a short window, when laid out, then it hides the illustration`() {
         // WHEN
         val layout = calculate(
             DpSize(400.dp, 600.dp),
@@ -74,7 +72,6 @@ class WooPosLockScreenLayoutTest {
         // THEN
         assertThat(layout).isEqualTo(
             WooPosLockScreenLayout(
-                72.dp,
                 8.dp,
                 showsIllustration = false,
                 statusHeight = 96.dp,
@@ -85,26 +82,23 @@ class WooPosLockScreenLayoutTest {
     }
 
     @Test
-    fun `given a landscape phone, when laid out in one column, then it hides the illustration and fits the keys`() {
+    fun `given a landscape phone, when laid out in one column, then Forgot PIN sits beside the keys`() {
         // WHEN
         val compactPhone = phone.copy(verticalPadding = 4.dp, reducedVerticalPadding = 4.dp, sectionSpacing = 8.dp)
         val layout = calculate(DpSize(800.dp, 360.dp), compactPhone, preferredKeySize = 72.dp, isCompactHeight = true)
 
         // THEN
-        assertThat(layout.keySize).isEqualTo(61.dp)
         assertThat(layout.showsIllustration).isFalse()
-        val contentHeight = 32.dp + 48.dp + compactPhone.sectionSpacing * 2 +
-            layout.keySize * 4 + compactPhone.keySpacing * 3 + layout.verticalPadding * 2
-        assertThat(contentHeight.value).isLessThanOrEqualTo(360f)
+        assertThat(layout.showsFooterBesideKeypad).isTrue()
     }
 
     @Test
-    fun `given a tiny window, when laid out, then keys stop at the minimum size and content scrolls`() {
+    fun `given a tiny window, when laid out, then Forgot PIN stays below the keys`() {
         // WHEN
-        val layout = calculate(DpSize(320.dp, 320.dp), phone, preferredKeySize = 72.dp)
+        val layout = calculate(DpSize(320.dp, 320.dp), phone, preferredKeySize = 72.dp, isCompactHeight = true)
 
         // THEN
-        assertThat(layout.keySize).isEqualTo(60.dp)
+        assertThat(layout.showsFooterBesideKeypad).isFalse()
         assertThat(layout.showsIllustration).isFalse()
     }
 
@@ -117,17 +111,16 @@ class WooPosLockScreenLayoutTest {
         // THEN
         assertThat(withoutFooter.verticalPadding).isEqualTo(40.dp)
         assertThat(withFooter.verticalPadding).isEqualTo(16.dp)
-        assertThat(withFooter.keySize).isEqualTo(90.dp)
         assertThat(withFooter.showsIllustration).isTrue()
     }
 
     @Test
-    fun `given Forgot PIN below the keys, when a tall tablet is laid out, then design key size stays`() {
+    fun `given Forgot PIN below the keys, when a tall tablet is laid out, then regular padding stays`() {
         // WHEN
         val layout = calculate(DpSize(800.dp, 1200.dp), tablet, preferredKeySize = 90.dp, footerHeight = 56.dp)
 
         // THEN
-        assertThat(layout.keySize).isEqualTo(90.dp)
+        assertThat(layout.verticalPadding).isEqualTo(tablet.verticalPadding)
         assertThat(layout.showsIllustration).isTrue()
     }
 
@@ -145,7 +138,7 @@ class WooPosLockScreenLayoutTest {
         preferredKeySize,
         titleHeight,
         statusHeight,
-        DpSize(width = 0.dp, height = footerHeight),
+        DpSize(width = 100.dp, height = footerHeight),
         isCompactHeight,
         metrics,
     )

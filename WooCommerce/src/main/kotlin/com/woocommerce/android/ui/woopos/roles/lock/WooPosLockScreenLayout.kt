@@ -2,14 +2,10 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.unit.min
-import kotlin.math.floor
 
 internal data class WooPosLockScreenLayout(
-    val keySize: Dp,
     val verticalPadding: Dp,
     val showsIllustration: Boolean,
     val statusHeight: Dp,
@@ -59,20 +55,11 @@ internal data class WooPosLockScreenLayout(
             val padding = if (fitsPreferred) verticalPadding else reducedVerticalPadding
             val availableHeight = viewport.height - padding * 2
 
-            fun fittedKeySize(headerHeight: Dp): Dp {
-                val headerSpace = headerHeight + sectionSpacing
-                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing - footerHeight
-                val widthLimit = (contentWidth - keySpacing * (COLUMNS - 1)) / COLUMNS
-                val heightLimit = (keypadHeight - keySpacing * (ROWS - 1)) / ROWS
-                val minimum = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)
-                return floor(min(widthLimit, heightLimit).value).dp.coerceIn(minimum, max(minimum, preferredKeySize))
-            }
-
-            val illustratedKeySize = fittedKeySize(illustratedHeaderHeight)
+            val minimumIllustratedKeySize = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)
             val showsIllustration = !isCompactHeight &&
-                contentHeight(illustratedKeySize, illustratedHeaderHeight) <= availableHeight
+                contentHeight(minimumIllustratedKeySize, illustratedHeaderHeight) <= availableHeight
+
             WooPosLockScreenLayout(
-                keySize = if (showsIllustration) illustratedKeySize else fittedKeySize(titleHeight),
                 verticalPadding = padding,
                 showsIllustration = showsIllustration,
                 statusHeight = statusHeight,

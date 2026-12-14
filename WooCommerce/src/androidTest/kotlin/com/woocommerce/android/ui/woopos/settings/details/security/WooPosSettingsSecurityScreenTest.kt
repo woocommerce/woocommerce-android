@@ -46,6 +46,7 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,6 +84,26 @@ class WooPosSettingsSecurityScreenTest {
     @Test
     fun tabletInactivityPickerOpensFromItsTitle() =
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun lockRowsCoverTheCardFromEdgeToEdgeUpToEachDivider() {
+        val size = DpSize(1024.dp, 680.dp)
+        val breakpoint = WooPosBreakpoint.SmallTablet
+        renderSecurity(size, 1f, dark = false, breakpoint)
+        val cardWidth = size.width - WooPosSpacing.Medium.resolveFor(breakpoint) * 2
+        val rows = listOf(
+            R.string.woopos_security_lock_on_background,
+            R.string.woopos_security_lock_after_sale,
+            R.string.woopos_security_lock_after,
+        ).map {
+            composeTestRule.onNodeWithText(context.getString(it)).getUnclippedBoundsInRoot()
+        }
+
+        rows.forEach { assertThat(it.width.value).isCloseTo(cardWidth.value, offset(1f)) }
+        rows.zipWithNext { previous, next ->
+            assertThat((next.top - previous.bottom).value).isBetween(0f, 2f)
+        }
+    }
 
     @Test
     fun inactivityPickerTouchReportsActivityAndSelectsTimeout() {

@@ -45,6 +45,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,6 +59,7 @@ import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalPhoneContent
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalState
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalTabletContent
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosForgotPINState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreen
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
@@ -95,6 +98,45 @@ class WooPosPINViewportTest {
 
     @Test
     fun tabletPortraitKeypadsFitAcrossTextSizes() = assertViewport(SIZES[5])
+
+    @Test
+    fun forgotPINOverlayCoversBothSystemBars() {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 60, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+            .build()
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                WooPosTheme {
+                    WooPosLockScreen(
+                        state = WooPosLockScreenState(isLocked = true, forgotPIN = WooPosForgotPINState.CONFIRMING),
+                        onUIEvent = {},
+                    )
+                }
+            }
+        }
+
+        val overlay = composeTestRule.onNodeWithContentDescription(
+            context.getString(R.string.woopos_roles_dialog_background),
+        )
+        assertThat(overlay.getUnclippedBoundsInRoot()).isEqualTo(composeTestRule.onRoot().getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun regularWindowsKeepTheSamePreferredKeySizeAcrossPINFlows() {
+        val scenario = mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK))
+        setScenarioContent(scenario)
+
+        for ((size, expected) in listOf(SIZES[1] to 72.dp, SIZES[4] to 90.dp)) {
+            for (flow in Flow.entries) {
+                composeTestRule.runOnIdle { scenario.value = Scenario(size, 1f, flow) }
+                val key = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
+                assertThat(key.width.value)
+                    .describedAs("Key size for %s on %s", flow, size)
+                    .isCloseTo(expected.value, offset(1f))
+            }
+        }
+    }
 
     @Test
     fun narrowCompactLockScreenKeepsDeleteSeparateFromForgotPIN() {
