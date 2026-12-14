@@ -5,14 +5,21 @@ import android.view.KeyEvent
 internal class WooPosLockKeyFilter {
     private var canActivate = true
 
-    fun consumes(event: KeyEvent): Boolean = when (event.keyCode) {
-        in ACTIVATION_KEYS -> !canActivate
-        in FOCUS_KEYS -> {
-            canActivate = true
-            false
+    fun onKeyEvent(event: KeyEvent): Boolean {
+        val isKeyDown = event.action == KeyEvent.ACTION_DOWN
+        return when {
+            event.keyCode in ACTIVATION_KEYS -> isKeyDown && !canActivate
+            event.keyCode in FOCUS_KEYS -> {
+                if (isKeyDown) canActivate = true
+                false
+            }
+            // Typed characters block activation until the next focus key, so a scan's Enter cannot press a key.
+            event.isPrintingKey -> {
+                canActivate = false
+                true
+            }
+            else -> event.keyCode == KeyEvent.KEYCODE_DEL
         }
-        // Typed characters block activation until focus moves, so a scan's trailing Enter cannot press a key.
-        else -> (event.isPrintingKey || event.keyCode == KeyEvent.KEYCODE_DEL).also { if (it) canActivate = false }
     }
 
     private companion object {

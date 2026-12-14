@@ -132,7 +132,7 @@ fun WooPosLockScreen(
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
-                .onPreviewKeyEvent { keyFilter.consumes(it.nativeKeyEvent) }
+                .onPreviewKeyEvent { keyFilter.onKeyEvent(it.nativeKeyEvent) }
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .safeDrawingPadding(),
         ) {
