@@ -15,7 +15,7 @@ It does NOT own the test-runner mechanics. Ordering, per-flow recording, report 
 
 1. **APK (`--apk`)** — ask what to test first: a GitHub release, the current checkout, or a local APK path. Then prepare the production release APK the runner will install.
 2. **Tooling** — set up the pinned Maestro and Java with `.maestro/scripts/configure-toolchain.sh`, and confirm `adb` is on PATH.
-3. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. Pass AVD names and the runner starts them, the tablet only when the POS flows begin. Choose the runner `--device` and `--pos-device` values with the user.
+3. **Device** — confirm the devices the profile needs exist: a phone, plus a tablet for `full`. For `full`, the phone must run Android 16 or later (`adb -s <serial> shell getprop ro.build.version.release`), or the two `android_system` launcher flows fail. Pass AVD names and the runner starts them, the tablet only when the POS flows begin. Choose the runner `--device` and `--pos-device` values with the user.
 4. **`.env.local`** — check it with `lint-env.py` and the doctor, which name missing variables without printing values.
 5. **Handoff** — print the exact CLI command, with `--apk <apk path>`. If the user explicitly asks ("run it", "go ahead", etc.), invoke the script for them and stream its output.
 

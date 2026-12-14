@@ -188,8 +188,10 @@ Profiles are copy/paste-safe presets:
 - `core`: the `smoke_core` flows, with quarantine and Android system surfaces excluded.
 - `full`: every flow except the quarantined ones, for release smoke testing. The phone flows run on `--device`, then the
   POS flows run on the tablet passed with `--pos-device`, in the same run, so they never share the lab store at once.
-  The phone needs to be an English Pixel Launcher AVD with the production app discoverable as `Woo` in the app drawer,
-  for the app shortcuts flow.
+  The phone needs to be an English Pixel Launcher AVD on Android 16 or later, with the production app discoverable as
+  `Woo` in the app drawer, for the `android_system` flows. They rely on that launcher: the app shortcuts flow waits for
+  the "All apps" header in the app drawer, and the home widget flow taps the widget picker's Add button. Older launchers
+  have neither, so these flows fail there even when the app works.
 - `pos`: the POS flows only, quarantine excluded, on the tablet passed with `--device`.
 
 `full` and `pos` seed their fixtures without `--seed`, because they include destructive flows. A selection that mixes
@@ -240,7 +242,7 @@ The runner:
 - `smoke_core`: stable non-destructive release signal paths.
 - `smoke_extended`: broader P2 coverage.
 - `pos_tablet`: POS flows, tablet AVD required.
-- `android_system`: launcher/system-surface flows, English Pixel Launcher AVD required.
+- `android_system`: launcher/system-surface flows, English Pixel Launcher AVD on Android 16 or later required.
 - `app_locale_de`: the runner logs in and sets the app language to German first.
 - `home_widget`: the runner removes Woo widgets from the home screen before and after the flow.
 - `push_new_order`: the runner logs in and creates an order first, and passes its number and total to the flow. Needs `--seed`.

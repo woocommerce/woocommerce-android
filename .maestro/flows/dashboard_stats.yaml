@@ -155,12 +155,21 @@ tags:
     id: "chart"
     label: "Select a month on the chart"
 
-- scrollUntilVisible:
-    element:
+# The header is now above the screen. A scroll that starts on the chart clears
+# the selection, and scrollUntilVisible swipes from the middle of the screen,
+# where the centered chart is. Swipe from the line just above the chart instead.
+- swipe:
+    from:
+      id: "lastUpdatedTextView"
+    direction: DOWN
+    duration: 500
+    label: "Scroll the card header into view without touching the chart"
+
+- extendedWaitUntil:
+    visible:
       text: "[0-9]{4} › [A-Za-z]+"
       childOf:
         id: "dashboard_stats_card"
-    direction: UP
     timeout: 10000
     label: "Wait for the selected month in the card header"
 
