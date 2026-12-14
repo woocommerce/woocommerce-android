@@ -128,19 +128,11 @@ fun WooPosLockScreen(
                 .safeDrawingPadding(),
         )
     } else {
+        val keyFilter = remember { WooPosLockKeyFilter() }
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
-                .onPreviewKeyEvent {
-                    val key = it.nativeKeyEvent
-                    key.isPrintingKey || key.keyCode in setOf(
-                        android.view.KeyEvent.KEYCODE_ENTER,
-                        android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
-                        android.view.KeyEvent.KEYCODE_SPACE,
-                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
-                        android.view.KeyEvent.KEYCODE_DEL,
-                    )
-                }
+                .onPreviewKeyEvent { keyFilter.consumes(it.nativeKeyEvent) }
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .safeDrawingPadding(),
         ) {
