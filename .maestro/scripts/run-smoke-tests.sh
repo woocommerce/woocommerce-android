@@ -961,19 +961,17 @@ wpcom_auth_block_message() {
   esac
 }
 
-LAB_AUTH_BLOCK_ERROR=""
-SHARED_AUTH_BLOCK_ERROR=""
+# Kept in a file, because the lanes run in subshells and a block one lane hits must
+# also stop the other lane from logging in to the same account.
 mark_store_auth_blocked() {
   case "$1" in
-    lab) LAB_AUTH_BLOCK_ERROR="$2" ;;
-    shared) SHARED_AUTH_BLOCK_ERROR="$2" ;;
+    lab | shared) printf '%s' "$2" >"$TMP_DIR/auth-block-$1" ;;
   esac
 }
 
 store_auth_block_error() {
   case "$1" in
-    lab) printf '%s' "$LAB_AUTH_BLOCK_ERROR" ;;
-    shared) printf '%s' "$SHARED_AUTH_BLOCK_ERROR" ;;
+    lab | shared) cat "$TMP_DIR/auth-block-$1" 2>/dev/null || true ;;
   esac
 }
 
@@ -1393,7 +1391,7 @@ count_results() {
     status="${result%%|*}"
     case "$status" in
       PASS) PASSED=$((PASSED + 1)) ;;
-      FLAKY) PASSED=$((PASSED + 1)); FLAKY=$((FLAKY + 1)) ;;
+      FLAKY | FLAKY_RECOVERY) PASSED=$((PASSED + 1)); FLAKY=$((FLAKY + 1)) ;;
       FAIL) FAILED=$((FAILED + 1)) ;;
     esac
   done
@@ -1977,6 +1975,8 @@ lane_label() {
 lane_exit() {
   local status=$? state="$1"
   trap - ERR
+  # A finished lane's PID can be reused; stop_lanes must not signal that process.
+  rm -f "$state.pid"
   reset_app_locale
   if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
     rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true

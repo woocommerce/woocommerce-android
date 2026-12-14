@@ -323,6 +323,7 @@ class SmokeCliContractTest(unittest.TestCase):
         lost_device_adb_command: str = "",
         maestro_seconds: float = 0,
         started_avd: str = "",
+        maestro_output_line: str = "",
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -344,7 +345,8 @@ class SmokeCliContractTest(unittest.TestCase):
         maestro.write_text(
             "#!/bin/sh\n"
             "if [ \"${1:-}\" = --version ]; then printf '%s\\n' '2.9.0'; exit 0; fi\n"
-            f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
+            + (f"printf '%s\\n' '{maestro_output_line}'\n" if maestro_output_line else "")
+            + f"printf 'ARGS:%s\\n' \"$*\" >> '{maestro_args}'\n"
             f"env | grep -E '^(MAESTRO_)?WOO_' | sort >> '{maestro_args}'\n"
             # A flow that takes a while shows whether another flow started meanwhile.
             + (f"sleep {maestro_seconds}\nprintf 'DONE:%s\\n' \"$*\" >> '{maestro_args}'\n" if maestro_seconds else "")
@@ -1278,6 +1280,22 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertIn("--- Running the POS flows on emulator-5556", result.stdout)
         self.assertIn("[pos 1/1] pos_search_and_coupons (repeat 1/1)", result.stdout)
 
+    def test_a_verification_challenge_in_the_phone_lane_skips_the_pos_lane_logins(self) -> None:
+        hierarchies = {
+            "hub_menu_settings.yaml": {
+                "hub_menu_settings/screen-hierarchy/step-002-wait.json": CLEAN_HIERARCHY,
+                "hub_menu_settings/screen-hierarchy/step-010-assert.json": EMAIL_CODE_HIERARCHY,
+            }
+        }
+
+        result, args, _ = self.run_phone_and_pos_flows("--no-parallel", "--no-record", hierarchies=hierarchies)
+
+        self.assertEqual(maestro_runs(args, "pos_search_and_coupons.yaml"), [], result.stdout)
+        self.assertIn(
+            "(skipped: WordPress.com requested an email verification code for the lab store account",
+            result.stdout,
+        )
+
     def test_a_lane_that_stops_leaves_the_other_lane_to_finish_and_names_only_its_own_remaining_flows(self) -> None:
         flows = self.flow_list("install_upgrade", "hub_menu_settings", "pos_search_and_coupons")
 
@@ -1508,6 +1526,21 @@ class SmokeCliContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("primary locale is es-ES; Maestro flows require English", result.stderr)
         self.assertEqual(args, "")
+
+    def test_pass_through_a_recovery_step_counts_as_passed_and_flaky(self) -> None:
+        result, _, output_root = self.run_with_recorded_maestro_args(
+            "--device",
+            "emulator-5554",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            maestro_output_line="✅ Run recovery_dismiss_dialog.yaml",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("1 passed (1 flaky), 0 failed", result.stdout)
+        report = next(output_root.glob("*/report.xml")).read_text(encoding="utf-8")
+        self.assertIn('<property name="maestro.status" value="FLAKY_RECOVERY"/>', report)
 
     def test_pass_on_retry_is_reported_as_flaky_without_failing_the_run(self) -> None:
         env = {
