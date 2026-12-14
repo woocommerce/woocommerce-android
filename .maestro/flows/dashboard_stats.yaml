@@ -157,10 +157,11 @@ tags:
 
 # The header is now above the screen. A scroll that starts on the chart clears
 # the selection, and scrollUntilVisible swipes from the middle of the screen,
-# where the centered chart is. Swipe from the line just above the chart instead.
+# where the centered chart is. Swipe from the footer line just above the chart
+# instead: statsFooterComposeView from 26.3, lastUpdatedTextView before that.
 - swipe:
     from:
-      id: "lastUpdatedTextView"
+      id: "statsFooterComposeView|lastUpdatedTextView"
     direction: DOWN
     duration: 500
     label: "Scroll the card header into view without touching the chart"
