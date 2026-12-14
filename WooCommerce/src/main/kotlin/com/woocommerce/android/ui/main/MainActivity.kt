@@ -759,6 +759,7 @@ class MainActivity :
     @Suppress("DEPRECATION")
     override fun showLoginScreen() {
         selectedSite.reset()
+        appWidgetUpdaters.updateTodayWidget()
         val intent = Intent(this, LoginActivity::class.java)
         LoginMode.WOO_LOGIN_MODE.putInto(intent)
         startActivityForResult(intent, RequestCodes.ADD_ACCOUNT)
