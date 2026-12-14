@@ -1,11 +1,16 @@
 package com.woocommerce.android.ui.woopos.cardreader.connection
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveryTransport
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -32,14 +38,11 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun phone_scanning_showsHeaderAndStepTitlesAndCloseDismisses() {
+    fun phone_scanning_showsTheStepTitleInTheHeaderOnlyAndCloseDismisses() {
         var dismissCount = 0
         showState(DpSize(400.dp, 800.dp), onDismiss = { dismissCount++ })
 
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
-            .assertIsDisplayed()
+        assertSingleHeaderTitle(context.getString(R.string.woopos_card_reader_scanning_title))
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertDoesNotExist()
@@ -49,13 +52,10 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     }
 
     @Test
-    fun tablet_scanning_showsScanningContentUnderHeaderTitle() {
+    fun tablet_scanning_showsTheStepTitleInTheHeaderOnly() {
         showState(DpSize(1280.dp, 800.dp))
 
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
-            .assertIsDisplayed()
+        assertSingleHeaderTitle(context.getString(R.string.woopos_card_reader_scanning_title))
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertExists()
@@ -79,7 +79,12 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_keep_searching_button))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
+        assertSingleHeaderTitle(context.getString(R.string.woopos_card_reader_found_title, "Reader"))
+    }
+
+    private fun assertSingleHeaderTitle(title: String) {
+        composeTestRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeTestRule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()
     }
 
@@ -97,7 +102,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
                     WooPosCardReaderConnectionDialogContent(
                         isVisible = true,
                         state = state,
-                        presentation = cardReaderConnectionPresentation(),
+                        phoneStyle = WooPosPhoneModalStyle.FullScreen,
                         onBackPressed = {},
                         onDismiss = onDismiss,
                     )
