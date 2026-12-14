@@ -8,9 +8,10 @@ import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,9 +83,24 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
         assertSingleHeaderTitle(context.getString(R.string.woopos_card_reader_found_title, "Reader"))
     }
 
+    @Test
+    fun phoneDialog_updateAvailable_showsTheStepTitleWithoutClose() {
+        showState(
+            DpSize(400.dp, 800.dp),
+            state = WooPosCardReaderConnectionState.UpdateAvailable(progress = 0.5f, onCancelClicked = {}),
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
+        )
+
+        assertSingleHeaderTitle(context.getString(R.string.woopos_card_reader_updating_optional_title))
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+    }
+
     private fun assertSingleHeaderTitle(title: String) {
         composeTestRule.onAllNodesWithText(title).assertCountEquals(1)
-        composeTestRule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeTestRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertCountEquals(1)
+            .onFirst()
+            .assertTextEquals(title)
             .assertIsDisplayed()
     }
 
@@ -92,6 +108,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
         size: DpSize,
         state: WooPosCardReaderConnectionState = WooPosCardReaderConnectionState.Scanning,
         onDismiss: () -> Unit = {},
+        phoneStyle: WooPosPhoneModalStyle = WooPosPhoneModalStyle.FullScreen,
     ) {
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.ForcedSize(size) then
@@ -102,7 +119,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
                     WooPosCardReaderConnectionDialogContent(
                         isVisible = true,
                         state = state,
-                        phoneStyle = WooPosPhoneModalStyle.FullScreen,
+                        phoneStyle = phoneStyle,
                         onBackPressed = {},
                         onDismiss = onDismiss,
                     )
