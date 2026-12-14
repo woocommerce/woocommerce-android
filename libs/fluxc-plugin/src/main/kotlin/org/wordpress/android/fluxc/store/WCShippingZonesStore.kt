@@ -2,14 +2,20 @@ package org.wordpress.android.fluxc.store
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCShippingZone
+import org.wordpress.android.fluxc.model.WCShippingZoneMethod
+import org.wordpress.android.fluxc.model.toAppModel
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.UNKNOWN
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType.GENERIC_ERROR
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.shippingzones.ShippingZonesRestClient
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.shippingzones.toAppModel
+import org.wordpress.android.fluxc.persistence.dao.ShippingZoneDao
+import org.wordpress.android.fluxc.persistence.entity.toEntity
 import org.wordpress.android.fluxc.tools.CoroutineEngine
 import org.wordpress.android.util.AppLog
 import javax.inject.Inject
@@ -18,8 +24,32 @@ import javax.inject.Singleton
 @Singleton
 class WCShippingZonesStore @Inject constructor(
     private val restClient: ShippingZonesRestClient,
+    private val shippingZoneDao: ShippingZoneDao,
     private val coroutineEngine: CoroutineEngine
 ) {
+    fun observeShippingZones(site: SiteModel): Flow<List<WCShippingZone>> {
+        return combine(
+            shippingZoneDao.observeZones(site.localId()),
+            shippingZoneDao.observeZoneMethods(site.localId())
+        ) { zones, methods ->
+            val methodsByZoneId = methods.groupBy({ it.zoneId }, { it.toAppModel() })
+            zones.map { zone -> zone.toAppModel(methodsByZoneId[zone.id].orEmpty()) }
+        }
+    }
+
+    suspend fun updateShippingZones(site: SiteModel, zones: List<WCShippingZone>) {
+        val localSiteId = site.localId()
+        shippingZoneDao.updateZones(
+            localSiteId = localSiteId,
+            zones = zones.map { it.toEntity(localSiteId) },
+            methods = zones.flatMap { zone -> zone.methods.map { it.toEntity(localSiteId) } }
+        )
+    }
+
+    suspend fun getShippingZoneMethod(site: SiteModel, instanceId: Long): WCShippingZoneMethod? {
+        return shippingZoneDao.getZoneMethod(site.localId(), instanceId)?.toAppModel()
+    }
+
     suspend fun fetchShippingZones(site: SiteModel): WooResult<List<WCShippingZone>> {
         return coroutineEngine.withDefaultContext(
             AppLog.T.API,
