@@ -280,7 +280,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         internal fun sessionFor(activity: Activity): WooPosAccessSession? = saleOwnerFor(activity)?.accessSession
 
         internal fun reportUserActivity(activity: Activity) {
-            saleOwnerFor(activity)?.onUserInteraction()
+            saleOwnerFor(activity)?.autoLockProvider?.get()?.onUserActivity()
         }
 
         private fun showPOS(activity: Activity, fromLauncher: Boolean = false) {

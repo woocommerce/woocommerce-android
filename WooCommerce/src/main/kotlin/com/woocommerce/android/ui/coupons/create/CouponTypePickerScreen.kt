@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.BottomSheetHandle
+import com.woocommerce.android.ui.compose.component.reportDialogTouches
 
 @Composable
 fun CouponTypePickerScreen(
@@ -31,6 +32,7 @@ fun CouponTypePickerScreen(
     onFixedProductDiscountClicked: () -> Unit
 ) {
     Surface(
+        modifier = Modifier.reportDialogTouches(),
         shape = RoundedCornerShape(
             topStart = dimensionResource(id = R.dimen.minor_100),
             topEnd = dimensionResource(id = R.dimen.minor_100)

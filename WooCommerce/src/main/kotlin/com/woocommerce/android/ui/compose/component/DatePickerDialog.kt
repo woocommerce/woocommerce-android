@@ -141,6 +141,7 @@ fun DatePickerDialog(
         Surface(
             modifier = Modifier
                 // Match the default constraints of the Material3 date picker dialog
+                .reportDialogTouches()
                 .clip(shape)
                 .requiredWidth(360.dp)
                 .heightIn(max = 568.dp),

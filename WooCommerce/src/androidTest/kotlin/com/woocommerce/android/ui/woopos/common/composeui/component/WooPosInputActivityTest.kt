@@ -2,7 +2,9 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -11,17 +13,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
 import com.woocommerce.android.model.Coupon
+import com.woocommerce.android.ui.common.texteditor.SimpleTextEditorScreen
+import com.woocommerce.android.ui.common.texteditor.SimpleTextEditorStrategy
+import com.woocommerce.android.ui.compose.component.LocalDatePickerDialog
+import com.woocommerce.android.ui.compose.component.UserInteractionListener
+import com.woocommerce.android.ui.compose.component.WCSearchField
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
+import com.woocommerce.android.ui.coupons.create.CouponTypePickerScreen
 import com.woocommerce.android.ui.coupons.edit.EditCouponScreen
 import com.woocommerce.android.ui.coupons.edit.EditCouponTestTags
 import com.woocommerce.android.ui.coupons.edit.EditCouponViewModel
@@ -92,47 +107,130 @@ class WooPosInputActivityTest {
     }
 
     @Test
+    fun searchSelectionDoesNotRestartTheTimer() {
+        var reports = 0
+        val field = showSearch(mutableStateOf("cap"), onActivity = { reports++ })
+
+        field.performTextInputSelection(TextRange(0, 2))
+
+        composeTestRule.runOnIdle { assertThat(reports).isZero() }
+    }
+
+    @Test
     fun couponCodeEditsReachTheHostingActivity() {
-        verifyCouponInput(EditCouponTestTags.CODE_INPUT, "sale")
+        verifyCouponInput(EditCouponTestTags.CODE_INPUT) { performTextInput("sale") }
     }
 
     @Test
     fun couponAmountEditsReachTheHostingActivity() {
-        verifyCouponInput(EditCouponTestTags.AMOUNT_INPUT, "5")
+        verifyCouponInput(EditCouponTestTags.AMOUNT_INPUT) { performTextInput("5") }
     }
 
-    private fun verifyCouponInput(tag: String, input: String) {
-        var reports = 0
+    @Test
+    fun couponDescriptionEditsReachTheHostingActivity() {
+        showCouponContent {
+            SimpleTextEditorScreen(
+                screenTitle = "",
+                text = "",
+                hint = "",
+                strategy = SimpleTextEditorStrategy.SEND_RESULT_ON_CONFIRMATION,
+                onTextChanged = {},
+                onDonePressed = {},
+                onBackPressed = {},
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("discount")
+
+        assertInteraction()
+    }
+
+    @Test
+    fun couponCategorySearchEditsReachTheHostingActivity() {
+        showCouponContent { WCSearchField(value = "", onValueChange = {}) }
+
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("sale")
+
+        assertInteraction()
+    }
+
+    @Test
+    fun couponSearchReportsImeDoneWithoutAnEdit() {
+        showCouponContent {
+            WCSearchField(
+                value = "sale",
+                onValueChange = {},
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).performClick().performImeAction()
+
+        assertInteraction()
+    }
+
+    @Test
+    fun couponTypeDialogReportsTouches() {
+        showCouponContent { CouponTypePickerScreen({}, {}, {}) }
+        val title = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.coupon_type_picker_percentage_discount_title)
+
+        composeTestRule.onNodeWithText(title).performTouchInput { click() }
+
+        assertInteraction()
+    }
+
+    @Test
+    fun couponExpiryDialogReportsTouches() {
+        showCouponContent { LocalDatePickerDialog(null, {}, {}) }
+        val cancel = InstrumentationRegistry.getInstrumentation().targetContext.getString(android.R.string.cancel)
+
+        composeTestRule.onNodeWithText(cancel, ignoreCase = true).performTouchInput { click() }
+
+        assertInteraction()
+    }
+
+    private var couponInteractions = 0
+
+    private fun showCouponContent(content: @Composable () -> Unit) {
         composeTestRule.setContent {
             val host = remember {
-                object : Activity() {
+                object : Activity(), UserInteractionListener {
                     override fun onUserInteraction() {
-                        reports++
+                        couponInteractions++
                     }
                 }
             }
             CompositionLocalProvider(LocalActivity provides host) {
-                LegacyWooThemeWithBackground {
-                    EditCouponScreen(
-                        viewState = EditCouponViewModel.ViewState(
-                            couponDraft = Coupon.EMPTY,
-                            amountUnit = "%",
-                            hasChanges = false,
-                            isSaving = false,
-                            saveButtonText = R.string.coupon_edit_save_button,
-                            screenTitle = stringResource(R.string.coupon_type_percent),
-                        )
-                    )
-                }
+                LegacyWooThemeWithBackground { content() }
             }
+        }
+    }
+
+    private fun assertInteraction() {
+        composeTestRule.runOnIdle { assertThat(couponInteractions).isEqualTo(1) }
+    }
+
+    private fun verifyCouponInput(tag: String, edit: SemanticsNodeInteraction.() -> Unit) {
+        showCouponContent {
+            EditCouponScreen(
+                viewState = EditCouponViewModel.ViewState(
+                    couponDraft = Coupon.EMPTY,
+                    amountUnit = "%",
+                    hasChanges = false,
+                    isSaving = false,
+                    saveButtonText = R.string.coupon_edit_save_button,
+                    screenTitle = stringResource(R.string.coupon_type_percent),
+                )
+            )
         }
         val field = composeTestRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)))
         field.performClick()
-        composeTestRule.runOnIdle { reports = 0 }
+        composeTestRule.runOnIdle { couponInteractions = 0 }
 
-        field.performTextInput(input)
+        field.edit()
 
-        composeTestRule.runOnIdle { assertThat(reports).isEqualTo(1) }
+        assertInteraction()
     }
 
     @Test

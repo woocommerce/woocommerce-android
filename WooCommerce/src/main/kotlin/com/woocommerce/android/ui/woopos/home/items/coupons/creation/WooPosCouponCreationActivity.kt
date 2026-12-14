@@ -12,6 +12,7 @@ import androidx.navigation.fragment.NavHostFragment
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.adjustActivityTransition
 import com.woocommerce.android.extensions.getColorCompat
+import com.woocommerce.android.ui.compose.component.UserInteractionListener
 import com.woocommerce.android.ui.coupons.create.CouponTypePickerFragmentArgs
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
@@ -20,7 +21,9 @@ import com.woocommerce.android.util.WooLog
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class WooPosCouponCreationActivity : AppCompatActivity(R.layout.activity_woo_pos_coupon_creation) {
+class WooPosCouponCreationActivity :
+    AppCompatActivity(R.layout.activity_woo_pos_coupon_creation),
+    UserInteractionListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyFixForStatusBarColor()

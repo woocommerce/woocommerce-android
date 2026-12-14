@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.compose.component
 
 import android.content.res.Configuration
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -52,6 +52,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
+
+private fun KeyboardActions.reportDoneTo(listener: UserInteractionListener?): KeyboardActions {
+    if (listener == null || this != KeyboardActions.Default) return this
+    return KeyboardActions(
+        onDone = {
+            listener.onUserInteraction()
+            defaultKeyboardAction(ImeAction.Done)
+        }
+    )
+}
 
 /**
  * An [OutlinedTextField] that displays an optional helper text below the field.
@@ -79,7 +89,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
-    val activity = LocalActivity.current
+    val listener = currentUserInteractionListener()
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -88,7 +98,7 @@ fun WCOutlinedTextField(
         OutlinedTextField(
             value = value,
             onValueChange = {
-                activity?.onUserInteraction()
+                listener?.onUserInteraction()
                 onValueChange(it)
             },
             label = {
@@ -103,7 +113,7 @@ fun WCOutlinedTextField(
             colors = colors,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = keyboardActions.reportDoneTo(listener),
             singleLine = singleLine,
             maxLines = maxLines,
             minLines = minLines,
@@ -141,7 +151,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
-    val activity = LocalActivity.current
+    val listener = currentUserInteractionListener()
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -150,7 +160,7 @@ fun WCOutlinedTextField(
         OutlinedTextField(
             value = value,
             onValueChange = {
-                if (it.text != value.text) activity?.onUserInteraction()
+                if (it.text != value.text) listener?.onUserInteraction()
                 onValueChange(it)
             },
             label = {
@@ -165,7 +175,7 @@ fun WCOutlinedTextField(
             colors = colors,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = keyboardActions.reportDoneTo(listener),
             singleLine = singleLine,
             maxLines = maxLines,
             interactionSource = interactionSource,
@@ -221,14 +231,14 @@ fun WCSearchField(
     val textFieldValue = textFieldValueState.copy(text = value)
 
     val lastValue by rememberUpdatedState(value)
-    val activity = LocalActivity.current
+    val listener = currentUserInteractionListener()
 
     BasicTextField(
         value = textFieldValue,
         onValueChange = {
             textFieldValueState = it
             if (it.text != lastValue) {
-                activity?.onUserInteraction()
+                listener?.onUserInteraction()
                 // Update external value when changed
                 onValueChange(it.text)
             }
@@ -284,7 +294,7 @@ fun WCSearchField(
                 }
             }
         },
-        keyboardActions = keyboardActions,
+        keyboardActions = keyboardActions.reportDoneTo(listener),
         keyboardOptions = keyboardOptions
     )
 }
