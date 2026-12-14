@@ -139,7 +139,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
         val header = WooPosModalHeader.Shown(
             title = null,
             close = null,
-            reserveSpaceFor = listOf(WooPosModalHeader.Shown(title = TITLE, close = close)),
+            reserveSpaceFor = listOf(WooPosModalHeader.Reserved(TITLE, WooPosModalHeader.ReservedButtons.CLOSE)),
         )
 
         // WHEN

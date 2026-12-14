@@ -7,10 +7,14 @@ sealed interface WooPosModalHeader {
         val title: String?,
         val close: Action?,
         val back: Action? = null,
-        val reserveSpaceFor: List<Shown> = emptyList(),
+        val reserveSpaceFor: List<Reserved> = emptyList(),
     ) : WooPosModalHeader
 
     data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
+
+    data class Reserved(val title: String, val buttons: ReservedButtons)
+
+    enum class ReservedButtons { CLOSE, BACK_AND_CLOSE }
 }
 
 internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {

@@ -552,10 +552,9 @@ internal fun WooPosSettingsSecurityPINSetupState.modalHeader(
     onBack: () -> Unit,
     onClose: () -> Unit,
 ): WooPosModalHeader.Shown {
-    val disabled = WooPosModalHeader.Action(onClick = {}, enabled = false)
     val entryHeaders = listOf(
-        WooPosModalHeader.Shown(title = chooseTitle, close = disabled),
-        WooPosModalHeader.Shown(title = confirmTitle, close = disabled, back = disabled),
+        WooPosModalHeader.Reserved(chooseTitle, WooPosModalHeader.ReservedButtons.CLOSE),
+        WooPosModalHeader.Reserved(confirmTitle, WooPosModalHeader.ReservedButtons.BACK_AND_CLOSE),
     )
     return when (this) {
         is Entry -> WooPosModalHeader.Shown(

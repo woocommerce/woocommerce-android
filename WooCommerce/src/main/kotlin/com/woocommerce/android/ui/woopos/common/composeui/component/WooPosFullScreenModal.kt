@@ -160,20 +160,20 @@ internal fun WooPosModalHeaderRow(
         header.reserveSpaceFor.isEmpty() -> HeaderRow(header, modifier)
         else -> Box(modifier) {
             Box(Modifier.alpha(0f).clearAndSetSemantics {}) {
-                header.reserveSpaceFor.forEach { HeaderRow(it.withoutActions()) }
+                header.reserveSpaceFor.forEach { HeaderRow(it.asSizingHeader()) }
             }
             HeaderRow(header)
         }
     }
 }
 
-private fun WooPosModalHeader.Shown.withoutActions(): WooPosModalHeader.Shown {
+private fun WooPosModalHeader.Reserved.asSizingHeader(): WooPosModalHeader.Shown {
     val disabled = WooPosModalHeader.Action(onClick = {}, enabled = false)
-    return WooPosModalHeader.Shown(
-        title = title,
-        close = close?.let { disabled },
-        back = back?.let { disabled },
-    )
+    return when (buttons) {
+        WooPosModalHeader.ReservedButtons.CLOSE -> WooPosModalHeader.Shown(title = title, close = disabled)
+        WooPosModalHeader.ReservedButtons.BACK_AND_CLOSE ->
+            WooPosModalHeader.Shown(title = title, close = disabled, back = disabled)
+    }
 }
 
 @Composable
