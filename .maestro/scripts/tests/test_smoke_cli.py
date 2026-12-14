@@ -321,6 +321,7 @@ class SmokeCliContractTest(unittest.TestCase):
         failing_adb_command: str = "",
         lost_device_flow: str = "",
         lost_device_adb_command: str = "",
+        started_avd: str = "",
     ) -> tuple[subprocess.CompletedProcess[str], str, Path]:
         if "--apk" not in args:
             args = ("--apk", "/tmp/fake-release.apk", *args)
@@ -382,9 +383,31 @@ class SmokeCliContractTest(unittest.TestCase):
         java = fake_bin / "java"
         java.write_text("#!/bin/sh\nprintf '%s\\n' 'openjdk version \"21.0.8\"' >&2\n")
         java.chmod(0o755)
+        android_home = temporary_path / "android-sdk"
+        avd_booted_marker = temporary_path / "avd-booted"
+        if started_avd:
+            # The runner starts this AVD itself; it boots as the first attached serial.
+            (android_home / "emulator").mkdir(parents=True)
+            emulator = android_home / "emulator" / "emulator"
+            emulator.write_text(
+                "#!/bin/sh\n"
+                f"if [ \"${{1:-}}\" = -list-avds ]; then printf '%s\\n' '{started_avd}'; else : > '{avd_booted_marker}'; fi\n"
+                "exit 0\n"
+            )
+            emulator.chmod(0o755)
         adb = fake_bin / "adb"
         adb.write_text(
             "#!/bin/sh\n"
+            + (
+                # Shutting the emulator down makes adb stop listing it, like the real one.
+                f"case \"$*\" in devices) printf 'List of devices attached\\n'; "
+                f"if [ -f '{avd_booted_marker}' ] && [ ! -f '{device_lost_marker}' ]; then printf 'emulator-5554\\tdevice\\n'; fi; exit 0 ;; "
+                f"*'emu kill'*) : > '{device_lost_marker}'; exit 0 ;; "
+                f"*'emu avd name'*) printf '%s\\n' '{started_avd}'; exit 0 ;; "
+                "*'getprop sys.boot_completed'*) printf '1\\n'; exit 0 ;; esac\n"
+                if started_avd
+                else ""
+            )
             + (
                 f"if printf '%s\\n' \"$*\" | grep -q '{lost_device_adb_command}'; then : > '{device_lost_marker}'; fi\n"
                 if lost_device_adb_command
@@ -453,6 +476,7 @@ class SmokeCliContractTest(unittest.TestCase):
                 "WOO_MAESTRO_ENSURE_RELEASE_APP_SCRIPT": str(
                     release_app_stub(temporary_path, maestro_args, release_app_failure)
                 ),
+                "ANDROID_HOME": str(android_home),
                 **env_overrides,
             }
         )
@@ -579,6 +603,27 @@ class SmokeCliContractTest(unittest.TestCase):
             r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
         )
         self.assertFalse((next(output.iterdir()) / "remaining.xml").read_text(encoding="utf-8") == "")
+
+    def test_unexpected_failure_on_an_emulator_the_runner_started_names_the_command(self) -> None:
+        # Cleanup shuts that emulator down before the summary, which must not read as lost.
+        result, _, _ = self.run_with_recorded_maestro_args(
+            "--device",
+            "Test_Phone_AVD",
+            "--no-record",
+            ".maestro/flows/dashboard_stats.yaml",
+            env_overrides=LAB_STORE_ENV,
+            failing_adb_command="pm clear",
+            attached_devices=(),
+            started_avd="Test_Phone_AVD",
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--- Starting the Test_Phone_AVD emulator", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"Cause: +command failed with exit status 1 \(run-smoke-tests\.sh:\d+, in switch_store\): adb .*pm clear",
+        )
+        self.assertNotIn("lost the connection", result.stdout)
 
     def test_device_lost_mid_flow_stops_the_run_and_keeps_that_flow_for_the_resume(self) -> None:
         flows = self.flow_list("dashboard_stats", "orders_list_and_search", "products_list_and_sort")

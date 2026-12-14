@@ -717,8 +717,19 @@ is_attached() {
 }
 
 # Whether adb still lists the device as connected.
-device_connected() {
+device_listed() {
   adb devices 2>/dev/null | tr -d '\r' | awk -v serial="$1" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }'
+}
+
+# Emulators this run shut down on purpose, which must not count as lost.
+STOPPED_SERIALS=" "
+
+# Checks twice, so a device that is offline for a moment doesn't count as lost.
+device_connected() {
+  [[ "$STOPPED_SERIALS" == *" $1 "* ]] && return 0
+  device_listed "$1" && return 0
+  sleep 2
+  device_listed "$1"
 }
 
 is_avd() {
@@ -1356,11 +1367,6 @@ report_interruption() {
     echo "  $(build_current_command)"
     return 0
   fi
-  # A device that disconnects between flows makes the next adb command fail; name the
-  # device instead of that command.
-  if [[ -z "$INTERRUPT_REASON" && -n "${DEVICE_SERIAL:-}" ]] && ! device_connected "$DEVICE_SERIAL"; then
-    reason="lost the connection to $DEVICE_SERIAL"
-  fi
   reason="${reason:-the runner exited with status $exit_code; see the output above}"
 
   if [[ -n "$CURRENT_FLOW" ]]; then
@@ -1433,6 +1439,13 @@ cleanup_on_exit() {
   local exit_code=$? serial
   # Failures while cleaning up must not replace the cause the summary reports.
   trap - ERR
+  # A device that disconnects between flows makes the next adb command fail; name the
+  # device instead of that command. Check before the emulators this run started are
+  # shut down below.
+  if [[ "$exit_code" -ne 0 && "$RUN_COMPLETED" != "yes" && -z "$INTERRUPT_REASON" && -n "${DEVICE_SERIAL:-}" ]] \
+    && ! device_connected "$DEVICE_SERIAL"; then
+    INTERRUPT_REASON="lost the connection to $DEVICE_SERIAL"
+  fi
   # Attempts record from a command substitution, so the recorder's PID never
   # reaches this shell; stop it on each device and drop unpulled recordings.
   for serial in "${RUN_DEVICES[@]}"; do
@@ -1480,6 +1493,7 @@ start_pos_device() {
   if [[ "$REPEAT" -eq 1 && " ${STARTED_SERIALS[*]-} " == *" $PHONE_SERIAL "* ]]; then
     restore_device_settings
     adb -s "$PHONE_SERIAL" emu kill >/dev/null 2>&1 || true
+    STOPPED_SERIALS+="$PHONE_SERIAL "
   fi
   echo "--- Starting the $POS_DEVICE_AVD emulator"
   if ! POS_DEVICE_SERIAL="$(start_avd "$POS_DEVICE_AVD")"; then
