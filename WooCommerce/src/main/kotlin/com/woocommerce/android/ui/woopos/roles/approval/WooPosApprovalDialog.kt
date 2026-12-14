@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.approval
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,9 +29,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -93,7 +92,11 @@ internal fun WooPosApprovalPhoneContent(
         modifier = Modifier.fillMaxSize().reportWooPosUserActivity(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
-        WooPosPINPhoneLayout(header = { ApprovalCloseHeader(onDismiss, state.canDismiss) }) {
+        val header = WooPosModalHeader.Shown(
+            title = null,
+            close = WooPosModalHeader.Action(onDismiss, enabled = state.canDismiss),
+        )
+        WooPosPINPhoneLayout(header = { WooPosModalHeaderRow(header) }) {
             ApprovalBody(
                 state,
                 onUIEvent,
@@ -121,13 +124,18 @@ internal fun WooPosApprovalTabletContent(
             ),
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
-        header = WooPosModalHeader.None,
+        header = WooPosModalHeader.Shown(
+            title = null,
+            close = WooPosModalHeader.Action(
+                onClick = { if (isVisible) onDismiss() },
+                enabled = isVisible && shownState?.canDismiss == true,
+            ),
+        ),
         widthFraction = 1f,
         onDismissRequest = { if (isVisible) onDismiss() },
     ) {
         if (shownState == null) return@WooPosDialogWrapper
         Column {
-            ApprovalCloseHeader({ if (isVisible) onDismiss() }, isVisible && shownState.canDismiss)
             ApprovalBody(
                 shownState,
                 onUIEvent = { if (isVisible) onUIEvent(it) },
@@ -137,17 +145,6 @@ internal fun WooPosApprovalTabletContent(
                     .fillMaxWidth(),
             )
         }
-    }
-}
-
-@Composable
-private fun ApprovalCloseHeader(onDismiss: () -> Unit, enabled: Boolean) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        WooPosCloseButton(
-            contentDescription = stringResource(R.string.close),
-            onClick = onDismiss,
-            enabled = enabled,
-        )
     }
 }
 
