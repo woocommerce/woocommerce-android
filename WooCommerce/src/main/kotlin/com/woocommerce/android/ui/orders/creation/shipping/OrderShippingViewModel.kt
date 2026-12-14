@@ -8,6 +8,8 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.model.ShippingMethod
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.ScopedViewModel
@@ -24,10 +26,13 @@ class OrderShippingViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val resourceProvider: ResourceProvider,
     private val getShippingMethodById: GetShippingMethodById,
-    private val tracker: AnalyticsTrackerWrapper
+    private val tracker: AnalyticsTrackerWrapper,
+    featureFlagRepository: FeatureFlagRepository
 ) : ScopedViewModel(savedStateHandle) {
 
     private val navArgs: OrderShippingFragmentArgs by savedState.navArgs()
+    private val isZoneMethodsEnabled =
+        featureFlagRepository.isEnabled(FeatureFlag.ORDER_CREATION_SHIPPING_ZONE_METHODS)
     val viewState: MutableStateFlow<ViewState>
 
     val isEditFlow = navArgs.currentShippingLine != null
@@ -50,7 +55,7 @@ class OrderShippingViewModel @Inject constructor(
         navArgs.currentShippingLine?.let { shippingLine: Order.ShippingLine ->
             launch {
                 viewState.value = ViewState.ShippingState(
-                    method = getShippingMethodById(shippingLine.methodId),
+                    method = getShippingMethodById(shippingLine.methodId, shippingLine.instanceId),
                     name = shippingLine.methodTitle,
                     amount = shippingLine.total,
                     instanceId = shippingLine.instanceId,
@@ -63,41 +68,33 @@ class OrderShippingViewModel @Inject constructor(
 
     fun onNameChanged(name: String) {
         (viewState.value as? ViewState.ShippingState)?.let {
-            viewState.value = it.copy(
-                name = name,
-                isSaveChangesEnabled = isSaveChangesEnabled(newName = name)
-            )
+            updateState(it.copy(name = name))
         }
     }
 
     fun onAmountChanged(amount: BigDecimal) {
         (viewState.value as? ViewState.ShippingState)?.let {
-            viewState.value = it.copy(
-                amount = amount,
-                isSaveChangesEnabled = isSaveChangesEnabled(newAmount = amount)
-            )
+            updateState(it.copy(amount = amount))
         }
     }
 
-    private fun isSaveChangesEnabled(
-        newName: String? = null,
-        newAmount: BigDecimal? = null,
-        newMethodId: String? = null
-    ): Boolean {
-        val state = viewState.value as? ViewState.ShippingState ?: return false
-        val name = newName ?: state.name
-        val amount = newAmount ?: state.amount
-        val methodId = newMethodId ?: state.method?.id
+    private fun updateState(state: ViewState.ShippingState) {
+        viewState.value = state.copy(isSaveChangesEnabled = isSaveChangesEnabled(state))
+    }
+
+    private fun isSaveChangesEnabled(state: ViewState.ShippingState): Boolean {
         val canEditValues = navArgs.currentShippingLine?.let { shippingLine: Order.ShippingLine ->
-            shippingLine.methodId != methodId ||
-                shippingLine.methodTitle != name ||
-                shippingLine.total != amount
+            shippingLine.methodId != state.method?.id ||
+                shippingLine.methodTitle != state.name ||
+                shippingLine.total != state.amount ||
+                shippingLine.instanceId != state.instanceId
         } ?: true
         return canEditValues
     }
 
     fun onSelectMethod() {
-        triggerEvent(SelectShippingMethod((viewState.value as? ViewState.ShippingState)?.method?.id))
+        val method = (viewState.value as? ViewState.ShippingState)?.method
+        triggerEvent(SelectShippingMethod(currentMethodId = method?.id, currentInstanceId = method?.instanceId))
     }
 
     fun onMethodSelected(selected: ShippingMethod) {
@@ -106,11 +103,24 @@ class OrderShippingViewModel @Inject constructor(
                 AnalyticsEvent.ORDER_SHIPPING_METHOD_SELECTED,
                 mapOf(AnalyticsTracker.KEY_SHIPPING_METHOD to selected.id)
             )
-            viewState.value = it.copy(
-                method = selected,
-                isSaveChangesEnabled = isSaveChangesEnabled(newMethodId = selected.id)
-            )
+            val newState = if (selected.instanceId != null) {
+                it.copy(
+                    method = selected,
+                    name = selected.title,
+                    amount = selected.cost ?: it.amount,
+                    instanceId = selected.instanceId
+                )
+            } else {
+                it.copy(method = selected, instanceId = instanceIdForNonZoneMethod(it))
+            }
+            updateState(newState)
         }
+    }
+
+    private fun instanceIdForNonZoneMethod(state: ViewState.ShippingState): String? = when {
+        !isZoneMethodsEnabled -> state.instanceId
+        navArgs.currentShippingLine?.instanceId == null -> null
+        else -> ShippingZonesRepository.NO_INSTANCE_ID
     }
 
     fun onSaveChanges() {
@@ -169,4 +179,7 @@ fun ShippingUpdateResult.getMethodIdOrDefault() = if (this.methodId.isNullOrEmpt
 
 data class UpdateShipping(val shippingUpdate: ShippingUpdateResult) : MultiLiveEvent.Event()
 data class RemoveShipping(val id: Long) : MultiLiveEvent.Event()
-data class SelectShippingMethod(val currentMethodId: String?) : MultiLiveEvent.Event()
+data class SelectShippingMethod(
+    val currentMethodId: String?,
+    val currentInstanceId: String? = null
+) : MultiLiveEvent.Event()

@@ -43,4 +43,8 @@ class ShippingZonesRepository @Inject constructor(
         val id = instanceId.toLongOrNull() ?: return null
         return shippingZonesStore.getShippingZoneMethod(selectedSite.get(), id)?.toAppModel()
     }
+
+    companion object {
+        const val NO_INSTANCE_ID = "0"
+    }
 }

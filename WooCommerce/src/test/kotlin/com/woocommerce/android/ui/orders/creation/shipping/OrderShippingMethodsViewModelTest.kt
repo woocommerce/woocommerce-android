@@ -254,4 +254,20 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
             assertThat(selected.map { it.method }).containsExactly(savedZones.first().methods[1])
             assertThat(viewModel.event.value).isEqualTo(ShippingMethodSelected(savedZones.first().methods[1]))
         }
+
+    @Test
+    fun `given flag on and a zone method selected, when the picker opens, then only that instance is selected`() =
+        testBlocking {
+            enableZoneMethods()
+            whenever(getShippingMethodsWithOtherValue.invoke()).doReturn(
+                flowOf(defaultShippingMethods + ShippingMethod(id = "flat_rate", title = "Flat rate"))
+            )
+            whenever(shippingZonesRepository.observeShippingZones()).doReturn(flowOf(savedZones))
+
+            setup(OrderShippingMethodsFragmentArgs(selectedMethodId = "flat_rate", selectedInstanceId = "4"))
+
+            val viewState = viewModel.viewState.value as ViewState.ShippingMethodsState
+            val selected = (viewState.zones.flatMap { it.methods } + viewState.methods).filter { it.isSelected }
+            assertThat(selected.map { it.method }).containsExactly(savedZones.first().methods[1])
+        }
 }

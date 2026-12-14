@@ -1,6 +1,9 @@
 package com.woocommerce.android.ui.orders.creation.shipping
 
+import com.woocommerce.android.model.ShippingMethod
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,7 +13,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCShippingMethod
@@ -36,7 +41,17 @@ class GetShippingMethodByIdTest : BaseUnitTest() {
         shippingMethodsStore = shippingMethodsStore
     )
 
-    val sut = GetShippingMethodById(shippingMethodsRepository)
+    private val shippingZonesRepository: ShippingZonesRepository = mock()
+
+    private val featureFlagRepository: FeatureFlagRepository = mock()
+
+    private val zoneMethod = ShippingMethod(id = "flat_rate", title = "2-Day", instanceId = "3")
+
+    val sut = GetShippingMethodById(shippingMethodsRepository, shippingZonesRepository, featureFlagRepository)
+
+    private fun enableZoneMethods() {
+        whenever(featureFlagRepository.isEnabled(FeatureFlag.ORDER_CREATION_SHIPPING_ZONE_METHODS)).doReturn(true)
+    }
 
     @Test
     fun `when the method is in the result, then return is the expected`() = testBlocking {
@@ -93,5 +108,87 @@ class GetShippingMethodByIdTest : BaseUnitTest() {
         val result = sut.invoke(methodId)
         assertThat(result).isNotNull
         assertThat(result.id).isEqualTo(ShippingMethodsRepository.OTHER_ID)
+    }
+
+    @Test
+    fun `given flag on and the zone method is saved, when getting by instance id, then return it without fetching`() =
+        testBlocking {
+            enableZoneMethods()
+            whenever(shippingZonesRepository.getShippingZoneMethod("3")).doReturn(zoneMethod)
+
+            val result = sut.invoke("flat_rate", "3")
+
+            assertThat(result).isEqualTo(zoneMethod)
+            verify(shippingZonesRepository, never()).fetchShippingZonesAndSaveResults()
+            verifyNoInteractions(shippingMethodsStore)
+        }
+
+    @Test
+    fun `given flag on and the zone method is not saved, when getting by instance id, then fetch zones and read again`() =
+        testBlocking {
+            enableZoneMethods()
+            whenever(shippingZonesRepository.getShippingZoneMethod("3")).doReturn(null, zoneMethod)
+            whenever(shippingZonesRepository.fetchShippingZonesAndSaveResults()).doReturn(WooResult(emptyList()))
+
+            val result = sut.invoke("flat_rate", "3")
+
+            assertThat(result).isEqualTo(zoneMethod)
+            verify(shippingZonesRepository).fetchShippingZonesAndSaveResults()
+            verify(shippingZonesRepository, times(2)).getShippingZoneMethod("3")
+        }
+
+    @Test
+    fun `given flag on and the zone method is missing after fetching, when getting by instance id, then look up the method type`() =
+        testBlocking {
+            enableZoneMethods()
+            whenever(shippingZonesRepository.fetchShippingZonesAndSaveResults()).doReturn(WooResult(emptyList()))
+            whenever(shippingMethodsStore.fetchShippingMethod(siteModel, "flat_rate"))
+                .doReturn(WooResult(WCShippingMethod(id = "flat_rate", title = "Flat rate")))
+
+            val result = sut.invoke("flat_rate", "3")
+
+            assertThat(result.id).isEqualTo("flat_rate")
+            assertThat(result.instanceId).isNull()
+            verify(shippingZonesRepository).fetchShippingZonesAndSaveResults()
+        }
+
+    @Test
+    fun `given flag on and the zone fetch fails, when getting by instance id, then look up the method type`() =
+        testBlocking {
+            enableZoneMethods()
+            whenever(shippingZonesRepository.fetchShippingZonesAndSaveResults()).doReturn(
+                WooResult(WooError(WooErrorType.GENERIC_ERROR, BaseRequest.GenericErrorType.UNKNOWN))
+            )
+            whenever(shippingMethodsStore.fetchShippingMethod(siteModel, "flat_rate"))
+                .doReturn(WooResult(WCShippingMethod(id = "flat_rate", title = "Flat rate")))
+
+            val result = sut.invoke("flat_rate", "3")
+
+            assertThat(result.id).isEqualTo("flat_rate")
+            verify(shippingZonesRepository, times(1)).getShippingZoneMethod("3")
+        }
+
+    @Test
+    fun `given flag off, when getting by instance id, then the instance id is ignored`() = testBlocking {
+        whenever(shippingMethodsStore.fetchShippingMethod(siteModel, "flat_rate"))
+            .doReturn(WooResult(WCShippingMethod(id = "flat_rate", title = "Flat rate")))
+
+        val result = sut.invoke("flat_rate", "3")
+
+        assertThat(result.id).isEqualTo("flat_rate")
+        verifyNoInteractions(shippingZonesRepository)
+    }
+
+    @Test
+    fun `given flag on and the instance id is 0, when getting the method, then zones are not read`() = testBlocking {
+        enableZoneMethods()
+        whenever(shippingMethodsStore.fetchShippingMethod(siteModel, "flat_rate"))
+            .doReturn(WooResult(WCShippingMethod(id = "flat_rate", title = "Flat rate")))
+
+        val result = sut.invoke("flat_rate", ShippingZonesRepository.NO_INSTANCE_ID)
+
+        assertThat(result.id).isEqualTo("flat_rate")
+        verify(shippingZonesRepository, never()).getShippingZoneMethod(any())
+        verify(shippingZonesRepository, never()).fetchShippingZonesAndSaveResults()
     }
 }

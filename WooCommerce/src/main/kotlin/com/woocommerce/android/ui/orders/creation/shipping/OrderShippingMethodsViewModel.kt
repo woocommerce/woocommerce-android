@@ -82,7 +82,9 @@ class OrderShippingMethodsViewModel @Inject constructor(
             .map { it.value }
 
         shippingMethods.combine(observeShippingZones()) { methods, zones ->
-            val selectedKey = navArgs.selectedMethodId?.let { MethodKey(id = it, instanceId = null) }
+            val selectedKey = navArgs.selectedMethodId?.let {
+                MethodKey(id = it, instanceId = navArgs.selectedInstanceId)
+            }
             ViewState.ShippingMethodsState(
                 methods = methods.map { ShippingMethodUI(it) }.withSelection(selectedKey),
                 zones = zones.map { zone ->
