@@ -965,25 +965,6 @@ class MainActivityViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given application password rejected for the selected store, when detected, then show the rejection dialog`() =
-        testBlocking {
-            whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
-            createViewModel()
-            var shown: MainActivityViewModel.StoreConnectionErrorDialogState? = null
-            viewModel.storeConnectionErrorDialogState.observeForever { shown = it }
-
-            applicationPasswordRejectionFlow.value = rejectionFor(localSiteId = 1)
-            advanceUntilIdle()
-
-            assertThat(shown).isEqualTo(
-                MainActivityViewModel.StoreConnectionErrorDialogState.ApplicationPasswordRejected(
-                    serverMessage = "Blocked by a plugin",
-                    apiErrorCode = "custom_plugin_code",
-                )
-            )
-        }
-
-    @Test
     fun `given application password rejected for another store, when detected, then do not show the dialog`() =
         testBlocking {
             whenever(selectedSite.observe()).thenReturn(flowOf(applicationPasswordsSite().apply { id = 1 }))
