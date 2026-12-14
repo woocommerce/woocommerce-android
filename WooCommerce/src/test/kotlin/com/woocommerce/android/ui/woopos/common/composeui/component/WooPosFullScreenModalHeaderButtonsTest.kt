@@ -5,36 +5,47 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
 class WooPosFullScreenModalHeaderButtonsTest {
-    private val onBackClick: () -> Unit = {}
-    private val onCloseClick: () -> Unit = {}
+    private val back = WooPosModalHeader.Action(onClick = {})
+    private val close = WooPosModalHeader.Action(onClick = {})
 
     @Test
     fun `given no back, when resolving buttons, then nothing is before the title and close is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(
-            onBackClick = null,
-            onCloseClick = onCloseClick,
-        )
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = TITLE, close = close))
 
         // THEN
-        assertThat(result).isEqualTo(
-            WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(onCloseClick))
-        )
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(close)))
     }
 
     @Test
     fun `given back, when resolving buttons, then back is before the title and close is after it`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            onBackClick = onBackClick,
-            onCloseClick = onCloseClick,
+            WooPosModalHeader.Shown(title = TITLE, close = close, back = back)
+        )
+
+        // THEN
+        assertThat(result).isEqualTo(
+            WooPosFullScreenModalHeaderButtons(leading = Button.Back(back), trailing = Button.Close(close))
+        )
+    }
+
+    @Test
+    fun `given disabled back and close, when resolving buttons, then both stay in their places`() {
+        // GIVEN
+        val disabledBack = back.copy(enabled = false)
+        val disabledClose = close.copy(enabled = false)
+
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            WooPosModalHeader.Shown(title = TITLE, close = disabledClose, back = disabledBack)
         )
 
         // THEN
         assertThat(result).isEqualTo(
             WooPosFullScreenModalHeaderButtons(
-                leading = Button.Back(onBackClick),
-                trailing = Button.Close(onCloseClick),
+                leading = Button.Back(disabledBack),
+                trailing = Button.Close(disabledClose)
             )
         )
     }
@@ -42,12 +53,62 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given no buttons, when resolving buttons, then the header has no buttons`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(
-            onBackClick = null,
-            onCloseClick = null,
-        )
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = null, close = null))
 
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
+    }
+
+    @Test
+    fun `given enabled back, when system back is pressed, then back runs instead of dismissal`() {
+        // GIVEN
+        var backClicks = 0
+        var dismissals = 0
+        val header = WooPosModalHeader.Shown(
+            title = TITLE,
+            close = close,
+            back = WooPosModalHeader.Action({ backClicks++ })
+        )
+
+        // WHEN
+        header.onSystemBack { dismissals++ }
+
+        // THEN
+        assertThat(backClicks to dismissals).isEqualTo(1 to 0)
+    }
+
+    @Test
+    fun `given disabled back, when system back is pressed, then nothing happens`() {
+        // GIVEN
+        var backClicks = 0
+        var dismissals = 0
+        val header = WooPosModalHeader.Shown(
+            title = TITLE,
+            close = close,
+            back = WooPosModalHeader.Action(onClick = { backClicks++ }, enabled = false),
+        )
+
+        // WHEN
+        header.onSystemBack { dismissals++ }
+
+        // THEN
+        assertThat(backClicks to dismissals).isEqualTo(0 to 0)
+    }
+
+    @Test
+    fun `given no back, when system back is pressed, then the modal is dismissed`() {
+        // GIVEN
+        var dismissals = 0
+
+        // WHEN
+        WooPosModalHeader.Shown(title = TITLE, close = close).onSystemBack { dismissals++ }
+        WooPosModalHeader.None.onSystemBack { dismissals++ }
+
+        // THEN
+        assertThat(dismissals).isEqualTo(2)
+    }
+
+    private companion object {
+        const val TITLE = "Card reader"
     }
 }

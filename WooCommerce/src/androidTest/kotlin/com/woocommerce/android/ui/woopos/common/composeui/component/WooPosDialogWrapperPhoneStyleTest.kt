@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +34,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.within
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,16 +167,42 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun tablet_fullScreenStyle_showsCenterDialogWithoutHeader() {
+    fun tablet_fullScreenStyle_showsHeaderWithCenteredTitleBackAndClose() {
         setContent(
             phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }),
             size = TABLET_SIZE,
         )
 
-        composeTestRule.onNodeWithText(CONTENT).assertExists()
-        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertExists()
+        assertTitleIsCentered()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
+
+        assertThat(backClicks).isEqualTo(1)
+        assertThat(closeClicks).isEqualTo(1)
+    }
+
+    @Test
+    fun tablet_closeOnly_titleIsCenteredAndCloseIsBeforeIt() {
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), size = TABLET_SIZE)
+
+        assertTitleIsCentered()
+        val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).getBoundsInRoot()
+        val title = composeTestRule.onNodeWithText(TITLE).getBoundsInRoot()
+        assertThat(close.right).isLessThanOrEqualTo(title.left)
+    }
+
+    @Test
+    fun tablet_systemBackWithStepBack_runsStepBack() {
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }),
+            size = TABLET_SIZE,
+        )
+
+        Espresso.pressBack()
+        composeTestRule.waitForIdle()
+
+        assertThat(backClicks).isEqualTo(1)
+        assertThat(dismissRequests).isZero()
     }
 
     @Test
@@ -184,6 +213,13 @@ class WooPosDialogWrapperPhoneStyleTest {
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
 
         assertThat(closeClicks).isEqualTo(1)
+    }
+
+    private fun assertTitleIsCentered() {
+        val title = composeTestRule.onNodeWithText(TITLE).getBoundsInRoot()
+        val content = composeTestRule.onNodeWithText(CONTENT).getBoundsInRoot()
+        assertThat(((title.left + title.right) / 2).value)
+            .isCloseTo(((content.left + content.right) / 2).value, within(1f))
     }
 
     private fun setContent(
@@ -217,7 +253,11 @@ class WooPosDialogWrapperPhoneStyleTest {
                                 },
                                 onDismissRequest = { dismissRequests++ },
                             ) {
-                                WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
+                                WooPosText(
+                                    text = CONTENT,
+                                    style = WooPosTypography.BodyLarge,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
                         }
                     }

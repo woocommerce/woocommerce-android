@@ -29,10 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
@@ -61,6 +59,7 @@ fun WooPosDialogWrapper(
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
+    val header = modalHeader(phoneStyle, onCloseClick, closeButtonEnabled)
     val style = phoneStyle.resolveFor(breakpoint)
     val locked = LocalWooPosLocked.current
     val dismissOnLock = !keepBehindLock && style != WooPosPhoneModalStyle.BottomSheet
@@ -75,9 +74,8 @@ fun WooPosDialogWrapper(
                 breakpoint = breakpoint,
                 dialogBackgroundContentDescription = dialogBackgroundContentDescription,
                 widthFraction = widthFraction,
-                onCloseClick = onCloseClick,
+                header = header,
                 onDismissRequest = onDismissRequest,
-                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
 
@@ -100,11 +98,8 @@ fun WooPosDialogWrapper(
             is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
                 modifier = modifier,
                 isVisible = isVisible,
-                title = style.title,
+                header = header,
                 onDismissRequest = onDismissRequest,
-                onBackClick = style.onBackClick,
-                onCloseClick = onCloseClick,
-                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
         }
@@ -118,12 +113,10 @@ private fun WooPosCenterDialog(
     breakpoint: WooPosBreakpoint,
     dialogBackgroundContentDescription: String,
     widthFraction: Float,
-    onCloseClick: (() -> Unit)?,
+    header: WooPosModalHeader,
     onDismissRequest: () -> Unit,
-    closeButtonEnabled: Boolean,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
-    val closeContentDescription = stringResource(R.string.close)
     val adaptiveWidthFraction = when (breakpoint) {
         WooPosBreakpoint.Phone -> PHONE_WIDTH_FRACTION
         WooPosBreakpoint.SmallTablet,
@@ -137,7 +130,7 @@ private fun WooPosCenterDialog(
         null
     }
 
-    BackHandler(enabled = isVisible) { onDismissRequest() }
+    BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -185,22 +178,31 @@ private fun WooPosCenterDialog(
                 Column(
                     modifier = Modifier.padding(WooPosSpacing.XLarge.value)
                 ) {
-                    if (onCloseClick != null) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            WooPosCloseButton(
-                                contentDescription = closeContentDescription,
-                                onClick = onCloseClick,
-                                modifier = Modifier.align(Alignment.TopEnd),
-                                enabled = closeButtonEnabled,
-                            )
+                    when (header) {
+                        WooPosModalHeader.None -> Unit
+                        is WooPosModalHeader.Shown -> {
+                            WooPosModalHeaderRow(header = header)
+                            Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
                         }
-
-                        Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
                     }
 
                     content()
                 }
             }
         }
+    }
+}
+
+private fun modalHeader(
+    phoneStyle: WooPosPhoneModalStyle,
+    onCloseClick: (() -> Unit)?,
+    closeButtonEnabled: Boolean,
+): WooPosModalHeader {
+    val fullScreen = phoneStyle as? WooPosPhoneModalStyle.FullScreen
+    val close = onCloseClick?.let { WooPosModalHeader.Action(it, closeButtonEnabled) }
+    val back = fullScreen?.onBackClick?.let { WooPosModalHeader.Action(it) }
+    return when {
+        fullScreen == null && close == null -> WooPosModalHeader.None
+        else -> WooPosModalHeader.Shown(title = fullScreen?.title, close = close, back = back)
     }
 }

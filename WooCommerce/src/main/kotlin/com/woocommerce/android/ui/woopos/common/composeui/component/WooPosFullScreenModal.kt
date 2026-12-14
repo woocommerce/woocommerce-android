@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,28 +31,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 
 private const val ANIMATION_DURATION_MS = 300
 
 @Composable
 fun WooPosFullScreenModal(
     isVisible: Boolean,
-    title: String?,
+    header: WooPosModalHeader,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    onBackClick: (() -> Unit)? = null,
-    onCloseClick: (() -> Unit)? = null,
-    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
-    BackHandler(enabled = isVisible) { (onBackClick ?: onDismissRequest)() }
+    BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
     AnimatedVisibility(
         visible = isVisible,
         modifier = Modifier.fillMaxSize(),
@@ -80,12 +81,7 @@ fun WooPosFullScreenModal(
                 color = MaterialTheme.colorScheme.surfaceBright,
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    FullScreenModalHeader(
-                        title = title,
-                        onBackClick = onBackClick,
-                        onCloseClick = onCloseClick,
-                        closeButtonEnabled = closeButtonEnabled,
-                    )
+                    FullScreenModalHeader(header)
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -112,68 +108,93 @@ internal data class WooPosFullScreenModalHeaderButtons(
     val trailing: Button?,
 ) {
     sealed interface Button {
-        data class Back(val onClick: () -> Unit) : Button
-        data class Close(val onClick: () -> Unit) : Button
+        val action: WooPosModalHeader.Action
+
+        data class Back(override val action: WooPosModalHeader.Action) : Button
+        data class Close(override val action: WooPosModalHeader.Action) : Button
     }
 
     companion object {
-        fun of(
-            onBackClick: (() -> Unit)?,
-            onCloseClick: (() -> Unit)?,
-        ): WooPosFullScreenModalHeaderButtons {
-            val back = onBackClick?.let { Button.Back(it) }
-            val close = onCloseClick?.let { Button.Close(it) }
+        fun of(header: WooPosModalHeader.Shown): WooPosFullScreenModalHeaderButtons {
+            val back = header.back?.let { Button.Back(it) }
+            val close = header.close?.let { Button.Close(it) }
             return WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
         }
     }
 }
 
 @Composable
-private fun FullScreenModalHeader(
-    title: String?,
-    onBackClick: (() -> Unit)?,
-    onCloseClick: (() -> Unit)?,
-    closeButtonEnabled: Boolean,
+private fun FullScreenModalHeader(header: WooPosModalHeader) {
+    when (header) {
+        WooPosModalHeader.None -> Spacer(modifier = Modifier.statusBarsPadding())
+        is WooPosModalHeader.Shown -> WooPosModalHeaderRow(
+            header = header,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(
+                    start = when (WooPosFullScreenModalHeaderButtons.of(header).leading) {
+                        null -> WooPosSpacing.XLarge.value
+                        else -> WooPosSpacing.Small.value
+                    },
+                    end = WooPosSpacing.Small.value,
+                    top = WooPosSpacing.Small.value,
+                    bottom = WooPosSpacing.Small.value,
+                ),
+        )
+    }
+}
+
+@Composable
+internal fun WooPosModalHeaderRow(
+    header: WooPosModalHeader.Shown,
+    modifier: Modifier = Modifier,
 ) {
-    val buttons = WooPosFullScreenModalHeaderButtons.of(
-        onBackClick = onBackClick,
-        onCloseClick = onCloseClick,
-    )
+    val buttons = WooPosFullScreenModalHeaderButtons.of(header)
+    val breakpoint = currentWooPosBreakpoint()
     val headerButton: @Composable (WooPosFullScreenModalHeaderButtons.Button) -> Unit = { button ->
         when (button) {
             is WooPosFullScreenModalHeaderButtons.Button.Back -> WooPosBackButton(
                 contentDescription = stringResource(R.string.back),
-                onClick = button.onClick,
+                onClick = button.action.onClick,
+                enabled = button.action.enabled,
             )
             is WooPosFullScreenModalHeaderButtons.Button.Close -> WooPosCloseButton(
                 contentDescription = stringResource(R.string.close),
-                onClick = button.onClick,
-                enabled = closeButtonEnabled,
+                onClick = button.action.onClick,
+                enabled = button.action.enabled,
             )
         }
     }
+    // Equal slots on both sides keep a tablet title centered whichever buttons show.
+    val buttonSlot: @Composable (WooPosFullScreenModalHeaderButtons.Button?) -> Unit = { button ->
+        when (breakpoint) {
+            WooPosBreakpoint.Phone -> button?.let { headerButton(it) }
+            WooPosBreakpoint.SmallTablet,
+            WooPosBreakpoint.Tablet -> Box(Modifier.size(WooPosIconSize.XLarge.value), Alignment.Center) {
+                button?.let { headerButton(it) }
+            }
+        }
+    }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .heightIn(min = WooPosIconSize.XLarge.value)
-            .padding(
-                start = if (buttons.leading != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
-                end = WooPosSpacing.Small.value,
-                top = WooPosSpacing.Small.value,
-                bottom = WooPosSpacing.Small.value,
-            ),
+            .heightIn(min = WooPosIconSize.XLarge.value),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        buttons.leading?.let { headerButton(it) }
-        when (title) {
+        buttonSlot(buttons.leading)
+        when (header.title) {
             null -> Spacer(modifier = Modifier.weight(1f))
             else -> WooPosText(
-                text = title,
+                text = header.title,
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = when (breakpoint) {
+                    WooPosBreakpoint.Phone -> TextAlign.Start
+                    WooPosBreakpoint.SmallTablet,
+                    WooPosBreakpoint.Tablet -> TextAlign.Center
+                },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -181,7 +202,7 @@ private fun FullScreenModalHeader(
                     .semantics { heading() },
             )
         }
-        buttons.trailing?.let { headerButton(it) }
+        buttonSlot(buttons.trailing)
     }
 }
 
@@ -191,10 +212,12 @@ fun WooPosFullScreenModalPreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = "Set up barcode scanner",
+            header = WooPosModalHeader.Shown(
+                title = "Set up barcode scanner",
+                close = WooPosModalHeader.Action(onClick = {}),
+                back = WooPosModalHeader.Action(onClick = {}),
+            ),
             onDismissRequest = {},
-            onBackClick = {},
-            onCloseClick = {},
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -216,9 +239,11 @@ fun WooPosFullScreenModalCloseOnlyPreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = "Barcode scanner",
+            header = WooPosModalHeader.Shown(
+                title = "Barcode scanner",
+                close = WooPosModalHeader.Action(onClick = {}),
+            ),
             onDismissRequest = {},
-            onCloseClick = {},
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -240,9 +265,8 @@ fun WooPosFullScreenModalNoTitlePreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = null,
+            header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onClick = {})),
             onDismissRequest = {},
-            onCloseClick = {},
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
