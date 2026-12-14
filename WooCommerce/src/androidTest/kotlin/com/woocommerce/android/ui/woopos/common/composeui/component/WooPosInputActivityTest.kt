@@ -118,12 +118,16 @@ class WooPosInputActivityTest {
 
     @Test
     fun couponCodeEditsReachTheHostingActivity() {
-        verifyCouponInput(EditCouponTestTags.CODE_INPUT) { performTextInput("sale") }
+        val coupon = editCoupon(EditCouponTestTags.CODE_INPUT, "SALE")
+
+        assertThat(coupon.code).isEqualTo("sale")
     }
 
     @Test
     fun couponAmountEditsReachTheHostingActivity() {
-        verifyCouponInput(EditCouponTestTags.AMOUNT_INPUT) { performTextInput("5") }
+        val coupon = editCoupon(EditCouponTestTags.AMOUNT_INPUT, "5")
+
+        assertThat(coupon.amount).isEqualByComparingTo(BigDecimal("5"))
     }
 
     @Test
@@ -211,26 +215,32 @@ class WooPosInputActivityTest {
         composeTestRule.runOnIdle { assertThat(couponInteractions).isEqualTo(1) }
     }
 
-    private fun verifyCouponInput(tag: String, edit: SemanticsNodeInteraction.() -> Unit) {
+    private fun editCoupon(tag: String, input: String): Coupon {
+        var draft by mutableStateOf(Coupon.EMPTY)
         showCouponContent {
             EditCouponScreen(
                 viewState = EditCouponViewModel.ViewState(
-                    couponDraft = Coupon.EMPTY,
+                    couponDraft = draft,
                     amountUnit = "%",
                     hasChanges = false,
                     isSaving = false,
                     saveButtonText = R.string.coupon_edit_save_button,
                     screenTitle = stringResource(R.string.coupon_type_percent),
-                )
+                ),
+                onCouponCodeChanged = { draft = draft.copy(code = it) },
+                onAmountChanged = { draft = draft.copy(amount = it) },
             )
         }
         val field = composeTestRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)))
         field.performClick()
         composeTestRule.runOnIdle { couponInteractions = 0 }
 
-        field.edit()
+        field.performTextInput(input)
 
-        assertInteraction()
+        return composeTestRule.runOnIdle {
+            assertThat(couponInteractions).isGreaterThan(0)
+            draft
+        }
     }
 
     @Test
