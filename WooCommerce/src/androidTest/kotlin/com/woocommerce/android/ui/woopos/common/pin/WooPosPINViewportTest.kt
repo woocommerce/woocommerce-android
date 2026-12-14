@@ -76,6 +76,8 @@ class WooPosPINViewportTest {
     @get:Rule
     val composeTestRule = createComposeRule(effectContext = NoMotion)
 
+    private var breakpoint: WooPosBreakpoint? = null
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
@@ -243,6 +245,7 @@ class WooPosPINViewportTest {
 
     @Composable
     private fun ScenarioFlow(current: Scenario) {
+        breakpoint = currentWooPosBreakpoint()
         when (current.flow) {
             Flow.LOCK -> WooPosLockScreen(
                 WooPosLockScreenState(isLocked = true, status = current.status),
@@ -328,14 +331,17 @@ class WooPosPINViewportTest {
         val heading = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .fetchSemanticsNode().boundsInRoot
         val keypad = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
-        if (scenario.flow == Flow.LOCK) {
+        if (scenario.flow == Flow.LOCK || breakpoint != WooPosBreakpoint.Phone) {
             assertThat(heading.center.x)
                 .describedAs("The heading and keypad must share one centered column: %s", scenario)
                 .isCloseTo(keypad.center.x, offset(2f))
         }
-        assertThat(heading.bottom)
-            .describedAs("The heading must be above the keypad: %s", scenario)
-            .isLessThanOrEqualTo(keypad.top)
+        assertThat(heading.overlaps(dots.boundsInRoot))
+            .describedAs("The heading must not cover the PIN dots: %s", scenario)
+            .isFalse()
+        assertThat(heading.overlaps(keypad))
+            .describedAs("The heading must not cover the keypad: %s", scenario)
+            .isFalse()
     }
 
     private enum class Flow {
