@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +30,7 @@ internal fun WooPosPINPhoneLayout(
             // A short window has no height to spare for the header, so a wide one puts it beside the keypad.
             if (maxWidth >= maxHeight * 2) {
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { header() }
+                    Box(Modifier.weight(1f)) { header() }
                     BoxWithConstraints(
                         modifier = Modifier.weight(2f).fillMaxHeight(),
                         contentAlignment = Alignment.Center,
@@ -41,9 +39,7 @@ internal fun WooPosPINPhoneLayout(
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.heightIn(max = WooPosIconSize.XLarge.value).verticalScroll(rememberScrollState())) {
-                        header()
-                    }
+                    Box(Modifier.heightIn(max = WooPosIconSize.XLarge.value)) { header() }
                     BoxWithConstraints(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = WooPosIconSize.XLarge.value),
                         contentAlignment = Alignment.Center,

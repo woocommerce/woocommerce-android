@@ -27,6 +27,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -162,6 +163,8 @@ class WooPosPINViewportTest {
             Scenario(DpSize(1024.dp, 674.dp), 1.15f, Flow.APPROVAL_OFF),
             Scenario(DpSize(320.dp, 568.dp), 2f, Flow.APPROVAL_ADMIN),
             Scenario(DpSize(800.dp, 320.dp), 2f, Flow.SETUP),
+            Scenario(DpSize(320.dp, 360.dp), 2f, Flow.SETUP),
+            Scenario(DpSize(320.dp, 360.dp), 2f, Flow.APPROVAL_OFF),
             Scenario(DpSize(1024.dp, 674.dp), 2f, Flow.APPROVAL_OFF),
             Scenario(DpSize(1024.dp, 674.dp), 2f, Flow.LOCK),
         )
@@ -331,7 +334,7 @@ class WooPosPINViewportTest {
         val heading = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .fetchSemanticsNode().boundsInRoot
         val keypad = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
-        if (scenario.flow == Flow.LOCK || breakpoint != WooPosBreakpoint.Phone) {
+        if (scenario.flow == Flow.LOCK || checkNotNull(breakpoint) != WooPosBreakpoint.Phone) {
             assertThat(heading.center.x)
                 .describedAs("The heading and keypad must share one centered column: %s", scenario)
                 .isCloseTo(keypad.center.x, offset(2f))
@@ -339,9 +342,15 @@ class WooPosPINViewportTest {
         assertThat(heading.overlaps(dots.boundsInRoot))
             .describedAs("The heading must not cover the PIN dots: %s", scenario)
             .isFalse()
-        assertThat(heading.overlaps(keypad))
+        val keys = ((0..9).map { it.toString() }).map {
+            composeTestRule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
+        }
+        assertThat(keys.none { heading.overlaps(it) })
             .describedAs("The heading must not cover the keypad: %s", scenario)
-            .isFalse()
+            .isTrue()
+        if (scenario.flow != Flow.LOCK) {
+            composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertIsDisplayed()
+        }
     }
 
     private enum class Flow {

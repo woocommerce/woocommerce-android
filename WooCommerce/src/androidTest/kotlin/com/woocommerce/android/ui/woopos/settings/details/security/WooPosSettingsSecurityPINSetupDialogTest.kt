@@ -396,6 +396,19 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
+    fun tabletKeepsTheKeypadInPlaceWhenTheConfirmationTitleWraps() {
+        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Choose(ADMIN))
+        val confirmTitle = "Confirm the PIN you just entered for this account on this register"
+        setPhoneDialog(state, DpSize(1280.dp, 800.dp), 2f, "Choose a PIN", confirmTitle, isFullScreen = false)
+        val keypadBounds = composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()
+
+        composeTestRule.runOnIdle { state.value = Confirm(ADMIN) }
+
+        composeTestRule.onNodeWithText(confirmTitle).assertIsDisplayed()
+        assertThat(composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()).isEqualTo(keypadBounds)
+    }
+
+    @Test
     fun phoneLandscapeShowsTheBottomKeypadRowWithoutScrolling() {
         setPhoneDialog(Confirm(CASHIER), DpSize(800.dp, 340.dp))
 
@@ -452,6 +465,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         fontScale: Float,
         chooseTitle: String? = null,
         confirmTitle: String? = null,
+        isFullScreen: Boolean = true,
     ) {
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.ForcedSize(size) then
@@ -463,7 +477,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     WooPosSettingsSecurityPINSetupDialog(
                         state.value,
                         isVisible = true,
-                        isFullScreen = true,
+                        isFullScreen = isFullScreen,
                         chooseTitle = chooseTitle,
                         confirmTitle = confirmTitle,
                         onUIEvent = {},

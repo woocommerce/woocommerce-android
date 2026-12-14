@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,7 +47,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -126,7 +124,6 @@ fun WooPosSettingsSecurityPINSetupDialog(
         onBack = goBack,
         onClose = close,
     )
-    val reservedHeaders = pinSetupReservedHeaders(resolvedChooseTitle, resolvedConfirmTitle)
     if (isFullScreen) {
         BackHandler(enabled = isVisible) {
             if (shown.canGoBack) goBack() else close()
@@ -136,7 +133,6 @@ fun WooPosSettingsSecurityPINSetupDialog(
                 PINSetupPhoneContent(
                     shown,
                     header,
-                    reservedHeaders,
                     sendEvent,
                     close,
                     onSetUpAppPinning,
@@ -153,8 +149,6 @@ fun WooPosSettingsSecurityPINSetupDialog(
         ) {
             PINSetupDialogContent(
                 shown,
-                header,
-                reservedHeaders,
                 sendEvent,
                 close,
                 onSetUpAppPinning,
@@ -166,21 +160,14 @@ fun WooPosSettingsSecurityPINSetupDialog(
 @Composable
 private fun PINSetupPhoneContent(
     state: WooPosSettingsSecurityPINSetupState,
-    header: WooPosModalHeader,
-    reservedHeaders: List<WooPosModalHeader.Shown>,
+    header: WooPosModalHeader.Shown,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
 ) {
     WooPosPINPhoneLayout(
         header = {
-            Box {
-                PINSetupReservedHeaders(reservedHeaders)
-                when (header) {
-                    WooPosModalHeader.None -> Unit
-                    is WooPosModalHeader.Shown -> WooPosModalHeaderRow(header)
-                }
-            }
+            WooPosModalHeaderRow(header)
         },
     ) {
         val bodyHeight = maxHeight
@@ -229,8 +216,6 @@ private fun PINSetupEntryLayout(
 @Composable
 private fun PINSetupDialogContent(
     state: WooPosSettingsSecurityPINSetupState,
-    header: WooPosModalHeader,
-    reservedHeaders: List<WooPosModalHeader.Shown>,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
@@ -245,14 +230,6 @@ private fun PINSetupDialogContent(
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Takes the place of the modal header the other steps have, so the dialog keeps its height.
-            when (header) {
-                WooPosModalHeader.None -> {
-                    PINSetupReservedHeaders(reservedHeaders)
-                    Spacer(Modifier.height(WooPosSpacing.Large.value))
-                }
-                is WooPosModalHeader.Shown -> Unit
-            }
             when (state) {
                 is Entry -> PINSetupEntryLayout(
                     entry = state,
@@ -574,17 +551,33 @@ internal fun WooPosSettingsSecurityPINSetupState.modalHeader(
     confirmTitle: String,
     onBack: () -> Unit,
     onClose: () -> Unit,
-): WooPosModalHeader = when (this) {
-    is Entry -> WooPosModalHeader.Shown(
-        title = when (page) {
-            Page.CHOOSE -> chooseTitle
-            Page.CONFIRM -> confirmTitle
-        },
-        close = WooPosModalHeader.Action(onClose, enabled = canClose),
-        back = WooPosModalHeader.Action(onBack, enabled = canGoBack).takeIf { page == Page.CONFIRM },
+): WooPosModalHeader.Shown {
+    val disabled = WooPosModalHeader.Action(onClick = {}, enabled = false)
+    val entryHeaders = listOf(
+        WooPosModalHeader.Shown(title = chooseTitle, close = disabled),
+        WooPosModalHeader.Shown(title = confirmTitle, close = disabled, back = disabled),
     )
-    is Completion -> WooPosModalHeader.Shown(title = stringResource(completionTitle()), close = null)
-    is Saving, AccessUnavailable -> WooPosModalHeader.None
+    return when (this) {
+        is Entry -> WooPosModalHeader.Shown(
+            title = when (page) {
+                Page.CHOOSE -> chooseTitle
+                Page.CONFIRM -> confirmTitle
+            },
+            close = WooPosModalHeader.Action(onClose, enabled = canClose),
+            back = WooPosModalHeader.Action(onBack, enabled = canGoBack).takeIf { page == Page.CONFIRM },
+            reserveSpaceFor = entryHeaders,
+        )
+        is Completion -> WooPosModalHeader.Shown(
+            title = stringResource(completionTitle()),
+            close = null,
+            reserveSpaceFor = entryHeaders,
+        )
+        is Saving, AccessUnavailable -> WooPosModalHeader.Shown(
+            title = null,
+            close = null,
+            reserveSpaceFor = entryHeaders,
+        )
+    }
 }
 
 @StringRes
@@ -595,19 +588,4 @@ private fun Completion.completionTitle(): Int = when (this) {
         WooPosLocalRole.CASHIER -> R.string.woopos_security_cashier_pin_saved_title
     }
     AppPinningOffer -> R.string.woopos_app_pinning_offer_title
-}
-
-private fun pinSetupReservedHeaders(chooseTitle: String, confirmTitle: String) = listOf(
-    WooPosModalHeader.Shown(title = chooseTitle, close = disabledAction),
-    WooPosModalHeader.Shown(title = confirmTitle, close = disabledAction, back = disabledAction),
-)
-
-private val disabledAction = WooPosModalHeader.Action(onClick = {}, enabled = false)
-
-@Composable
-private fun PINSetupReservedHeaders(headers: List<WooPosModalHeader.Shown>) {
-    // Invisible copies of every entry header, so the keypad and the dialog keep their place when the title changes.
-    Box(Modifier.alpha(0f).clearAndSetSemantics {}) {
-        headers.forEach { WooPosModalHeaderRow(it) }
-    }
 }
