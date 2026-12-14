@@ -79,6 +79,9 @@ data class WooPosScanningSetupState(
     }
 
     sealed class ScanningSetupStep : Parcelable {
+        @get:StringRes
+        abstract val titleRes: Int
+
         @Parcelize
         data object DeviceSelection : ScanningSetupStep() {
             @IgnoredOnParcel
@@ -91,7 +94,7 @@ data class WooPosScanningSetupState(
 
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_device_selection_title
+            override val titleRes = R.string.woopos_scanning_setup_device_selection_title
         }
 
         @Parcelize
@@ -100,7 +103,7 @@ data class WooPosScanningSetupState(
         ) : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_hid_title
+            override val titleRes = R.string.woopos_scanning_setup_hid_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -121,7 +124,7 @@ data class WooPosScanningSetupState(
         ) : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_scanner_pair_mode_title
+            override val titleRes = R.string.woopos_scanning_setup_scanner_pair_mode_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -140,7 +143,7 @@ data class WooPosScanningSetupState(
         data class PairYourScanner(@StringRes val deviceName: Int) : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_pair_your_scanner_title
+            override val titleRes = R.string.woopos_scanning_setup_pair_your_scanner_title
 
             @IgnoredOnParcel
             val messageRes =
@@ -172,7 +175,7 @@ data class WooPosScanningSetupState(
 
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_test_scanner_title
+            override val titleRes = R.string.woopos_scanning_setup_test_scanner_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -189,7 +192,7 @@ data class WooPosScanningSetupState(
 
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_timeout_title
+            override val titleRes = R.string.woopos_scanning_setup_timeout_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -204,7 +207,7 @@ data class WooPosScanningSetupState(
         data object TestYourScannerScanFailed : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_scan_failed_title
+            override val titleRes = R.string.woopos_scanning_setup_scan_failed_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -223,7 +226,7 @@ data class WooPosScanningSetupState(
         data object ScannerSetupSuccess : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_success_title
+            override val titleRes = R.string.woopos_scanning_setup_success_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -238,7 +241,7 @@ data class WooPosScanningSetupState(
         data object ScannerSetupInfo : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_info_title
+            override val titleRes = R.string.woopos_scanning_setup_info_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -268,7 +271,7 @@ data class WooPosScanningSetupState(
         data object SoftwareKeyboardSetup : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_software_keyboard_title
+            override val titleRes = R.string.woopos_scanning_setup_software_keyboard_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -298,7 +301,7 @@ data class WooPosScanningSetupState(
         data object ScannerSetupBarcodesOnProducts : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_barcodes_on_products_title
+            override val titleRes = R.string.woopos_scanning_setup_barcodes_on_products_title
 
             @get:StringRes
             @IgnoredOnParcel
