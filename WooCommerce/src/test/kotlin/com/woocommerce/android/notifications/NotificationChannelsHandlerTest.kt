@@ -63,7 +63,7 @@ class NotificationChannelsHandlerTest {
             AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_SOUND,
             mapOf(
                 AnalyticsTracker.KEY_SOUND_STATUS to "DEFAULT",
-                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to "default"
+                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
             )
         )
     }
@@ -78,7 +78,7 @@ class NotificationChannelsHandlerTest {
             AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_SOUND,
             mapOf(
                 AnalyticsTracker.KEY_SOUND_STATUS to "DISABLED",
-                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to "default"
+                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
             )
         )
     }
@@ -87,12 +87,14 @@ class NotificationChannelsHandlerTest {
     fun `given existing new order channel at each importance level, when init runs, then map channel importance accurately`() {
         // importance below DEFAULT means the channel makes no sound, so only DEFAULT and HIGH report DEFAULT status
         val expected = mapOf(
-            NotificationManager.IMPORTANCE_NONE to Pair("DISABLED", "off"),
-            NotificationManager.IMPORTANCE_MIN to Pair("DISABLED", "silent"),
-            NotificationManager.IMPORTANCE_LOW to Pair("DISABLED", "silent"),
-            NotificationManager.IMPORTANCE_DEFAULT to Pair("DEFAULT", "default"),
-            NotificationManager.IMPORTANCE_HIGH to Pair("DEFAULT", "high"),
-            NotificationManager.IMPORTANCE_UNSPECIFIED to Pair("DISABLED", "unknown")
+            NotificationManager.IMPORTANCE_NONE to Pair("DISABLED", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_OFF),
+            NotificationManager.IMPORTANCE_MIN to Pair("DISABLED", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_SILENT),
+            NotificationManager.IMPORTANCE_LOW to Pair("DISABLED", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_SILENT),
+            NotificationManager.IMPORTANCE_DEFAULT to
+                Pair("DEFAULT", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT),
+            NotificationManager.IMPORTANCE_HIGH to Pair("DEFAULT", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_HIGH),
+            NotificationManager.IMPORTANCE_UNSPECIFIED to
+                Pair("DISABLED", AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_UNKNOWN)
         )
 
         expected.entries.forEachIndexed { index, (importance, statusAndImportance) ->
@@ -122,7 +124,7 @@ class NotificationChannelsHandlerTest {
             AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_SOUND,
             mapOf(
                 AnalyticsTracker.KEY_SOUND_STATUS to "SOUND_MODIFIED",
-                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to "default"
+                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
             )
         )
     }
@@ -139,7 +141,7 @@ class NotificationChannelsHandlerTest {
             AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_SOUND,
             mapOf(
                 AnalyticsTracker.KEY_SOUND_STATUS to "DEFAULT",
-                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to "default"
+                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
             )
         )
     }

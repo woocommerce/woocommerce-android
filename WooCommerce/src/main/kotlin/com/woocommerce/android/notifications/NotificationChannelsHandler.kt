@@ -108,11 +108,11 @@ class NotificationChannelsHandler @Inject constructor(
     }
 
     private fun Int.toChannelImportanceAnalyticsValue(): String = when {
-        this < NotificationManager.IMPORTANCE_NONE -> "unknown"
-        this == NotificationManager.IMPORTANCE_NONE -> "off"
-        this < NotificationManager.IMPORTANCE_DEFAULT -> "silent"
-        this == NotificationManager.IMPORTANCE_DEFAULT -> "default"
-        else -> "high"
+        this < NotificationManager.IMPORTANCE_NONE -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_UNKNOWN
+        this == NotificationManager.IMPORTANCE_NONE -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_OFF
+        this < NotificationManager.IMPORTANCE_DEFAULT -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_SILENT
+        this == NotificationManager.IMPORTANCE_DEFAULT -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
+        else -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_HIGH
     }
 
     fun NotificationChannelType.getChannelId(): String {

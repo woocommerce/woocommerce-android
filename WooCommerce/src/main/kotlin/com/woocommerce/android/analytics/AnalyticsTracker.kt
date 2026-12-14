@@ -757,6 +757,11 @@ class AnalyticsTracker private constructor(
 
         const val KEY_SOUND_STATUS = "sound_status"
         const val KEY_CHANNEL_IMPORTANCE = "channel_importance"
+        const val VALUE_CHANNEL_IMPORTANCE_OFF = "off"
+        const val VALUE_CHANNEL_IMPORTANCE_SILENT = "silent"
+        const val VALUE_CHANNEL_IMPORTANCE_DEFAULT = "default"
+        const val VALUE_CHANNEL_IMPORTANCE_HIGH = "high"
+        const val VALUE_CHANNEL_IMPORTANCE_UNKNOWN = "unknown"
         const val VALUE_NEW_ORDER_SOUND_FIX_RESTORED = "restored"
         const val VALUE_NEW_ORDER_SOUND_FIX_FAILED = "failed"
 
