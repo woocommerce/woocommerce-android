@@ -18,7 +18,13 @@ patterns=(
   '.github/*.md' '.github/dependabot.yml' '.agents/skills/*.md' '.claude/skills/*.md'
 )
 case "$1" in
-  validation) patterns+=('*/src/main/res/values-*/strings.xml') ;;
+  # Only translations can skip tests. Keep version and layout overrides such as values-v29.
+  validation)
+    patterns+=(
+      '*/src/main/res/values-[a-z][a-z]/strings.xml'
+      '*/src/main/res/values-[a-z][a-z]-r[A-Z][A-Z]/strings.xml'
+    )
+    ;;
   # Lint and the trunk cache build invoke Gradle directly. Prototypes and instrumented tests use Fastlane.
   gradle) patterns+=('fastlane/*' 'Gemfile' 'Gemfile.lock') ;;
   build) ;;
