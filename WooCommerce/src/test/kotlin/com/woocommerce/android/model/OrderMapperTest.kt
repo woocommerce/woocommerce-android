@@ -107,10 +107,33 @@ class OrderMapperTest {
         assertThat(result.giftCards).isEmpty()
     }
 
+    @Test
+    fun `when shipping line json has an instance id, then maps it to the shipping line`() = runTest {
+        val orderEntity = createTestOrderEntity(
+            shippingLines = """[{"id":7,"method_id":"flat_rate","instance_id":"3","method_title":"2-Day"}]"""
+        )
+
+        val result = orderMapper.toAppModel(orderEntity)
+
+        assertThat(result.shippingLines.single().instanceId).isEqualTo("3")
+    }
+
+    @Test
+    fun `when shipping line json has no instance id, then the shipping line instance id is null`() = runTest {
+        val orderEntity = createTestOrderEntity(
+            shippingLines = """[{"id":7,"method_id":"flat_rate","method_title":"Flat rate"}]"""
+        )
+
+        val result = orderMapper.toAppModel(orderEntity)
+
+        assertThat(result.shippingLines.single().instanceId).isNull()
+    }
+
     private fun createTestOrderEntity(
         createdVia: String = "",
         metaData: List<WCMetaData> = emptyList(),
         giftCards: String = "",
+        shippingLines: String = "",
     ): OrderEntity {
         return OrderEntity(
             localSiteId = localSiteId,
@@ -124,6 +147,7 @@ class OrderMapperTest {
             createdVia = createdVia,
             metaData = metaData,
             giftCards = giftCards,
+            shippingLines = shippingLines,
         )
     }
 }

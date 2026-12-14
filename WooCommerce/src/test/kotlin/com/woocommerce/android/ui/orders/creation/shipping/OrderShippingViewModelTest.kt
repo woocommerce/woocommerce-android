@@ -173,6 +173,45 @@ class OrderShippingViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given the edited line has an instance id, when only the amount changes, then save keeps the instance id`() =
+        testBlocking {
+            setup(
+                OrderShippingFragmentArgs(
+                    Order.ShippingLine(
+                        methodId = "flat_rate",
+                        total = BigDecimal.TEN,
+                        methodTitle = "2-Day"
+                    ).copy(itemId = 7L, instanceId = "3"),
+                    orderCurrency = "USD"
+                )
+            )
+            advanceTimeBy(1001)
+
+            viewModel.onAmountChanged(BigDecimal(35))
+            viewModel.onSaveChanges()
+
+            val lastEvent = viewModel.event.getOrAwaitValue()
+            assertThat(lastEvent).isInstanceOf(UpdateShipping::class.java)
+            (lastEvent as UpdateShipping).let {
+                assertThat(it.shippingUpdate.id).isEqualTo(7L)
+                assertThat(it.shippingUpdate.instanceId).isEqualTo("3")
+                assertThat(it.shippingUpdate.amount).isEqualByComparingTo(BigDecimal(35))
+            }
+        }
+
+    @Test
+    fun `given this is creation flow, when done button is clicked, then the instance id is null`() {
+        setup(creationArgs)
+
+        viewModel.onAmountChanged(BigDecimal.TEN)
+        viewModel.onNameChanged("Shipping name")
+        viewModel.onSaveChanges()
+
+        val lastEvent = viewModel.event.getOrAwaitValue()
+        assertThat((lastEvent as UpdateShipping).shippingUpdate.instanceId).isNull()
+    }
+
+    @Test
     fun `when clicking on remove, then remove the shipping line`() {
         setup(editArgs)
         viewModel.onRemove()

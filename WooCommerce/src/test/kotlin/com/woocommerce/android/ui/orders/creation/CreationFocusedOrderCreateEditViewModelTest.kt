@@ -1014,6 +1014,80 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
     }
 
     @Test
+    fun `when adding a shipping line with an instance id, then the draft line has the instance id`() {
+        // given
+        val result = ShippingUpdateResult(
+            id = null,
+            amount = BigDecimal(35),
+            methodId = "flat_rate",
+            name = "2-Day",
+            instanceId = "3"
+        )
+        var orderDraft: Order? = null
+        sut.orderDraft.observeForever {
+            orderDraft = it
+        }
+
+        // when
+        sut.onUpdatedShipping(result)
+
+        // then
+        val line = orderDraft?.shippingLines?.single()
+        assertNotNull(line)
+        assertThat(line.methodId).isEqualTo("flat_rate")
+        assertThat(line.instanceId).isEqualTo("3")
+    }
+
+    @Test
+    fun `when editing a shipping line, then the draft line gets the updated instance id`() {
+        // given
+        val itemId = 2L
+        createUpdateOrderUseCase = mock {
+            on { invoke(any(), any()) } doReturn flowOf(
+                Succeeded(
+                    Order.getEmptyOrder(Date(), Date()).copy(
+                        shippingLines = listOf(
+                            Order.ShippingLine(
+                                itemId = itemId,
+                                methodId = "flat_rate",
+                                methodTitle = "2-Day",
+                                totalTax = BigDecimal.ZERO,
+                                total = BigDecimal(35),
+                                taxes = emptyList(),
+                                instanceId = "3"
+                            ),
+                            Order.ShippingLine("second", "second", BigDecimal(2)),
+                        )
+                    )
+                )
+            )
+        }
+        createSut()
+        var orderDraft: Order? = null
+        sut.orderDraft.observeForever {
+            orderDraft = it
+        }
+
+        // when
+        sut.onUpdatedShipping(
+            ShippingUpdateResult(
+                id = itemId,
+                amount = BigDecimal(35),
+                methodId = "flat_rate",
+                name = "Express",
+                instanceId = "5"
+            )
+        )
+
+        // then
+        val shippingLines = requireNotNull(orderDraft).shippingLines
+        val editedLine = shippingLines.single { it.itemId == itemId }
+        assertThat(editedLine.instanceId).isEqualTo("5")
+        assertThat(editedLine.methodTitle).isEqualTo("Express")
+        assertThat(shippingLines.single { it.itemId != itemId }.instanceId).isNull()
+    }
+
+    @Test
     fun `when removing a shipping fee, then mark the first one with null methodId`() {
         // given
         val itemId = 1L
