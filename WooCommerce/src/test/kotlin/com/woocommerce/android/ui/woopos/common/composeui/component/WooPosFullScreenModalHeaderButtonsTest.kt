@@ -53,7 +53,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given no buttons, when resolving buttons, then the header has no buttons`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = null, close = null))
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = TITLE, close = null))
 
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))

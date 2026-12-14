@@ -49,10 +49,12 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     }
 
     @Test
-    fun tablet_scanning_showsScanningContentWithoutPhoneTitle() {
+    fun tablet_scanning_showsScanningContentUnderHeaderTitle() {
         showState(DpSize(1280.dp, 800.dp))
 
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_connection_phone_title))
             .assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)

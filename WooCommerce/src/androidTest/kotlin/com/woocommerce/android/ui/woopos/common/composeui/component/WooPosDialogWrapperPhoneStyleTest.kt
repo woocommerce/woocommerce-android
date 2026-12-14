@@ -8,6 +8,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
@@ -174,6 +176,11 @@ class WooPosDialogWrapperPhoneStyleTest {
         )
 
         assertTitleIsCentered()
+        val back = composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).getBoundsInRoot()
+        val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).getBoundsInRoot()
+        val title = composeTestRule.onNodeWithText(TITLE).getBoundsInRoot()
+        assertThat(back.right).isLessThanOrEqualTo(title.left)
+        assertThat(close.left).isGreaterThanOrEqualTo(title.right)
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
 
@@ -216,10 +223,14 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     private fun assertTitleIsCentered() {
-        val title = composeTestRule.onNodeWithText(TITLE).getBoundsInRoot()
-        val content = composeTestRule.onNodeWithText(CONTENT).getBoundsInRoot()
-        assertThat(((title.left + title.right) / 2).value)
-            .isCloseTo(((content.left + content.right) / 2).value, within(1f))
+        val title = composeTestRule.onNodeWithText(TITLE).fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>()
+        title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        val line = layout.single()
+        val titleCenter = title.boundsInRoot.left + (line.getLineLeft(0) + line.getLineRight(0)) / 2
+        val content = composeTestRule.onNodeWithText(CONTENT).fetchSemanticsNode().boundsInRoot
+
+        assertThat(titleCenter).isCloseTo(content.center.x, within(2f))
     }
 
     private fun setContent(
