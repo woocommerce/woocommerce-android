@@ -161,6 +161,25 @@ class WooPosPINResetReminderViewModelTest {
     }
 
     @Test
+    fun `given a shown reminder, when POS locks before access updates, then the lock dismissal does not acknowledge`() =
+        runTest {
+            // GIVEN
+            val viewModel = readyViewModel()
+            runCurrent()
+            viewModel.onShown()
+
+            // WHEN
+            whenever(accessSession.canSetUpPINs()).thenReturn(false)
+            val acknowledged = viewModel.acknowledge()
+            runCurrent()
+
+            // THEN
+            assertThat(acknowledged).isFalse()
+            assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
+            verify(reminder, never()).consume(any())
+        }
+
+    @Test
     fun `given an unopened reminder, when the host becomes blocked, then it is not acknowledged`() = runTest {
         // GIVEN
         val viewModel = readyViewModel()
@@ -197,7 +216,7 @@ class WooPosPINResetReminderViewModelTest {
     }
 
     @Test
-    fun `given a shown reminder, when Set up PINs is pressed twice, then only the first press opens Security`() = runTest {
+    fun `given a shown reminder, when Set up PINs is pressed twice, then only the first press opens Security and acknowledges`() = runTest {
         // GIVEN
         val viewModel = readyViewModel()
         runCurrent()
