@@ -16,7 +16,8 @@ import org.robolectric.shadows.ShadowDialog
 class WooPosRecentsCoverTest {
     private val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
     private val activity = controller.get()
-    private val cover = WooPosRecentsCover(activity)
+    private var isProtected = false
+    private val cover = WooPosRecentsCover(activity) { isProtected }
 
     @After
     fun tearDown() {
@@ -29,13 +30,14 @@ class WooPosRecentsCoverTest {
         val approval = Dialog(activity).apply { show() }
 
         // WHEN
-        cover.update(isTopResumed = false, isProtected = true)
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
         val privacyWindow = ShadowDialog.getLatestDialog()
 
         // THEN
         assertThat(privacyWindow).isNotSameAs(approval)
         assertThat(privacyWindow.isShowing).isTrue()
-        cover.update(isTopResumed = true, isProtected = true)
+        cover.onTopResumedActivityChanged(true)
         assertThat(privacyWindow.isShowing).isFalse()
         assertThat(approval.isShowing).isTrue()
         approval.dismiss()
@@ -44,7 +46,7 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given unprotected POS, when the launcher takes focus, then no window covers the register`() {
         // WHEN
-        cover.update(isTopResumed = false, isProtected = false)
+        cover.onTopResumedActivityChanged(false)
 
         // THEN
         assertThat(ShadowDialog.getLatestDialog()).isNull()
@@ -56,7 +58,8 @@ class WooPosRecentsCoverTest {
         activity.finish()
 
         // WHEN
-        cover.update(isTopResumed = false, isProtected = true)
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
 
         // THEN
         assertThat(ShadowDialog.getLatestDialog()).isNull()
@@ -65,12 +68,14 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given a live preview, when protection changes, then there is at most one cover`() {
         // GIVEN
-        cover.update(isTopResumed = false, isProtected = true)
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
         val initial = ShadowDialog.getLatestDialog()
 
         // WHEN
-        cover.update(isTopResumed = false, isProtected = true)
-        cover.update(isTopResumed = false, isProtected = false)
+        cover.update()
+        isProtected = false
+        cover.update()
 
         // THEN
         assertThat(ShadowDialog.getLatestDialog()).isSameAs(initial)
@@ -80,14 +85,57 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given stopped POS, when a late lock arrives, then the window stays closed`() {
         // GIVEN
-        cover.update(isTopResumed = false, isProtected = true)
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
         controller.pause().stop()
         assertThat(ShadowDialog.getLatestDialog().isShowing).isFalse()
 
         // WHEN
-        cover.update(isTopResumed = false, isProtected = true)
+        cover.update()
 
         // THEN
         assertThat(ShadowDialog.getLatestDialog().isShowing).isFalse()
+    }
+
+    @Test
+    fun `given a translucent activity over POS, when protection updates, then the paused register stays visible`() {
+        // GIVEN
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
+        val preview = ShadowDialog.getLatestDialog()
+        controller.pause()
+
+        // WHEN
+        cover.update()
+
+        // THEN
+        assertThat(preview.isShowing).isFalse()
+        assertThat(ShadowDialog.getLatestDialog()).isSameAs(preview)
+    }
+
+    @Test
+    fun `given protected POS, when resumed without a top position callback, then the register stays covered`() {
+        // GIVEN
+        controller.pause().stop()
+        isProtected = true
+
+        // WHEN
+        controller.restart().start().resume()
+
+        // THEN
+        assertThat(ShadowDialog.getLatestDialog().isShowing).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [32])
+    fun `given Android 12L, when protected POS loses top position, then no extra window opens`() {
+        // GIVEN
+        isProtected = true
+
+        // WHEN
+        cover.onTopResumedActivityChanged(false)
+
+        // THEN
+        assertThat(ShadowDialog.getLatestDialog()).isNull()
     }
 }

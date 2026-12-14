@@ -69,6 +69,7 @@ val LocalWooPosLocked = compositionLocalOf { false }
 @Composable
 fun WooPosRootScreen(
     modifier: Modifier = Modifier,
+    lockModifier: Modifier = Modifier,
     lockViewModel: WooPosLockScreenViewModel = hiltViewModel(),
     onRestoredScreenPlaced: (() -> Unit)? = null,
 ) {
@@ -97,7 +98,7 @@ fun WooPosRootScreen(
         state = lockState,
         onUIEvent = lockViewModel::onUIEvent,
         modifier = if (lockState.isLocked) modifier else modifier.then(readyModifier),
-        lockModifier = if (lockState.isLocked) readyModifier else Modifier,
+        lockModifier = if (lockState.isLocked) lockModifier.then(readyModifier) else Modifier,
         animateLockIntro = !awaitingRestoredScreen,
     ) {
         WooPosContent(isLocked = { lockViewModel.state.value.isLocked })

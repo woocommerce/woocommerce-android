@@ -1,5 +1,7 @@
 package com.woocommerce.android.ui.woopos.root
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector.BarcodeResult
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector.FailureReason
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -58,24 +61,55 @@ class WooPosRootScreenLockTest {
                 }
             }
         }
-        assertThat(activityPixel()).isEqualTo(Color.Red)
+        assertThat(centerPixel()).isEqualTo(Color.Red)
 
         // WHEN
         composeTestRule.runOnIdle { locked.value = true }
 
         // THEN the Activity window itself is opaque, independently of the dialog window.
-        assertThat(activityPixel()).isEqualTo(background)
+        assertThat(centerPixel()).isEqualTo(background)
         assertThat(contentCreations).isEqualTo(1)
 
         // WHEN
         composeTestRule.runOnIdle { locked.value = false }
 
         // THEN
-        assertThat(activityPixel()).isEqualTo(Color.Red)
+        assertThat(centerPixel()).isEqualTo(Color.Red)
         assertThat(contentCreations).isEqualTo(1)
     }
 
-    private fun activityPixel(): Color {
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun inactivityLockStaysCoveredUntilPosRegainsTopPosition() {
+        val locked = mutableStateOf(false)
+        var isProtected = false
+        lateinit var cover: WooPosRecentsCover
+        composeTestRule.setContent {
+            val activity = LocalActivity.current as ComponentActivity
+            WooPosTheme {
+                cover = remember { WooPosRecentsCover(activity) { isProtected } }
+                WooPosRootScreen(
+                    state = WooPosLockScreenState(isLocked = locked.value),
+                    onUIEvent = {},
+                    lockModifier = cover.lockModifier.testTag(ROOT),
+                ) {}
+            }
+        }
+
+        // WHEN
+        composeTestRule.runOnIdle {
+            isProtected = true
+            cover.onTopResumedActivityChanged(false)
+        }
+        composeTestRule.runOnIdle { locked.value = true }
+
+        // THEN
+        assertThat(centerPixel()).isEqualTo(Color.Black)
+        composeTestRule.runOnIdle { cover.onTopResumedActivityChanged(true) }
+        assertThat(centerPixel()).isNotEqualTo(Color.Black)
+    }
+
+    private fun centerPixel(): Color {
         val pixels = composeTestRule.onNodeWithTag(ROOT).captureToImage().toPixelMap()
         return pixels[pixels.width / 2, pixels.height / 2]
     }
