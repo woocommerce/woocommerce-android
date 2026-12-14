@@ -63,8 +63,8 @@ class NewOrderNotificationSettingsFragment : BaseFragment() {
                     event.actionText,
                     event.action
                 )
-                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
-                    WooPermissionUtils.showNotificationChannelSettings(requireContext(), event.channelId)
+                is OrderNotificationSoundFixHandler.OpenAppNotificationSettings ->
+                    WooPermissionUtils.showAppNotificationSettings(requireContext(), openInNewStack = false)
                 is MultiLiveEvent.Event.ShowDialog -> event.showDialog()
             }
         }

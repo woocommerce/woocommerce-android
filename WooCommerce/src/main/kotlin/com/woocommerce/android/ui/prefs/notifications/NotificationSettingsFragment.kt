@@ -73,8 +73,8 @@ class NotificationSettingsFragment : BaseFragment() {
         viewModel.event.observe(viewLifecycleOwner) { event ->
             when (event) {
                 is NotificationSettingsViewModel.OpenDeviceNotificationSettings -> openDeviceNotificationSettings()
-                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
-                    openNotificationChannelSettings(event.channelId)
+                is OrderNotificationSoundFixHandler.OpenAppNotificationSettings ->
+                    WooPermissionUtils.showAppNotificationSettings(requireContext(), openInNewStack = false)
                 is MultiLiveEvent.Event.ShowActionStringSnackbar -> uiMessageResolver.showActionSnack(
                     event.message,
                     event.actionText,

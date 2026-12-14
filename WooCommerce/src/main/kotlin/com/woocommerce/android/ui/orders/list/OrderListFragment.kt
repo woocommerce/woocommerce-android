@@ -424,8 +424,8 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
                 is OrderListViewModel.OrderListEvent.RetryLoadingOrders ->
                     viewModel.fetchOrdersAndOrderDependencies()
-                is OrderNotificationSoundFixHandler.OpenNotificationChannelSettings ->
-                    WooPermissionUtils.showNotificationChannelSettings(requireContext(), event.channelId)
+                is OrderNotificationSoundFixHandler.OpenAppNotificationSettings ->
+                    WooPermissionUtils.showAppNotificationSettings(requireContext(), openInNewStack = false)
                 is OrderListViewModel.OrderListEvent.ShowUpdateStatusDialog -> {
                     showBulkUpdateStatusDialog(event.currentStatus, event.orderStatusList)
                 }

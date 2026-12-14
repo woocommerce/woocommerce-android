@@ -83,9 +83,6 @@ class OrderNotificationSoundFixHandlerTest : BaseUnitTest() {
             // GIVEN
             whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
                 .thenReturn(NewOrderNotificationSoundStatus.DISABLED)
-            with(notificationChannelsHandler) {
-                whenever(NotificationChannelType.NEW_ORDER.getChannelId()).thenReturn("order-1")
-            }
 
             // WHEN
             val status = whenSoundIsFixed(OrderNotificationSoundFixHandler.Source.SETTINGS)
@@ -111,8 +108,7 @@ class OrderNotificationSoundFixHandlerTest : BaseUnitTest() {
             checkNotNull(fallbackDialog.positiveBtnAction).onClick(null, 0)
 
             // THEN
-            assertThat(events.last())
-                .isEqualTo(OrderNotificationSoundFixHandler.OpenNotificationChannelSettings(channelId = "order-1"))
+            assertThat(events.last()).isEqualTo(OrderNotificationSoundFixHandler.OpenAppNotificationSettings)
         }
 
     @Test

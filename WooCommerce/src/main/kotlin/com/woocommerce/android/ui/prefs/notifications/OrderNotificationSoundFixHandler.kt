@@ -67,11 +67,7 @@ class OrderNotificationSoundFixHandler @Inject constructor(
                     positiveButtonId = R.string.cha_ching_sound_fallback_dialog_open_settings,
                     negativeButtonId = R.string.cancel,
                     positiveBtnAction = { _, _ ->
-                        triggerEvent(
-                            OpenNotificationChannelSettings(
-                                with(notificationChannelsHandler) { NotificationChannelType.NEW_ORDER.getChannelId() }
-                            )
-                        )
+                        triggerEvent(OpenAppNotificationSettings)
                     }
                 )
             )
@@ -85,5 +81,5 @@ class OrderNotificationSoundFixHandler @Inject constructor(
         NEW_ORDER_SETTINGS("new_order_settings"),
     }
 
-    data class OpenNotificationChannelSettings(val channelId: String) : MultiLiveEvent.Event()
+    data object OpenAppNotificationSettings : MultiLiveEvent.Event()
 }
