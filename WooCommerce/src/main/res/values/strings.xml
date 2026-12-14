@@ -411,8 +411,8 @@
     <string name="login_site_credentials_admin_url_title">Where is your store\'s dashboard?</string>
     <string name="login_site_credentials_admin_url_description">A security plugin may move the WordPress dashboard. Enter the address you use to open it.</string>
     <string name="login_site_credentials_admin_url_label">WordPress dashboard address</string>
-    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a full web address, including http:// or https://.</string>
-    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its secure connection or port.</string>
+    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a valid web address.</string>
+    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its port.</string>
     <string name="login_site_credentials_login_url_not_found_error">We couldn\'t find a WordPress sign-in page at that address. Check it and try again.</string>
     <string name="login_site_credentials_admin_url_not_found_error">We couldn\'t reach the WordPress dashboard at that address. Check it and try again.</string>
     <string name="login_site_credentials_endpoint_persistence_failed">We couldn\'t save your store\'s sign-in settings. Please try again.</string>

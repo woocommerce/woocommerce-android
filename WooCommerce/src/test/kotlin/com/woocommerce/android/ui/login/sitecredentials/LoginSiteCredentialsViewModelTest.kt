@@ -264,18 +264,26 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
     fun `given invalid edited recovery URL, when continuing, then show only its inline validation error`() =
         testBlocking {
             listOf(
+                "" to R.string.login_site_credentials_endpoint_invalid_url_error,
                 "not a URL" to R.string.login_site_credentials_endpoint_invalid_url_error,
+                "ftp://$SCHEMELESS_SITE/private-login" to R.string.login_site_credentials_endpoint_invalid_url_error,
                 "https://other.example/private-login" to
+                    R.string.login_site_credentials_endpoint_same_site_error,
+                "other.example/private-login" to
                     R.string.login_site_credentials_endpoint_same_site_error
             ).forEach { (url, errorRes) ->
+                // GIVEN
                 setup(recoveryState(EndpointType.LOGIN, url))
 
+                // WHEN
                 viewModel.viewState.observeForTesting {
                     viewModel.onContinueClick()
                     advanceUntilIdle()
                 }
 
+                // THEN
                 val state = viewModel.viewState.value
+                assertThat(state?.endpointRecovery?.url).isEqualTo(url)
                 assertThat(state?.endpointRecovery?.errorMessage).isEqualTo(UiStringRes(errorRes))
                 assertThat(state?.authenticationError).isNull()
             }
@@ -283,10 +291,53 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given a login address without scheme in recovery, when retrying the app passwords check, then show its inline error`() =
+    fun `given a scheme-less or http recovery address, when continuing, then normalize to https and log in`() =
+        testBlocking {
+            listOf(
+                "$SCHEMELESS_SITE/private-login",
+                "http://$SCHEMELESS_SITE/private-login"
+            ).forEach { rawUrl ->
+                // GIVEN
+                whenever(repository.login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS))
+                    .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
+                setup(recoveryState(EndpointType.LOGIN, rawUrl))
+
+                // WHEN
+                viewModel.viewState.observeForTesting {
+                    viewModel.onContinueClick()
+                    advanceUntilIdle()
+                }
+
+                // THEN
+                assertThat(viewModel.viewState.value?.endpointRecovery?.url).isEqualTo(LOGIN_URL)
+            }
+            verify(repository, times(2)).login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS)
+        }
+
+    @Test
+    fun `given a login address without scheme in recovery, when retrying the app passwords check, then normalize to https and log in`() =
         testBlocking {
             // GIVEN
+            whenever(repository.login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS))
+                .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
             setup(recoveryState(EndpointType.LOGIN, "$SCHEMELESS_SITE/private-login"))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.retryApplicationPasswordsCheck()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            assertThat(viewModel.viewState.value?.endpointRecovery?.url).isEqualTo(LOGIN_URL)
+            verify(repository).login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS)
+        }
+
+    @Test
+    fun `given a blank login address in recovery, when retrying the app passwords check, then show its inline error`() =
+        testBlocking {
+            // GIVEN
+            setup(recoveryState(EndpointType.LOGIN, ""))
 
             // WHEN
             viewModel.viewState.observeForTesting {
