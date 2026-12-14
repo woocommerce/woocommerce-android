@@ -46,6 +46,17 @@ class OrderShippingViewModelTest : BaseUnitTest() {
         )
     }
 
+    private fun saveAndGetUpdate(): ShippingUpdateResult {
+        viewModel.onSaveChanges()
+        return (viewModel.event.getOrAwaitValue() as UpdateShipping).shippingUpdate
+    }
+
+    private fun zoneLineArgs(total: BigDecimal = BigDecimal.TEN) = OrderShippingFragmentArgs(
+        Order.ShippingLine(methodId = "flat_rate", total = total, methodTitle = "2-Day")
+            .copy(itemId = 7L, instanceId = "3"),
+        orderCurrency = "USD"
+    )
+
     @Test
     fun `given this is creation flow, when the screen loads, make sure data is empty`() = testBlocking {
         setup(creationArgs)
@@ -170,6 +181,32 @@ class OrderShippingViewModelTest : BaseUnitTest() {
             assertThat(it.shippingUpdate.name).isEqualTo(name)
             assertThat(it.shippingUpdate.amount).isEqualByComparingTo(amount)
         }
+    }
+
+    @Test
+    fun `given the edited line has an instance id, when only the amount changes, then save keeps the instance id`() =
+        testBlocking {
+            setup(zoneLineArgs())
+            advanceTimeBy(1001)
+
+            viewModel.onAmountChanged(BigDecimal(35))
+
+            val update = saveAndGetUpdate()
+            assertThat(update.id).isEqualTo(7L)
+            assertThat(update.instanceId).isEqualTo("3")
+            assertThat(update.amount).isEqualByComparingTo(BigDecimal(35))
+        }
+
+    @Test
+    fun `given this is creation flow, when done button is clicked, then the instance id is null`() {
+        setup(creationArgs)
+
+        viewModel.onAmountChanged(BigDecimal.TEN)
+        viewModel.onNameChanged("Shipping name")
+        viewModel.onSaveChanges()
+
+        val lastEvent = viewModel.event.getOrAwaitValue()
+        assertThat((lastEvent as UpdateShipping).shippingUpdate.instanceId).isNull()
     }
 
     @Test

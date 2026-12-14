@@ -53,6 +53,7 @@ class OrderShippingViewModel @Inject constructor(
                     method = getShippingMethodById(shippingLine.methodId),
                     name = shippingLine.methodTitle,
                     amount = shippingLine.total,
+                    instanceId = shippingLine.instanceId,
                     isSaveChangesEnabled = false,
                     orderCurrency = navArgs.orderCurrency
                 )
@@ -125,7 +126,8 @@ class OrderShippingViewModel @Inject constructor(
                 id = id,
                 amount = state.amount,
                 name = name,
-                methodId = state.method?.id
+                methodId = state.method?.id,
+                instanceId = state.instanceId
             )
         )
         triggerEvent(event)
@@ -143,6 +145,7 @@ class OrderShippingViewModel @Inject constructor(
             val method: ShippingMethod?,
             val name: String?,
             val amount: BigDecimal,
+            val instanceId: String? = null,
             val orderCurrency: String? = null,
             val isSaveChangesEnabled: Boolean
         ) : ViewState()
@@ -154,7 +157,8 @@ data class ShippingUpdateResult(
     val id: Long?,
     val amount: BigDecimal,
     val name: String,
-    val methodId: String?
+    val methodId: String?,
+    val instanceId: String? = null
 ) : Parcelable
 
 fun ShippingUpdateResult.getMethodIdOrDefault() = if (this.methodId.isNullOrEmpty()) {
