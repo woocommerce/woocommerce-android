@@ -17,10 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
@@ -50,7 +48,10 @@ fun WooPosSettingsProductInfoDialog(
         modifier = Modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = dialogBackgroundContentDescription,
-        header = WooPosModalHeader.None,
+        header = WooPosModalHeader.Shown(
+            title = stringResource(id = state.header),
+            close = WooPosModalHeader.Action(onDismissRequest),
+        ),
         phoneStyle = WooPosPhoneModalStyle.BottomSheet,
         onDismissRequest = onDismissRequest
     ) {
@@ -64,30 +65,12 @@ fun WooPosSettingsProductInfoDialog(
             ConstraintLayout(
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val (header, closeIcon, content) = createRefs()
-
-                WooPosText(
-                    text = stringResource(id = state.header),
-                    style = WooPosTypography.Heading,
-                    fontWeight = FontWeight.Bold,
-
-                    modifier = Modifier
-                        .padding(
-                            top = WooPosSpacing.XLarge.value,
-                            bottom = WooPosSpacing.Medium.value
-                        )
-                        .constrainAs(header) {
-                            top.linkTo(closeIcon.bottom)
-                            start.linkTo(parent.start)
-                            end.linkTo(parent.end)
-                            width = Dimension.preferredWrapContent
-                        }
-                )
+                val content = createRef()
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.constrainAs(content) {
-                        top.linkTo(header.bottom)
+                        top.linkTo(parent.top)
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
                     }
@@ -149,8 +132,8 @@ private fun getCombinedContentDescription(state: WooPosSettingsProductInfoDialog
     val dialogContentDescription = stringResource(
         id = R.string.woopos_banner_simple_products_dialog_content_description
     )
-    return "$dialogContentDescription\n${stringResource(id = state.header)}" +
-        "\n${stringResource(id = state.primaryMessage)}\n${stringResource(id = state.tertiaryMessage)}"
+    return "$dialogContentDescription\n${stringResource(id = state.primaryMessage)}" +
+        "\n${stringResource(id = state.tertiaryMessage)}"
 }
 
 @WooPosPreview
