@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,6 +83,7 @@ fun OrderShippingMethodsScreen(
         is OrderShippingMethodsViewModel.ViewState.ShippingMethodsState -> {
             OrderShippingMethodsList(
                 methods = viewState.methods,
+                zones = viewState.zones,
                 onMethodSelected = onMethodSelected,
                 isRefreshing = viewState.isRefreshing,
                 onRefresh = onRefresh,
@@ -95,6 +97,7 @@ fun OrderShippingMethodsScreen(
 @Composable
 fun OrderShippingMethodsList(
     methods: List<OrderShippingMethodsViewModel.ShippingMethodUI>,
+    zones: List<OrderShippingMethodsViewModel.ZoneUI>,
     onMethodSelected: (method: OrderShippingMethodsViewModel.ShippingMethodUI) -> Unit,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
@@ -107,7 +110,25 @@ fun OrderShippingMethodsList(
             state = listState,
             modifier = modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp)
         ) {
-            items(methods, key = { item -> item.method.id }) { method ->
+            zones.forEach { zone ->
+                item(key = "zone_${zone.id}") {
+                    ShippingMethodsSectionHeader(title = zone.name)
+                }
+                items(zone.methods, key = { item -> "method_${item.key}" }) { method ->
+                    SelectableShippingMethod(
+                        method = method,
+                        modifier = Modifier.clickable { onMethodSelected(method) }
+                    )
+                }
+            }
+            if (zones.isNotEmpty()) {
+                item(key = "other_methods_header") {
+                    ShippingMethodsSectionHeader(
+                        title = stringResource(id = R.string.order_creation_shipping_methods_other_methods)
+                    )
+                }
+            }
+            items(methods, key = { item -> "method_${item.key}" }) { method ->
                 SelectableShippingMethod(
                     method = method,
                     modifier = Modifier.clickable { onMethodSelected(method) }
@@ -121,6 +142,21 @@ fun OrderShippingMethodsList(
             contentColor = MaterialTheme.colors.primary,
         )
     }
+}
+
+@Composable
+private fun ShippingMethodsSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.subtitle2,
+        color = colorResource(id = R.color.color_on_surface_medium),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 8.dp)
+    )
 }
 
 @Composable
@@ -191,6 +227,41 @@ fun OrderShippingMethodsListSkeleton(modifier: Modifier) {
                 Divider()
             }
         }
+    }
+}
+
+@Preview
+@Composable
+fun OrderShippingMethodsListWithZonesPreview() {
+    LegacyWooThemeWithBackground {
+        OrderShippingMethodsList(
+            zones = listOf(
+                OrderShippingMethodsViewModel.ZoneUI(
+                    id = 1L,
+                    name = "US",
+                    methods = listOf(
+                        OrderShippingMethodsViewModel.ShippingMethodUI(
+                            method = ShippingMethod(id = "flat_rate", title = "2-Day", instanceId = "3"),
+                            isSelected = true
+                        ),
+                        OrderShippingMethodsViewModel.ShippingMethodUI(
+                            method = ShippingMethod(id = "flat_rate", title = "Per item", instanceId = "4")
+                        )
+                    )
+                )
+            ),
+            methods = listOf(
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "flat_rate", title = "Flat rate")
+                ),
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "other", title = "Other")
+                )
+            ),
+            onMethodSelected = {},
+            isRefreshing = false,
+            onRefresh = {}
+        )
     }
 }
 
