@@ -189,13 +189,13 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun tablet_closeOnly_titleIsCenteredAndCloseIsBeforeIt() {
+    fun tablet_closeOnly_titleIsCenteredAndCloseIsAfterIt() {
         setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), size = TABLET_SIZE)
 
         assertTitleIsCentered()
         val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).getBoundsInRoot()
         val title = composeTestRule.onNodeWithText(TITLE).getBoundsInRoot()
-        assertThat(close.right).isLessThanOrEqualTo(title.left)
+        assertThat(close.left).isGreaterThanOrEqualTo(title.right)
     }
 
     @Test
