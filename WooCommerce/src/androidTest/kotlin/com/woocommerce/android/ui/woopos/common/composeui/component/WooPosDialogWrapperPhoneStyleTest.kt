@@ -30,6 +30,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -120,6 +121,15 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
+    fun bottomSheet_lockDismissesOnce() {
+        val locked = mutableStateOf(false)
+        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, locked = locked)
+
+        composeTestRule.runOnIdle { locked.value = true }
+        composeTestRule.runOnIdle { assertThat(dismissRequests).isEqualTo(1) }
+    }
+
+    @Test
     fun bottomSheet_contentTouch_reportsActivityAndRunsAction() {
         var activityReports = 0
         var buttonClicks = 0
@@ -181,31 +191,34 @@ class WooPosDialogWrapperPhoneStyleTest {
         isVisible: MutableState<Boolean> = mutableStateOf(true),
         size: DpSize = PHONE_SIZE,
         showClose: Boolean = phoneStyle !is WooPosPhoneModalStyle.BottomSheet,
+        locked: MutableState<Boolean> = mutableStateOf(false),
     ) {
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.ForcedSize(size) then
                 DeviceConfigurationOverride.WindowSize(size) then
                 DeviceConfigurationOverride.WindowInsets(WindowInsetsCompat.CONSUMED)
             DeviceConfigurationOverride(configuration) {
-                WooPosTheme {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        WooPosButton(
-                            modifier = Modifier.testTag(BEHIND_TAG),
-                            text = "Behind",
-                            onClick = { behindClicks++ },
-                        )
-                        WooPosDialogWrapper(
-                            isVisible = isVisible.value,
-                            dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
-                            phoneStyle = phoneStyle,
-                            onCloseClick = if (showClose) {
-                                { closeClicks++ }
-                            } else {
-                                null
-                            },
-                            onDismissRequest = { dismissRequests++ },
-                        ) {
-                            WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
+                CompositionLocalProvider(LocalWooPosLocked provides locked.value) {
+                    WooPosTheme {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            WooPosButton(
+                                modifier = Modifier.testTag(BEHIND_TAG),
+                                text = "Behind",
+                                onClick = { behindClicks++ },
+                            )
+                            WooPosDialogWrapper(
+                                isVisible = isVisible.value,
+                                dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
+                                phoneStyle = phoneStyle,
+                                onCloseClick = if (showClose) {
+                                    { closeClicks++ }
+                                } else {
+                                    null
+                                },
+                                onDismissRequest = { dismissRequests++ },
+                            ) {
+                                WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
+                            }
                         }
                     }
                 }

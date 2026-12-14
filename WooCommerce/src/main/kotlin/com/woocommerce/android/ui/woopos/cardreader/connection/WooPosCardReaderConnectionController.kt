@@ -397,8 +397,11 @@ class WooPosCardReaderConnectionController(
             clearReaderTrackingInfo()
             scope.launch { remoteReaderSession.disconnect() }
         }
-        enterScanningState()
         emitEvent(ControllerEvent.Cancelled)
+    }
+
+    fun onDialogClosed() {
+        enterScanningState()
     }
 
     suspend fun disconnect() {

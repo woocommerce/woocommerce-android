@@ -62,6 +62,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -308,9 +309,8 @@ private fun PINSetupHeader(
             )
         }
         if (state is Entry) {
-            WooPosBackButton(
+            WooPosCloseButton(
                 modifier = Modifier.align(Alignment.CenterEnd),
-                iconRes = R.drawable.ic_close_24dp,
                 contentDescription = stringResource(R.string.close),
                 enabled = state.canClose,
                 onClick = onClose,
@@ -603,14 +603,14 @@ private fun PINSetupDialogPreview(state: WooPosSettingsSecurityPINSetupState) {
 
 private val WooPosLocalRole.pinSetupChooseTitleRes: Int
     get() = when (this) {
-        WooPosLocalRole.ADMIN -> R.string.woopos_security_choose_pin
-        WooPosLocalRole.CASHIER -> R.string.woopos_security_choose_cashier_pin
+        WooPosLocalRole.ADMIN -> R.string.woopos_security_choose_admin_pin_title
+        WooPosLocalRole.CASHIER -> R.string.woopos_security_choose_cashier_pin_title
     }
 
 private val WooPosLocalRole.pinSetupConfirmTitleRes: Int
     get() = when (this) {
-        WooPosLocalRole.ADMIN -> R.string.woopos_security_confirm_pin
-        WooPosLocalRole.CASHIER -> R.string.woopos_security_confirm_cashier_pin
+        WooPosLocalRole.ADMIN -> R.string.woopos_security_confirm_admin_pin_title
+        WooPosLocalRole.CASHIER -> R.string.woopos_security_confirm_cashier_pin_title
     }
 
 private const val PAGE_MILLIS = 300

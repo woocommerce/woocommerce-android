@@ -239,33 +239,29 @@ def validate_release_apk(path: Path) -> ApkMetadata:
     return metadata
 
 
+def install_error(output: str, fallback: str) -> str:
+    # adb prints progress such as "Performing Streamed Install" around the real cause, so
+    # the Failure [...] line wins over whichever line came last.
+    details = [line.strip() for line in output.splitlines() if line.strip()]
+    failures = [line for line in details if "Failure" in line]
+    return (failures or details or [fallback])[-1]
+
+
 def install_release_apk(device: str, path: Path) -> None:
     # Uninstall first, so the run starts from a fresh install with no data from an earlier run.
     adb(device, "uninstall", PRODUCTION_APP_ID)
     result = adb(device, "install", "-r", "-g", str(path))
     if result.returncode != 0:
-        details = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
-        raise ReleaseAppError(details[-1] if details else f"adb could not install {path.name}")
+        raise ReleaseAppError(install_error(result.stdout + result.stderr, f"adb could not install {path.name}"))
 
 
-def ensure_release_app(
-    device: str,
-    cache_dir: Path = DEFAULT_CACHE_DIR,
-    apk_path: Path | None = None,
-) -> InstalledRelease:
-    if apk_path is not None:
-        metadata = validate_release_apk(apk_path)
-        install_release_apk(device, apk_path)
-        installed = installed_release(device)
-        if installed is None or installed.version_name != metadata.version_name:
-            raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
-        return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
-
+def ensure_release_app(device: str, apk_path: Path) -> InstalledRelease:
+    metadata = validate_release_apk(apk_path)
+    install_release_apk(device, apk_path)
     installed = installed_release(device)
-    if installed is not None:
-        return InstalledRelease(installed.version_name, False, "device")
-
-    return install_latest_release(device, cache_dir)
+    if installed is None or installed.version_name != metadata.version_name:
+        raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
+    return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
 
 
 def install_latest_release(device: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> InstalledRelease:
@@ -290,10 +286,7 @@ def upgrade_to_apk(device: str, apk_path: Path) -> InstalledRelease:
             raise ReleaseAppError(
                 f"{apk_path.name} is not signed with the same key as the release; use the Play-signed APK"
             )
-        details = [line.strip() for line in output.splitlines() if line.strip()]
-        failures = [line for line in details if "Failure" in line]
-        message = failures or details or [f"adb could not install {apk_path.name} over the release"]
-        raise ReleaseAppError(message[-1])
+        raise ReleaseAppError(install_error(output, f"adb could not install {apk_path.name} over the release"))
     installed = installed_release(device)
     if installed is None or installed.version_name != metadata.version_name:
         raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
@@ -304,7 +297,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, help="adb device serial")
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
-    mode = parser.add_mutually_exclusive_group()
+    mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--apk", type=Path, help="production release APK to validate and install")
     mode.add_argument("--latest-release", action="store_true", help="install the latest GitHub release fresh")
     mode.add_argument("--upgrade-to", type=Path, help="install this APK over the installed app, keeping its data")
@@ -316,7 +309,7 @@ def main() -> int:
         elif args.upgrade_to is not None:
             release = upgrade_to_apk(args.device, args.upgrade_to)
         else:
-            release = ensure_release_app(args.device, args.cache_dir, args.apk)
+            release = ensure_release_app(args.device, args.apk)
     except ReleaseAppError as error:
         print(f"Production release app check failed: {error}", file=sys.stderr)
         return 1

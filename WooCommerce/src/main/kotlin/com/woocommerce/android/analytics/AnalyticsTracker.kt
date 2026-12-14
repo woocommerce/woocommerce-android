@@ -274,6 +274,12 @@ class AnalyticsTracker private constructor(
         const val KEY_POS_ONBOARDING_STATE = "onboarding_state"
         const val KEY_API_ERROR_CODE = "api_error_code"
         const val KEY_HTTP_STATUS_CODE = "http_status_code"
+        const val KEY_STATUS_CODE = "status_code"
+        const val KEY_CODE = "code"
+        const val VALUE_REMOTE_CONFIG_HTTP_STATUS = "http_status"
+        const val VALUE_REMOTE_CONFIG_UNKNOWN_IDENTIFIER = "unknown_identifier"
+        const val VALUE_REMOTE_CONFIG_API_ERROR = "api_error"
+        const val VALUE_REMOTE_CONFIG_DECODING = "decoding"
 
         const val KEY_SORT_ORDER = "order"
         const val VALUE_DEVICE_TYPE_REGULAR = "regular"

@@ -83,6 +83,21 @@ class WooPosHomeViewModelTest {
         }
 
     @Test
+    fun `when create coupon clicked, then pass event to children`() =
+        runTest {
+            // GIVEN
+            whenever(childrenToParentEventReceiver.events).thenReturn(
+                flowOf(ChildToParentEvent.CreateCouponClicked)
+            )
+
+            // WHEN
+            createViewModel()
+
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.CreateCouponClicked)
+        }
+
+    @Test
     fun `given state checkout, when SystemBackClicked passed, then BackFromCheckoutToCartClicked event should be sent`() =
         runTest {
             // GIVEN

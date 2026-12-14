@@ -374,6 +374,8 @@ class IssueRefundViewModel @Inject constructor(
                 FetchRefundPreview.Result.FallbackToLocal ->
                     showRefundSummary(state, refundAmount = state.grandTotalRefund, isServerComputed = false)
 
+                FetchRefundPreview.Result.NoConnection -> triggerEvent(ShowSnackbar(R.string.offline_error))
+
                 is FetchRefundPreview.Result.Error -> triggerEvent(
                     result.storeMessage?.let { ShowUiStringSnackbar(UiStringText(it)) }
                         ?: ShowSnackbar(R.string.order_refunds_amount_refund_error)

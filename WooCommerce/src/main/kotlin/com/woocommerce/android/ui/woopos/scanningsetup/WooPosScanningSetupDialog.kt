@@ -57,9 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.WooCommerce
@@ -74,6 +73,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -128,10 +128,14 @@ fun WooPosScanningSetupDialog(
         onDismissRequestWrapper = onDismissRequestWrapper
     )
 
+    val phoneTitle = stringResource(R.string.woopos_scanning_setup_phone_title)
+    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
+
     WooPosDialogWrapper(
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
         onCloseClick = onDismissRequestWrapper,
+        phoneStyle = phoneStyle,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_scanning_setup_dialog_content_description
         )
@@ -139,12 +143,13 @@ fun WooPosScanningSetupDialog(
         WooPosBrightnessControl(temporarilyIncreaseToMax = true)
 
         val state by viewModel.state.collectAsState()
-        Column(
+        Box(
             modifier = Modifier.listenForBarcodes(
                 { barcodeResult ->
                     viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
                 }
-            )
+            ),
+            propagateMinConstraints = true,
         ) {
             AnimatedContent(
                 targetState = state.currentStep,
@@ -265,6 +270,7 @@ private fun ScannerModeSetupContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -323,6 +329,7 @@ private fun TestScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -375,6 +382,7 @@ private fun TestYourScannerScanFailedContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -424,6 +432,7 @@ private fun PairYourScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -489,6 +498,7 @@ private fun DeviceSelectionContent(
     Column(
         modifier = Modifier
             .fillMaxWidth(),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -577,6 +587,19 @@ private fun SetupButtonsRow(
     }
 }
 
+private object ContentCenteredActionsAtBottom : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        if (sizes.isEmpty()) return
+        val actionsIndex = sizes.lastIndex
+        var position = ((totalSize - sizes.sum()) / 2).coerceAtLeast(0)
+        for (index in 0 until actionsIndex) {
+            outPositions[index] = position
+            position += sizes[index]
+        }
+        outPositions[actionsIndex] = maxOf(position, totalSize - sizes[actionsIndex])
+    }
+}
+
 @Composable
 private fun ScannerSetupSuccessContent(
     step: ScanningSetupStep.ScannerSetupSuccess,
@@ -586,6 +609,7 @@ private fun ScannerSetupSuccessContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScannerSetupSuccessIcon()
@@ -649,6 +673,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -733,6 +758,7 @@ private fun ScannerSetupInfoContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
+        verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -815,8 +841,7 @@ private fun SoftwareKeyboardSetupContent(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    @Suppress("DestructuringDeclarationWithTooManyEntries")
-    ConstraintLayout(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
@@ -829,82 +854,72 @@ private fun SoftwareKeyboardSetupContent(
                     focusManager.clearFocus()
                 }
             },
+        verticalArrangement = ContentCenteredActionsAtBottom,
     ) {
-        val (title, message, inputField, bulletPoints, button) = createRefs()
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.constrainAs(title) {
-                top.linkTo(parent.top)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-            }
-        )
-
-        val marginMedium = WooPosSpacing.Medium.value
-        val marginLarge = WooPosSpacing.Large.value
-        val marginSmall = WooPosSpacing.Small.value
-        WooPosText(
-            text = stringResource(step.messageRes),
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.constrainAs(message) {
-                top.linkTo(title.bottom, margin = marginMedium)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-            }
-        )
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .constrainAs(inputField) {
-                    top.linkTo(message.bottom, margin = marginLarge)
-                    start.linkTo(parent.start, margin = marginSmall)
-                    end.linkTo(parent.end, margin = marginSmall)
-                    width = Dimension.fillToConstraints
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            WooPosInputField(
-                value = testText,
-                onValueChange = { testText = it },
-                label = stringResource(step.hintRes),
-                textStyle = WooPosTypography.Heading,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .onFocusChanged { focusState ->
-                        if (!isInputFieldFocused && focusState.isFocused) {
-                            isInputFieldFocused = true
-                        }
-                    }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            WooPosText(
+                text = stringResource(step.titleRes),
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        if (isInputFieldFocused) {
-            Column(
+            WooPosText(
+                text = stringResource(step.messageRes),
+                style = WooPosTypography.BodyLarge,
+                textAlign = TextAlign.Start,
                 modifier = Modifier
-                    .constrainAs(bulletPoints) {
-                        top.linkTo(inputField.bottom, margin = marginLarge)
-                        start.linkTo(parent.start, margin = marginMedium)
-                        end.linkTo(parent.end, margin = marginMedium)
-                        width = Dimension.fillToConstraints
-                    },
-                verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
-            ) {
-                WooPosText(
-                    text = stringResource(step.messageTwoRes),
-                    style = WooPosTypography.BodyLarge,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    .fillMaxWidth()
+                    .padding(top = WooPosSpacing.Medium.value)
+            )
 
-                step.bulletPointsRes.forEach { bulletPointRes ->
-                    BulletPointItem(text = stringResource(bulletPointRes))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = WooPosSpacing.Large.value,
+                        start = WooPosSpacing.Small.value,
+                        end = WooPosSpacing.Small.value,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                WooPosInputField(
+                    value = testText,
+                    onValueChange = { testText = it },
+                    label = stringResource(step.hintRes),
+                    textStyle = WooPosTypography.Heading,
+                    labelMaxLines = 2,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .onFocusChanged { focusState ->
+                            if (!isInputFieldFocused && focusState.isFocused) {
+                                isInputFieldFocused = true
+                            }
+                        }
+                )
+            }
+
+            if (isInputFieldFocused) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = WooPosSpacing.Large.value,
+                            start = WooPosSpacing.Medium.value,
+                            end = WooPosSpacing.Medium.value,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
+                ) {
+                    WooPosText(
+                        text = stringResource(step.messageTwoRes),
+                        style = WooPosTypography.BodyLarge,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    step.bulletPointsRes.forEach { bulletPointRes ->
+                        BulletPointItem(text = stringResource(bulletPointRes))
+                    }
                 }
             }
         }
@@ -912,16 +927,9 @@ private fun SoftwareKeyboardSetupContent(
         WooPosButton(
             onClick = onPrimaryClick,
             text = stringResource(step.primaryButtonTextRes),
-            modifier = Modifier.constrainAs(button) {
-                if (isInputFieldFocused) {
-                    top.linkTo(bulletPoints.bottom, margin = marginLarge)
-                } else {
-                    top.linkTo(inputField.bottom, margin = marginLarge)
-                }
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = WooPosSpacing.Large.value),
             state = if (isInputFieldFocused) WooPosButtonState.ENABLED else WooPosButtonState.DISABLED
         )
     }

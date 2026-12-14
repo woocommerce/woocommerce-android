@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
@@ -22,6 +23,10 @@ internal fun WooPosSettingsSecurityRoute(
     val openEditor: (WooPosLocalRole, Boolean) -> Unit = { role, changingPIN ->
         pinEditor.start(role, changingPIN)
         onShowPINEditor(role, changingPIN)
+    }
+    LifecycleResumeEffect(viewModel) {
+        val visit = viewModel.onSecurityOpened()
+        onPauseOrDispose { visit.cancel() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { approval.dismiss() }
     DisposableEffect(approval) { onDispose { approval.dismiss() } }

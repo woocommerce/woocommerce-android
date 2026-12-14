@@ -85,7 +85,9 @@ private fun WooPosCouponsScreen(
         when (val itemsState = state.value) {
             is WooPosCouponsViewState.Content -> {
                 WooPosItemList(
-                    modifier = Modifier.padding(top = WooPosSpacing.XSmall.value),
+                    modifier = Modifier
+                        .padding(horizontal = WooPosSpacing.Medium.value)
+                        .padding(top = WooPosSpacing.XSmall.value),
                     state = itemsState,
                     listState = listState,
                     onItemClicked = { item -> onUIEvent(WooPosCouponsUIEvent.CouponClicked(item.id, item.name)) },
@@ -99,7 +101,9 @@ private fun WooPosCouponsScreen(
                 }
             }
 
-            is WooPosCouponsViewState.Loading -> WooPosItemsLoadingIndicator()
+            is WooPosCouponsViewState.Loading -> WooPosItemsLoadingIndicator(
+                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
+            )
 
             is WooPosCouponsViewState.Empty -> WooPosEmptyScreen(
                 modifier = Modifier.fillMaxSize(),

@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.orders.details
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -584,7 +585,10 @@ private fun TotalRowLine(
     value: String,
     boldLabel: Boolean = true
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
+    ) {
         WooPosText(
             text = label,
             style = if (boldLabel) WooPosTypography.BodyLarge else WooPosTypography.BodyMedium,
@@ -593,9 +597,9 @@ private fun TotalRowLine(
                 MaterialTheme.colorScheme.onSurface
             } else {
                 WooPosTheme.colors.onSurfaceVariantHighest
-            }
+            },
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.weight(1f))
         WooPosText(
             text = value,
             style = WooPosTypography.BodyMedium,

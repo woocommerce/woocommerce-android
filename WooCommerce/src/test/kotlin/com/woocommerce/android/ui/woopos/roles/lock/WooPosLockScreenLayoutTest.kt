@@ -37,6 +37,7 @@ class WooPosLockScreenLayoutTest {
                 showsIllustration = true,
                 statusHeight = 48.dp,
                 titleHeight = 32.dp,
+                showsFooterBesideKeypad = false,
             )
         )
     }
@@ -54,6 +55,7 @@ class WooPosLockScreenLayoutTest {
                 showsIllustration = true,
                 statusHeight = 48.dp,
                 titleHeight = 32.dp,
+                showsFooterBesideKeypad = false,
             )
         )
     }
@@ -71,7 +73,14 @@ class WooPosLockScreenLayoutTest {
 
         // THEN
         assertThat(layout).isEqualTo(
-            WooPosLockScreenLayout(72.dp, 8.dp, showsIllustration = false, statusHeight = 96.dp, titleHeight = 128.dp)
+            WooPosLockScreenLayout(
+                72.dp,
+                8.dp,
+                showsIllustration = false,
+                statusHeight = 96.dp,
+                titleHeight = 128.dp,
+                showsFooterBesideKeypad = false,
+            )
         )
     }
 
@@ -99,6 +108,29 @@ class WooPosLockScreenLayoutTest {
         assertThat(layout.showsIllustration).isFalse()
     }
 
+    @Test
+    fun `given Forgot PIN below the keys, when height is short, then padding shrinks before the keys`() {
+        // WHEN
+        val withoutFooter = calculate(DpSize(600.dp, 760.dp), tablet, preferredKeySize = 90.dp)
+        val withFooter = calculate(DpSize(600.dp, 760.dp), tablet, preferredKeySize = 90.dp, footerHeight = 56.dp)
+
+        // THEN
+        assertThat(withoutFooter.verticalPadding).isEqualTo(40.dp)
+        assertThat(withFooter.verticalPadding).isEqualTo(16.dp)
+        assertThat(withFooter.keySize).isEqualTo(90.dp)
+        assertThat(withFooter.showsIllustration).isTrue()
+    }
+
+    @Test
+    fun `given Forgot PIN below the keys, when a tall tablet is laid out, then design key size stays`() {
+        // WHEN
+        val layout = calculate(DpSize(800.dp, 1200.dp), tablet, preferredKeySize = 90.dp, footerHeight = 56.dp)
+
+        // THEN
+        assertThat(layout.keySize).isEqualTo(90.dp)
+        assertThat(layout.showsIllustration).isTrue()
+    }
+
     @Suppress("LongParameterList")
     private fun calculate(
         viewport: DpSize,
@@ -106,12 +138,14 @@ class WooPosLockScreenLayoutTest {
         preferredKeySize: Dp,
         titleHeight: Dp = 32.dp,
         statusHeight: Dp = 48.dp,
+        footerHeight: Dp = 0.dp,
         isCompactHeight: Boolean = false,
     ) = WooPosLockScreenLayout.calculate(
         viewport,
         preferredKeySize,
         titleHeight,
         statusHeight,
+        DpSize(width = 0.dp, height = footerHeight),
         isCompactHeight,
         metrics,
     )

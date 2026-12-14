@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.order.AdditionalCheckoutFields
 import org.wordpress.android.fluxc.model.order.CouponLine
 import org.wordpress.android.fluxc.model.order.FeeLine
 import org.wordpress.android.fluxc.model.order.GiftCardLine
@@ -99,6 +100,8 @@ data class OrderEntity(
     val shippingTax: String = "",
     @ColumnInfo(name = "createdVia", defaultValue = "")
     val createdVia: String = "",
+    @ColumnInfo(name = "additionalCheckoutFields", defaultValue = "")
+    val additionalCheckoutFields: String = "",
 ) {
     companion object {
         private val gson by lazy { Gson() }
@@ -171,6 +174,13 @@ data class OrderEntity(
      */
     suspend fun getTaxLineList(): List<TaxLine> {
         return getCachedOrParse(taxLines)
+    }
+
+    /**
+     * Parses the JSON contained in [additionalCheckoutFields]. Returns null if the column is empty or invalid.
+     */
+    suspend fun getAdditionalCheckoutFields(): AdditionalCheckoutFields? = withContext(Dispatchers.IO) {
+        AdditionalCheckoutFields.fromJson(additionalCheckoutFields)
     }
 
     @Suppress("UNCHECKED_CAST")

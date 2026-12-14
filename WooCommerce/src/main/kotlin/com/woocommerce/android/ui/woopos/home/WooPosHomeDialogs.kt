@@ -30,12 +30,11 @@ fun WooPosHomeDialogs(
         onExit = { onHomeUIEvent(WooPosHomeUIEvent.ExitPosClicked) }
     )
 
-    if (dialogState is WooPosHomeState.DialogState.CardReaderConnectionDialog) {
-        WooPosCardReaderConnectionDialog(
-            onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) },
-            onConnectionSuccess = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) }
-        )
-    }
+    WooPosCardReaderConnectionDialog(
+        isVisible = dialogState is WooPosHomeState.DialogState.CardReaderConnectionDialog,
+        onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) },
+        onConnectionSuccess = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) }
+    )
 
     if (dialogState is WooPosHomeState.DialogState.ReceiptPrinterSetupDialog) {
         WooPosReceiptPrinterSetupDialog(

@@ -88,10 +88,6 @@ class WooPosLocalRateLimiter @Inject internal constructor(
         }.getOrDefault(WooPosLocalRateLimiterResult.Unavailable)
     }
 
-    internal suspend fun resetAfterRecovery(localSiteId: Int): Result<Unit> = operation {
-        storage.write(localSiteId, WooPosPINAttemptState.NO_FAILURES)
-    }
-
     suspend fun clearAllAttempts(): Result<Unit> = operation { storage.clearAll() }
 
     private fun load(localSiteId: Int): Pair<WooPosPINAttemptState, WooPosPINTime> {

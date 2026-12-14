@@ -41,6 +41,7 @@ import com.woocommerce.android.extensions.parcelable
 import com.woocommerce.android.support.help.HelpActivity
 import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.support.requests.SupportRequestFormActivity
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.ageeligibility.AgeCheckTrigger
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.ageeligibility.AgeRestrictionSupportLauncher
@@ -69,6 +70,8 @@ import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.Appl
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.notifications.push.RegisterDevice
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ActivityUtils
 import com.woocommerce.android.util.BuildConfigWrapper
 import com.woocommerce.android.util.ChromeCustomTabUtils
@@ -79,6 +82,8 @@ import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
 import dagger.android.HasAndroidInjector
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.greenrobot.eventbus.Subscribe
@@ -182,6 +187,7 @@ class LoginActivity :
         private const val KEY_UNIFIED_TRACKER_SOURCE = "KEY_UNIFIED_TRACKER_SOURCE"
         private const val KEY_UNIFIED_TRACKER_FLOW = "KEY_UNIFIED_TRACKER_FLOW"
         private const val KEY_CONNECT_SITE_INFO = "KEY_CONNECT_SITE_INFO"
+        private const val KEY_LOGIN_INITIALIZED = "KEY_LOGIN_INITIALIZED"
 
         const val LOGIN_WITH_SITE_ADDRESS_ACTION = "login_with_site_address"
         const val LOGIN_WITH_WPCOM_EMAIL_ACTION = "login_with_wpcom_email"
@@ -240,19 +246,43 @@ class LoginActivity :
     @Inject
     internal lateinit var suggestedStoreLogin: SuggestedStoreLogin
 
+    @Inject
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
     private var loginMode: LoginMode? = null
     private lateinit var binding: ActivityLoginBinding
     private var ageRestrictionDialog: AlertDialog? = null
 
     private var connectSiteInfo: ConnectSiteInfo? = null
     private var pendingSiteAddressWasNormalizedToHttps = false
+    private var restoredInitializedLogin = false
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
+
+    private val _resolvingPOSEntry = MutableStateFlow(true)
+    internal val resolvingPOSEntry = _resolvingPOSEntry.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        restoredInitializedLogin = savedInstanceState?.getBoolean(KEY_LOGIN_INITIALIZED) == true
+        if (!SelectedSite.hasSelectedSiteId(this)) {
+            initializeLogin(savedInstanceState)
+            _resolvingPOSEntry.value = false
+            return
+        }
+        lifecycleScope.launch {
+            if (!WooPosActivity.admitEntry(this@LoginActivity, shouldReopenPOS)) return@launch
+            val initializedState = savedInstanceState?.takeIf { restoredInitializedLogin }
+            initializeLogin(initializedState)
+            if (initializedState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
+            _resolvingPOSEntry.value = false
+        }
+        if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
+    }
+
+    private fun initializeLogin(savedInstanceState: Bundle?) {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -319,6 +349,12 @@ class LoginActivity :
         keepTrackOfAgeEligibility()
     }
 
+    private fun setFragmentsMaxLifecycle(state: Lifecycle.State) {
+        supportFragmentManager.beginTransaction().apply {
+            supportFragmentManager.fragments.forEach { setMaxLifecycle(it, state) }
+        }.commitNowAllowingStateLoss()
+    }
+
     private fun handleLoginActivityAction(intent: Intent) {
         when (
             val destination = resolveLoginActivityActionDestination(
@@ -373,13 +409,14 @@ class LoginActivity :
     override fun onDestroy() {
         super.onDestroy()
 
-        dispatcher.unregister(this)
+        if (::binding.isInitialized) dispatcher.unregister(this)
         if (isFinishing) unifiedLoginTracker.clearSupportDetails()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
+        outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized || restoredInitializedLogin)
         outState.putString(KEY_UNIFIED_TRACKER_SOURCE, unifiedLoginTracker.getSource().value)
         outState.putParcelable(KEY_CONNECT_SITE_INFO, connectSiteInfo)
         unifiedLoginTracker.getFlow()?.value?.let {

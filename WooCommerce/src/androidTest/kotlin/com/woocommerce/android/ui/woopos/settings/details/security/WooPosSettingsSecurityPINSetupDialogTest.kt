@@ -71,7 +71,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Choose(ADMIN, enteredDigits = 1))
         setDialog(state)
 
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_pin)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_admin_pin_title))
+            .assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(back).assertDoesNotExist()
 
         // WHEN
@@ -81,7 +82,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         Espresso.pressBack()
 
         // THEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_pin)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_admin_pin_title))
+            .assertIsDisplayed()
         assertThat(events).containsExactly(
             WooPosSettingsSecurityPINSetupUIEvent.BackTapped,
             WooPosSettingsSecurityPINSetupUIEvent.BackTapped,
@@ -114,7 +116,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         // THEN
         composeTestRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(close).assertDoesNotExist()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_pin)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_admin_pin_title))
+            .assertDoesNotExist()
         composeTestRule.onNodeWithText("1").assertDoesNotExist()
         assertThat(closeCount).isZero()
     }
@@ -203,7 +206,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
 
         // THEN
         composeTestRule.onNodeWithText(mismatch).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_pin)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_admin_pin_title))
+            .assertIsDisplayed()
         assertThat(composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()).isEqualTo(keyBounds)
     }
 
@@ -226,7 +230,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         composeTestRule.mainClock.advanceTimeBy(PAGE_SETTLED_MILLIS)
 
         composeTestRule.onNodeWithText(message).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_cashier_pin))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_cashier_pin_title))
             .assertIsDisplayed()
         assertThat(key.getUnclippedBoundsInRoot()).isEqualTo(keyBounds)
     }
@@ -264,8 +268,9 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         setDialog(mutableStateOf(Saved(CASHIER)))
 
         // THEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_success)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_success_message))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_pin_saved_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_pin_saved_message))
             .assertIsDisplayed()
     }
 
@@ -277,7 +282,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         composeTestRule.onNodeWithText(context.getString(R.string.done)).assertIsEnabled().performClick()
 
         // THEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_success)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_admin_pin_saved_title))
+            .assertIsDisplayed()
         assertThat(closeCount).isEqualTo(1)
     }
 
@@ -333,8 +339,9 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         composeTestRule.mainClock.advanceTimeByFrame()
 
         // THEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_success)).assertExists()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_pin)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_admin_pin_saved_title)).assertExists()
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_choose_admin_pin_title))
+            .assertDoesNotExist()
     }
 
     @Test

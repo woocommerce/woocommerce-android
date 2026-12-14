@@ -67,6 +67,9 @@ class WooPosRefundPreview @Inject constructor(
                         analyticsTracker.track(WooPosAnalyticsEvent.Event.RefundServerFlowUnavailable)
                     }
                     Result.FallbackToLocal
+                } else if (response.error.type in NETWORK_ERROR_TYPES) {
+                    WooLog.w(WooLog.T.POS, "WooPosRefund: preview failed orderId=$orderId, type=${response.error.type}")
+                    Result.NetworkError
                 } else {
                     WooLog.e(
                         WooLog.T.POS,
@@ -91,6 +94,12 @@ class WooPosRefundPreview @Inject constructor(
         data class ServerCalculated(val preview: WCRefundPreview) : Result
         data object FallbackToLocal : Result
 
+        data object NetworkError : Result
+
         data class Error(val apiError: WooPosRefundApiError? = null) : Result
+    }
+
+    private companion object {
+        val NETWORK_ERROR_TYPES = setOf(WooErrorType.NO_CONNECTION, WooErrorType.TIMEOUT)
     }
 }

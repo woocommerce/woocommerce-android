@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -22,6 +23,8 @@ import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
 import com.woocommerce.android.background.UpdateDataOnBackgroundWorker
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.extensions.lesserThan
 import com.woocommerce.android.extensions.pastTimeDeltaFromNowInDays
@@ -53,6 +56,9 @@ import com.woocommerce.android.ui.prefs.CrashReportingSettingSync
 import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
 import com.woocommerce.android.util.ApplicationEdgeToEdgeEnabler
 import com.woocommerce.android.util.ApplicationLifecycleMonitor
@@ -77,6 +83,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -141,7 +148,13 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     // Required to ensure feature flags are initialized
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
+    @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
+    @Inject lateinit var remoteConfigRepository: Lazy<WPComRemoteConfigRepository>
+
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
+
+    @Inject lateinit var loggedOutFeatureFlagsFetcher: Lazy<LoggedOutFeatureFlagsFetcher>
 
     @Inject lateinit var blazeCampaignsObserver: BlazeCampaignsObserver
 
@@ -270,6 +283,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
         appCoroutineScope.launch {
             siteObserver.get().observeAndUpdateSelectedSiteData()
         }
+        appCoroutineScope.launch { loggedOutFeatureFlagsFetcher.get().fetchInBackground() }
         appCoroutineScope.launch { currencyFormatter.observeSiteSettings() }
         appCoroutineScope.launch { blazeCampaignsObserver.observeAndScheduleNotifications() }
 
@@ -292,6 +306,9 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Suppress("DEPRECATION")
     override fun onAppComesFromBackground() {
         trackApplicationOpened()
+
+        // Also runs on cold start, so this is the launch fetch too.
+        appCoroutineScope.launch { remoteConfigRepository.get().refresh() }
 
         clearRefreshDataPeriodically()
         backgroundUpdatesDisabled.get()()
@@ -372,9 +389,22 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     }
 
     override fun onActivityResumed(activity: Activity) {
-        (activity as? LifecycleOwner)?.lifecycleScope?.launch {
+        val owner = activity as? LifecycleOwner ?: return
+        if (activity is WooPosEntryActivity) return
+        owner.lifecycleScope.launch {
+            if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
+                owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }
+                if (!WooPosActivity.awaitStartupAdmission(activity, shouldReopenPOS)) return@launch
+                if (owner.lifecycle.currentState != RESUMED) return@launch
+            }
             ageEligibilityChecker.get().checkAgeOnStartup(activity)
             ageEligibilityChecker.get().retryAfterReturningFromPlayStore(activity)
+        }
+    }
+
+    override fun onActivityStarted(activity: Activity) {
+        if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
+            WooPosActivity.containMainTask(activity, shouldReopenPOS)
         }
     }
 

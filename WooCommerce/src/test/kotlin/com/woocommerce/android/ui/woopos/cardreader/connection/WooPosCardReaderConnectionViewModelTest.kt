@@ -170,6 +170,19 @@ class WooPosCardReaderConnectionViewModelTest {
     }
 
     @Test
+    fun `when onDialogClosed called, then delegates to controller onDialogClosed`() = runTest {
+        // GIVEN
+        setupControllerMocks()
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onDialogClosed()
+
+        // THEN
+        verify(controller).onDialogClosed()
+    }
+
+    @Test
     fun `given Scanning state, when onBackPressed, then calls controller cancel`() = runTest {
         // GIVEN
         setupControllerMocks()

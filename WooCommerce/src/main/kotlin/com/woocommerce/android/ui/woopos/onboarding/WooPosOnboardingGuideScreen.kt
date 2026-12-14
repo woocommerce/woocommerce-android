@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,9 +104,12 @@ internal fun WooPosOnboardingGuideScreen(
     val stepTitles = steps.map { stringResource(it.title) }
     val pagerState = rememberPagerState(initialPage = initialPage) { steps.size }
     val coroutineScope = rememberCoroutineScope()
-    val videoPlayer = rememberWooPosOnboardingVideoPlayer()
+    val breakpoint = currentWooPosBreakpoint()
+    // Picked once per guide, so resizing the window (split screen, a foldable) doesn't swap the player mid-video.
+    val video = remember { WooPosOnboardingVideo.forBreakpoint(breakpoint) }
+    val videoPlayer = rememberWooPosOnboardingVideoPlayer(video)
     var isShowingVideo by rememberSaveable { mutableStateOf(false) }
-    val sizes = onboardingGuideSizes()
+    val sizes = OnboardingGuideSizes(isPhone = breakpoint == WooPosBreakpoint.Phone)
 
     // From step 2, so merchants who leave on step 1 never load YouTube, and it's ready by the last step.
     LaunchedEffect(pagerState.currentPage) {
@@ -286,8 +290,6 @@ private class OnboardingGuideSizes(isPhone: Boolean) {
     val bottomSpacing = if (isPhone) WooPosSpacing.XLarge else WooPosSpacing.XXLarge
 }
 
-@Composable
-private fun onboardingGuideSizes() = OnboardingGuideSizes(isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone)
 private val LEARN_MORE_MIN_HEIGHT = 48.dp
 
 @Composable

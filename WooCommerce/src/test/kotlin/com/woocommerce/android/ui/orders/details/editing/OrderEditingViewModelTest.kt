@@ -319,6 +319,47 @@ class OrderEditingViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given remote update succeeds, when note is updated, then OrderEdited is emitted for both the optimistic and remote results`() {
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        orderEditingRepository.stub {
+            on { updateCustomerOrderNote(testOrder.id, "test note") } doReturn flowOf(
+                WCOrderStore.UpdateOrderResult.OptimisticUpdateResult(WCOrderStore.OnOrderChanged()),
+                WCOrderStore.UpdateOrderResult.RemoteUpdateResult(WCOrderStore.OnOrderChanged())
+            )
+        }
+        observeEvents { events.add(it) }
+
+        sut.apply {
+            start()
+            updateCustomerOrderNote("test note")
+        }
+
+        assertThat(events.filterIsInstance<OrderEditingViewModel.OrderEdited>()).hasSize(2)
+    }
+
+    @Test
+    fun `given remote update fails, when note is updated, then only the optimistic OrderEdited is emitted`() {
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        orderEditingRepository.stub {
+            on { updateCustomerOrderNote(testOrder.id, "test note") } doReturn flowOf(
+                WCOrderStore.UpdateOrderResult.OptimisticUpdateResult(WCOrderStore.OnOrderChanged()),
+                WCOrderStore.UpdateOrderResult.RemoteUpdateResult(
+                    WCOrderStore.OnOrderChanged(orderError = WCOrderStore.OrderError())
+                )
+            )
+        }
+        observeEvents { events.add(it) }
+
+        sut.apply {
+            start()
+            updateCustomerOrderNote("test note")
+        }
+
+        assertThat(events.filterIsInstance<OrderEditingViewModel.OrderEdited>()).hasSize(1)
+        assertThat(events.last()).isInstanceOf(OrderEditingViewModel.OrderEditFailed::class.java)
+    }
+
+    @Test
     fun `should emit generic error event for errors other than empty billing mail error`() {
         orderEditingRepository.stub {
             on {

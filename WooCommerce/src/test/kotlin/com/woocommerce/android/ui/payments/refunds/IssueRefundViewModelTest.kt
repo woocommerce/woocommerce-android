@@ -886,6 +886,19 @@ class IssueRefundViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given no connection, when next is tapped, then offline error is shown`() = testBlocking {
+        // GIVEN
+        givenItemSelected()
+        whenever(fetchRefundPreview.invoke(any(), any())).thenReturn(FetchRefundPreview.Result.NoConnection)
+
+        // WHEN
+        viewModel.onNextButtonTappedFromItems()
+
+        // THEN
+        assertThat(viewModel.event.getOrAwaitValue()).isEqualTo(ShowSnackbar(R.string.offline_error))
+    }
+
+    @Test
     fun `given preview in progress, when next is tapped again, then preview is asked once`() = testBlocking {
         // GIVEN
         givenItemSelected()

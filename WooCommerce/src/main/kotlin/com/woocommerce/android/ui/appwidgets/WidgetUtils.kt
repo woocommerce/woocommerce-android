@@ -8,6 +8,7 @@ import android.content.Intent
 import com.woocommerce.android.ui.appwidgets.WidgetUtils.WIDGET_NO_REGISTERED
 import com.woocommerce.android.ui.appwidgets.stats.today.TodayStatsWidgetProvider
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import java.util.Date
 import kotlin.random.Random
 
@@ -31,7 +32,7 @@ object WidgetUtils {
         return PendingIntent.getActivity(
             context,
             getRandomId(),
-            intent,
+            WooPosEntryActivity.wrap(context, intent),
             PENDING_INTENT_FLAGS
         )
     }

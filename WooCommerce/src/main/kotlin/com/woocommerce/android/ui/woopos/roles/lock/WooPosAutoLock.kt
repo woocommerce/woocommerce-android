@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import androidx.annotation.MainThread
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +37,7 @@ class WooPosAutoLock @Inject constructor(
     private var inactivityDeadline: Long? = null
     internal class PaymentOwner
 
-    internal enum class PaymentActivity { Idle, Collecting, TapToPay }
+    internal enum class PaymentActivity { Idle, Collecting, TapToPay, Refund }
 
     private val activePayments = mutableMapOf<PaymentOwner, PaymentActivity>()
     private val _isPaymentInProgress = MutableStateFlow(false)
@@ -81,7 +82,7 @@ class WooPosAutoLock @Inject constructor(
         inactivityDeadline = null
         if (!isUnlocked || isPaymentInProgress.value) return
         // Locking changes the state that restarts the timer, so it must finish first.
-        withContext(NonCancellable) { accessSession.lock() }
+        withContext(NonCancellable) { accessSession.lock(LockReason.INACTIVITY) }
     }
 
     fun onUserActivity() {
@@ -89,18 +90,27 @@ class WooPosAutoLock @Inject constructor(
     }
 
     internal fun onPaymentActivityChanged(owner: PaymentOwner, activity: PaymentActivity) {
-        if (activity == PaymentActivity.Idle) activePayments.remove(owner) else activePayments[owner] = activity
+        val finishedRefund = if (activity == PaymentActivity.Idle) {
+            activePayments.remove(owner) == PaymentActivity.Refund
+        } else {
+            activePayments[owner] = activity
+            false
+        }
         _isPaymentInProgress.value = activePayments.isNotEmpty()
+        if (finishedRefund && activePayments.isEmpty()) {
+            inactivityDeadline = null
+            onUserActivity()
+        }
     }
 
     suspend fun onAppBackgrounded() {
         // Stripe's Tap to Pay screen runs in another process, so showing it also stops this app's activities.
         if (PaymentActivity.TapToPay in activePayments.values) return
-        if (isUnlocked && preferences().locksInBackground) lockUnlockedSession()
+        if (isUnlocked && preferences().locksInBackground) lockUnlockedSession(LockReason.BACKGROUND)
     }
 
     suspend fun onNewOrderStarted() {
-        if (isUnlocked && preferences().locksAfterSale) lockUnlockedSession()
+        if (isUnlocked && preferences().locksAfterSale) lockUnlockedSession(LockReason.AFTER_SALE)
     }
 
     suspend fun lockManually() {
@@ -110,7 +120,7 @@ class WooPosAutoLock @Inject constructor(
     private suspend fun preferences(): WooPosLockPreferences =
         selectedSite.getOrNull()?.id?.let { lockSettings.preferences(it).first() } ?: WooPosLockPreferences()
 
-    private suspend fun lockUnlockedSession() {
-        if (isUnlocked) accessSession.lock()
+    private suspend fun lockUnlockedSession(reason: LockReason) {
+        if (isUnlocked) accessSession.lock(reason)
     }
 }

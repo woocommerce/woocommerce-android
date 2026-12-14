@@ -302,6 +302,10 @@ class WooPosHomeViewModel @Inject constructor(
                         sendEventToChildren(ParentToChildrenEvent.RemoveCouponsClicked)
                     }
 
+                    ChildToParentEvent.CreateCouponClicked -> {
+                        sendEventToChildren(ParentToChildrenEvent.CreateCouponClicked)
+                    }
+
                     is ChildToParentEvent.CouponsRemoved -> {
                         sendEventToChildren(CouponsRemoved(event.cartDataList))
                     }

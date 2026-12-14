@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -136,8 +134,6 @@ private fun WooPosItemsSearchScreen(
                         WooPosErrorScreen(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = WooPosSpacing.Medium.value)
-                                .verticalScroll(rememberScrollState())
                                 .imePadding(),
                             message = stringResource(id = R.string.woopos_search_items_error_title),
                             reason = stringResource(id = R.string.woopos_search_items_error_description),

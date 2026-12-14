@@ -48,7 +48,7 @@ fun WooPosItemsToolbar(
     onSearchEvent: (WooPosSearchUIEvent) -> Unit,
     onBackClicked: () -> Unit,
     onAddCouponEvent: () -> Unit,
-    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     showAddCouponButton: Boolean = true,
 ) {
     val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
@@ -71,7 +71,6 @@ fun WooPosItemsToolbar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 when {
-                    leadingContent != null -> leadingContent()
                     state.backNavigation -> {
                         Spacer(modifier = Modifier.width(WooPosSpacing.XSmall.value))
                         WooPosBackButton { onBackClicked() }
@@ -108,6 +107,11 @@ fun WooPosItemsToolbar(
                             onEvent = onSearchEvent,
                         )
                     }
+                }
+
+                if (trailingContent != null) {
+                    Spacer(modifier = Modifier.width(WooPosSpacing.Small.value))
+                    trailingContent()
                 }
             }
         }

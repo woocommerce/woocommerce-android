@@ -30,6 +30,11 @@ class FetchRefundPreview @Inject constructor(
                 Result.FallbackToLocal
             }
 
+            response.isError && response.error.type == WooErrorType.NO_CONNECTION -> {
+                WooLog.w(WooLog.T.ORDERS, "Refund: preview failed orderId=$orderId, no connection")
+                Result.NoConnection
+            }
+
             response.isError -> {
                 WooLog.e(
                     WooLog.T.ORDERS,
@@ -51,6 +56,8 @@ class FetchRefundPreview @Inject constructor(
     sealed interface Result {
         data class ServerCalculated(val preview: WCRefundPreview) : Result
         data object FallbackToLocal : Result
+
+        data object NoConnection : Result
 
         data class Error(val storeMessage: String?) : Result
     }

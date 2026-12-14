@@ -18,6 +18,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     BACK_PRESSED,
     VIEW_SHOWN,
     APPLICATION_STORE_SNAPSHOT,
+    REMOTE_CONFIG_FETCH_FAILED(siteless = true),
 
     // -- Login
     SIGNED_IN(siteless = true),
@@ -159,7 +160,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     DASHBOARD_MAIN_STATS_DATE,
     DASHBOARD_MAIN_STATS_LOADED,
     DASHBOARD_TOP_PERFORMERS_LOADED,
-    DASHBOARD_WAITING_TIME_LOADED,
     DASHBOARD_SEE_MORE_ANALYTICS_TAPPED,
     DASHBOARD_STORE_TIMEZONE_DIFFER_FROM_DEVICE,
     USED_ANALYTICS,
@@ -1142,7 +1142,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     // Connectivity Tool
     CONNECTIVITY_TOOL_REQUEST_RESPONSE,
     CONNECTIVITY_TOOL_READ_MORE_TAPPED,
-    CONNECTIVITY_TOOL_CONTACT_SUPPORT_TAPPED,
     CONNECTIVITY_TOOL_TECHNICAL_DETAILS_TAPPED,
 
     // Woo Wear App
