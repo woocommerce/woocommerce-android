@@ -78,11 +78,24 @@ class WooPosLockKeyFilterTest {
     }
 
     @Test
-    fun `given digits were typed, when a focus key is pressed, then activation keys are not consumed`() {
+    fun `given a scan ending with Tab, when its Enter arrives, then it is consumed`() {
+        // GIVEN
+        repeat(4) { filter.press(KeyEvent.KEYCODE_1) }
+        filter.press(KeyEvent.KEYCODE_TAB)
+
+        // WHEN
+        val enter = filter.press(KeyEvent.KEYCODE_ENTER)
+
+        // THEN
+        assertThat(enter.first()).isTrue()
+    }
+
+    @Test
+    fun `given digits were typed, when focus moves twice, then activation keys are not consumed`() {
         FOCUS_KEYS.forEach { focusKey ->
             // GIVEN
             filter.press(KeyEvent.KEYCODE_2)
-            filter.press(focusKey)
+            repeat(2) { filter.press(focusKey) }
 
             // WHEN
             val enter = filter.press(KeyEvent.KEYCODE_ENTER)
