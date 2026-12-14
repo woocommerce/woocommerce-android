@@ -120,6 +120,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
     val sendEvent = { event: WooPosSettingsSecurityPINSetupUIEvent -> if (isVisible) onUIEvent(event) }
     val close = { if (isVisible && shown.canClose) onClose() }
     val goBack = { sendEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) }
+    val header = shown.modalHeader(onBack = goBack, onClose = close)
     if (isFullScreen) {
         BackHandler(enabled = isVisible) {
             if (shown.canGoBack) goBack() else close()
@@ -128,6 +129,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceBright) {
                 PINSetupPhoneContent(
                     shown,
+                    header,
                     resolvedChooseTitle,
                     resolvedConfirmTitle,
                     sendEvent,
@@ -141,11 +143,12 @@ fun WooPosSettingsSecurityPINSetupDialog(
             widthFraction = 0.55f,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
-            header = shown.modalHeader(onBack = goBack, onClose = close),
+            header = header,
             onDismissRequest = close,
         ) {
             PINSetupDialogContent(
                 shown,
+                header,
                 resolvedChooseTitle,
                 resolvedConfirmTitle,
                 sendEvent,
@@ -159,16 +162,13 @@ fun WooPosSettingsSecurityPINSetupDialog(
 @Composable
 private fun PINSetupPhoneContent(
     state: WooPosSettingsSecurityPINSetupState,
+    header: WooPosModalHeader,
     chooseTitle: String,
     confirmTitle: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
 ) {
-    val header = state.modalHeader(
-        onBack = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
-        onClose = onClose,
-    )
     WooPosPINPhoneLayout(
         header = {
             when (header) {
@@ -248,6 +248,7 @@ private fun PINSetupEntryLayout(
 @Composable
 private fun PINSetupDialogContent(
     state: WooPosSettingsSecurityPINSetupState,
+    header: WooPosModalHeader,
     chooseTitle: String,
     confirmTitle: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
@@ -265,10 +266,11 @@ private fun PINSetupDialogContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Takes the place of the modal header the entry steps have, so the dialog keeps its height.
-            when (state) {
-                is Entry -> Unit
-                is Saving, is Completion, AccessUnavailable ->
-                    Spacer(Modifier.height(WooPosIconSize.XLarge.value + WooPosSpacing.Large.value))
+            when (header) {
+                WooPosModalHeader.None -> Spacer(
+                    Modifier.height(WooPosIconSize.XLarge.value + WooPosSpacing.Large.value)
+                )
+                is WooPosModalHeader.Shown -> Unit
             }
             when (state) {
                 is Entry -> PINSetupEntryLayout(
