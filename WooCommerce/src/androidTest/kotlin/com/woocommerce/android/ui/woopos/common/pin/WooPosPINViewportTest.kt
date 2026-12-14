@@ -36,6 +36,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -195,6 +196,7 @@ class WooPosPINViewportTest {
         for (phase in 1..2) {
             composeTestRule.runOnIdle { scenario.value = current.copy(phase = phase) }
             assertCompleteKeypad(current.copy(phase = phase))
+            assertSingleColumn(current.copy(phase = phase))
             assertThat(composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot())
                 .describedAs("Keypad must not move when feedback or setup page changes: %s", current)
                 .isEqualTo(originalBounds)
@@ -326,11 +328,13 @@ class WooPosPINViewportTest {
     }
 
     private fun assertSingleColumn(scenario: Scenario) {
-        val dots = composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
-            .fetchSemanticsNode()
-        assertThat(dots.boundsInRoot.height)
-            .describedAs("PIN dots must be fully visible: %s", scenario)
-            .isCloseTo(dots.layoutInfo.height.toFloat(), offset(2f))
+        val dots = composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
+            .fetchSemanticsNodes()
+        dots.forEach { dot ->
+            assertThat(dot.boundsInRoot.height)
+                .describedAs("PIN dots must be fully visible: %s", scenario)
+                .isCloseTo(dot.layoutInfo.height.toFloat(), offset(2f))
+        }
         val heading = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .fetchSemanticsNode().boundsInRoot
         val keypad = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
@@ -339,9 +343,9 @@ class WooPosPINViewportTest {
                 .describedAs("The heading and keypad must share one centered column: %s", scenario)
                 .isCloseTo(keypad.center.x, offset(2f))
         }
-        assertThat(heading.overlaps(dots.boundsInRoot))
+        assertThat(dots.none { heading.overlaps(it.boundsInRoot) })
             .describedAs("The heading must not cover the PIN dots: %s", scenario)
-            .isFalse()
+            .isTrue()
         val keys = ((0..9).map { it.toString() }).map {
             composeTestRule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
         }

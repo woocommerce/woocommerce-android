@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -24,7 +26,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
@@ -399,14 +404,43 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     fun tabletKeepsTheKeypadInPlaceWhenTheConfirmationTitleWraps() {
         val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Choose(ADMIN))
         val confirmTitle = "Confirm the PIN you just entered for this account on this register"
-        setPhoneDialog(state, DpSize(1280.dp, 800.dp), 2f, "Choose a PIN", confirmTitle, isFullScreen = false)
+        setSizedDialog(state, DpSize(1280.dp, 800.dp), 2f, Titles("Choose a PIN", confirmTitle), isFullScreen = false)
         val keypadBounds = composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()
 
         composeTestRule.runOnIdle { state.value = Confirm(ADMIN) }
 
-        composeTestRule.onNodeWithText(confirmTitle).assertIsDisplayed()
+        assertThat(lineCount(confirmTitle)).isGreaterThan(1)
         assertThat(composeTestRule.onNodeWithText("1").getUnclippedBoundsInRoot()).isEqualTo(keypadBounds)
     }
+
+    @Test
+    fun compactPhoneScrollsOnlyTheTitleAndStartsEachPageAtItsTop() {
+        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Choose(ADMIN))
+        val chooseTitle = "Choose the PIN that you will use for this account on this register"
+        val confirmTitle = "Confirm the PIN you just entered for this account on this register"
+        setPhoneDialog(state, DpSize(320.dp, 360.dp), 2f, chooseTitle, confirmTitle)
+
+        composeTestRule.onNodeWithText(chooseTitle).performTouchInput { swipeUp() }
+        composeTestRule.waitForIdle()
+        assertThat(scrollOffset(chooseTitle)).isGreaterThan(0f)
+        composeTestRule.onNodeWithContentDescription(close).assertIsDisplayed()
+
+        composeTestRule.runOnIdle { state.value = Confirm(ADMIN) }
+
+        assertThat(scrollOffset(confirmTitle)).isEqualTo(0f)
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(close).assertIsDisplayed()
+    }
+
+    private fun lineCount(text: String): Int {
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeTestRule.onNodeWithText(text).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().lineCount
+    }
+
+    private fun scrollOffset(text: String): Float = composeTestRule.onNodeWithText(text).fetchSemanticsNode()
+        .config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     @Test
     fun phoneLandscapeShowsTheBottomKeypadRowWithoutScrolling() {
@@ -465,7 +499,16 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         fontScale: Float,
         chooseTitle: String? = null,
         confirmTitle: String? = null,
-        isFullScreen: Boolean = true,
+    ) {
+        setSizedDialog(state, size, fontScale, Titles(chooseTitle, confirmTitle), isFullScreen = true)
+    }
+
+    private fun setSizedDialog(
+        state: State<WooPosSettingsSecurityPINSetupState>,
+        size: DpSize,
+        fontScale: Float,
+        titles: Titles,
+        isFullScreen: Boolean,
     ) {
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.ForcedSize(size) then
@@ -478,8 +521,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                         state.value,
                         isVisible = true,
                         isFullScreen = isFullScreen,
-                        chooseTitle = chooseTitle,
-                        confirmTitle = confirmTitle,
+                        chooseTitle = titles.choose,
+                        confirmTitle = titles.confirm,
                         onUIEvent = {},
                         onClose = {},
                         onSetUpAppPinning = {},
@@ -505,6 +548,8 @@ class WooPosSettingsSecurityPINSetupDialogTest {
             }
         }
     }
+
+    private data class Titles(val choose: String?, val confirm: String?)
 
     private class TestMotion : MotionDurationScale {
         override var scaleFactor: Float = 1f
