@@ -7,6 +7,7 @@ sealed interface WooPosModalHeader {
         val title: String?,
         val close: Action?,
         val back: Action? = null,
+        val reserveSpaceFor: List<Shown> = emptyList(),
     ) : WooPosModalHeader
 
     data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
@@ -27,7 +28,7 @@ internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
 internal fun WooPosModalHeader.orNoneWhenEmpty(): WooPosModalHeader = when (this) {
     WooPosModalHeader.None -> this
     is WooPosModalHeader.Shown -> when {
-        title == null && close == null && back == null -> WooPosModalHeader.None
+        title == null && close == null && back == null && reserveSpaceFor.isEmpty() -> WooPosModalHeader.None
         else -> this
     }
 }

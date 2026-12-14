@@ -22,14 +22,19 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -151,6 +156,31 @@ internal fun WooPosModalHeaderRow(
     header: WooPosModalHeader.Shown,
     modifier: Modifier = Modifier,
 ) {
+    when {
+        header.reserveSpaceFor.isEmpty() -> HeaderRow(header, modifier)
+        else -> Box(modifier) {
+            Box(Modifier.alpha(0f).clearAndSetSemantics {}) {
+                header.reserveSpaceFor.forEach { HeaderRow(it.withoutActions()) }
+            }
+            HeaderRow(header)
+        }
+    }
+}
+
+private fun WooPosModalHeader.Shown.withoutActions(): WooPosModalHeader.Shown {
+    val disabled = WooPosModalHeader.Action(onClick = {}, enabled = false)
+    return WooPosModalHeader.Shown(
+        title = title,
+        close = close?.let { disabled },
+        back = back?.let { disabled },
+    )
+}
+
+@Composable
+private fun HeaderRow(
+    header: WooPosModalHeader.Shown,
+    modifier: Modifier = Modifier,
+) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(header)
     val breakpoint = currentWooPosBreakpoint()
     val headerButton: @Composable (WooPosFullScreenModalHeaderButtons.Button) -> Unit = { button ->
@@ -169,16 +199,18 @@ internal fun WooPosModalHeaderRow(
     }
     // Equal slots on both sides keep a tablet title centered whichever buttons show.
     val buttonSlot: @Composable RowScope.(WooPosFullScreenModalHeaderButtons.Button?) -> Unit = { button ->
-        Box(Modifier.align(Alignment.Top)) {
-            when (breakpoint) {
-                WooPosBreakpoint.Phone -> button?.let { headerButton(it) }
-                WooPosBreakpoint.SmallTablet,
-                WooPosBreakpoint.Tablet -> Box(Modifier.size(WooPosIconSize.XLarge.value), Alignment.Center) {
-                    button?.let { headerButton(it) }
-                }
+        when (breakpoint) {
+            WooPosBreakpoint.Phone -> button?.let { Box(Modifier.align(Alignment.Top)) { headerButton(it) } }
+            WooPosBreakpoint.SmallTablet,
+            WooPosBreakpoint.Tablet -> Box(
+                Modifier.align(Alignment.Top).size(WooPosIconSize.XLarge.value),
+                Alignment.Center,
+            ) {
+                button?.let { headerButton(it) }
             }
         }
     }
+    val titleScroll = key(header.title) { rememberScrollState() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -201,6 +233,7 @@ internal fun WooPosModalHeaderRow(
                 },
                 modifier = Modifier
                     .weight(1f)
+                    .verticalScroll(titleScroll)
                     .semantics {
                         heading()
                         liveRegion = LiveRegionMode.Polite

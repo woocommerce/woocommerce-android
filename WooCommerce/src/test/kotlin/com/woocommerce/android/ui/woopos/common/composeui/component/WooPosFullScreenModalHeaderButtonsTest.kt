@@ -133,6 +133,22 @@ class WooPosFullScreenModalHeaderButtonsTest {
         assertThat(result).isEqualTo(headers)
     }
 
+    @Test
+    fun `given a shown header that only reserves space, when resolving it, then it stays shown`() {
+        // GIVEN
+        val header = WooPosModalHeader.Shown(
+            title = null,
+            close = null,
+            reserveSpaceFor = listOf(WooPosModalHeader.Shown(title = TITLE, close = close)),
+        )
+
+        // WHEN
+        val result = header.orNoneWhenEmpty()
+
+        // THEN
+        assertThat(result).isEqualTo(header)
+    }
+
     private companion object {
         const val TITLE = "Card reader"
     }
