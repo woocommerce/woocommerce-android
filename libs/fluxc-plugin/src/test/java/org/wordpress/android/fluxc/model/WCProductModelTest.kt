@@ -61,7 +61,7 @@ class WCProductModelTest {
         // THEN
         assertThat(result.variation).isFalse()
         assertThat(result.visible).isFalse()
-        assertThat(result.position).isEqualTo(2)
+        assertThat(result.position).isEqualTo(2L)
     }
 
     @Test

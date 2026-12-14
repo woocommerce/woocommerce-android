@@ -11,7 +11,6 @@ import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.RemoteId
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.product.CoreProductType
 import org.wordpress.android.fluxc.network.utils.getBoolean
-import org.wordpress.android.fluxc.network.utils.getInt
 import org.wordpress.android.fluxc.network.utils.getLong
 import org.wordpress.android.fluxc.network.utils.getString
 import org.wordpress.android.util.AppLog
@@ -156,7 +155,7 @@ data class WCProductModel(
         val variation: Boolean,
         val visible: Boolean,
         options: List<String>,
-        val position: Int = 0
+        val position: Long = 0L
     ) {
         val options: MutableList<String> = options.toMutableList()
 
@@ -291,7 +290,7 @@ data class WCProductModel(
                         variation = json.getBoolean("variation", true),
                         visible = json.getBoolean("visible", true),
                         options = getAttributeOptions(json.getAsJsonArray("options")),
-                        position = json.getInt("position")
+                        position = json.getLong("position")
                     )
                 }.toList()
         }.fold(
