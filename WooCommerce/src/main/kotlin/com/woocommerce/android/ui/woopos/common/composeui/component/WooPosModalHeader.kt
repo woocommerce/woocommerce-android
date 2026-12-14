@@ -23,3 +23,11 @@ internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
         else -> Unit
     }
 }
+
+internal fun WooPosModalHeader.orNoneWhenEmpty(): WooPosModalHeader = when (this) {
+    WooPosModalHeader.None -> this
+    is WooPosModalHeader.Shown -> when {
+        title == null && close == null && back == null -> WooPosModalHeader.None
+        else -> this
+    }
+}

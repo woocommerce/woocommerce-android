@@ -72,6 +72,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -128,14 +129,14 @@ fun WooPosScanningSetupDialog(
         onDismissRequestWrapper = onDismissRequestWrapper
     )
 
-    val phoneTitle = stringResource(R.string.woopos_scanning_setup_phone_title)
-    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
-
     WooPosDialogWrapper(
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
-        onCloseClick = onDismissRequestWrapper,
-        phoneStyle = phoneStyle,
+        header = WooPosModalHeader.Shown(
+            title = stringResource(R.string.woopos_scanning_setup_phone_title),
+            close = WooPosModalHeader.Action(onDismissRequestWrapper),
+        ),
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_scanning_setup_dialog_content_description
         )
@@ -952,7 +953,7 @@ private fun ScanningSetupDialogPreviewWrapper(
         WooPosDialogWrapper(
             isVisible = true,
             dialogBackgroundContentDescription = "",
-            onCloseClick = {},
+            header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onClick = {})),
             onDismissRequest = {}
         ) {
             content()

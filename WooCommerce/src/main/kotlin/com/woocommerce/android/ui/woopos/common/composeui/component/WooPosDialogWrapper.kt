@@ -50,16 +50,15 @@ fun WooPosDialogWrapper(
     modifier: Modifier = Modifier,
     isVisible: Boolean,
     dialogBackgroundContentDescription: String,
+    header: WooPosModalHeader,
     widthFraction: Float = DEFAULT_WIDTH_FRACTION,
     phoneStyle: WooPosPhoneModalStyle = WooPosPhoneModalStyle.Dialog,
-    onCloseClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
     keepBehindLock: Boolean = false,
-    closeButtonEnabled: Boolean = true,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
-    val header = modalHeader(phoneStyle, onCloseClick, closeButtonEnabled)
+    val shownHeader = header.orNoneWhenEmpty()
     val style = phoneStyle.resolveFor(breakpoint)
     val locked = LocalWooPosLocked.current
     val dismissOnLock = !keepBehindLock && style != WooPosPhoneModalStyle.BottomSheet
@@ -74,7 +73,7 @@ fun WooPosDialogWrapper(
                 breakpoint = breakpoint,
                 dialogBackgroundContentDescription = dialogBackgroundContentDescription,
                 widthFraction = widthFraction,
-                header = header,
+                header = shownHeader,
                 onDismissRequest = onDismissRequest,
                 content = content,
             )
@@ -91,14 +90,15 @@ fun WooPosDialogWrapper(
                         bottom = WooPosSpacing.XLarge.value,
                     )
                 ) {
+                    ModalHeader(shownHeader)
                     content()
                 }
             }
 
-            is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
+            WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
                 modifier = modifier,
                 isVisible = isVisible,
-                header = header,
+                header = shownHeader,
                 onDismissRequest = onDismissRequest,
                 content = content,
             )
@@ -178,13 +178,7 @@ private fun WooPosCenterDialog(
                 Column(
                     modifier = Modifier.padding(WooPosSpacing.XLarge.value)
                 ) {
-                    when (header) {
-                        WooPosModalHeader.None -> Unit
-                        is WooPosModalHeader.Shown -> {
-                            WooPosModalHeaderRow(header = header)
-                            Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
-                        }
-                    }
+                    ModalHeader(header)
 
                     content()
                 }
@@ -193,16 +187,13 @@ private fun WooPosCenterDialog(
     }
 }
 
-private fun modalHeader(
-    phoneStyle: WooPosPhoneModalStyle,
-    onCloseClick: (() -> Unit)?,
-    closeButtonEnabled: Boolean,
-): WooPosModalHeader {
-    val fullScreen = phoneStyle as? WooPosPhoneModalStyle.FullScreen
-    val close = onCloseClick?.let { WooPosModalHeader.Action(it, closeButtonEnabled) }
-    val back = fullScreen?.onBackClick?.let { WooPosModalHeader.Action(it) }
-    return when {
-        fullScreen == null && close == null -> WooPosModalHeader.None
-        else -> WooPosModalHeader.Shown(title = fullScreen?.title, close = close, back = back)
+@Composable
+private fun ModalHeader(header: WooPosModalHeader) {
+    when (header) {
+        WooPosModalHeader.None -> Unit
+        is WooPosModalHeader.Shown -> {
+            WooPosModalHeaderRow(header = header)
+            Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
+        }
     }
 }

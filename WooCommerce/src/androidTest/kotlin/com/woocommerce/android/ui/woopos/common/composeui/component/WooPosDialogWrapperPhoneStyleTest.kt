@@ -57,7 +57,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_tapDuringSlideIn_doesNotReachContentBehind() {
         val isVisible = mutableStateOf(false)
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), isVisible = isVisible)
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, isVisible = isVisible)
         composeTestRule.mainClock.autoAdvance = false
 
         isVisible.value = true
@@ -70,7 +70,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_afterExit_tapReachesContentBehind() {
         val isVisible = mutableStateOf(true)
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), isVisible = isVisible)
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, isVisible = isVisible)
         composeTestRule.mainClock.autoAdvance = false
 
         isVisible.value = false
@@ -85,7 +85,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_headerBackAndClose_runSeparateActions() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header(withBack = true))
 
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
@@ -97,7 +97,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_systemBackWithStepBack_runsStepBack() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header(withBack = true))
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -108,7 +108,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_systemBackWithoutStepBack_requestsDismiss() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen)
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -118,8 +118,8 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun bottomSheet_hasNoCloseButton() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, showClose = true)
+    fun bottomSheet_noneHeader_hasNoCloseButton() {
+        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = WooPosModalHeader.None)
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
@@ -128,7 +128,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun bottomSheet_lockDismissesOnce() {
         val locked = mutableStateOf(false)
-        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, locked = locked)
+        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = WooPosModalHeader.None, locked = locked)
 
         composeTestRule.runOnIdle { locked.value = true }
         composeTestRule.runOnIdle { assertThat(dismissRequests).isEqualTo(1) }
@@ -160,7 +160,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun bottomSheet_systemBack_requestsDismiss() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet)
+        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, header = WooPosModalHeader.None)
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -170,10 +170,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun tablet_fullScreenStyle_showsHeaderWithCenteredTitleBackAndClose() {
-        setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }),
-            size = TABLET_SIZE,
-        )
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header(withBack = true), size = TABLET_SIZE)
 
         assertTitleIsCentered()
         val back = composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).getBoundsInRoot()
@@ -190,7 +187,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun tablet_closeOnly_titleIsCenteredAndCloseIsAfterIt() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), size = TABLET_SIZE)
+        setContent(phoneStyle = WooPosPhoneModalStyle.Dialog, size = TABLET_SIZE)
 
         assertTitleIsCentered()
         val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).getBoundsInRoot()
@@ -200,10 +197,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun tablet_systemBackWithStepBack_runsStepBack() {
-        setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }),
-            size = TABLET_SIZE,
-        )
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header(withBack = true), size = TABLET_SIZE)
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -214,7 +208,11 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun tablet_bottomSheetStyle_showsCenterDialogWithClose() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.BottomSheet, size = TABLET_SIZE, showClose = true)
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.BottomSheet,
+            header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action({ closeClicks++ })),
+            size = TABLET_SIZE,
+        )
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
@@ -233,11 +231,17 @@ class WooPosDialogWrapperPhoneStyleTest {
         assertThat(titleCenter).isCloseTo(content.center.x, within(2f))
     }
 
+    private fun header(withBack: Boolean = false) = WooPosModalHeader.Shown(
+        title = TITLE,
+        close = WooPosModalHeader.Action({ closeClicks++ }),
+        back = WooPosModalHeader.Action({ backClicks++ }).takeIf { withBack },
+    )
+
     private fun setContent(
         phoneStyle: WooPosPhoneModalStyle,
         isVisible: MutableState<Boolean> = mutableStateOf(true),
+        header: WooPosModalHeader = header(),
         size: DpSize = PHONE_SIZE,
-        showClose: Boolean = phoneStyle !is WooPosPhoneModalStyle.BottomSheet,
         locked: MutableState<Boolean> = mutableStateOf(false),
     ) {
         composeTestRule.setContent {
@@ -256,12 +260,8 @@ class WooPosDialogWrapperPhoneStyleTest {
                             WooPosDialogWrapper(
                                 isVisible = isVisible.value,
                                 dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
+                                header = header,
                                 phoneStyle = phoneStyle,
-                                onCloseClick = if (showClose) {
-                                    { closeClicks++ }
-                                } else {
-                                    null
-                                },
                                 onDismissRequest = { dismissRequests++ },
                             ) {
                                 WooPosText(

@@ -20,6 +20,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -36,7 +37,7 @@ fun WooPosPINResetReminderDialog(
     WooPosDialogWrapper(
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onDismissRequest)),
         onDismissRequest = onDismissRequest,
     ) {
         LaunchedEffect(isVisible) { if (isVisible) onShown() }

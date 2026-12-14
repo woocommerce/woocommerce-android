@@ -64,6 +64,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -141,6 +142,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
             widthFraction = 0.55f,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
+            header = WooPosModalHeader.None,
             onDismissRequest = close,
         ) {
             BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)

@@ -28,7 +28,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +52,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnec
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -152,8 +152,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     onSearchAgainClicked: () -> Unit,
     onOpenBluetoothSettingsClicked: () -> Unit,
 ) {
-    val phoneTitle = stringResource(R.string.woopos_receipt_printer_setup_phone_title)
-    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
+    val phoneStyle = WooPosPhoneModalStyle.FullScreen
     val isFullScreen = phoneStyle.resolveFor(currentWooPosBreakpoint()) is WooPosPhoneModalStyle.FullScreen
 
     WooPosDialogWrapper(
@@ -161,9 +160,12 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description
         ),
+        header = WooPosModalHeader.Shown(
+            title = stringResource(R.string.woopos_receipt_printer_setup_phone_title),
+            close = WooPosModalHeader.Action(onDismiss),
+        ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        onCloseClick = onDismiss,
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {

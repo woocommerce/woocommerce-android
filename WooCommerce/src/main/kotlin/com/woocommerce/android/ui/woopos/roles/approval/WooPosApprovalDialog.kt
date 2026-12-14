@@ -32,6 +32,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -120,6 +121,7 @@ internal fun WooPosApprovalTabletContent(
             ),
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
+        header = WooPosModalHeader.None,
         widthFraction = 1f,
         onDismissRequest = { if (isVisible) onDismiss() },
     ) {

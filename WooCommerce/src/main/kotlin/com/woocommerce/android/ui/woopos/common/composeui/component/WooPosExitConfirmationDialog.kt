@@ -32,7 +32,7 @@ fun WooPosExitConfirmationDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_dialog_exit_confirmation_background_content_description
         ),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onDismissRequest)),
         onDismissRequest = onDismissRequest,
     ) {
         Column(

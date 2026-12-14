@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import org.assertj.core.api.Assertions.assertThat
@@ -27,12 +28,14 @@ class WooPosLockPresentationPolicyTest {
                     WooPosDialogWrapper(
                         isVisible = ordinaryVisible.value,
                         dialogBackgroundContentDescription = "Ordinary presentation",
+                        header = WooPosModalHeader.None,
                         onDismissRequest = { ordinaryVisible.value = false },
                     ) {}
                     WooPosDialogWrapper(
                         isVisible = true,
                         keepBehindLock = true,
                         dialogBackgroundContentDescription = "Reader presentation",
+                        header = WooPosModalHeader.None,
                         onDismissRequest = { readerDismissals++ },
                     ) {}
                 }

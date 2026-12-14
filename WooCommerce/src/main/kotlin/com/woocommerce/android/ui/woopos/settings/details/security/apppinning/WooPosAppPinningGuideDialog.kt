@@ -44,6 +44,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
@@ -72,8 +73,8 @@ fun WooPosAppPinningGuideDialog(
         widthFraction = 0.55f,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
-        phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Shown(title = title, close = WooPosModalHeader.Action(onDismissRequest)),
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
         onDismissRequest = onDismissRequest,
         keepBehindLock = true,
     ) {

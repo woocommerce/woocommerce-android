@@ -108,6 +108,27 @@ class WooPosFullScreenModalHeaderButtonsTest {
         assertThat(dismissals).isEqualTo(2)
     }
 
+    @Test
+    fun `given a shown header with nothing in it, when resolving it, then it is none`() {
+        // WHEN
+        val result = WooPosModalHeader.Shown(title = null, close = null).orNoneWhenEmpty()
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosModalHeader.None)
+    }
+
+    @Test
+    fun `given a shown header with only close, when resolving it, then it stays shown`() {
+        // GIVEN
+        val header = WooPosModalHeader.Shown(title = null, close = close)
+
+        // WHEN
+        val result = header.orNoneWhenEmpty()
+
+        // THEN
+        assertThat(result).isEqualTo(header)
+    }
+
     private companion object {
         const val TITLE = "Card reader"
     }
