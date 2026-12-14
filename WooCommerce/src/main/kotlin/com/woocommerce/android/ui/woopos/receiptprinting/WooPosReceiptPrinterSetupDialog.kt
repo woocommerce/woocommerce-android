@@ -159,7 +159,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         ),
         header = WooPosModalHeader.Shown(
             title = state.setupTitle(),
-            close = WooPosModalHeader.Action(onDismiss),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismiss)),
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,

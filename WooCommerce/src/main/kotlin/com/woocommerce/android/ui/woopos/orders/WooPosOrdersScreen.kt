@@ -538,7 +538,7 @@ private fun WooPosDiscardRefundChangesDialog(
         ),
         header = WooPosModalHeader.Shown(
             title = stringResource(R.string.woopos_refund_discard_changes_title),
-            close = WooPosModalHeader.Action(onDismissRequest),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
         ),
         onDismissRequest = onDismissRequest,
     ) {

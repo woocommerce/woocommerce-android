@@ -54,7 +54,7 @@ fun WooPosRefundDetailsDialog(
         ),
         header = WooPosModalHeader.Shown(
             title = dialogState.label,
-            close = WooPosModalHeader.Action(onDismissRequest),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
         ),
         phoneStyle = WooPosPhoneModalStyle.FullScreen,
         onDismissRequest = onDismissRequest,

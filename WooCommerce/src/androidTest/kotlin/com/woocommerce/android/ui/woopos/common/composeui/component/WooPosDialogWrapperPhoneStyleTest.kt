@@ -213,7 +213,10 @@ class WooPosDialogWrapperPhoneStyleTest {
     fun tablet_bottomSheetStyle_showsCenterDialogWithClose() {
         setContent(
             phoneStyle = WooPosPhoneModalStyle.BottomSheet,
-            header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action({ closeClicks++ })),
+            header = WooPosModalHeader.Shown(
+                title = null,
+                buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action({ closeClicks++ })),
+            ),
             size = TABLET_SIZE,
         )
 
@@ -234,11 +237,16 @@ class WooPosDialogWrapperPhoneStyleTest {
         assertThat(titleCenter).isCloseTo(content.center.x, within(2f))
     }
 
-    private fun header(withBack: Boolean = false) = WooPosModalHeader.Shown(
-        title = TITLE,
-        close = WooPosModalHeader.Action({ closeClicks++ }),
-        back = WooPosModalHeader.Action({ backClicks++ }).takeIf { withBack },
-    )
+    private fun header(withBack: Boolean = false): WooPosModalHeader.Shown {
+        val close = WooPosModalHeader.Action({ closeClicks++ })
+        return WooPosModalHeader.Shown(
+            title = TITLE,
+            buttons = when (withBack) {
+                true -> WooPosModalHeader.Buttons.BackAndClose(WooPosModalHeader.Action({ backClicks++ }), close)
+                false -> WooPosModalHeader.Buttons.Close(close)
+            },
+        )
+    }
 
     private fun setContent(
         phoneStyle: WooPosPhoneModalStyle,

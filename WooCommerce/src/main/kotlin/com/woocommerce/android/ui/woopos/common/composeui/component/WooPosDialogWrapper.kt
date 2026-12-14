@@ -209,7 +209,12 @@ private fun BottomSheetTitle(header: WooPosModalHeader) {
     when (title) {
         null -> Unit
         else -> {
-            WooPosModalHeaderRow(WooPosModalHeader.Shown(title = title, close = null))
+            WooPosModalHeaderRow(
+                WooPosModalHeader.Shown(
+                    title = title,
+                    buttons = WooPosModalHeader.Buttons.None,
+                )
+            )
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
         }
     }

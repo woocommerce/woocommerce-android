@@ -91,7 +91,7 @@ internal fun WooPosApprovalPhoneContent(
     ) {
         val header = WooPosModalHeader.Shown(
             title = stringResource(R.string.woopos_approval_required),
-            close = WooPosModalHeader.Action(onDismiss, enabled = state.canDismiss),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismiss, enabled = state.canDismiss)),
         )
         WooPosPINPhoneLayout(header = { WooPosModalHeaderRow(header) }) {
             ApprovalBody(
@@ -123,9 +123,11 @@ internal fun WooPosApprovalTabletContent(
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
         header = WooPosModalHeader.Shown(
             title = stringResource(R.string.woopos_approval_required),
-            close = WooPosModalHeader.Action(
-                onClick = { if (isVisible) onDismiss() },
-                enabled = isVisible && shownState?.canDismiss == true,
+            buttons = WooPosModalHeader.Buttons.Close(
+                WooPosModalHeader.Action(
+                    onClick = { if (isVisible) onDismiss() },
+                    enabled = isVisible && shownState?.canDismiss == true,
+                )
             ),
         ),
         widthFraction = 1f,

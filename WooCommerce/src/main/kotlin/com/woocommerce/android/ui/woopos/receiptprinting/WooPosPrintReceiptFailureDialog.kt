@@ -26,7 +26,7 @@ fun WooPosPrintReceiptFailureDialog(
         widthFraction = 0.55f,
         header = WooPosModalHeader.Shown(
             title = stringResource(failure.title),
-            close = WooPosModalHeader.Action(onDismiss),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismiss)),
         ),
         onDismissRequest = onDismiss,
     ) {

@@ -329,7 +329,10 @@ fun WooPosCardReaderConnectionDialogContent(
         ),
         header = WooPosModalHeader.Shown(
             title = state.stepTitle(),
-            close = WooPosModalHeader.Action(onDismiss).takeIf { state.showCloseButton },
+            buttons = when (state.showCloseButton) {
+                true -> WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismiss))
+                false -> WooPosModalHeader.Buttons.None
+            },
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,

@@ -37,7 +37,7 @@ internal fun WooPosForgotPINDialog(
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
         header = WooPosModalHeader.Shown(
             title = stringResource(R.string.woopos_forgot_pin_log_out_title),
-            close = WooPosModalHeader.Action(onCancel, enabled = !isSigningOut)
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onCancel, enabled = !isSigningOut)),
         ),
         onDismissRequest = onCancel,
     ) {

@@ -36,7 +36,7 @@ fun WooPosPINResetReminderDialog(
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
         header = WooPosModalHeader.Shown(
             title = stringResource(R.string.woopos_pin_reset_reminder_set_up_title),
-            close = WooPosModalHeader.Action(onDismissRequest),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
         ),
         onDismissRequest = onDismissRequest,
     ) {

@@ -312,7 +312,7 @@ fun WooPosSyncErrorDialog(
                     R.string.woopos_settings_local_catalog_sync_error_dialog_title
                 }
             ),
-            close = WooPosModalHeader.Action(onDismissRequest),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
         ),
         onDismissRequest = onDismissRequest
     ) {

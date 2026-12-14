@@ -135,7 +135,7 @@ fun WooPosScanningSetupDialog(
         onDismissRequest = onDismissRequestWrapper,
         header = WooPosModalHeader.Shown(
             title = stringResource(state.currentStep.titleRes),
-            close = WooPosModalHeader.Action(onDismissRequestWrapper),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequestWrapper)),
         ),
         phoneStyle = WooPosPhoneModalStyle.FullScreen,
         dialogBackgroundContentDescription = stringResource(
@@ -875,7 +875,7 @@ private fun ScanningSetupDialogPreviewWrapper(
             dialogBackgroundContentDescription = "",
             header = WooPosModalHeader.Shown(
                 title = stringResource(step.titleRes),
-                close = WooPosModalHeader.Action(onClick = {}),
+                buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onClick = {})),
             ),
             onDismissRequest = {}
         ) {

@@ -122,10 +122,16 @@ internal data class WooPosFullScreenModalHeaderButtons(
     }
 
     companion object {
-        fun of(header: WooPosModalHeader.Shown): WooPosFullScreenModalHeaderButtons {
-            val back = header.back?.let { Button.Back(it) }
-            val close = header.close?.let { Button.Close(it) }
-            return WooPosFullScreenModalHeaderButtons(leading = back, trailing = close)
+        fun of(
+            header: WooPosModalHeader.Shown
+        ): WooPosFullScreenModalHeaderButtons = when (val buttons = header.buttons) {
+            WooPosModalHeader.Buttons.None -> WooPosFullScreenModalHeaderButtons(leading = null, trailing = null)
+            is WooPosModalHeader.Buttons.Close ->
+                WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(buttons.close))
+            is WooPosModalHeader.Buttons.BackAndClose -> WooPosFullScreenModalHeaderButtons(
+                leading = Button.Back(buttons.back),
+                trailing = Button.Close(buttons.close),
+            )
         }
     }
 }
@@ -170,9 +176,15 @@ internal fun WooPosModalHeaderRow(
 private fun WooPosModalHeader.Reserved.asSizingHeader(): WooPosModalHeader.Shown {
     val disabled = WooPosModalHeader.Action(onClick = {}, enabled = false)
     return when (buttons) {
-        WooPosModalHeader.ReservedButtons.CLOSE -> WooPosModalHeader.Shown(title = title, close = disabled)
+        WooPosModalHeader.ReservedButtons.CLOSE -> WooPosModalHeader.Shown(
+            title = title,
+            buttons = WooPosModalHeader.Buttons.Close(disabled),
+        )
         WooPosModalHeader.ReservedButtons.BACK_AND_CLOSE ->
-            WooPosModalHeader.Shown(title = title, close = disabled, back = disabled)
+            WooPosModalHeader.Shown(
+                title = title,
+                buttons = WooPosModalHeader.Buttons.BackAndClose(back = disabled, close = disabled),
+            )
     }
 }
 
@@ -252,8 +264,10 @@ fun WooPosFullScreenModalPreview() {
             isVisible = true,
             header = WooPosModalHeader.Shown(
                 title = "Set up barcode scanner",
-                close = WooPosModalHeader.Action(onClick = {}),
-                back = WooPosModalHeader.Action(onClick = {}),
+                buttons = WooPosModalHeader.Buttons.BackAndClose(
+                    back = WooPosModalHeader.Action(onClick = {}),
+                    close = WooPosModalHeader.Action(onClick = {})
+                ),
             ),
             onDismissRequest = {},
         ) {
@@ -279,7 +293,7 @@ fun WooPosFullScreenModalCloseOnlyPreview() {
             isVisible = true,
             header = WooPosModalHeader.Shown(
                 title = "Barcode scanner",
-                close = WooPosModalHeader.Action(onClick = {}),
+                buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onClick = {})),
             ),
             onDismissRequest = {},
         ) {
@@ -303,7 +317,10 @@ fun WooPosFullScreenModalNoTitlePreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            header = WooPosModalHeader.Shown(title = null, close = WooPosModalHeader.Action(onClick = {})),
+            header = WooPosModalHeader.Shown(
+                title = null,
+                buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onClick = {})),
+            ),
             onDismissRequest = {},
         ) {
             Column(

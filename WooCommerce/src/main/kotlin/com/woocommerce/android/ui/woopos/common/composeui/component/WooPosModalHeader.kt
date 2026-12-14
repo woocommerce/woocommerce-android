@@ -5,10 +5,15 @@ sealed interface WooPosModalHeader {
 
     data class Shown(
         val title: String?,
-        val close: Action?,
-        val back: Action? = null,
+        val buttons: Buttons,
         val reserveSpaceFor: List<Reserved> = emptyList(),
     ) : WooPosModalHeader
+
+    sealed interface Buttons {
+        data object None : Buttons
+        data class Close(val close: Action) : Buttons
+        data class BackAndClose(val back: Action, val close: Action) : Buttons
+    }
 
     data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
 
@@ -18,21 +23,21 @@ sealed interface WooPosModalHeader {
 }
 
 internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
-    val back = when (this) {
-        WooPosModalHeader.None -> null
-        is WooPosModalHeader.Shown -> back
+    val buttons = when (this) {
+        WooPosModalHeader.None -> WooPosModalHeader.Buttons.None
+        is WooPosModalHeader.Shown -> buttons
     }
-    when {
-        back == null -> onDismissRequest()
-        back.enabled -> back.onClick()
-        else -> Unit
+    when (buttons) {
+        WooPosModalHeader.Buttons.None,
+        is WooPosModalHeader.Buttons.Close -> onDismissRequest()
+        is WooPosModalHeader.Buttons.BackAndClose -> if (buttons.back.enabled) buttons.back.onClick()
     }
 }
 
 internal fun WooPosModalHeader.orNoneWhenEmpty(): WooPosModalHeader = when (this) {
     WooPosModalHeader.None -> this
-    is WooPosModalHeader.Shown -> when {
-        title == null && close == null && back == null && reserveSpaceFor.isEmpty() -> WooPosModalHeader.None
-        else -> this
+    is WooPosModalHeader.Shown -> {
+        val isEmpty = title == null && buttons == WooPosModalHeader.Buttons.None && reserveSpaceFor.isEmpty()
+        if (isEmpty) WooPosModalHeader.None else this
     }
 }

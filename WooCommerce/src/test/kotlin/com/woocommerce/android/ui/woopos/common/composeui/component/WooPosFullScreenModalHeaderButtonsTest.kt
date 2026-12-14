@@ -11,7 +11,12 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given no back, when resolving buttons, then nothing is before the title and close is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = TITLE, close = close))
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            WooPosModalHeader.Shown(
+                title = TITLE,
+                buttons = WooPosModalHeader.Buttons.Close(close),
+            )
+        )
 
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = Button.Close(close)))
@@ -21,7 +26,10 @@ class WooPosFullScreenModalHeaderButtonsTest {
     fun `given back, when resolving buttons, then back is before the title and close is after it`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            WooPosModalHeader.Shown(title = TITLE, close = close, back = back)
+            WooPosModalHeader.Shown(
+                title = TITLE,
+                buttons = WooPosModalHeader.Buttons.BackAndClose(back = back, close = close),
+            )
         )
 
         // THEN
@@ -38,7 +46,10 @@ class WooPosFullScreenModalHeaderButtonsTest {
 
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            WooPosModalHeader.Shown(title = TITLE, close = disabledClose, back = disabledBack)
+            WooPosModalHeader.Shown(
+                title = TITLE,
+                buttons = WooPosModalHeader.Buttons.BackAndClose(back = disabledBack, close = disabledClose),
+            )
         )
 
         // THEN
@@ -53,7 +64,12 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given no buttons, when resolving buttons, then the header has no buttons`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Shown(title = TITLE, close = null))
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            WooPosModalHeader.Shown(
+                title = TITLE,
+                buttons = WooPosModalHeader.Buttons.None,
+            )
+        )
 
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
@@ -66,8 +82,10 @@ class WooPosFullScreenModalHeaderButtonsTest {
         var dismissals = 0
         val header = WooPosModalHeader.Shown(
             title = TITLE,
-            close = close,
-            back = WooPosModalHeader.Action({ backClicks++ })
+            buttons = WooPosModalHeader.Buttons.BackAndClose(
+                back = WooPosModalHeader.Action({ backClicks++ }),
+                close = close
+            ),
         )
 
         // WHEN
@@ -84,8 +102,10 @@ class WooPosFullScreenModalHeaderButtonsTest {
         var dismissals = 0
         val header = WooPosModalHeader.Shown(
             title = TITLE,
-            close = close,
-            back = WooPosModalHeader.Action(onClick = { backClicks++ }, enabled = false),
+            buttons = WooPosModalHeader.Buttons.BackAndClose(
+                back = WooPosModalHeader.Action(onClick = { backClicks++ }, enabled = false),
+                close = close
+            ),
         )
 
         // WHEN
@@ -101,7 +121,10 @@ class WooPosFullScreenModalHeaderButtonsTest {
         var dismissals = 0
 
         // WHEN
-        WooPosModalHeader.Shown(title = TITLE, close = close).onSystemBack { dismissals++ }
+        WooPosModalHeader.Shown(
+            title = TITLE,
+            buttons = WooPosModalHeader.Buttons.Close(close),
+        ).onSystemBack { dismissals++ }
         WooPosModalHeader.None.onSystemBack { dismissals++ }
 
         // THEN
@@ -111,19 +134,31 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given a shown header with nothing in it, when resolving it, then it is none`() {
         // WHEN
-        val result = WooPosModalHeader.Shown(title = null, close = null).orNoneWhenEmpty()
+        val result = WooPosModalHeader.Shown(
+            title = null,
+            buttons = WooPosModalHeader.Buttons.None,
+        ).orNoneWhenEmpty()
 
         // THEN
         assertThat(result).isEqualTo(WooPosModalHeader.None)
     }
 
     @Test
-    fun `given a shown header with only a title, only close or only back, when resolving it, then it stays shown`() {
+    fun `given a shown header with only a title or only buttons, when resolving it, then it stays shown`() {
         // GIVEN
         val headers = listOf(
-            WooPosModalHeader.Shown(title = TITLE, close = null),
-            WooPosModalHeader.Shown(title = null, close = close),
-            WooPosModalHeader.Shown(title = null, close = null, back = back),
+            WooPosModalHeader.Shown(
+                title = TITLE,
+                buttons = WooPosModalHeader.Buttons.None,
+            ),
+            WooPosModalHeader.Shown(
+                title = null,
+                buttons = WooPosModalHeader.Buttons.Close(close),
+            ),
+            WooPosModalHeader.Shown(
+                title = null,
+                buttons = WooPosModalHeader.Buttons.BackAndClose(back = back, close = close),
+            ),
         )
 
         // WHEN
@@ -138,7 +173,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
         // GIVEN
         val header = WooPosModalHeader.Shown(
             title = null,
-            close = null,
+            buttons = WooPosModalHeader.Buttons.None,
             reserveSpaceFor = listOf(WooPosModalHeader.Reserved(TITLE, WooPosModalHeader.ReservedButtons.CLOSE)),
         )
 

@@ -73,7 +73,10 @@ fun WooPosAppPinningGuideDialog(
         widthFraction = 0.55f,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
-        header = WooPosModalHeader.Shown(title = title, close = WooPosModalHeader.Action(onDismissRequest)),
+        header = WooPosModalHeader.Shown(
+            title = title,
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
+        ),
         phoneStyle = WooPosPhoneModalStyle.FullScreen,
         onDismissRequest = onDismissRequest,
         keepBehindLock = true,

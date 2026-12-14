@@ -50,7 +50,7 @@ fun WooPosSettingsProductInfoDialog(
         dialogBackgroundContentDescription = dialogBackgroundContentDescription,
         header = WooPosModalHeader.Shown(
             title = stringResource(id = state.header),
-            close = WooPosModalHeader.Action(onDismissRequest),
+            buttons = WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onDismissRequest)),
         ),
         phoneStyle = WooPosPhoneModalStyle.BottomSheet,
         onDismissRequest = onDismissRequest

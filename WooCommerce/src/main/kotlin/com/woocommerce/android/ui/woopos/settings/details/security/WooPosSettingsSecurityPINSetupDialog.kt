@@ -561,18 +561,23 @@ internal fun WooPosSettingsSecurityPINSetupState.modalHeader(
                 Page.CHOOSE -> chooseTitle
                 Page.CONFIRM -> confirmTitle
             },
-            close = WooPosModalHeader.Action(onClose, enabled = canClose),
-            back = WooPosModalHeader.Action(onBack, enabled = canGoBack).takeIf { page == Page.CONFIRM },
+            buttons = when (page) {
+                Page.CHOOSE -> WooPosModalHeader.Buttons.Close(WooPosModalHeader.Action(onClose, enabled = canClose))
+                Page.CONFIRM -> WooPosModalHeader.Buttons.BackAndClose(
+                    back = WooPosModalHeader.Action(onBack, enabled = canGoBack),
+                    close = WooPosModalHeader.Action(onClose, enabled = canClose),
+                )
+            },
             reserveSpaceFor = entryHeaders,
         )
         is Completion -> WooPosModalHeader.Shown(
             title = stringResource(completionTitle()),
-            close = null,
+            buttons = WooPosModalHeader.Buttons.None,
             reserveSpaceFor = entryHeaders,
         )
         is Saving, AccessUnavailable -> WooPosModalHeader.Shown(
             title = null,
-            close = null,
+            buttons = WooPosModalHeader.Buttons.None,
             reserveSpaceFor = entryHeaders,
         )
     }
