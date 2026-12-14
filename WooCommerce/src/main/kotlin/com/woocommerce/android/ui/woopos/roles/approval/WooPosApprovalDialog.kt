@@ -17,9 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -93,7 +90,7 @@ internal fun WooPosApprovalPhoneContent(
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
         val header = WooPosModalHeader.Shown(
-            title = null,
+            title = stringResource(R.string.woopos_approval_required),
             close = WooPosModalHeader.Action(onDismiss, enabled = state.canDismiss),
         )
         WooPosPINPhoneLayout(header = { WooPosModalHeaderRow(header) }) {
@@ -125,7 +122,7 @@ internal fun WooPosApprovalTabletContent(
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
         header = WooPosModalHeader.Shown(
-            title = null,
+            title = stringResource(R.string.woopos_approval_required),
             close = WooPosModalHeader.Action(
                 onClick = { if (isVisible) onDismiss() },
                 enabled = isVisible && shownState?.canDismiss == true,
@@ -155,30 +152,27 @@ private fun ApprovalBody(
     keySize: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(R.string.woopos_approval_required)
     val reason = when (val action = state.action) {
         is WooPosApprovalAction.IssueRefund -> stringResource(action.reason, action.orderNumber)
         else -> stringResource(action.reason)
     }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val headingStyle = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
     WooPosPINPadLayout(
         preferredKeySize = keySize,
         preferredSpacing = WooPosSpacing.Medium.value,
         modifier = modifier,
         messageHeight = { width, spacing ->
             val textConstraints = Constraints(maxWidth = with(density) { width.roundToPx() })
-            val titleHeight = measurer.measure(title, headingStyle, constraints = textConstraints).size.height
             val reasonHeight =
                 measurer.measure(reason, WooPosTypography.BodyMedium.style, constraints = textConstraints)
                     .size.height
-            with(density) { (titleHeight + reasonHeight).toDp() } + spacing * 2 +
+            with(density) { reasonHeight.toDp() } + spacing +
                 measureWooPosPINStatusHeight(measurer, textConstraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
         },
         message = { spacing ->
             val statusHeight = measureWooPosPINStatusHeight(measurer, constraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
-            ApprovalMessage(title, reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
+            ApprovalMessage(reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
         },
         keypad = { ApprovalKeypad(state, it, onUIEvent) },
     )
@@ -186,7 +180,6 @@ private fun ApprovalBody(
 
 @Composable
 private fun ApprovalMessage(
-    title: String,
     reason: String,
     state: WooPosApprovalState,
     statusHeight: Dp,
@@ -198,25 +191,13 @@ private fun ApprovalMessage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        Column(
+        WooPosText(
+            text = reason,
+            style = WooPosTypography.BodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spacing),
-        ) {
-            WooPosText(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            WooPosText(
-                text = reason,
-                style = WooPosTypography.BodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        )
         WooPosPINEntryFeedback(state.status, state.enteredDigits, statusHeight)
     }
 }
