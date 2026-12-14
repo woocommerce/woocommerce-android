@@ -37,4 +37,24 @@ class OrderDetailCustomerInfoViewTest {
         assertThat(shippingFields.visibility).isEqualTo(View.VISIBLE)
         assertThat(shippingFields.text.toString()).contains("Gate code").contains("42")
     }
+
+    @Test
+    fun `when the view is inflated, then the shipping checkout fields are outside the tappable shipping address`() {
+        val shippingAddressSection = view.findViewById<View>(R.id.customerInfo_shippingAddressSection)
+        val shippingFields = view.findViewById<View>(R.id.customerInfo_shippingCheckoutFields)
+
+        assertThat(shippingFields.isDescendantOf(shippingAddressSection)).isFalse()
+        assertThat(shippingFields.isDescendantOf(view.findViewById(R.id.customerInfo_shippingSection))).isTrue()
+    }
+
+    @Test
+    fun `when the view is inflated, then the billing checkout fields are outside the tappable billing address`() {
+        val billingAddressSection = view.findViewById<View>(R.id.customerInfo_billingAddressSection)
+        val billingFields = view.findViewById<View>(R.id.customerInfo_billingCheckoutFields)
+
+        assertThat(billingFields.isDescendantOf(billingAddressSection)).isFalse()
+    }
+
+    private fun View.isDescendantOf(ancestor: View): Boolean =
+        generateSequence(parent) { it.parent }.any { it === ancestor }
 }
