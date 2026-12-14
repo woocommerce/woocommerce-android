@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -86,6 +87,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private val accessSession get() = accessSessionProvider.get()
     private var saleSiteId: Int? = null
     private var startOrder = 0L
+    private val recentsCover = WooPosRecentsCover(this)
+    private var isTopResumed = true
 
     @Inject
     lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
@@ -149,6 +152,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
+                updateRecentsCover()
                 if (state.isLocked) {
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
                         .keys.forEach(::coverPresentation)
@@ -191,6 +195,19 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     override fun onPostResume() {
         super.onPostResume()
         restorePresentation()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        isTopResumed = isTopResumedActivity
+        updateRecentsCover()
+    }
+
+    private fun updateRecentsCover() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && current?.get() === this) {
+            recentsCover.update(isTopResumed, isProtected)
+        }
     }
 
     override fun onUserInteraction() {
