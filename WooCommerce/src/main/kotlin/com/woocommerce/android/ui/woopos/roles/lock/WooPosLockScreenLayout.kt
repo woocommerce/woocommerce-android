@@ -13,6 +13,9 @@ internal data class WooPosLockScreenLayout(
     val titleHeight: Dp,
     val showsFooterBesideKeypad: Boolean,
 ) {
+    fun messageHeight(spacing: Dp, illustrationSize: Dp) = titleHeight + spacing + statusHeight +
+        if (showsIllustration) illustrationSize + spacing else 0.dp
+
     data class Metrics(
         val horizontalPadding: Dp,
         val verticalPadding: Dp,
