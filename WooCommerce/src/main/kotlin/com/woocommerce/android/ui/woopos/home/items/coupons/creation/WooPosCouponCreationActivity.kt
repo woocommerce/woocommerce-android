@@ -13,6 +13,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.extensions.adjustActivityTransition
 import com.woocommerce.android.extensions.getColorCompat
 import com.woocommerce.android.ui.coupons.create.CouponTypePickerFragmentArgs
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.ui.woopos.util.ext.setupWooPosTopAndBottomInsets
 import com.woocommerce.android.util.WooLog
@@ -32,6 +33,11 @@ class WooPosCouponCreationActivity : AppCompatActivity(R.layout.activity_woo_pos
 
         setupNavGraph(navHostFragment)
         observeResult(navHostFragment)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        WooPosActivity.reportUserActivity(this)
     }
 
     private fun applyFixForStatusBarColor() {

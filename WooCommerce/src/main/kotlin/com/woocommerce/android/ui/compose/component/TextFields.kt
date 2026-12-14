@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.compose.component
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +79,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
+    val activity = LocalActivity.current
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -85,7 +87,10 @@ fun WCOutlinedTextField(
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = {
+                activity?.onUserInteraction()
+                onValueChange(it)
+            },
             label = {
                 Text(text = label)
             },
@@ -136,6 +141,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
+    val activity = LocalActivity.current
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -143,7 +149,10 @@ fun WCOutlinedTextField(
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = {
+                if (it.text != value.text) activity?.onUserInteraction()
+                onValueChange(it)
+            },
             label = {
                 Text(text = label)
             },
@@ -212,12 +221,14 @@ fun WCSearchField(
     val textFieldValue = textFieldValueState.copy(text = value)
 
     val lastValue by rememberUpdatedState(value)
+    val activity = LocalActivity.current
 
     BasicTextField(
         value = textFieldValue,
         onValueChange = {
             textFieldValueState = it
             if (it.text != lastValue) {
+                activity?.onUserInteraction()
                 // Update external value when changed
                 onValueChange(it.text)
             }

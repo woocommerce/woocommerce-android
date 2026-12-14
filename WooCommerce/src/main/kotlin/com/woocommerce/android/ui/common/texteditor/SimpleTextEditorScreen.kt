@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.common.texteditor
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ fun SimpleTextEditorScreen(
     onDonePressed: () -> Unit,
     onBackPressed: () -> Unit,
 ) {
+    val activity = LocalActivity.current
     BackHandler {
         onBackPressed()
     }
@@ -71,7 +73,10 @@ fun SimpleTextEditorScreen(
     ) { paddingValues ->
         TextField(
             value = text,
-            onValueChange = onTextChanged,
+            onValueChange = {
+                activity?.onUserInteraction()
+                onTextChanged(it)
+            },
             placeholder = {
                 Text(hint)
             },

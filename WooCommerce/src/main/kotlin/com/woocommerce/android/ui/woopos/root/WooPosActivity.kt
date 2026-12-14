@@ -274,8 +274,14 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         internal fun requiresStartupAdmission(shouldReopenPOS: WooPosShouldReopenPOS): Boolean =
             activeSaleOwner()?.isProtected == true || shouldReopenPOS.mayReopen()
 
-        internal fun sessionFor(activity: Activity): WooPosAccessSession? =
-            activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
+        private fun saleOwnerFor(activity: Activity): WooPosActivity? =
+            activeSaleOwner()?.takeIf { it.taskId == activity.taskId }
+
+        internal fun sessionFor(activity: Activity): WooPosAccessSession? = saleOwnerFor(activity)?.accessSession
+
+        internal fun reportUserActivity(activity: Activity) {
+            saleOwnerFor(activity)?.onUserInteraction()
+        }
 
         private fun showPOS(activity: Activity, fromLauncher: Boolean = false) {
             val owner = activeSaleOwner()
