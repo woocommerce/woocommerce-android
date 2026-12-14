@@ -34,6 +34,8 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -156,6 +158,7 @@ private fun ShippingMethodsSectionHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 24.dp, bottom = 8.dp)
+            .semantics { heading() }
     )
 }
 
