@@ -465,7 +465,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
 
     fun retryApplicationPasswordsCheck() = launch {
         fetchedSiteId.value = -1
-        login()
+        endpointRecovery.value?.let { continueEndpointRecovery(it) } ?: login()
     }
 
     private suspend fun login(
@@ -961,7 +961,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     private fun String.removeSchemeAndSuffix() = UrlUtils.removeScheme(UrlUtils.removeXmlrpcSuffix(this))
 
     private fun currentAuthenticationEndpoints(
-        recovery: EndpointRecovery? = endpointRecovery.value
+        recovery: EndpointRecovery? = null
     ): CookieNonceAuthenticationEndpoints {
         val savedLoginUrl = savedStateHandle.get<String>(LOGIN_ENTRY_URL_KEY)
         val savedAdminUrl = savedStateHandle.get<String>(ADMIN_BASE_URL_KEY)

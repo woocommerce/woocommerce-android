@@ -283,6 +283,45 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given a login address without scheme in recovery, when retrying the app passwords check, then show its inline error`() =
+        testBlocking {
+            // GIVEN
+            setup(recoveryState(EndpointType.LOGIN, "$SCHEMELESS_SITE/private-login"))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.retryApplicationPasswordsCheck()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            assertThat(viewModel.viewState.value?.endpointRecovery?.errorMessage)
+                .isEqualTo(UiStringRes(R.string.login_site_credentials_endpoint_invalid_url_error))
+            verify(repository, never()).login(any(), any(), any(), any())
+        }
+
+    @Test
+    fun `given a login address without scheme in recovery, when the browser login switches to the store's own address, then log in without it`() =
+        testBlocking {
+            // GIVEN
+            val storeUrl = "https://www.$SCHEMELESS_SITE"
+            val storeEndpoints = CookieNonceAuthenticationEndpoints(storeUrl)
+            whenever(repository.fetchSiteForBrowserLogin(SITE_URL)).thenReturn(Result.success(siteWithUrl(storeUrl)))
+            whenever(repository.login(storeUrl, USERNAME, PASSWORD, storeEndpoints))
+                .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
+            setup(recoveryState(EndpointType.LOGIN, "$SCHEMELESS_SITE/private-login"))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.onStartWebAuthorizationClick()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            verify(repository).login(storeUrl, USERNAME, PASSWORD, storeEndpoints)
+        }
+
+    @Test
     fun `given another endpoint is invalid, when validating edited URL, then show a general error without inline blame`() =
         testBlocking {
             val state = recoveryState(EndpointType.ADMIN, ADMIN_URL).apply {
