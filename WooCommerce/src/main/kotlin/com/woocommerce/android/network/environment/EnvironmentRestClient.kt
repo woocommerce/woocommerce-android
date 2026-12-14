@@ -14,11 +14,14 @@ import javax.inject.Inject
 class EnvironmentRestClient @Inject constructor(private val wooNetwork: WooNetwork) {
 
     /**
-     * Fetches the store environment. Currently, Only used to get the `store_id`
+     * Fetches the store environment. Currently, Only used to get the `store_id`.
+     *
+     * Requests only `environment.store_id`: the full `environment` section makes the store run outbound
+     * connectivity checks to PayPal and WooCommerce.com.
      */
     suspend fun fetchStoreEnvironment(site: SiteModel): WooPayload<EnvironmentDto> {
         val url = WOOCOMMERCE.system_status.pathV3
-        val params = mapOf("_fields" to "environment")
+        val params = mapOf("_fields" to "environment.store_id")
 
         return wooNetwork.executeGetGsonRequest(
             site = site,
