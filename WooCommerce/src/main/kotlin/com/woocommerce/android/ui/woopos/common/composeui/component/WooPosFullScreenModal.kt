@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -167,12 +168,14 @@ internal fun WooPosModalHeaderRow(
         }
     }
     // Equal slots on both sides keep a tablet title centered whichever buttons show.
-    val buttonSlot: @Composable (WooPosFullScreenModalHeaderButtons.Button?) -> Unit = { button ->
-        when (breakpoint) {
-            WooPosBreakpoint.Phone -> button?.let { headerButton(it) }
-            WooPosBreakpoint.SmallTablet,
-            WooPosBreakpoint.Tablet -> Box(Modifier.size(WooPosIconSize.XLarge.value), Alignment.Center) {
-                button?.let { headerButton(it) }
+    val buttonSlot: @Composable RowScope.(WooPosFullScreenModalHeaderButtons.Button?) -> Unit = { button ->
+        Box(Modifier.align(Alignment.Top)) {
+            when (breakpoint) {
+                WooPosBreakpoint.Phone -> button?.let { headerButton(it) }
+                WooPosBreakpoint.SmallTablet,
+                WooPosBreakpoint.Tablet -> Box(Modifier.size(WooPosIconSize.XLarge.value), Alignment.Center) {
+                    button?.let { headerButton(it) }
+                }
             }
         }
     }
