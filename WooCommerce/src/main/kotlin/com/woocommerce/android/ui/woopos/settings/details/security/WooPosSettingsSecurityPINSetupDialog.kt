@@ -65,6 +65,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalH
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.onSystemBack
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -125,9 +126,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
         onClose = close,
     )
     if (isFullScreen) {
-        BackHandler(enabled = isVisible) {
-            if (shown.canGoBack) goBack() else close()
-        }
+        BackHandler(enabled = isVisible) { header.onSystemBack(close) }
         AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut()) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceBright) {
                 PINSetupPhoneContent(
