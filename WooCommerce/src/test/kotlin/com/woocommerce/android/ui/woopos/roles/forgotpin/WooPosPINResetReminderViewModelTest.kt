@@ -104,8 +104,7 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = false))
-        viewModel.dismiss()
-        assertThat(viewModel.confirm()).isFalse()
+        assertThat(viewModel.acknowledge()).isFalse()
 
         // WHEN
         viewModel.onHostChanged(HOST)
@@ -115,9 +114,25 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
-        verify(reminder).consume(PENDING)
+        verify(reminder, never()).consume(any())
         verify(analytics).track(Event.PINRecoveryReminderShown)
         verify(reminder, times(1)).findPending()
+    }
+
+    @Test
+    fun `given a pending reminder, when it is shown, then it stays pending until a choice is made`() = runTest {
+        // GIVEN
+        val viewModel = readyViewModel()
+        runCurrent()
+
+        // WHEN
+        viewModel.onShown()
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(Presentation.Presented(PENDING, isVisible = true))
+        verify(analytics).track(Event.PINRecoveryReminderShown)
+        verify(reminder, never()).consume(any())
     }
 
     @Test
@@ -162,12 +177,12 @@ class WooPosPINResetReminderViewModelTest {
     }
 
     @Test
-    fun `given a shown reminder, when dismissed, then it does not return on a focus change`() = runTest {
+    fun `given a shown reminder, when dismissed, then it is acknowledged and does not return on a focus change`() = runTest {
         // GIVEN
         val viewModel = readyViewModel()
         runCurrent()
         viewModel.onShown()
-        viewModel.dismiss()
+        viewModel.acknowledge()
 
         // WHEN
         viewModel.onHostChanged(HOST.copy(isWindowFocused = false))
@@ -177,6 +192,7 @@ class WooPosPINResetReminderViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(Presentation.Dismissed)
+        verify(reminder).consume(PENDING)
         verify(reminder, times(1)).findPending()
     }
 
@@ -188,13 +204,15 @@ class WooPosPINResetReminderViewModelTest {
         viewModel.onShown()
 
         // WHEN
-        val first = viewModel.confirm()
-        val second = viewModel.confirm()
+        val first = viewModel.acknowledge()
+        val second = viewModel.acknowledge()
+        runCurrent()
 
         // THEN
         assertThat(first).isTrue()
         assertThat(second).isFalse()
         assertThat(viewModel.state.value).isEqualTo(Presentation.Dismissed)
+        verify(reminder, times(1)).consume(PENDING)
     }
 
     private suspend fun readyViewModel(): WooPosPINResetReminderViewModel {

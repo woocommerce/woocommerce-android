@@ -63,24 +63,14 @@ class WooPosPINResetReminderViewModel @Inject constructor(
         val ready = _state.value as? Presentation.Ready ?: return
         if (!canPresent()) return
         _state.value = Presentation.Presented(ready.pending, isVisible = true)
-        viewModelScope.launch {
-            analytics.track(Event.PINRecoveryReminderShown)
-            if (!reminder.consume(ready.pending) && !reminder.isCurrent(ready.pending)) {
-                val current = _state.value as? Presentation.Presented
-                if (current?.pending == ready.pending) _state.compareAndSet(current, Presentation.Dismissed)
-            }
-        }
+        analytics.track(Event.PINRecoveryReminderShown)
     }
 
-    internal fun dismiss() {
-        if (_state.value is Presentation.Presented && _state.value.isVisible && canPresent()) {
-            _state.value = Presentation.Dismissed
-        }
-    }
-
-    internal fun confirm(): Boolean {
-        if (_state.value !is Presentation.Presented || !_state.value.isVisible || !canPresent()) return false
+    internal fun acknowledge(): Boolean {
+        val presented = _state.value as? Presentation.Presented ?: return false
+        if (!presented.isVisible || !canPresent()) return false
         _state.value = Presentation.Dismissed
+        viewModelScope.launch { reminder.consume(presented.pending) }
         return true
     }
 
