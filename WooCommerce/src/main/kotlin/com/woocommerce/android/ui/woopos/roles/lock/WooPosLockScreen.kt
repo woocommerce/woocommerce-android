@@ -176,6 +176,9 @@ private fun BoxWithConstraintsScope.LockContent(
         translationY = intro.travel().y
     }
 
+    fun messageHeight(spacing: Dp) = layout.titleHeight + spacing + layout.statusHeight +
+        if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
+
     val title = stringResource(R.string.woopos_lock_enter_pin)
     val forgotPINEnabled = !intro.isActive && state.canUseForgotPIN
     Box(
@@ -194,20 +197,13 @@ private fun BoxWithConstraintsScope.LockContent(
                 preferredKeySize = layout.preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
-                messageHeight = { _, spacing ->
-                    layout.titleHeight + spacing + layout.statusHeight +
-                        if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
-                },
+                messageHeight = { _, spacing -> messageHeight(spacing) },
                 message = { spacing ->
                     val statusHeight = min(layout.statusHeight, maxHeight)
-                    val messageScroll = rememberScrollState()
-                    LaunchedEffect(state.enteredDigits, state.status::class) {
-                        messageScroll.scrollTo(0)
-                    }
                     Column(
                         Modifier.widthIn(max = lockContentWidth(isCompactHeight))
                             .heightIn(max = maxHeight)
-                            .verticalScroll(messageScroll, reverseScrolling = true),
+                            .scrollLockMessage(state, overflows = messageHeight(spacing) > maxHeight),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -271,6 +267,16 @@ private fun BoxWithConstraintsScope.LockContent(
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.scrollLockMessage(state: WooPosLockScreenState, overflows: Boolean): Modifier {
+    if (!overflows) return this
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.enteredDigits, state.status::class) {
+        scroll.scrollTo(0)
+    }
+    return verticalScroll(scroll, reverseScrolling = true)
 }
 
 private fun lockContentWidth(isCompactHeight: Boolean) = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH

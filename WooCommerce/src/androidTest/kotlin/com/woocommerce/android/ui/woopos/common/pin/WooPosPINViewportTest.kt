@@ -131,7 +131,8 @@ class WooPosPINViewportTest {
         val scenario = mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK))
         setScenarioContent(scenario)
 
-        for ((size, expected) in listOf(SIZES[1] to 72.dp, SIZES[4] to 90.dp)) {
+        val sizes = listOf(SIZES[1] to PIN_PAD_PHONE_KEY_SIZE, SIZES[4] to PIN_PAD_TABLET_KEY_SIZE)
+        for ((size, expected) in sizes) {
             for (flow in Flow.entries) {
                 composeTestRule.runOnIdle { scenario.value = Scenario(size, 1f, flow) }
                 val key = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
@@ -140,6 +141,15 @@ class WooPosPINViewportTest {
                     .isCloseTo(expected.value, offset(1f))
             }
         }
+    }
+
+    @Test
+    fun regularLockScreenKeepsTheIntroOutsideAScrollingViewport() {
+        setScenarioContent(mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK)))
+
+        val title = hasText(context.getString(R.string.woopos_lock_enter_pin))
+        val dots = hasContentDescription(context.getString(R.string.woopos_lock_pin_entry))
+        composeTestRule.onAllNodes((title or dots) and !hasAnyAncestor(hasScrollAction())).assertCountEquals(2)
     }
 
     @Test

@@ -101,6 +101,7 @@ class WooPosLockScreenLayoutTest {
         val layout = calculate(DpSize(320.dp, 320.dp), phone, preferredKeySize = 72.dp, isCompactHeight = true)
 
         // THEN
+        assertThat(layout.verticalPadding).isEqualTo(0.dp)
         assertThat(layout.showsFooterBesideKeypad).isFalse()
         assertThat(layout.showsIllustration).isFalse()
     }
