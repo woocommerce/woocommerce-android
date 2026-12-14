@@ -168,12 +168,7 @@ private fun BoxWithConstraintsScope.LockContent(
 ) {
     val isCompactHeight = maxHeight < COMPACT_HEIGHT
     val metrics = lockMetrics(isCompactHeight)
-    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        PIN_PAD_PHONE_KEY_SIZE
-    } else {
-        PIN_PAD_TABLET_KEY_SIZE
-    }
-    val layout = calculateLockLayout(metrics, isCompactHeight, preferredKeySize)
+    val layout = calculateLockLayout(metrics, isCompactHeight)
     val intro = rememberLockIntro(animates = animateIntro && layout.showsIllustration)
     val showsBlockedPINPad = state.isLocked && state.status.showsBlockedPINPad
     val contentModifier = Modifier.graphicsLayer {
@@ -196,7 +191,7 @@ private fun BoxWithConstraintsScope.LockContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosPINPadLayout(
-                preferredKeySize = preferredKeySize,
+                preferredKeySize = layout.preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
                 messageHeight = { _, spacing ->
@@ -204,8 +199,11 @@ private fun BoxWithConstraintsScope.LockContent(
                         if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
                 },
                 message = { spacing ->
+                    val statusHeight = min(layout.statusHeight, maxHeight)
                     Column(
-                        Modifier.widthIn(max = CONTENT_MAX_WIDTH).heightIn(max = maxHeight),
+                        Modifier.widthIn(max = CONTENT_MAX_WIDTH)
+                            .heightIn(max = maxHeight)
+                            .verticalScroll(rememberScrollState(), reverseScrolling = true),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -215,22 +213,16 @@ private fun BoxWithConstraintsScope.LockContent(
                                     .onGloballyPositioned { intro.animation.slot = it },
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f, fill = false).then(contentModifier)
-                                .verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            WooPosText(
-                                text = title,
-                                style = WooPosTypography.BodyXLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
+                        WooPosText(
+                            text = title,
+                            style = WooPosTypography.BodyXLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = contentModifier.semantics { heading() },
+                        )
                         Box(contentModifier) {
-                            WooPosPINEntryFeedback(state.status, state.enteredDigits, layout.statusHeight)
+                            WooPosPINEntryFeedback(state.status, state.enteredDigits, statusHeight)
                         }
                     }
                 },
@@ -249,7 +241,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 ForgotPINButton(
                     enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                    modifier = contentModifier.padding(top = metrics.sectionSpacing),
+                    modifier = contentModifier.padding(top = footerSpacing(isCompactHeight)),
                 )
             }
         }
@@ -278,6 +270,9 @@ private fun BoxWithConstraintsScope.LockContent(
 }
 
 @Composable
+private fun footerSpacing(isCompactHeight: Boolean) = if (isCompactHeight) 0.dp else WooPosSpacing.XLarge.value
+
+@Composable
 private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metrics(
     horizontalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     verticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
@@ -291,7 +286,6 @@ private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metri
 private fun BoxWithConstraintsScope.calculateLockLayout(
     metrics: WooPosLockScreenLayout.Metrics,
     isCompactHeight: Boolean,
-    preferredKeySize: Dp,
 ): WooPosLockScreenLayout {
     val density = LocalDensity.current
     val title = stringResource(R.string.woopos_lock_enter_pin)
@@ -314,8 +308,13 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         ).size
         DpSize(
             width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
-            height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+            height = footerSpacing(isCompactHeight) + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
+    }
+    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        PIN_PAD_PHONE_KEY_SIZE
+    } else {
+        PIN_PAD_TABLET_KEY_SIZE
     }
     return WooPosLockScreenLayout.calculate(
         viewport = DpSize(maxWidth, maxHeight),

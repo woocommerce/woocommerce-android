@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 
 internal data class WooPosLockScreenLayout(
+    val preferredKeySize: Dp,
     val verticalPadding: Dp,
     val showsIllustration: Boolean,
     val statusHeight: Dp,
@@ -52,7 +53,11 @@ internal data class WooPosLockScreenLayout(
             val preferredHeaderHeight = if (isCompactHeight) titleHeight else illustratedHeaderHeight
             val fitsPreferred = contentHeight(preferredKeySize, preferredHeaderHeight) + verticalPadding * 2 <=
                 viewport.height
-            val padding = if (fitsPreferred) verticalPadding else reducedVerticalPadding
+            val padding = when {
+                fitsPreferred -> verticalPadding
+                isCompactHeight && !showsFooterBesideKeypad -> 0.dp
+                else -> reducedVerticalPadding
+            }
             val availableHeight = viewport.height - padding * 2
 
             val minimumIllustratedKeySize = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)
@@ -60,6 +65,7 @@ internal data class WooPosLockScreenLayout(
                 contentHeight(minimumIllustratedKeySize, illustratedHeaderHeight) <= availableHeight
 
             WooPosLockScreenLayout(
+                preferredKeySize = preferredKeySize,
                 verticalPadding = padding,
                 showsIllustration = showsIllustration,
                 statusHeight = statusHeight,

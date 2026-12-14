@@ -31,9 +31,11 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -116,10 +119,10 @@ class WooPosPINViewportTest {
             }
         }
 
-        val overlay = composeTestRule.onNodeWithContentDescription(
-            context.getString(R.string.woopos_roles_dialog_background),
-        )
-        assertThat(overlay.getUnclippedBoundsInRoot()).isEqualTo(composeTestRule.onRoot().getUnclippedBoundsInRoot())
+        val overlay = hasContentDescription(context.getString(R.string.woopos_roles_dialog_background))
+        val root = composeTestRule.onNode(isRoot() and hasAnyDescendant(overlay))
+        assertThat(composeTestRule.onNode(overlay).getUnclippedBoundsInRoot())
+            .isEqualTo(root.getUnclippedBoundsInRoot())
     }
 
     @Test
@@ -136,6 +139,16 @@ class WooPosPINViewportTest {
                     .isCloseTo(expected.value, offset(1f))
             }
         }
+    }
+
+    @Test
+    fun shortLockScreenKeepsDotsAndKeysVisibleWithForgotPINBelow() {
+        val scenario = Scenario(DpSize(490.dp, 300.dp), 2f, Flow.LOCK)
+        setScenarioContent(mutableStateOf(scenario))
+
+        val dots = composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
+        assertThat(dots.getUnclippedBoundsInRoot().height.value).isCloseTo(PIN_DOT_SIZE.value, offset(1f))
+        assertCompleteKeypad(scenario)
     }
 
     @Test
