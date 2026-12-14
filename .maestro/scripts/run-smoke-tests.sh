@@ -1314,6 +1314,7 @@ FLOWS_STARTED="no"
 RUN_COMPLETED="no"
 LANES_DIR="$TMP_DIR/lanes"
 LANE_NAMES=()
+STARTED_LANES=()
 LANE_OUTPUT_PIDS=()
 RUN_FLOWS=()
 RESULTS=()
@@ -1431,17 +1432,20 @@ report_interruption() {
     seen="$seen$base "
     done_runs="$done_runs$repeat:$base "
   done
-  # The cause a lane recorded is more precise than the exit status of the run.
+  # The cause a lane recorded is more precise than the exit status of the run. When both
+  # lanes stopped on their own, each cause is named.
   if [[ -z "${INTERRUPT_REASON:-}${ERROR_REASON:-}" ]]; then
+    local lane_reasons="" lane_reason
     for lane in ${LANE_NAMES[@]+"${LANE_NAMES[@]}"}; do
       if [[ -f "$LANES_DIR/$lane.stopped" ]]; then
-        reason="$(cat "$LANES_DIR/$lane.stopped")"
+        lane_reason="$(cat "$LANES_DIR/$lane.stopped")"
         if [[ ${#LANE_NAMES[@]} -gt 1 ]]; then
-          reason="$reason (in the $lane lane)"
+          lane_reason="$lane_reason (in the $lane lane)"
         fi
-        break
+        lane_reasons="${lane_reasons:+$lane_reasons; }$lane_reason"
       fi
     done
+    reason="${lane_reasons:-$reason}"
   fi
   if [[ ${#stopped[@]} -gt 0 ]]; then
     stopped_at="$(printf '%s, ' "${stopped[@]}")"
@@ -1510,6 +1514,10 @@ report_interruption() {
     if [[ "$REPEAT" -gt 1 ]]; then
       echo "That runs each remaining flow once; the run asked for --repeat $REPEAT."
     fi
+  fi
+  if [[ "$FAILED" -gt 0 ]]; then
+    echo "The $FAILED flow execution(s) that failed before the stop aren't in that list; to rerun them:"
+    echo "  $(build_rerun_failed_command)"
   fi
 }
 
@@ -1850,6 +1858,20 @@ write_reports() {
 
   CURRENT_COMMAND_HTML="$(build_current_command | xml_escape)"
   RERUN_FAILED_COMMAND_HTML="$(build_rerun_failed_command | xml_escape)"
+  # In an interrupted run this command covers only the flows that failed before the stop;
+  # the interruption section above has the command for the flows that didn't finish.
+  RERUN_CARD_HTML="  <div class=\"command-card\">
+    <h2>Rerun failed or flaky flows</h2>
+    <pre><code>$RERUN_FAILED_COMMAND_HTML</code></pre>
+  </div>
+"
+  if [[ -n "$INTERRUPTION_HTML" ]]; then
+    if [[ "$FAILED" -gt 0 ]]; then
+      RERUN_CARD_HTML="${RERUN_CARD_HTML/Rerun failed or flaky flows/Rerun failed flows (not the ones that never ran)}"
+    else
+      RERUN_CARD_HTML=""
+    fi
+  fi
   DOCTOR_COMMAND_HTML="$(build_doctor_command | xml_escape)"
   OPEN_REPORT_COMMAND_HTML="$(render_command open "$REPORT_FILE" | xml_escape)"
 
@@ -1887,11 +1909,7 @@ $INTERRUPTION_HTML<section class="commands">
     <h2>Run the same selection</h2>
     <pre><code>$CURRENT_COMMAND_HTML</code></pre>
   </div>
-  <div class="command-card">
-    <h2>Rerun failed or flaky flows</h2>
-    <pre><code>$RERUN_FAILED_COMMAND_HTML</code></pre>
-  </div>
-  <div class="command-card">
+$RERUN_CARD_HTML  <div class="command-card">
     <h2>Pre-flight doctor</h2>
     <pre><code>$DOCTOR_COMMAND_HTML</code></pre>
   </div>
@@ -1943,7 +1961,8 @@ HTML_FOOT
 # flows on --pos-device. They run at the same time unless --no-parallel is given. Each lane
 # runs in its own subshell, so its device, store and per-flow state stay its own; it shares
 # only what it writes under tmp/: results.log, and lanes/<lane>.current (the flow it is
-# running), lanes/<lane>.stopped (why it stopped early) and lanes/<lane>.pid.
+# running), lanes/<lane>.stopped (why it stopped early), lanes/<lane>.pid (while it runs) and
+# lanes/<lane>.done (once it has exited).
 PHONE_LANE_FLOWS=()
 POS_LANE_FLOWS=()
 for flow in "${ORDERED_FLOWS[@]}"; do
@@ -1977,6 +1996,7 @@ lane_exit() {
   trap - ERR
   # A finished lane's PID can be reused; stop_lanes must not signal that process.
   rm -f "$state.pid"
+  : >"$state.done"
   reset_app_locale
   if [[ -n "${ACTIVE_LOGIN_DEBUG_DIR:-}" ]]; then
     rm -rf "$ACTIVE_LOGIN_DEBUG_DIR" 2>/dev/null || true
@@ -2180,6 +2200,7 @@ prefix_lines() {
 start_lane() {
   local lane="$1"
   shift
+  STARTED_LANES+=("$lane")
   if [[ "$PARALLEL_LANES" == "yes" ]]; then
     ( run_lane "$lane" "$@" ) 2>&1 | prefix_lines "$(printf '%-5s │ ' "$lane")" &
   else
@@ -2199,7 +2220,15 @@ wait_for_lanes() {
 # Stops lanes that are still running, Maestro included, so the summary reads their final
 # state. A lane gets TERM before its children, so it stops instead of starting another flow.
 stop_lanes() {
-  local pid_file pid descendants
+  local pid_file pid descendants lane attempt
+  # A lane writes its PID as it starts; one stopped right after starting may not have
+  # yet, so give each started lane a moment to write it or finish.
+  for lane in ${STARTED_LANES[@]+"${STARTED_LANES[@]}"}; do
+    for attempt in $(seq 1 20); do
+      [[ -f "$LANES_DIR/$lane.pid" || -f "$LANES_DIR/$lane.done" ]] && break
+      sleep 0.1
+    done
+  done
   for pid_file in "$LANES_DIR"/*.pid; do
     [[ -f "$pid_file" ]] || continue
     pid="$(cat "$pid_file")"
