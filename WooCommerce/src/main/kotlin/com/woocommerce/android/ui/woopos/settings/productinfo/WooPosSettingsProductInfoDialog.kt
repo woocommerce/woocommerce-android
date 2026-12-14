@@ -133,7 +133,7 @@ private fun getCombinedContentDescription(state: WooPosSettingsProductInfoDialog
         id = R.string.woopos_banner_simple_products_dialog_content_description
     )
     return "$dialogContentDescription\n${stringResource(id = state.primaryMessage)}" +
-        "\n${stringResource(id = state.tertiaryMessage)}"
+        "\n${stringResource(id = state.secondaryMessage)}\n${stringResource(id = state.tertiaryMessage)}"
 }
 
 @WooPosPreview

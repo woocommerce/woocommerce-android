@@ -8,6 +8,7 @@ import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +46,21 @@ class WooPosSettingsProductInfoDialogTest {
 
         assertSingleHeading(context.getString(WooPosSettingsProductInfoDialogState.header))
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+    }
+
+    @Test
+    fun body_describesAllThreeMessagesWithoutTheTitle() {
+        showDialog(DpSize(1280.dp, 800.dp))
+        val state = WooPosSettingsProductInfoDialogState
+        val body = composeTestRule.onNode(
+            hasContentDescription(context.getString(state.primaryMessage), substring = true)
+        ).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+
+        assertThat(body)
+            .contains(context.getString(state.primaryMessage))
+            .contains(context.getString(state.secondaryMessage))
+            .contains(context.getString(state.tertiaryMessage))
+            .doesNotContain(context.getString(state.header))
     }
 
     private fun assertSingleHeading(title: String) {
