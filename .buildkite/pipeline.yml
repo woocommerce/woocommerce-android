@@ -42,6 +42,9 @@ steps:
 
       - label: ":closed_lock_with_key: Gitleaks"
         command: gitleaks
+        notify:
+          - github_commit_status:
+              context: buildkite/woocommerce-android/closed-lock-with-key-gitleaks
         agents:
           queue: "linter"
 
@@ -70,7 +73,7 @@ steps:
           - "**/build/reports/detekt/detektWithTypeResolutionPR.xml"
 
       - label: "lint"
-        skip: "$SKIP_BUILD"
+        skip: "$SKIP_GRADLE"
         notify:
           - github_commit_status:
               context: buildkite/woocommerce-android/lint
@@ -176,7 +179,7 @@ steps:
 
 
   - label: "🐘 Populate Gradle build cache"
-    skip: "$SKIP_BUILD"
+    skip: "$SKIP_GRADLE"
     notify:
       - github_commit_status:
           context: buildkite/woocommerce-android/populate-gradle-build-cache

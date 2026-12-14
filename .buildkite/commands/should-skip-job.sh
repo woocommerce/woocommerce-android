@@ -12,9 +12,15 @@ else
   run_job
 fi
 
-patterns=('README.md' 'docs/*' 'RELEASE-NOTES.txt' 'fastlane/metadata/*' '.github/dependabot.yml')
+patterns=(
+  'README.md' 'AGENTS.md' 'CLAUDE.md' 'CHANGELOG.md' 'CODE-OF-CONDUCT.md' 'CONTRIBUTING.md'
+  'CONVENTION.md' 'LICENSE.md' 'docs/*' 'RELEASE-NOTES.txt' 'fastlane/metadata/*'
+  '.github/*.md' '.github/dependabot.yml' '.agents/skills/*.md' '.claude/skills/*.md'
+)
 case "$1" in
   validation) patterns+=('*/src/main/res/values-*/strings.xml') ;;
+  # Lint and the trunk cache build invoke Gradle directly. Prototypes and instrumented tests use Fastlane.
+  gradle) patterns+=('fastlane/*' 'Gemfile' 'Gemfile.lock') ;;
   build) ;;
   *) exit 15 ;;
 esac
