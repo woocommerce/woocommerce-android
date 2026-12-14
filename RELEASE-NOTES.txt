@@ -4,8 +4,11 @@
 
 26.4
 -----
+- [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 - [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
+- [*] Order details now shows additional checkout fields: address fields under the billing and shipping addresses, and contact and order fields in a new "Additional checkout information" card [https://github.com/woocommerce/woocommerce-android/pull/16963]
+- [*] Logging out right after leaving My store no longer restarts the app partway through [https://github.com/woocommerce/woocommerce-android/pull/16989]
 
 
 26.3

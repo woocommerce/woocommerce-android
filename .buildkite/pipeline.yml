@@ -40,6 +40,11 @@ steps:
         agents:
           queue: "linter"
 
+      - label: ":closed_lock_with_key: Gitleaks"
+        command: gitleaks
+        agents:
+          queue: "linter"
+
       - label: "detekt"
         skip: "$SKIP_VALIDATION"
         notify:

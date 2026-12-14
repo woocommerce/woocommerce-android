@@ -1073,6 +1073,8 @@
     <string name="order_detail_custom_amounts_header">CUSTOM AMOUNTS</string>
     <string name="order_detail_shipping_header">SHIPPING</string>
     <string name="order_detail_attribution_header">Order attribution</string>
+    <string name="order_detail_additional_checkout_info_header">Additional checkout information</string>
+    <string name="order_detail_additional_checkout_field">%1$s: %2$s</string>
     <string name="order_detail_attribution_origin">Origin</string>
     <string name="order_detail_attribution_organic_origin">Organic: %1$s</string>
     <string name="order_detail_attribution_referral_origin">Referral: %1$s</string>
@@ -1976,6 +1978,9 @@
     <string name="cha_ching_sound_succcess_snackbar_action">TEST SOUND</string>
     <string name="cha_ching_sound_test_notification_title">Test notification</string>
     <string name="cha_ching_sound_test_notification_message">This is just a test notification to check the Cha-Ching sound.\nYou can swipe it away.</string>
+    <string name="cha_ching_sound_fallback_dialog_title">Turn on sound in device settings</string>
+    <string name="cha_ching_sound_fallback_dialog_message">Your device settings are keeping the new order sound off. Open notification settings to turn on notification sounds.</string>
+    <string name="cha_ching_sound_fallback_dialog_open_settings">Open settings</string>
     <!--
         Product Review Detail
     -->
