@@ -101,7 +101,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="woocommerce" />
-                <data android:host="jetpack-connected" />
                 <data android:host="app-login" />
                 <data android:host="qr-login" />
             </intent-filter>
