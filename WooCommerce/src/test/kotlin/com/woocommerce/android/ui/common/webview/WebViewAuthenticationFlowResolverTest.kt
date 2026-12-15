@@ -146,6 +146,91 @@ class WebViewAuthenticationFlowResolverTest {
         assertThat(result).isTrue()
     }
 
+    @Test
+    fun `given a domain that only starts with the site domain, when checking if the URL is part of the site, then it should return false`() {
+        val site = SiteModel().apply { url = "https://example.com" }
+        val url = "https://example.com.evil.net/path"
+
+        val result = with(sut) {
+            url.isPartOf(site)
+        }
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `given a domain that only ends with the site domain, when checking if the URL is part of the site, then it should return false`() {
+        val site = SiteModel().apply { url = "https://example.com" }
+        val url = "https://notexample.com/path"
+
+        val result = with(sut) {
+            url.isPartOf(site)
+        }
+
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `given a URL with a port and path, when checking if the URL is part of the site, then it should return true`() {
+        val site = SiteModel().apply { url = "https://example.com" }
+        val url = "example.com:8080/path"
+
+        val result = with(sut) {
+            url.isPartOf(site)
+        }
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `given WPCom authenticated and a URL with a wordpress_com suffix in another label, when resolving, then it should return None`() {
+        givenWPComAuthenticated()
+        val url = "https://evilwww.wordpress.com/test"
+
+        val result = sut.resolve(url)
+
+        assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
+    }
+
+    @Test
+    fun `given a site with credentials and a file URL, when resolving, then it should return None`() {
+        givenSite {
+            username = "username"
+            password = "password"
+            url = "https://example.com"
+        }
+
+        val result = sut.resolve("file:///etc/hosts")
+
+        assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
+    }
+
+    @Test
+    fun `given a site with credentials and a javascript URL, when resolving, then it should return None`() {
+        givenSite {
+            username = "username"
+            password = "password"
+            url = "https://example.com"
+        }
+
+        val result = sut.resolve("javascript:alert(1)")
+
+        assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
+    }
+
+    @Test
+    fun `given a site with credentials and a javascript URL with a site domain in userinfo, when resolving, then it should return None`() {
+        givenSite {
+            username = "username"
+            password = "password"
+            url = "https://example.com"
+        }
+
+        val result = sut.resolve("javascript:x@example.com")
+
+        assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
+    }
+
     private fun givenWPComAuthenticated() {
         given(accountStore.accessToken).willReturn("token")
         given(accountStore.account).willReturn(AccountModel().apply { userName = "username" })
