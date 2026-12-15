@@ -160,7 +160,7 @@ class MagicLinkInterceptRepositoryTest {
         whenever(accountStore.fetchAccount(any(), any())).doAnswer { invocation ->
             @Suppress("UNCHECKED_CAST")
             (invocation.arguments[1] as Consumer<AccountRestPayload>).accept(payload)
-            null
+            mock<Request<*>>()
         }
     }
 

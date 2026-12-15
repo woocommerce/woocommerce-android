@@ -1160,6 +1160,7 @@ public class AccountStore extends Store {
      * Fetches the account for the given access token and passes the result to {@code onResult}. Unlike the
      * action-based fetch, this does not update the stored account, the stored token or emit change events.
      */
+    @NonNull
     public Request fetchAccount(@NonNull String accessToken, @NonNull Consumer<AccountRestPayload> onResult) {
         return mAccountRestClient.fetchAccount(accessToken, onResult);
     }

@@ -87,7 +87,8 @@ public abstract class BaseWPComRestClient {
      * Adds a request authenticated with the given token, without reading or changing the stored access token.
      * Auth failures are reported in the returned error instead of being dispatched.
      */
-    public Request addWithAccessToken(WPComGsonRequest request, @NonNull String accessToken) {
+    @NonNull
+    public Request addWithAccessToken(@NonNull WPComGsonRequest request, @NonNull String accessToken) {
         addLocaleToRequest(request);
         request.setShouldCache(false);
         request.setOnAuthFailedListener(authError -> { });

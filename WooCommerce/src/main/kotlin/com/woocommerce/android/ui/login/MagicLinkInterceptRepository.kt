@@ -99,7 +99,7 @@ class MagicLinkInterceptRepository @Inject constructor(
                     cont.resume(result)
                 }
             }
-            cont.invokeOnCancellation { request?.cancel() }
+            cont.invokeOnCancellation { request.cancel() }
         }
     }
 

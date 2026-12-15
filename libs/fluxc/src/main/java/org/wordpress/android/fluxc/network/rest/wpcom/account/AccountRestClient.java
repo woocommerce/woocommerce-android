@@ -242,6 +242,7 @@ public class AccountRestClient extends BaseWPComRestClient {
      * Performs an HTTP GET call to the v1.1 /me/ endpoint with the given access token and passes the result
      * straight to {@code onResult}. Nothing is dispatched and the stored access token is not used.
      */
+    @NonNull
     public Request fetchAccount(
             @NonNull String accessToken,
             @NonNull Consumer<AccountRestPayload> onResult
