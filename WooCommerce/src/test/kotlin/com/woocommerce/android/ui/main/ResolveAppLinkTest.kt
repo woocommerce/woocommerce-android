@@ -36,11 +36,7 @@ class ResolveAppLinkTest {
 
     @Test
     fun `do nothing if deep link is not supported`() {
-        val result = sut(
-            mock {
-                on { path } doReturn "some/random/not/supported/path"
-            }
-        )
+        val result = sut(mockAppLinkUri(uriPath = "some/random/not/supported/path"))
 
         assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
         verifyNoInteractions(tracker)

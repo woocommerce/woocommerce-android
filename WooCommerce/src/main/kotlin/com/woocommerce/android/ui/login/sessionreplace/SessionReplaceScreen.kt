@@ -39,17 +39,18 @@ import com.woocommerce.android.ui.login.LoginNoticeScreen
 import com.woocommerce.android.ui.login.LoginSecondaryButtonStyle
 import com.woocommerce.android.ui.login.isolateLtr
 import com.woocommerce.android.ui.login.qrlogin.QrLoginPayload
+import com.woocommerce.android.ui.login.sanitizeDisplayIdentifier
 import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceViewModel.UiState
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal fun QrLoginPayload.toIncomingTarget(): String? = when (this) {
-    is QrLoginPayload.AppLogin.WpComEmail -> wpComEmail.takeIf { it.isNotBlank() }
+    is QrLoginPayload.AppLogin.WpComEmail -> wpComEmail.sanitizeDisplayIdentifier().takeIf { it.isNotEmpty() }
     is QrLoginPayload.AppLogin.Credentials -> credentialsIncomingTarget(siteUrl = siteUrl, username = username)
     else -> null
 }
 
 internal fun credentialsIncomingTarget(siteUrl: String, username: String): String? {
-    val trimmedUser = username.trim().takeIf { it.isNotEmpty() } ?: return null
+    val trimmedUser = username.sanitizeDisplayIdentifier().takeIf { it.isNotEmpty() } ?: return null
     return siteUrl.toHttpUrlOrNull()?.host?.let { host -> "$trimmedUser ($host)" } ?: trimmedUser
 }
 
