@@ -52,7 +52,7 @@ fun WooPosBottomSheet(
         }
     }
 
-    if (isSheetShown && !locked) {
+    if (isSheetShown && !locked && canShowWooPosWindow()) {
         ModalBottomSheet(
             onDismissRequest = {
                 isSheetShown = false

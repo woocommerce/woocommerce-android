@@ -7,14 +7,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.color.MaterialColors
+
+internal val LocalWooPosRecentsCover = staticCompositionLocalOf<WooPosRecentsCover?> { null }
 
 internal class WooPosRecentsCover(
     private val activity: ComponentActivity,
@@ -26,10 +26,8 @@ internal class WooPosRecentsCover(
         MaterialColors.getColor(activity, android.R.attr.colorBackground, "WooPosRecentsCover")
     }
 
-    // The inactivity timer can open the lock dialog above an existing cover.
-    val lockModifier = Modifier.drawWithContent {
-        if (cover == null) drawContent() else drawRect(Color(backgroundColor))
-    }
+    val isShowing: Boolean
+        get() = cover != null
 
     init {
         activity.lifecycle.addObserver(this)

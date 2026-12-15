@@ -59,12 +59,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -81,8 +80,6 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadStyle
 import com.woocommerce.android.ui.woopos.common.pin.measureWooPosPINStatusHeight
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 
-// The lock window only accepts input while the session is already locked.
-@Suppress("WooPosUntrackedInputRule")
 @Composable
 fun WooPosLockScreenDialog(
     state: WooPosLockScreenState,
@@ -91,14 +88,9 @@ fun WooPosLockScreenDialog(
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
 ) {
     if (state.isLocked) {
-        Dialog(
+        WooPosDialog(
             onDismissRequest = {},
-            properties = DialogProperties(
-                dismissOnBackPress = false,
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
+            dismissOnBackPress = false,
         ) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {

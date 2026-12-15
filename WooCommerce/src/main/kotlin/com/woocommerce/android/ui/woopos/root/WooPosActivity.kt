@@ -128,11 +128,13 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                 lifecycle.addObserver(wooPosPeriodicSyncFacade)
             }
             setContent {
-                CompositionLocalProvider(LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity) {
+                CompositionLocalProvider(
+                    LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity,
+                    LocalWooPosRecentsCover provides recentsCover,
+                ) {
                     WooPosTheme {
                         WooPosRootScreen(
                             modifier = Modifier.gesturesOrButtonsNavigationPadding(),
-                            lockModifier = recentsCover.lockModifier,
                             onRestoredScreenPlaced = { restoringFromLauncher = false }.takeIf { splashScreen != null },
                         )
                     }
