@@ -1,0 +1,19 @@
+package com.woocommerce.android.ui.woopos.common.composeui.component
+
+sealed interface WooPosModalHeader {
+    data object None : WooPosModalHeader
+
+    data class Close(val close: Action) : WooPosModalHeader
+
+    data class BackAndClose(val back: Action, val close: Action) : WooPosModalHeader
+
+    data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
+}
+
+internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
+    when (this) {
+        WooPosModalHeader.None,
+        is WooPosModalHeader.Close -> onDismissRequest()
+        is WooPosModalHeader.BackAndClose -> if (back.enabled) back.onClick()
+    }
+}

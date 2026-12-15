@@ -80,7 +80,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_headerBackAndClose_runSeparateActions() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = backAndClose())
 
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
@@ -92,7 +92,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_systemBackWithStepBack_runsStepBack() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = backAndClose())
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -164,16 +164,20 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun tablet_fullScreenStyle_showsCenterDialogWithoutHeader() {
+    fun tablet_fullScreenStyle_showsCenterDialogWithHeaderButtonsAndNoTitle() {
         setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE, onBackClick = { backClicks++ }),
+            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
             size = TABLET_SIZE,
+            header = backAndClose(),
         )
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
         composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertExists()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
+
+        assertThat(backClicks).isEqualTo(1)
+        assertThat(closeClicks).isEqualTo(1)
     }
 
     @Test
@@ -191,6 +195,10 @@ class WooPosDialogWrapperPhoneStyleTest {
         isVisible: MutableState<Boolean> = mutableStateOf(true),
         size: DpSize = PHONE_SIZE,
         showClose: Boolean = phoneStyle !is WooPosPhoneModalStyle.BottomSheet,
+        header: WooPosModalHeader = when (showClose) {
+            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }))
+            false -> WooPosModalHeader.None
+        },
         locked: MutableState<Boolean> = mutableStateOf(false),
     ) {
         composeTestRule.setContent {
@@ -210,11 +218,7 @@ class WooPosDialogWrapperPhoneStyleTest {
                                 isVisible = isVisible.value,
                                 dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
                                 phoneStyle = phoneStyle,
-                                onCloseClick = if (showClose) {
-                                    { closeClicks++ }
-                                } else {
-                                    null
-                                },
+                                header = header,
                                 onDismissRequest = { dismissRequests++ },
                             ) {
                                 WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
@@ -225,6 +229,11 @@ class WooPosDialogWrapperPhoneStyleTest {
             }
         }
     }
+
+    private fun backAndClose() = WooPosModalHeader.BackAndClose(
+        back = WooPosModalHeader.Action(onClick = { backClicks++ }),
+        close = WooPosModalHeader.Action(onClick = { closeClicks++ }),
+    )
 
     private companion object {
         const val TITLE = "Modal title"

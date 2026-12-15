@@ -73,6 +73,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -86,9 +87,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
+import java.net.InetAddress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import java.net.InetAddress
 
 @Composable
 fun WooPosCardReaderConnectionDialog(
@@ -291,7 +292,10 @@ fun WooPosCardReaderConnectionDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        onCloseClick = if (state.showCloseButton) onDismiss else null,
+        header = when (state.showCloseButton) {
+            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss))
+            false -> WooPosModalHeader.None
+        },
         onDismissRequest = onBackPressed,
     ) {
         val currentOnShown by rememberUpdatedState(onShown)

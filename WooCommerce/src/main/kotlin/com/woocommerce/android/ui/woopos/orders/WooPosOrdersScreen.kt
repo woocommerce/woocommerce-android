@@ -61,6 +61,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyCo
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailLayout
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInput
@@ -535,7 +536,7 @@ private fun WooPosDiscardRefundChangesDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_refund_discard_changes_dialog_background_content_description
         ),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest)),
         onDismissRequest = onDismissRequest,
     ) {
         Column(

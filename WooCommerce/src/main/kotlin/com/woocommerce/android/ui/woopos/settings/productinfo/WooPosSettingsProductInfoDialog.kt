@@ -24,6 +24,7 @@ import androidx.constraintlayout.compose.Dimension
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -50,6 +51,7 @@ fun WooPosSettingsProductInfoDialog(
         isVisible = isVisible,
         dialogBackgroundContentDescription = dialogBackgroundContentDescription,
         phoneStyle = WooPosPhoneModalStyle.BottomSheet,
+        header = WooPosModalHeader.None,
         onDismissRequest = onDismissRequest
     ) {
         Box(

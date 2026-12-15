@@ -72,6 +72,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -134,7 +135,7 @@ fun WooPosScanningSetupDialog(
     WooPosDialogWrapper(
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
-        onCloseClick = onDismissRequestWrapper,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequestWrapper)),
         phoneStyle = phoneStyle,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_scanning_setup_dialog_content_description
@@ -952,7 +953,7 @@ private fun ScanningSetupDialogPreviewWrapper(
         WooPosDialogWrapper(
             isVisible = true,
             dialogBackgroundContentDescription = "",
-            onCloseClick = {},
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action({})),
             onDismissRequest = {}
         ) {
             content()

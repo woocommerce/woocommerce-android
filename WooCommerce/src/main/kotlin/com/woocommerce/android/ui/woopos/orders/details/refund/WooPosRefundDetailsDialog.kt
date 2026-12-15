@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosM
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -54,7 +55,7 @@ fun WooPosRefundDetailsDialog(
             R.string.woopos_orders_details_refund_details_background
         ),
         phoneStyle = WooPosPhoneModalStyle.FullScreen(title = dialogState.label),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest)),
         onDismissRequest = onDismissRequest,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
