@@ -87,8 +87,7 @@ class WooPosLockScreenLayoutTest {
     @Test
     fun `given a landscape phone, when laid out in one column, then Forgot PIN sits beside the keys`() {
         // WHEN
-        val compactPhone = phone.copy(verticalPadding = 4.dp, reducedVerticalPadding = 4.dp, sectionSpacing = 8.dp)
-        val layout = calculate(DpSize(800.dp, 360.dp), compactPhone, preferredKeySize = 72.dp, isCompactHeight = true)
+        val layout = calculate(DpSize(800.dp, 360.dp), phone, preferredKeySize = 72.dp, isCompactHeight = true)
 
         // THEN
         assertThat(layout.showsIllustration).isFalse()

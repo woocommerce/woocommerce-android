@@ -197,13 +197,16 @@ private fun BoxWithConstraintsScope.LockContent(
                 messageHeight = { _, spacing -> layout.messageHeight(spacing, metrics.illustrationSize) },
                 message = { spacing ->
                     val statusHeight = min(layout.statusHeight, maxHeight)
+                    val overflows = layout.messageHeight(spacing, metrics.illustrationSize) > maxHeight
+                    val messageScroll = if (overflows) {
+                        val scroll = rememberScrollState()
+                        LaunchedEffect(state.enteredDigits, state.status::class) { scroll.scrollTo(0) }
+                        Modifier.verticalScroll(scroll, reverseScrolling = true)
+                    } else {
+                        Modifier
+                    }
                     Column(
-                        Modifier.widthIn(max = lockContentWidth(isCompactHeight))
-                            .heightIn(max = maxHeight)
-                            .scrollLockMessage(
-                                state = state,
-                                overflows = layout.messageHeight(spacing, metrics.illustrationSize) > maxHeight,
-                            ),
+                        Modifier.widthIn(max = lockContentWidth(isCompactHeight)).then(messageScroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -267,16 +270,6 @@ private fun BoxWithConstraintsScope.LockContent(
             }
         }
     }
-}
-
-@Composable
-private fun Modifier.scrollLockMessage(state: WooPosLockScreenState, overflows: Boolean): Modifier {
-    if (!overflows) return this
-    val scroll = rememberScrollState()
-    LaunchedEffect(state.enteredDigits, state.status::class) {
-        scroll.scrollTo(0)
-    }
-    return verticalScroll(scroll, reverseScrolling = true)
 }
 
 private fun lockContentWidth(isCompactHeight: Boolean) = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH

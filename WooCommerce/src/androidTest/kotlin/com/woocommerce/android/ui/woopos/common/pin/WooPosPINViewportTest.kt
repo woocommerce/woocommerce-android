@@ -127,23 +127,6 @@ class WooPosPINViewportTest {
     }
 
     @Test
-    fun regularWindowsKeepTheSamePreferredKeySizeAcrossPINFlows() {
-        val scenario = mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK))
-        setScenarioContent(scenario)
-
-        val sizes = listOf(SIZES[1] to PIN_PAD_PHONE_KEY_SIZE, SIZES[4] to PIN_PAD_TABLET_KEY_SIZE)
-        for ((size, expected) in sizes) {
-            for (flow in Flow.entries) {
-                composeTestRule.runOnIdle { scenario.value = Scenario(size, 1f, flow) }
-                val key = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
-                assertThat(key.width.value)
-                    .describedAs("Key size for %s on %s", flow, size)
-                    .isCloseTo(expected.value, offset(1f))
-            }
-        }
-    }
-
-    @Test
     fun regularLockScreenKeepsTheIntroOutsideAScrollingViewport() {
         setScenarioContent(mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK)))
 
@@ -265,6 +248,13 @@ class WooPosPINViewportTest {
         assertApprovalHeadingIsReadable(current)
         assertSingleColumn(current)
         val originalBounds = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
+        if (current.fontScale == 1f) {
+            val width = assertThat(originalBounds.width.value).describedAs("Key size for %s", current)
+            when (current.size) {
+                SIZES[1] -> width.isCloseTo(72f, offset(1f))
+                SIZES[4] -> width.isCloseTo(90f, offset(1f))
+            }
+        }
         for (phase in 1..2) {
             composeTestRule.runOnIdle { scenario.value = current.copy(phase = phase) }
             assertCompleteKeypad(current.copy(phase = phase))
