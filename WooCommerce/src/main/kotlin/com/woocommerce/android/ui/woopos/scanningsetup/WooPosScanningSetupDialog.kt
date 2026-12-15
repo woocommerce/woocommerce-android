@@ -857,13 +857,15 @@ private fun BulletPointItem(text: String) {
 
 @Composable
 private fun ScanningSetupDialogPreviewWrapper(
+    step: ScanningSetupStep,
     content: @Composable () -> Unit
 ) {
     WooPosTheme {
         WooPosDialogWrapper(
             isVisible = true,
             dialogBackgroundContentDescription = "",
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action({}), title = null),
+            header = step.modalHeader(close = WooPosModalHeader.Action({}), back = WooPosModalHeader.Action({})),
+            phoneStyle = WooPosPhoneModalStyle.FullScreen,
             onDismissRequest = {}
         ) {
             content()
@@ -875,7 +877,7 @@ private fun ScanningSetupDialogPreviewWrapper(
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupDialogPreview() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(ScanningSetupStep.DeviceSelection) {
         DeviceSelectionContent(
             step = ScanningSetupStep.DeviceSelection,
             onDeviceSelected = {}
@@ -886,7 +888,7 @@ fun WooPosScanningSetupDialogPreview() {
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupTestScannerStep() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(ScanningSetupStep.TestYourScanner) {
         TestScannerContent(
             message = "Scan the barcode below to test your scanner.",
             barcodeValue = "123456789012",
@@ -897,7 +899,7 @@ fun WooPosScanningSetupTestScannerStep() {
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupTestScannerFailedStep() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(ScanningSetupStep.TestYourScannerScanFailed) {
         TestYourScannerScanFailedContent(
             step = ScanningSetupStep.TestYourScannerScanFailed,
             onPrimaryClick = {},
@@ -908,7 +910,9 @@ fun WooPosScanningSetupTestScannerFailedStep() {
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupTestQRContent() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(
+        ScanningSetupStep.ScannerHIDModeSetup(qrCodeImageRes = R.drawable.ic_woopos_reader_setup_code_star_bsh_20)
+    ) {
         ScannerModeSetupContent(
             onPrimaryClick = {},
             primaryButtonText = "Next",
@@ -921,7 +925,7 @@ fun WooPosScanningSetupTestQRContent() {
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupTestBarcodeContent() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(ScanningSetupStep.TestYourScanner) {
         TestScannerContent(
             message = "Follow the instructions to set up your scanner in HID mode.",
             barcodeValue = "123456789012",
@@ -932,7 +936,7 @@ fun WooPosScanningSetupTestBarcodeContent() {
 @WooPosPreview
 @Composable
 fun WooPosScanningSetupSoftwareKeyboardContent() {
-    ScanningSetupDialogPreviewWrapper {
+    ScanningSetupDialogPreviewWrapper(ScanningSetupStep.SoftwareKeyboardSetup) {
         SoftwareKeyboardSetupContent(
             step = ScanningSetupStep.SoftwareKeyboardSetup,
             onPrimaryClick = {}
