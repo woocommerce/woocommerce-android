@@ -104,9 +104,16 @@ class WooPosRootScreenLockTest {
         composeTestRule.runOnIdle { locked.value = true }
 
         // THEN
-        assertThat(centerPixel()).isEqualTo(Color.Black)
+        assertThat(isLockScreenBlank()).isTrue()
         composeTestRule.runOnIdle { cover.onTopResumedActivityChanged(true) }
-        assertThat(centerPixel()).isNotEqualTo(Color.Black)
+        assertThat(isLockScreenBlank()).isFalse()
+    }
+
+    private fun isLockScreenBlank(): Boolean {
+        val image = composeTestRule.onNodeWithTag(ROOT).captureToImage()
+        val pixels = IntArray(image.width * image.height)
+        image.readPixels(pixels)
+        return Color(pixels.first()).alpha == 1f && pixels.all { it == pixels.first() }
     }
 
     private fun centerPixel(): Color {

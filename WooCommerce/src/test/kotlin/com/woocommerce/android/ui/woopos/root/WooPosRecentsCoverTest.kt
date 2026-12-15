@@ -1,6 +1,9 @@
 package com.woocommerce.android.ui.woopos.root
 
 import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.util.TypedValue
 import androidx.activity.ComponentActivity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -41,6 +44,24 @@ class WooPosRecentsCoverTest {
         assertThat(privacyWindow.isShowing).isFalse()
         assertThat(approval.isShowing).isTrue()
         approval.dismiss()
+    }
+
+    @Test
+    fun `given a light theme, when POS is covered, then the preview matches the opaque window background`() {
+        // GIVEN
+        activity.setTheme(android.R.style.Theme_Material_Light_NoActionBar)
+        val background = TypedValue()
+        activity.theme.resolveAttribute(android.R.attr.colorBackground, background, true)
+        isProtected = true
+
+        // WHEN
+        cover.onTopResumedActivityChanged(false)
+
+        // THEN
+        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
+        val color = (window.decorView.background as ColorDrawable).color
+        assertThat(color).isEqualTo(background.data)
+        assertThat(Color.alpha(color)).isEqualTo(255)
     }
 
     @Test

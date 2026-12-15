@@ -10,9 +10,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.google.android.material.color.MaterialColors
 
 internal class WooPosRecentsCover(
     private val activity: ComponentActivity,
@@ -20,10 +22,13 @@ internal class WooPosRecentsCover(
 ) : DefaultLifecycleObserver {
     private var isTopResumed = false
     private var cover by mutableStateOf<Dialog?>(null)
+    private val backgroundColor by lazy(LazyThreadSafetyMode.NONE) {
+        MaterialColors.getColor(activity, android.R.attr.colorBackground, "WooPosRecentsCover")
+    }
 
     // The inactivity timer can open the lock dialog above an existing cover.
     val lockModifier = Modifier.drawWithContent {
-        if (cover == null) drawContent() else drawRect(Color.Black)
+        if (cover == null) drawContent() else drawRect(Color(backgroundColor))
     }
 
     init {
@@ -51,7 +56,7 @@ internal class WooPosRecentsCover(
         cover = Dialog(activity, android.R.style.Theme_Material_NoActionBar).apply {
             setCancelable(false)
             checkNotNull(window).apply {
-                setBackgroundDrawableResource(android.R.color.black)
+                setBackgroundDrawable(backgroundColor.toDrawable())
                 setWindowAnimations(0)
                 addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             }
