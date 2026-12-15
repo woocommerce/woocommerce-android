@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -34,20 +33,13 @@ fun WooPosExitConfirmationDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_dialog_exit_confirmation_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = title),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
             WooPosText(
                 text = message,
                 style = WooPosTypography.BodyLarge,
