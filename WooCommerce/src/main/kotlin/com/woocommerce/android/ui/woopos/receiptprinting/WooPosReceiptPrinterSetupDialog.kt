@@ -152,7 +152,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     onSearchAgainClicked: () -> Unit,
     onOpenBluetoothSettingsClicked: () -> Unit,
 ) {
-    val phoneStyle = WooPosPhoneModalStyle.FullScreen(title = null)
+    val phoneStyle = WooPosPhoneModalStyle.FullScreen
     val isFullScreen = phoneStyle.resolveFor(currentWooPosBreakpoint()) is WooPosPhoneModalStyle.FullScreen
 
     WooPosDialogWrapper(
@@ -162,7 +162,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss)),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null),
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {

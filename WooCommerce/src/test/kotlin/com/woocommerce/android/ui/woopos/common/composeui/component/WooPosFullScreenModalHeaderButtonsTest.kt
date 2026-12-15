@@ -11,7 +11,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given a close header, when resolving buttons, then nothing is before the title and close is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Close(close))
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Close(close, title = null))
 
         // THEN
         assertThat(result).isEqualTo(
@@ -22,7 +22,9 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given a back and close header, when resolving buttons, then back is before the title and close is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.BackAndClose(back = back, close = close))
+        val result = WooPosFullScreenModalHeaderButtons.of(
+            WooPosModalHeader.BackAndClose(back = back, close = close, title = null)
+        )
 
         // THEN
         assertThat(result).isEqualTo(

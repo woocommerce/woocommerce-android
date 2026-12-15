@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
@@ -45,7 +44,6 @@ private const val ANIMATION_DURATION_MS = 300
 @Composable
 fun WooPosFullScreenModal(
     isVisible: Boolean,
-    title: String?,
     header: WooPosModalHeader,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
@@ -80,7 +78,12 @@ fun WooPosFullScreenModal(
                 color = MaterialTheme.colorScheme.surfaceBright,
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    FullScreenModalHeader(title = title, header = header)
+                    WooPosModalHeaderRow(
+                        header = header,
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .padding(WooPosSpacing.Small.value),
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -143,27 +146,20 @@ internal fun WooPosModalHeaderButton(button: WooPosFullScreenModalHeaderButtons.
 }
 
 @Composable
-private fun FullScreenModalHeader(
-    title: String?,
+internal fun WooPosModalHeaderRow(
     header: WooPosModalHeader,
+    modifier: Modifier = Modifier,
 ) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(header)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(
-                start = WooPosSpacing.Small.value,
-                end = WooPosSpacing.Small.value,
-                top = WooPosSpacing.Small.value,
-                bottom = WooPosSpacing.Small.value,
-            )
             .heightIn(min = WooPosIconSize.XLarge.value),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         HeaderButtonSlot(buttons.leading)
-        when (title) {
+        when (val title = header.title()) {
             null -> Spacer(modifier = Modifier.weight(1f))
             else -> WooPosText(
                 text = title,
@@ -171,8 +167,6 @@ private fun FullScreenModalHeader(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
@@ -180,6 +174,12 @@ private fun FullScreenModalHeader(
         }
         HeaderButtonSlot(buttons.trailing)
     }
+}
+
+private fun WooPosModalHeader.title(): String? = when (this) {
+    WooPosModalHeader.None -> null
+    is WooPosModalHeader.Close -> title
+    is WooPosModalHeader.BackAndClose -> title
 }
 
 @Composable
@@ -198,10 +198,10 @@ fun WooPosFullScreenModalPreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = "Set up barcode scanner",
             header = WooPosModalHeader.BackAndClose(
                 back = WooPosModalHeader.Action(onClick = {}),
                 close = WooPosModalHeader.Action(onClick = {}),
+                title = "Set up barcode scanner",
             ),
             onDismissRequest = {},
         ) {
@@ -225,8 +225,7 @@ fun WooPosFullScreenModalCloseOnlyPreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = "Barcode scanner",
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {})),
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = "Barcode scanner"),
             onDismissRequest = {},
         ) {
             Column(
@@ -249,8 +248,7 @@ fun WooPosFullScreenModalNoTitlePreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            title = null,
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {})),
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = null),
             onDismissRequest = {},
         ) {
             Column(

@@ -7,7 +7,7 @@ sealed interface WooPosPhoneModalStyle {
 
     data object BottomSheet : WooPosPhoneModalStyle
 
-    data class FullScreen(val title: String?) : WooPosPhoneModalStyle
+    data object FullScreen : WooPosPhoneModalStyle
 }
 
 internal fun WooPosPhoneModalStyle.resolveFor(breakpoint: WooPosBreakpoint): WooPosPhoneModalStyle =

@@ -25,7 +25,7 @@ fun WooPosPrintReceiptFailureDialog(
             R.string.woopos_print_receipt_failure_dialog_background_content_description
         ),
         widthFraction = 0.55f,
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss)),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null),
         onDismissRequest = onDismiss,
     ) {
         MessageContent(

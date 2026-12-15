@@ -138,7 +138,7 @@ fun WooPosScanningSetupDialog(
                 onClick = { viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked) },
             ),
         ),
-        phoneStyle = WooPosPhoneModalStyle.FullScreen(title = null),
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_scanning_setup_dialog_content_description
         )
@@ -252,7 +252,7 @@ private fun ScanningSetupStep.modalHeader(
 ): WooPosModalHeader = when (this) {
     ScanningSetupStep.DeviceSelection,
     ScanningSetupStep.SoftwareKeyboardSetup,
-    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close)
+    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close, title = null)
 
     is ScanningSetupStep.ScannerHIDModeSetup,
     is ScanningSetupStep.ScannerPairModeSetup,
@@ -261,7 +261,11 @@ private fun ScanningSetupStep.modalHeader(
     ScanningSetupStep.TestYourScannerTimeout,
     ScanningSetupStep.TestYourScannerScanFailed,
     ScanningSetupStep.ScannerSetupInfo,
-    ScanningSetupStep.ScannerSetupBarcodesOnProducts -> WooPosModalHeader.BackAndClose(back = back, close = close)
+    ScanningSetupStep.ScannerSetupBarcodesOnProducts -> WooPosModalHeader.BackAndClose(
+        back = back,
+        close = close,
+        title = null,
+    )
 }
 
 @Composable
@@ -901,7 +905,7 @@ private fun ScanningSetupDialogPreviewWrapper(
         WooPosDialogWrapper(
             isVisible = true,
             dialogBackgroundContentDescription = "",
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action({})),
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action({}), title = null),
             onDismissRequest = {}
         ) {
             content()

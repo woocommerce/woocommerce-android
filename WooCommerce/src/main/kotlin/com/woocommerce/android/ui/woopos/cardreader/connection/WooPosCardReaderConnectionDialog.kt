@@ -109,9 +109,7 @@ fun WooPosCardReaderConnectionDialog(
     )
 }
 
-internal val cardReaderConnectionPhoneStyle = WooPosPhoneModalStyle.FullScreen(
-    title = null,
-)
+internal val cardReaderConnectionPhoneStyle = WooPosPhoneModalStyle.FullScreen
 
 @Composable
 fun WooPosCardReaderUpdateDialog(
@@ -293,7 +291,7 @@ fun WooPosCardReaderConnectionDialogContent(
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
         header = when (state.showCloseButton) {
-            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss))
+            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null)
             false -> WooPosModalHeader.None
         },
         onDismissRequest = onBackPressed,

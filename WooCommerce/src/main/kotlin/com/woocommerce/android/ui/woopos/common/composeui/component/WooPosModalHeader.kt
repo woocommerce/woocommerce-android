@@ -3,9 +3,9 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 sealed interface WooPosModalHeader {
     data object None : WooPosModalHeader
 
-    data class Close(val close: Action) : WooPosModalHeader
+    data class Close(val close: Action, val title: String?) : WooPosModalHeader
 
-    data class BackAndClose(val back: Action, val close: Action) : WooPosModalHeader
+    data class BackAndClose(val back: Action, val close: Action, val title: String?) : WooPosModalHeader
 
     data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
 }

@@ -96,7 +96,6 @@ fun WooPosDialogWrapper(
             is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
                 modifier = modifier,
                 isVisible = isVisible,
-                title = style.title,
                 header = header,
                 onDismissRequest = onDismissRequest,
                 content = content,
@@ -188,19 +187,11 @@ private fun WooPosCenterDialog(
 
 @Composable
 private fun CenterDialogHeader(header: WooPosModalHeader) {
-    val buttons = WooPosFullScreenModalHeaderButtons.of(header)
     when (header) {
         WooPosModalHeader.None -> Unit
         is WooPosModalHeader.Close,
         is WooPosModalHeader.BackAndClose -> {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                buttons.leading?.let { button ->
-                    Box(modifier = Modifier.align(Alignment.TopStart)) { WooPosModalHeaderButton(button) }
-                }
-                buttons.trailing?.let { button ->
-                    Box(modifier = Modifier.align(Alignment.TopEnd)) { WooPosModalHeaderButton(button) }
-                }
-            }
+            WooPosModalHeaderRow(header)
 
             Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
         }

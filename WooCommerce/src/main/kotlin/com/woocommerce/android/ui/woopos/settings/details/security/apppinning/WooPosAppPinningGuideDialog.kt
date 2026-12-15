@@ -34,10 +34,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -75,14 +73,13 @@ fun WooPosAppPinningGuideDialog(
         widthFraction = 0.55f,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
-        phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest)),
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = title),
         onDismissRequest = onDismissRequest,
         keepBehindLock = true,
     ) {
         GuideContent(
             slide = shownSlide,
-            title = title,
             isPhone = isPhone,
             onSlideChange = { if (slide != null) onSlideChange(it) },
             onClose = onDismissRequest,
@@ -93,7 +90,6 @@ fun WooPosAppPinningGuideDialog(
 @Composable
 private fun GuideContent(
     slide: WooPosAppPinningGuideSlide,
-    title: String,
     isPhone: Boolean,
     onSlideChange: (WooPosAppPinningGuideSlide) -> Unit,
     onClose: () -> Unit,
@@ -106,7 +102,6 @@ private fun GuideContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
-        if (!isPhone) GuideHeader(title)
         Column(
             modifier = Modifier
                 .weight(1f, fill = isPhone)
@@ -189,18 +184,6 @@ private fun Context.openDeviceSettings() {
         false
     }
     if (!opened) Toast.makeText(this, R.string.woopos_app_pinning_guide_settings_unavailable, Toast.LENGTH_LONG).show()
-}
-
-@Composable
-private fun GuideHeader(title: String) {
-    WooPosText(
-        text = title,
-        style = WooPosTypography.Heading,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().semantics { heading() },
-    )
 }
 
 /** Both arrows always take their place, so the illustration stays where it is on the first and last slides. */

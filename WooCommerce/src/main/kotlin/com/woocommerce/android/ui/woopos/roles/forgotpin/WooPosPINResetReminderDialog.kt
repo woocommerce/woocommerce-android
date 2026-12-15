@@ -37,7 +37,7 @@ fun WooPosPINResetReminderDialog(
     WooPosDialogWrapper(
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest)),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
         onDismissRequest = onDismissRequest,
     ) {
         LaunchedEffect(isVisible) { if (isVisible) onShown() }

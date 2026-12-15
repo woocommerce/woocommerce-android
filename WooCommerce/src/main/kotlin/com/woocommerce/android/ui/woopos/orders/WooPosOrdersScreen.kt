@@ -536,7 +536,7 @@ private fun WooPosDiscardRefundChangesDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_refund_discard_changes_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest)),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
         onDismissRequest = onDismissRequest,
     ) {
         Column(

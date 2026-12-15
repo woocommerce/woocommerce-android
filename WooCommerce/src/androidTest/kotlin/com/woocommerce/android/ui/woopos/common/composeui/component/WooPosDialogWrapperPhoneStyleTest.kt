@@ -53,7 +53,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_tapDuringSlideIn_doesNotReachContentBehind() {
         val isVisible = mutableStateOf(false)
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), isVisible = isVisible)
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, isVisible = isVisible)
         composeTestRule.mainClock.autoAdvance = false
 
         isVisible.value = true
@@ -66,7 +66,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_afterExit_tapReachesContentBehind() {
         val isVisible = mutableStateOf(true)
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), isVisible = isVisible)
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, isVisible = isVisible)
         composeTestRule.mainClock.autoAdvance = false
 
         isVisible.value = false
@@ -82,7 +82,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_headerBackAndClose_runSeparateActions() {
         setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
+            phoneStyle = WooPosPhoneModalStyle.FullScreen,
             header = mutableStateOf(backAndClose())
         )
 
@@ -97,7 +97,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_backAppears_titleKeepsItsBounds() {
         val header = mutableStateOf<WooPosModalHeader>(close())
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = header)
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header)
         val closeOnlyBounds = composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()
 
         header.value = backAndClose()
@@ -109,7 +109,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     @Test
     fun fullScreen_systemBackWithStepBack_runsStepBack() {
         setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
+            phoneStyle = WooPosPhoneModalStyle.FullScreen,
             header = mutableStateOf(backAndClose())
         )
 
@@ -122,7 +122,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_systemBackWithoutStepBack_requestsDismiss() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE))
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen)
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -183,15 +183,15 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun tablet_fullScreenStyle_showsCenterDialogWithHeaderButtonsAndNoTitle() {
+    fun tablet_fullScreenStyle_showsCenterDialogWithHeaderButtonsAndTitle() {
         setContent(
-            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
+            phoneStyle = WooPosPhoneModalStyle.FullScreen,
             size = TABLET_SIZE,
             header = mutableStateOf(backAndClose()),
         )
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
-        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
+        composeTestRule.onNodeWithText(TITLE).assertExists()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
 
@@ -251,11 +251,12 @@ class WooPosDialogWrapperPhoneStyleTest {
         }
     }
 
-    private fun close() = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }))
+    private fun close() = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }), title = TITLE)
 
     private fun backAndClose() = WooPosModalHeader.BackAndClose(
         back = WooPosModalHeader.Action(onClick = { backClicks++ }),
         close = WooPosModalHeader.Action(onClick = { closeClicks++ }),
+        title = TITLE,
     )
 
     private companion object {
