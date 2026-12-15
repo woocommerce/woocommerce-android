@@ -59,12 +59,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFullScreenModalHeaderButtons
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -297,28 +297,41 @@ private fun PINSetupHeader(
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
 ) {
+    val buttons = WooPosFullScreenModalHeaderButtons.of(state.modalHeader(onUIEvent, onClose))
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = WooPosIconSize.XLarge.value),
     ) {
-        if ((state as? Entry)?.page == Page.CONFIRM) {
-            WooPosBackButton(
-                modifier = Modifier.align(Alignment.CenterStart),
-                contentDescription = stringResource(R.string.back),
-                enabled = state.canGoBack,
-                onClick = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
-            )
+        buttons.leading?.let { button ->
+            Box(modifier = Modifier.align(Alignment.CenterStart)) { WooPosModalHeaderButton(button) }
         }
-        if (state is Entry) {
-            WooPosCloseButton(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                contentDescription = stringResource(R.string.close),
-                enabled = state.canClose,
-                onClick = onClose,
+        buttons.trailing?.let { button ->
+            Box(modifier = Modifier.align(Alignment.CenterEnd)) { WooPosModalHeaderButton(button) }
+        }
+    }
+}
+
+private fun WooPosSettingsSecurityPINSetupState.modalHeader(
+    onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
+    onClose: () -> Unit,
+): WooPosModalHeader = when (this) {
+    is Entry -> {
+        val close = WooPosModalHeader.Action(onClick = onClose, enabled = canClose)
+        when (page) {
+            Page.CHOOSE -> WooPosModalHeader.Close(close)
+            Page.CONFIRM -> WooPosModalHeader.BackAndClose(
+                back = WooPosModalHeader.Action(
+                    onClick = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
+                    enabled = canGoBack,
+                ),
+                close = close,
             )
         }
     }
+    is Saving,
+    is Completion,
+    AccessUnavailable -> WooPosModalHeader.None
 }
 
 @Composable
