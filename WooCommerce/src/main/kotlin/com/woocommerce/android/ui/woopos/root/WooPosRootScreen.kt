@@ -237,9 +237,9 @@ private fun WooPosRootPINResetReminder(
     WooPosPINResetReminderDialog(
         isVisible = isVisible,
         onShown = viewModel::onShown,
-        onDismissRequest = viewModel::dismiss,
+        onDismissRequest = { viewModel.acknowledge() },
         onConfirm = {
-            if (viewModel.confirm()) {
+            if (viewModel.acknowledge()) {
                 rootController.navigateToSettingsScreen(
                     WooPosSettingsCategory.SECURITY,
                     SecurityOpenSource.RECOVERY_REMINDER
