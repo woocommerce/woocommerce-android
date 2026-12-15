@@ -185,7 +185,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private fun goToTotals() {
-        val itemClickedDataList = getCartItemsDataList()
+        val itemClickedDataList = _state.value.toItemClickedDataList()
         sendEventToParent(ChildToParentEvent.CheckoutClicked(itemClickedDataList))
         _state.value = _state.value.copy(
             cartStatus = CHECKOUT,
@@ -195,29 +195,6 @@ class WooPosCartViewModel @Inject constructor(
             itemClickedDataList.filterIsInstance<WooPosItemsViewModel.ItemClickedData.Product>().size,
             itemClickedDataList.filterIsInstance<WooPosItemsViewModel.ItemClickedData.Coupon>().size
         )
-    }
-
-    private fun getCartItemsDataList(): List<WooPosItemsViewModel.ItemClickedData> {
-        val itemClickedDataList = (_state.value.body as? WooPosCartState.Body.WithItems)?.itemsInCart?.mapNotNull {
-            when (it) {
-                is Product.Simple -> WooPosItemsViewModel.ItemClickedData.Product.Simple(it.id)
-                is Product.Variation -> WooPosItemsViewModel.ItemClickedData.Product.Variation(
-                    productId = it.id,
-                    id = it.variationId
-                )
-
-                is WooPosCartItemViewState.Coupon -> WooPosItemsViewModel.ItemClickedData.Coupon(it.id, it.name)
-                is WooPosCartItemViewState.CustomAmount -> WooPosItemsViewModel.ItemClickedData.CustomAmount(
-                    id = it.itemNumber.toLong(),
-                    name = it.name,
-                    amount = it.amount,
-                    isTaxable = it.isTaxable,
-                )
-                is WooPosCartItemViewState.Loading -> null
-                is WooPosCartItemViewState.Error -> null
-            }
-        } ?: emptyList()
-        return itemClickedDataList
     }
 
     private fun trackCheckoutTapped(productsInCart: Int, couponsInCart: Int) {
@@ -399,7 +376,7 @@ class WooPosCartViewModel @Inject constructor(
             ?.toSet()?.let { couponsToRemove ->
                 removeItemsFromCart(couponsToRemove, WooPosAnalyticsEventConstant.CartSource.ERROR)
             }
-        sendEventToParent(CouponsRemoved(getCartItemsDataList()))
+        sendEventToParent(CouponsRemoved(_state.value.toItemClickedDataList()))
     }
 
     private fun removeNotFoundProductsFromCart(event: ParentToChildrenEvent.RemoveProductsClicked) {
@@ -417,7 +394,7 @@ class WooPosCartViewModel @Inject constructor(
 
         removeItemsFromCart(itemsToRemove, WooPosAnalyticsEventConstant.CartSource.ERROR)
 
-        sendEventToParent(ChildToParentEvent.ProductsRemoved(getCartItemsDataList()))
+        sendEventToParent(ChildToParentEvent.ProductsRemoved(_state.value.toItemClickedDataList()))
     }
 
     private fun handleBackFromCheckoutToCartClicked() {
