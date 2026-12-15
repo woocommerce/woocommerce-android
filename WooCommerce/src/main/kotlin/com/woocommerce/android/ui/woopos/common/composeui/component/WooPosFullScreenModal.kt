@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -40,6 +41,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
 private const val ANIMATION_DURATION_MS = 300
+private const val HEADER_TITLE_FADE_MS = 300
 
 @Composable
 fun WooPosFullScreenModal(
@@ -159,18 +161,25 @@ internal fun WooPosModalHeaderRow(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         HeaderButtonSlot(buttons.leading)
-        when (val title = header.title()) {
-            null -> Spacer(modifier = Modifier.weight(1f))
-            else -> WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
+        Crossfade(
+            targetState = header.title(),
+            modifier = Modifier.weight(1f),
+            animationSpec = tween(HEADER_TITLE_FADE_MS),
+            label = "modal_header_title",
+        ) { title ->
+            when (title) {
+                null -> Spacer(modifier = Modifier.fillMaxWidth())
+                else -> WooPosText(
+                    text = title,
+                    style = WooPosTypography.Heading,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { heading() },
+                )
+            }
         }
         HeaderButtonSlot(buttons.trailing)
     }
