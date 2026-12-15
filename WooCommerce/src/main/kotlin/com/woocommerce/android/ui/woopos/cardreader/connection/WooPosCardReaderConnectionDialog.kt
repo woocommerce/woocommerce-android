@@ -540,11 +540,9 @@ private fun ReaderFoundContent(
                     text = stringResource(R.string.woopos_card_reader_connect_button),
                     onClick = onConnectClicked,
                 ),
-                secondaryActions = listOf(
-                    WooPosDialogAction(
-                        text = stringResource(R.string.woopos_card_reader_keep_searching_button),
-                        onClick = onKeepSearchingClicked,
-                    ),
+                secondaryAction = WooPosDialogAction(
+                    text = stringResource(R.string.woopos_card_reader_keep_searching_button),
+                    onClick = onKeepSearchingClicked,
                 ),
             )
         },

@@ -360,7 +360,7 @@ private fun SetupActions(
 
         WooPosDialogActions(
             primaryAction = primaryButton,
-            secondaryActions = listOfNotNull(secondaryButton),
+            secondaryAction = secondaryButton,
         )
     }
 }
