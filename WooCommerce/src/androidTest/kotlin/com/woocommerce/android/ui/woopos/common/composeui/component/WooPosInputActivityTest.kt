@@ -137,30 +137,45 @@ class WooPosInputActivityTest {
 
     @Test
     fun couponDescriptionEditsReachTheHostingActivity() {
-        showCouponContent {
+        checkCouponEdit("discount") { value, onChange ->
             SimpleTextEditorScreen(
                 screenTitle = "",
-                text = "",
+                text = value,
                 hint = "",
                 strategy = SimpleTextEditorStrategy.SEND_RESULT_ON_CONFIRMATION,
-                onTextChanged = {},
+                onTextChanged = onChange,
                 onDonePressed = {},
                 onBackPressed = {},
             )
         }
-
-        composeTestRule.onNode(hasSetTextAction()).performTextInput("discount")
-
-        assertInteraction()
     }
 
     @Test
     fun couponCategorySearchEditsReachTheHostingActivity() {
-        showCouponContent { WCSearchField(value = "", onValueChange = {}) }
+        checkCouponEdit("sale") { value, onChange ->
+            WCSearchField(value = value, onValueChange = onChange)
+        }
+    }
 
-        composeTestRule.onNode(hasSetTextAction()).performTextInput("sale")
+    private fun checkCouponEdit(
+        input: String,
+        content: @Composable (String, (String) -> Unit) -> Unit,
+    ) {
+        var value by mutableStateOf("")
+        showCouponContent { content(value) { value = it } }
+        val field = composeTestRule.onNode(hasSetTextAction()).performClick()
+        composeTestRule.runOnIdle { couponInteractions = 0 }
 
-        assertInteraction()
+        field.performTextInput(input)
+
+        val reportsAfterEdit = composeTestRule.runOnIdle {
+            assertThat(value).isEqualTo(input)
+            assertThat(couponInteractions).isGreaterThan(0)
+            couponInteractions
+        }
+        field.performTextInputSelection(TextRange(0, 2))
+
+        composeTestRule.runOnIdle { assertThat(couponInteractions).isEqualTo(reportsAfterEdit) }
     }
 
     @Test
