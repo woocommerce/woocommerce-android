@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.view.MotionEvent
-import android.view.Window
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -54,14 +52,9 @@ class WooPosCouponCreationActivity :
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
             val window = (f as? DialogFragment)?.dialog?.window ?: return
             val callback = window.callback ?: return
-            if (callback !is DialogInteractions) window.callback = DialogInteractions(callback)
-        }
-    }
-
-    private inner class DialogInteractions(private val original: Window.Callback) : Window.Callback by original {
-        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) onUserInteraction()
-            return original.dispatchTouchEvent(event)
+            if (callback !is WooPosDialogInteractions) {
+                window.callback = WooPosDialogInteractions(callback, ::onUserInteraction)
+            }
         }
     }
 
