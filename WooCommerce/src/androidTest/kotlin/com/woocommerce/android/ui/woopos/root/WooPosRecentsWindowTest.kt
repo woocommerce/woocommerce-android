@@ -7,11 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -44,19 +41,15 @@ class WooPosRecentsWindowTest {
     fun inactivityLockWaitsForPosToRegainTopPosition() {
         val locked = mutableStateOf(false)
         setProtectedContent {
-            WooPosRootScreen(
-                state = WooPosLockScreenState(isLocked = locked.value),
-                onUIEvent = {},
-                lockModifier = Modifier.testTag("lock"),
-            ) {}
+            WooPosRootScreen(WooPosLockScreenState(isLocked = locked.value), onUIEvent = {}) {}
         }
 
         setTopResumed(false)
         composeTestRule.runOnIdle { locked.value = true }
 
-        composeTestRule.onNodeWithTag("lock").assertDoesNotExist()
+        composeTestRule.onNode(isDialog()).assertDoesNotExist()
         setTopResumed(true)
-        composeTestRule.onNodeWithTag("lock").assertExists()
+        composeTestRule.onNode(isDialog()).assertExists()
     }
 
     @Test

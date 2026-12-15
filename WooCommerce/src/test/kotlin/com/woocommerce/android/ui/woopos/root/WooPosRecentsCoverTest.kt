@@ -33,9 +33,7 @@ class WooPosRecentsCoverTest {
         val approval = Dialog(activity).apply { show() }
 
         // WHEN
-        isProtected = true
-        cover.onTopResumedActivityChanged(false)
-        val privacyWindow = ShadowDialog.getLatestDialog()
+        val privacyWindow = showCover()
 
         // THEN
         assertThat(privacyWindow).isNotSameAs(approval)
@@ -52,13 +50,11 @@ class WooPosRecentsCoverTest {
         activity.setTheme(android.R.style.Theme_Material_Light_NoActionBar)
         val background = TypedValue()
         activity.theme.resolveAttribute(android.R.attr.colorBackground, background, true)
-        isProtected = true
 
         // WHEN
-        cover.onTopResumedActivityChanged(false)
+        val window = checkNotNull(showCover().window)
 
         // THEN
-        val window = checkNotNull(ShadowDialog.getLatestDialog().window)
         val color = (window.decorView.background as ColorDrawable).color
         assertThat(color).isEqualTo(background.data)
         assertThat(Color.alpha(color)).isEqualTo(255)
@@ -89,9 +85,7 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given a live preview, when protection changes, then there is at most one cover`() {
         // GIVEN
-        isProtected = true
-        cover.onTopResumedActivityChanged(false)
-        val initial = ShadowDialog.getLatestDialog()
+        val initial = showCover()
 
         // WHEN
         cover.update()
@@ -106,8 +100,7 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given stopped POS, when a late lock arrives, then the window stays closed`() {
         // GIVEN
-        isProtected = true
-        cover.onTopResumedActivityChanged(false)
+        showCover()
         controller.pause().stop()
         assertThat(ShadowDialog.getLatestDialog().isShowing).isFalse()
 
@@ -121,9 +114,7 @@ class WooPosRecentsCoverTest {
     @Test
     fun `given a translucent activity over POS, when protection updates, then the paused register stays visible`() {
         // GIVEN
-        isProtected = true
-        cover.onTopResumedActivityChanged(false)
-        val preview = ShadowDialog.getLatestDialog()
+        val preview = showCover()
         controller.pause()
 
         // WHEN
@@ -158,5 +149,11 @@ class WooPosRecentsCoverTest {
 
         // THEN
         assertThat(ShadowDialog.getLatestDialog()).isNull()
+    }
+
+    private fun showCover(): Dialog {
+        isProtected = true
+        cover.onTopResumedActivityChanged(false)
+        return ShadowDialog.getLatestDialog()
     }
 }

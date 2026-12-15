@@ -22,9 +22,6 @@ internal class WooPosRecentsCover(
 ) : DefaultLifecycleObserver {
     private var isTopResumed = false
     private var cover by mutableStateOf<Dialog?>(null)
-    private val backgroundColor by lazy(LazyThreadSafetyMode.NONE) {
-        MaterialColors.getColor(activity, android.R.attr.colorBackground, "WooPosRecentsCover")
-    }
 
     val isShowing: Boolean
         get() = cover != null
@@ -46,11 +43,9 @@ internal class WooPosRecentsCover(
     fun update() {
         val canShow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             activity.lifecycle.currentState == Lifecycle.State.RESUMED && !activity.isFinishing
-        if (!canShow || isTopResumed || !isProtected()) {
-            hide()
-            return
-        }
+        if (!canShow || isTopResumed || !isProtected()) return hide()
         if (cover != null) return
+        val backgroundColor = MaterialColors.getColor(activity, android.R.attr.colorBackground, "WooPosRecentsCover")
         cover = Dialog(activity, android.R.style.Theme_Material_NoActionBar).apply {
             setCancelable(false)
             checkNotNull(window).apply {
