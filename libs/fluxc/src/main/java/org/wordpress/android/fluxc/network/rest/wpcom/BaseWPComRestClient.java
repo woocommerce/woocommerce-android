@@ -22,6 +22,8 @@ import org.wordpress.android.fluxc.store.AccountStore.AuthenticateErrorPayload;
 import org.wordpress.android.fluxc.utils.ErrorUtils.OnUnexpectedError;
 import org.wordpress.android.util.LanguageUtils;
 
+import androidx.annotation.NonNull;
+
 public abstract class BaseWPComRestClient {
     private AccessToken mAccessToken;
     private final RequestQueue mRequestQueue;
@@ -79,6 +81,20 @@ public abstract class BaseWPComRestClient {
         }
         // TODO: If !mAccountToken.exists() then trigger the mOnAuthFailedListener
         return addRequest(setRequestAuthParams(request, true));
+    }
+
+    /**
+     * Adds a request authenticated with the given token, without reading or changing the stored access token.
+     * Auth failures are reported in the returned error instead of being dispatched.
+     */
+    public Request addWithAccessToken(WPComGsonRequest request, @NonNull String accessToken) {
+        addLocaleToRequest(request);
+        request.setShouldCache(false);
+        request.setOnAuthFailedListener(authError -> { });
+        request.setOnJetpackTunnelTimeoutListener(mOnJetpackTunnelTimeoutListener);
+        request.setUserAgent(mUserAgent.getApiUserAgent());
+        request.setAccessToken(accessToken);
+        return addRequest(request);
     }
 
     protected Request addUnauthedRequest(AccountSocialRequest request) {

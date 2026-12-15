@@ -6,6 +6,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import com.android.volley.Request;
+
 import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 import org.wordpress.android.fluxc.Dispatcher;
@@ -114,6 +116,31 @@ public class AccountStoreTest {
         assertThat(payload2.isError()).isFalse();
         payload2.error = new BaseNetworkError(GenericErrorType.NETWORK_ERROR);
         assertThat(payload2.isError()).isTrue();
+    }
+
+    @Test
+    public void testFetchAccountDelegatesToRestClientWithoutChangingState() {
+        Dispatcher dispatcher = Mockito.mock(Dispatcher.class);
+        AccountRestClient restClient = getMockRestClient();
+        AccessToken accessToken = Mockito.mock(AccessToken.class);
+        Request request = Mockito.mock(Request.class);
+        Mockito.when(restClient.fetchAccount(Mockito.eq("magic-token"), Mockito.any())).thenReturn(request);
+        AccountModel storedAccount = new AccountModel();
+        storedAccount.setUserName("stored-user");
+        mAccountStorePersistence.insertOrUpdateDefaultAccount(storedAccount);
+        AccountStore testStore = new AccountStore(dispatcher, restClient, getMockSelfHostedEndpointFinder(),
+                getMockAuthenticator(), accessToken, mAccountStorePersistence);
+        AccountModel accountBefore = testStore.getAccount();
+
+        Request returned = testStore.fetchAccount("magic-token", payload -> { });
+
+        assertThat(returned).isSameAs(request);
+        Mockito.verify(restClient).fetchAccount(Mockito.eq("magic-token"), Mockito.any());
+        assertThat(testStore.getAccount()).isSameAs(accountBefore);
+        assertThat(mAccountStorePersistence.getDefaultAccount().getUserName()).isEqualTo("stored-user");
+        Mockito.verifyNoInteractions(accessToken);
+        Mockito.verify(dispatcher, Mockito.never()).emitChange(Mockito.any());
+        Mockito.verify(dispatcher, Mockito.never()).dispatch(Mockito.any());
     }
 
     private AccountRestClient getMockRestClient() {
