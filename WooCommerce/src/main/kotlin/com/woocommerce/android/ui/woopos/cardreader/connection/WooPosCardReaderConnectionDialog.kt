@@ -267,7 +267,27 @@ private fun WooPosCardReaderDialogInternal(
 private fun WooPosCardReaderConnectionState.headerTitle(): String? = when (this) {
     is WooPosCardReaderConnectionState.MultipleReadersFound ->
         stringResource(R.string.woopos_card_reader_multiple_found_title)
-    else -> null
+    WooPosCardReaderConnectionState.Scanning,
+    is WooPosCardReaderConnectionState.RemoteTapToPayExplainer,
+    is WooPosCardReaderConnectionState.ScanningFailed,
+    is WooPosCardReaderConnectionState.BluetoothDisabled,
+    is WooPosCardReaderConnectionState.LocationDisabled,
+    is WooPosCardReaderConnectionState.MissingLocationPermission,
+    is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
+    is WooPosCardReaderConnectionState.MissingBluetoothPermission,
+    is WooPosCardReaderConnectionState.ReaderFound,
+    WooPosCardReaderConnectionState.Connecting,
+    is WooPosCardReaderConnectionState.ConnectingFailed,
+    WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
+    WooPosCardReaderConnectionState.InvalidMerchantAddress,
+    WooPosCardReaderConnectionState.InvalidPostalCode,
+    is WooPosCardReaderConnectionState.Connected,
+    is WooPosCardReaderConnectionState.UpdateRequired,
+    is WooPosCardReaderConnectionState.UpdateAvailable,
+    WooPosCardReaderConnectionState.UpdateCompleted,
+    is WooPosCardReaderConnectionState.UpdateFailed,
+    is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
+    is WooPosCardReaderConnectionState.OnboardingError -> null
 }
 
 private val WooPosCardReaderConnectionState.isFlowCompleted: Boolean
