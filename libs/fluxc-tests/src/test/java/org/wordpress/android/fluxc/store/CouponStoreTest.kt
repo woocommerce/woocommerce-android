@@ -210,4 +210,41 @@ class CouponStoreTest {
         assertThat(couponReport.amount).isEqualByComparingTo(BigDecimal.TEN)
         assertThat(couponReport.ordersCount).isEqualTo(2)
     }
+
+    @Test
+    fun `given a stored coupon, when getCouponByCode with different case, then returns it`() = test {
+        val stored = CouponWithEmails(expectedCoupon, listOf(expectedEmail))
+        whenever(couponsDao.getCouponByCode(site.localId(), "code")).thenReturn(stored)
+
+        val result = couponStore.getCouponByCode(site, "code")
+
+        assertThat(result).isEqualTo(stored)
+    }
+
+    @Test
+    fun `given no stored coupon, when remote search returns an exact match, then returns it`() = test {
+        val remoteMatch = CouponWithEmails(expectedCoupon, listOf(expectedEmail))
+        val partial = CouponWithEmails(expectedCoupon.copy(id = RemoteId(2L), code = "CODE2"), emptyList())
+        whenever(couponsDao.getCouponByCode(site.localId(), "code")).thenReturn(null)
+        whenever(restClient.fetchCoupons(site, CouponStore.DEFAULT_PAGE, CouponStore.DEFAULT_PAGE_SIZE, "code"))
+            .thenReturn(WooPayload(arrayOf(couponDto, couponDto.copy(id = 2L, code = "CODE2"))))
+        whenever(couponsDao.getCoupons(any(), any())).thenReturn(listOf(partial, remoteMatch))
+
+        val result = couponStore.getCouponByCode(site, "code")
+
+        assertThat(result).isEqualTo(remoteMatch)
+    }
+
+    @Test
+    fun `given no stored coupon, when remote search returns only partial matches, then returns null`() = test {
+        val partial = CouponWithEmails(expectedCoupon.copy(id = RemoteId(2L), code = "CODE2"), emptyList())
+        whenever(couponsDao.getCouponByCode(site.localId(), "code")).thenReturn(null)
+        whenever(restClient.fetchCoupons(site, CouponStore.DEFAULT_PAGE, CouponStore.DEFAULT_PAGE_SIZE, "code"))
+            .thenReturn(WooPayload(arrayOf(couponDto.copy(id = 2L, code = "CODE2"))))
+        whenever(couponsDao.getCoupons(any(), any())).thenReturn(listOf(partial))
+
+        val result = couponStore.getCouponByCode(site, "code")
+
+        assertThat(result).isNull()
+    }
 }

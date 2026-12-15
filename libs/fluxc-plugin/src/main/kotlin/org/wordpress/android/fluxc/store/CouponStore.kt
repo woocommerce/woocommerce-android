@@ -261,6 +261,13 @@ class CouponStore @Inject constructor(
         return couponsDao.getCoupons(site.localId(), couponIds.map { RemoteId(it) })
     }
 
+    suspend fun getCouponByCode(site: SiteModel, code: String): CouponWithEmails? {
+        couponsDao.getCouponByCode(site.localId(), code)?.let { return it }
+        val result = searchCoupons(site, code)
+        if (result.isError) return null
+        return result.model?.coupons?.firstOrNull { it.coupon.code.equals(code, ignoreCase = true) }
+    }
+
     data class CouponSearchResult(
         val coupons: List<CouponWithEmails>,
         val canLoadMore: Boolean
