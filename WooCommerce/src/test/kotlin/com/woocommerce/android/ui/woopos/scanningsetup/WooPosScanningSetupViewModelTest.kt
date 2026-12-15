@@ -466,7 +466,6 @@ class WooPosScanningSetupViewModelTest {
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_hid_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_hid_message)
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -488,7 +487,6 @@ class WooPosScanningSetupViewModelTest {
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_scanner_pair_mode_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_scanner_pair_mode_message)
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -519,7 +517,6 @@ class WooPosScanningSetupViewModelTest {
             )
         )
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         assertThat(step.bluetoothSettingsButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_go_to_settings)
     }
 
@@ -549,7 +546,6 @@ class WooPosScanningSetupViewModelTest {
         // THEN
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_test_scanner_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_test_scanner_message)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -611,7 +607,6 @@ class WooPosScanningSetupViewModelTest {
             R.string.woopos_scanning_setup_info_bullet_3
         )
         assertThat(step.infoTextRes).isEqualTo(R.string.woopos_scanning_setup_info_text)
-        assertThat(step.backButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         assertThat(step.nextButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
     }
 
@@ -660,7 +655,6 @@ class WooPosScanningSetupViewModelTest {
             assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_title)
             assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_message)
             assertThat(step.doneButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_done)
-            assertThat(step.backButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         }
 
     @Test

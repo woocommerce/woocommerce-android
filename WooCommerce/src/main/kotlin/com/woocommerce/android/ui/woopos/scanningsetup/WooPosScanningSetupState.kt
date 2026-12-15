@@ -109,10 +109,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val primaryButtonTextRes = R.string.woopos_scanning_setup_button_next
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
         }
 
         @Parcelize
@@ -130,10 +126,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val primaryButtonTextRes = R.string.woopos_scanning_setup_button_next
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
         }
 
         @Parcelize
@@ -159,10 +151,6 @@ data class WooPosScanningSetupState(
 
             @get:StringRes
             @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
-
-            @get:StringRes
-            @IgnoredOnParcel
             val bluetoothSettingsButtonTextRes = R.string.woopos_scanning_setup_go_to_settings
         }
 
@@ -177,10 +165,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val messageRes = R.string.woopos_scanning_setup_test_scanner_message
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
         }
 
         @Parcelize
@@ -194,10 +178,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val messageRes = R.string.woopos_scanning_setup_timeout_message
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
         }
 
         @Parcelize
@@ -213,10 +193,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val primaryButtonTextRes = R.string.woopos_scanning_setup_button_retry
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val secondaryButtonTextRes = R.string.woopos_scanning_setup_button_back
         }
 
         @Parcelize
@@ -247,10 +223,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val infoTextRes = R.string.woopos_scanning_setup_info_text
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val backButtonTextRes = R.string.woopos_scanning_setup_button_back
 
             @get:StringRes
             @IgnoredOnParcel
@@ -303,10 +275,6 @@ data class WooPosScanningSetupState(
             @get:StringRes
             @IgnoredOnParcel
             val messageRes = R.string.woopos_scanning_setup_barcodes_on_products_message
-
-            @get:StringRes
-            @IgnoredOnParcel
-            val backButtonTextRes = R.string.woopos_scanning_setup_button_back
 
             @get:StringRes
             @IgnoredOnParcel
