@@ -340,6 +340,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                         parentViewModel.hideRefreshingIndicator()
                     }
+
+                    is LoadStatsResult.PreviousRevenueStats -> Unit
                 }
             }
 
