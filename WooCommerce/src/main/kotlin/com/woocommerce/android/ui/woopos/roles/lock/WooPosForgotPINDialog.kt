@@ -38,10 +38,7 @@ internal fun WooPosForgotPINDialog(
     WooPosDialogWrapper(
         isVisible = state != WooPosForgotPINState.HIDDEN,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        header = WooPosModalHeader.Close(
-            WooPosModalHeader.Action(onClick = onCancel, enabled = !isSigningOut),
-            title = null,
-        ),
+        header = WooPosModalHeader.None,
         onDismissRequest = onCancel,
     ) {
         Column(
