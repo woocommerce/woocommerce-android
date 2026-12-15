@@ -15,6 +15,7 @@
 - [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
 - [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
+- [Internal] Login: magic login links now verify the WordPress.com account before storing the token, ask for confirmation when signed out and not requested from the app, and require Jetpack setup links to match the requested account [https://github.com/woocommerce/woocommerce-android/pull/17084]
 
 
 26.3
