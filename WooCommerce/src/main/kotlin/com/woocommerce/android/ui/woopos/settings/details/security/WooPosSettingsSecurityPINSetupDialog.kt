@@ -46,11 +46,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -62,14 +60,12 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFullScreenModalHeaderButtons
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -167,10 +163,10 @@ private fun PINSetupPhoneContent(
     onClose: () -> Unit,
     onSetUpAppPinning: () -> Unit,
 ) {
-    WooPosPINPhoneLayout(header = { PINSetupHeader(state, onUIEvent, onClose) }) {
+    WooPosPINPhoneLayout(header = { PINSetupHeader(state, chooseTitle, confirmTitle, onUIEvent, onClose) }) {
         val bodyHeight = maxHeight
         when (state) {
-            is Entry -> PINSetupPhoneEntry(state, chooseTitle, confirmTitle, onUIEvent)
+            is Entry -> PINSetupPhoneEntry(state, onUIEvent)
             is Saving, AccessUnavailable -> PINSetupProgress()
             is Completion -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 PINSetupCompletion(state, onUIEvent, onClose, onSetUpAppPinning, bodyHeight)
@@ -182,15 +178,11 @@ private fun PINSetupPhoneContent(
 @Composable
 private fun BoxWithConstraintsScope.PINSetupPhoneEntry(
     state: Entry,
-    chooseTitle: String,
-    confirmTitle: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
 ) {
     val isShort = maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT
     PINSetupEntryLayout(
         state,
-        chooseTitle,
-        confirmTitle,
         PIN_PAD_PHONE_KEY_SIZE,
         if (isShort) PHONE_COMPACT_STATUS_HEIGHT else PHONE_STATUS_HEIGHT,
         onUIEvent,
@@ -200,8 +192,6 @@ private fun BoxWithConstraintsScope.PINSetupPhoneEntry(
 @Composable
 private fun PINSetupEntryLayout(
     entry: Entry,
-    chooseTitle: String,
-    confirmTitle: String,
     preferredKeySize: Dp,
     minimumStatusHeight: Dp,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
@@ -211,27 +201,8 @@ private fun PINSetupEntryLayout(
         preferredKeySize = preferredKeySize,
         preferredSpacing = WooPosSpacing.Large.value,
         modifier = modifier.fillMaxWidth(),
-        messageHeight = { width, spacing ->
-            pinSetupTitleHeight(width, chooseTitle, confirmTitle) +
-                pinSetupStatusLayout(width, minimumStatusHeight).height + spacing
-        },
-        message = { spacing ->
-            val titleHeight = pinSetupTitleHeight(maxWidth, chooseTitle, confirmTitle)
-            val statusLayout = pinSetupStatusLayout(maxWidth, minimumStatusHeight)
-            Column(
-                modifier = Modifier.heightIn(max = maxHeight),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                Box(
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).heightIn(min = titleHeight),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    PINSetupTitle(if (entry.page == Page.CONFIRM) confirmTitle else chooseTitle)
-                }
-                PINSetupStatus(entry, statusLayout)
-            }
-        },
+        messageHeight = { width, _ -> pinSetupStatusLayout(width, minimumStatusHeight).height },
+        message = { _ -> PINSetupStatus(entry, pinSetupStatusLayout(maxWidth, minimumStatusHeight)) },
         keypad = { keySize -> PINSetupKeypad(entry, onUIEvent, keySize) },
     )
 }
@@ -255,12 +226,10 @@ private fun PINSetupDialogContent(
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PINSetupHeader(state, onUIEvent, onClose)
+            PINSetupHeader(state, chooseTitle, confirmTitle, onUIEvent, onClose)
             when (state) {
                 is Entry -> PINSetupEntryLayout(
                     entry = state,
-                    chooseTitle = chooseTitle,
-                    confirmTitle = confirmTitle,
                     preferredKeySize = PIN_PAD_TABLET_KEY_SIZE,
                     minimumStatusHeight = STATUS_MIN_HEIGHT,
                     onUIEvent = onUIEvent,
@@ -294,60 +263,37 @@ private fun PINSetupProgress() {
 @Composable
 private fun PINSetupHeader(
     state: WooPosSettingsSecurityPINSetupState,
+    chooseTitle: String,
+    confirmTitle: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
 ) {
-    val buttons = WooPosFullScreenModalHeaderButtons.of(state.modalHeader(onUIEvent, onClose))
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = WooPosIconSize.XLarge.value),
-    ) {
-        buttons.leading?.let { button ->
-            Box(modifier = Modifier.align(Alignment.CenterStart)) { WooPosModalHeaderButton(button) }
-        }
-        buttons.trailing?.let { button ->
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) { WooPosModalHeaderButton(button) }
-        }
-    }
+    WooPosModalHeaderRow(state.modalHeader(chooseTitle, confirmTitle, onUIEvent, onClose))
 }
 
 private fun WooPosSettingsSecurityPINSetupState.modalHeader(
+    chooseTitle: String,
+    confirmTitle: String,
     onUIEvent: (WooPosSettingsSecurityPINSetupUIEvent) -> Unit,
     onClose: () -> Unit,
 ): WooPosModalHeader = when (this) {
     is Entry -> {
         val close = WooPosModalHeader.Action(onClick = onClose, enabled = canClose)
         when (page) {
-            Page.CHOOSE -> WooPosModalHeader.Close(close, title = null)
+            Page.CHOOSE -> WooPosModalHeader.Close(close, title = chooseTitle)
             Page.CONFIRM -> WooPosModalHeader.BackAndClose(
                 back = WooPosModalHeader.Action(
                     onClick = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
                     enabled = canGoBack,
                 ),
                 close = close,
-                title = null,
+                title = confirmTitle,
             )
         }
     }
     is Saving,
     is Completion,
     AccessUnavailable -> WooPosModalHeader.None
-}
-
-@Composable
-private fun PINSetupTitle(title: String, modifier: Modifier = Modifier) {
-    WooPosText(
-        text = title,
-        style = WooPosTypography.Heading,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = modifier.semantics {
-            heading()
-            liveRegion = LiveRegionMode.Polite
-        },
-    )
 }
 
 @Composable
@@ -452,12 +398,6 @@ private fun pinSetupStatusLayout(width: Dp, minimumHeight: Dp): PINSetupStatusLa
     val messageSpace = errorHeight + WooPosSpacing.XSmall.value
     val height = maxOf(minimumHeight, PIN_DOT_SIZE + messageSpace)
     return PINSetupStatusLayout(height, height - messageSpace)
-}
-
-@Composable
-private fun pinSetupTitleHeight(width: Dp, chooseTitle: String, confirmTitle: String): Dp {
-    val style = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
-    return pinSetupTextHeight(width, style, listOf(chooseTitle, confirmTitle))
 }
 
 @Composable
