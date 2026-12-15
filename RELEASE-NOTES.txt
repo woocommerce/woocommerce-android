@@ -5,7 +5,7 @@
 26.4
 -----
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
-- [*] [POS] Barcode scanner setup now has Back in the header from the second step, and POS dialogs show their title in the header when it is the first line [https://github.com/woocommerce/woocommerce-android/pull/17059]
+- [*] [POS] Barcode scanner setup now has Back in the header from the second step, and the scanner setup, exit confirmation, refund details and app pinning guide show their title in the header [https://github.com/woocommerce/woocommerce-android/pull/17059]
 - [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 - [*] [POS] Card reader connection errors and receipt printer setup now close with the X in the header instead of a Cancel button [https://github.com/woocommerce/woocommerce-android/pull/17033]
