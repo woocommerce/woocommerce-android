@@ -100,7 +100,12 @@ class MagicLinkInterceptViewModel @Inject constructor(
     private fun runPreFlightLookup(token: String, isJetpackSetupLink: Boolean) {
         launch {
             _viewState.value = ViewState.Loading(isCancellable = true)
-            when (val result = magicLinkInterceptRepository.fetchPreFlightAccountInfo(token)) {
+            val result = magicLinkInterceptRepository.fetchPreFlightAccountInfo(token)
+            if (!isJetpackSetupLink && isLoggedInSession()) {
+                ignoreMagicLink(R.string.magic_link_ignored_logged_in)
+                return@launch
+            }
+            when (result) {
                 is MagicLinkAccountLookupResult.Success -> if (isJetpackSetupLink) {
                     handleJetpackSetupAccount(token, result.account)
                 } else {
@@ -146,15 +151,17 @@ class MagicLinkInterceptViewModel @Inject constructor(
     }
 
     private fun admitLoggedOutAndStoreToken(token: String, clearPendingLoginRequest: Boolean) {
-        val isLoggedIn = magicLinkInterceptRepository.hasWpComToken() ||
-            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords
-        if (isLoggedIn) {
+        if (isLoggedInSession()) {
             ignoreMagicLink(R.string.magic_link_ignored_logged_in)
             return
         }
         if (clearPendingLoginRequest) appPrefsWrapper.clearLoginMagicLinkRequest()
         admitAndStoreToken(token)
     }
+
+    private fun isLoggedInSession(): Boolean =
+        magicLinkInterceptRepository.hasWpComToken() ||
+            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords
 
     private fun admitAndStoreToken(token: String) {
         isLinkAdmitted = true

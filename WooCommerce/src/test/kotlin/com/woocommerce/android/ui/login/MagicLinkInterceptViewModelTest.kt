@@ -41,7 +41,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         on { fetchPreFlightAccountInfo(AUTH_TOKEN) } doReturn MagicLinkAccountLookupResult.Success(ACCOUNT)
     }
     private val appPrefsWrapper: AppPrefsWrapper = mock {
-        on { jetpackSetupMagicLinkRequestedAccount } doReturn ""
         on { loginMagicLinkRequestedAccount } doReturn ""
     }
     private val selectedSite: SelectedSite = mock {
@@ -449,6 +448,28 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             assertThat(events.last()).isEqualTo(
                 MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
             )
+            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
+        }
+
+    @Test
+    fun `given logged out lookup and user signs in during pre-flight, when lookup finishes, then ignore as logged in`() =
+        testBlocking {
+            setup {
+                givenLoggedOut()
+                whenever(magicLinkInterceptRepository.fetchPreFlightAccountInfo(AUTH_TOKEN)).doSuspendableAnswer {
+                    whenever(magicLinkInterceptRepository.hasWpComToken()).thenReturn(true)
+                    MagicLinkAccountLookupResult.Success(ACCOUNT)
+                }
+            }
+
+            val events = viewModel.event.runAndCaptureValues {
+                viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
+            }
+
+            assertThat(events.last()).isEqualTo(
+                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
+            )
+            assertThat(viewModel.viewState.value).isNotInstanceOf(ViewState.ConfirmAccount::class.java)
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
         }
 
