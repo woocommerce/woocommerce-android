@@ -7,20 +7,23 @@ internal class WooPosLockKeyFilter {
 
     fun onKeyEvent(event: KeyEvent): Boolean {
         val isKeyDown = event.action == KeyEvent.ACTION_DOWN
+        val isNewPress = isKeyDown && event.repeatCount == 0
         return when {
             event.keyCode in ACTIVATION_KEYS -> isKeyDown && focusMovesBeforeActivation > 0
             event.keyCode in FOCUS_KEYS -> {
-                if (isKeyDown && focusMovesBeforeActivation > 0) focusMovesBeforeActivation--
+                if (isNewPress && focusMovesBeforeActivation > 0) focusMovesBeforeActivation--
                 false
             }
             // A scan can end with Tab and Enter, so its Tab alone must not let the Enter press the focused key.
             event.isPrintingKey -> {
-                focusMovesBeforeActivation = FOCUS_MOVES_AFTER_TYPING
+                if (isKeyDown) focusMovesBeforeActivation = FOCUS_MOVES_AFTER_TYPING
                 true
             }
             else -> event.keyCode == KeyEvent.KEYCODE_DEL
         }
     }
+
+    fun onUnhandledKeyEvent(event: KeyEvent): Boolean = event.isPrintingKey && onKeyEvent(event)
 
     private companion object {
         const val FOCUS_MOVES_AFTER_TYPING = 2

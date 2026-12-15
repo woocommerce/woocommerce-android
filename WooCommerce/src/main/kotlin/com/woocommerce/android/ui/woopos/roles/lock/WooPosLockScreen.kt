@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -62,9 +63,11 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -129,6 +132,7 @@ fun WooPosLockScreen(
         )
     } else {
         val keyFilter = remember { WooPosLockKeyFilter() }
+        UnfocusedTypingEffect(keyFilter)
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
@@ -138,6 +142,19 @@ fun WooPosLockScreen(
         ) {
             LockContent(state, onUIEvent, animateIntro)
         }
+    }
+}
+
+// Compose sends no key events to the lock while nothing has focus, for example after a wrong PIN.
+@Composable
+private fun UnfocusedTypingEffect(keyFilter: WooPosLockKeyFilter) {
+    val view = LocalView.current
+    DisposableEffect(view, keyFilter) {
+        val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
+            keyFilter.onUnhandledKeyEvent(event)
+        }
+        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
+        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
     }
 }
 
@@ -319,7 +336,12 @@ private fun LockKeypad(
     modifier: Modifier = Modifier,
 ) {
     if (state.status == WooPosPINEntryStatus.StorageUnavailable) {
-        WooPosButton(modifier = modifier, text = stringResource(R.string.retry)) {
+        val isDialogHidden = state.forgotPIN == WooPosForgotPINState.HIDDEN
+        WooPosButton(
+            modifier = modifier,
+            text = stringResource(R.string.retry),
+            state = if (isDialogHidden) WooPosButtonState.ENABLED else WooPosButtonState.DISABLED,
+        ) {
             onUIEvent(WooPosLockScreenUIEvent.RetryStorage)
         }
     } else {
