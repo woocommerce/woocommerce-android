@@ -181,7 +181,6 @@ fun WooPosScanningSetupDialog(
                     )
 
                     is ScanningSetupStep.ScannerHIDModeSetup -> ScannerModeSetupContent(
-                        title = stringResource(step.titleRes),
                         message = stringResource(step.messageRes),
                         codeImageRes = step.qrCodeImageRes,
                         primaryButtonText = stringResource(step.primaryButtonTextRes),
@@ -189,7 +188,6 @@ fun WooPosScanningSetupDialog(
                     )
 
                     is ScanningSetupStep.ScannerPairModeSetup -> ScannerModeSetupContent(
-                        title = stringResource(step.titleRes),
                         message = stringResource(step.messageRes),
                         codeImageRes = step.qrCodeImageRes,
                         primaryButtonText = stringResource(step.primaryButtonTextRes),
@@ -205,13 +203,11 @@ fun WooPosScanningSetupDialog(
                     )
 
                     is ScanningSetupStep.TestYourScanner -> TestScannerContent(
-                        title = stringResource(step.titleRes),
                         message = stringResource(step.messageRes),
                         barcodeValue = step.barcodeValue,
                     )
 
                     is ScanningSetupStep.TestYourScannerTimeout -> TestScannerContent(
-                        title = stringResource(step.titleRes),
                         message = stringResource(step.messageRes),
                         barcodeValue = step.barcodeValue,
                     )
@@ -246,31 +242,44 @@ fun WooPosScanningSetupDialog(
     }
 }
 
+@Composable
 private fun ScanningSetupStep.modalHeader(
     close: WooPosModalHeader.Action,
     back: WooPosModalHeader.Action,
 ): WooPosModalHeader = when (this) {
-    ScanningSetupStep.DeviceSelection,
-    ScanningSetupStep.SoftwareKeyboardSetup,
+    ScanningSetupStep.DeviceSelection -> WooPosModalHeader.Close(
+        close,
+        title = stringResource(ScanningSetupStep.DeviceSelection.titleRes),
+    )
+    ScanningSetupStep.SoftwareKeyboardSetup -> WooPosModalHeader.Close(
+        close,
+        title = stringResource(ScanningSetupStep.SoftwareKeyboardSetup.titleRes),
+    )
     ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close, title = null)
 
-    is ScanningSetupStep.ScannerHIDModeSetup,
-    is ScanningSetupStep.ScannerPairModeSetup,
+    is ScanningSetupStep.ScannerHIDModeSetup -> backAndClose(back, close, stringResource(titleRes))
+    is ScanningSetupStep.ScannerPairModeSetup -> backAndClose(back, close, stringResource(titleRes))
+    ScanningSetupStep.TestYourScanner ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.TestYourScanner.titleRes))
+    ScanningSetupStep.TestYourScannerTimeout ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.TestYourScannerTimeout.titleRes))
+    ScanningSetupStep.ScannerSetupInfo ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupInfo.titleRes))
+    ScanningSetupStep.ScannerSetupBarcodesOnProducts ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes))
+
     is ScanningSetupStep.PairYourScanner,
-    ScanningSetupStep.TestYourScanner,
-    ScanningSetupStep.TestYourScannerTimeout,
-    ScanningSetupStep.TestYourScannerScanFailed,
-    ScanningSetupStep.ScannerSetupInfo,
-    ScanningSetupStep.ScannerSetupBarcodesOnProducts -> WooPosModalHeader.BackAndClose(
-        back = back,
-        close = close,
-        title = null,
-    )
+    ScanningSetupStep.TestYourScannerScanFailed -> backAndClose(back, close, title = null)
 }
+
+private fun backAndClose(
+    back: WooPosModalHeader.Action,
+    close: WooPosModalHeader.Action,
+    title: String?,
+) = WooPosModalHeader.BackAndClose(back = back, close = close, title = title)
 
 @Composable
 private fun ScannerModeSetupContent(
-    title: String,
     message: String,
     @DrawableRes codeImageRes: Int,
     primaryButtonText: String,
@@ -283,14 +292,6 @@ private fun ScannerModeSetupContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-        )
-
         WooPosText(
             text = message,
             style = WooPosTypography.BodyLarge,
@@ -324,7 +325,6 @@ private fun ScannerModeSetupContent(
 
 @Composable
 private fun TestScannerContent(
-    title: String,
     message: String,
     barcodeValue: String,
 ) {
@@ -335,14 +335,6 @@ private fun TestScannerContent(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-        )
-
         WooPosText(
             text = message,
             style = WooPosTypography.BodyLarge,
@@ -484,14 +476,6 @@ private fun DeviceSelectionContent(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-        )
-
         WooPosText(
             text = stringResource(id = R.string.woopos_scanning_setup_device_selection_message),
             style = WooPosTypography.BodyLarge,
@@ -640,14 +624,6 @@ private fun ScannerSetupBarcodesOnProductsContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-        )
-
         val visitDocumentationText = stringResource(id = R.string.woopos_scanning_setup_visit_documentation)
         val linkAnnotation = LinkAnnotation.Url(
             WOO_POS_BARCODE_DOC_URL
@@ -719,14 +695,6 @@ private fun ScannerSetupInfoContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = WooPosSpacing.XLarge.value)
-        )
-
         WooPosText(
             text = stringResource(step.messageRes),
             style = WooPosTypography.BodyLarge,
@@ -811,20 +779,10 @@ private fun SoftwareKeyboardSetupContent(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             WooPosText(
-                text = stringResource(step.titleRes),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            WooPosText(
                 text = stringResource(step.messageRes),
                 style = WooPosTypography.BodyLarge,
                 textAlign = TextAlign.Start,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = WooPosSpacing.Medium.value)
+                modifier = Modifier.fillMaxWidth()
             )
 
             Box(
@@ -930,7 +888,6 @@ fun WooPosScanningSetupDialogPreview() {
 fun WooPosScanningSetupTestScannerStep() {
     ScanningSetupDialogPreviewWrapper {
         TestScannerContent(
-            title = "Test your scanner",
             message = "Scan the barcode below to test your scanner.",
             barcodeValue = "123456789012",
         )
@@ -955,7 +912,6 @@ fun WooPosScanningSetupTestQRContent() {
         ScannerModeSetupContent(
             onPrimaryClick = {},
             primaryButtonText = "Next",
-            title = "Scanner Mode Setup",
             message = "Follow the instructions to set up your scanner in HID mode.",
             codeImageRes = R.drawable.ic_woopos_reader_setup_code_star_bsh_20
         )
@@ -967,7 +923,6 @@ fun WooPosScanningSetupTestQRContent() {
 fun WooPosScanningSetupTestBarcodeContent() {
     ScanningSetupDialogPreviewWrapper {
         TestScannerContent(
-            title = "Scanner Mode Setup",
             message = "Follow the instructions to set up your scanner in HID mode.",
             barcodeValue = "123456789012",
         )
