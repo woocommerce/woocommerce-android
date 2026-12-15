@@ -87,9 +87,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
-import java.net.InetAddress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import java.net.InetAddress
 
 @Composable
 fun WooPosCardReaderConnectionDialog(
