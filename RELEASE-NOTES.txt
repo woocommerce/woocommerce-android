@@ -5,9 +5,14 @@
 26.4
 -----
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
+- [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 - [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
 - [*] Order details now shows additional checkout fields: address fields under the billing and shipping addresses, and contact and order fields in a new "Additional checkout information" card [https://github.com/woocommerce/woocommerce-android/pull/16963]
+- [*] Logging out right after leaving My store no longer restarts the app partway through [https://github.com/woocommerce/woocommerce-android/pull/16989]
+- [*] Products: the product list no longer crashes when a product's downloadable file has a name that isn't text [https://github.com/woocommerce/woocommerce-android/pull/17063]
+- [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
+- [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
 
 
 26.3

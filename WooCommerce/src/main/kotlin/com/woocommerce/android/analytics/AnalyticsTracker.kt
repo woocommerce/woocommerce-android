@@ -755,6 +755,16 @@ class AnalyticsTracker private constructor(
         const val VALUE_GOOGLEADS_ENTRY_POINT_TYPE_DASHBOARD = "dashboard"
         const val VALUE_GOOGLEADS_ENTRY_POINT_TYPE_ANALYTICS_HUB = "analytics_hub"
 
+        const val KEY_SOUND_STATUS = "sound_status"
+        const val KEY_CHANNEL_IMPORTANCE = "channel_importance"
+        const val VALUE_CHANNEL_IMPORTANCE_OFF = "off"
+        const val VALUE_CHANNEL_IMPORTANCE_SILENT = "silent"
+        const val VALUE_CHANNEL_IMPORTANCE_DEFAULT = "default"
+        const val VALUE_CHANNEL_IMPORTANCE_HIGH = "high"
+        const val VALUE_CHANNEL_IMPORTANCE_UNKNOWN = "unknown"
+        const val VALUE_NEW_ORDER_SOUND_FIX_RESTORED = "restored"
+        const val VALUE_NEW_ORDER_SOUND_FIX_FAILED = "failed"
+
         var sendUsageStats: Boolean = true
             set(value) {
                 if (value != field) {

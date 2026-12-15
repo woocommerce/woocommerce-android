@@ -114,19 +114,19 @@ class LoginSiteCredentialsViewModel @Inject constructor(
 
     private val wasSiteAddressNormalizedToHttps =
         savedStateHandle[WAS_URL_NORMALIZED_TO_HTTPS_KEY]
-            ?: normalizeSiteAddress(requireNotNull(savedStateHandle.get<String>(SITE_ADDRESS_KEY)))?.wasUpgraded
+            ?: normalizeToHttps(requireNotNull(savedStateHandle.get<String>(SITE_ADDRESS_KEY)))?.wasUpgraded
             ?: false
 
     private var siteAddress: String
         get() {
             val rawUrl = requireNotNull(savedStateHandle.get<String>(SITE_ADDRESS_KEY))
-            return normalizeSiteAddress(rawUrl)?.normalizedUrl ?: rawUrl
+            return normalizeToHttps(rawUrl)?.normalizedUrl ?: rawUrl
         }
         set(value) {
-            savedStateHandle[SITE_ADDRESS_KEY] = normalizeSiteAddress(value)?.normalizedUrl ?: value
+            savedStateHandle[SITE_ADDRESS_KEY] = normalizeToHttps(value)?.normalizedUrl ?: value
         }
 
-    private fun normalizeSiteAddress(rawUrl: String): HttpsUrlNormalizer.Result? =
+    private fun normalizeToHttps(rawUrl: String): HttpsUrlNormalizer.Result? =
         try {
             httpsUrlNormalizer.normalize(rawUrl, addHttpsSchemeIfMissing = true)
         } catch (_: IllegalArgumentException) {
@@ -276,7 +276,9 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     }
 
     private suspend fun continueEndpointRecovery(recovery: EndpointRecovery): Boolean {
-        val endpoints = currentAuthenticationEndpoints(recovery).withSiteSchemeFrom(recovery.url)
+        val candidateUrl = normalizeToHttps(recovery.url)?.normalizedUrl ?: recovery.url
+        val endpoints = currentAuthenticationEndpoints(recovery.copy(url = candidateUrl))
+            .withSiteSchemeFrom(candidateUrl)
         return when (val validation = endpoints.validate()) {
             is ValidationResult.Valid -> {
                 val validatedEndpoints = endpoints.withValidatedUrls(validation)
@@ -468,7 +470,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
 
     fun retryApplicationPasswordsCheck() = launch {
         fetchedSiteId.value = -1
-        login()
+        endpointRecovery.value?.let { continueEndpointRecovery(it) } ?: login()
     }
 
     private suspend fun login(
@@ -992,7 +994,7 @@ class LoginSiteCredentialsViewModel @Inject constructor(
     private fun String.removeSchemeAndSuffix() = UrlUtils.removeScheme(UrlUtils.removeXmlrpcSuffix(this))
 
     private fun currentAuthenticationEndpoints(
-        recovery: EndpointRecovery? = endpointRecovery.value
+        recovery: EndpointRecovery? = null
     ): CookieNonceAuthenticationEndpoints {
         val savedLoginUrl = savedStateHandle.get<String>(LOGIN_ENTRY_URL_KEY)
         val savedAdminUrl = savedStateHandle.get<String>(ADMIN_BASE_URL_KEY)

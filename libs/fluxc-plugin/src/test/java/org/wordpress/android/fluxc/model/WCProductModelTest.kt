@@ -61,7 +61,7 @@ class WCProductModelTest {
         // THEN
         assertThat(result.variation).isFalse()
         assertThat(result.visible).isFalse()
-        assertThat(result.position).isEqualTo(2)
+        assertThat(result.position).isEqualTo(2L)
     }
 
     @Test
@@ -161,6 +161,26 @@ class WCProductModelTest {
         val result = sut.hasSameImages(updatedProduct)
 
         assertThat(result).isFalse
+    }
+
+    @Test
+    fun `given a download whose name is a json object, when parsed, then the file is kept with an empty name`() {
+        val downloads = JsonArray().apply {
+            add(
+                JsonObject().apply {
+                    addProperty("id", "file-id")
+                    add("name", JsonObject().apply { addProperty("en", "Guide") })
+                    addProperty("file", "https://example.com/guide.pdf")
+                }
+            )
+        }
+        val sut = WCProductModel().copy(downloads = downloads.toString())
+
+        val result = sut.getDownloadableFiles()
+
+        assertThat(result).containsExactly(
+            WCProductFileModel(id = "file-id", name = "", url = "https://example.com/guide.pdf")
+        )
     }
 
     private fun imagesJson(alt: String = "", name: String = "") = JsonArray().apply {

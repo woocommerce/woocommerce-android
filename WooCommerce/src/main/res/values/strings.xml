@@ -411,8 +411,8 @@
     <string name="login_site_credentials_admin_url_title">Where is your store\'s dashboard?</string>
     <string name="login_site_credentials_admin_url_description">A security plugin may move the WordPress dashboard. Enter the address you use to open it.</string>
     <string name="login_site_credentials_admin_url_label">WordPress dashboard address</string>
-    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a full web address, including http:// or https://.</string>
-    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its secure connection or port.</string>
+    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a valid web address.</string>
+    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its port.</string>
     <string name="login_site_credentials_login_url_not_found_error">We couldn\'t find a WordPress sign-in page at that address. Check it and try again.</string>
     <string name="login_site_credentials_admin_url_not_found_error">We couldn\'t reach the WordPress dashboard at that address. Check it and try again.</string>
     <string name="login_site_credentials_endpoint_persistence_failed">We couldn\'t save your store\'s sign-in settings. Please try again.</string>
@@ -1984,6 +1984,9 @@
     <string name="cha_ching_sound_succcess_snackbar_action">TEST SOUND</string>
     <string name="cha_ching_sound_test_notification_title">Test notification</string>
     <string name="cha_ching_sound_test_notification_message">This is just a test notification to check the Cha-Ching sound.\nYou can swipe it away.</string>
+    <string name="cha_ching_sound_fallback_dialog_title">Turn on sound in device settings</string>
+    <string name="cha_ching_sound_fallback_dialog_message">Your device settings are keeping the new order sound off. Open notification settings to turn on notification sounds.</string>
+    <string name="cha_ching_sound_fallback_dialog_open_settings">Open settings</string>
     <!--
         Product Review Detail
     -->
@@ -4244,13 +4247,14 @@
     <string name="woopos_lock_delete_digit">Delete</string>
     <string name="woopos_lock_pin_entry">PIN entry</string>
     <string name="woopos_lock_digits_entered">%1$d of %2$d digits entered</string>
-    <string name="woopos_forgot_pin_log_out_title">Log out and remove PINs?</string>
-    <string name="woopos_forgot_pin_log_out_message">This removes all POS PINs and lock settings on this device. Any orders in progress will be lost. You’ll need to log in again to use POS.</string>
+    <string name="woopos_forgot_pin_reset_pins_title">Log out to reset your PINs</string>
+    <string name="woopos_forgot_pin_reset_pins_message">This clears all POS PINs and lock settings on this device and empties your cart.\n\nYou’ll need to log back in to use POS.</string>
+    <string name="woopos_forgot_pin_reset_pins_action">Log out and reset PINs</string>
     <string name="woopos_forgot_pin_log_out_failed">Couldn’t log out. Try again.</string>
     <string name="woopos_roles_dialog_background">Dialog background</string>
-    <string name="woopos_pin_reset_reminder_set_up_title">Set up PINs again</string>
-    <string name="woopos_pin_reset_reminder_logged_out_message">Logging out removed all PINs on this device. POS won’t ask for a PIN until you set up an Admin PIN.</string>
-    <string name="woopos_pin_reset_reminder_set_up">Set up PINs</string>
+    <string name="woopos_pin_reset_reminder_access_control_title">Set up access control again</string>
+    <string name="woopos_pin_reset_reminder_access_control_message">PIN protection is off. Set up a new Admin PIN to manage what your team can do in POS.</string>
+    <string name="woopos_pin_reset_reminder_access_control_action">Set up access control</string>
     <string name="woopos_pin_reset_reminder_later">Maybe later</string>
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
