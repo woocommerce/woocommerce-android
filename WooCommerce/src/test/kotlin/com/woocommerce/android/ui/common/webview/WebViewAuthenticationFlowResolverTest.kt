@@ -231,6 +231,19 @@ class WebViewAuthenticationFlowResolverTest {
         assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
     }
 
+    @Test
+    fun `given a site with credentials and an HTTP URL with userinfo, when resolving, then it should return None`() {
+        givenSite {
+            username = "username"
+            password = "password"
+            url = "https://example.com"
+        }
+
+        val result = sut.resolve("https://user@example.com")
+
+        assertThat(result).isEqualTo(WebViewAuthenticationFlowResolver.WebViewAuthenticationFlow.None)
+    }
+
     private fun givenWPComAuthenticated() {
         given(accountStore.accessToken).willReturn("token")
         given(accountStore.account).willReturn(AccountModel().apply { userName = "username" })

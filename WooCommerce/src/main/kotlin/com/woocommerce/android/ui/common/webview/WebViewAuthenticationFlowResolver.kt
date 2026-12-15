@@ -56,10 +56,8 @@ class WebViewAuthenticationFlowResolver @Inject constructor(
     }
 
     private fun String.findDomain(): String? {
-        val url = toHttpUrlOrNull()
-            ?: takeUnless { "://" in it }
-                ?.let { "http://$it".toHttpUrlOrNull() }
-                ?.takeIf { it.username.isEmpty() && it.password.isEmpty() }
+        val url = (toHttpUrlOrNull() ?: takeUnless { "://" in it }?.let { "http://$it".toHttpUrlOrNull() })
+            ?.takeIf { it.username.isEmpty() && it.password.isEmpty() }
         return url?.host?.removePrefix("www.")
     }
 
