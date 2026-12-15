@@ -209,6 +209,45 @@ class WooPosDialogWrapperPhoneStyleTest {
         assertThat(closeClicks).isEqualTo(1)
     }
 
+    @Test
+    fun tablet_titleHeader_showsTitleWithoutButtons() {
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
+            size = TABLET_SIZE,
+            header = mutableStateOf(WooPosModalHeader.Title(TITLE)),
+        )
+
+        composeTestRule.onNodeWithText(TITLE).assertExists()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tablet_noneHeader_showsNoTitle() {
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
+            size = TABLET_SIZE,
+            header = mutableStateOf(WooPosModalHeader.None),
+        )
+
+        composeTestRule.onNodeWithText(CONTENT).assertExists()
+        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun tablet_titleHeader_systemBack_requestsDismiss() {
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
+            size = TABLET_SIZE,
+            header = mutableStateOf(WooPosModalHeader.Title(TITLE)),
+        )
+
+        Espresso.pressBack()
+        composeTestRule.waitForIdle()
+
+        assertThat(dismissRequests).isEqualTo(1)
+    }
+
     private fun setContent(
         phoneStyle: WooPosPhoneModalStyle,
         isVisible: MutableState<Boolean> = mutableStateOf(true),
