@@ -36,6 +36,7 @@ import org.wordpress.android.fluxc.generated.AccountActionBuilder
 import org.wordpress.android.fluxc.generated.SiteActionBuilder
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.OnAccountChanged
 import org.wordpress.android.fluxc.store.SiteStore
@@ -62,6 +63,7 @@ class AccountRepository @Inject constructor(
     private val remoteFeatureFlagRepository: WPComRemoteFeatureFlagRepository,
     private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
     private val notificationMessageHandler: NotificationMessageHandler,
+    private val applicationPasswordsStore: ApplicationPasswordsStore,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
 
@@ -178,6 +180,8 @@ class AccountRepository @Inject constructor(
             // Wait for the deletion before the cleanup resets the selected site, which can kill the process.
             withTimeoutOrNull(APP_PASSWORD_DELETION_TIMEOUT_MS) { deleteApplicationPassword(site).join() }
                 ?: WooLog.w(LOGIN, "Application password deletion is taking too long, continuing with logout")
+            // The server may have refused the revocation, so drop the local copy regardless.
+            applicationPasswordsStore.deleteCredentials(site)
         } else {
             WooLog.w(LOGIN, "Skipping application password deletion, the selected site is not available")
         }

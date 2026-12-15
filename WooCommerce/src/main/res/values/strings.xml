@@ -496,6 +496,12 @@
     <string name="store_connection_error_dialog_title">Your store can\'t be reached</string>
     <string name="store_connection_error_dialog_body">We\'re having trouble connecting to your store. This is usually a connection issue on your WordPress site, often caused by a security plugin, a recent plugin update, or a Jetpack connection that needs to be refreshed. The WooCommerce app can\'t fix this from your phone.</string>
     <string name="store_connection_error_dialog_contact_support">Contact support</string>
+    <string name="application_password_rejected_dialog_title">Your store rejected the app\'s sign-in</string>
+    <string name="application_password_rejected_dialog_body">Your store\'s security or login settings rejected the app. This is usually caused by a plugin on your WordPress site. Contact support for help, or log out and sign in again.</string>
+    <string name="application_password_rejected_store_message_label">Message from your store</string>
+    <string name="login_application_password_rejected">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site.</string>
+    <string name="login_application_password_rejected_with_message">Your store rejected the app\'s sign-in: %1$s</string>
+    <string name="login_qr_scanner_error_app_password_rejected_body">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site. Contact support for help.</string>
 
     <string name="dashboard_action_view_all_orders">View all orders</string>
 
