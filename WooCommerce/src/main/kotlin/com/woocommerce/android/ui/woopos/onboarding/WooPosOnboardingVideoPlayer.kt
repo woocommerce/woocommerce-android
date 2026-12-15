@@ -25,12 +25,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 
 /**
  * Keeps YouTube's privacy-enhanced embed of the POS sale [video] loaded while the onboarding guide is open,
@@ -120,13 +118,8 @@ internal fun WooPosOnboardingVideoDialog(
     player: WooPosOnboardingVideoPlayer,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    WooPosDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
     ) {
         DisposableEffect(player) {
             onDispose { player.stop() }
@@ -134,7 +127,6 @@ internal fun WooPosOnboardingVideoDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .reportWooPosUserActivity()
                 .background(MaterialTheme.colorScheme.surfaceBright)
                 .systemBarsPadding(),
         ) {

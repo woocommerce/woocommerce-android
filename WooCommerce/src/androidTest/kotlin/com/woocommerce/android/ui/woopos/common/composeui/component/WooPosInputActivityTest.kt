@@ -2,6 +2,9 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -11,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
@@ -36,10 +41,10 @@ import com.woocommerce.android.ui.compose.component.LocalDatePickerDialog
 import com.woocommerce.android.ui.compose.component.UserInteractionListener
 import com.woocommerce.android.ui.compose.component.WCSearchField
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
-import com.woocommerce.android.ui.coupons.create.CouponTypePickerScreen
 import com.woocommerce.android.ui.coupons.edit.EditCouponScreen
 import com.woocommerce.android.ui.coupons.edit.EditCouponTestTags
 import com.woocommerce.android.ui.coupons.edit.EditCouponViewModel
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import org.assertj.core.api.Assertions.assertThat
@@ -174,14 +179,44 @@ class WooPosInputActivityTest {
     }
 
     @Test
-    fun couponTypeDialogReportsTouches() {
-        showCouponContent { CouponTypePickerScreen({}, {}, {}) }
-        val title = InstrumentationRegistry.getInstrumentation().targetContext
-            .getString(R.string.coupon_type_picker_percentage_discount_title)
+    fun dialogReportsTouchesWithoutConsumingTheClick() {
+        checkWindowTouch { content -> WooPosDialog(onDismissRequest = {}, content = content) }
+    }
 
-        composeTestRule.onNodeWithText(title).performTouchInput { click() }
+    @Test
+    fun dropdownReportsTouchesWithoutConsumingTheClick() {
+        checkWindowTouch { content ->
+            WooPosDropdownMenu(expanded = true, onDismissRequest = {}) { content() }
+        }
+    }
 
-        assertInteraction()
+    @Test
+    fun bottomSheetReportsTouchesWithoutConsumingTheClick() {
+        checkWindowTouch { content ->
+            WooPosBottomSheet(isVisible = true, onDismissRequest = {}) { content() }
+        }
+    }
+
+    private fun checkWindowTouch(window: @Composable (@Composable () -> Unit) -> Unit) {
+        var reports = 0
+        var clicks = 0
+        composeTestRule.setContent {
+            WooPosTheme {
+                CompositionLocalProvider(LocalWooPosUserActivity provides { reports++ }) {
+                    window {
+                        Box(Modifier.size(WooPosSpacing.XLarge.value).testTag("target").clickable { clicks++ })
+                    }
+                }
+            }
+        }
+        composeTestRule.runOnIdle { assertThat(reports).isZero() }
+
+        composeTestRule.onNode(hasTestTag("target")).performTouchInput { click() }
+
+        composeTestRule.runOnIdle {
+            assertThat(reports).isEqualTo(1)
+            assertThat(clicks).isEqualTo(1)
+        }
     }
 
     @Test

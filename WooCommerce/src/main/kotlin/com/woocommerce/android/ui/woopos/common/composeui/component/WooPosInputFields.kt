@@ -46,6 +46,7 @@ import org.wordpress.android.fluxc.model.settings.CurrencyPosition
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition.LEFT
 import java.math.BigDecimal
 
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 fun WooPosMoneyInputField(
     value: BigDecimal?,
@@ -187,6 +188,7 @@ fun WooPosMoneyInputField(
     }
 }
 
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 fun WooPosInputField(
     value: String,

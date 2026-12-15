@@ -220,6 +220,12 @@ WooPosText(
 
 See `WooPosTypography.kt` for available styles.
 
+### Input and inactivity
+
+Use `WooPosDialog`, `WooPosDropdownMenu`, `WooPosBottomSheet`, `WooPosInputField`, `WooPosMoneyInputField` and
+`WooPosSearchInput` in POS screens. These components report input that bypasses the activity window. Screens
+do not need a reporting modifier. Detekt flags direct use of the corresponding Compose controls in POS.
+
 ### Design System Source
 
 All definitions in `.../ui/woopos/common/composeui/designsystem/` — read these files for current values:

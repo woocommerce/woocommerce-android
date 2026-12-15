@@ -98,6 +98,7 @@ fun WooPosSearchInput(
     }
 }
 
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 private fun SearchInput(
     state: WooPosSearchInputState.Open,

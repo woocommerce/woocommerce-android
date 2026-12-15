@@ -31,6 +31,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosU
 import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 fun WooPosBottomSheet(
     isVisible: Boolean,
