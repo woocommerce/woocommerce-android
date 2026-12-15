@@ -273,7 +273,7 @@ private fun PINSetupHeader(
     Box {
         listOf(chooseTitle, confirmTitle).forEach { title ->
             WooPosModalHeaderRow(
-                WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}, enabled = false), title = title),
+                WooPosModalHeader.Title(title),
                 Modifier.alpha(0f).clearAndSetSemantics {},
             )
         }
