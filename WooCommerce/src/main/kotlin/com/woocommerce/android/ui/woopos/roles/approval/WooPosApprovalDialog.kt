@@ -122,7 +122,7 @@ internal fun WooPosApprovalTabletContent(
         onDismissRequest = { if (isVisible) onDismiss() },
     ) {
         if (shownState == null) return@WooPosDialogWrapper
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
             ApprovalHeader({ if (isVisible) onDismiss() }, isVisible && shownState.canDismiss)
             ApprovalBody(
                 shownState,
