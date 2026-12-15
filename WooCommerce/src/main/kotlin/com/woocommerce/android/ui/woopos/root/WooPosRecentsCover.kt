@@ -51,7 +51,8 @@ internal class WooPosRecentsCover(
             checkNotNull(window).apply {
                 setBackgroundDrawable(backgroundColor.toDrawable())
                 setWindowAnimations(0)
-                addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                // Cover keyboard suggestions but let a tap restore POS focus in split screen.
+                addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
             }
             show()
         }

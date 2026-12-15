@@ -117,6 +117,8 @@ class WooPosRecentsWindowTest {
         composeTestRule.onNodeWithText("Video").assertExists()
 
         setTopResumed(false)
+        composeTestRule.runOnIdle { assertThat(cover.isShowing).isTrue() }
+        composeTestRule.onNodeWithText("Video").assertExists()
         setTopResumed(true)
 
         composeTestRule.onNodeWithText("Video").assertExists()
