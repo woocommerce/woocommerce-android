@@ -34,9 +34,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -162,7 +159,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle()),
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {
@@ -396,22 +393,26 @@ private fun MissingBluetoothPermissionContent(
 }
 
 @Composable
+private fun WooPosReceiptPrinterConnectionState.headerTitle(): String? = when (this) {
+    is FoundMultiple -> stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title)
+    Idle,
+    is MissingBluetoothPermission,
+    BluetoothOff,
+    Searching,
+    is FoundOne,
+    is Connecting,
+    is Connected,
+    NoPrintersFound,
+    DiscoveryFailed,
+    is ConnectionFailed -> null
+}
+
+@Composable
 private fun MultiplePrintersFoundContent(
     devices: List<ReceiptPrinterDevice>,
     onConnectClicked: (ReceiptPrinterDevice) -> Unit,
 ) {
     WooPosConnectionDialogContent {
-        WooPosText(
-            text = stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
         WooPosText(
             text = stringResource(R.string.woopos_receipt_printer_setup_multiple_found_description),
             style = WooPosTypography.BodyLarge,
