@@ -319,13 +319,14 @@ private fun WooPosSettingsSecurityPINSetupState.modalHeader(
     is Entry -> {
         val close = WooPosModalHeader.Action(onClick = onClose, enabled = canClose)
         when (page) {
-            Page.CHOOSE -> WooPosModalHeader.Close(close)
+            Page.CHOOSE -> WooPosModalHeader.Close(close, title = null)
             Page.CONFIRM -> WooPosModalHeader.BackAndClose(
                 back = WooPosModalHeader.Action(
                     onClick = { onUIEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) },
                     enabled = canGoBack,
                 ),
                 close = close,
+                title = null,
             )
         }
     }
