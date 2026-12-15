@@ -30,9 +30,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFullScreenModalHeaderButtons
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -143,10 +144,10 @@ internal fun WooPosApprovalTabletContent(
 @Composable
 private fun ApprovalCloseHeader(onDismiss: () -> Unit, enabled: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        WooPosCloseButton(
-            contentDescription = stringResource(R.string.close),
-            onClick = onDismiss,
-            enabled = enabled,
+        WooPosModalHeaderButton(
+            WooPosFullScreenModalHeaderButtons.Button.Close(
+                WooPosModalHeader.Action(onClick = onDismiss, enabled = enabled),
+            ),
         )
     }
 }
