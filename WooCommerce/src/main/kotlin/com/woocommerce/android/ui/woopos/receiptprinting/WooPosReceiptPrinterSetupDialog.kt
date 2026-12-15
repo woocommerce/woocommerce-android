@@ -28,7 +28,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -153,8 +152,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     onSearchAgainClicked: () -> Unit,
     onOpenBluetoothSettingsClicked: () -> Unit,
 ) {
-    val phoneTitle = stringResource(R.string.woopos_receipt_printer_setup_phone_title)
-    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
+    val phoneStyle = WooPosPhoneModalStyle.FullScreen(title = null)
     val isFullScreen = phoneStyle.resolveFor(currentWooPosBreakpoint()) is WooPosPhoneModalStyle.FullScreen
 
     WooPosDialogWrapper(

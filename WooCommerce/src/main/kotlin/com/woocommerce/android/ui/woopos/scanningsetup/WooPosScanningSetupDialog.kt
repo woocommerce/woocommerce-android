@@ -129,9 +129,6 @@ fun WooPosScanningSetupDialog(
     )
 
     val state by viewModel.state.collectAsState()
-    val phoneTitle = stringResource(R.string.woopos_scanning_setup_phone_title)
-    val phoneStyle = remember(phoneTitle) { WooPosPhoneModalStyle.FullScreen(title = phoneTitle) }
-
     WooPosDialogWrapper(
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
@@ -141,7 +138,7 @@ fun WooPosScanningSetupDialog(
                 onClick = { viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked) },
             ),
         ),
-        phoneStyle = phoneStyle,
+        phoneStyle = WooPosPhoneModalStyle.FullScreen(title = null),
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_scanning_setup_dialog_content_description
         )
