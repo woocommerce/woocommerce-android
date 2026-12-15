@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.orders.creation.shipping
 
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.model.ShippingMethod
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.navArgs
@@ -15,11 +17,13 @@ import javax.inject.Inject
 class OrderShippingMethodsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val observeShippingPickerOptions: ObserveShippingPickerOptions,
-    private val refreshShippingPickerOptions: RefreshShippingPickerOptions
+    private val refreshShippingPickerOptions: RefreshShippingPickerOptions,
+    featureFlagRepository: FeatureFlagRepository
 ) : ScopedViewModel(savedStateHandle) {
     private val navArgs: OrderShippingMethodsFragmentArgs by savedState.navArgs()
     val viewState: MutableStateFlow<ViewState>
-    private val expectZones = MutableStateFlow(true)
+    private val areZonesEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)
+    private val expectZones = MutableStateFlow(areZonesEnabled)
 
     init {
         viewState = MutableStateFlow(ViewState.Loading)
@@ -39,7 +43,7 @@ class OrderShippingMethodsViewModel @Inject constructor(
 
     fun retry() {
         launch {
-            expectZones.value = true
+            expectZones.value = areZonesEnabled
             viewState.value = ViewState.Loading
             val result = refreshShippingPickerOptions()
             expectZones.value = result.hasZones

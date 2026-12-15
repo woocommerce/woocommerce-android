@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.orders.creation.shipping
 
 import com.woocommerce.android.model.ShippingMethod
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,10 +42,13 @@ class GetShippingMethodByIdTest : BaseUnitTest() {
     )
 
     private val shippingZonesRepository: ShippingZonesRepository = mock()
+    private val featureFlagRepository: FeatureFlagRepository = mock {
+        on { isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS) } doReturn true
+    }
 
     private val zoneMethod = ShippingMethod(id = "flat_rate", title = "2-Day", instanceId = "3")
 
-    val sut = GetShippingMethodById(shippingMethodsRepository, shippingZonesRepository)
+    val sut = GetShippingMethodById(shippingMethodsRepository, shippingZonesRepository, featureFlagRepository)
 
     @Test
     fun `when the method is in the result, then return is the expected`() = testBlocking {
@@ -164,6 +169,19 @@ class GetShippingMethodByIdTest : BaseUnitTest() {
         verify(shippingZonesRepository, never()).getShippingZoneMethod(any())
         verify(shippingZonesRepository, never()).fetchShippingZonesAndSaveResults()
     }
+
+    @Test
+    fun `given the zone methods flag is off, when getting by instance id, then only the method type is looked up`() =
+        testBlocking {
+            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)).doReturn(false)
+            givenMethodType()
+
+            val result = sut.invoke("flat_rate", "3")
+
+            assertThat(result.id).isEqualTo("flat_rate")
+            assertThat(result.instanceId).isNull()
+            verifyNoInteractions(shippingZonesRepository)
+        }
 
     private suspend fun givenMethodType() = whenever(shippingMethodsStore.fetchShippingMethod(siteModel, "flat_rate"))
         .doReturn(WooResult(WCShippingMethod(id = "flat_rate", title = "Flat rate")))

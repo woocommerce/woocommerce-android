@@ -1,11 +1,14 @@
 package com.woocommerce.android.ui.orders.creation.shipping
 
 import com.woocommerce.android.model.ShippingMethod
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import javax.inject.Inject
 
 class GetShippingMethodById @Inject constructor(
     private val shippingMethodsRepository: ShippingMethodsRepository,
-    private val shippingZonesRepository: ShippingZonesRepository
+    private val shippingZonesRepository: ShippingZonesRepository,
+    private val featureFlagRepository: FeatureFlagRepository
 ) {
     suspend operator fun invoke(shippingMethodId: String?, instanceId: String? = null): ShippingMethod {
         getZoneMethod(instanceId)?.let { return it }
@@ -21,6 +24,7 @@ class GetShippingMethodById @Inject constructor(
     }
 
     private suspend fun getZoneMethod(instanceId: String?): ShippingMethod? {
+        if (!featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)) return null
         if (instanceId.isNullOrEmpty() || instanceId == ShippingZonesRepository.NO_INSTANCE_ID) return null
 
         return shippingZonesRepository.getShippingZoneMethod(instanceId)

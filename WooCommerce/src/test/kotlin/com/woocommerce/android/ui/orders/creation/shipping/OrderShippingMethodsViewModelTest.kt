@@ -4,6 +4,8 @@ import com.woocommerce.android.model.ShippingMethod
 import com.woocommerce.android.model.ShippingZone
 import com.woocommerce.android.ui.orders.creation.shipping.OrderShippingMethodsViewModel.ShippingMethodUI
 import com.woocommerce.android.ui.orders.creation.shipping.OrderShippingMethodsViewModel.ViewState
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -35,6 +37,10 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
         on { invoke() } doReturn ShippingPickerRefreshResult(methods = Result.success(Unit), hasZones = false)
     }
 
+    private val featureFlagRepository: FeatureFlagRepository = mock {
+        on { isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS) } doReturn true
+    }
+
     private val defaultShippingMethods = listOf(
         ShippingMethod(id = "free_shipping", "Free Shipping"),
         ShippingMethod(id = ShippingMethodsRepository.OTHER_ID, "Other"),
@@ -56,7 +62,8 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
         viewModel = OrderShippingMethodsViewModel(
             savedStateHandle = args.toSavedStateHandle(),
             observeShippingPickerOptions = observeShippingPickerOptions,
-            refreshShippingPickerOptions = refreshShippingPickerOptions
+            refreshShippingPickerOptions = refreshShippingPickerOptions,
+            featureFlagRepository = featureFlagRepository
         )
     }
 
@@ -268,6 +275,23 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
         assertThat(state().isRefreshing).isTrue()
         assertThat(state().isLoadingZones).isFalse()
     }
+
+    @Test
+    fun `given the zone methods flag is off, when the picker opens or retries, then zones are not loading`() =
+        testBlocking {
+            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)).doReturn(false)
+            val optionsFlow = givenOptionsFlow()
+            givenRefreshPending()
+            setup(noSelectedArgs)
+            assertThat(state().isLoadingZones).isFalse()
+            assertThat(state().methods.map { it.method }).isEqualTo(defaultShippingMethods)
+
+            viewModel.retry()
+            optionsFlow.value = ShippingPickerOptions(defaultShippingMethods.take(2), emptyList())
+
+            assertThat(state().isLoadingZones).isFalse()
+            assertThat(state().zones).isEmpty()
+        }
 
     private val failedRefresh
         get() = ShippingPickerRefreshResult(methods = Result.failure(Exception()), hasZones = false)
