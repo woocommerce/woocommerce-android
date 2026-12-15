@@ -1,16 +1,13 @@
 package com.woocommerce.android.widgets
 
-import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.LayoutRes
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.woocommerce.android.ui.compose.component.UserInteractionListener
 import org.wordpress.android.util.DisplayUtils
 
 /**
@@ -28,16 +25,6 @@ open class WCBottomSheetDialogFragment : BottomSheetDialogFragment {
 
     constructor(@LayoutRes contentLayoutId: Int) : super() {
         this.contentLayoutId = contentLayoutId
-    }
-
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val listener = activity as? UserInteractionListener ?: return super.onCreateDialog(savedInstanceState)
-        return object : BottomSheetDialog(requireContext(), theme) {
-            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) listener.onUserInteraction()
-                return super.dispatchTouchEvent(event)
-            }
-        }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {

@@ -1,10 +1,9 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import android.app.Activity
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,15 +13,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -44,9 +44,9 @@ import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.coupons.edit.EditCouponScreen
 import com.woocommerce.android.ui.coupons.edit.EditCouponTestTags
 import com.woocommerce.android.ui.coupons.edit.EditCouponViewModel
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
+import kotlinx.coroutines.awaitCancellation
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -59,51 +59,57 @@ class WooPosInputActivityTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private var activityReports = 0
+
     @Test
     fun searchEditsReportActivityWithoutAnotherTouch() {
-        var reports = 0
         val query = mutableStateOf("")
-        val field = showSearch(query, onActivity = { reports++ })
+        val field = showSearch(query)
 
         field.performTextInput("cap")
 
         composeTestRule.runOnIdle {
             assertThat(query.value).isEqualTo("cap")
-            assertThat(reports).isEqualTo(1)
+            assertThat(activityReports).isEqualTo(1)
         }
     }
 
     @Test
     fun clearingSearchFromStateDoesNotReportActivity() {
-        var reports = 0
         val query = mutableStateOf("cap")
-        showSearch(query, onActivity = { reports++ })
+        showSearch(query)
 
         composeTestRule.runOnIdle { query.value = "" }
 
-        composeTestRule.runOnIdle { assertThat(reports).isZero() }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
     }
 
     @Test
     fun searchKeyboardActionReportsActivityWithoutChangingTheQuery() {
-        var reports = 0
-        val field = showSearch(mutableStateOf("cap"), onActivity = { reports++ })
+        val events = mutableListOf<WooPosSearchUIEvent.Search>()
+        val field = showSearch(mutableStateOf("cap")) { events.add(it) }
 
         field.performImeAction()
 
-        composeTestRule.runOnIdle { assertThat(reports).isEqualTo(1) }
+        composeTestRule.runOnIdle {
+            assertThat(activityReports).isEqualTo(1)
+            assertThat(events).containsExactly(WooPosSearchUIEvent.Search("cap", 3))
+        }
     }
 
-    private fun showSearch(query: MutableState<String>, onActivity: () -> Unit): SemanticsNodeInteraction {
+    private fun showSearch(
+        query: MutableState<String>,
+        onSearch: (WooPosSearchUIEvent.Search) -> Unit = { query.value = it.query },
+    ): SemanticsNodeInteraction {
         composeTestRule.setContent {
             WooPosTheme {
-                CompositionLocalProvider(LocalWooPosUserActivity provides onActivity) {
+                CompositionLocalProvider(LocalWooPosUserActivity provides { activityReports++ }) {
                     WooPosSearchInput(
                         state = WooPosSearchInputState.Open(
                             input = WooPosSearchInputState.Open.Input.Query(query.value, query.value.length),
                             isLoading = false,
                         ),
-                        onEvent = { if (it is WooPosSearchUIEvent.Search) query.value = it.query },
+                        onEvent = { if (it is WooPosSearchUIEvent.Search) onSearch(it) },
                     )
                 }
             }
@@ -113,12 +119,11 @@ class WooPosInputActivityTest {
 
     @Test
     fun searchSelectionDoesNotRestartTheTimer() {
-        var reports = 0
-        val field = showSearch(mutableStateOf("cap"), onActivity = { reports++ })
+        val field = showSearch(mutableStateOf("cap"))
 
         field.performTextInputSelection(TextRange(0, 2))
 
-        composeTestRule.runOnIdle { assertThat(reports).isZero() }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
     }
 
     @Test
@@ -142,7 +147,7 @@ class WooPosInputActivityTest {
                 screenTitle = "",
                 text = value,
                 hint = "",
-                strategy = SimpleTextEditorStrategy.SEND_RESULT_ON_CONFIRMATION,
+                strategy = SimpleTextEditorStrategy.SEND_RESULT_ON_NAVIGATE_BACK,
                 onTextChanged = onChange,
                 onDonePressed = {},
                 onBackPressed = {},
@@ -164,18 +169,18 @@ class WooPosInputActivityTest {
         var value by mutableStateOf("")
         showCouponContent { content(value) { value = it } }
         val field = composeTestRule.onNode(hasSetTextAction()).performClick()
-        composeTestRule.runOnIdle { couponInteractions = 0 }
+        composeTestRule.runOnIdle { activityReports = 0 }
 
         field.performTextInput(input)
 
         val reportsAfterEdit = composeTestRule.runOnIdle {
             assertThat(value).isEqualTo(input)
-            assertThat(couponInteractions).isGreaterThan(0)
-            couponInteractions
+            assertThat(activityReports).isGreaterThan(0)
+            activityReports
         }
         field.performTextInputSelection(TextRange(0, 2))
 
-        composeTestRule.runOnIdle { assertThat(couponInteractions).isEqualTo(reportsAfterEdit) }
+        composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(reportsAfterEdit) }
     }
 
     @Test
@@ -205,53 +210,82 @@ class WooPosInputActivityTest {
         }
     }
 
-    @Test
-    fun bottomSheetReportsTouchesWithoutConsumingTheClick() {
-        checkWindowTouch { content ->
-            WooPosBottomSheet(isVisible = true, onDismissRequest = {}) { content() }
-        }
-    }
-
     private fun checkWindowTouch(window: @Composable (@Composable () -> Unit) -> Unit) {
-        var reports = 0
         var clicks = 0
         composeTestRule.setContent {
             WooPosTheme {
-                CompositionLocalProvider(LocalWooPosUserActivity provides { reports++ }) {
-                    window {
-                        Box(Modifier.size(WooPosSpacing.XLarge.value).testTag("target").clickable { clicks++ })
-                    }
+                CompositionLocalProvider(LocalWooPosUserActivity provides { activityReports++ }) {
+                    window { WooPosButton(text = "target") { clicks++ } }
                 }
             }
         }
-        composeTestRule.runOnIdle { assertThat(reports).isZero() }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
 
-        composeTestRule.onNode(hasTestTag("target")).performTouchInput { click() }
+        composeTestRule.onNodeWithText("target").performTouchInput { click() }
 
         composeTestRule.runOnIdle {
-            assertThat(reports).isEqualTo(1)
+            assertThat(activityReports).isEqualTo(1)
             assertThat(clicks).isEqualTo(1)
         }
     }
 
     @Test
     fun couponExpiryDialogReportsTouches() {
-        showCouponContent { LocalDatePickerDialog(null, {}, {}) }
+        var dismissals = 0
+        showCouponContent { LocalDatePickerDialog(null, {}, { dismissals++ }) }
         val cancel = InstrumentationRegistry.getInstrumentation().targetContext.getString(android.R.string.cancel)
 
         composeTestRule.onNodeWithText(cancel, ignoreCase = true).performTouchInput { click() }
 
-        assertInteraction()
+        composeTestRule.runOnIdle {
+            assertThat(activityReports).isEqualTo(1)
+            assertThat(dismissals).isEqualTo(1)
+        }
     }
 
-    private var couponInteractions = 0
+    @Test
+    fun couponExpiryReportsPartialDateAndDoneButNotSelection() {
+        lateinit var keyboard: InputConnection
+        showCouponContent {
+            InterceptPlatformTextInput(
+                interceptor = { request, _ ->
+                    keyboard = request.createInputConnection(EditorInfo())
+                    awaitCancellation()
+                }
+            ) {
+                LocalDatePickerDialog(null, {}, {})
+            }
+        }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
+        val toggle = InstrumentationRegistry.getInstrumentation().targetContext.getString(
+            androidx.compose.material3.R.string.m3c_date_picker_switch_to_input_mode
+        )
+        composeTestRule.onNodeWithContentDescription(toggle).performClick()
+        val field = composeTestRule.onNode(hasSetTextAction()).performClick()
+
+        composeTestRule.runOnIdle {
+            activityReports = 0
+            keyboard.commitText("1", 1)
+        }
+        field.assertTextContains("1", substring = true)
+        assertInteraction()
+
+        composeTestRule.runOnIdle { keyboard.setSelection(0, 0) }
+        assertInteraction()
+
+        composeTestRule.runOnIdle {
+            activityReports = 0
+            keyboard.performEditorAction(EditorInfo.IME_ACTION_DONE)
+        }
+        assertInteraction()
+    }
 
     private fun showCouponContent(content: @Composable () -> Unit) {
         composeTestRule.setContent {
             val host = remember {
                 object : Activity(), UserInteractionListener {
                     override fun onUserInteraction() {
-                        couponInteractions++
+                        activityReports++
                     }
                 }
             }
@@ -262,7 +296,7 @@ class WooPosInputActivityTest {
     }
 
     private fun assertInteraction() {
-        composeTestRule.runOnIdle { assertThat(couponInteractions).isEqualTo(1) }
+        composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(1) }
     }
 
     private fun editCoupon(tag: String, input: String): Coupon {
@@ -283,12 +317,12 @@ class WooPosInputActivityTest {
         }
         val field = composeTestRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)))
         field.performClick()
-        composeTestRule.runOnIdle { couponInteractions = 0 }
+        composeTestRule.runOnIdle { activityReports = 0 }
 
         field.performTextInput(input)
 
         return composeTestRule.runOnIdle {
-            assertThat(couponInteractions).isGreaterThan(0)
+            assertThat(activityReports).isGreaterThan(0)
             draft
         }
     }

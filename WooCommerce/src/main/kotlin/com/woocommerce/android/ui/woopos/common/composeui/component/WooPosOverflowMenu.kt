@@ -68,7 +68,8 @@ private fun OverflowDropdown(items: List<WooPosOverflowMenuItem>, contentDescrip
         }
 
         WooPosDropdownMenu(
-            modifier = Modifier.background(color = MaterialTheme.colorScheme.surfaceContainerLowest),
+            modifier = Modifier
+                .background(color = MaterialTheme.colorScheme.surfaceContainerLowest),
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {

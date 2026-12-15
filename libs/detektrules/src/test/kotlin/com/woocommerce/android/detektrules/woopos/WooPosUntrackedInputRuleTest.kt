@@ -23,15 +23,22 @@ class WooPosUntrackedInputRuleTest {
 
             fun screen() {
                 Dialog { Menu() }
+                androidx.compose.material3.AlertDialog()
                 ModalBottomSheet { BasicTextField() }
                 androidx.compose.material3.OutlinedTextField()
             }
             """.trimIndent()
         )
 
-        assertThat(findings).hasSize(5)
+        assertThat(findings).hasSize(6)
         val messages = findings.joinToString { it.message }
-        assertThat(messages).contains("WooPosDialog", "WooPosDropdownMenu", "WooPosBottomSheet", "WooPosInputField")
+        assertThat(messages).contains(
+            "Use WooPosDialog ",
+            "WooPosDialogWrapper",
+            "WooPosDropdownMenu",
+            "WooPosBottomSheet",
+            "WooPosInputField"
+        )
     }
 
     @Test

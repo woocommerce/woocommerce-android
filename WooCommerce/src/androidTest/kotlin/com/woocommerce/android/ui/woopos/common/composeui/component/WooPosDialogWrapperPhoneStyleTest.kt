@@ -145,6 +145,7 @@ class WooPosDialogWrapperPhoneStyleTest {
 
         val action = composeTestRule.onNodeWithText(CONTENT)
         composeTestRule.waitUntil(timeoutMillis = 5_000) { action.isDisplayed() }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
         action.performTouchInput { click() }
 
         composeTestRule.runOnIdle {

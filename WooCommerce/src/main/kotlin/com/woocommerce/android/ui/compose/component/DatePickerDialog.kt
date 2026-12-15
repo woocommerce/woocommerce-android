@@ -140,8 +140,8 @@ fun DatePickerDialog(
 
         Surface(
             modifier = Modifier
+                .reportDialogInput()
                 // Match the default constraints of the Material3 date picker dialog
-                .reportDialogTouches()
                 .clip(shape)
                 .requiredWidth(360.dp)
                 .heightIn(max = 568.dp),
@@ -149,11 +149,13 @@ fun DatePickerDialog(
         ) {
             Column {
                 Box(Modifier.weight(1f, fill = false)) {
-                    DatePicker(
-                        state = state,
-                        colors = colors,
-                        dateFormatter = dateFormatter
-                    )
+                    ReportDatePickerEdits {
+                        DatePicker(
+                            state = state,
+                            colors = colors,
+                            dateFormatter = dateFormatter
+                        )
+                    }
                 }
 
                 DialogButtonsRowLayout(

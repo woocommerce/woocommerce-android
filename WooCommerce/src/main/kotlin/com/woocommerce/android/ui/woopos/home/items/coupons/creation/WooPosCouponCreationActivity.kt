@@ -4,9 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.Window
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.navigation.NavGraph
 import androidx.navigation.fragment.NavHostFragment
 import com.woocommerce.android.R
@@ -34,6 +39,7 @@ class WooPosCouponCreationActivity :
             R.id.woopos_coupon_creation_nav_host_fragment
         ) as NavHostFragment
 
+        navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(dialogInteractions, true)
         setupNavGraph(navHostFragment)
         observeResult(navHostFragment)
     }
@@ -41,6 +47,22 @@ class WooPosCouponCreationActivity :
     override fun onUserInteraction() {
         super.onUserInteraction()
         WooPosActivity.reportUserActivity(this)
+    }
+
+    // The discount and variation pickers receive taps in their own dialog windows.
+    private val dialogInteractions = object : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
+            val window = (f as? DialogFragment)?.dialog?.window ?: return
+            val callback = window.callback ?: return
+            if (callback !is DialogInteractions) window.callback = DialogInteractions(callback)
+        }
+    }
+
+    private inner class DialogInteractions(private val original: Window.Callback) : Window.Callback by original {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onUserInteraction()
+            return original.dispatchTouchEvent(event)
+        }
     }
 
     private fun applyFixForStatusBarColor() {

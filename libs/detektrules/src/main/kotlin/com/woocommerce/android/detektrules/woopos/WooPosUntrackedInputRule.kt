@@ -58,9 +58,9 @@ class WooPosUntrackedInputRule(config: Config) : WooPosBaseDetektRule(config) {
             put("androidx.compose.ui.window.Popup", "WooPosDropdownMenu or WooPosDialog")
             put("androidx.compose.foundation.text.BasicTextField", "WooPosInputField or WooPosSearchInput")
             for (material in listOf("androidx.compose.material", "androidx.compose.material3")) {
-                put("$material.AlertDialog", "WooPosDialog")
-                put("$material.BasicAlertDialog", "WooPosDialog")
-                put("$material.DatePickerDialog", "WooPosDialog")
+                put("$material.AlertDialog", "WooPosDialogWrapper")
+                put("$material.BasicAlertDialog", "WooPosDialogWrapper")
+                put("$material.DatePickerDialog", "WooPosDialogWrapper")
                 put("$material.DropdownMenu", "WooPosDropdownMenu")
                 put("$material.ModalBottomSheet", "WooPosBottomSheet")
                 put("$material.TextField", "WooPosInputField or WooPosSearchInput")

@@ -222,9 +222,10 @@ See `WooPosTypography.kt` for available styles.
 
 ### Input and inactivity
 
-Use `WooPosDialog`, `WooPosDropdownMenu`, `WooPosBottomSheet`, `WooPosInputField`, `WooPosMoneyInputField` and
-`WooPosSearchInput` in POS screens. These components report input that bypasses the activity window. Screens
-do not need a reporting modifier. Detekt flags direct use of the corresponding Compose controls in POS.
+Use `WooPosDialogWrapper` for standard modals and `WooPosDialog` for full-screen windows. Use `WooPosDropdownMenu`,
+`WooPosBottomSheet`, `WooPosInputField`, `WooPosMoneyInputField` and `WooPosSearchInput` for menus, sheets and fields.
+These components report input that bypasses the activity window. Screens do not need a reporting modifier.
+Detekt flags direct use of the corresponding Compose controls in POS.
 
 ### Design System Source
 
