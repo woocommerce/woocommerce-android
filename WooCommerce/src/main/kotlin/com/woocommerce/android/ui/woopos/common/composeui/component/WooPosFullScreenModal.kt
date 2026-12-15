@@ -1,14 +1,17 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +44,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
 private const val ANIMATION_DURATION_MS = 300
-private const val HEADER_TITLE_FADE_MS = 300
+private const val HEADER_TITLE_FADE_IN_MS = 250
+private const val HEADER_TITLE_FADE_OUT_MS = 200
 
 @Composable
 fun WooPosFullScreenModal(
@@ -161,10 +165,13 @@ internal fun WooPosModalHeaderRow(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         HeaderButtonSlot(buttons.leading)
-        Crossfade(
+        AnimatedContent(
             targetState = header.title(),
             modifier = Modifier.weight(1f),
-            animationSpec = tween(HEADER_TITLE_FADE_MS),
+            transitionSpec = {
+                fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
+                    fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
+            },
             label = "modal_header_title",
         ) { title ->
             when (title) {
