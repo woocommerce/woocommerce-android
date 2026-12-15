@@ -8,8 +8,13 @@ import android.util.Log
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.di.AppCoroutineScope
+import com.woocommerce.android.e2e.helpers.TestBase
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
@@ -32,7 +37,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -42,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.SiteStore
+import org.wordpress.android.fluxc.store.mobile.FeatureFlagsStore
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.SecretKey
@@ -59,6 +67,9 @@ class WooPosPINIntegrationTest {
 
     @Inject
     lateinit var flags: FeatureFlagRepository
+
+    @Inject
+    lateinit var featureFlagsStore: FeatureFlagsStore
 
     @Inject
     @AppCoroutineScope
@@ -312,6 +323,85 @@ class WooPosPINIntegrationTest {
         assertThat(store.getPINs(SITE_ID).getOrThrow()).containsKeys(WooPosLocalRole.ADMIN, WooPosLocalRole.CASHIER)
     }
 
+    @Test
+    fun mobileFeatureFlagsPreserveConfiguredPINsAndApplyOnNextSession(): Unit = runBlocking {
+        val server = TestBase().wireMockRule
+        val flag = FeatureFlag.WOO_POS_ROLES
+        flags.removeFlagOverride(flag)
+        server.start()
+        try {
+            for (remove in listOf(null, WooPosLocalRole.CASHIER, WooPosLocalRole.ADMIN)) {
+                if (remove != null) store.removePIN(SITE_ID, remove) { true }.getOrThrow()
+                val hasAdmin = remove != WooPosLocalRole.ADMIN
+                val hasCashier = remove == null
+                featureFlagsStore.clearFeatureFlags()
+                val repository = FeatureFlagRepository(featureFlagsStore, appScope)
+                withTimeout(5_000) { repository.awaitRemoteFlagsLoaded() }
+                assertThat(repository.getFlagState(flag).remoteValue).isNull()
+                assertThat(repository.getFlagState(flag).overrideValue).isNull()
+
+                suspend fun checkResponse(body: String, remote: Boolean?, status: Int = 200): WooPosAccessSession {
+                    val url = "/wpcom/v2/mobile/feature-flags/"
+                    val path = urlPathEqualTo(url)
+                    server.resetAll()
+                    server.stubFor(
+                        get(path).atPriority(1).willReturn(
+                            aResponse().withStatus(status).withHeader("Content-Type", "application/json").withBody(body)
+                        )
+                    )
+                    val result = withTimeout(15_000) {
+                        featureFlagsStore.fetchFeatureFlags("", "test", "", "", "android")
+                    }
+                    server.verify(getRequestedFor(path))
+                    val request = server.allServeEvents.first { it.request.url.startsWith(url) }
+                    assertThat(request.responseDefinition.status).isEqualTo(status)
+                    assertThat(result.isError).isEqualTo(status != 200)
+                    withTimeout(5_000) {
+                        val cached = featureFlagsStore.observeFeatureFlags().first()
+                        assertThat(cached.singleOrNull { it.key == "woo_pos_roles" }?.value).isEqualTo(remote)
+                        while (repository.getFlagState(flag).remoteValue != remote) delay(10)
+                    }
+                    assertThat(repository.getFlagState(flag).remoteValue).isEqualTo(remote)
+                    return withContext(Dispatchers.Main) {
+                        val limiter = createLimiter()
+                        val session = createSession(limiter, repository)
+                        session.initialize()
+                        assertThat(session.state.value.isLocked).isEqualTo(hasAdmin)
+                        assertThat(session.rolesEnabled).isEqualTo(hasAdmin || remote != false)
+                        assertThat(WooPosShouldReopenPOS(selectedSite, lockSettings, limiter)()).isEqualTo(hasAdmin)
+                        if (hasCashier) {
+                            session.unlock(CASHIER_PIN)
+                            assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.CASHIER)
+                            assertThat(session.canSetUpPINs()).isFalse()
+                            session.lock()
+                        }
+                        if (hasAdmin) {
+                            session.unlock(ADMIN_PIN)
+                            assertThat(session.state.value.activeRole).isEqualTo(WooPosLocalRole.ADMIN)
+                        }
+                        assertThat(session.allows(WooPosCapability.PROCESS_SALES)).isTrue()
+                        assertThat(session.canSetUpPINs()).isEqualTo(hasAdmin || remote != false)
+                        session
+                    }
+                }
+
+                checkResponse("{}", null)
+                checkResponse("{}", null, 503)
+                val enabled = checkResponse("""{"woo_pos_roles":true}""", true)
+                val disabled = checkResponse("""{"woo_pos_roles":false}""", false)
+                checkResponse("{}", false, 503)
+                if (!hasAdmin) {
+                    withContext(Dispatchers.Main) { assertThat(enabled.canSetUpPINs()).isTrue() }
+                    checkResponse("""{"woo_pos_roles":true}""", true)
+                    withContext(Dispatchers.Main) { assertThat(disabled.canSetUpPINs()).isFalse() }
+                }
+            }
+        } finally {
+            server.stop()
+            featureFlagsStore.clearFeatureFlags()
+        }
+    }
+
     private fun createLimiter(): WooPosLocalRateLimiter {
         val pinStore = WooPosLocalPINStore(WooPosEncryptedPINStorage(context, KEY_ALIAS), dispatchers)
         return WooPosLocalRateLimiter(
@@ -323,7 +413,10 @@ class WooPosPINIntegrationTest {
         )
     }
 
-    private fun createSession(limiter: WooPosLocalRateLimiter): WooPosAccessSession {
+    private fun createSession(
+        limiter: WooPosLocalRateLimiter,
+        flags: FeatureFlagRepository = this.flags,
+    ): WooPosAccessSession {
         lateinit var session: WooPosAccessSession
         val analytics = WooPosRolesAnalyticsTracker(
             analyticsTracker,

@@ -15,15 +15,16 @@ class WooPosClearLocalPINData @Inject constructor(
     suspend operator fun invoke(
         canCommit: () -> Boolean = { true },
         invalidateSessions: Boolean = true,
-    ) = withContext(NonCancellable) {
+    ): Boolean = withContext(NonCancellable) {
         if (invalidateSessions) rateLimiter.onLogout()
         localPINStore.clearAll(canCommit).onFailure {
             if (it != WooPosPINError.StaleRequest) WooLog.e(WooLog.T.POS, "Unable to clear local POS PINs")
-            return@withContext
+            return@withContext false
         }
         rateLimiter.clearAllAttempts(canCommit).onFailure {
             WooLog.e(WooLog.T.POS, "Unable to clear local POS PIN attempts")
         }
-        lockSettings.clear(canCommit)
+        if (!invalidateSessions) lockSettings.clear(canCommit)
+        true
     }
 }

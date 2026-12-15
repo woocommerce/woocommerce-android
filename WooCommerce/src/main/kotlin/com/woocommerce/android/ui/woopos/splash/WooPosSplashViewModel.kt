@@ -196,17 +196,15 @@ class WooPosSplashViewModel @Inject constructor(
         }
     }
 
-    private suspend fun trackPosLoaded(startTime: Long, afterOnboardingGuide: Boolean) {
-        val syncStrategy = productsDataSource.getCurrentSyncStrategy()
-
-        val event = Loaded(syncStrategy, afterOnboardingGuide = afterOnboardingGuide).apply {
-            val waitingTimeSeconds = TimeUnit.MILLISECONDS.toSeconds(
-                time.now() - startTime
-            ).toFloat()
-            addProperties(mapOf("waiting_time" to waitingTimeSeconds.toString()))
+    private fun trackPosLoaded(startTime: Long, afterOnboardingGuide: Boolean) {
+        val waitingTimeSeconds = TimeUnit.MILLISECONDS.toSeconds(time.now() - startTime).toFloat()
+        viewModelScope.launch {
+            val event = Loaded(productsDataSource.getCurrentSyncStrategy(), afterOnboardingGuide).apply {
+                addProperties(mapOf("waiting_time" to waitingTimeSeconds.toString()))
+            }
+            event.addProperties(rolesAnalytics.loadedProperties())
+            analyticsTracker.track(event)
         }
-        event.addProperties(rolesAnalytics.loadedProperties())
-        analyticsTracker.track(event)
     }
 
     private fun prepopulateOrdersCache() {

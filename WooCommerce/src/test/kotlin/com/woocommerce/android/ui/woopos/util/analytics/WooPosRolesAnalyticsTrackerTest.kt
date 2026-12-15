@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -72,7 +75,6 @@ class WooPosRolesAnalyticsTrackerTest {
         analytics.track(Event.Locked(LockReason.ENTRY))
         val properties = analytics.loadedProperties()
         analytics.refreshDeviceSecurityState()
-        analytics.observeDeviceSecurity()
 
         // THEN
         assertThat(properties).isEmpty()
@@ -131,16 +133,22 @@ class WooPosRolesAnalyticsTrackerTest {
     fun `given no saved PINs, when loading, then access mode is none and Cashier is false`() = runTest {
         // GIVEN
         whenever(store.getPINs(SITE_ID)).thenReturn(Result.success(emptyMap()))
+        whenever(accessSession.rolesEnabled).thenReturn(false)
         val state = MutableStateFlow<WooPosAccessSessionState>(
             WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Initializing)
         )
         whenever(accessSession.state).thenReturn(state)
-        whenever(accessSession.rolesEnabled).thenReturn(false)
+        backgroundScope.launch { analytics.observeDeviceSecurity() }
+        runCurrent()
         val pending = async(start = CoroutineStart.UNDISPATCHED) { analytics.loadedProperties() }
         assertThat(pending.isCompleted).isFalse()
+        verifyNoInteractions(tracker, store, appPinning)
 
         // WHEN
         whenever(accessSession.rolesEnabled).thenReturn(true)
+        advanceTimeBy(1_000)
+        runCurrent()
+        verify(appPinning).isActive()
         state.value = WooPosAccessSessionState.Unprotected
         val properties = pending.await()
 

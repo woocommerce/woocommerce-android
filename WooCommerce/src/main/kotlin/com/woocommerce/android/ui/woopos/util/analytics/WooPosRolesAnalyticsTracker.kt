@@ -52,8 +52,6 @@ class WooPosRolesAnalyticsTracker @Inject constructor(
     }
 
     suspend fun observeDeviceSecurity() {
-        accessSession.get().state.first { it.status != WooPosPINEntryStatus.Initializing }
-        if (!accessSession.get().rolesEnabled) return
         while (isCurrent) {
             refreshDeviceSecurityState()
             delay(DEVICE_SECURITY_REFRESH_MILLIS)

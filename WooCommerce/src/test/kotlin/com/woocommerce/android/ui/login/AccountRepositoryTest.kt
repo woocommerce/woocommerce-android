@@ -18,6 +18,8 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
@@ -150,17 +152,29 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given PIN erasure fails after sign out, when logging out, then logout still succeeds`() = testBlocking {
+    fun `given PIN erasure fails after sign out, when logging out, then containment is preserved`() = testBlocking {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 1 })
         whenever(localPINStore.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        whenever(rateLimiter.isProtectionEnabled(1)).thenReturn(Result.success(true))
+        val dataStore = PreferenceDataStoreFactory.create(scope = appCoroutineScope) {
+            temporaryFolder.newFolder().resolve("pos.preferences_pb")
+        }
+        val settings = WooPosLockSettings(dataStore, appCoroutineScope)
+        settings.setPOSActive(1, true) { true }
+        val posPreferences = WooPosPreferencesRepository(selectedSite, dataStore)
+        posPreferences.markOnboardingGuideCompleted()
 
         // WHEN
-        assertThat(repository.logout()).isTrue()
+        assertThat(createRepository(dataStore).logout()).isTrue()
+        advanceUntilIdle()
 
         // THEN
         verify(localPINStore).clearAll(any())
         verify(selectedSite).reset()
+        assertThat(WooPosShouldReopenPOS(selectedSite, settings, rateLimiter)()).isTrue()
+        assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
     }
 
     @Test
@@ -519,7 +533,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-            verify(selectedSite).reset()
+                verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }
@@ -539,7 +553,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-            verify(selectedSite).reset()
+                verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }
@@ -557,7 +571,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
             // THEN
             inOrder(selectedSite, remoteFeatureFlagRepository, loggedOutFeatureFlagsFetcher) {
-            verify(selectedSite).reset()
+                verify(selectedSite).reset()
                 verify(remoteFeatureFlagRepository).clearCachedFeatureFlags()
                 verify(loggedOutFeatureFlagsFetcher).fetchInBackground()
             }

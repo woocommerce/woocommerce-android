@@ -13,7 +13,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -33,16 +32,13 @@ class WooPosClearLocalPINDataTest {
     fun `given PIN cleanup fails, when clearing local data, then attempts and containment are preserved`() = runTest {
         // GIVEN
         whenever(store.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
-        whenever(rateLimiter.clearAllAttempts(any())).thenReturn(Result.success(Unit))
 
         // WHEN
-        clearLocalPINData()
+        assertThat(clearLocalPINData()).isFalse()
 
         // THEN
-        inOrder(store, rateLimiter) {
-            verify(store).clearAll(any())
-            verify(rateLimiter, never()).clearAllAttempts(any())
-        }
+        verify(store).clearAll(any())
+        verify(rateLimiter, never()).clearAllAttempts(any())
         verifyNoInteractions(settings)
     }
 
@@ -53,7 +49,7 @@ class WooPosClearLocalPINDataTest {
         whenever(rateLimiter.clearAllAttempts(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
 
         // WHEN
-        clearLocalPINData()
+        assertThat(clearLocalPINData(invalidateSessions = false)).isTrue()
 
         // THEN
         verify(store).clearAll(any())
@@ -81,6 +77,6 @@ class WooPosClearLocalPINDataTest {
         // THEN
         assertThat(cleanup.isCancelled).isTrue()
         verify(rateLimiter).clearAllAttempts(any())
-        verify(settings).clear(any())
+        verifyNoInteractions(settings)
     }
 }

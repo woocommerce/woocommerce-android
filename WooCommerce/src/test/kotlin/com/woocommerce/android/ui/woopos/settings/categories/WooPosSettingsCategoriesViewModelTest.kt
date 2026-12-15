@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.settings.categories
 
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
@@ -29,13 +28,7 @@ class WooPosSettingsCategoriesViewModelTest {
 
     private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val accessSession: WooPosAccessSession = mock {
-        on { canSetUpPINs() }.thenAnswer {
-            accessSession.rolesEnabled && accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
-        }
         on { approvalScopeChanges }.thenReturn(sessionState.map { Unit })
-        on { allows(WooPosCapability.MANAGE_STORE_SETTINGS) }.thenAnswer {
-            sessionState.value.allows(WooPosCapability.MANAGE_STORE_SETTINGS)
-        }
     }
 
     private lateinit var sut: WooPosSettingsCategoriesViewModel
@@ -127,7 +120,7 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Roles on, when categories load, then Security is visible`() {
         // GIVEN
-        whenever(accessSession.rolesEnabled).thenReturn(true)
+        whenever(accessSession.canSetUpPINs()).thenReturn(true)
 
         // WHEN
         val state = createViewModel().state.value
@@ -139,12 +132,13 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Roles on, when the active role changes to Cashier, then only Security is hidden`() = runTest {
         // GIVEN
-        whenever(accessSession.rolesEnabled).thenReturn(true)
+        whenever(accessSession.canSetUpPINs()).thenReturn(true)
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
         val viewModel = createViewModel()
         val adminCategories = viewModel.state.value.categories
 
         // WHEN
+        whenever(accessSession.canSetUpPINs()).thenReturn(false)
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
         runCurrent()
 
@@ -158,7 +152,7 @@ class WooPosSettingsCategoriesViewModelTest {
     @Test
     fun `given Security is visible, when the session retires, then Security is hidden before the role changes`() = runTest {
         // GIVEN
-        whenever(accessSession.rolesEnabled).thenReturn(true)
+        whenever(accessSession.canSetUpPINs()).thenReturn(true)
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN)
         val changes = MutableSharedFlow<Unit>(replay = 1)
         changes.emit(Unit)
@@ -167,7 +161,7 @@ class WooPosSettingsCategoriesViewModelTest {
         assertThat(viewModel.state.value.categories).contains(WooPosSettingsCategory.SECURITY)
 
         // WHEN
-        whenever(accessSession.allows(WooPosCapability.MANAGE_STORE_SETTINGS)).thenReturn(false)
+        whenever(accessSession.canSetUpPINs()).thenReturn(false)
         changes.emit(Unit)
         runCurrent()
 

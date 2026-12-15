@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -595,7 +596,7 @@ class WooPosSplashViewModelTest {
         val snapshotReady = CompletableDeferred<Unit>()
         whenever(rolesAnalytics.loadedProperties()).doSuspendableAnswer {
             snapshotReady.await()
-            emptyMap()
+            mapOf("access_control_mode" to "local")
         }
         whenever(productsDataSource.prepopulateCache()).thenReturn(
             flowOf(WooPosPrepopulatingDataStatus.Failed("blocked", isServerPermissionsError = true))
@@ -607,7 +608,11 @@ class WooPosSplashViewModelTest {
 
         // THEN
         assertThat(sut.state.value).isEqualTo(WooPosSplashState.Loaded)
+        verify(ordersDataSource).loadOrders()
+        verify(analyticsTracker, never()).track(any<WooPosAnalyticsEvent.Event.Loaded>())
         snapshotReady.complete(Unit)
+        runCurrent()
+        assertThat(trackedLoadedEvent().properties).containsEntry("access_control_mode", "local")
     }
 
     private fun createSut(): WooPosSplashViewModel {

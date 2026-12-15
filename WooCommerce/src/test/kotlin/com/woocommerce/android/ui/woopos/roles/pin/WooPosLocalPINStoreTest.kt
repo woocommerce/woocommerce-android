@@ -4,6 +4,8 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -187,9 +189,14 @@ class WooPosLocalPINStoreTest {
         // GIVEN
         store.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
         var authenticated = false
-        val cleanup = async { store.clearAll { !authenticated } }
-        authenticated = true
-        store.setPIN(2, WooPosLocalRole.ADMIN, "5678").getOrThrow()
+        lateinit var cleanup: Deferred<Result<Unit>>
+        store.createPIN(2, WooPosLocalRole.ADMIN, "5678") {
+            cleanup = async(coroutineRule.testDispatcher, start = CoroutineStart.UNDISPATCHED) {
+                store.clearAll { !authenticated }
+            }
+            authenticated = true
+            true
+        }.getOrThrow()
         assertThat(cleanup.await().exceptionOrNull()).isEqualTo(WooPosPINError.StaleRequest)
         assertThat(authenticator.authenticate(store.getPINs(2).getOrThrow(), "5678").getOrThrow())
             .isEqualTo(WooPosLocalRole.ADMIN)

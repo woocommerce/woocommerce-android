@@ -860,45 +860,35 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `given PINs only on the previous site and remote off, when switching sites, then Roles is off for the new site`() = runTest {
-        // GIVEN
-        val fixture = fixture()
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-        whenever(fixture.store.getPINs(2)).thenReturn(Result.success(emptyMap()))
-        val previous = session(fixture)
-        previous.initialize()
+    fun `given remote off, when switching from protected to empty sites and exiting, then old authority is rejected`() =
+        runTest {
+            // GIVEN
+            val fixture = fixture()
+            whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
+            whenever(fixture.store.getPINs(2)).thenReturn(Result.success(emptyMap()))
+            whenever(fixture.store.getPINs(3)).thenReturn(Result.success(emptyMap()))
+            val protected = session(fixture)
+            protected.initialize()
+            assertThat(protected.rolesEnabled).isTrue()
 
-        // WHEN
-        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
-        val next = session(fixture)
-        next.initialize()
+            // WHEN
+            whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
+            val previous = session(fixture)
+            previous.initialize()
 
-        // THEN
-        assertThat(previous.rolesEnabled).isFalse()
-        assertThat(next.rolesEnabled).isFalse()
-        assertThat(next.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
-    }
-
-    @Test
-    fun `given a remote-off unprotected session, when the site changes, then its old authority is rejected`() = runTest {
-        // GIVEN
-        val fixture = fixture().apply { pins = Result.success(emptyMap()) }
-        whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)
-        val previous = session(fixture)
-        previous.initialize()
-        assertThat(previous.allows(WooPosCapability.EXIT_POS)).isTrue()
-
-        // WHEN
-        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 2 })
-        val current = session(fixture)
-        current.initialize()
-
-        // THEN
-        assertThat(previous.allows(WooPosCapability.EXIT_POS)).isFalse()
-        assertThat(current.allows(WooPosCapability.EXIT_POS)).isTrue()
-        assertThat(current.end()).isTrue()
-        assertThat(current.allows(WooPosCapability.EXIT_POS)).isFalse()
-    }
+            // THEN
+            assertThat(protected.rolesEnabled).isFalse()
+            assertThat(previous.rolesEnabled).isFalse()
+            assertThat(previous.state.value).isEqualTo(WooPosAccessSessionState.Unprotected)
+            assertThat(previous.allows(WooPosCapability.EXIT_POS)).isTrue()
+            whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 3 })
+            val current = session(fixture)
+            current.initialize()
+            assertThat(previous.allows(WooPosCapability.EXIT_POS)).isFalse()
+            assertThat(current.allows(WooPosCapability.EXIT_POS)).isTrue()
+            assertThat(current.end()).isTrue()
+            assertThat(current.allows(WooPosCapability.EXIT_POS)).isFalse()
+        }
 
     private fun session(
         fixture: WooPosLocalRateLimiterTestFixture,

@@ -20,6 +20,7 @@ import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
@@ -130,7 +131,7 @@ class AccountRepository @Inject constructor(
     }
 
     private suspend fun cleanup() {
-        clearLocalPINData()
+        val pinsCleared = clearLocalPINData()
 
         // Reset analytics
         AnalyticsTracker.flush()
@@ -141,7 +142,9 @@ class AccountRepository @Inject constructor(
         appCoroutineScope.launch {
             prefs.resetUserPreferences()
             siteVisibilityDataStore.clearAll()
-            posDataStore.edit { it.clear() }
+            posDataStore.edit {
+                if (pinsCleared) it.clear() else WooPosLockSettings.retainProtection(it)
+            }
         }
 
         selectedSite.reset()

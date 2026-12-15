@@ -110,17 +110,14 @@ class WooPosAccessSession @Inject constructor(
         }
         val protection = rateLimiter.isProtectionEnabled(id)
         if (!isCurrent(request)) return
+        val protect = protection.getOrDefault(true)
         if (rolesEnabledSnapshot == null) {
-            rolesEnabledSnapshot = protection.getOrDefault(true) ||
+            rolesEnabledSnapshot = protect ||
                 featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ROLES)
-        }
-        if (rolesEnabledSnapshot == false) {
-            _state.value = WooPosAccessSessionState.Unprotected
-            return
         }
         val previous = _state.value
         _state.value = stateAfterProtectionRead(protection)
-        val protect = protection.getOrDefault(true)
+        if (rolesEnabledSnapshot == false) return
         val saved = lockSettings.setPOSActive(id, protect) { isCurrent(request) }
         if (!isCurrent(request)) return
         if (!saved && protect) {
