@@ -53,6 +53,7 @@ fun LoginNoticeScreen(
     titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     hero: @Composable (() -> Unit)? = null,
     heroBottomSpacing: Dp = dimensionResource(R.dimen.major_200),
+    supportingContent: @Composable (() -> Unit)? = null,
     secondaryButtonText: String? = null,
     onSecondaryClick: (() -> Unit)? = null,
     secondaryButtonStyle: LoginSecondaryButtonStyle = LoginSecondaryButtonStyle.Text,
@@ -68,6 +69,7 @@ fun LoginNoticeScreen(
         titleStyle = titleStyle,
         hero = hero,
         heroBottomSpacing = heroBottomSpacing,
+        supportingContent = supportingContent,
         secondaryButtonText = secondaryButtonText,
         onSecondaryClick = onSecondaryClick,
         secondaryButtonStyle = secondaryButtonStyle,
@@ -86,6 +88,7 @@ fun LoginNoticeScreen(
     titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     hero: @Composable (() -> Unit)? = null,
     heroBottomSpacing: Dp = dimensionResource(R.dimen.major_200),
+    supportingContent: @Composable (() -> Unit)? = null,
     secondaryButtonText: String? = null,
     onSecondaryClick: (() -> Unit)? = null,
     secondaryButtonStyle: LoginSecondaryButtonStyle = LoginSecondaryButtonStyle.Text,
@@ -133,6 +136,10 @@ fun LoginNoticeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                supportingContent?.let {
+                    Spacer(Modifier.height(dimensionResource(R.dimen.major_150)))
+                    it()
+                }
             }
             Column(
                 modifier = Modifier
@@ -217,6 +224,8 @@ internal fun LoginHelpTopBar(onHelpClicked: () -> Unit) {
         )
     }
 }
+
+internal fun String.isolateLtr(): String = "\u2066$this\u2069"
 
 @LightDarkThemePreviews
 @Composable

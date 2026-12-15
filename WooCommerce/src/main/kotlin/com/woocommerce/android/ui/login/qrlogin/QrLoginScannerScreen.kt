@@ -70,6 +70,7 @@ fun QrLoginScannerScreen(
                 onCancel = onCancelNumberMatch,
             )
             is UiState.WarningSessionReplace -> SessionReplaceWarningScreen(
+                accountDetails = uiState.accountDetails,
                 onConfirm = onConfirmSessionReplace,
                 onCancel = onCancelSessionReplace,
                 onHelpClicked = onHelpClicked,

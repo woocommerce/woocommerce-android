@@ -68,6 +68,7 @@ import com.woocommerce.android.ui.login.qrlogin.QrLoginPayloadParser
 import com.woocommerce.android.ui.login.qrlogin.QrLoginPrologueFragment
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerFragment
 import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceFragment
+import com.woocommerce.android.ui.login.sessionreplace.toIncomingTarget
 import com.woocommerce.android.ui.login.sitecredentials.LoginSiteCredentialsFragment
 import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.ApplicationPasswordTutorialFragment
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
@@ -1319,7 +1320,10 @@ class LoginActivity :
                 finish()
             } else {
                 changeFragment(
-                    SessionReplaceFragment.forAppLogin(rawLink = uri.toString()),
+                    SessionReplaceFragment.forAppLogin(
+                        rawLink = uri.toString(),
+                        incomingTarget = payload.toIncomingTarget(),
+                    ),
                     shouldAddToBackStack = true,
                     tag = SessionReplaceFragment.TAG,
                 )

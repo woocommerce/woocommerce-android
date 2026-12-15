@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -23,23 +24,29 @@ import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionReplaceViewModelTest : BaseUnitTest() {
-    private val accountRepository: AccountRepository = mock()
+    private val accountRepository: AccountRepository = mock {
+        on { getCurrentSessionLabel() } doReturn "@owner"
+    }
     private val unifiedLoginTracker: UnifiedLoginTracker = mock()
 
-    private fun createViewModel() = SessionReplaceViewModel(
-        savedState = SavedStateHandle(),
+    private fun createViewModel(incomingTarget: String? = "me@example.com") = SessionReplaceViewModel(
+        savedState = SavedStateHandle(mapOf(SessionReplaceViewModel.ARG_INCOMING_TARGET to incomingTarget)),
         accountRepository = accountRepository,
         unifiedLoginTracker = unifiedLoginTracker,
     )
 
     @Test
-    fun `given session replace opens, when view model is created, then warning step is tracked`() {
+    fun `given session replace opens, when view model is created, then warning step is tracked with both details`() {
         // GIVEN
         val viewModel = createViewModel()
 
         // THEN
         verify(unifiedLoginTracker).track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-        assertThat(viewModel.uiState.value).isEqualTo(UiState.Confirming)
+        assertThat(viewModel.uiState.value).isEqualTo(
+            UiState.Confirming(
+                SessionReplaceAccountDetails(currentSession = "@owner", incomingTarget = "me@example.com")
+            )
+        )
     }
 
     @Test

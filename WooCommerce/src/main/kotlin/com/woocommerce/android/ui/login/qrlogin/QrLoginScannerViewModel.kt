@@ -23,6 +23,8 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
+import com.woocommerce.android.ui.login.sessionreplace.credentialsIncomingTarget
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
@@ -126,10 +128,22 @@ class QrLoginScannerViewModel @Inject constructor(
     private fun handleHandoff(pending: PendingHandoff) {
         if (accountRepository.isUserLoggedIn()) {
             unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-            _uiState.value = WarningSessionReplace(pending)
+            _uiState.value = WarningSessionReplace(
+                pending = pending,
+                accountDetails = SessionReplaceAccountDetails(
+                    currentSession = accountRepository.getCurrentSessionLabel(),
+                    incomingTarget = pending.toIncomingTarget(),
+                ),
+            )
         } else {
             resumePending(pending)
         }
+    }
+
+    private fun PendingHandoff.toIncomingTarget(): String? = when (this) {
+        is PendingHandoff.AppLoginWpComEmail -> wpComEmail.takeIf { it.isNotBlank() }
+        is PendingHandoff.AppLoginCredentials -> credentialsIncomingTarget(siteUrl = siteUrl, username = username)
+        else -> null
     }
 
     private fun resumePending(pending: PendingHandoff) {
@@ -384,7 +398,10 @@ class QrLoginScannerViewModel @Inject constructor(
             val expiresAtEpochMs: Long,
         ) : UiState
         data class Error(val reason: ErrorReason, val retryable: Boolean) : UiState
-        data class WarningSessionReplace(val pending: PendingHandoff) : UiState
+        data class WarningSessionReplace(
+            val pending: PendingHandoff,
+            val accountDetails: SessionReplaceAccountDetails,
+        ) : UiState
         data class SessionReplaceLogoutFailed(val pending: PendingHandoff) : UiState
         data object SigningOut : UiState
     }
