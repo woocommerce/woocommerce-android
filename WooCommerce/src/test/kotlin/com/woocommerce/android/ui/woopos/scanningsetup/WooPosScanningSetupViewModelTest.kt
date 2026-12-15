@@ -392,7 +392,7 @@ class WooPosScanningSetupViewModelTest {
         }
 
     @Test
-    fun `given any step with secondary button, when secondary button clicked, then should delegate to navigator for previous step`() =
+    fun `given any step with Back, when Back clicked, then should delegate to navigator for previous step`() =
         runTest {
             // GIVEN
             val mockPreviousStep = ScanningSetupStep.ScannerHIDModeSetup(qrCodeImageRes = android.R.drawable.ic_delete)
@@ -413,7 +413,7 @@ class WooPosScanningSetupViewModelTest {
             )
 
             // WHEN
-            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnSecondaryButtonClicked)
+            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked)
 
             // THEN
             assertThat(viewModel.state.value.currentStep).isEqualTo(mockPreviousStep)

@@ -73,8 +73,8 @@ class WooPosScanningSetupViewModel @Inject constructor(
                 handlePrimaryButtonClick()
             }
 
-            WooPosScanningSetupUiEvent.OnSecondaryButtonClicked -> {
-                handleSecondaryButtonClick()
+            WooPosScanningSetupUiEvent.OnBackClicked -> {
+                handleBackClick()
             }
 
             WooPosScanningSetupUiEvent.OnOpenBluetoothSettings -> {
@@ -147,7 +147,7 @@ class WooPosScanningSetupViewModel @Inject constructor(
         }
     }
 
-    private fun handleSecondaryButtonClick() {
+    private fun handleBackClick() {
         val selectedDevice = _state.value.selectedDevice
         if (selectedDevice != null) {
             viewModelScope.launch {
@@ -160,7 +160,7 @@ class WooPosScanningSetupViewModel @Inject constructor(
             navigator.getInitialStep()
         }
 
-        requireNotNull(previousStep) { "Previous step cannot be null if secondary button present" }
+        requireNotNull(previousStep) { "Previous step cannot be null if Back is present" }
         _state.value = _state.value.copy(currentStep = previousStep)
     }
 

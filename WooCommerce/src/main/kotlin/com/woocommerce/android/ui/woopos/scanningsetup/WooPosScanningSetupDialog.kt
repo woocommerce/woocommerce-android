@@ -139,7 +139,7 @@ fun WooPosScanningSetupDialog(
         header = state.currentStep.modalHeader(
             close = WooPosModalHeader.Action(onDismissRequestWrapper),
             back = WooPosModalHeader.Action(
-                onClick = { viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnSecondaryButtonClicked) },
+                onClick = { viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked) },
             ),
         ),
         phoneStyle = phoneStyle,
