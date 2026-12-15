@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -151,7 +153,7 @@ private fun FullScreenModalHeader(
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(
-                start = if (buttons.leading != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
+                start = WooPosSpacing.Small.value,
                 end = WooPosSpacing.Small.value,
                 top = WooPosSpacing.Small.value,
                 bottom = WooPosSpacing.Small.value,
@@ -160,7 +162,7 @@ private fun FullScreenModalHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        buttons.leading?.let { WooPosModalHeaderButton(it) }
+        HeaderButtonSlot(buttons.leading)
         when (title) {
             null -> Spacer(modifier = Modifier.weight(1f))
             else -> WooPosText(
@@ -168,6 +170,7 @@ private fun FullScreenModalHeader(
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -175,7 +178,17 @@ private fun FullScreenModalHeader(
                     .semantics { heading() },
             )
         }
-        buttons.trailing?.let { WooPosModalHeaderButton(it) }
+        HeaderButtonSlot(buttons.trailing)
+    }
+}
+
+@Composable
+private fun HeaderButtonSlot(button: WooPosFullScreenModalHeaderButtons.Button?) {
+    Box(
+        modifier = Modifier.size(WooPosIconSize.XLarge.value),
+        contentAlignment = Alignment.Center,
+    ) {
+        button?.let { WooPosModalHeaderButton(it) }
     }
 }
 

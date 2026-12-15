@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -80,7 +81,10 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     @Test
     fun fullScreen_headerBackAndClose_runSeparateActions() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = backAndClose())
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
+            header = mutableStateOf(backAndClose())
+        )
 
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
@@ -91,8 +95,23 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
+    fun fullScreen_backAppears_titleKeepsItsBounds() {
+        val header = mutableStateOf<WooPosModalHeader>(close())
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = header)
+        val closeOnlyBounds = composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()
+
+        header.value = backAndClose()
+        composeTestRule.waitForIdle()
+
+        assertThat(composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()).isEqualTo(closeOnlyBounds)
+    }
+
+    @Test
     fun fullScreen_systemBackWithStepBack_runsStepBack() {
-        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE), header = backAndClose())
+        setContent(
+            phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
+            header = mutableStateOf(backAndClose())
+        )
 
         Espresso.pressBack()
         composeTestRule.waitForIdle()
@@ -168,7 +187,7 @@ class WooPosDialogWrapperPhoneStyleTest {
         setContent(
             phoneStyle = WooPosPhoneModalStyle.FullScreen(title = TITLE),
             size = TABLET_SIZE,
-            header = backAndClose(),
+            header = mutableStateOf(backAndClose()),
         )
 
         composeTestRule.onNodeWithText(CONTENT).assertExists()
@@ -195,10 +214,12 @@ class WooPosDialogWrapperPhoneStyleTest {
         isVisible: MutableState<Boolean> = mutableStateOf(true),
         size: DpSize = PHONE_SIZE,
         showClose: Boolean = phoneStyle !is WooPosPhoneModalStyle.BottomSheet,
-        header: WooPosModalHeader = when (showClose) {
-            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }))
-            false -> WooPosModalHeader.None
-        },
+        header: MutableState<WooPosModalHeader> = mutableStateOf(
+            when (showClose) {
+                true -> close()
+                false -> WooPosModalHeader.None
+            }
+        ),
         locked: MutableState<Boolean> = mutableStateOf(false),
     ) {
         composeTestRule.setContent {
@@ -218,7 +239,7 @@ class WooPosDialogWrapperPhoneStyleTest {
                                 isVisible = isVisible.value,
                                 dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
                                 phoneStyle = phoneStyle,
-                                header = header,
+                                header = header.value,
                                 onDismissRequest = { dismissRequests++ },
                             ) {
                                 WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
@@ -229,6 +250,8 @@ class WooPosDialogWrapperPhoneStyleTest {
             }
         }
     }
+
+    private fun close() = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }))
 
     private fun backAndClose() = WooPosModalHeader.BackAndClose(
         back = WooPosModalHeader.Action(onClick = { backClicks++ }),
