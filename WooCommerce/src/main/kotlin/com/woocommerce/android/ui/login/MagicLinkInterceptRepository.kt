@@ -13,22 +13,28 @@ import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T.LOGIN
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode.MAIN
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.generated.AccountActionBuilder
+import org.wordpress.android.fluxc.network.rest.wpcom.auth.AccessToken
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.*
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import org.wordpress.android.login.LoginAnalyticsListener
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import javax.inject.Inject
 
 class MagicLinkInterceptRepository @Inject constructor(
     private val dispatcher: Dispatcher,
     private val accountStore: AccountStore,
+    private val accessToken: AccessToken,
     private val wooCommerceStore: WooCommerceStore,
-    private val loginAnalyticsListener: LoginAnalyticsListener
+    private val loginAnalyticsListener: LoginAnalyticsListener,
 ) {
     private var isHandlingMagicLink: Boolean = false
 
@@ -47,6 +53,55 @@ class MagicLinkInterceptRepository @Inject constructor(
     fun hasWpComToken() = accountStore.hasAccessToken()
 
     fun isStoredWpComToken(token: String) = accountStore.hasAccessToken() && accountStore.accessToken == token
+
+    fun clearWpComToken() {
+        accessToken.set(null)
+    }
+
+    suspend fun fetchPreFlightAccountInfo(authToken: String): MagicLinkAccountLookupResult {
+        if (authToken.isBlank() || authToken.any { it !in '!'..'~' }) {
+            return MagicLinkAccountLookupResult.InvalidToken
+        }
+        return suspendCancellableCoroutine { cont ->
+            val request = accountStore.fetchAccount(authToken) { payload ->
+                val result = if (payload.isError) {
+                    val statusCode = payload.error?.volleyError?.networkResponse?.statusCode
+                    WooLog.w(LOGIN, "Magic link account lookup failed: HTTP $statusCode, type ${payload.error?.type}")
+                    val isInvalidToken = statusCode == HTTP_UNAUTHORIZED ||
+                        statusCode == HTTP_FORBIDDEN ||
+                        payload.error?.apiError in INVALID_TOKEN_API_ERRORS
+                    if (isInvalidToken) {
+                        MagicLinkAccountLookupResult.InvalidToken
+                    } else {
+                        MagicLinkAccountLookupResult.TransientError
+                    }
+                } else {
+                    val accountModel = payload.account
+                    val email = accountModel?.email.orEmpty().trim()
+                    val userName = accountModel?.userName.orEmpty().trim()
+                    when {
+                        accountModel == null -> MagicLinkAccountLookupResult.TransientError
+                        email.isBlank() && userName.isBlank() -> {
+                            WooLog.w(LOGIN, "Magic link account lookup returned no email or username")
+                            MagicLinkAccountLookupResult.TransientError
+                        }
+                        else -> MagicLinkAccountLookupResult.Success(
+                            MagicLinkAccountInfo(
+                                displayName = accountModel.displayName.orEmpty().trim(),
+                                userName = userName,
+                                email = email,
+                                avatarUrl = accountModel.avatarUrl.orEmpty().trim(),
+                            )
+                        )
+                    }
+                }
+                if (cont.isActive) {
+                    cont.resume(result)
+                }
+            }
+            cont.invokeOnCancellation { request?.cancel() }
+        }
+    }
 
     /**
      * Update magic link auth token to the FluxC cache and verify if the user is logged in.
@@ -242,4 +297,21 @@ class MagicLinkInterceptRepository @Inject constructor(
             }
         }
     }
+
+    companion object {
+        private val INVALID_TOKEN_API_ERRORS = setOf("invalid_token", "authorization_required", "access_denied")
+    }
 }
+
+sealed interface MagicLinkAccountLookupResult {
+    data class Success(val account: MagicLinkAccountInfo) : MagicLinkAccountLookupResult
+    data object InvalidToken : MagicLinkAccountLookupResult
+    data object TransientError : MagicLinkAccountLookupResult
+}
+
+data class MagicLinkAccountInfo(
+    val displayName: String,
+    val userName: String,
+    val email: String,
+    val avatarUrl: String,
+)
