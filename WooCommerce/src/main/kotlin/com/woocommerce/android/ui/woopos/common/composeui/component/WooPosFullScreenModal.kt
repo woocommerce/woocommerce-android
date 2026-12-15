@@ -124,7 +124,8 @@ internal data class WooPosFullScreenModalHeaderButtons(
 
     companion object {
         fun of(header: WooPosModalHeader): WooPosFullScreenModalHeaderButtons = when (header) {
-            WooPosModalHeader.None -> WooPosFullScreenModalHeaderButtons(leading = null, trailing = null)
+            WooPosModalHeader.None,
+            is WooPosModalHeader.Title -> WooPosFullScreenModalHeaderButtons(leading = null, trailing = null)
             is WooPosModalHeader.Close -> WooPosFullScreenModalHeaderButtons(
                 leading = null,
                 trailing = Button.Close(header.close),
@@ -198,6 +199,7 @@ internal fun WooPosModalHeaderRow(
 
 private fun WooPosModalHeader.title(): String? = when (this) {
     WooPosModalHeader.None -> null
+    is WooPosModalHeader.Title -> title
     is WooPosModalHeader.Close -> title
     is WooPosModalHeader.BackAndClose -> title
 }

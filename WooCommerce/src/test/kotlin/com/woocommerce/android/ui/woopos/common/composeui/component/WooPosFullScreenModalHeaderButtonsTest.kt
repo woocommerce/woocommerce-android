@@ -40,4 +40,13 @@ class WooPosFullScreenModalHeaderButtonsTest {
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
     }
+
+    @Test
+    fun `given a title only header, when resolving buttons, then both button slots are empty`() {
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Title("Forgot PIN?"))
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
+    }
 }

@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 sealed interface WooPosModalHeader {
     data object None : WooPosModalHeader
 
+    data class Title(val title: String) : WooPosModalHeader
+
     data class Close(val close: Action, val title: String?) : WooPosModalHeader
 
     data class BackAndClose(val back: Action, val close: Action, val title: String?) : WooPosModalHeader
@@ -13,6 +15,7 @@ sealed interface WooPosModalHeader {
 internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
     when (this) {
         WooPosModalHeader.None,
+        is WooPosModalHeader.Title,
         is WooPosModalHeader.Close -> onDismissRequest()
         is WooPosModalHeader.BackAndClose -> if (back.enabled) back.onClick()
     }
