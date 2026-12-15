@@ -264,31 +264,36 @@ private fun WooPosCardReaderDialogInternal(
 }
 
 @Composable
-private fun WooPosCardReaderConnectionState.headerTitle(): String? = when (this) {
-    is WooPosCardReaderConnectionState.MultipleReadersFound ->
-        stringResource(R.string.woopos_card_reader_multiple_found_title)
-    WooPosCardReaderConnectionState.Scanning,
-    is WooPosCardReaderConnectionState.RemoteTapToPayExplainer,
-    is WooPosCardReaderConnectionState.ScanningFailed,
-    is WooPosCardReaderConnectionState.BluetoothDisabled,
-    is WooPosCardReaderConnectionState.LocationDisabled,
-    is WooPosCardReaderConnectionState.MissingLocationPermission,
-    is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
-    is WooPosCardReaderConnectionState.MissingBluetoothPermission,
-    is WooPosCardReaderConnectionState.ReaderFound,
-    WooPosCardReaderConnectionState.Connecting,
-    is WooPosCardReaderConnectionState.ConnectingFailed,
-    WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
-    WooPosCardReaderConnectionState.InvalidMerchantAddress,
-    WooPosCardReaderConnectionState.InvalidPostalCode,
-    is WooPosCardReaderConnectionState.Connected,
-    is WooPosCardReaderConnectionState.UpdateRequired,
-    is WooPosCardReaderConnectionState.UpdateAvailable,
-    WooPosCardReaderConnectionState.UpdateCompleted,
-    is WooPosCardReaderConnectionState.UpdateFailed,
-    is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
-    is WooPosCardReaderConnectionState.OnboardingError -> null
-}
+private fun WooPosCardReaderConnectionState.modalHeader(close: WooPosModalHeader.Action): WooPosModalHeader =
+    when (this) {
+        is WooPosCardReaderConnectionState.RemoteTapToPayExplainer ->
+            WooPosModalHeader.Title(stringResource(R.string.woopos_remote_ttp_explainer_title))
+        is WooPosCardReaderConnectionState.MultipleReadersFound ->
+            WooPosModalHeader.Close(close, title = stringResource(R.string.woopos_card_reader_multiple_found_title))
+        WooPosCardReaderConnectionState.Scanning,
+        is WooPosCardReaderConnectionState.ScanningFailed,
+        is WooPosCardReaderConnectionState.BluetoothDisabled,
+        is WooPosCardReaderConnectionState.LocationDisabled,
+        is WooPosCardReaderConnectionState.MissingLocationPermission,
+        is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
+        is WooPosCardReaderConnectionState.MissingBluetoothPermission,
+        is WooPosCardReaderConnectionState.ReaderFound,
+        WooPosCardReaderConnectionState.Connecting,
+        is WooPosCardReaderConnectionState.ConnectingFailed,
+        WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
+        WooPosCardReaderConnectionState.InvalidMerchantAddress,
+        WooPosCardReaderConnectionState.InvalidPostalCode,
+        is WooPosCardReaderConnectionState.Connected,
+        is WooPosCardReaderConnectionState.UpdateRequired,
+        is WooPosCardReaderConnectionState.UpdateAvailable,
+        WooPosCardReaderConnectionState.UpdateCompleted,
+        is WooPosCardReaderConnectionState.UpdateFailed,
+        is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
+        is WooPosCardReaderConnectionState.OnboardingError -> when (showCloseButton) {
+            true -> WooPosModalHeader.Close(close, title = null)
+            false -> WooPosModalHeader.None
+        }
+    }
 
 private val WooPosCardReaderConnectionState.isFlowCompleted: Boolean
     get() = this is WooPosCardReaderConnectionState.Connected ||
@@ -314,10 +319,7 @@ fun WooPosCardReaderConnectionDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        header = when (state.showCloseButton) {
-            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle())
-            false -> WooPosModalHeader.None
-        },
+        header = state.modalHeader(WooPosModalHeader.Action(onDismiss)),
         onDismissRequest = onBackPressed,
     ) {
         val currentOnShown by rememberUpdatedState(onShown)
