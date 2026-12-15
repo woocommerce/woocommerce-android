@@ -4054,6 +4054,11 @@
     <string name="woopos_cart_barcode_scan_result_too_short">Scanned barcode is too short</string>
     <string name="woopos_cart_barcode_scan_result_no_terminator">Scanner did not send end-of-line character</string>
     <string name="woopos_clear_cart_button">Clear cart</string>
+    <string name="woopos_parked_carts_cart_parked">Cart saved</string>
+    <string name="woopos_parked_carts_item_unavailable">No longer available</string>
+    <string name="woopos_parked_carts_missing_coupons">Some coupons are no longer available: %1$s</string>
+    <string name="woopos_parked_carts_park_button_content_description">Save cart</string>
+    <string name="woopos_cart_more_actions_content_description">More actions</string>
 
     <string name="woopos_banner_simple_products_dialog_content_description">Simple, variable and virtual products only dialog</string>
     <string name="woopos_banner_simple_products_dialog_primary_button_content_description">Double tap to dismiss the dialog</string>

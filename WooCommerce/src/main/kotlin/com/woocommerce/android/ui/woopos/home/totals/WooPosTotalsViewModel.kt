@@ -924,6 +924,8 @@ class WooPosTotalsViewModel @Inject constructor(
                     is ParentToChildrenEvent.RemoveProductsClicked,
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.SettingsEvent,
+                    ParentToChildrenEvent.CartParked,
+                    is ParentToChildrenEvent.ParkedCartResumed,
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
                 }
             }
@@ -1275,6 +1277,8 @@ class WooPosTotalsViewModel @Inject constructor(
                         updatedProducts = mapItemLines(order),
                         updatedCoupons = updatedCoupons,
                         wholeCartCouponDiscountApplied = isWholeCartCouponDiscountApplied(updatedCoupons),
+                        orderId = order.id,
+                        orderTotal = order.total,
                     )
                 )
             )

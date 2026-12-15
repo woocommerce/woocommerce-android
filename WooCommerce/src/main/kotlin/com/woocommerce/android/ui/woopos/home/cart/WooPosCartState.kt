@@ -38,6 +38,7 @@ data class WooPosCartState(
         val backIconVisible: Boolean = false,
         val itemsCount: String? = null,
         val isClearAllButtonVisible: Boolean = false,
+        val isParkButtonVisible: Boolean = false,
     ) : Parcelable
 
     enum class CheckoutButtonState {
