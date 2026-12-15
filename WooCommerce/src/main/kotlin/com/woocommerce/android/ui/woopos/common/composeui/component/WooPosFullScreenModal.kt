@@ -169,7 +169,9 @@ internal fun WooPosModalHeaderRow(
         HeaderButtonSlot(buttons.leading)
         AnimatedContent(
             targetState = header.title(),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Polite },
             transitionSpec = {
                 fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
                     fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
@@ -186,10 +188,7 @@ internal fun WooPosModalHeaderRow(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics {
-                            heading()
-                            liveRegion = LiveRegionMode.Polite
-                        },
+                        .semantics { heading() },
                 )
             }
         }
