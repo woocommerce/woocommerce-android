@@ -182,7 +182,7 @@ internal fun WooPosModalHeaderRow(
                 null -> Spacer(modifier = Modifier.fillMaxWidth())
                 else -> WooPosText(
                     text = title,
-                    style = WooPosTypography.Heading,
+                    style = WooPosTypography.BodyXLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
