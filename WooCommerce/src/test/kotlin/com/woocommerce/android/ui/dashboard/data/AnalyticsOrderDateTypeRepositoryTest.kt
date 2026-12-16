@@ -3,7 +3,13 @@ package com.woocommerce.android.ui.dashboard.data
 import com.woocommerce.android.WooException
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -13,6 +19,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -21,6 +28,7 @@ import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsOrderDateTypeRepositoryTest {
     private val site = SiteModel().apply { id = SITE_ID }
     private val otherSite = SiteModel().apply { id = OTHER_SITE_ID }
@@ -43,7 +51,8 @@ class AnalyticsOrderDateTypeRepositoryTest {
         repository = AnalyticsOrderDateTypeRepository(
             statsRepository = statsRepository,
             selectedSite = selectedSite,
-            analyticsUpdateDataStore = analyticsUpdateDataStore
+            analyticsUpdateDataStore = analyticsUpdateDataStore,
+            appCoroutineScope = CoroutineScope(UnconfinedTestDispatcher())
         )
     }
 
@@ -218,6 +227,54 @@ class AnalyticsOrderDateTypeRepositoryTest {
         // THEN
         assertThat(result).isNull()
         verify(analyticsUpdateDataStore, never()).getOrderDateType()
+    }
+
+    @Test
+    fun `given two callers at once and nothing stored, when get, then fetches once`() = runTest {
+        // GIVEN
+        val fetchResult = CompletableDeferred<Result<WCAnalyticsOrderDateType>>()
+        whenever(statsRepository.fetchAnalyticsOrderDateType()).doSuspendableAnswer { fetchResult.await() }
+
+        // WHEN
+        val first = async { repository.get() }
+        val second = async { repository.get() }
+        runCurrent()
+        fetchResult.complete(Result.success(WCAnalyticsOrderDateType.COMPLETED))
+
+        // THEN
+        assertThat(first.await()).isEqualTo(WCAnalyticsOrderDateType.COMPLETED)
+        assertThat(second.await()).isEqualTo(WCAnalyticsOrderDateType.COMPLETED)
+        verify(statsRepository, times(1)).fetchAnalyticsOrderDateType()
+    }
+
+    @Test
+    fun `given nothing stored, when get and fetch run at once, then fetches once`() = runTest {
+        // GIVEN
+        val fetchResult = CompletableDeferred<Result<WCAnalyticsOrderDateType>>()
+        whenever(statsRepository.fetchAnalyticsOrderDateType()).doSuspendableAnswer { fetchResult.await() }
+
+        // WHEN
+        val getResult = async { repository.get() }
+        val fetchCall = async { repository.fetch() }
+        runCurrent()
+        fetchResult.complete(Result.success(WCAnalyticsOrderDateType.COMPLETED))
+
+        // THEN
+        assertThat(getResult.await()).isEqualTo(WCAnalyticsOrderDateType.COMPLETED)
+        assertThat(fetchCall.await().getOrNull()).isEqualTo(WCAnalyticsOrderDateType.COMPLETED)
+        verify(statsRepository, times(1)).fetchAnalyticsOrderDateType()
+    }
+
+    @Test
+    fun `given a finished fetch, when fetch again, then makes a new request`() = runTest {
+        // GIVEN
+        repository.fetch()
+
+        // WHEN
+        repository.fetch()
+
+        // THEN
+        verify(statsRepository, times(2)).fetchAnalyticsOrderDateType()
     }
 
     companion object {

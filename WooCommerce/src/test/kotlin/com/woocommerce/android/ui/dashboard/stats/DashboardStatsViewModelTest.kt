@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.assertj.core.api.Assertions
 import org.junit.Rule
@@ -153,7 +154,8 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             orderDateTypeRepository = AnalyticsOrderDateTypeRepository(
                 statsRepository,
                 selectedSite,
-                analyticsUpdateDataStore
+                analyticsUpdateDataStore,
+                TestScope(coroutinesTestRule.testDispatcher)
             )
         )
     }
