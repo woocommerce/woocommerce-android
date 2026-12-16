@@ -52,8 +52,8 @@ class WooPosCouponCreationActivity :
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
             val window = (f as? DialogFragment)?.dialog?.window ?: return
             val callback = window.callback ?: return
-            if (callback !is WooPosDialogInteractions) {
-                window.callback = WooPosDialogInteractions(callback, ::onUserInteraction)
+            if (callback !is WooPosInputReportingWindowCallback) {
+                window.callback = WooPosInputReportingWindowCallback(callback, ::onUserInteraction)
             }
         }
     }

@@ -9,10 +9,10 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-class WooPosDialogInteractionsTest {
+class WooPosInputReportingWindowCallbackTest {
     private val dialog: Window.Callback = mock()
     private var interactions = 0
-    private val callback = WooPosDialogInteractions(dialog) { interactions++ }
+    private val callback = WooPosInputReportingWindowCallback(dialog) { interactions++ }
 
     @Test
     fun `given a dialog gesture, when it starts, then report once and forward every touch`() {

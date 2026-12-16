@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Window
 
-internal class WooPosDialogInteractions(
+internal class WooPosInputReportingWindowCallback(
     private val original: Window.Callback,
     private val onUserInteraction: () -> Unit,
 ) : Window.Callback by original {
