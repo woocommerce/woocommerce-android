@@ -101,7 +101,7 @@ class WPComLoginMagicLinkRequestViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given request succeeds, when requesting magic link, then save request time`() = testBlocking {
+    fun `given request succeeds, when requesting magic link, then save request time and account`() = testBlocking {
         setup(MagicLinkFallbackButton.None, requestEmailAtStart = false, emailOrUsername = "  $EMAIL  ")
         whenever(
             wpComLoginRepository.requestMagicLink(

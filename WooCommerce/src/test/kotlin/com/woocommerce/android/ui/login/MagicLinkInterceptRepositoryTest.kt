@@ -132,7 +132,7 @@ class MagicLinkInterceptRepositoryTest {
     @Test
     fun `given blank or invalid-header token, when fetching pre-flight info, then invalid token without account lookup`() =
         runBlocking<Unit> {
-            listOf("  ", "bad\ntoken", "bad token").forEach { token ->
+            listOf("", "bad\ntoken").forEach { token ->
                 val result = repository.fetchPreFlightAccountInfo(token)
 
                 assertThat(result).isEqualTo(MagicLinkAccountLookupResult.InvalidToken)

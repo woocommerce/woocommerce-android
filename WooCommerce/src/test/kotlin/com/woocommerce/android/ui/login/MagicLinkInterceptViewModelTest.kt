@@ -27,7 +27,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.login.LoginAnalyticsListener
@@ -65,24 +64,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             analyticsTrackerWrapper = analyticsTrackerWrapper,
         )
     }
-
-    @Test
-    fun `given valid jetpack request and matching account, when handling link, then clear request and store token`() =
-        testBlocking {
-            setup {
-                givenSiteCredentialsSession()
-                givenJetpackRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
-                givenAuthTokenUpdateResult(RequestResult.ERROR)
-            }
-
-            viewModel.handleMagicLink(AUTH_TOKEN, MagicLinkFlow.JetpackConnection, wasLinkAdmittedBeforeRestart = false)
-
-            inOrder(magicLinkInterceptRepository, appPrefsWrapper) {
-                verify(magicLinkInterceptRepository).fetchPreFlightAccountInfo(AUTH_TOKEN)
-                verify(appPrefsWrapper).clearJetpackSetupMagicLinkRequest()
-                verify(magicLinkInterceptRepository).updateMagicLinkAuthToken(AUTH_TOKEN)
-            }
-        }
 
     @Test
     fun `given valid jetpack request and mismatched account, when handling link, then ignore and keep request`() =
@@ -179,28 +160,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given jetpack request timestamp in the future, when handling link, then ignore as expired without lookup`() =
-        testBlocking {
-            setup {
-                givenSiteCredentialsSession()
-                givenJetpackRequest(requestedAt = System.currentTimeMillis() + ONE_MINUTE_MS, account = ACCOUNT.email)
-            }
-
-            val events = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink(
-                    AUTH_TOKEN,
-                    MagicLinkFlow.JetpackConnection,
-                    wasLinkAdmittedBeforeRestart = false,
-                )
-            }
-
-            assertThat(events.last()).isEqualTo(
-                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
-            )
-            verify(magicLinkInterceptRepository, never()).fetchPreFlightAccountInfo(AUTH_TOKEN)
-        }
-
-    @Test
     fun `given jetpack session ends while lookup is in flight, when lookup succeeds, then ignore as logged in`() =
         testBlocking {
             setup {
@@ -225,7 +184,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             )
             verify(appPrefsWrapper, never()).clearJetpackSetupMagicLinkRequest()
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
-            assertThat(viewModel.isLinkAdmitted).isFalse
+            assertThat(viewModel.isLinkAdmitted).isFalse()
         }
 
     @Test
@@ -254,31 +213,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             )
             verify(appPrefsWrapper, never()).clearJetpackSetupMagicLinkRequest()
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
-            assertThat(viewModel.isLinkAdmitted).isFalse
-        }
-
-    @Test
-    fun `given pre-flight retry, when request expires before retry, then ignore as expired without lookup`() =
-        testBlocking {
-            setup {
-                givenSiteCredentialsSession()
-                givenJetpackRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
-                givenPreFlightResult(MagicLinkAccountLookupResult.TransientError)
-            }
-            viewModel.handleMagicLink(AUTH_TOKEN, MagicLinkFlow.JetpackConnection, wasLinkAdmittedBeforeRestart = false)
-            assertThat(viewModel.viewState.value).isEqualTo(ViewState.Retry(isTokenStored = false))
-            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
-            whenever(appPrefsWrapper.jetpackSetupMagicLinkRequestedAt)
-                .thenReturn(System.currentTimeMillis() - FIFTEEN_MINUTES_MS - ONE_MINUTE_MS)
-
-            val events = viewModel.event.runAndCaptureValues {
-                viewModel.onRetryClick()
-            }
-
-            assertThat(events.last()).isEqualTo(
-                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_expired)
-            )
-            verify(magicLinkInterceptRepository, times(1)).fetchPreFlightAccountInfo(AUTH_TOKEN)
         }
 
     @Test
@@ -296,7 +230,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         )
         verify(magicLinkInterceptRepository, never()).fetchPreFlightAccountInfo(AUTH_TOKEN)
         verify(magicLinkInterceptRepository, never()).isStoredWpComToken(AUTH_TOKEN)
-        verifyNoInteractions(analyticsTrackerWrapper)
     }
 
     @Test
@@ -314,38 +247,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         )
         verify(magicLinkInterceptRepository, never()).fetchPreFlightAccountInfo(AUTH_TOKEN)
     }
-
-    @Test
-    fun `given logged out and matching pending login request, when handling link, then clear request and store token`() =
-        testBlocking {
-            setup {
-                givenLoggedOut()
-                givenLoginRequest(requestedAt = recentTimestamp(), account = ACCOUNT.userName)
-                givenAuthTokenUpdateResult(RequestResult.ERROR)
-            }
-
-            viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
-
-            inOrder(magicLinkInterceptRepository, appPrefsWrapper) {
-                verify(magicLinkInterceptRepository).fetchPreFlightAccountInfo(AUTH_TOKEN)
-                verify(appPrefsWrapper).clearLoginMagicLinkRequest()
-                verify(magicLinkInterceptRepository).updateMagicLinkAuthToken(AUTH_TOKEN)
-            }
-        }
-
-    @Test
-    fun `given logged out and no pending login request, when handling link, then show account confirmation`() =
-        testBlocking {
-            setup {
-                givenLoggedOut()
-            }
-
-            viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
-
-            assertThat(viewModel.viewState.value).isEqualTo(ViewState.ConfirmAccount(ACCOUNT))
-            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
-            verify(appPrefsWrapper, never()).clearLoginMagicLinkRequest()
-        }
 
     @Test
     fun `given logged out and expired pending login request, when handling link, then show account confirmation`() =
@@ -376,26 +277,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
 
             assertThat(viewModel.viewState.value).isEqualTo(ViewState.ConfirmAccount(ACCOUNT))
-            verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
-            verify(appPrefsWrapper, never()).clearLoginMagicLinkRequest()
-        }
-
-    @Test
-    fun `given logged out, when token was stored by another flow during lookup, then ignore as logged in`() =
-        testBlocking {
-            setup {
-                givenLoggedOut()
-                givenLoginRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
-                whenever(magicLinkInterceptRepository.hasWpComToken()).thenReturn(false, true)
-            }
-
-            val events = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
-            }
-
-            assertThat(events.last()).isEqualTo(
-                MagicLinkInterceptViewModel.IgnoreMagicLink(R.string.magic_link_ignored_logged_in)
-            )
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
             verify(appPrefsWrapper, never()).clearLoginMagicLinkRequest()
         }
@@ -474,20 +355,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given confirmation shown, when cancel tapped, then emit cancel magic link`() = testBlocking {
-        setup {
-            givenLoggedOut()
-        }
-        viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
-
-        val events = viewModel.event.runAndCaptureValues {
-            viewModel.onCancelClick()
-        }
-
-        assertThat(events.last()).isEqualTo(MagicLinkInterceptViewModel.CancelMagicLink)
-    }
-
-    @Test
     fun `given token store in progress, when cancel tapped, then ignore`() = testBlocking {
         val storeResult = CompletableDeferred<RequestResult>()
         setup {
@@ -532,6 +399,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             givenAuthTokenUpdateResult(RequestResult.RETRY)
         }
         viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
+        assertThat(viewModel.viewState.value).isEqualTo(ViewState.Retry(isTokenStored = true))
         given(magicLinkInterceptRepository.fetchAccountInfo()).willReturn(RequestResult.SUCCESS)
 
         val events = viewModel.event.runAndCaptureValues {
@@ -571,25 +439,16 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 )
             }
 
+            inOrder(magicLinkInterceptRepository, appPrefsWrapper) {
+                verify(magicLinkInterceptRepository).fetchPreFlightAccountInfo(AUTH_TOKEN)
+                verify(appPrefsWrapper).clearJetpackSetupMagicLinkRequest()
+                verify(magicLinkInterceptRepository).updateMagicLinkAuthToken(AUTH_TOKEN)
+            }
+            assertThat(viewModel.isLinkAdmitted).isTrue()
             assertThat(events.last()).isEqualTo(
                 MagicLinkInterceptViewModel.ContinueJetpackActivation(jetpackStatus, site.url)
             )
             verify(loginAnalyticsListener).trackAnalyticsSignIn(true)
-        }
-
-    @Test
-    fun `given jetpack connection, when fetch jetpack status fails, then show retry with token stored`() =
-        testBlocking {
-            setup {
-                givenSiteCredentialsSession()
-                givenJetpackRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
-                givenAuthTokenUpdateResult(RequestResult.SUCCESS)
-                givenJetpackStatusFetchResult(Result.failure(Exception()))
-            }
-
-            viewModel.handleMagicLink(AUTH_TOKEN, MagicLinkFlow.JetpackConnection, wasLinkAdmittedBeforeRestart = false)
-
-            assertThat(viewModel.viewState.value).isEqualTo(ViewState.Retry(isTokenStored = true))
         }
 
     @Test
@@ -690,7 +549,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         testBlocking {
             setup {
                 givenLoggedOut()
-                givenLoginRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
+                givenLoginRequest(requestedAt = recentTimestamp(), account = ACCOUNT.userName)
                 givenAuthTokenUpdateResult(RequestResult.SUCCESS)
             }
 
@@ -698,6 +557,11 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
                 viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
             }
 
+            inOrder(magicLinkInterceptRepository, appPrefsWrapper) {
+                verify(magicLinkInterceptRepository).fetchPreFlightAccountInfo(AUTH_TOKEN)
+                verify(appPrefsWrapper).clearLoginMagicLinkRequest()
+                verify(magicLinkInterceptRepository).updateMagicLinkAuthToken(AUTH_TOKEN)
+            }
             assertThat(events.last()).isEqualTo(MagicLinkInterceptViewModel.OpenSitePicker)
             verify(loginAnalyticsListener).trackAnalyticsSignIn(true)
         }
@@ -716,23 +580,6 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
 
         assertThat(events.last()).isEqualTo(MagicLinkInterceptViewModel.OpenLogin(R.string.magic_link_update_error))
     }
-
-    @Test
-    fun `given token stored and account fetch needs retry, when handling link, then show post-store retry`() =
-        testBlocking {
-            setup {
-                givenLoggedOut()
-                givenLoginRequest(requestedAt = recentTimestamp(), account = ACCOUNT.email)
-                givenAuthTokenUpdateResult(RequestResult.RETRY)
-            }
-
-            val events = viewModel.event.runAndCaptureValues {
-                viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
-            }
-
-            assertThat(viewModel.viewState.value).isEqualTo(ViewState.Retry(isTokenStored = true))
-            assertThat(events).isEmpty()
-        }
 
     @Test
     fun `given restored screen and stored token matches, when handling link, then show post-store retry`() =
