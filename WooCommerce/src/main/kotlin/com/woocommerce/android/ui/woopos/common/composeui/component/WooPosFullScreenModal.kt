@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,10 +114,11 @@ fun WooPosFullScreenModal(
     }
 }
 
-internal data class WooPosFullScreenModalHeaderButtons(
-    val leading: Button?,
-    val trailing: Button?,
-) {
+internal sealed interface WooPosFullScreenModalHeaderButtons {
+    data object None : WooPosFullScreenModalHeaderButtons
+
+    data class Slots(val leading: Button?, val trailing: Button?) : WooPosFullScreenModalHeaderButtons
+
     sealed interface Button {
         data class Back(val action: WooPosModalHeader.Action) : Button
         data class Close(val action: WooPosModalHeader.Action) : Button
@@ -125,16 +127,16 @@ internal data class WooPosFullScreenModalHeaderButtons(
     companion object {
         fun of(header: WooPosModalHeader): WooPosFullScreenModalHeaderButtons = when (header) {
             WooPosModalHeader.None,
-            is WooPosModalHeader.Title -> WooPosFullScreenModalHeaderButtons(leading = null, trailing = null)
-            is WooPosModalHeader.Close -> WooPosFullScreenModalHeaderButtons(
+            is WooPosModalHeader.Title -> None
+            is WooPosModalHeader.Close -> Slots(
                 leading = null,
                 trailing = Button.Close(header.close),
             )
-            is WooPosModalHeader.Back -> WooPosFullScreenModalHeaderButtons(
+            is WooPosModalHeader.Back -> Slots(
                 leading = Button.Back(header.back),
                 trailing = null,
             )
-            is WooPosModalHeader.BackAndClose -> WooPosFullScreenModalHeaderButtons(
+            is WooPosModalHeader.BackAndClose -> Slots(
                 leading = Button.Back(header.back),
                 trailing = Button.Close(header.close),
             )
@@ -171,33 +173,43 @@ internal fun WooPosModalHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        HeaderButtonSlot(buttons.leading)
-        AnimatedContent(
-            targetState = header.title(),
-            modifier = Modifier
-                .weight(1f)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            transitionSpec = {
-                fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
-                    fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
-            },
-            label = "modal_header_title",
-        ) { title ->
-            when (title) {
-                null -> Spacer(modifier = Modifier.fillMaxWidth())
-                else -> WooPosText(
-                    text = title,
-                    style = WooPosTypography.BodyXLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { heading() },
-                )
+        when (buttons) {
+            WooPosFullScreenModalHeaderButtons.None -> HeaderTitle(header)
+            is WooPosFullScreenModalHeaderButtons.Slots -> {
+                HeaderButtonSlot(buttons.leading)
+                HeaderTitle(header)
+                HeaderButtonSlot(buttons.trailing)
             }
         }
-        HeaderButtonSlot(buttons.trailing)
+    }
+}
+
+@Composable
+private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
+    AnimatedContent(
+        targetState = header.title(),
+        modifier = Modifier
+            .weight(1f)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        transitionSpec = {
+            fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
+                fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
+        },
+        label = "modal_header_title",
+    ) { title ->
+        when (title) {
+            null -> Spacer(modifier = Modifier.fillMaxWidth())
+            else -> WooPosText(
+                text = title,
+                style = WooPosTypography.BodyXLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { heading() },
+            )
+        }
     }
 }
 
