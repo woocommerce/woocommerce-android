@@ -17,10 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
@@ -51,7 +48,7 @@ fun WooPosSettingsProductInfoDialog(
         isVisible = isVisible,
         dialogBackgroundContentDescription = dialogBackgroundContentDescription,
         phoneStyle = WooPosPhoneModalStyle.BottomSheet,
-        header = WooPosModalHeader.None,
+        header = WooPosModalHeader.Title(stringResource(id = state.header)),
         onDismissRequest = onDismissRequest
     ) {
         Box(
@@ -61,84 +58,56 @@ fun WooPosSettingsProductInfoDialog(
                 },
             contentAlignment = Alignment.Center
         ) {
-            ConstraintLayout(
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val (header, closeIcon, content) = createRefs()
-
                 WooPosText(
-                    text = stringResource(id = state.header),
-                    style = WooPosTypography.Heading,
-                    fontWeight = FontWeight.Bold,
-
-                    modifier = Modifier
-                        .padding(
-                            top = WooPosSpacing.XLarge.value,
-                            bottom = WooPosSpacing.Medium.value
+                    text = stringResource(id = state.primaryMessage),
+                    style = WooPosTypography.BodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
+                )
+                WooPosText(
+                    text = stringResource(id = state.secondaryMessage),
+                    style = WooPosTypography.BodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
+                )
+                Spacer(Modifier.height(WooPosSpacing.XXLarge.value))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(WooPosCornerRadius.Medium.value))
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceDim
                         )
-                        .constrainAs(header) {
-                            top.linkTo(closeIcon.bottom)
-                            start.linkTo(parent.start)
-                            end.linkTo(parent.end)
-                            width = Dimension.preferredWrapContent
+                        .padding(
+                            vertical = WooPosSpacing.XLarge.value,
+                            horizontal = WooPosSpacing.Medium.value
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        WooPosText(
+                            text = stringResource(id = state.tertiaryMessage),
+                            style = WooPosTypography.BodySmall,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
+                WooPosOutlinedButton(
+                    onClick = { onDismissRequest() },
+                    text = stringResource(id = state.primaryButton.label),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription = primaryButtonContentDescription
                         }
                 )
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.constrainAs(content) {
-                        top.linkTo(header.bottom)
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                    }
-                ) {
-                    WooPosText(
-                        text = stringResource(id = state.primaryMessage),
-                        style = WooPosTypography.BodyLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-                    )
-                    WooPosText(
-                        text = stringResource(id = state.secondaryMessage),
-                        style = WooPosTypography.BodyLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)
-                    )
-                    Spacer(Modifier.height(WooPosSpacing.XXLarge.value))
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(WooPosCornerRadius.Medium.value))
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceDim
-                            )
-                            .padding(
-                                vertical = WooPosSpacing.XLarge.value,
-                                horizontal = WooPosSpacing.Medium.value
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            WooPosText(
-                                text = stringResource(id = state.tertiaryMessage),
-                                style = WooPosTypography.BodySmall,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-                    WooPosOutlinedButton(
-                        onClick = { onDismissRequest() },
-                        text = stringResource(id = state.primaryButton.label),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics {
-                                contentDescription = primaryButtonContentDescription
-                            }
-                    )
-                }
             }
         }
     }
@@ -149,8 +118,8 @@ private fun getCombinedContentDescription(state: WooPosSettingsProductInfoDialog
     val dialogContentDescription = stringResource(
         id = R.string.woopos_banner_simple_products_dialog_content_description
     )
-    return "$dialogContentDescription\n${stringResource(id = state.header)}" +
-        "\n${stringResource(id = state.primaryMessage)}\n${stringResource(id = state.tertiaryMessage)}"
+    return "$dialogContentDescription\n${stringResource(id = state.primaryMessage)}" +
+        "\n${stringResource(id = state.tertiaryMessage)}"
 }
 
 @WooPosPreview
