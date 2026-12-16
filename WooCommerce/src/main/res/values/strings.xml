@@ -4207,11 +4207,11 @@
     <string name="woopos_security_set_up">Set up</string>
     <string name="woopos_security_app_pinning_active">Active</string>
     <string name="woopos_app_pinning_offer_title">Keep your device on POS</string>
-    <string name="woopos_app_pinning_offer_message">Turn on App Pinning to prevent switching to other apps.</string>
+    <string name="woopos_app_pinning_offer_while_pinned_message">Pin Woo to keep it on screen and prevent switching to other apps.</string>
     <string name="woopos_app_pinning_offer_maybe_later">Maybe later</string>
-    <string name="woopos_app_pinning_guide_search_caption">Open Settings and search for “App pinning”.</string>
-    <string name="woopos_app_pinning_guide_turn_on_caption">Open App pinning and turn it on. Unpinning may require your device PIN, pattern or password. Some devices offer “Lock after unpinning”. This is separate from your POS PIN.</string>
-    <string name="woopos_app_pinning_guide_pin_caption">Open recent apps, tap the Woo icon and choose Pin.</string>
+    <string name="woopos_app_pinning_guide_search_names_caption">In Settings, search for ‘App pinning’, ‘Screen pinning’ or ‘Pin app’. The name varies by device.</string>
+    <string name="woopos_app_pinning_guide_device_lock_caption">Turn on pinning. Unpinning may require your device PIN, pattern or password. This is separate from your POS PIN.</string>
+    <string name="woopos_app_pinning_guide_pin_woo_caption">In recent apps, tap Woo’s icon or hold its preview, then select the pin option.</string>
     <string name="woopos_app_pinning_guide_open_settings">Open Settings</string>
     <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
     <string name="woopos_app_pinning_guide_previous">Previous step</string>

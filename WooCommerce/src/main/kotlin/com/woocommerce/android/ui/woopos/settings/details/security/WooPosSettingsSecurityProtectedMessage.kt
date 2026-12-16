@@ -41,7 +41,7 @@ fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) 
     SecurityMessage(
         R.drawable.woopos_access_control,
         R.string.woopos_app_pinning_offer_title,
-        R.string.woopos_app_pinning_offer_message,
+        R.string.woopos_app_pinning_offer_while_pinned_message,
         modifier,
     )
 }
