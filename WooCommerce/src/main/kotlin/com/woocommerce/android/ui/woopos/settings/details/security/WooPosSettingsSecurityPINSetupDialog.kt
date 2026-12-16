@@ -323,7 +323,7 @@ private fun PINSetupHeader(
 private fun PINSetupTitle(title: String, modifier: Modifier = Modifier) {
     WooPosText(
         text = title,
-        style = WooPosTypography.BodyXLarge,
+        style = WooPosTypography.Heading,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
@@ -440,7 +440,7 @@ private fun pinSetupStatusLayout(width: Dp, minimumHeight: Dp): PINSetupStatusLa
 
 @Composable
 private fun pinSetupTitleHeight(width: Dp, chooseTitle: String, confirmTitle: String): Dp {
-    val style = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
+    val style = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
     return pinSetupTextHeight(width, style, listOf(chooseTitle, confirmTitle))
 }
 

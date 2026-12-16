@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -390,7 +391,7 @@ private class Easel(
         val query = copy.getValue(Copy.AppPinning)
         val shown = query.take((state.typed.value * query.length).roundToInt())
         if (shown.isEmpty()) paint(layout.searchPlaceholder) else word(layout.query, 1f, shown)
-        val caretX = layout.query.x + if (shown.isEmpty()) 0f else width(layout.query, shown) + CARET_GAP
+        val caretX = layout.query.x + if (shown.isEmpty()) 0f else caretOffset(layout.query, shown)
         bar(layout.caret.copy(x = caretX), focus)
     }
 
@@ -531,7 +532,14 @@ private class Easel(
         drawText(layout, color = ink(mark.ink, alpha), topLeft = Offset(x, mark.y))
     }
 
-    private fun width(mark: Word, text: String): Float = measure(mark, text).size.width.toFloat()
+    private fun caretOffset(mark: Word, text: String): Float {
+        val measured = measure(mark, text)
+        return if (measured.getParagraphDirection(0) == ResolvedTextDirection.Rtl) {
+            measured.getCursorRect(text.length).left - CARET_GAP
+        } else {
+            measured.size.width + CARET_GAP
+        }
+    }
 
     private fun measure(mark: Word, text: String) = measurer.measure(
         text = text,

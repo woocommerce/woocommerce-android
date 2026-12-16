@@ -114,7 +114,7 @@ internal fun WooPosApprovalTabletContent(
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     WooPosDialogWrapper(
         modifier = Modifier
-            .padding(WooPosSpacing.Large.value)
+            .padding(horizontal = WooPosSpacing.Large.value)
             .widthIn(
                 max = APPROVAL_CARD_MAX_WIDTH.toAdaptiveComponentSize() * fontScale,
             ),

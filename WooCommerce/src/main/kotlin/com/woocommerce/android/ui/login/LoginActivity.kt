@@ -63,8 +63,11 @@ import com.woocommerce.android.ui.login.overrides.WooLoginEmailFragment
 import com.woocommerce.android.ui.login.overrides.WooLoginEmailPasswordFragment
 import com.woocommerce.android.ui.login.overrides.WooLoginSiteAddressFragment
 import com.woocommerce.android.ui.login.qrlogin.QrLoginAvailability
+import com.woocommerce.android.ui.login.qrlogin.QrLoginPayload
+import com.woocommerce.android.ui.login.qrlogin.QrLoginPayloadParser
 import com.woocommerce.android.ui.login.qrlogin.QrLoginPrologueFragment
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerFragment
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceFragment
 import com.woocommerce.android.ui.login.sitecredentials.LoginSiteCredentialsFragment
 import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.ApplicationPasswordTutorialFragment
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
@@ -176,6 +179,7 @@ class LoginActivity :
     LoginSiteCredentialsFragment.Listener,
     QrLoginPrologueFragment.Listener,
     QrLoginScannerFragment.Listener,
+    SessionReplaceFragment.Listener,
     AgeVerificationRequiredDialogFragment.Listener {
     companion object {
         private const val FORGOT_PASSWORD_URL_SUFFIX = "wp-login.php?action=lostpassword"
@@ -236,6 +240,9 @@ class LoginActivity :
 
     @Inject
     internal lateinit var qrLoginAvailability: QrLoginAvailability
+
+    @Inject
+    internal lateinit var qrLoginPayloadParser: QrLoginPayloadParser
 
     @Inject
     internal lateinit var accountRepository: AccountRepository
@@ -314,11 +321,7 @@ class LoginActivity :
             savedInstanceState == null &&
                 intent?.action == Intent.ACTION_VIEW &&
                 intent.data?.authority == QR_LOGIN_AUTHORITY -> {
-                if (qrLoginAvailability.isAvailableForDeepLink()) {
-                    intent.data?.let { uri -> handleQrLoginUri(uri) }
-                } else {
-                    showFreshLoginPrologue()
-                }
+                handleQrLoginEntry()
                 // Replace the activity intent so a process restart from recents cannot replay
                 // the single-use token. Mutating fields on the in-memory Intent is not enough —
                 // Android restores getIntent() from the originally launched intent on cold start.
@@ -474,7 +477,7 @@ class LoginActivity :
         showAppLoginWpComEmail(siteUrl = siteUrl, wpComEmail = wpComEmail)
     }
 
-    override fun onSessionReplacedForAppLoginLink(link: String) {
+    override fun onSessionReplacedForAppLogin(link: String) {
         startActivity(
             Intent(this, LoginActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
@@ -483,6 +486,14 @@ class LoginActivity :
             }
         )
         finish()
+    }
+
+    override fun onSessionReplaceDismissed() {
+        handleBackPress()
+    }
+
+    override fun onSessionReplaceHelpClicked() {
+        viewHelpAndSupport(HelpOrigin.LOGIN_WITH_QR_CODE)
     }
 
     override fun onQrLoginHelpClicked() {
@@ -1283,14 +1294,36 @@ class LoginActivity :
         dispatcher.dispatch(SiteActionBuilder.newRemoveAllSitesAction())
     }
 
+    private fun handleQrLoginEntry() {
+        when {
+            qrLoginAvailability.isAvailableForDeepLink() -> intent.data?.let { uri -> handleQrLoginUri(uri) }
+            accountRepository.isUserLoggedIn() -> finish()
+            else -> showFreshLoginPrologue()
+        }
+    }
+
     private fun handleQrLoginUri(uri: Uri) {
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)
         changeFragment(QrLoginScannerFragment.forDeepLink(uri.toString()), true, QrLoginScannerFragment.TAG)
     }
 
     private fun handleAppLoginUri(uri: Uri) {
-        if (accountRepository.isUserLoggedIn() && qrLoginAvailability.isAvailableForDeepLink()) {
-            handleQrLoginUri(uri)
+        if (accountRepository.isUserLoggedIn()) {
+            val payload = qrLoginPayloadParser.parse(uri.toString()) as? QrLoginPayload.AppLogin
+            if (payload == null) {
+                AnalyticsTracker.track(
+                    stat = AnalyticsEvent.LOGIN_MALFORMED_APP_LOGIN_LINK,
+                    properties = mapOf(KEY_URL to uri.toString())
+                )
+                ToastUtils.showToast(this, R.string.login_app_login_malformed_link)
+                finish()
+            } else {
+                changeFragment(
+                    SessionReplaceFragment.forAppLogin(rawLink = uri.toString()),
+                    shouldAddToBackStack = true,
+                    tag = SessionReplaceFragment.TAG,
+                )
+            }
             return
         }
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)

@@ -45,7 +45,7 @@ fun WooPosPINResetReminderDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosText(
-                text = stringResource(R.string.woopos_pin_reset_reminder_set_up_title),
+                text = stringResource(R.string.woopos_pin_reset_reminder_access_control_title),
                 style = WooPosTypography.Heading,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -54,7 +54,7 @@ fun WooPosPINResetReminderDialog(
             )
             Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
             WooPosText(
-                text = stringResource(R.string.woopos_pin_reset_reminder_logged_out_message),
+                text = stringResource(R.string.woopos_pin_reset_reminder_access_control_message),
                 style = WooPosTypography.BodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
@@ -63,7 +63,7 @@ fun WooPosPINResetReminderDialog(
             WooPosPINRecoveryActions(
                 primary = { modifier ->
                     WooPosButton(
-                        text = stringResource(R.string.woopos_pin_reset_reminder_set_up),
+                        text = stringResource(R.string.woopos_pin_reset_reminder_access_control_action),
                         onClick = onConfirm,
                         modifier = modifier,
                     )

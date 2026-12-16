@@ -41,7 +41,7 @@ fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) 
     SecurityMessage(
         R.drawable.woopos_access_control,
         R.string.woopos_app_pinning_offer_title,
-        R.string.woopos_app_pinning_offer_message,
+        R.string.woopos_app_pinning_offer_while_pinned_message,
         modifier,
     )
 }
@@ -65,7 +65,7 @@ private fun SecurityMessage(
         )
         WooPosText(
             text = stringResource(title),
-            style = WooPosTypography.BodyXLarge,
+            style = WooPosTypography.Heading,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
