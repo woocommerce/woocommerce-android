@@ -288,7 +288,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         }
 
         trackEventForStatsCard(AnalyticsEvent.DYNAMIC_DASHBOARD_CARD_DATA_LOADING_STARTED)
-        getStats(forceRefresh, selectedRange, _orderDateTypeState.value.selectedType)
+        getStats(forceRefresh, selectedRange, orderDateTypeRepository.get())
             .collect {
                 when (it) {
                     is LoadStatsResult.RevenueStatsSuccess -> onRevenueStatsSuccess(it, selectedRange)
@@ -347,7 +347,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
 
     private fun fetchOrderDateType() {
         launch {
-            _orderDateTypeState.update { it.copy(isLoading = true, hasUpdateError = false) }
+            val knownType = orderDateTypeRepository.getCached()
+            _orderDateTypeState.update {
+                it.copy(selectedType = knownType ?: it.selectedType, isLoading = true, hasUpdateError = false)
+            }
             orderDateTypeRepository.fetch()
                 .onSuccess { orderDateType ->
                     val previousType = _orderDateTypeState.value.selectedType
@@ -527,7 +530,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
     )
 
     data class OrderDateTypeUiState(
-        val selectedType: WCAnalyticsOrderDateType = WCAnalyticsOrderDateType.PAID,
+        val selectedType: WCAnalyticsOrderDateType? = null,
         val isLoading: Boolean = false,
         val updatingType: WCAnalyticsOrderDateType? = null,
         val hasUpdateError: Boolean = false

@@ -184,6 +184,42 @@ class AnalyticsOrderDateTypeRepositoryTest {
         verify(statsRepository, never()).fetchAnalyticsOrderDateType()
     }
 
+    @Test
+    fun `given a stored type, when getCached, then returns the stored type without fetching`() = runTest {
+        // GIVEN
+        whenever(analyticsUpdateDataStore.getOrderDateType()).thenReturn(WCAnalyticsOrderDateType.CREATED)
+
+        // WHEN
+        val result = repository.getCached()
+
+        // THEN
+        assertThat(result).isEqualTo(WCAnalyticsOrderDateType.CREATED)
+        verify(statsRepository, never()).fetchAnalyticsOrderDateType()
+    }
+
+    @Test
+    fun `given nothing stored, when getCached, then returns null without fetching`() = runTest {
+        // WHEN
+        val result = repository.getCached()
+
+        // THEN
+        assertThat(result).isNull()
+        verify(statsRepository, never()).fetchAnalyticsOrderDateType()
+    }
+
+    @Test
+    fun `given no selected site, when getCached, then returns null without reading storage`() = runTest {
+        // GIVEN
+        siteFlow.value = null
+
+        // WHEN
+        val result = repository.getCached()
+
+        // THEN
+        assertThat(result).isNull()
+        verify(analyticsUpdateDataStore, never()).getOrderDateType()
+    }
+
     companion object {
         private const val SITE_ID = 1
         private const val OTHER_SITE_ID = 2

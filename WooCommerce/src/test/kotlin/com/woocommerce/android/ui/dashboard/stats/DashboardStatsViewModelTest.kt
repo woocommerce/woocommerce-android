@@ -7,6 +7,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
@@ -43,12 +44,14 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
+import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCRevenueStatsModel
 import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.store.WooCommerceStore
@@ -75,7 +78,16 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
         on { isConnected() } doReturn true
     }
     private val wooCommerceStore: WooCommerceStore = mock()
-    private val selectedSite: SelectedSite = mock()
+    private val selectedSite: SelectedSite = mock {
+        on { getIfExists() } doReturn SiteModel().apply { id = 1 }
+    }
+    private val storedOrderDateType = MutableStateFlow<WCAnalyticsOrderDateType?>(null)
+    private val analyticsUpdateDataStore: AnalyticsUpdateDataStore = mock {
+        on { getOrderDateType() } doAnswer { storedOrderDateType.value }
+        on { saveOrderDateType(any()) } doAnswer {
+            storedOrderDateType.value = it.getArgument(0)
+        }
+    }
     private val appPrefsWrapper: AppPrefsWrapper = mock {
         val prefsChangesFlow = MutableStateFlow(DEFAULT_SELECTION_TYPE.name)
         val revenueStatsType = MutableStateFlow(DashboardStatsViewModel.RevenueStatsType.TOTAL.name)
@@ -138,7 +150,11 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             usageTracksEventEmitter = usageTracksEventEmitter,
             dateUtils = dateUtils,
             currencyFormatter = mock(),
-            orderDateTypeRepository = AnalyticsOrderDateTypeRepository(statsRepository, selectedSite, mock())
+            orderDateTypeRepository = AnalyticsOrderDateTypeRepository(
+                statsRepository,
+                selectedSite,
+                analyticsUpdateDataStore
+            )
         )
     }
 
@@ -340,11 +356,106 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             Assertions.assertThat(viewModel.orderDateTypeState.value.selectedType)
                 .isEqualTo(WCAnalyticsOrderDateType.CREATED)
             verify(getStats).invoke(
-                refresh = eq(true),
+                refresh = eq(false),
                 selectedRange = argThat {
                     selectionType == DEFAULT_SELECTION_TYPE
                 },
                 orderDateType = eq(WCAnalyticsOrderDateType.CREATED)
+            )
+        }
+
+    @Test
+    fun `given nothing stored and the order date type fetch fails, when screen starts, then stats have no date type`() =
+        testBlocking {
+            setup {
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.failure(Exception("network down")))
+            }
+
+            verify(getStats).invoke(
+                refresh = eq(false),
+                selectedRange = any(),
+                orderDateType = isNull()
+            )
+            verify(getStats, never()).invoke(any(), any(), eq(WCAnalyticsOrderDateType.PAID))
+        }
+
+    @Test
+    fun `given a stored order date type, when screen starts, then stats are loaded once with the stored type`() =
+        testBlocking {
+            setup {
+                storedOrderDateType.value = WCAnalyticsOrderDateType.CREATED
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.success(WCAnalyticsOrderDateType.CREATED))
+            }
+
+            verify(getStats).invoke(
+                refresh = eq(false),
+                selectedRange = any(),
+                orderDateType = eq(WCAnalyticsOrderDateType.CREATED)
+            )
+            verify(getStats, never()).invoke(eq(true), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given a stored order date type and the fetch fails, when screen starts, then the stored type is selected`() =
+        testBlocking {
+            setup {
+                storedOrderDateType.value = WCAnalyticsOrderDateType.CREATED
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.failure(Exception("network down")))
+            }
+
+            Assertions.assertThat(viewModel.orderDateTypeState.value.selectedType)
+                .isEqualTo(WCAnalyticsOrderDateType.CREATED)
+        }
+
+    @Test
+    fun `given nothing stored and the order date type fetch fails, when screen starts, then no type is selected`() =
+        testBlocking {
+            setup {
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.failure(Exception("network down")))
+            }
+
+            Assertions.assertThat(viewModel.orderDateTypeState.value.selectedType).isNull()
+        }
+
+    @Test
+    fun `given the order date type is unknown, when paid is selected, then the setting is saved`() =
+        testBlocking {
+            var dismissed = false
+            setup {
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.failure(Exception("network down")))
+            }
+
+            viewModel.onOrderDateTypeSelected(WCAnalyticsOrderDateType.PAID) {
+                dismissed = true
+            }
+            advanceUntilIdle()
+
+            verify(statsRepository).updateAnalyticsOrderDateType(WCAnalyticsOrderDateType.PAID)
+            Assertions.assertThat(viewModel.orderDateTypeState.value.selectedType)
+                .isEqualTo(WCAnalyticsOrderDateType.PAID)
+            Assertions.assertThat(dismissed).isTrue()
+        }
+
+    @Test
+    fun `given a stored order date type that changed on the server, when screen starts, then stats are refreshed`() =
+        testBlocking {
+            setup {
+                storedOrderDateType.value = WCAnalyticsOrderDateType.CREATED
+                whenever(statsRepository.fetchAnalyticsOrderDateType())
+                    .thenReturn(Result.success(WCAnalyticsOrderDateType.COMPLETED))
+            }
+
+            Assertions.assertThat(viewModel.orderDateTypeState.value.selectedType)
+                .isEqualTo(WCAnalyticsOrderDateType.COMPLETED)
+            verify(getStats).invoke(
+                refresh = eq(true),
+                selectedRange = any(),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
             )
         }
 

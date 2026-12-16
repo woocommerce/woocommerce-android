@@ -15,7 +15,12 @@ class AnalyticsOrderDateTypeRepository @Inject constructor(
     // Null when the type is not known, so requests let the server use the store setting.
     suspend fun get(): WCAnalyticsOrderDateType? {
         if (selectedSite.getIfExists() == null) return null
-        return analyticsUpdateDataStore.getOrderDateType() ?: fetch().getOrNull()
+        return getCached() ?: fetch().getOrNull()
+    }
+
+    suspend fun getCached(): WCAnalyticsOrderDateType? {
+        if (selectedSite.getIfExists() == null) return null
+        return analyticsUpdateDataStore.getOrderDateType()
     }
 
     suspend fun fetch(): Result<WCAnalyticsOrderDateType> {
