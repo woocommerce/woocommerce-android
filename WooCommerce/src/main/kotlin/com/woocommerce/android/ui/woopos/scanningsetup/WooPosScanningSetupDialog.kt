@@ -251,10 +251,6 @@ private fun ScanningSetupStep.modalHeader(
         close,
         title = stringResource(ScanningSetupStep.DeviceSelection.titleRes),
     )
-    ScanningSetupStep.SoftwareKeyboardSetup -> WooPosModalHeader.Close(
-        close,
-        title = stringResource(ScanningSetupStep.SoftwareKeyboardSetup.titleRes),
-    )
     ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close, title = null)
 
     is ScanningSetupStep.ScannerHIDModeSetup -> backAndClose(back, close, stringResource(titleRes))
@@ -265,6 +261,8 @@ private fun ScanningSetupStep.modalHeader(
         backAndClose(back, close, stringResource(ScanningSetupStep.TestYourScannerTimeout.titleRes))
     ScanningSetupStep.ScannerSetupInfo ->
         backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupInfo.titleRes))
+    ScanningSetupStep.SoftwareKeyboardSetup ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.SoftwareKeyboardSetup.titleRes))
     ScanningSetupStep.ScannerSetupBarcodesOnProducts ->
         backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes))
 
