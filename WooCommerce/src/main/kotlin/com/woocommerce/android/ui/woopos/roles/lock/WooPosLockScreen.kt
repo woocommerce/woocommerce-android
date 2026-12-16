@@ -133,14 +133,16 @@ fun WooPosLockScreen(
     } else {
         val keyFilter = remember { WooPosLockKeyFilter() }
         UnfocusedTypingEffect(keyFilter)
-        BoxWithConstraints(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { keyFilter.onKeyEvent(it.nativeKeyEvent) }
-                .background(MaterialTheme.colorScheme.surfaceBright)
-                .safeDrawingPadding(),
+                .background(MaterialTheme.colorScheme.surfaceBright),
         ) {
-            LockContent(state, onUIEvent, animateIntro)
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                LockContent(state, onUIEvent, animateIntro)
+            }
+            WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
         }
     }
 }
@@ -189,16 +191,22 @@ private fun BoxWithConstraintsScope.LockContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosPINPadLayout(
-                preferredKeySize = layout.keySize,
+                preferredKeySize = metrics.preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
-                messageHeight = { _, spacing ->
-                    layout.titleHeight + spacing + layout.statusHeight +
-                        if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
-                },
+                messageHeight = { _, spacing -> layout.messageHeight(spacing, metrics.illustrationSize) },
                 message = { spacing ->
+                    val statusHeight = min(layout.statusHeight, maxHeight)
+                    val overflows = layout.messageHeight(spacing, metrics.illustrationSize) > maxHeight
+                    val messageScroll = if (overflows) {
+                        val scroll = rememberScrollState()
+                        LaunchedEffect(state.enteredDigits, state.status::class) { scroll.scrollTo(0) }
+                        Modifier.verticalScroll(scroll, reverseScrolling = true)
+                    } else {
+                        Modifier
+                    }
                     Column(
-                        Modifier.widthIn(max = CONTENT_MAX_WIDTH).heightIn(max = maxHeight),
+                        Modifier.widthIn(max = metrics.contentMaxWidth).then(messageScroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -208,22 +216,16 @@ private fun BoxWithConstraintsScope.LockContent(
                                     .onGloballyPositioned { intro.animation.slot = it },
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f, fill = false).then(contentModifier)
-                                .verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            WooPosText(
-                                text = title,
-                                style = WooPosTypography.BodyXLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
+                        WooPosText(
+                            text = title,
+                            style = WooPosTypography.BodyXLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = contentModifier.semantics { heading() },
+                        )
                         Box(contentModifier) {
-                            WooPosPINEntryFeedback(state.status, state.enteredDigits, layout.statusHeight)
+                            WooPosPINEntryFeedback(state.status, state.enteredDigits, statusHeight)
                         }
                     }
                 },
@@ -242,7 +244,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 ForgotPINButton(
                     enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                    modifier = contentModifier.padding(top = metrics.sectionSpacing),
+                    modifier = contentModifier.padding(top = metrics.footerSpacing),
                 )
             }
         }
@@ -267,18 +269,24 @@ private fun BoxWithConstraintsScope.LockContent(
                 LockIllustration(shackleAngle = { intro.shackleAngle })
             }
         }
-        WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
     }
 }
 
 @Composable
 private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metrics(
+    contentMaxWidth = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH,
+    footerSpacing = if (isCompactHeight) WooPosSpacing.None.value else WooPosSpacing.XLarge.value,
     horizontalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     verticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     reducedVerticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.Medium.value,
     sectionSpacing = if (isCompactHeight) WooPosSpacing.Medium.value else WooPosSpacing.XLarge.value,
     keySpacing = WooPosSpacing.Small.value,
     illustrationSize = ILLUSTRATION_SIZE,
+    preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        PIN_PAD_PHONE_KEY_SIZE
+    } else {
+        PIN_PAD_TABLET_KEY_SIZE
+    },
 )
 
 @Composable
@@ -291,7 +299,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     val titleStyle = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
     val textMeasurer = rememberTextMeasurer()
     val contentWidth = maxWidth - metrics.horizontalPadding * 2
-    val textWidth = min(CONTENT_MAX_WIDTH, contentWidth)
+    val textWidth = min(metrics.contentMaxWidth, contentWidth)
     val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() }.coerceAtLeast(0))
     val titleHeight = with(density) {
         textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height.toDp()
@@ -307,17 +315,11 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         ).size
         DpSize(
             width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
-            height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+            height = metrics.footerSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
-    }
-    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        PIN_PAD_PHONE_KEY_SIZE
-    } else {
-        PIN_PAD_TABLET_KEY_SIZE
     }
     return WooPosLockScreenLayout.calculate(
         viewport = DpSize(maxWidth, maxHeight),
-        preferredKeySize = preferredKeySize,
         titleHeight = titleHeight,
         statusHeight = statusHeight,
         footerSize = footerSize,
