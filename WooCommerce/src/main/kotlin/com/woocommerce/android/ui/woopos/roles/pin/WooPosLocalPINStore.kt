@@ -79,7 +79,10 @@ class WooPosLocalPINStore @Inject constructor(
         if (!storage.write(localSiteId, updated, canCommit)) throw WooPosPINError.StaleRequest
     }
 
-    suspend fun clearAll(): Result<Unit> = operation { storage.clearAll() }
+    suspend fun clearAll(canCommit: () -> Boolean = { true }): Result<Unit> = operation {
+        if (!canCommit()) throw WooPosPINError.StaleRequest
+        storage.clearAll()
+    }
 
     private fun load(localSiteId: Int): Map<WooPosLocalRole, WooPosPINHash> {
         require(localSiteId > 0)
