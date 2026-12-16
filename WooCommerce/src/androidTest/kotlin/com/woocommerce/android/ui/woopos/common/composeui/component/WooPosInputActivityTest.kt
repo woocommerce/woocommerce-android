@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.woocommerce.android.R
 import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.ui.common.texteditor.SimpleTextEditorScreen
@@ -245,6 +246,23 @@ class WooPosInputActivityTest {
         composeTestRule.runOnIdle {
             assertThat(activityReports).isEqualTo(1)
             assertThat(dismissals).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun tappingOutsideCouponExpiryReportsActivityAndDismisses() {
+        var dismissals = 0
+        showCouponContent { LocalDatePickerDialog(null, {}, { dismissals++ }) }
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val width = device.displayWidth
+        val height = device.displayHeight
+        composeTestRule.waitForIdle()
+
+        if (width > height) device.click(width / 10, height / 2) else device.click(width / 2, height / 10)
+
+        composeTestRule.runOnIdle {
+            assertThat(dismissals).isEqualTo(1)
+            assertThat(activityReports).isEqualTo(1)
         }
     }
 
