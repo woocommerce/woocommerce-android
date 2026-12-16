@@ -89,20 +89,24 @@ class WooPosRecentsWindowTest {
     }
 
     @Test
-    fun bottomSheetRequestedWhileCoveredOpensOnReturn() {
-        val visible = mutableStateOf(false)
+    fun closedSheetRequestedAgainWhileCoveredReopensOnlyOnReturn() {
+        val visible = mutableStateOf(true)
         setProtectedContent {
             WooPosBottomSheet(isVisible = visible.value, onDismissRequest = {}) {
                 WooPosText("Payment methods", style = WooPosTypography.Heading)
             }
         }
+        val sheet = composeTestRule.onNodeWithText("Payment methods")
+        sheet.assertExists()
+        composeTestRule.runOnIdle { visible.value = false }
+        sheet.assertDoesNotExist()
 
         setTopResumed(false)
         composeTestRule.runOnIdle { visible.value = true }
 
-        composeTestRule.onNodeWithText("Payment methods").assertDoesNotExist()
+        sheet.assertDoesNotExist()
         setTopResumed(true)
-        composeTestRule.onNodeWithText("Payment methods").assertExists()
+        sheet.assertExists()
     }
 
     @Test

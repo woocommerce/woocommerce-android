@@ -20,7 +20,7 @@ internal fun WooPosDialog(
     dismissOnBackPress: Boolean,
     content: @Composable () -> Unit,
 ) {
-    if (!canShowWooPosWindow()) return
+    if (!rememberWooPosWindowAllowed()) return
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -39,7 +39,7 @@ internal fun WooPosDialog(
 
 // Existing windows stay under the cover. Only a new window could appear above it.
 @Composable
-internal fun canShowWooPosWindow(): Boolean {
+internal fun rememberWooPosWindowAllowed(): Boolean {
     var presented by remember { mutableStateOf(false) }
     if (presented) return true
     if (LocalIsWooPosCovered.current()) return false
