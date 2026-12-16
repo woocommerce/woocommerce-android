@@ -2,6 +2,7 @@
 
 package com.woocommerce.android.ui.login
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
@@ -9,7 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
+import com.woocommerce.android.extensions.WindowSizeClass
+import com.woocommerce.android.extensions.windowHeightSizeClass
 import com.woocommerce.android.ui.compose.component.WCColoredButton
 import com.woocommerce.android.ui.compose.component.WCOutlinedButton
 import com.woocommerce.android.ui.compose.component.WCTextButton
@@ -98,6 +107,10 @@ fun LoginNoticeScreen(
     if (onBack != null) {
         BackHandler(onBack = onBack)
     }
+    // Phones in landscape are too short to show the supporting content above stacked buttons
+    val useSideBySideLayout = supportingContent != null &&
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+        LocalContext.current.windowHeightSizeClass == WindowSizeClass.Compact
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -110,73 +123,162 @@ fun LoginNoticeScreen(
                 .padding(horizontal = dimensionResource(R.dimen.major_150)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                hero?.let {
-                    it()
-                    Spacer(Modifier.height(heroBottomSpacing))
+            if (useSideBySideLayout) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.major_100)),
+                ) {
+                    val halfModifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                    ScrollableColumn(halfModifier) {
+                        NoticeText(
+                            title = title,
+                            body = body,
+                            titleStyle = MaterialTheme.typography.headlineSmall,
+                            hero = hero,
+                            heroBottomSpacing = dimensionResource(R.dimen.minor_100),
+                            titleBottomSpacing = dimensionResource(R.dimen.minor_100),
+                        )
+                    }
+                    ScrollableColumn(halfModifier) { supportingContent() }
                 }
-                Text(
-                    text = title,
-                    style = titleStyle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(dimensionResource(R.dimen.major_100)))
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                supportingContent?.let {
-                    Spacer(Modifier.height(dimensionResource(R.dimen.major_150)))
-                    it()
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = dimensionResource(R.dimen.major_150),
-                        bottom = dimensionResource(R.dimen.major_100),
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                WCColoredButton(
-                    onClick = onPrimaryClick,
-                    text = primaryButtonText,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (secondaryButtonText != null && onSecondaryClick != null) {
-                    when (secondaryButtonStyle) {
-                        LoginSecondaryButtonStyle.Text -> {
-                            Spacer(Modifier.height(dimensionResource(R.dimen.major_75)))
-                            WCTextButton(
-                                onClick = onSecondaryClick,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(text = secondaryButtonText)
-                            }
-                        }
-                        LoginSecondaryButtonStyle.Outlined -> {
-                            Spacer(Modifier.height(dimensionResource(R.dimen.major_150)))
-                            WCOutlinedButton(
-                                onClick = onSecondaryClick,
-                                text = secondaryButtonText,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+            } else {
+                ScrollableColumn(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    NoticeText(
+                        title = title,
+                        body = body,
+                        titleStyle = titleStyle,
+                        hero = hero,
+                        heroBottomSpacing = heroBottomSpacing,
+                        titleBottomSpacing = dimensionResource(R.dimen.major_100),
+                    )
+                    supportingContent?.let {
+                        Spacer(Modifier.height(dimensionResource(R.dimen.major_150)))
+                        it()
                     }
                 }
             }
+            NoticeButtons(
+                primaryButtonText = primaryButtonText,
+                onPrimaryClick = onPrimaryClick,
+                secondaryButtonText = secondaryButtonText,
+                onSecondaryClick = onSecondaryClick,
+                secondaryButtonStyle = secondaryButtonStyle,
+                useSideBySideLayout = useSideBySideLayout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScrollableColumn(
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
+}
+
+@Composable
+private fun NoticeText(
+    title: String,
+    body: AnnotatedString,
+    titleStyle: TextStyle,
+    hero: @Composable (() -> Unit)?,
+    heroBottomSpacing: Dp,
+    titleBottomSpacing: Dp,
+) {
+    hero?.let {
+        it()
+        Spacer(Modifier.height(heroBottomSpacing))
+    }
+    Text(
+        text = title,
+        style = titleStyle,
+        color = MaterialTheme.colorScheme.onBackground,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(titleBottomSpacing))
+    Text(
+        text = body,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun NoticeButtons(
+    primaryButtonText: String,
+    onPrimaryClick: () -> Unit,
+    secondaryButtonText: String?,
+    onSecondaryClick: (() -> Unit)?,
+    secondaryButtonStyle: LoginSecondaryButtonStyle,
+    useSideBySideLayout: Boolean,
+) {
+    @Composable
+    fun Buttons(modifier: Modifier) {
+        WCColoredButton(
+            onClick = onPrimaryClick,
+            text = primaryButtonText,
+            modifier = modifier,
+        )
+        if (secondaryButtonText != null && onSecondaryClick != null) {
+            when (secondaryButtonStyle) {
+                LoginSecondaryButtonStyle.Text -> {
+                    Spacer(Modifier.size(dimensionResource(R.dimen.major_75)))
+                    WCTextButton(
+                        onClick = onSecondaryClick,
+                        modifier = modifier,
+                    ) {
+                        Text(text = secondaryButtonText)
+                    }
+                }
+                LoginSecondaryButtonStyle.Outlined -> {
+                    Spacer(Modifier.size(dimensionResource(R.dimen.major_150)))
+                    WCOutlinedButton(
+                        onClick = onSecondaryClick,
+                        text = secondaryButtonText,
+                        modifier = modifier,
+                    )
+                }
+            }
+        }
+    }
+
+    if (useSideBySideLayout) {
+        Row(
+            modifier = Modifier
+                .padding(vertical = dimensionResource(R.dimen.minor_100))
+                .height(IntrinsicSize.Min),
+        ) {
+            Buttons(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    top = dimensionResource(R.dimen.major_150),
+                    bottom = dimensionResource(R.dimen.major_100),
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Buttons(Modifier.fillMaxWidth())
         }
     }
 }
