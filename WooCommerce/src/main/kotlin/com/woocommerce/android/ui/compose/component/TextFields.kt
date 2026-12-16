@@ -54,12 +54,17 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 
 private fun KeyboardActions.reportDoneTo(listener: UserInteractionListener?): KeyboardActions {
-    if (listener == null || this != KeyboardActions.Default) return this
+    if (listener == null) return this
     return KeyboardActions(
         onDone = {
             listener.onUserInteraction()
-            defaultKeyboardAction(ImeAction.Done)
-        }
+            onDone?.invoke(this) ?: defaultKeyboardAction(ImeAction.Done)
+        },
+        onGo = onGo,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onSearch = onSearch,
+        onSend = onSend,
     )
 }
 

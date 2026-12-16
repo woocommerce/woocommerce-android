@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -202,6 +203,26 @@ class WooPosInputActivityTest {
         composeTestRule.onNode(hasSetTextAction()).performClick().performImeAction()
 
         assertInteraction()
+    }
+
+    @Test
+    fun couponSearchReportsDoneAndRunsTheCustomAction() {
+        var doneCount = 0
+        showCouponContent {
+            WCSearchField(
+                value = "sale",
+                onValueChange = {},
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { doneCount++ }),
+            )
+        }
+
+        composeTestRule.onNode(hasSetTextAction()).performClick().performImeAction()
+
+        composeTestRule.runOnIdle {
+            assertThat(activityReports).isEqualTo(1)
+            assertThat(doneCount).isEqualTo(1)
+        }
     }
 
     @Test
