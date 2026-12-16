@@ -271,9 +271,10 @@ private fun PINSetupHeader(
     onClose: () -> Unit,
 ) {
     Box {
+        val hidden = WooPosModalHeader.Action(onClick = {}, enabled = false)
         listOf(chooseTitle, confirmTitle).forEach { title ->
             WooPosModalHeaderRow(
-                WooPosModalHeader.Title(title),
+                WooPosModalHeader.BackAndClose(back = hidden, close = hidden, title = title),
                 Modifier.alpha(0f).clearAndSetSemantics {},
             )
         }
