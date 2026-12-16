@@ -10,6 +10,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogAction
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 
@@ -20,11 +22,12 @@ fun WooPosPrintReceiptFailureDialog(
     onDismiss: () -> Unit,
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         isVisible = true,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_print_receipt_failure_dialog_background_content_description
         ),
-        widthFraction = 0.55f,
         header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null),
         onDismissRequest = onDismiss,
     ) {

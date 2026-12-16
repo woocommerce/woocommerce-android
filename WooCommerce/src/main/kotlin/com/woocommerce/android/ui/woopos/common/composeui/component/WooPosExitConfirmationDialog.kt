@@ -28,6 +28,8 @@ fun WooPosExitConfirmationDialog(
     onExit: () -> Unit
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         modifier = modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
