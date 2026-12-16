@@ -200,7 +200,9 @@ class WooPosInputActivityTest {
 
     @Test
     fun dialogReportsTouchesWithoutConsumingTheClick() {
-        checkWindowTouch { content -> WooPosDialog(onDismissRequest = {}, content = content) }
+        checkWindowTouch { content ->
+            WooPosDialog(onDismissRequest = {}, dismissOnBackPress = true, content = content)
+        }
     }
 
     @Test

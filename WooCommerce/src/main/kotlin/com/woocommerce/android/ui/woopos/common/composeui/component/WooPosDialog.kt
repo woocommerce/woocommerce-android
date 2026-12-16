@@ -11,7 +11,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosU
 @Composable
 internal fun WooPosDialog(
     onDismissRequest: () -> Unit,
-    dismissOnBackPress: Boolean = true,
+    dismissOnBackPress: Boolean,
     content: @Composable () -> Unit,
 ) {
     Dialog(

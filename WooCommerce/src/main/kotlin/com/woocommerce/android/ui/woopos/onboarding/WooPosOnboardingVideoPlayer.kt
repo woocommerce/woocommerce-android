@@ -120,6 +120,7 @@ internal fun WooPosOnboardingVideoDialog(
 ) {
     WooPosDialog(
         onDismissRequest = onDismiss,
+        dismissOnBackPress = true,
     ) {
         DisposableEffect(player) {
             onDispose { player.stop() }
