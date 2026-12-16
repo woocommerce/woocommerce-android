@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -26,9 +27,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -259,11 +262,7 @@ class WooPosInputActivityTest {
             }
         }
         composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
-        val toggle = InstrumentationRegistry.getInstrumentation().targetContext.getString(
-            androidx.compose.material3.R.string.m3c_date_picker_switch_to_input_mode
-        )
-        composeTestRule.onNodeWithContentDescription(toggle).performClick()
-        val field = composeTestRule.onNode(hasSetTextAction()).performClick()
+        val field = focusDateInput()
 
         composeTestRule.runOnIdle {
             activityReports = 0
@@ -280,6 +279,25 @@ class WooPosInputActivityTest {
             keyboard.performEditorAction(EditorInfo.IME_ACTION_DONE)
         }
         assertInteraction()
+    }
+
+    @Test
+    fun couponExpiryReportsNavigationKeysWithoutEditingTheDate() {
+        showCouponContent { LocalDatePickerDialog(null, {}, {}) }
+        val field = focusDateInput()
+        composeTestRule.runOnIdle { activityReports = 0 }
+
+        field.performKeyInput { pressKey(Key.DirectionLeft) }
+
+        assertInteraction()
+    }
+
+    private fun focusDateInput(): SemanticsNodeInteraction {
+        val toggle = InstrumentationRegistry.getInstrumentation().targetContext.getString(
+            androidx.compose.material3.R.string.m3c_date_picker_switch_to_input_mode
+        )
+        composeTestRule.onNodeWithContentDescription(toggle).performClick()
+        return composeTestRule.onNode(hasSetTextAction()).performClick()
     }
 
     private fun showCouponContent(content: @Composable () -> Unit) {

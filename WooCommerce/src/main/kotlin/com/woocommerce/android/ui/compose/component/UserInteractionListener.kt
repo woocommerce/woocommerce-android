@@ -6,20 +6,19 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 
 // Dialog windows and software keyboards can receive input without Activity.onUserInteraction.
-internal interface UserInteractionListener {
+internal fun interface UserInteractionListener {
     fun onUserInteraction()
 }
 
@@ -27,16 +26,16 @@ internal interface UserInteractionListener {
 internal fun currentUserInteractionListener() = LocalActivity.current as? UserInteractionListener
 
 @Composable
-internal fun Modifier.reportDialogInput(): Modifier {
-    val listener = currentUserInteractionListener() ?: return this
+internal fun Modifier.reportDialogInput(listener: UserInteractionListener?): Modifier {
+    if (listener == null) return this
+    val currentListener by rememberUpdatedState(listener)
     return onPreviewKeyEvent {
-        val editsDate = it.utf16CodePoint != 0 || it.key == Key.Backspace || it.key == Key.Delete || it.key == Key.Enter
-        if (it.type == KeyEventType.KeyDown && editsDate) listener.onUserInteraction()
+        if (it.type == KeyEventType.KeyDown) currentListener.onUserInteraction()
         false
-    }.pointerInput(listener) {
+    }.pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            listener.onUserInteraction()
+            currentListener.onUserInteraction()
         }
     }
 }

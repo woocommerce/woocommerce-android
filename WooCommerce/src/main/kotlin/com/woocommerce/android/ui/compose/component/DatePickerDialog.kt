@@ -140,7 +140,7 @@ fun DatePickerDialog(
 
         Surface(
             modifier = Modifier
-                .reportDialogInput()
+                .reportDialogInput(currentUserInteractionListener())
                 // Match the default constraints of the Material3 date picker dialog
                 .clip(shape)
                 .requiredWidth(360.dp)
