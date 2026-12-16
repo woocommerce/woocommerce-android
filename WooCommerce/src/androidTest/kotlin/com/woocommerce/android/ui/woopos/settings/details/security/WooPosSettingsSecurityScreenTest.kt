@@ -106,6 +106,7 @@ class WooPosSettingsSecurityScreenTest {
         rows.zipWithNext { previous, next ->
             assertThat((next.top - previous.bottom).value).isBetween(0f, 2f)
         }
+        assertThat(rows.last().bottom.value).isCloseTo(card.bottom.value, offset(1f))
     }
 
     @Test
@@ -244,6 +245,17 @@ class WooPosSettingsSecurityScreenTest {
     }
 
     @Test
+    fun failedPINRemovalShowsTheErrorOutsideTheToggle() {
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, removalFailed = true)
+
+        val toggle = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_enable_pin_protection))
+        val error = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_save_failed))
+        error.performScrollTo().assertIsDisplayed()
+        assertThat(error.getUnclippedBoundsInRoot().top)
+            .isGreaterThanOrEqualTo(toggle.getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
     fun failedLockSettingsSaveShowsAnError() {
         setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, lockPreferencesSaveFailed = true)
 
@@ -257,13 +269,14 @@ class WooPosSettingsSecurityScreenTest {
         isAppPinned: Boolean,
         onSetUpAppPinning: () -> Unit,
         lockPreferencesSaveFailed: Boolean = false,
+        removalFailed: Boolean = false,
     ) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosSettingsSecurityScreen(
                     state = WooPosSettingsSecurityState.Protected(
                         hasCashierPIN = false,
-                        removalFailed = false,
+                        removalFailed = removalFailed,
                         lockPreferences = WooPosLockPreferences(),
                         lockPreferencesSaveFailed = lockPreferencesSaveFailed,
                     ),

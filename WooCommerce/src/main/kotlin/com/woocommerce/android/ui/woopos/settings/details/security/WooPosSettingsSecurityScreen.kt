@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
@@ -166,12 +168,13 @@ private fun SecurityCards(
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
     ) {
         SecurityCard(stringResource(R.string.woopos_security_pin_protection)) {
+            val inset = WooPosSpacing.Small.value
             SecurityToggle(
                 title = stringResource(R.string.woopos_security_enable_pin_protection),
                 subtitle = stringResource(R.string.woopos_security_enable_pin_protection_detail),
                 checked = true,
                 onCheckedChange = { onProtectionTurnedOff() },
-                errorBelow = state.removalFailed,
+                contentPadding = PaddingValues(top = inset * 2, bottom = if (state.removalFailed) inset else inset * 2),
             )
             if (state.removalFailed) {
                 WooPosText(
@@ -180,16 +183,16 @@ private fun SecurityCards(
                     color = WooPosTheme.colors.onErrorLowest,
                     modifier = Modifier
                         .padding(horizontal = WooPosSpacing.Medium.value)
-                        .padding(bottom = WooPosSpacing.Small.value)
+                        .padding(bottom = inset)
                         .background(WooPosTheme.colors.errorLowest, MaterialTheme.shapes.small)
-                        .padding(WooPosSpacing.Small.value)
+                        .padding(inset)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             SecurityDivider()
             SecurityRow(
                 title = stringResource(R.string.woopos_security_admin_pin),
-                modifier = Modifier.padding(vertical = WooPosSpacing.Small.value),
+                contentPadding = PaddingValues(vertical = inset),
                 subtitle = stringResource(R.string.woopos_security_admin_pin_detail),
             ) {
                 WooPosOutlinedButtonSmall(
@@ -201,7 +204,6 @@ private fun SecurityCards(
             SecurityDivider()
             SecurityRow(
                 title = stringResource(R.string.woopos_security_cashier_pin),
-                modifier = Modifier.padding(top = WooPosSpacing.Small.value, bottom = WooPosSpacing.Medium.value),
                 subtitle = stringResource(R.string.woopos_security_cashier_pin_detail),
             ) { stacked ->
                 if (!state.hasCashierPIN) {
@@ -219,7 +221,6 @@ private fun SecurityCards(
         SecurityCard(stringResource(R.string.woopos_security_device_security)) {
             SecurityRow(
                 title = stringResource(R.string.woopos_security_app_pinning),
-                modifier = Modifier.padding(top = WooPosSpacing.Small.value, bottom = WooPosSpacing.Medium.value),
                 subtitle = stringResource(R.string.woopos_security_app_pinning_detail),
             ) {
                 if (isAppPinned) {
@@ -289,15 +290,13 @@ private fun SecurityToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
-    errorAbove: Boolean = false,
-    errorBelow: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(vertical = WooPosSpacing.Small.value * 2),
 ) {
-    val inset = WooPosSpacing.Small.value
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(top = if (errorAbove) inset else inset * 2, bottom = if (errorBelow) inset else inset * 2)
+            .padding(contentPadding)
             .padding(horizontal = WooPosSpacing.Medium.value),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
@@ -315,14 +314,23 @@ private fun SecurityToggle(
 }
 
 @Composable
+private fun lastRowPadding(extra: Dp = WooPosSpacing.None.value) = PaddingValues(
+    top = WooPosSpacing.Small.value + extra,
+    bottom = WooPosSpacing.Medium.value + extra,
+)
+
+@Composable
 private fun SecurityRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    contentPadding: PaddingValues = lastRowPadding(),
     action: @Composable (stacked: Boolean) -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = WooPosSpacing.Medium.value)) {
+    BoxWithConstraints(
+        modifier.fillMaxWidth().padding(contentPadding).padding(horizontal = WooPosSpacing.Medium.value),
+    ) {
         val stacked = maxWidth < ROW_MIN_WIDTH * fontScale
         if (stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
@@ -408,12 +416,13 @@ private fun LockSettingsCard(
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val inactivityTimeout = preferences.inactivityTimeout
     SecurityCard(stringResource(R.string.woopos_security_lock_settings)) {
+        val inset = WooPosSpacing.Small.value
         if (saveFailed) {
             WooPosText(
                 text = stringResource(R.string.woopos_security_lock_settings_save_failed),
                 modifier = Modifier
                     .padding(horizontal = WooPosSpacing.Medium.value)
-                    .padding(top = WooPosSpacing.Small.value),
+                    .padding(top = inset),
                 style = WooPosTypography.BodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -422,7 +431,7 @@ private fun LockSettingsCard(
             stringResource(R.string.woopos_security_lock_on_background),
             preferences.locksInBackground,
             onBackgroundLockChanged,
-            errorAbove = saveFailed,
+            contentPadding = PaddingValues(top = if (saveFailed) inset else inset * 2, bottom = inset * 2),
         )
         SecurityDivider()
         SecurityToggle(
@@ -441,10 +450,8 @@ private fun LockSettingsCard(
                 role = Role.Button,
                 onClickLabel = selectionLabel,
                 onClick = { pickerOpen = true },
-            ).padding(
-                top = WooPosSpacing.Small.value * 2,
-                bottom = WooPosSpacing.Small.value + WooPosSpacing.Medium.value,
             ),
+            contentPadding = lastRowPadding(extra = inset),
         ) {
             Column {
                 Row(
