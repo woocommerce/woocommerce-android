@@ -26,7 +26,9 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.Selec
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
+import com.woocommerce.android.ui.dashboard.data.withOrderDateType
 import com.woocommerce.commons.stats.StatsTimeRange
 import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import kotlinx.coroutines.Deferred
@@ -38,6 +40,7 @@ import org.wordpress.android.fluxc.model.WCRevenueStatsModel
 import org.wordpress.android.fluxc.model.google.WCGoogleAdsProgramCampaign
 import org.wordpress.android.fluxc.model.google.WCGoogleAdsProgramTotals
 import org.wordpress.android.fluxc.model.google.WCGoogleAdsPrograms
+import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.persistence.entity.TopPerformerProductEntity
 import org.wordpress.android.fluxc.store.WCGoogleStore
 import org.wordpress.android.fluxc.store.WCStatsStore.StatsGranularity
@@ -50,7 +53,8 @@ class AnalyticsRepository @Inject constructor(
     private val statsRepository: StatsRepository,
     private val selectedSite: SelectedSite,
     private val googleAdsStore: WCGoogleStore,
-    private val wooCommerceStore: WooCommerceStore
+    private val wooCommerceStore: WooCommerceStore,
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) {
     private val getCurrentRevenueMutex = Mutex()
     private val getPreviousRevenueMutex = Mutex()
@@ -60,8 +64,9 @@ class AnalyticsRepository @Inject constructor(
         rangeSelection: StatsTimeRangeSelection,
         fetchStrategy: FetchStrategy
     ): RevenueResult {
-        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy).getOrNull()
-        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy).getOrNull()
+        val orderDateType = orderDateTypeRepository.get()
+        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
+        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
 
         val currentPeriodTotalRevenue = currentPeriod?.parseTotal()
         val previousPeriodTotalRevenue = previousPeriod?.parseTotal()
@@ -105,8 +110,9 @@ class AnalyticsRepository @Inject constructor(
         rangeSelection: StatsTimeRangeSelection,
         fetchStrategy: FetchStrategy
     ): OrdersResult {
-        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy).getOrNull()
-        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy).getOrNull()
+        val orderDateType = orderDateTypeRepository.get()
+        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
+        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
 
         val currentPeriodTotalRevenue = currentPeriod?.parseTotal()
         val previousPeriodTotalRevenue = previousPeriod?.parseTotal()
@@ -153,8 +159,9 @@ class AnalyticsRepository @Inject constructor(
         rangeSelection: StatsTimeRangeSelection,
         fetchStrategy: FetchStrategy
     ): ProductsResult {
-        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy).getOrNull()
-        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy).getOrNull()
+        val orderDateType = orderDateTypeRepository.get()
+        val currentPeriod = getCurrentPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
+        val previousPeriod = getPreviousPeriodStats(rangeSelection, fetchStrategy, orderDateType).getOrNull()
         val currentPeriodTotalRevenue = currentPeriod?.parseTotal()
         val previousPeriodTotalRevenue = previousPeriod?.parseTotal()
 
@@ -218,12 +225,14 @@ class AnalyticsRepository @Inject constructor(
 
     private suspend fun getCurrentPeriodStats(
         rangeSelection: StatsTimeRangeSelection,
-        fetchStrategy: FetchStrategy
+        fetchStrategy: FetchStrategy,
+        orderDateType: WCAnalyticsOrderDateType?
     ): Result<WCRevenueStatsModel?> = coroutineScope {
         val currentPeriod = rangeSelection.currentRange
         val startDate = currentPeriod.start.formatToYYYYmmDDhhmmss()
         val endDate = currentPeriod.end.formatToYYYYmmDDhhmmss()
         val statsIdentifier = RevenueRangeId(currentPeriod, rangeSelection.selectionType).id
+            .withOrderDateType(orderDateType)
         val cachedRevenueStat = revenueStatsCache[statsIdentifier]
 
         getCurrentRevenueMutex.withLock {
@@ -236,6 +245,7 @@ class AnalyticsRepository @Inject constructor(
                             range = currentPeriod,
                             granularity = rangeSelection.revenueStatsGranularity,
                             revenueRangeId = statsIdentifier,
+                            orderDateType = orderDateType,
                             fetchStrategy = fetchStrategy
                         )
                     }
@@ -247,12 +257,14 @@ class AnalyticsRepository @Inject constructor(
 
     private suspend fun getPreviousPeriodStats(
         rangeSelection: StatsTimeRangeSelection,
-        fetchStrategy: FetchStrategy
+        fetchStrategy: FetchStrategy,
+        orderDateType: WCAnalyticsOrderDateType?
     ): Result<WCRevenueStatsModel?> = coroutineScope {
         val previousPeriod = rangeSelection.previousRange
         val startDate = previousPeriod.start.formatToYYYYmmDDhhmmss()
         val endDate = previousPeriod.end.formatToYYYYmmDDhhmmss()
         val statsIdentifier = RevenueRangeId(previousPeriod, rangeSelection.selectionType).id
+            .withOrderDateType(orderDateType)
         val cachedRevenueStat = revenueStatsCache[statsIdentifier]
 
         getPreviousRevenueMutex.withLock {
@@ -265,6 +277,7 @@ class AnalyticsRepository @Inject constructor(
                             range = previousPeriod,
                             granularity = rangeSelection.revenueStatsGranularity,
                             revenueRangeId = statsIdentifier,
+                            orderDateType = orderDateType,
                             fetchStrategy = fetchStrategy
                         )
                     }
@@ -331,6 +344,7 @@ class AnalyticsRepository @Inject constructor(
         range: StatsTimeRange,
         granularity: StatsGranularity,
         revenueRangeId: String,
+        orderDateType: WCAnalyticsOrderDateType?,
         fetchStrategy: FetchStrategy
     ): Result<WCRevenueStatsModel?> {
         if (fetchStrategy == Saved) {
@@ -343,7 +357,8 @@ class AnalyticsRepository @Inject constructor(
             range = range,
             granularity = granularity,
             forced = fetchStrategy is ForceNew,
-            revenueRangeId = revenueRangeId
+            revenueRangeId = revenueRangeId,
+            orderDateType = orderDateType
         ).mapCatching { it }
     }
 
