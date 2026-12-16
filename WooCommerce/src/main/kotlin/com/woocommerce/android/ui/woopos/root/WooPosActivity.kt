@@ -84,6 +84,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
 
     private val accessSession get() = accessSessionProvider.get()
+    internal val pendingEntry = WooPosEntryRules.PendingEntry(this)
     private var saleSiteId: Int? = null
     private var startOrder = 0L
 
@@ -147,9 +148,13 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             }
         }
         lifecycleScope.launch {
+            autoLockProvider.get().isPaymentInProgress.collect { if (it) pendingEntry.dismiss() }
+        }
+        lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
                 if (state.isLocked) {
+                    pendingEntry.dismiss()
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
                         .keys.forEach(::coverPresentation)
                 } else {
@@ -227,7 +232,15 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     override val isProtected get() = accessSession.isEnabled
 
-    override fun canExit() = accessSession.allows(WooPosCapability.EXIT_POS)
+    override val isPaymentInProgress get() = autoLockProvider.get().isPaymentInProgress.value
+
+    override fun canExit() = activeSaleOwner() === this && accessSession.allows(WooPosCapability.EXIT_POS)
+
+    internal fun confirmPendingEntry() {
+        lifecycleScope.launch {
+            pendingEntry.confirm()?.let { startActivity(it) }
+        }
+    }
 
     override suspend fun exit() = exitPOS(returnToMain = false)
 
@@ -400,14 +413,14 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             shouldReopenPOS: WooPosShouldReopenPOS,
             fromLauncher: Boolean = false,
         ): Boolean {
-            val blocked = if (fromLauncher) {
-                WooPosEntryRules.keepsPOS(activeSaleOwner(), shouldReopenPOS)
-            } else {
-                !WooPosEntryRules.canLeavePOS(activeSaleOwner(), shouldReopenPOS)
-            }
+            val owner = activeSaleOwner()
+            val entry = WooPosEntryRules.entry(owner, shouldReopenPOS, fromLauncher)
             currentCoroutineContext().ensureActive()
             if (activity.isFinishing) return false
-            if (!blocked) return true
+            if (entry == WooPosEntryRules.Entry.ADMIT) return true
+            if (entry == WooPosEntryRules.Entry.CONFIRM) {
+                owner?.pendingEntry?.request(Intent(activity.intent).setComponent(activity.componentName))
+            }
 
             activity.setIntent(Intent(activity, activity.javaClass))
             showPOS(activity, fromLauncher)

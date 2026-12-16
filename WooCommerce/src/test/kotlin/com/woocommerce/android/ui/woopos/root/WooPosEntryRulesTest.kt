@@ -1,10 +1,12 @@
 package com.woocommerce.android.ui.woopos.root
 
+import android.content.Intent
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.root.WooPosEntryRules.Entry
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -20,23 +22,23 @@ class WooPosEntryRulesTest {
         whenever(shouldReopenPOS()).thenReturn(false)
 
         // WHEN
-        val forwarded = WooPosEntryRules.canLeavePOS(owner = null, shouldReopenPOS)
+        val entry = WooPosEntryRules.entry(owner = null, shouldReopenPOS)
 
         // THEN
-        assertThat(forwarded).isTrue()
+        assertThat(entry).isEqualTo(Entry.ADMIT)
     }
 
     @Test
-    fun `given POS without a PIN, when an outside entry arrives, then it is forwarded and POS stays open`() =
+    fun `given POS without a PIN, when an outside entry arrives, then the entry waits for confirmation`() =
         runTest {
             // GIVEN
             val owner = FakeOwner(WooPosAccessSessionState.Unprotected)
 
             // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner, shouldReopenPOS)
+            val entry = WooPosEntryRules.entry(owner, shouldReopenPOS)
 
             // THEN
-            assertThat(forwarded).isTrue()
+            assertThat(entry).isEqualTo(Entry.CONFIRM)
             assertThat(owner.exitCalls).isZero()
         }
 
@@ -46,10 +48,10 @@ class WooPosEntryRulesTest {
         val owner = FakeOwner(WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle))
 
         // WHEN
-        val forwarded = WooPosEntryRules.canLeavePOS(owner, shouldReopenPOS)
+        val entry = WooPosEntryRules.entry(owner, shouldReopenPOS)
 
         // THEN
-        assertThat(forwarded).isFalse()
+        assertThat(entry).isEqualTo(Entry.BLOCK)
         assertThat(owner.exitCalls).isZero()
     }
 
@@ -60,39 +62,88 @@ class WooPosEntryRulesTest {
             val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER))
 
             // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner, shouldReopenPOS)
+            val entry = WooPosEntryRules.entry(owner, shouldReopenPOS)
 
             // THEN
-            assertThat(forwarded).isFalse()
+            assertThat(entry).isEqualTo(Entry.BLOCK)
             assertThat(owner.exitCalls).isZero()
         }
 
     @Test
-    fun `given an unlocked Admin, when an outside entry arrives, then POS exits before the entry is forwarded`() =
+    fun `given an unlocked Admin, when an outside entry arrives, then the entry waits for confirmation`() =
         runTest {
             // GIVEN
             val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN))
 
             // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner, shouldReopenPOS)
+            val entry = WooPosEntryRules.entry(owner, shouldReopenPOS)
 
             // THEN
-            assertThat(forwarded).isTrue()
-            assertThat(owner.exitCalls).isEqualTo(1)
+            assertThat(entry).isEqualTo(Entry.CONFIRM)
+            assertThat(owner.exitCalls).isZero()
         }
 
     @Test
-    fun `given an unlocked Admin whose exit cannot be saved, when an outside entry arrives, then it is dropped`() =
-        runTest {
-            // GIVEN
-            val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN), exitSucceeds = false)
+    fun `given a payment in progress, when a link arrives or is confirmed, then it is dropped`() = runTest {
+        val owner = FakeOwner(WooPosAccessSessionState.Unprotected)
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        pending.request(mock())
 
-            // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner, shouldReopenPOS)
+        owner.isPaymentInProgress = true
 
-            // THEN
-            assertThat(forwarded).isFalse()
-        }
+        assertThat(WooPosEntryRules.entry(owner, shouldReopenPOS)).isEqualTo(Entry.BLOCK)
+        assertThat(pending.confirm()).isNull()
+        assertThat(owner.exitCalls).isZero()
+    }
+
+    @Test
+    fun `given two links, when exit is confirmed twice, then only the first link opens once`() = runTest {
+        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN))
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        val first = mock<Intent>()
+        pending.request(first)
+        pending.request(mock())
+
+        assertThat(pending.confirm()).isSameAs(first)
+        assertThat(pending.confirm()).isNull()
+        assertThat(owner.exitCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `given an unprotected sale, when the dialog is dismissed, then the link is forgotten`() = runTest {
+        val owner = FakeOwner(WooPosAccessSessionState.Unprotected)
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        pending.request(mock())
+
+        pending.dismiss()
+
+        assertThat(pending.confirm()).isNull()
+        assertThat(owner.exitCalls).isZero()
+    }
+
+    @Test
+    fun `given a link awaiting confirmation, when POS locks, then confirming cannot exit or replay it`() = runTest {
+        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN))
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        pending.request(mock())
+
+        owner.state = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+
+        assertThat(pending.confirm()).isNull()
+        assertThat(pending.target).isNull()
+        assertThat(owner.exitCalls).isZero()
+    }
+
+    @Test
+    fun `given a confirmed exit, when the exit fails, then the link is dropped`() = runTest {
+        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN), exitSucceeds = false)
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        pending.request(mock())
+
+        assertThat(pending.confirm()).isNull()
+        assertThat(pending.target).isNull()
+        assertThat(owner.exitCalls).isEqualTo(1)
+    }
 
     @Test
     fun `given saved protected POS after process death, when an outside entry arrives, then it is dropped`() =
@@ -101,10 +152,10 @@ class WooPosEntryRulesTest {
             whenever(shouldReopenPOS()).thenReturn(true)
 
             // WHEN
-            val forwarded = WooPosEntryRules.canLeavePOS(owner = null, shouldReopenPOS)
+            val entry = WooPosEntryRules.entry(owner = null, shouldReopenPOS)
 
             // THEN
-            assertThat(forwarded).isFalse()
+            assertThat(entry).isEqualTo(Entry.BLOCK)
         }
 
     @Test
@@ -114,10 +165,10 @@ class WooPosEntryRulesTest {
             whenever(shouldReopenPOS()).thenReturn(true)
 
             // WHEN
-            val keepsPOS = WooPosEntryRules.keepsPOS(owner = null, shouldReopenPOS)
+            val entry = WooPosEntryRules.entry(owner = null, shouldReopenPOS, fromLauncher = true)
 
             // THEN
-            assertThat(keepsPOS).isTrue()
+            assertThat(entry).isEqualTo(Entry.BLOCK)
         }
 
     @Test
@@ -126,10 +177,10 @@ class WooPosEntryRulesTest {
         val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN))
 
         // WHEN
-        val keepsPOS = WooPosEntryRules.keepsPOS(owner, shouldReopenPOS)
+        val entry = WooPosEntryRules.entry(owner, shouldReopenPOS, fromLauncher = true)
 
         // THEN
-        assertThat(keepsPOS).isTrue()
+        assertThat(entry).isEqualTo(Entry.BLOCK)
         assertThat(owner.exitCalls).isZero()
     }
 
@@ -139,10 +190,10 @@ class WooPosEntryRulesTest {
         val owner = FakeOwner(WooPosAccessSessionState.Unprotected)
 
         // WHEN
-        val keepsPOS = WooPosEntryRules.keepsPOS(owner, shouldReopenPOS)
+        val entry = WooPosEntryRules.entry(owner, shouldReopenPOS, fromLauncher = true)
 
         // THEN
-        assertThat(keepsPOS).isFalse()
+        assertThat(entry).isEqualTo(Entry.ADMIT)
     }
 
     @Test
@@ -182,9 +233,10 @@ class WooPosEntryRulesTest {
     }
 
     private class FakeOwner(
-        private val state: WooPosAccessSessionState,
+        var state: WooPosAccessSessionState,
         private val exitSucceeds: Boolean = true,
     ) : WooPosEntryRules.Owner {
+        override var isPaymentInProgress = false
         var exitCalls = 0
         override val isProtected get() = state != WooPosAccessSessionState.Unprotected
         override fun canExit() = state.allows(WooPosCapability.EXIT_POS)
