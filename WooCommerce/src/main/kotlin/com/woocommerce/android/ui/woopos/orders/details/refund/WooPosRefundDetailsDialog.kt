@@ -28,6 +28,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -47,6 +49,8 @@ fun WooPosRefundDetailsDialog(
     modifier: Modifier = Modifier,
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Large,
+        height = WooPosModalHeight.Hug,
         modifier = modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
