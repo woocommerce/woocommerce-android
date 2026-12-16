@@ -71,6 +71,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -312,12 +314,13 @@ fun WooPosCardReaderConnectionDialogContent(
     onExitFinished: () -> Unit = {},
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Fixed,
         keepBehindLock = true,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_card_reader_connection_dialog_background_content_description
         ),
-        widthFraction = 0.55f,
         phoneStyle = phoneStyle,
         header = state.modalHeader(WooPosModalHeader.Action(onDismiss)),
         onDismissRequest = onBackPressed,

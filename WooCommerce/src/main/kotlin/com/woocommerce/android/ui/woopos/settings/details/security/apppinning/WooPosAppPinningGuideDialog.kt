@@ -45,6 +45,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackBu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
@@ -70,7 +72,8 @@ fun WooPosAppPinningGuideDialog(
     var shownSlide by remember { mutableStateOf(WooPosAppPinningGuideSlide.SEARCH_SETTINGS) }
     if (slide != null) shownSlide = slide
     WooPosDialogWrapper(
-        widthFraction = 0.55f,
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Fixed,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
         phoneStyle = WooPosPhoneModalStyle.FullScreen,
