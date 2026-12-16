@@ -33,7 +33,7 @@ fun WooPosExitConfirmationDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_dialog_exit_confirmation_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = title),
+        header = WooPosModalHeader.Title(title),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
@@ -50,6 +50,12 @@ fun WooPosExitConfirmationDialog(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onExit,
                 text = dismissButtonText
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onDismissRequest,
+                text = stringResource(R.string.cancel)
             )
         }
     }
