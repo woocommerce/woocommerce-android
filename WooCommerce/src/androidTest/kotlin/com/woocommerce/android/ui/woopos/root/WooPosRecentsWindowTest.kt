@@ -57,7 +57,7 @@ class WooPosRecentsWindowTest {
         val refundTotal = mutableStateOf<String?>(null)
         setProtectedContent {
             refundTotal.value?.let { total ->
-                WooPosDialog(onDismissRequest = {}) {
+                WooPosDialog(onDismissRequest = {}, dismissOnBackPress = true) {
                     WooPosText(total, style = WooPosTypography.Heading)
                 }
             }
@@ -109,7 +109,7 @@ class WooPosRecentsWindowTest {
     fun coveringAnOpenDialogKeepsItsContentAlive() {
         var disposed = false
         setProtectedContent {
-            WooPosDialog(onDismissRequest = {}) {
+            WooPosDialog(onDismissRequest = {}, dismissOnBackPress = true) {
                 DisposableEffect(Unit) { onDispose { disposed = true } }
                 WooPosText("Video", style = WooPosTypography.Heading)
             }
