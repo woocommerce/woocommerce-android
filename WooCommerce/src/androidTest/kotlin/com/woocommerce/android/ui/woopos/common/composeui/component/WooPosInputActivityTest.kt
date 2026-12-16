@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import android.app.Activity
+import android.os.Build
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.activity.compose.LocalActivity
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.woocommerce.android.R
@@ -268,22 +270,10 @@ class WooPosInputActivityTest {
 
     @Test
     fun couponExpiryReportsPartialDateAndDoneButNotSelection() {
-        lateinit var keyboard: InputConnection
-        showCouponContent {
-            InterceptPlatformTextInput(
-                interceptor = { request, _ ->
-                    keyboard = request.createInputConnection(EditorInfo())
-                    awaitCancellation()
-                }
-            ) {
-                LocalDatePickerDialog(null, {}, {})
-            }
-        }
-        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
-        val field = focusDateInput()
+        val keyboard = showDateKeyboard()
+        val field = composeTestRule.onNode(hasSetTextAction())
 
         composeTestRule.runOnIdle {
-            activityReports = 0
             keyboard.commitText("1", 1)
         }
         field.assertTextContains("1", substring = true)
@@ -297,6 +287,42 @@ class WooPosInputActivityTest {
             keyboard.performEditorAction(EditorInfo.IME_ACTION_DONE)
         }
         assertInteraction()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun couponExpiryReportsAttributedEditsAndReplacementOnceEach() {
+        val keyboard = showDateKeyboard()
+
+        composeTestRule.runOnIdle {
+            assertThat(keyboard.setComposingText("1", 1, null)).isTrue()
+            assertThat(activityReports).isEqualTo(1)
+            assertThat(keyboard.commitText("1", 1, null)).isTrue()
+            assertThat(activityReports).isEqualTo(2)
+            assertThat(keyboard.replaceText(0, 1, "2", 1, null)).isTrue()
+            assertThat(activityReports).isEqualTo(3)
+        }
+        composeTestRule.onNode(hasSetTextAction()).assertTextContains("2", substring = true)
+    }
+
+    private fun showDateKeyboard(): InputConnection {
+        lateinit var keyboard: InputConnection
+        showCouponContent {
+            InterceptPlatformTextInput(
+                interceptor = { request, _ ->
+                    keyboard = request.createInputConnection(EditorInfo())
+                    awaitCancellation()
+                }
+            ) {
+                LocalDatePickerDialog(null, {}, {})
+            }
+        }
+        composeTestRule.runOnIdle { assertThat(activityReports).isZero() }
+        focusDateInput()
+        return composeTestRule.runOnIdle {
+            activityReports = 0
+            keyboard
+        }
     }
 
     @Test

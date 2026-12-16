@@ -1,8 +1,11 @@
 package com.woocommerce.android.ui.compose.component
 
+import android.os.Build
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.TextAttribute
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
@@ -65,6 +68,23 @@ private class DateInputConnection(
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int) =
         super.setComposingText(text, newCursorPosition).reportIfAccepted()
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+        super.commitText(text, newCursorPosition, textAttribute).reportIfAccepted()
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+        super.setComposingText(text, newCursorPosition, textAttribute).reportIfAccepted()
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun replaceText(
+        start: Int,
+        end: Int,
+        text: CharSequence,
+        newCursorPosition: Int,
+        textAttribute: TextAttribute?,
+    ) = super.replaceText(start, end, text, newCursorPosition, textAttribute).reportIfAccepted()
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) =
         super.deleteSurroundingText(beforeLength, afterLength).reportIfAccepted()
