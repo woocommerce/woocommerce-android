@@ -72,6 +72,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -130,6 +132,8 @@ fun WooPosScanningSetupDialog(
 
     val state by viewModel.state.collectAsState()
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
         header = state.currentStep.modalHeader(
@@ -862,6 +866,8 @@ private fun ScanningSetupDialogPreviewWrapper(
 ) {
     WooPosTheme {
         WooPosDialogWrapper(
+            size = WooPosModalSize.Medium,
+            height = WooPosModalHeight.Hug,
             isVisible = true,
             dialogBackgroundContentDescription = "",
             header = step.modalHeader(close = WooPosModalHeader.Action({}), back = WooPosModalHeader.Action({})),
