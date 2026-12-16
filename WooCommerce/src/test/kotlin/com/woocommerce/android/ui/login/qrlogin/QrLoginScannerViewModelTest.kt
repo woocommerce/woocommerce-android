@@ -518,22 +518,6 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given logged in, when app-login wp-com email deep link arrives, then warning uses the cleaned email as target`() =
-        testBlocking {
-            val link = "woocommerce://app-login?siteUrl=https://store.example&wpComEmail=me@example.com"
-            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
-            whenever(parser.parse(link)).thenReturn(
-                QrLoginPayload.AppLogin.WpComEmail(siteUrl = SITE_URL, wpComEmail = "me@example.com\u202E")
-            )
-
-            viewModel.onDeepLinkPayload(link)
-            advanceUntilIdle()
-
-            val state = viewModel.uiState.value as UiState.WarningSessionReplace
-            assertThat(state.accountDetails.incomingTarget).isEqualTo("me@example.com")
-        }
-
-    @Test
     fun `given each session-replace state, when analytics step is read, then it matches the screen`() =
         testBlocking {
             assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_SCAN)

@@ -14,11 +14,14 @@ data class SessionReplaceAccountDetails(
 
 internal fun QrLoginPayload.toIncomingTarget(): String? = when (this) {
     is QrLoginPayload.AppLogin.WpComEmail -> wpComEmail.sanitizeDisplayIdentifier().takeIf { it.isNotEmpty() }
-    is QrLoginPayload.AppLogin.Credentials -> credentialsIncomingTarget(siteUrl = siteUrl, username = username)
+    is QrLoginPayload.AppLogin.Credentials -> {
+        val user = username.sanitizeDisplayIdentifier()
+        val host = siteUrl.toHttpUrlOrNull()?.host
+        when {
+            user.isEmpty() -> null
+            host == null -> user
+            else -> "$user ($host)"
+        }
+    }
     else -> null
-}
-
-internal fun credentialsIncomingTarget(siteUrl: String, username: String): String? {
-    val trimmedUser = username.sanitizeDisplayIdentifier().takeIf { it.isNotEmpty() } ?: return null
-    return siteUrl.toHttpUrlOrNull()?.host?.let { host -> "$trimmedUser ($host)" } ?: trimmedUser
 }
