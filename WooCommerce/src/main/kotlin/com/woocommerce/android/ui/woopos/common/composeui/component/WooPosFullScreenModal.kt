@@ -156,13 +156,13 @@ private fun FullScreenModalHeader(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .heightIn(min = WooPosIconSize.XLarge.value)
             .padding(
                 start = if (buttons.leading != null) WooPosSpacing.Small.value else WooPosSpacing.XLarge.value,
                 end = WooPosSpacing.Small.value,
                 top = WooPosSpacing.Small.value,
                 bottom = WooPosSpacing.Small.value,
-            ),
+            )
+            .heightIn(min = WooPosIconSize.XLarge.value),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
