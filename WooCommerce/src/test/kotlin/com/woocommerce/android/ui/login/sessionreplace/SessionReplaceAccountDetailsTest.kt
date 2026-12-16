@@ -4,7 +4,7 @@ import com.woocommerce.android.ui.login.qrlogin.QrLoginPayload
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
-class SessionReplaceScreenTest {
+class SessionReplaceAccountDetailsTest {
     @Test
     fun `given incoming target with only bidi or control chars, when converting payload, then return null`() {
         val emailPayload = QrLoginPayload.AppLogin.WpComEmail(
