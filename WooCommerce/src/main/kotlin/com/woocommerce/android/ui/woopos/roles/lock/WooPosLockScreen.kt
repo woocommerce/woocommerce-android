@@ -206,7 +206,7 @@ private fun BoxWithConstraintsScope.LockContent(
                         Modifier
                     }
                     Column(
-                        Modifier.widthIn(max = lockContentWidth(isCompactHeight)).then(messageScroll),
+                        Modifier.widthIn(max = metrics.contentMaxWidth).then(messageScroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -244,7 +244,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 ForgotPINButton(
                     enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                    modifier = contentModifier.padding(top = footerSpacing(isCompactHeight)),
+                    modifier = contentModifier.padding(top = metrics.footerSpacing),
                 )
             }
         }
@@ -272,13 +272,10 @@ private fun BoxWithConstraintsScope.LockContent(
     }
 }
 
-private fun lockContentWidth(isCompactHeight: Boolean) = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH
-
-@Composable
-private fun footerSpacing(isCompactHeight: Boolean) = if (isCompactHeight) 0.dp else WooPosSpacing.XLarge.value
-
 @Composable
 private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metrics(
+    contentMaxWidth = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH,
+    footerSpacing = if (isCompactHeight) WooPosSpacing.None.value else WooPosSpacing.XLarge.value,
     horizontalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     verticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     reducedVerticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.Medium.value,
@@ -302,7 +299,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     val titleStyle = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
     val textMeasurer = rememberTextMeasurer()
     val contentWidth = maxWidth - metrics.horizontalPadding * 2
-    val textWidth = min(lockContentWidth(isCompactHeight), contentWidth)
+    val textWidth = min(metrics.contentMaxWidth, contentWidth)
     val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() }.coerceAtLeast(0))
     val titleHeight = with(density) {
         textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height.toDp()
@@ -318,7 +315,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         ).size
         DpSize(
             width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
-            height = footerSpacing(isCompactHeight) + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+            height = metrics.footerSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
     }
     return WooPosLockScreenLayout.calculate(

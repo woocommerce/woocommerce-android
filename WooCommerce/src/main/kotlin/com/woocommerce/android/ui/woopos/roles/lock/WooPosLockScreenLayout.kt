@@ -16,6 +16,8 @@ internal data class WooPosLockScreenLayout(
         if (showsIllustration) illustrationSize + spacing else 0.dp
 
     data class Metrics(
+        val contentMaxWidth: Dp,
+        val footerSpacing: Dp,
         val horizontalPadding: Dp,
         val verticalPadding: Dp,
         val reducedVerticalPadding: Dp,

@@ -8,6 +8,8 @@ import org.junit.Test
 
 class WooPosLockScreenLayoutTest {
     private val tablet = WooPosLockScreenLayout.Metrics(
+        contentMaxWidth = 420.dp,
+        footerSpacing = 32.dp,
         preferredKeySize = 90.dp,
         horizontalPadding = 40.dp,
         verticalPadding = 40.dp,
@@ -17,6 +19,8 @@ class WooPosLockScreenLayoutTest {
         illustrationSize = 88.dp,
     )
     private val phone = WooPosLockScreenLayout.Metrics(
+        contentMaxWidth = 420.dp,
+        footerSpacing = 16.dp,
         preferredKeySize = 72.dp,
         horizontalPadding = 20.dp,
         verticalPadding = 20.dp,
