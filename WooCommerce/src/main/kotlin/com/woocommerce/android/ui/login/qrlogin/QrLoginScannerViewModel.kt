@@ -23,6 +23,7 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sanitizeDisplayIdentifier
 import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
 import com.woocommerce.android.ui.login.sessionreplace.credentialsIncomingTarget
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
@@ -141,7 +142,7 @@ class QrLoginScannerViewModel @Inject constructor(
     }
 
     private fun PendingHandoff.toIncomingTarget(): String? = when (this) {
-        is PendingHandoff.AppLoginWpComEmail -> wpComEmail.takeIf { it.isNotBlank() }
+        is PendingHandoff.AppLoginWpComEmail -> wpComEmail.sanitizeDisplayIdentifier().takeIf { it.isNotEmpty() }
         is PendingHandoff.AppLoginCredentials -> credentialsIncomingTarget(siteUrl = siteUrl, username = username)
         else -> null
     }
