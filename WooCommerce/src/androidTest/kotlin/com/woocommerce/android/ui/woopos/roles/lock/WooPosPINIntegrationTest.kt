@@ -19,12 +19,12 @@ import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminder
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
-import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINDataOnStartup
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosEncryptedPINStorage
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINAuthenticator
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINStorage
+import com.woocommerce.android.ui.woopos.roles.pin.clearOnStartup
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningState
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
@@ -44,6 +44,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -85,20 +86,15 @@ class WooPosPINIntegrationTest {
     @Inject
     lateinit var applicationLockSettings: WooPosLockSettings
 
-    @Inject
-    lateinit var accountRepository: AccountRepository
+    @Inject lateinit var accountRepository: AccountRepository
 
-    @Inject
-    lateinit var accessToken: AccessToken
+    @Inject lateinit var accessToken: AccessToken
 
-    @Inject
-    lateinit var accountStore: AccountStore
+    @Inject lateinit var accountStore: AccountStore
 
-    @Inject
-    lateinit var applicationSelectedSite: SelectedSite
+    @Inject lateinit var applicationSelectedSite: SelectedSite
 
-    @Inject
-    lateinit var userEligibilityFetcher: UserEligibilityFetcher
+    @Inject lateinit var userEligibilityFetcher: UserEligibilityFetcher
 
     private val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(baseContext.noBackupFilesDir, "pin-integration-test")
@@ -490,14 +486,12 @@ class WooPosPINIntegrationTest {
         limiter.authenticate(SITE_ID, WRONG_PIN)
         val failures = attemptsFile.readBytes()
         val job = SupervisorJob()
-        val startup = WooPosClearLocalPINDataOnStartup(
-            { accountRepository },
-            WooPosClearLocalPINData(pinStore, limiter, lockSettings),
-            CoroutineScope(job + Dispatchers.Default),
-        )
+        val clear = WooPosClearLocalPINData(pinStore, limiter, lockSettings)
         try {
             // WHEN
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { startup() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                clear.clearOnStartup(CoroutineScope(job + Dispatchers.Default)) { accountRepository }
+            }
             check(entered.await(5, TimeUnit.SECONDS))
             var mainIsResponsive = false
             InstrumentationRegistry.getInstrumentation().runOnMainSync { mainIsResponsive = true }
@@ -522,13 +516,9 @@ class WooPosPINIntegrationTest {
         }
     }
 
-    private suspend fun runStartupCleanup(clear: WooPosClearLocalPINData) {
-        val job = SupervisorJob()
-        try {
-            WooPosClearLocalPINDataOnStartup({ accountRepository }, clear, CoroutineScope(job + Dispatchers.Default))()
-            withTimeout(10_000) { job.children.toList().joinAll() }
-        } finally {
-            job.cancelAndJoin()
+    private suspend fun runStartupCleanup(clear: WooPosClearLocalPINData) = withTimeout(10_000) {
+        withContext(Dispatchers.Default) {
+            clear.clearOnStartup(this) { accountRepository }
         }
     }
 

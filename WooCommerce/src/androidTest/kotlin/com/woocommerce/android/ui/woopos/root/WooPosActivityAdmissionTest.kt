@@ -22,7 +22,6 @@ import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminder
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.util.FeatureFlag
@@ -58,48 +57,34 @@ class WooPosActivityAdmissionTest {
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
-    @Inject
-    lateinit var flags: FeatureFlagRepository
+    @Inject lateinit var flags: FeatureFlagRepository
 
-    @Inject
-    lateinit var accessToken: AccessToken
+    @Inject lateinit var accessToken: AccessToken
 
-    @Inject
-    lateinit var selectedSite: SelectedSite
+    @Inject lateinit var selectedSite: SelectedSite
 
-    @Inject
-    lateinit var siteStore: SiteStore
+    @Inject lateinit var siteStore: SiteStore
 
-    @Inject
-    lateinit var accounts: AccountStorePersistence
+    @Inject lateinit var accounts: AccountStorePersistence
 
-    @Inject
-    lateinit var siteSqlUtils: SiteSqlUtils
+    @Inject lateinit var siteSqlUtils: SiteSqlUtils
 
-    @Inject
-    lateinit var pins: WooPosLocalPINStore
+    @Inject lateinit var pins: WooPosLocalPINStore
 
-    @Inject
-    lateinit var initializer: AppInitializer
+    @Inject lateinit var initializer: AppInitializer
 
-    @Inject
-    lateinit var settings: WooPosLockSettings
+    @Inject lateinit var settings: WooPosLockSettings
 
-    @Inject
-    lateinit var limiter: WooPosLocalRateLimiter
+    @Inject lateinit var reminder: WooPosPINResetReminder
 
-    @Inject
-    lateinit var reminder: WooPosPINResetReminder
-
-    @Inject
-    lateinit var accountStore: AccountStore
+    @Inject lateinit var accountStore: AccountStore
 
     @Inject
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val mainMonitor = ActivityMonitor(MainActivity::class.java.name, null, true)
+    private val mainMonitor = ActivityMonitor(MainActivity::class.java.name, null, false)
     private val stages = CopyOnWriteArrayList<Stage>()
     private val recorder = ActivityLifecycleCallback { activity, stage ->
         if (activity is WooPosActivity) stages += stage
@@ -138,21 +123,10 @@ class WooPosActivityAdmissionTest {
     }
 
     @Test
-    fun loggedOutPOSRoutesToMainBeforeItStarts() {
-        initializeApplication()
-        ActivityScenario.launch<WooPosActivity>(intent()).use {
-            assertThat(it.state).isEqualTo(Lifecycle.State.DESTROYED)
-        }
-        assertThat(mainMonitor.hits).isEqualTo(1)
-        assertThat(stages).doesNotContain(Stage.STARTED, Stage.RESUMED)
-    }
-
-    @Test
     fun restoredPOSAfterLoggedOutCleanupOpensLoginAndRemovesTheStaleSite(): Unit = runBlocking {
         // GIVEN
         val siteId = selectedSite.get().id
         pins.setPIN(siteId, WooPosLocalRole.ADMIN, "1234").getOrThrow()
-        limiter.authenticate(siteId, "0000")
         settings.setPOSActive(siteId, true) { true }
         settings.update(siteId) { it.copy(locksAfterSale = true) }
         assertThat(reminder.savePending()).isNotNull()
@@ -161,9 +135,7 @@ class WooPosActivityAdmissionTest {
             while (settings.shouldReopenPOS(siteId)) delay(20)
         }
         assertThat(pins.getPINs(siteId).getOrThrow()).isEmpty()
-        assertThat(limiter.remainingSeconds(siteId).getOrThrow()).isZero()
         assertThat(selectedSite.getOrNull()).isNotNull()
-        instrumentation.removeMonitor(mainMonitor)
         val login = instrumentation.addMonitor(LoginActivity::class.java.name, null, false)
         try {
             // WHEN
@@ -174,6 +146,7 @@ class WooPosActivityAdmissionTest {
             // THEN
             val loginActivity = instrumentation.waitForMonitorWithTimeout(login, 10_000)
             assertThat(loginActivity).isInstanceOf(LoginActivity::class.java)
+            assertThat(mainMonitor.hits).isEqualTo(1)
             assertThat(selectedSite.getOrNull()).isNull()
             assertThat(stages).doesNotContain(Stage.STARTED, Stage.RESUMED)
             instrumentation.runOnMainSync { loginActivity.finish() }

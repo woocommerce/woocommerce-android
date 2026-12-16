@@ -78,10 +78,8 @@ class WooPosScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
             .proceedWith(FAKE_PASSWORD)
 
         val homeScreen = TabNavComponent().gotoPosScreen()
-        composeTestRule.onNodeWithText(
-            InstrumentationRegistry.getInstrumentation().targetContext
-                .getString(R.string.woopos_onboarding_guide_start_selling_button)
-        ).performClick()
+        composeTestRule.onNodeWithText(appContext.getString(R.string.woopos_onboarding_guide_start_selling_button))
+            .performClick()
         homeScreen.waitForLoad(composeTestRule)
             .addProductsToCart(composeTestRule)
             .thenTakeScreenshot<WooPosHomeScreen>("pos-home")

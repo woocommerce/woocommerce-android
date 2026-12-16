@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.pin
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFixture
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
@@ -17,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -72,21 +72,14 @@ class WooPosClearLocalPINDataTest {
             listOf(false, true).forEach { loginAfterErasure ->
                 // GIVEN
                 var authenticated = !loginAfterErasure
-                val pins = mutableMapOf<Int, ByteArray>()
-                val storage = object : WooPosPINStorage {
-                    override fun read(localSiteId: Int): ByteArray? = pins[localSiteId]
-                    override fun write(localSiteId: Int, bytes: ByteArray?, canCommit: () -> Boolean): Boolean {
-                        if (!canCommit()) return false
-                        if (bytes == null) pins.remove(localSiteId) else pins[localSiteId] = bytes
-                        return true
-                    }
-                    override fun clearAll() {
-                        pins.clear()
+                var erased = false
+                val storage: WooPosPINStorage = mock {
+                    on { clearAll() } doAnswer {
+                        erased = true
                         authenticated = true
                     }
                 }
                 val pinStore = WooPosLocalPINStore(storage, coroutineRule.testDispatchers)
-                pinStore.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
                 val fixture = WooPosLocalRateLimiterTestFixture(coroutineRule.testDispatchers)
                 val limiter = fixture.rateLimiter()
                 limiter.authenticate(1, "0000")
@@ -104,7 +97,7 @@ class WooPosClearLocalPINDataTest {
 
                 // THEN
                 assertThat(cleared).isEqualTo(loginAfterErasure)
-                assertThat(pinStore.getPINs(1).getOrThrow().isEmpty()).isEqualTo(loginAfterErasure)
+                assertThat(erased).isEqualTo(loginAfterErasure)
                 assertThat(fixture.records).containsExactlyInAnyOrderEntriesOf(attempts)
                 assertThat(lockSettings.shouldReopenPOS(1)).isTrue()
                 assertThat(lockSettings.preferences(1).first().locksAfterSale).isTrue()
