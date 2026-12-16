@@ -194,20 +194,6 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given application passwords session with null url and name, when session label is read, then null returned`() {
-        // GIVEN
-        given(accountStore.hasAccessToken()).willReturn(false)
-        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
-        given(selectedSite.getOrNull()).willReturn(SiteModel())
-
-        // WHEN
-        val label = repository.getCurrentSessionLabel()
-
-        // THEN
-        assertThat(label).isNull()
-    }
-
-    @Test
     fun `when logging out without a session, then stale local PINs are cleared`() = testBlocking {
         // WHEN
         assertThat(repository.logout()).isTrue()

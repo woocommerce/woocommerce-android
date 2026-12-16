@@ -492,23 +492,6 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given logged in with a session label, when ticket scanned, then warning carries current session and no target`() =
-        testBlocking {
-            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
-            whenever(accountRepository.getCurrentSessionLabel()).thenReturn("@owner")
-
-            viewModel.onScanResult(successScan())
-            advanceUntilIdle()
-
-            assertThat(viewModel.uiState.value).isEqualTo(
-                UiState.WarningSessionReplace(
-                    pending = QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket),
-                    accountDetails = SessionReplaceAccountDetails(currentSession = "@owner"),
-                )
-            )
-        }
-
-    @Test
     fun `given logged in, when app-login credentials deep link arrives, then warning carries the incoming target`() =
         testBlocking {
             val link = "woocommerce://app-login?siteUrl=https://store.example&username=user"

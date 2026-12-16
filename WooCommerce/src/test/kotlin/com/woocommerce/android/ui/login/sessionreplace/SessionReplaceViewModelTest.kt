@@ -29,8 +29,8 @@ class SessionReplaceViewModelTest : BaseUnitTest() {
     }
     private val unifiedLoginTracker: UnifiedLoginTracker = mock()
 
-    private fun createViewModel(incomingTarget: String? = "me@example.com") = SessionReplaceViewModel(
-        savedState = SavedStateHandle(mapOf(SessionReplaceViewModel.ARG_INCOMING_TARGET to incomingTarget)),
+    private fun createViewModel() = SessionReplaceViewModel(
+        savedState = SavedStateHandle(mapOf(SessionReplaceViewModel.ARG_INCOMING_TARGET to "me@example.com")),
         accountRepository = accountRepository,
         unifiedLoginTracker = unifiedLoginTracker,
     )

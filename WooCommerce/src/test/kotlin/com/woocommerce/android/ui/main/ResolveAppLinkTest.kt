@@ -229,7 +229,6 @@ class ResolveAppLinkTest {
 
     @Test
     fun `given app link with http scheme, when resolve app link, then DoNothing returned`() {
-        mockSiteSelected()
         val uri = mockAppLinkUri(uriPath = "mobile/payments", uriScheme = "http")
 
         val result = sut(uri)
@@ -240,7 +239,6 @@ class ResolveAppLinkTest {
 
     @Test
     fun `given app link with lookalike host, when resolve app link, then DoNothing returned`() {
-        mockSiteSelected()
         val uri = mockAppLinkUri(uriPath = "mobile/payments", uriHost = "woocommerce.com.evil.example")
 
         val result = sut(uri)
@@ -251,7 +249,6 @@ class ResolveAppLinkTest {
 
     @Test
     fun `given app link with user info, when resolve app link, then DoNothing returned`() {
-        mockSiteSelected()
         val uri = mockAppLinkUri(uriPath = "mobile/payments", uriUserInfo = "user")
 
         val result = sut(uri)
@@ -262,7 +259,6 @@ class ResolveAppLinkTest {
 
     @Test
     fun `given hardware products prefix without slash boundary, when resolve app link, then DoNothing returned`() {
-        mockSiteSelected()
         val uri = mockAppLinkUri(uriPath = "/products/hardwarefoo")
 
         val result = sut(uri)
