@@ -27,4 +27,28 @@ class WooPosCardReaderConnectionStateTest {
         // THEN
         assertThat(showCloseButton).isFalse()
     }
+
+    @Test
+    fun `given update failed because of low battery, when checking the close button, then it is shown`() {
+        // GIVEN
+        val state = WooPosCardReaderConnectionState.UpdateFailedBatteryLow(currentBatteryLevel = 0.1f)
+
+        // WHEN
+        val showCloseButton = state.showCloseButton
+
+        // THEN
+        assertThat(showCloseButton).isTrue()
+    }
+
+    @Test
+    fun `given connecting failed because of low battery, when checking the close button, then it is shown`() {
+        // GIVEN
+        val state = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow
+
+        // WHEN
+        val showCloseButton = state.showCloseButton
+
+        // THEN
+        assertThat(showCloseButton).isTrue()
+    }
 }

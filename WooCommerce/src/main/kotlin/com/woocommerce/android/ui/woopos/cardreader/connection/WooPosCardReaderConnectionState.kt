@@ -126,10 +126,7 @@ sealed interface WooPosCardReaderConnectionState {
 
     data class UpdateFailedBatteryLow(
         val currentBatteryLevel: Float?,
-        val onCancelClicked: () -> Unit,
-    ) : WooPosCardReaderConnectionState {
-        override val showCloseButton: Boolean = false
-    }
+    ) : WooPosCardReaderConnectionState
 
     data class OnboardingError(
         val title: String,

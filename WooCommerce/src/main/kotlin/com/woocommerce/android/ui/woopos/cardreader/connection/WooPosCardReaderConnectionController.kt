@@ -833,7 +833,6 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatusErrorType.BatteryLow -> {
                 _state.value = WooPosCardReaderConnectionState.UpdateFailedBatteryLow(
                     currentBatteryLevel = errorType.currentBatteryLevel,
-                    onCancelClicked = { cancel() }
                 )
             }
             SoftwareUpdateStatusErrorType.Interrupted,

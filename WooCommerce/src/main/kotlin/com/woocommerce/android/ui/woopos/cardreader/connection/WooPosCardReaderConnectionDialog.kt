@@ -454,10 +454,7 @@ fun WooPosCardReaderConnectionDialogContent(
                     )
                 }
                 is WooPosCardReaderConnectionState.UpdateFailedBatteryLow -> {
-                    UpdateBatteryLowErrorContent(
-                        currentBatteryLevel = currentState.currentBatteryLevel,
-                        onCancelClicked = currentState.onCancelClicked,
-                    )
+                    UpdateBatteryLowErrorContent(currentBatteryLevel = currentState.currentBatteryLevel)
                 }
                 is WooPosCardReaderConnectionState.OnboardingError -> {
                     ErrorContent(
@@ -948,10 +945,7 @@ private fun UpdateCompletedContent() {
 }
 
 @Composable
-private fun UpdateBatteryLowErrorContent(
-    currentBatteryLevel: Float?,
-    onCancelClicked: () -> Unit,
-) {
+private fun UpdateBatteryLowErrorContent(currentBatteryLevel: Float?) {
     val batteryMessage = if (currentBatteryLevel != null) {
         stringResource(
             R.string.woopos_card_reader_update_battery_low_message_with_level,
@@ -964,15 +958,7 @@ private fun UpdateBatteryLowErrorContent(
     ErrorContent(
         title = stringResource(R.string.woopos_card_reader_update_failed_title),
         message = batteryMessage,
-        actions = {
-            Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_card_reader_cancel_button),
-                onClick = onCancelClicked,
-            )
-        },
+        actions = {},
     )
 }
 
