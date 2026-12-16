@@ -89,6 +89,8 @@ fun WooPosDialogWrapper(
                         bottom = WooPosSpacing.XLarge.value,
                     )
                 ) {
+                    CenterDialogHeader(header)
+
                     content()
                 }
             }
