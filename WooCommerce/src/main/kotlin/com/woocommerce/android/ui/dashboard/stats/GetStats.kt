@@ -12,6 +12,7 @@ import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository.StatsException
+import com.woocommerce.android.ui.dashboard.data.withOrderDateType
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PluginNotActive
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PreviousRevenueStats
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.RevenueStatsError
@@ -273,9 +274,6 @@ class GetStats @Inject constructor(
 
     private fun isPluginNotActiveError(error: Throwable): Boolean =
         (error as? StatsException)?.error?.type == OrderStatsErrorType.PLUGIN_NOT_ACTIVE
-
-    private fun String.withOrderDateType(orderDateType: WCAnalyticsOrderDateType?): String =
-        orderDateType?.let { "$this-${it.value}" } ?: this
 
     private suspend fun shouldUpdateStats(
         selectionRange: StatsTimeRangeSelection,

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
 import com.woocommerce.android.model.AnalyticsCards
@@ -13,7 +14,9 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.Selec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import javax.inject.Inject
 
@@ -106,6 +109,27 @@ class AnalyticsUpdateDataStore @Inject constructor(
         }
         return observeLastUpdate(timestampKeys, shouldAllDataBePresent)
     }
+
+    suspend fun getOrderDateType(): WCAnalyticsOrderDateType? {
+        val storedValue = dataStore.data.first()[orderDateTypeKey(selectedSite.getSelectedSiteId())]
+        return WCAnalyticsOrderDateType.entries.find { it.value == storedValue }
+    }
+
+    // A new type clears REVENUE and ORDERS timestamps, so their data is fetched again for that type.
+    suspend fun saveOrderDateType(orderDateType: WCAnalyticsOrderDateType) {
+        val siteId = selectedSite.getSelectedSiteId()
+        val typeKey = orderDateTypeKey(siteId)
+        dataStore.edit { preferences ->
+            if (preferences[typeKey] == orderDateType.value) return@edit
+            preferences[typeKey] = orderDateType.value
+            val prefixes = listOf(AnalyticData.REVENUE, AnalyticData.ORDERS).map { "$siteId${it.name}" }
+            preferences.asMap().keys
+                .filter { key -> prefixes.any { key.name.startsWith(it) } }
+                .forEach { preferences.remove(it) }
+        }
+    }
+
+    private fun orderDateTypeKey(siteId: Int) = stringPreferencesKey("${siteId}OrderDateType")
 
     private fun observeLastUpdate(
         timestampKeys: List<String>,

@@ -1,11 +1,7 @@
 package com.woocommerce.android.ui.dashboard.data
 
 import com.woocommerce.android.tools.SelectedSite
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.update
+import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,29 +9,33 @@ import javax.inject.Singleton
 @Singleton
 class AnalyticsOrderDateTypeRepository @Inject constructor(
     private val statsRepository: StatsRepository,
-    private val selectedSite: SelectedSite
+    private val selectedSite: SelectedSite,
+    private val analyticsUpdateDataStore: AnalyticsUpdateDataStore
 ) {
-    private val cachedTypes = MutableStateFlow<Map<Int, WCAnalyticsOrderDateType>>(emptyMap())
-
-    fun observe(): Flow<WCAnalyticsOrderDateType?> =
-        combine(selectedSite.observe(), cachedTypes) { site, types ->
-            site?.let { types[it.id] }
-        }.distinctUntilChanged()
+    // Null when the type is not known, so requests let the server use the store setting.
+    suspend fun get(): WCAnalyticsOrderDateType? {
+        if (selectedSite.getIfExists() == null) return null
+        return analyticsUpdateDataStore.getOrderDateType() ?: fetch().getOrNull()
+    }
 
     suspend fun fetch(): Result<WCAnalyticsOrderDateType> {
         val siteId = selectedSite.getIfExists()?.id
         return statsRepository.fetchAnalyticsOrderDateType()
-            .onSuccess { cache(siteId, it) }
+            .onSuccess { save(siteId, it) }
     }
 
     suspend fun update(orderDateType: WCAnalyticsOrderDateType): Result<WCAnalyticsOrderDateType> {
         val siteId = selectedSite.getIfExists()?.id
         return statsRepository.updateAnalyticsOrderDateType(orderDateType)
-            .onSuccess { cache(siteId, it) }
+            .onSuccess { save(siteId, it) }
     }
 
-    private fun cache(siteId: Int?, orderDateType: WCAnalyticsOrderDateType) {
-        if (siteId == null) return
-        cachedTypes.update { it + (siteId to orderDateType) }
+    private suspend fun save(siteId: Int?, orderDateType: WCAnalyticsOrderDateType) {
+        if (siteId != null && selectedSite.getIfExists()?.id == siteId) {
+            analyticsUpdateDataStore.saveOrderDateType(orderDateType)
+        }
     }
 }
+
+internal fun String.withOrderDateType(orderDateType: WCAnalyticsOrderDateType?): String =
+    orderDateType?.let { "$this-${it.value}" } ?: this
