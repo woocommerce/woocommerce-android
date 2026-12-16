@@ -3,8 +3,10 @@ package com.woocommerce.android.ui.woopos.cardreader
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.authenticate
 import com.woocommerce.android.ui.woopos.common.composeui.component.authenticatedwebview.webScope
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
+import com.woocommerce.android.ui.woopos.root.WooPosRecentsCover
 import com.woocommerce.android.ui.woopos.util.ext.isGestureNavigation
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.util.FeatureFlagRepository
@@ -48,6 +51,7 @@ class WooPosCardReaderOnboardingActivity :
     @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
 
     private val posSession get() = WooPosActivity.sessionFor(this)
+    private val recentsCover = WooPosRecentsCover(this) { posSession?.isEnabled == true }
     private val canUseDefaultWebView get() = !WooPosActivity.requiresStartupAdmission(shouldReopenPOS)
     internal val needsPOSOwner get() = posSession == null && !canUseDefaultWebView
 
@@ -92,6 +96,12 @@ class WooPosCardReaderOnboardingActivity :
 
         setupNavGraph(navHostFragment)
         observeResult(navHostFragment)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        recentsCover.onTopResumedActivityChanged(isTopResumedActivity)
     }
 
     private fun setupTopAndBottomInsets() {

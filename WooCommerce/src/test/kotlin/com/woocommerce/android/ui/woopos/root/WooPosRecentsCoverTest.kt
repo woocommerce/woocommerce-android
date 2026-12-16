@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import androidx.activity.ComponentActivity
+import com.woocommerce.android.R
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
@@ -58,6 +59,19 @@ class WooPosRecentsCoverTest {
         val color = (window.decorView.background as ColorDrawable).color
         assertThat(color).isEqualTo(background.data)
         assertThat(Color.alpha(color)).isEqualTo(255)
+    }
+
+    @Test
+    fun `given translucent reader onboarding, when POS loses top position, then its cover is opaque`() {
+        // GIVEN
+        activity.setTheme(R.style.Theme_WooPos_Transparent)
+
+        // WHEN
+        val window = checkNotNull(showCover().window)
+
+        // THEN
+        val background = window.decorView.background as ColorDrawable
+        assertThat(Color.alpha(background.color)).isEqualTo(255)
     }
 
     @Test
