@@ -263,8 +263,10 @@ private fun ScanningSetupStep.modalHeader(
         backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupInfo.titleRes))
     ScanningSetupStep.SoftwareKeyboardSetup ->
         backAndClose(back, close, stringResource(ScanningSetupStep.SoftwareKeyboardSetup.titleRes))
-    ScanningSetupStep.ScannerSetupBarcodesOnProducts ->
-        backAndClose(back, close, stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes))
+    ScanningSetupStep.ScannerSetupBarcodesOnProducts -> WooPosModalHeader.Back(
+        back,
+        title = stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes),
+    )
 
     is ScanningSetupStep.PairYourScanner,
     ScanningSetupStep.TestYourScannerScanFailed -> backAndClose(back, close, title = null)
