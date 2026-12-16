@@ -7,6 +7,8 @@ sealed interface WooPosModalHeader {
 
     data class Close(val close: Action, val title: String?) : WooPosModalHeader
 
+    data class Back(val back: Action, val title: String?) : WooPosModalHeader
+
     data class BackAndClose(val back: Action, val close: Action, val title: String?) : WooPosModalHeader
 
     data class Action(val onClick: () -> Unit, val enabled: Boolean = true)
@@ -17,6 +19,7 @@ internal fun WooPosModalHeader.onSystemBack(onDismissRequest: () -> Unit) {
         WooPosModalHeader.None,
         is WooPosModalHeader.Title,
         is WooPosModalHeader.Close -> onDismissRequest()
+        is WooPosModalHeader.Back -> if (back.enabled) back.onClick()
         is WooPosModalHeader.BackAndClose -> if (back.enabled) back.onClick()
     }
 }

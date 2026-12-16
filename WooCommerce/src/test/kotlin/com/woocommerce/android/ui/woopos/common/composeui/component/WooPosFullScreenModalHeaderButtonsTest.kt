@@ -49,4 +49,13 @@ class WooPosFullScreenModalHeaderButtonsTest {
         // THEN
         assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = null, trailing = null))
     }
+
+    @Test
+    fun `given a back header, when resolving buttons, then back is before the title and nothing is after it`() {
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Back(back = back, title = null))
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons(leading = Button.Back(back), trailing = null))
+    }
 }

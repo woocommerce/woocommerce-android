@@ -130,6 +130,10 @@ internal data class WooPosFullScreenModalHeaderButtons(
                 leading = null,
                 trailing = Button.Close(header.close),
             )
+            is WooPosModalHeader.Back -> WooPosFullScreenModalHeaderButtons(
+                leading = Button.Back(header.back),
+                trailing = null,
+            )
             is WooPosModalHeader.BackAndClose -> WooPosFullScreenModalHeaderButtons(
                 leading = Button.Back(header.back),
                 trailing = Button.Close(header.close),
@@ -201,6 +205,7 @@ private fun WooPosModalHeader.title(): String? = when (this) {
     WooPosModalHeader.None -> null
     is WooPosModalHeader.Title -> title
     is WooPosModalHeader.Close -> title
+    is WooPosModalHeader.Back -> title
     is WooPosModalHeader.BackAndClose -> title
 }
 

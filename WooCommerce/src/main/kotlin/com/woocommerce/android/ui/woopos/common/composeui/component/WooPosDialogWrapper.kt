@@ -191,6 +191,7 @@ private fun CenterDialogHeader(header: WooPosModalHeader) {
         WooPosModalHeader.None -> Unit
         is WooPosModalHeader.Title,
         is WooPosModalHeader.Close,
+        is WooPosModalHeader.Back,
         is WooPosModalHeader.BackAndClose -> {
             WooPosModalHeaderRow(header)
 
