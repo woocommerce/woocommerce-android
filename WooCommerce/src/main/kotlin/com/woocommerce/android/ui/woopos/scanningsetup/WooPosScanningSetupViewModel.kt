@@ -162,6 +162,10 @@ class WooPosScanningSetupViewModel @Inject constructor(
 
         requireNotNull(previousStep) { "Previous step cannot be null if Back is present" }
         _state.value = _state.value.copy(currentStep = previousStep)
+
+        if (previousStep is ScanningSetupStep.TestYourScanner) {
+            startAutoNavigationToTestYourScannerFailedStep()
+        }
     }
 
     fun resetToInitialState() {
