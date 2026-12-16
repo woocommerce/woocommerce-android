@@ -47,7 +47,7 @@ class WooPosCouponCreationActivity :
         WooPosActivity.reportUserActivity(this)
     }
 
-    // The discount and variation pickers receive taps in their own dialog windows.
+    // The discount and variation pickers receive input in their own dialog windows.
     private val dialogInteractions = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
             val window = (f as? DialogFragment)?.dialog?.window ?: return

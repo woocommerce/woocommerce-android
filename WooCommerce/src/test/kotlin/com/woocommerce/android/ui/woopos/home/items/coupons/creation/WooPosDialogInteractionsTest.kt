@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.home.items.coupons.creation
 
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Window
 import org.assertj.core.api.Assertions.assertThat
@@ -48,6 +49,27 @@ class WooPosDialogInteractionsTest {
         // THEN
         assertThat(handled).isFalse()
         assertThat(interactions).isEqualTo(1)
+    }
+
+    @Test
+    fun `given a dialog key press, when forwarded, then report only key down and preserve handling`() {
+        // GIVEN
+        val down = mock<KeyEvent> { on { action }.thenReturn(KeyEvent.ACTION_DOWN) }
+        val up = mock<KeyEvent> { on { action }.thenReturn(KeyEvent.ACTION_UP) }
+        whenever(dialog.dispatchKeyEvent(down)).thenReturn(true)
+
+        // WHEN
+        val handledDown = callback.dispatchKeyEvent(down)
+        val reportsAtStart = interactions
+        val handledUp = callback.dispatchKeyEvent(up)
+
+        // THEN
+        assertThat(reportsAtStart).isEqualTo(1)
+        assertThat(interactions).isEqualTo(1)
+        assertThat(handledDown).isTrue()
+        assertThat(handledUp).isFalse()
+        verify(dialog).dispatchKeyEvent(down)
+        verify(dialog).dispatchKeyEvent(up)
     }
 
     private fun touch(action: Int): MotionEvent = mock {
