@@ -240,7 +240,7 @@ data class WooPosScanningSetupState(
         data object SoftwareKeyboardSetup : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_software_keyboard_title
+            val titleRes = R.string.woopos_scanning_setup_software_keyboard_header_title
 
             @get:StringRes
             @IgnoredOnParcel
@@ -270,7 +270,7 @@ data class WooPosScanningSetupState(
         data object ScannerSetupBarcodesOnProducts : ScanningSetupStep() {
             @get:StringRes
             @IgnoredOnParcel
-            val titleRes = R.string.woopos_scanning_setup_barcodes_on_products_title
+            val titleRes = R.string.woopos_scanning_setup_barcodes_on_products_header_title
 
             @get:StringRes
             @IgnoredOnParcel

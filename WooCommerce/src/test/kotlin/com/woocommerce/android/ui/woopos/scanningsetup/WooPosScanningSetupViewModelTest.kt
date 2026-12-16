@@ -652,7 +652,7 @@ class WooPosScanningSetupViewModelTest {
             val step = viewModel.state.value.currentStep as ScanningSetupStep.ScannerSetupBarcodesOnProducts
 
             // THEN
-            assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_title)
+            assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_header_title)
             assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_message)
             assertThat(step.doneButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_done)
         }
