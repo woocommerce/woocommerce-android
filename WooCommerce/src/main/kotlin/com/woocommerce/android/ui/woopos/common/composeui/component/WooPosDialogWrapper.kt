@@ -143,7 +143,7 @@ private fun WooPosCenterDialog(
         Modifier
     }
     val bodyArrangement = when {
-        height == WooPosModalHeight.Hug || header == WooPosModalHeader.None -> Arrangement.Top
+        height == WooPosModalHeight.Hug || header == WooPosModalHeader.InContent -> Arrangement.Top
         else -> WooPosModalFixedHeightArrangement
     }
 
@@ -201,7 +201,8 @@ private fun WooPosCenterDialog(
 @Composable
 private fun CenterDialogHeader(header: WooPosModalHeader) {
     when (header) {
-        WooPosModalHeader.None -> Unit
+        WooPosModalHeader.None,
+        WooPosModalHeader.InContent -> Unit
         is WooPosModalHeader.Title,
         is WooPosModalHeader.Close,
         is WooPosModalHeader.Back,

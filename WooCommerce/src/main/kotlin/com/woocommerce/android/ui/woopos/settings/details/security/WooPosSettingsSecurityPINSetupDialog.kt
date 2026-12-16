@@ -143,7 +143,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
             height = WooPosModalHeight.Fixed,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
-            header = WooPosModalHeader.None,
+            header = WooPosModalHeader.InContent,
             onDismissRequest = close,
         ) {
             BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
