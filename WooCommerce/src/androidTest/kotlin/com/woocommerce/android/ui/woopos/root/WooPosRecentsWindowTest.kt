@@ -131,7 +131,7 @@ class WooPosRecentsWindowTest {
             cover = remember {
                 WooPosRecentsCover(activity) { true }.apply { onTopResumedActivityChanged(true) }
             }
-            CompositionLocalProvider(LocalWooPosRecentsCover provides cover) {
+            CompositionLocalProvider(LocalIsWooPosCovered provides cover::isShowing) {
                 WooPosTheme { content() }
             }
         }

@@ -14,7 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.color.MaterialColors
 
-internal val LocalWooPosRecentsCover = staticCompositionLocalOf<WooPosRecentsCover?> { null }
+internal val LocalIsWooPosCovered = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 internal class WooPosRecentsCover(
     private val activity: ComponentActivity,

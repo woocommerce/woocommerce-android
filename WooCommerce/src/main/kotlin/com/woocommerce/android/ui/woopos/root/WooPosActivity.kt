@@ -130,7 +130,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             setContent {
                 CompositionLocalProvider(
                     LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity,
-                    LocalWooPosRecentsCover provides recentsCover,
+                    LocalIsWooPosCovered provides recentsCover::isShowing,
                 ) {
                     WooPosTheme {
                         WooPosRootScreen(

@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
-import com.woocommerce.android.ui.woopos.root.LocalWooPosRecentsCover
+import com.woocommerce.android.ui.woopos.root.LocalIsWooPosCovered
 
 @Suppress("WooPosUntrackedInputRule")
 @Composable
@@ -42,7 +42,7 @@ internal fun WooPosDialog(
 internal fun canShowWooPosWindow(): Boolean {
     var presented by remember { mutableStateOf(false) }
     if (presented) return true
-    if (LocalWooPosRecentsCover.current?.isShowing == true) return false
+    if (LocalIsWooPosCovered.current()) return false
 
     SideEffect { presented = true }
     return true
