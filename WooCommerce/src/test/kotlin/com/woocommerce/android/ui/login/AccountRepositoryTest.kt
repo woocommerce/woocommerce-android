@@ -18,6 +18,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -280,6 +282,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(result.await()).isTrue()
         inOrder(localPINStore, rateLimiter, selectedSite) {
             verify(localPINStore).clearAll(any())
+            verify(rateLimiter).clearAllAttempts(any())
             verify(selectedSite).reset()
         }
     }
@@ -528,7 +531,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given the POS onboarding guide was completed, when logging out, then it is cleared`() = testBlocking {
+    fun `given POS protection and onboarding were saved, when logging out, then both are cleared`() = testBlocking {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
         given(selectedSite.getOrNull()).willReturn(SiteModel().apply { id = 1 })
@@ -537,6 +540,9 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
         val posPreferences = WooPosPreferencesRepository(selectedSite, realPosDataStore)
         posPreferences.markOnboardingGuideCompleted()
+        val settings = WooPosLockSettings(realPosDataStore, appCoroutineScope)
+        settings.setPOSActive(1, true) { true }
+        settings.update(1) { it.copy(locksInBackground = false, locksAfterSale = true) }
 
         // WHEN
         assertThat(createRepository(realPosDataStore).logout()).isTrue()
@@ -544,6 +550,8 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
+        assertThat(settings.shouldReopenPOS(1)).isFalse()
+        assertThat(settings.preferences(1).first()).isEqualTo(WooPosLockPreferences())
     }
 
     @Test

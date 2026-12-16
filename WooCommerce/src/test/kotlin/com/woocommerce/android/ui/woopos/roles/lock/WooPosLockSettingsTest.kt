@@ -61,7 +61,7 @@ class WooPosLockSettingsTest {
         assertThat(lockSettings.preferences(SITE_ID).first().locksAfterSale).isTrue()
 
         // WHEN
-        lockSettings.clear()
+        lockSettings.clear { true }
 
         // THEN
         listOf(SITE_ID, SITE_ID + 1).forEach { id ->

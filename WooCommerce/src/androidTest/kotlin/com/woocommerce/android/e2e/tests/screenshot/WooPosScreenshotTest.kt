@@ -4,8 +4,11 @@ package com.woocommerce.android.e2e.tests.screenshot
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.ActivityTestRule
+import com.woocommerce.android.R
 import com.woocommerce.android.e2e.helpers.InitializationRule
 import com.woocommerce.android.e2e.helpers.TestBase
 import com.woocommerce.android.e2e.screens.TabNavComponent
@@ -74,9 +77,12 @@ class WooPosScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
             .proceedWith(FAKE_USERNAME)
             .proceedWith(FAKE_PASSWORD)
 
-        val homeScreen = TabNavComponent()
-            .gotoPosScreen()
-            .waitForLoad(composeTestRule)
+        val homeScreen = TabNavComponent().gotoPosScreen()
+        composeTestRule.onNodeWithText(
+            InstrumentationRegistry.getInstrumentation().targetContext
+                .getString(R.string.woopos_onboarding_guide_start_selling_button)
+        ).performClick()
+        homeScreen.waitForLoad(composeTestRule)
             .addProductsToCart(composeTestRule)
             .thenTakeScreenshot<WooPosHomeScreen>("pos-home")
 

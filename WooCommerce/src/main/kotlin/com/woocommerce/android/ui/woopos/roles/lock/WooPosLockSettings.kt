@@ -24,7 +24,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Logout clears these preferences with the POS data store. */
+/** Logout retains protection settings if PIN erasure fails; logged-out startup retries cleanup. */
 @Singleton
 class WooPosLockSettings @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val dataStore: DataStore<Preferences>,
@@ -85,7 +85,7 @@ class WooPosLockSettings @Inject constructor(
         false
     }
 
-    internal suspend fun clear(canCommit: () -> Boolean = { true }) {
+    internal suspend fun clear(canCommit: () -> Boolean) {
         try {
             dataStore.edit { preferences ->
                 if (!canCommit()) return@edit

@@ -202,7 +202,7 @@ class WooPosLocalPINStoreTest {
             .isEqualTo(WooPosLocalRole.ADMIN)
 
         // WHEN
-        store.clearAll().getOrThrow()
+        store.clearAll { true }.getOrThrow()
 
         // THEN
         assertThat(store.getPINs(1).getOrThrow()).isEmpty()

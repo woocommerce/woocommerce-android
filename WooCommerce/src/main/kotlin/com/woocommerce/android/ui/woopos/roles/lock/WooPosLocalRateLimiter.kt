@@ -88,7 +88,7 @@ class WooPosLocalRateLimiter @Inject internal constructor(
         }.getOrDefault(WooPosLocalRateLimiterResult.Unavailable)
     }
 
-    suspend fun clearAllAttempts(canCommit: () -> Boolean = { true }): Result<Unit> = operation {
+    suspend fun clearAllAttempts(canCommit: () -> Boolean): Result<Unit> = operation {
         if (canCommit()) storage.clearAll()
     }
 

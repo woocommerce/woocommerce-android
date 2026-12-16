@@ -79,7 +79,7 @@ class WooPosLocalPINStore @Inject constructor(
         if (!storage.write(localSiteId, updated, canCommit)) throw WooPosPINError.StaleRequest
     }
 
-    suspend fun clearAll(canCommit: () -> Boolean = { true }): Result<Unit> = operation {
+    suspend fun clearAll(canCommit: () -> Boolean): Result<Unit> = operation {
         if (!canCommit()) throw WooPosPINError.StaleRequest
         storage.clearAll()
     }
