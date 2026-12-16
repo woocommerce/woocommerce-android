@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -86,6 +87,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private val accessSession get() = accessSessionProvider.get()
     private var saleSiteId: Int? = null
     private var startOrder = 0L
+    private val recentsCover = WooPosRecentsCover(this) { current?.get() === this && isProtected }
 
     @Inject
     lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
@@ -126,7 +128,10 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
                 lifecycle.addObserver(wooPosPeriodicSyncFacade)
             }
             setContent {
-                CompositionLocalProvider(LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity) {
+                CompositionLocalProvider(
+                    LocalWooPosUserActivity provides autoLockProvider.get()::onUserActivity,
+                    LocalIsWooPosCovered provides recentsCover::isShowing,
+                ) {
                     WooPosTheme {
                         WooPosRootScreen(
                             modifier = Modifier.gesturesOrButtonsNavigationPadding(),
@@ -149,6 +154,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
+                recentsCover.update()
                 if (state.isLocked) {
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
                         .keys.forEach(::coverPresentation)
@@ -191,6 +197,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     override fun onPostResume() {
         super.onPostResume()
         restorePresentation()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        recentsCover.onTopResumedActivityChanged(isTopResumedActivity)
     }
 
     override fun onUserInteraction() {
