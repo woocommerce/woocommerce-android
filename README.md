@@ -125,3 +125,5 @@ In order to offer a great experience to our users, we use some proprietary libra
     Made with 💜 by <a href="https://woocommerce.com/">WooCommerce</a>.<br/>
     <a href="https://woocommerce.com/careers/">We're hiring</a>! Come work with us!
 </p>
+
+<!-- Verify CI status reporting on a documentation-only change. -->
