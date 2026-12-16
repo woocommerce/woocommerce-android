@@ -241,9 +241,9 @@ private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
 
 private val WooPosAppPinningGuideSlide.caption: Int
     @StringRes get() = when (this) {
-        WooPosAppPinningGuideSlide.SEARCH_SETTINGS -> R.string.woopos_app_pinning_guide_search_caption
-        WooPosAppPinningGuideSlide.TURN_ON -> R.string.woopos_app_pinning_guide_turn_on_caption
-        WooPosAppPinningGuideSlide.PIN_APP -> R.string.woopos_app_pinning_guide_pin_caption
+        WooPosAppPinningGuideSlide.SEARCH_SETTINGS -> R.string.woopos_app_pinning_guide_search_names_caption
+        WooPosAppPinningGuideSlide.TURN_ON -> R.string.woopos_app_pinning_guide_device_lock_caption
+        WooPosAppPinningGuideSlide.PIN_APP -> R.string.woopos_app_pinning_guide_pin_woo_caption
     }
 
 private const val HALF_TURN_DEGREES = 180f

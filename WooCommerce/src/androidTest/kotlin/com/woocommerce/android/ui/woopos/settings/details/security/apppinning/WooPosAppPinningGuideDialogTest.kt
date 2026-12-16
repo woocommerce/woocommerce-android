@@ -76,14 +76,14 @@ class WooPosAppPinningGuideDialogTest {
         setGuide(TABLET)
 
         // WHEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_search_caption))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_search_names_caption))
             .performTouchInput { swipeLeft() }
 
         // THEN
         composeTestRule.runOnIdle { assertThat(slide).isEqualTo(TURN_ON) }
 
         // WHEN
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_turn_on_caption))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_device_lock_caption))
             .performTouchInput { swipeRight() }
 
         // THEN
@@ -123,9 +123,9 @@ class WooPosAppPinningGuideDialogTest {
         val closeBounds = close.getUnclippedBoundsInRoot()
         val stepsBounds = composeTestRule.onNode(step(1)).getUnclippedBoundsInRoot()
         val captions = listOf(
-            R.string.woopos_app_pinning_guide_search_caption,
-            R.string.woopos_app_pinning_guide_turn_on_caption,
-            R.string.woopos_app_pinning_guide_pin_caption,
+            R.string.woopos_app_pinning_guide_search_names_caption,
+            R.string.woopos_app_pinning_guide_device_lock_caption,
+            R.string.woopos_app_pinning_guide_pin_woo_caption,
         )
         val captionTop = composeTestRule.onNodeWithText(context.getString(captions.first()))
             .getUnclippedBoundsInRoot().top
@@ -153,9 +153,9 @@ class WooPosAppPinningGuideDialogTest {
 
         // THEN
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_turn_on_caption))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_device_lock_caption))
             .assertDoesNotExist()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_search_caption))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_search_names_caption))
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_app_pinning_guide_open_settings))
