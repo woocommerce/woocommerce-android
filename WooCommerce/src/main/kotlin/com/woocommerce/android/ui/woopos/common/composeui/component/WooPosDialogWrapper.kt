@@ -142,9 +142,9 @@ private fun WooPosCenterDialog(
     } else {
         Modifier
     }
-    val bodyArrangement = when (height) {
-        WooPosModalHeight.Fixed -> WooPosModalFixedHeightArrangement
-        WooPosModalHeight.Hug -> Arrangement.Top
+    val bodyArrangement = when {
+        height == WooPosModalHeight.Hug || header == WooPosModalHeader.None -> Arrangement.Top
+        else -> WooPosModalFixedHeightArrangement
     }
 
     BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
