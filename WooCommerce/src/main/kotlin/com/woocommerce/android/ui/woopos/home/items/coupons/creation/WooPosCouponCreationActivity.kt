@@ -7,19 +7,26 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.navigation.NavGraph
 import androidx.navigation.fragment.NavHostFragment
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.adjustActivityTransition
 import com.woocommerce.android.extensions.getColorCompat
+import com.woocommerce.android.ui.compose.component.UserInteractionListener
 import com.woocommerce.android.ui.coupons.create.CouponTypePickerFragmentArgs
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.util.ext.lockWooPosOrientation
 import com.woocommerce.android.ui.woopos.util.ext.setupWooPosTopAndBottomInsets
 import com.woocommerce.android.util.WooLog
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class WooPosCouponCreationActivity : AppCompatActivity(R.layout.activity_woo_pos_coupon_creation) {
+class WooPosCouponCreationActivity :
+    AppCompatActivity(R.layout.activity_woo_pos_coupon_creation),
+    UserInteractionListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyFixForStatusBarColor()
@@ -30,8 +37,25 @@ class WooPosCouponCreationActivity : AppCompatActivity(R.layout.activity_woo_pos
             R.id.woopos_coupon_creation_nav_host_fragment
         ) as NavHostFragment
 
+        navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(dialogInteractions, true)
         setupNavGraph(navHostFragment)
         observeResult(navHostFragment)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        WooPosActivity.reportUserActivity(this)
+    }
+
+    // The discount and variation pickers receive input in their own dialog windows.
+    private val dialogInteractions = object : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
+            val window = (f as? DialogFragment)?.dialog?.window ?: return
+            val callback = window.callback ?: return
+            if (callback !is WooPosInputReportingWindowCallback) {
+                window.callback = WooPosInputReportingWindowCallback(callback, ::onUserInteraction)
+            }
+        }
     }
 
     private fun applyFixForStatusBarColor() {

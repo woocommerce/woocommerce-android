@@ -13,6 +13,9 @@ WooPosRules:
     active: true
   WooPosDesignSystemButtonUsageRule:
     active: true
+  WooPosUntrackedInputRule:
+    active: true
+    excludes: ['**/src/androidTest/**', '**/src/test/**']
 
 TestRules:
   UnitTestNamingRule:

@@ -120,8 +120,12 @@ fun DatePickerDialog(
     dateFormat: DateFormat = SimpleDateFormat.getDateInstance(SimpleDateFormat.MEDIUM),
     dialogProperties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false)
 ) {
+    val listener = currentUserInteractionListener()
     BasicAlertDialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = {
+            listener?.onUserInteraction()
+            onDismissRequest()
+        },
         properties = dialogProperties
     ) {
         val minDefault = minDate ?: GregorianCalendar(DEFAULT_MIN_YEAR, 0, 1)
@@ -140,6 +144,7 @@ fun DatePickerDialog(
 
         Surface(
             modifier = Modifier
+                .reportDialogInput(listener)
                 // Match the default constraints of the Material3 date picker dialog
                 .clip(shape)
                 .requiredWidth(360.dp)
@@ -148,11 +153,13 @@ fun DatePickerDialog(
         ) {
             Column {
                 Box(Modifier.weight(1f, fill = false)) {
-                    DatePicker(
-                        state = state,
-                        colors = colors,
-                        dateFormatter = dateFormatter
-                    )
+                    ReportDatePickerEdits {
+                        DatePicker(
+                            state = state,
+                            colors = colors,
+                            dateFormatter = dateFormatter
+                        )
+                    }
                 }
 
                 DialogButtonsRowLayout(

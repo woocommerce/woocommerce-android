@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.Toolbar
+import com.woocommerce.android.ui.compose.component.currentUserInteractionListener
 
 @Composable
 fun SimpleTextEditorScreen(viewModel: SimpleTextEditorViewModel) {
@@ -44,6 +45,7 @@ fun SimpleTextEditorScreen(
     onDonePressed: () -> Unit,
     onBackPressed: () -> Unit,
 ) {
+    val listener = currentUserInteractionListener()
     BackHandler {
         onBackPressed()
     }
@@ -71,7 +73,10 @@ fun SimpleTextEditorScreen(
     ) { paddingValues ->
         TextField(
             value = text,
-            onValueChange = onTextChanged,
+            onValueChange = {
+                listener?.onUserInteraction()
+                onTextChanged(it)
+            },
             placeholder = {
                 Text(hint)
             },

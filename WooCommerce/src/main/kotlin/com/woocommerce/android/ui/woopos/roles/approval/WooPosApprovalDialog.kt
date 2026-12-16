@@ -26,11 +26,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -39,7 +38,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_TABLET_KEY_SIZE
@@ -66,14 +64,9 @@ internal fun WooPosApprovalDialog(
     }
     if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
         if (state == null) return
-        Dialog(
+        WooPosDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(
-                dismissOnClickOutside = false,
-                dismissOnBackPress = state.canDismiss,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
+            dismissOnBackPress = state.canDismiss,
         ) {
             WooPosApprovalPhoneContent(state, onUIEvent, onDismiss)
         }
@@ -89,7 +82,7 @@ internal fun WooPosApprovalPhoneContent(
     onDismiss: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxSize().reportWooPosUserActivity(),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
         WooPosPINPhoneLayout(header = { ApprovalCloseHeader(onDismiss, state.canDismiss) }) {

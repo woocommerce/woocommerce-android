@@ -81,6 +81,8 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadStyle
 import com.woocommerce.android.ui.woopos.common.pin.measureWooPosPINStatusHeight
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 
+// The lock window only accepts input while the session is already locked.
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 fun WooPosLockScreenDialog(
     state: WooPosLockScreenState,

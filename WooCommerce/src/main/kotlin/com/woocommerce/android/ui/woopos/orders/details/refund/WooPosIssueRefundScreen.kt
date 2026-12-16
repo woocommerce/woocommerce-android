@@ -59,8 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -73,6 +71,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
@@ -91,7 +90,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWo
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
 import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
@@ -308,23 +306,17 @@ fun WooPosIssueRefundScreen(
     }
 
     if (!locked && modalState != null) {
-        Dialog(
+        WooPosDialog(
             onDismissRequest = {
                 if (!modalDismissBlocked) {
                     handleModalBack()
                 }
             },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnBackPress = !modalDismissBlocked,
-                dismissOnClickOutside = false,
-                decorFitsSystemWindows = false,
-            )
+            dismissOnBackPress = !modalDismissBlocked,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .reportWooPosUserActivity()
                     .background(MaterialTheme.colorScheme.surface)
             ) {
                 MatchDialogSystemBarsAppearanceToTheme()
@@ -348,7 +340,7 @@ fun WooPosIssueRefundScreen(
 }
 
 /**
- * The refund modal steps render in a separate [Dialog] window, which does not inherit the host
+ * The refund modal steps render in a separate [WooPosDialog] window, which does not inherit the host
  * Activity's system-bar appearance. Without this the status and navigation bar icons keep their
  * default light-content color and become hard to read against the light surface. Match them to the
  * current theme so they look identical to the "Select items" step rendered in the Activity window.

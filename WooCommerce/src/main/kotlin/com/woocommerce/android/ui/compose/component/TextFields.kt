@@ -42,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -51,6 +52,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
+
+private fun KeyboardActions.reportDoneTo(listener: UserInteractionListener?): KeyboardActions {
+    if (listener == null) return this
+    return KeyboardActions(
+        onDone = {
+            listener.onUserInteraction()
+            onDone?.invoke(this) ?: defaultKeyboardAction(ImeAction.Done)
+        },
+        onGo = onGo,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onSearch = onSearch,
+        onSend = onSend,
+    )
+}
 
 /**
  * An [OutlinedTextField] that displays an optional helper text below the field.
@@ -78,6 +94,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
+    val listener = currentUserInteractionListener()
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -85,7 +102,10 @@ fun WCOutlinedTextField(
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = {
+                listener?.onUserInteraction()
+                onValueChange(it)
+            },
             label = {
                 Text(text = label)
             },
@@ -98,7 +118,7 @@ fun WCOutlinedTextField(
             colors = colors,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = keyboardActions.reportDoneTo(listener),
             singleLine = singleLine,
             maxLines = maxLines,
             minLines = minLines,
@@ -136,6 +156,7 @@ fun WCOutlinedTextField(
     colors: TextFieldColors = TextFieldDefaults.outlinedTextFieldColors(),
     placeholderText: String? = null
 ) {
+    val listener = currentUserInteractionListener()
     WCOutlinedTextFieldLayout(
         modifier = modifier,
         helperText = helperText,
@@ -143,7 +164,10 @@ fun WCOutlinedTextField(
     ) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = {
+                if (it.text != value.text) listener?.onUserInteraction()
+                onValueChange(it)
+            },
             label = {
                 Text(text = label)
             },
@@ -156,7 +180,7 @@ fun WCOutlinedTextField(
             colors = colors,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = keyboardActions.reportDoneTo(listener),
             singleLine = singleLine,
             maxLines = maxLines,
             interactionSource = interactionSource,
@@ -212,12 +236,14 @@ fun WCSearchField(
     val textFieldValue = textFieldValueState.copy(text = value)
 
     val lastValue by rememberUpdatedState(value)
+    val listener = currentUserInteractionListener()
 
     BasicTextField(
         value = textFieldValue,
         onValueChange = {
             textFieldValueState = it
             if (it.text != lastValue) {
+                listener?.onUserInteraction()
                 // Update external value when changed
                 onValueChange(it.text)
             }
@@ -273,7 +299,7 @@ fun WCSearchField(
                 }
             }
         },
-        keyboardActions = keyboardActions,
+        keyboardActions = keyboardActions.reportDoneTo(listener),
         keyboardOptions = keyboardOptions
     )
 }

@@ -53,6 +53,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIco
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.items.WOO_POS_ITEMS_TOOLBAR_HEIGHT
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsUIEvent
 import com.woocommerce.android.ui.woopos.util.WooPosTestTags
@@ -97,6 +98,7 @@ fun WooPosSearchInput(
     }
 }
 
+@Suppress("WooPosUntrackedInputRule")
 @Composable
 private fun SearchInput(
     state: WooPosSearchInputState.Open,
@@ -104,6 +106,7 @@ private fun SearchInput(
 ) {
     val animationDuration = 200L
     val focusRequester = remember { FocusRequester() }
+    val onUserActivity = LocalWooPosUserActivity.current
     var isFocused by remember { mutableStateOf(false) }
 
     val borderColor by animateFloatAsState(
@@ -151,6 +154,7 @@ private fun SearchInput(
         OutlinedTextField(
             value = textFieldValue,
             onValueChange = { newValue: TextFieldValue ->
+                if (newValue.text != textFieldValue.text) onUserActivity()
                 textFieldValue = newValue
                 onEvent(
                     WooPosSearchUIEvent.Search(
@@ -185,6 +189,7 @@ private fun SearchInput(
             shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
             keyboardActions = KeyboardActions(
                 onSearch = {
+                    onUserActivity()
                     onEvent(
                         WooPosSearchUIEvent.Search(
                             textFieldValue.text,

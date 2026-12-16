@@ -7,6 +7,7 @@ import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemCornerRadius
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemElevationUsageRule
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemSpacingUsageRule
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemTextUsageRule
+import com.woocommerce.android.detektrules.woopos.WooPosUntrackedInputRule
 import io.gitlab.arturbosch.detekt.api.Config
 import io.gitlab.arturbosch.detekt.api.RuleSet
 import io.gitlab.arturbosch.detekt.api.RuleSetProvider
@@ -24,6 +25,7 @@ class WooPosRuleSetProvider : RuleSetProvider {
             WooPosDesignSystemColorUsageRule(config),
             WooPosDesignSystemTextUsageRule(config),
             WooPosDesignSystemButtonUsageRule(config),
+            WooPosUntrackedInputRule(config),
         )
     )
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +28,6 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 
 @Composable
 fun WooPosOverflowMenu(
@@ -69,9 +67,8 @@ private fun OverflowDropdown(items: List<WooPosOverflowMenuItem>, contentDescrip
             )
         }
 
-        DropdownMenu(
+        WooPosDropdownMenu(
             modifier = Modifier
-                .reportWooPosUserActivity()
                 .background(color = MaterialTheme.colorScheme.surfaceContainerLowest),
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
