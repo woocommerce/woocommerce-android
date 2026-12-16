@@ -131,15 +131,16 @@ private fun WooPosCenterDialog(
         }
 
         WooPosBreakpoint.SmallTablet,
-        WooPosBreakpoint.Tablet -> Modifier
-            .padding(WooPosSpacing.Large.value)
-            .widthIn(max = size.maxWidth(density.fontScale))
-            .fillMaxWidth()
+        WooPosBreakpoint.Tablet ->
+            Modifier
+                .padding(WooPosSpacing.Large.value)
+                .widthIn(max = size.maxWidth(density.fontScale))
+                .fillMaxWidth()
     }
-    val bodyHeight = when {
-        breakpoint == WooPosBreakpoint.Phone -> Modifier
-        height == WooPosModalHeight.Fixed -> Modifier.heightIn(min = WOO_POS_MODAL_FIXED_HEIGHT)
-        else -> Modifier
+    val bodyHeight = if (breakpoint != WooPosBreakpoint.Phone && height == WooPosModalHeight.Fixed) {
+        Modifier.heightIn(min = WOO_POS_MODAL_FIXED_HEIGHT)
+    } else {
+        Modifier
     }
     val bodyArrangement = when (height) {
         WooPosModalHeight.Fixed -> WooPosModalFixedHeightArrangement
