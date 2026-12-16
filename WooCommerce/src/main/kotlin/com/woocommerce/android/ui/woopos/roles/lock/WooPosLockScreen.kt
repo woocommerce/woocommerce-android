@@ -191,7 +191,7 @@ private fun BoxWithConstraintsScope.LockContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosPINPadLayout(
-                preferredKeySize = layout.preferredKeySize,
+                preferredKeySize = metrics.preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
                 messageHeight = { _, spacing -> layout.messageHeight(spacing, metrics.illustrationSize) },
@@ -285,6 +285,11 @@ private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metri
     sectionSpacing = if (isCompactHeight) WooPosSpacing.Medium.value else WooPosSpacing.XLarge.value,
     keySpacing = WooPosSpacing.Small.value,
     illustrationSize = ILLUSTRATION_SIZE,
+    preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        PIN_PAD_PHONE_KEY_SIZE
+    } else {
+        PIN_PAD_TABLET_KEY_SIZE
+    },
 )
 
 @Composable
@@ -316,14 +321,8 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
             height = footerSpacing(isCompactHeight) + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
     }
-    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        PIN_PAD_PHONE_KEY_SIZE
-    } else {
-        PIN_PAD_TABLET_KEY_SIZE
-    }
     return WooPosLockScreenLayout.calculate(
         viewport = DpSize(maxWidth, maxHeight),
-        preferredKeySize = preferredKeySize,
         titleHeight = titleHeight,
         statusHeight = statusHeight,
         footerSize = footerSize,
