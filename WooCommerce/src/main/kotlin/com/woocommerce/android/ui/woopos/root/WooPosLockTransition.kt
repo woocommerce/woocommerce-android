@@ -2,7 +2,10 @@ package com.woocommerce.android.ui.woopos.root
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Picture
 import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
@@ -18,6 +21,7 @@ import kotlin.math.roundToInt
 
 internal class WooPosLockTransition(
     private val sale: Window,
+    private val motionEnabled: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
     private val isActive: () -> Boolean,
 ) {
     private var dialog: View? = null
@@ -49,18 +53,19 @@ internal class WooPosLockTransition(
         val frame = cover
         val wasCheckingPIN = from is WooPosAccessSessionState.Locked && !from.manual &&
             from.status == WooPosPINEntryStatus.Checking
-        if (wasCheckingPIN && frame != null && canAnimate()) {
-            fade(sale.decorView, frame, UNLOCK_GROWTH)
-        } else {
-            cancel()
-        }
+        if (!wasCheckingPIN || frame == null || !canAnimate()) return cancel()
+
+        // The final PIN dot may have finished animating during verification.
+        if (dialog?.snapshot(frame.bitmap) == null) return cancel()
+        frame.invalidateSelf()
+        fade(sale.decorView, frame, UNLOCK_GROWTH)
     }
 
     private fun prepareUnlock() {
         cancel()
         val view = dialog ?: return
         // The dialog can disappear before the activity submits its first unlocked frame.
-        // Keep a copy with all four dots underneath it. Only success starts a fade.
+        // Keep an opaque copy underneath it. Only success starts a fade.
         pending = view.doOnPreDraw { coverSale(view) }
         view.invalidate()
     }
@@ -69,19 +74,31 @@ internal class WooPosLockTransition(
         if (dialog == null) cancel()
     }
 
-    private fun canAnimate() = isActive() && ValueAnimator.areAnimatorsEnabled() &&
+    private fun canAnimate() = isActive() && motionEnabled() &&
         sale.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0
 
     private fun coverSale(source: View) {
         pending = null
         if (!source.isLaidOut || !source.hasWindowFocus() || !canAnimate()) return
-        val frame = try {
-            source.drawToBitmap()
-        } catch (_: IllegalArgumentException) {
-            // Software drawing may not support all hardware-backed content. Keep the opaque lock.
-            return
-        }
+        val frame = source.snapshot() ?: return
         cover = sale.decorView.show(frame)
+    }
+
+    private fun View.snapshot(reuse: Bitmap? = null): Bitmap? = try {
+        when {
+            reuse != null -> reuse.also { draw(Canvas(it)) }
+            this === sale.decorView && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                // Product thumbnails can be hardware bitmaps, which a software canvas cannot draw.
+                val picture = Picture()
+                draw(picture.beginRecording(width, height))
+                picture.endRecording()
+                Bitmap.createBitmap(picture)
+            }
+            else -> drawToBitmap()
+        }
+    } catch (_: IllegalArgumentException) {
+        // Keep the opaque lock if the surface cannot be copied.
+        null
     }
 
     fun attach(view: View) {

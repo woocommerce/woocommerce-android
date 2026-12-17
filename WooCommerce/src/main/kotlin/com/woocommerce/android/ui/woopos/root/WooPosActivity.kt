@@ -222,11 +222,14 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (current?.get() === this) autoLockProvider.get().onUserActivity()
     }
 
+    private val blocksSaleInput: Boolean
+        get() = current?.get() === this && accessSession.state.value.isLocked
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        accessSession.state.value.isLocked || super.dispatchTouchEvent(event)
+        blocksSaleInput || super.dispatchTouchEvent(event)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        accessSession.state.value.isLocked || super.dispatchKeyEvent(event)
+        blocksSaleInput || super.dispatchKeyEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
