@@ -353,7 +353,7 @@ class VariationDetailFragment :
         }
     }
 
-    private fun showUpdateVariationError(message: String) {
+    private fun showUpdateVariationError(@StringRes message: Int) {
         MaterialAlertDialogBuilder(requireActivity())
             .setTitle(R.string.variation_detail_update_variation_error)
             .setMessage(message)

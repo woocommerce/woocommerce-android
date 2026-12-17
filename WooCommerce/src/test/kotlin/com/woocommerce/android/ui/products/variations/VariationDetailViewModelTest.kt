@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.products.variations
 
 import androidx.lifecycle.SavedStateHandle
+import com.woocommerce.android.R
 import com.woocommerce.android.R.string
 import com.woocommerce.android.model.ProductVariation
 import com.woocommerce.android.tools.NetworkStatus
@@ -187,7 +188,7 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         sut.onUpdateButtonClicked()
 
         assertThat(showUpdateProductError?.message)
-            .isEqualTo(displayErrorMessage)
+            .isEqualTo(R.string.product_detail_invalid_min_max_quantity_error)
     }
 
     @Test

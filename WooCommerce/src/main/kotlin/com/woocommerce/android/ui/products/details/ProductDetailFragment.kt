@@ -483,7 +483,7 @@ class ProductDetailFragment :
             .show()
     }
 
-    private fun showSaveProductError(@StringRes title: Int, message: String) {
+    private fun showSaveProductError(@StringRes title: Int, @StringRes message: Int) {
         MaterialAlertDialogBuilder(requireActivity())
             .setTitle(title)
             .setMessage(message)

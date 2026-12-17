@@ -69,7 +69,6 @@ import com.woocommerce.android.ui.products.ProductStockStatus
 import com.woocommerce.android.ui.products.ProductTaxStatus
 import com.woocommerce.android.ui.products.ProductType
 import com.woocommerce.android.ui.products.addons.AddonRepository
-import com.woocommerce.android.ui.products.canDisplayMessage
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
 import com.woocommerce.android.ui.products.categories.ProductCategoryItemUiModel
 import com.woocommerce.android.ui.products.details.ProductDetailBottomSheetBuilder.ProductDetailBottomSheetUiItem
@@ -83,6 +82,7 @@ import com.woocommerce.android.ui.products.settings.ProductVisibility
 import com.woocommerce.android.ui.products.settings.ProductVisibility.PUBLIC
 import com.woocommerce.android.ui.products.subscriptions.resetSubscriptionLengthIfThePeriodOrIntervalChanged
 import com.woocommerce.android.ui.products.tags.ProductTagsRepository
+import com.woocommerce.android.ui.products.userFacingMessage
 import com.woocommerce.android.ui.products.variations.VariationListViewModel
 import com.woocommerce.android.ui.products.variations.VariationListViewModel.ProgressDialogState
 import com.woocommerce.android.ui.products.variations.VariationListViewModel.ShowGenerateVariationsError
@@ -1156,11 +1156,9 @@ class ProductDetailViewModel @Inject constructor(
 
     private fun onAddProductFailed(error: ProductError?, productStatus: ProductStatus) {
         val errorTitle = pickAddProductRequestSnackbarText(productWasAdded = false, productStatus)
-        if (error?.canDisplayMessage == true) {
-            triggerEvent(ShowSaveProductError(title = errorTitle, message = error.message))
-        } else {
-            triggerEvent(ShowSnackbar(errorTitle))
-        }
+        error?.userFacingMessage
+            ?.let { triggerEvent(ShowSaveProductError(title = errorTitle, message = it)) }
+            ?: triggerEvent(ShowSnackbar(errorTitle))
         tracker.track(AnalyticsEvent.ADD_PRODUCT_FAILED)
     }
 
@@ -2093,15 +2091,10 @@ class ProductDetailViewModel @Inject constructor(
             triggerEvent(ProductUpdated)
             loadRemoteProduct(productAggregate.remoteId)
         } else {
-            result.second?.let {
-                if (it.canDisplayMessage) {
-                    triggerEvent(
-                        ShowSaveProductError(title = R.string.product_detail_update_product_error, message = it.message)
-                    )
-                } else {
-                    triggerEvent(ShowSnackbar(R.string.product_detail_update_product_error))
-                }
-            } ?: triggerEvent(ShowSnackbar(R.string.product_detail_update_product_error))
+            val errorTitle = R.string.product_detail_update_product_error
+            result.second?.userFacingMessage
+                ?.let { triggerEvent(ShowSaveProductError(title = errorTitle, message = it)) }
+                ?: triggerEvent(ShowSnackbar(errorTitle))
         }
 
         viewState = viewState.copy(isProgressDialogShown = false)
@@ -2836,7 +2829,7 @@ class ProductDetailViewModel @Inject constructor(
 
     object ProductUpdated : Event()
 
-    data class ShowSaveProductError(@StringRes val title: Int, val message: String) : Event()
+    data class ShowSaveProductError(@StringRes val title: Int, @StringRes val message: Int) : Event()
 
     data class TrashProduct(val productId: Long) : Event()
 

@@ -331,61 +331,54 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given the store rejects the new product with a message, when publishing, then show the store's message`() =
-        testBlocking {
-            // given
-            doReturn(AddProductResult.Failure(WCProductStore.ProductError(message = STORE_ERROR_MESSAGE)))
-                .whenever(productRepository).addProduct(any<ProductAggregate>())
+    fun `given the store rejects a duplicate GTIN, when publishing, then show the GTIN error`() = testBlocking {
+        // given
+        doReturn(AddProductResult.Failure(GTIN_ERROR)).whenever(productRepository).addProduct(any<ProductAggregate>())
 
-            val events = mutableListOf<MultiLiveEvent.Event>()
-            viewModel.event.observeForever { events.add(it) }
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        viewModel.event.observeForever { events.add(it) }
 
-            // when
-            viewModel.start()
-            viewModel.onPublishButtonClicked()
+        // when
+        viewModel.start()
+        viewModel.onPublishButtonClicked()
 
-            // then
-            Assertions.assertThat(events).contains(
-                ProductDetailViewModel.ShowSaveProductError(
-                    title = R.string.product_detail_publish_product_error,
-                    message = STORE_ERROR_MESSAGE
-                )
+        // then
+        Assertions.assertThat(events).contains(
+            ProductDetailViewModel.ShowSaveProductError(
+                title = R.string.product_detail_publish_product_error,
+                message = R.string.product_detail_invalid_global_unique_id_error
             )
-            Assertions.assertThat(events.filterIsInstance<ShowSnackbar>()).isEmpty()
-        }
+        )
+        Assertions.assertThat(events.filterIsInstance<ShowSnackbar>()).isEmpty()
+    }
 
     @Test
-    fun `given the store rejects the new draft with a message, when saving as draft, then show the store's message`() =
-        testBlocking {
-            // given
-            doReturn(AddProductResult.Failure(WCProductStore.ProductError(message = STORE_ERROR_MESSAGE)))
-                .whenever(productRepository).addProduct(any<ProductAggregate>())
+    fun `given the store rejects a duplicate GTIN, when saving as draft, then show the GTIN error`() = testBlocking {
+        // given
+        doReturn(AddProductResult.Failure(GTIN_ERROR)).whenever(productRepository).addProduct(any<ProductAggregate>())
 
-            val events = mutableListOf<MultiLiveEvent.Event>()
-            viewModel.event.observeForever { events.add(it) }
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        viewModel.event.observeForever { events.add(it) }
 
-            // when
-            viewModel.start()
-            viewModel.onSaveAsDraftButtonClicked()
+        // when
+        viewModel.start()
+        viewModel.onSaveAsDraftButtonClicked()
 
-            // then
-            Assertions.assertThat(events).contains(
-                ProductDetailViewModel.ShowSaveProductError(
-                    title = R.string.product_detail_publish_product_draft_error,
-                    message = STORE_ERROR_MESSAGE
-                )
+        // then
+        Assertions.assertThat(events).contains(
+            ProductDetailViewModel.ShowSaveProductError(
+                title = R.string.product_detail_publish_product_draft_error,
+                message = R.string.product_detail_invalid_global_unique_id_error
             )
-        }
+        )
+    }
 
     @Test
-    fun `given the add product error has no displayable message, when publishing, then show the generic snackbar`() =
+    fun `given the store returns an unmapped error with a message, when publishing, then show the generic error only`() =
         testBlocking {
             // given
-            doReturn(
-                AddProductResult.Failure(
-                    WCProductStore.ProductError(type = WCProductStore.ProductErrorType.INVALID_PARAM, message = "x")
-                )
-            ).whenever(productRepository).addProduct(any<ProductAggregate>())
+            doReturn(AddProductResult.Failure(WCProductStore.ProductError(message = "Raw server text")))
+                .whenever(productRepository).addProduct(any<ProductAggregate>())
 
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
@@ -946,7 +939,10 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
 
     private companion object {
         const val PRODUCT_REMOTE_ID = 1L
-        const val STORE_ERROR_MESSAGE = "Invalid or duplicated GTIN, UPC, EAN or ISBN."
+        val GTIN_ERROR = WCProductStore.ProductError(
+            type = WCProductStore.ProductErrorType.INVALID_GLOBAL_UNIQUE_ID,
+            message = "Invalid or duplicated GTIN, UPC, EAN or ISBN."
+        )
         const val ACTIVE_UPLOAD_URI = "file:///product-image.jpg"
         const val LATE_ZERO_UPLOAD_URI = "file:///late-zero-image.jpg"
         const val PERSISTED_IMAGE_URL = "https://example.com/persisted.jpg"

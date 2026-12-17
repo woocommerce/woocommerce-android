@@ -710,11 +710,29 @@ class ProductDetailViewModelTest : BaseUnitTest() {
             .isEqualTo(
                 ProductDetailViewModel.ShowSaveProductError(
                     R.string.product_detail_update_product_error,
-                    displayErrorMessage
+                    R.string.product_detail_invalid_min_max_quantity_error
                 )
             )
         Assertions.assertThat(productData?.isProgressDialogShown).isFalse()
     }
+
+    @Test
+    fun `given the store returns an unmapped error with a message, when updating, then show the generic error only`() =
+        testBlocking {
+            doReturn(productAggregate).whenever(productRepository).getProductAggregate(any())
+            doReturn(Pair(false, WCProductStore.ProductError(message = "Raw server text")))
+                .whenever(productRepository).updateProduct(any<ProductAggregate>())
+
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+
+            viewModel.start()
+            viewModel.onSaveButtonClicked()
+
+            Assertions.assertThat(events)
+                .contains(MultiLiveEvent.Event.ShowSnackbar(R.string.product_detail_update_product_error))
+            Assertions.assertThat(events.filterIsInstance<ProductDetailViewModel.ShowSaveProductError>()).isEmpty()
+        }
 
     @Test
     fun `Display success message on update product success`() = testBlocking {
