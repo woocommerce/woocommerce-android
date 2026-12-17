@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.payments.taptopay.about
 import com.woocommerce.android.R
 import com.woocommerce.android.cardreader.config.CardReaderConfigForCanada
 import com.woocommerce.android.cardreader.config.CardReaderConfigForGB
+import com.woocommerce.android.cardreader.config.CardReaderConfigForNL
+import com.woocommerce.android.cardreader.config.CardReaderConfigForSG
 import com.woocommerce.android.cardreader.config.CardReaderConfigForSupportedCountry
 import com.woocommerce.android.cardreader.config.CardReaderConfigForUSA
 import com.woocommerce.android.ui.common.LocalCountriesRepository
@@ -75,6 +77,38 @@ class TapToPayAboutViewModelTest : BaseUnitTest() {
         // THEN
         val importantInfo = viewModel.viewState.value?.importantInfo
         assertThat(importantInfo?.pinDescription).isEqualTo(returnString)
+    }
+
+    @Test
+    fun `given card reader config for the netherlands, when view model init, then state contains important section`() {
+        // GIVEN
+        val countryName = "Netherlands"
+        val amount = "€50"
+        val returnString = "In $countryName, some cards require a PIN for contactless transactions above $amount"
+        whenever(localCountriesRepository.getLocalCountries()).thenReturn(mapOf("NL" to countryName))
+        whenever(currencyFormatter.formatCurrencyRounded(50.00, "EUR")).thenReturn(amount)
+        whenever(
+            resourceProvider.getString(
+                R.string.card_reader_tap_to_pay_about_important_info_description_1,
+                countryName,
+                amount,
+            )
+        ).thenReturn(returnString)
+
+        // WHEN
+        val viewModel = initViewModel(CardReaderConfigForNL)
+
+        // THEN
+        assertThat(viewModel.viewState.value?.importantInfo?.pinDescription).isEqualTo(returnString)
+    }
+
+    @Test
+    fun `given card reader config for singapore, when view model init, then state doesn't contain important section`() {
+        // WHEN
+        val viewModel = initViewModel(CardReaderConfigForSG)
+
+        // THEN
+        assertThat(viewModel.viewState.value?.importantInfo).isNull()
     }
 
     @Test
