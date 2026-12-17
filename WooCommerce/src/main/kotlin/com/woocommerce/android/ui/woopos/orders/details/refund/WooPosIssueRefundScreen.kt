@@ -33,7 +33,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +68,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
@@ -657,19 +657,14 @@ private fun RefundScreenHeader(
                 )
             }
             RefundHeaderNavigationIcon.Close -> {
-                IconButton(
+                WooPosCloseButton(
+                    contentDescription = closeContentDescription,
                     onClick = onNavigationIconClicked,
                     enabled = closeButtonEnabled,
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WooPosSpacing.Small.value)
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_close_24dp),
-                        contentDescription = closeContentDescription,
-                        modifier = Modifier.size(WooPosIconSize.Large.value),
-                    )
-                }
+                        .align(Alignment.CenterEnd)
+                        .padding(end = WooPosSpacing.Small.value)
+                )
             }
             RefundHeaderNavigationIcon.None -> Unit
         }
