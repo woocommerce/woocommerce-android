@@ -108,7 +108,7 @@ class TapToPayAboutViewModelTest : BaseUnitTest() {
         val viewModel = initViewModel(CardReaderConfigForSG)
 
         // THEN
-        assertThat(viewModel.viewState.value?.importantInfo).isNull()
+        assertThat(requireNotNull(viewModel.viewState.value).importantInfo).isNull()
     }
 
     @Test
