@@ -35,6 +35,7 @@ import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.blaze.BlazeBillingSummary
 import org.wordpress.android.fluxc.store.AccountStore
+import org.wordpress.android.fluxc.store.SiteStore.SiteVisibility
 import org.wordpress.android.fluxc.store.blaze.BlazeCampaignsStore
 import java.time.ZonedDateTime
 import com.woocommerce.android.ui.compose.designsystem.R as DesignSystemR
@@ -593,6 +594,46 @@ class MoreMenuViewModelTests : BaseUnitTest() {
     }
 
     @Test
+    fun `given a self-hosted site, when view store clicked, then store url to share is the site url`() =
+        testBlocking {
+            // GIVEN
+            selectedSiteFlow.update {
+                it.apply {
+                    url = "https://example.com"
+                    setIsWPComAtomic(false)
+                }
+            }
+            setup()
+
+            // WHEN
+            val event = clickViewStore()
+
+            // THEN
+            assertThat(event.url).isEqualTo("https://example.com")
+            assertThat(event.storeUrlToShare).isEqualTo("https://example.com")
+        }
+
+    @Test
+    fun `given a private atomic site, when view store clicked, then store url to share is null`() = testBlocking {
+        // GIVEN
+        selectedSiteFlow.update {
+            it.apply {
+                url = "https://example.com"
+                setIsWPComAtomic(true)
+                publishedStatus = SiteVisibility.PRIVATE.value()
+            }
+        }
+        setup()
+
+        // WHEN
+        val event = clickViewStore()
+
+        // THEN
+        assertThat(event.url).isEqualTo("https://example.com")
+        assertThat(event.storeUrlToShare).isNull()
+    }
+
+    @Test
     fun `when building state, then ai assistant entry point is not part of more menu`() = testBlocking {
         // GIVEN
         setup()
@@ -606,6 +647,15 @@ class MoreMenuViewModelTests : BaseUnitTest() {
         assertThat(items.map { it.title }).doesNotContain(R.string.more_menu_button_ai_assistant)
         assertThat(items.map { it.description }).doesNotContain(R.string.more_menu_button_ai_assistant_description)
         assertThat(items.map { it.icon }).doesNotContain(R.drawable.ic_more_menu_ai_assistant)
+    }
+
+    private fun clickViewStore(): MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView {
+        val state = viewModel.moreMenuViewState.captureValues().last()
+        val button = state.menuSections.flatMap { it.items }
+            .first { it.title == R.string.more_menu_button_store }
+        return viewModel.event.runAndCaptureValues {
+            button.onClick()
+        }.last() as MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView
     }
 
     companion object {
