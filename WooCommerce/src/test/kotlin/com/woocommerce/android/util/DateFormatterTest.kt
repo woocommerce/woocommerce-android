@@ -12,10 +12,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class DateFormatterTest {
 
@@ -114,5 +117,48 @@ class DateFormatterTest {
 
         // THEN
         assertThat(result).isEqualTo("23:00")
+    }
+
+    @Test
+    fun `when formatMediumDate invokes, then the system medium date format is used`() {
+        // GIVEN
+        whenever(DateFormat.getMediumDateFormat(context)).thenReturn(utcFormat("MMM d, yyyy"))
+        val date = Date.from(fixedInstant)
+
+        // WHEN
+        val result = formatter.formatMediumDate(date)
+
+        // THEN
+        assertThat(result).isEqualTo("Dec 12, 2025")
+    }
+
+    @Test
+    fun `when formatTime for a Date invokes, then the system time format is used`() {
+        // GIVEN
+        whenever(DateFormat.getTimeFormat(context)).thenReturn(utcFormat("h:mm a"))
+        val date = Date.from(fixedInstant)
+
+        // WHEN
+        val result = formatter.formatTime(date)
+
+        // THEN
+        assertThat(result).isEqualTo("11:00 PM")
+    }
+
+    @Test
+    fun `when formatLongDate invokes, then the system long date format is used`() {
+        // GIVEN
+        whenever(DateFormat.getLongDateFormat(context)).thenReturn(utcFormat("MMMM d, yyyy"))
+        val date = Date.from(fixedInstant)
+
+        // WHEN
+        val result = formatter.formatLongDate(date)
+
+        // THEN
+        assertThat(result).isEqualTo("December 12, 2025")
+    }
+
+    private fun utcFormat(pattern: String) = SimpleDateFormat(pattern, Locale.US).apply {
+        timeZone = TimeZone.getTimeZone(ZoneOffset.UTC)
     }
 }
