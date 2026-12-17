@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
+import com.woocommerce.android.ui.woopos.util.WooPosScreenSizeUtils
 
 enum class WooPosCornerRadius(
     private val tabletValue: Dp,
@@ -157,7 +157,7 @@ internal fun currentWooPosBreakpoint(): WooPosBreakpoint {
     val shortSize = with(density) { minOf(containerSize.width, containerSize.height).toDp() }
     val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
     return when {
-        !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
+        !WooPosScreenSizeUtils.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
         shortSize < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
         else -> WooPosBreakpoint.Tablet
     }

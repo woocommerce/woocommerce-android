@@ -6,8 +6,6 @@ import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.util.DisplayMetrics
 import android.view.Display
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -22,7 +20,6 @@ class WooPosIsScreenSizeAllowedTest {
     private val resources: Resources = mock()
     private val displayManager: DisplayManager = mock()
     private val display: Display = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val displayMetrics = DisplayMetrics().apply { density = 1f }
 
     private lateinit var sut: WooPosIsScreenSizeAllowed
@@ -34,11 +31,7 @@ class WooPosIsScreenSizeAllowedTest {
         whenever(context.getSystemService(DisplayManager::class.java)).thenReturn(displayManager)
         whenever(displayManager.getDisplay(Display.DEFAULT_DISPLAY)).thenReturn(display)
 
-        sut = WooPosIsScreenSizeAllowed(
-            context = context,
-            featureFlagRepository = featureFlagRepository,
-            wooPosLog = mock()
-        )
+        sut = WooPosIsScreenSizeAllowed(context = context)
     }
 
     @Test
@@ -54,23 +47,9 @@ class WooPosIsScreenSizeAllowedTest {
     }
 
     @Test
-    fun `given phone screen size and phone flag enabled, when invoked, then return true`() {
+    fun `given phone screen size, when invoked, then return false`() {
         // GIVEN
         givenRealDisplaySizePx(width = 411, height = 891)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(true)
-
-        // WHEN
-        val result = sut()
-
-        // THEN
-        assertThat(result).isTrue()
-    }
-
-    @Test
-    fun `given phone screen size and phone flag disabled, when invoked, then return false`() {
-        // GIVEN
-        givenRealDisplaySizePx(width = 411, height = 891)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(false)
 
         // WHEN
         val result = sut()
@@ -80,10 +59,9 @@ class WooPosIsScreenSizeAllowedTest {
     }
 
     @Test
-    fun `given tablet boundary size 674x800 and flag disabled, when invoked, then return true`() {
+    fun `given tablet boundary size 674x800, when invoked, then return true`() {
         // GIVEN
         givenRealDisplaySizePx(width = 674, height = 800)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(false)
 
         // WHEN
         val result = sut()
@@ -93,10 +71,9 @@ class WooPosIsScreenSizeAllowedTest {
     }
 
     @Test
-    fun `given below tablet boundary 673x800 and flag disabled, when invoked, then return false`() {
+    fun `given below tablet boundary 673x800, when invoked, then return false`() {
         // GIVEN
         givenRealDisplaySizePx(width = 673, height = 800)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(false)
 
         // WHEN
         val result = sut()
@@ -106,10 +83,9 @@ class WooPosIsScreenSizeAllowedTest {
     }
 
     @Test
-    fun `given tablet display reported in landscape and flag disabled, when invoked, then return true`() {
+    fun `given tablet display reported in landscape, when invoked, then return true`() {
         // GIVEN
         givenRealDisplaySizePx(width = 1280, height = 800)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(false)
 
         // WHEN
         val result = sut()
@@ -119,11 +95,10 @@ class WooPosIsScreenSizeAllowedTest {
     }
 
     @Test
-    fun `given high density tablet pixels but phone-sized in dp and flag disabled, when invoked, then return false`() {
+    fun `given high density tablet pixels but phone-sized in dp, when invoked, then return false`() {
         // GIVEN
         displayMetrics.density = 2f
         givenRealDisplaySizePx(width = 800, height = 1280)
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_PHONE)).thenReturn(false)
 
         // WHEN
         val result = sut()
