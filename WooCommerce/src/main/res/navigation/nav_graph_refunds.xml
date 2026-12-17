@@ -13,6 +13,9 @@
             android:id="@+id/action_refundSummaryFragment_to_refundConfirmationDialog"
             app:destination="@id/refundConfirmationDialog" />
         <action
+            android:id="@+id/action_refundSummaryFragment_to_refundSentOrderUpdateFailedDialog"
+            app:destination="@id/refundSentOrderUpdateFailedDialog" />
+        <action
             android:id="@+id/action_refundSummaryFragment_to_cardReaderFlow"
             app:destination="@id/nav_graph_payment_flow">
             <argument
@@ -79,4 +82,8 @@
         <argument android:name="positiveButtonTitle"
             app:argType="string" />
     </dialog>
+    <dialog
+        android:id="@+id/refundSentOrderUpdateFailedDialog"
+        android:name="com.woocommerce.android.ui.payments.refunds.RefundSentOrderUpdateFailedDialog"
+        android:label="RefundSentOrderUpdateFailedDialog" />
 </navigation>

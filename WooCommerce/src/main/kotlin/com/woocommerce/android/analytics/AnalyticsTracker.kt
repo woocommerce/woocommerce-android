@@ -274,6 +274,12 @@ class AnalyticsTracker private constructor(
         const val KEY_POS_ONBOARDING_STATE = "onboarding_state"
         const val KEY_API_ERROR_CODE = "api_error_code"
         const val KEY_HTTP_STATUS_CODE = "http_status_code"
+        const val KEY_STATUS_CODE = "status_code"
+        const val KEY_CODE = "code"
+        const val VALUE_REMOTE_CONFIG_HTTP_STATUS = "http_status"
+        const val VALUE_REMOTE_CONFIG_UNKNOWN_IDENTIFIER = "unknown_identifier"
+        const val VALUE_REMOTE_CONFIG_API_ERROR = "api_error"
+        const val VALUE_REMOTE_CONFIG_DECODING = "decoding"
 
         const val KEY_SORT_ORDER = "order"
         const val VALUE_DEVICE_TYPE_REGULAR = "regular"
@@ -748,6 +754,16 @@ class AnalyticsTracker private constructor(
         const val VALUE_GOOGLEADS_ENTRY_POINT_TYPE_CREATION = "creation"
         const val VALUE_GOOGLEADS_ENTRY_POINT_TYPE_DASHBOARD = "dashboard"
         const val VALUE_GOOGLEADS_ENTRY_POINT_TYPE_ANALYTICS_HUB = "analytics_hub"
+
+        const val KEY_SOUND_STATUS = "sound_status"
+        const val KEY_CHANNEL_IMPORTANCE = "channel_importance"
+        const val VALUE_CHANNEL_IMPORTANCE_OFF = "off"
+        const val VALUE_CHANNEL_IMPORTANCE_SILENT = "silent"
+        const val VALUE_CHANNEL_IMPORTANCE_DEFAULT = "default"
+        const val VALUE_CHANNEL_IMPORTANCE_HIGH = "high"
+        const val VALUE_CHANNEL_IMPORTANCE_UNKNOWN = "unknown"
+        const val VALUE_NEW_ORDER_SOUND_FIX_RESTORED = "restored"
+        const val VALUE_NEW_ORDER_SOUND_FIX_FAILED = "failed"
 
         var sendUsageStats: Boolean = true
             set(value) {

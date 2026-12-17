@@ -135,7 +135,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     }
 
     private fun loadRefundableItems() {
-        if (_state.value is WooPosRefundState.Content || _state.value is WooPosRefundState.RefundSuccess) return
+        if (_state.value.isResultToKeep()) return
         coordinator.blockedRefundOrders[orderId]?.let {
             _state.value = mapRefundFailure(WooPosRefundSubmissionState.Failure(message = it, canRetry = false))
             return
@@ -191,6 +191,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
     }
 
     private fun loadingError() = WooPosRefundState.Error(
+        title = R.string.woopos_refund_loading_error_title,
         message = resourceProvider.getString(R.string.error_generic),
         errorType = WooPosRefundState.Error.ErrorType.Loading,
     )
@@ -626,6 +627,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosAnalyticsEvent.Event.RefundProcessingPreconditionFailed(refundFlow, reason)
         )
         _state.value = WooPosRefundState.Error(
+            title = R.string.woopos_refund_creating_error_title,
             message = resourceProvider.getString(R.string.error_generic),
             errorType = WooPosRefundState.Error.ErrorType.Processing
         )
@@ -761,6 +763,14 @@ class WooPosRefundViewModel @AssistedInject constructor(
      * a reload of the refundable items, so both reload paths restore the same thing.
      */
     private data class FlowDraft(val refundReason: String)
+}
+
+private fun WooPosRefundState.isResultToKeep(): Boolean = when (this) {
+    is WooPosRefundState.Content,
+    is WooPosRefundState.RefundSuccess -> true
+    is WooPosRefundState.Error -> errorType == WooPosRefundState.Error.ErrorType.Processing
+    WooPosRefundState.Loading,
+    WooPosRefundState.NoRefundableItems -> false
 }
 
 private fun WooPosRefundState.Content.RefundStep.analyticsName(): String = when (this) {

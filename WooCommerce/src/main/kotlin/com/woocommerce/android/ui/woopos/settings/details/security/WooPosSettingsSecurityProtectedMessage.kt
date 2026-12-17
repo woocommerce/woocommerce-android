@@ -52,7 +52,7 @@ fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modi
 fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) {
     SecurityMessage(
         title = R.string.woopos_app_pinning_offer_title,
-        message = R.string.woopos_app_pinning_offer_message,
+        message = R.string.woopos_app_pinning_offer_while_pinned_message,
         modifier = modifier,
     ) {
         Image(
@@ -79,7 +79,7 @@ private fun SecurityMessage(
         }
         WooPosText(
             text = stringResource(title),
-            style = WooPosTypography.BodyXLarge,
+            style = WooPosTypography.Heading,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

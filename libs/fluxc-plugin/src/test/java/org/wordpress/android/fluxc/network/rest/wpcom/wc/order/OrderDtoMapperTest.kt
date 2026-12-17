@@ -3,6 +3,7 @@ package org.wordpress.android.fluxc.network.rest.wpcom.wc.order
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -173,5 +174,43 @@ internal class OrderDtoMapperTest {
         val (orderEntity, _) = sut.toDatabaseEntity(orderDto, localSiteId)
 
         assertThat(orderEntity.createdVia).isEqualTo("rest-api")
+    }
+
+    @Test
+    fun `given additional_checkout_fields is an object, when mapping, then orderEntity stores its json`() = runTest {
+        val json = JsonParser.parseString(
+            """{"id": 7, "additional_checkout_fields": {"order": [{"label": "Notes", "value": "Hi"}]}}"""
+        )
+        val orderDto = Gson().fromJson(json, OrderDto::class.java)
+        val (orderEntity, _) = sut.toDatabaseEntity(orderDto, localSiteId)
+
+        assertThat(orderEntity.orderId).isEqualTo(7)
+        assertThat(JsonParser.parseString(orderEntity.additionalCheckoutFields)).isEqualTo(
+            JsonParser.parseString("""{"order": [{"label": "Notes", "value": "Hi"}]}""")
+        )
+    }
+
+    @Test
+    fun `given additional_checkout_fields is absent, when mapping, then orderEntity stores empty string`() = runTest {
+        val orderDto = Gson().fromJson("""{"id": 7}""", OrderDto::class.java)
+        val (orderEntity, _) = sut.toDatabaseEntity(orderDto, localSiteId)
+
+        assertThat(orderEntity.orderId).isEqualTo(7)
+        assertThat(orderEntity.additionalCheckoutFields).isEmpty()
+    }
+
+    @Test
+    fun `given additional_checkout_fields is not an object, when mapping, then the order parses and stores empty string`() = runTest {
+        listOf("null", "false", "\"x\"", "[]", "5").forEach { value ->
+            val orderDto = Gson().fromJson(
+                """{"id": 7, "status": "processing", "additional_checkout_fields": $value}""",
+                OrderDto::class.java
+            )
+            val (orderEntity, _) = sut.toDatabaseEntity(orderDto, localSiteId)
+
+            assertThat(orderEntity.orderId).isEqualTo(7)
+            assertThat(orderEntity.status).isEqualTo("processing")
+            assertThat(orderEntity.additionalCheckoutFields).isEmpty()
+        }
     }
 }

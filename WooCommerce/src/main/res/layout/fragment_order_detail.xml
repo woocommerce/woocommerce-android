@@ -129,6 +129,12 @@
                         android:contentDescription="@string/shipping_labels"
                         android:visibility="gone" />
 
+                    <!-- Additional checkout information -->
+                    <androidx.compose.ui.platform.ComposeView
+                        android:id="@+id/orderDetail_additionalCheckoutInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
                     <!-- Payments -->
                     <com.woocommerce.android.ui.orders.details.views.OrderDetailPaymentInfoView
                         android:id="@+id/orderDetail_paymentInfo"

@@ -258,6 +258,7 @@ internal class SiteQrLoginFlow(
     private fun Throwable.toAuthReason(): ErrorReason = when (this) {
         QrLoginAuthenticationException.NotAWooSite -> ErrorReason.NotAWooSite
         is QrLoginAuthenticationException.UserNotEligible -> ErrorReason.UserNotEligible
+        QrLoginAuthenticationException.ApplicationPasswordRejected -> ErrorReason.ApplicationPasswordRejected
         is CookieNonceAuthenticationException -> ErrorReason.SiteAuthFailure
         is OnChangedException -> (this.error as? SiteError)?.type.toSiteErrorReason()
         // DNS, socket, SSL handshake, and read failures during post-exchange site discovery + AP

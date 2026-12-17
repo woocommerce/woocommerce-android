@@ -296,6 +296,53 @@ class OrderRestClientTest {
     }
 
     @Test
+    fun `when fetchOrders is called, then additional_checkout_fields is requested in _fields`() = runTest {
+        // Given
+        val mockResponse = WPAPIResponse.Success(arrayOf<OrderDto>(), emptyList())
+
+        whenever(
+            wooNetwork.executeGetGsonRequest(
+                site = eq(testSite),
+                path = eq(WOOCOMMERCE.orders.pathV3),
+                clazz = eq(Array<OrderDto>::class.java),
+                params = any(),
+                enableCaching = any(),
+                cacheTimeToLive = any(),
+                forced = any(),
+                requestTimeout = any(),
+                retries = any(),
+                readableBodyCheck = anyOrNull()
+            )
+        ).thenReturn(mockResponse)
+
+        // When
+        orderRestClient.fetchOrders(
+            site = testSite,
+            count = 60,
+            page = 1,
+            orderBy = OrderRestClient.OrderBy.DATE,
+            sortOrder = OrderRestClient.SortOrder.DESCENDING,
+            statusFilter = null
+        )
+
+        // Then
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+        verify(wooNetwork).executeGetGsonRequest(
+            site = eq(testSite),
+            path = eq(WOOCOMMERCE.orders.pathV3),
+            clazz = eq(Array<OrderDto>::class.java),
+            params = paramsCaptor.capture(),
+            enableCaching = any(),
+            cacheTimeToLive = any(),
+            forced = any(),
+            requestTimeout = any(),
+            retries = any(),
+            readableBodyCheck = anyOrNull()
+        )
+        assertThat(paramsCaptor.firstValue["_fields"]?.split(",")).contains("additional_checkout_fields")
+    }
+
+    @Test
     fun `when updateOrderBillingEmail is called, then only billing email is sent in request body`() = runTest {
         // Given
         val orderId = 123L

@@ -1789,8 +1789,8 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    private fun nextDraftAttributePosition(): Int =
-        productDraftAttributes.maxOfOrNull { it.position + 1 } ?: 0
+    private fun nextDraftAttributePosition(): Long =
+        productDraftAttributes.maxOfOrNull { it.position + 1 } ?: 0L
 
     fun removeAttributeFromDraft(attributeId: Long, attributeName: String) {
         val draftAttributes = productDraftAttributes

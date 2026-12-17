@@ -26,6 +26,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.login.MagicLinkInterceptActivity
 import com.woocommerce.android.ui.main.MainActivity
@@ -75,6 +76,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     @Inject lateinit var selectedSite: SelectedSite
 
+    @Inject lateinit var accountRepository: AccountRepository
+
     @Inject lateinit var featureFlags: FeatureFlagRepository
 
     @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
@@ -104,6 +107,11 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         // savedInstanceState to force a fresh splash. hasInitializedSession is process-
         // scoped: it's reset to false in a new process, true after the first onCreate.
         super.onCreate(if (hasInitializedSession) savedInstanceState else null)
+        if (!accountRepository.isUserLoggedIn()) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+            return
+        }
         startOrder = savedInstanceState?.takeIf { hasInitializedSession }?.getLong(STATE_START_ORDER) ?: ++startCount
         hasInitializedSession = true
         splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }

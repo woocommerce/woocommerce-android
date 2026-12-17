@@ -24,6 +24,7 @@ import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.background.BackgroundUpdatesDisabled
 import com.woocommerce.android.background.UpdateDataOnBackgroundWorker
 import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteConfigRepository
 import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.extensions.lesserThan
 import com.woocommerce.android.extensions.pastTimeDeltaFromNowInDays
@@ -56,6 +57,8 @@ import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
+import com.woocommerce.android.ui.woopos.roles.pin.clearOnStartup
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
@@ -122,6 +125,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
     @Inject lateinit var dispatcher: Dispatcher
 
+    @Inject lateinit var clearLocalPINData: WooPosClearLocalPINData
+
     @Inject lateinit var accountStore: AccountStore
 
     @Inject lateinit var accountRepository: Lazy<AccountRepository>
@@ -148,6 +153,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Inject lateinit var featureFlagRepository: FeatureFlagRepository
 
     @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
+    @Inject lateinit var remoteConfigRepository: Lazy<WPComRemoteConfigRepository>
 
     @Inject lateinit var siteObserver: Lazy<SiteObserver>
 
@@ -256,6 +263,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
         AppRatingDialog.init(application)
 
+        clearLocalPINData.clearOnStartup(appCoroutineScope, accountRepository)
+
         initAnalytics()
 
         notificationChannelsHandler.init()
@@ -303,6 +312,9 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Suppress("DEPRECATION")
     override fun onAppComesFromBackground() {
         trackApplicationOpened()
+
+        // Also runs on cold start, so this is the launch fetch too.
+        appCoroutineScope.launch { remoteConfigRepository.get().refresh() }
 
         clearRefreshDataPeriodically()
         backgroundUpdatesDisabled.get()()
