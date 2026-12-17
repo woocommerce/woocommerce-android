@@ -5,6 +5,7 @@
 26.4
 -----
 - [***] [POS] Point of Sale is now available on phones, and Tap to Pay can be used in POS [https://github.com/woocommerce/woocommerce-android/pull/17097]
+- [**] In-Person Payments: Tap to Pay on Android is now available for stores in the Netherlands, Ireland, Finland, Luxembourg, New Zealand and Singapore [https://github.com/woocommerce/woocommerce-android/pull/17098]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
 - [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
