@@ -1386,7 +1386,7 @@ private fun ReviewRefundContent(
     val rowModifier = Modifier.padding(horizontal = WooPosSpacing.Small.value)
     Column(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
