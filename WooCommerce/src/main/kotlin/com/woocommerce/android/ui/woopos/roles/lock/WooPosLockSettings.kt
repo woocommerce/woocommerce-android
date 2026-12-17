@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -23,7 +24,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Logout clears these preferences with the POS data store. */
+/** Logout retains protection settings if PIN erasure fails; logged-out startup retries cleanup. */
 @Singleton
 class WooPosLockSettings @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val dataStore: DataStore<Preferences>,
@@ -84,6 +85,17 @@ class WooPosLockSettings @Inject constructor(
         false
     }
 
+    internal suspend fun clear(canCommit: () -> Boolean) {
+        try {
+            dataStore.edit { preferences ->
+                if (!canCommit()) return@edit
+                protectionKeys(preferences).forEach { preferences.remove(it) }
+            }
+        } catch (e: IOException) {
+            WooLog.e(WooLog.T.POS, "Unable to clear POS lock settings")
+        }
+    }
+
     private fun Preferences.lockPreferences(localSiteId: Int): WooPosLockPreferences {
         val defaults = WooPosLockPreferences()
         val timeout = this[inactivityTimeoutKey(localSiteId)]
@@ -95,13 +107,26 @@ class WooPosLockSettings @Inject constructor(
         )
     }
 
-    private companion object {
-        const val READ_RETRY_DELAY_MS = 1_000L
+    internal companion object {
+        private const val READ_RETRY_DELAY_MS = 1_000L
 
-        fun activePOSKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_active")
+        fun retainProtection(preferences: MutablePreferences) {
+            val protectedKeys = protectionKeys(preferences)
+            preferences.asMap().keys.filterNot { it in protectedKeys }.forEach { preferences.remove(it) }
+        }
 
-        fun locksInBackgroundKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_in_background")
-        fun locksAfterSaleKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_after_sale")
-        fun inactivityTimeoutKey(localSiteId: Int) = intPreferencesKey("${localSiteId}_pos_inactivity_lock_minutes")
+        private fun protectionKeys(preferences: Preferences): Set<Preferences.Key<*>> = preferences.asMap().keys
+            .mapNotNull { it.name.substringBefore('_').toIntOrNull() }.distinct()
+            .flatMap { id ->
+                listOf(activePOSKey(id), locksInBackgroundKey(id), locksAfterSaleKey(id), inactivityTimeoutKey(id))
+            }.toSet()
+
+        private fun activePOSKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_active")
+
+        private fun locksInBackgroundKey(localSiteId: Int) =
+            booleanPreferencesKey("${localSiteId}_pos_locks_in_background")
+        private fun locksAfterSaleKey(localSiteId: Int) = booleanPreferencesKey("${localSiteId}_pos_locks_after_sale")
+        private fun inactivityTimeoutKey(localSiteId: Int) =
+            intPreferencesKey("${localSiteId}_pos_inactivity_lock_minutes")
     }
 }
