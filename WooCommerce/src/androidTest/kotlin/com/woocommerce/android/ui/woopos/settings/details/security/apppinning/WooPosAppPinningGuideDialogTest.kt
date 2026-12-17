@@ -130,7 +130,9 @@ class WooPosAppPinningGuideDialogTest {
         val captionTop = composeTestRule.onNodeWithText(context.getString(captions.first()))
             .getUnclippedBoundsInRoot().top
         val title = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_set_up_app_pinning))
-        assertThat(title.getUnclippedBoundsInRoot().top.value).isGreaterThan(closeBounds.bottom.value)
+        val titleBounds = title.getUnclippedBoundsInRoot()
+        assertThat(titleBounds.top.value).isLessThan(closeBounds.bottom.value)
+        assertThat(titleBounds.bottom.value).isGreaterThan(closeBounds.top.value)
 
         WooPosAppPinningGuideSlide.entries.drop(1).forEach { page ->
             // WHEN
