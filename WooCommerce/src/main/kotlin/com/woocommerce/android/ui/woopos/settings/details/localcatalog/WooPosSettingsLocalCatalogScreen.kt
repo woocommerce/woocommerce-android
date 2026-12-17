@@ -34,6 +34,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -305,7 +306,7 @@ fun WooPosSyncErrorDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_settings_local_catalog_sync_error_dialog_background_content_description
         ),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
         onDismissRequest = onDismissRequest
     ) {
         Column(

@@ -20,6 +20,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -37,9 +38,11 @@ internal fun WooPosForgotPINDialog(
     WooPosDialogWrapper(
         isVisible = state != WooPosForgotPINState.HIDDEN,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        onCloseClick = onCancel,
+        header = WooPosModalHeader.Close(
+            WooPosModalHeader.Action(onClick = onCancel, enabled = !isSigningOut),
+            title = null,
+        ),
         onDismissRequest = onCancel,
-        closeButtonEnabled = !isSigningOut,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),

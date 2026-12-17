@@ -41,12 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +70,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -108,9 +106,7 @@ fun WooPosCardReaderConnectionDialog(
     )
 }
 
-internal val cardReaderConnectionPhoneStyle = WooPosPhoneModalStyle.FullScreen(
-    title = null,
-)
+internal val cardReaderConnectionPhoneStyle = WooPosPhoneModalStyle.FullScreen
 
 @Composable
 fun WooPosCardReaderUpdateDialog(
@@ -267,6 +263,33 @@ private fun WooPosCardReaderDialogInternal(
     )
 }
 
+@Composable
+private fun WooPosCardReaderConnectionState.headerTitle(): String? = when (this) {
+    is WooPosCardReaderConnectionState.MultipleReadersFound ->
+        stringResource(R.string.woopos_card_reader_multiple_found_title)
+    WooPosCardReaderConnectionState.Scanning,
+    is WooPosCardReaderConnectionState.RemoteTapToPayExplainer,
+    is WooPosCardReaderConnectionState.ScanningFailed,
+    is WooPosCardReaderConnectionState.BluetoothDisabled,
+    is WooPosCardReaderConnectionState.LocationDisabled,
+    is WooPosCardReaderConnectionState.MissingLocationPermission,
+    is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
+    is WooPosCardReaderConnectionState.MissingBluetoothPermission,
+    is WooPosCardReaderConnectionState.ReaderFound,
+    WooPosCardReaderConnectionState.Connecting,
+    is WooPosCardReaderConnectionState.ConnectingFailed,
+    WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
+    WooPosCardReaderConnectionState.InvalidMerchantAddress,
+    WooPosCardReaderConnectionState.InvalidPostalCode,
+    is WooPosCardReaderConnectionState.Connected,
+    is WooPosCardReaderConnectionState.UpdateRequired,
+    is WooPosCardReaderConnectionState.UpdateAvailable,
+    WooPosCardReaderConnectionState.UpdateCompleted,
+    is WooPosCardReaderConnectionState.UpdateFailed,
+    is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
+    is WooPosCardReaderConnectionState.OnboardingError -> null
+}
+
 private val WooPosCardReaderConnectionState.isFlowCompleted: Boolean
     get() = this is WooPosCardReaderConnectionState.Connected ||
         this is WooPosCardReaderConnectionState.UpdateCompleted
@@ -291,7 +314,10 @@ fun WooPosCardReaderConnectionDialogContent(
         ),
         widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        onCloseClick = if (state.showCloseButton) onDismiss else null,
+        header = when (state.showCloseButton) {
+            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle())
+            false -> WooPosModalHeader.None
+        },
         onDismissRequest = onBackPressed,
     ) {
         val currentOnShown by rememberUpdatedState(onShown)
@@ -536,11 +562,9 @@ private fun ReaderFoundContent(
                     text = stringResource(R.string.woopos_card_reader_connect_button),
                     onClick = onConnectClicked,
                 ),
-                secondaryActions = listOf(
-                    WooPosDialogAction(
-                        text = stringResource(R.string.woopos_card_reader_keep_searching_button),
-                        onClick = onKeepSearchingClicked,
-                    ),
+                secondaryAction = WooPosDialogAction(
+                    text = stringResource(R.string.woopos_card_reader_keep_searching_button),
+                    onClick = onKeepSearchingClicked,
                 ),
             )
         },
@@ -594,17 +618,6 @@ private fun MultipleReadersFoundContent(
     WooPosConnectionDialogContent(
         hint = { BluetoothUnavailableStrip(bluetoothUnavailable) },
     ) {
-        WooPosText(
-            text = stringResource(R.string.woopos_card_reader_multiple_found_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_multiple_found_description),
             style = WooPosTypography.BodyLarge,

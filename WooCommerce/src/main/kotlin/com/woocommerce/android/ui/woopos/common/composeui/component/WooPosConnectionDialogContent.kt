@@ -22,9 +22,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 
 @Composable
 fun WooPosConnectionDialogContent(
+    modifier: Modifier = Modifier,
     title: String? = null,
     visual: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
     hint: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
