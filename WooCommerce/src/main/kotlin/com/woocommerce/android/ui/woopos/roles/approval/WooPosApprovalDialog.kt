@@ -101,7 +101,7 @@ internal fun WooPosApprovalPhoneContent(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
                 true -> Box(Modifier.fillMaxSize()) {
-                    BoxWithConstraints(
+                    Box(
                         modifier = Modifier.fillMaxSize().padding(horizontal = WooPosIconSize.XLarge.value),
                         contentAlignment = Alignment.Center,
                     ) {
