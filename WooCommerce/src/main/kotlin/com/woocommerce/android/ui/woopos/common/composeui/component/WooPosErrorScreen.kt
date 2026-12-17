@@ -12,11 +12,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
@@ -27,12 +29,13 @@ fun WooPosErrorScreen(
     iconContentDescription: String? = stringResource(id = R.string.woopos_error_icon_content_description),
     message: String,
     reason: String,
+    iconSize: Dp,
     primaryButton: WooPosErrorScreenButtonState? = null,
     secondaryButton: WooPosErrorScreenButtonState? = null
 ) {
     val messageContent: @Composable ColumnScope.() -> Unit = {
         Icon(
-            modifier = Modifier.size(WooPosComponentSize.Small.value),
+            modifier = Modifier.size(iconSize),
             imageVector = icon,
             contentDescription = iconContentDescription,
             tint = WooPosTheme.colors.unspecified,
@@ -93,6 +96,7 @@ fun WooPosErrorStatePreview() {
         WooPosErrorScreen(
             message = stringResource(R.string.woopos_totals_main_error_label),
             reason = "Reason",
+            iconSize = WooPosStatusIconSize.FullScreen.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(R.string.retry),
                 click = { }
@@ -112,6 +116,7 @@ fun WooPosErrorStateSingleButtonPreview() {
         WooPosErrorScreen(
             message = "Very long title Very long title Very long title Very long title Very long title ",
             reason = "Very loooong reason Very loooong reason Very loooong reason Very loooong reason ",
+            iconSize = WooPosComponentSize.Small.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(R.string.retry),
                 click = { }
