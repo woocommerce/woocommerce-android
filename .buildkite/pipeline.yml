@@ -163,7 +163,7 @@ steps:
           - "**/build/test-results/merged-test-results.xml"
 
       - label: "Instrumented tests"
-        skip: "$SKIP_VALIDATION"
+        skip: "$SKIP_INSTRUMENTED_TESTS"
         notify:
           - github_commit_status:
               context: buildkite/woocommerce-android/instrumented-tests
@@ -199,3 +199,11 @@ steps:
     command: .buildkite/commands/upload-claude-analysis.sh
     agents:
       queue: upload
+
+# Only this push status is used to decide whether the next push can skip checks.
+notify:
+  - github_commit_status:
+      context: buildkite/woocommerce-android/trunk-push
+      # Optional deployment prompts can stay open after the checks pass.
+      blocked_builds_as_pending: false
+    if: build.source == "webhook" && build.branch == "trunk" && build.pull_request.id == null && build.tag == null
