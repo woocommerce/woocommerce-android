@@ -14,7 +14,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
-class WooPosIsScreenSizeAllowedTest {
+class WooPosIsTabletScreenTest {
 
     private val context: Context = mock()
     private val resources: Resources = mock()
@@ -22,7 +22,7 @@ class WooPosIsScreenSizeAllowedTest {
     private val display: Display = mock()
     private val displayMetrics = DisplayMetrics().apply { density = 1f }
 
-    private lateinit var sut: WooPosIsScreenSizeAllowed
+    private lateinit var sut: WooPosIsTabletScreen
 
     @Before
     fun setup() {
@@ -31,7 +31,7 @@ class WooPosIsScreenSizeAllowedTest {
         whenever(context.getSystemService(DisplayManager::class.java)).thenReturn(displayManager)
         whenever(displayManager.getDisplay(Display.DEFAULT_DISPLAY)).thenReturn(display)
 
-        sut = WooPosIsScreenSizeAllowed(context = context)
+        sut = WooPosIsTabletScreen(context = context)
     }
 
     @Test

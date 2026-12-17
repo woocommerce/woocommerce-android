@@ -6,7 +6,7 @@ import com.woocommerce.android.ui.woopos.util.WooPosScreenSizeUtils
 import com.woocommerce.android.ui.woopos.util.ext.getPhysicalScreenSizeDp
 import javax.inject.Inject
 
-class WooPosIsScreenSizeAllowed @Inject constructor(
+class WooPosIsTabletScreen @Inject constructor(
     private val context: Context,
 ) {
     operator fun invoke(): Boolean {
