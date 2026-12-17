@@ -934,6 +934,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     HUB_MENU_SWITCH_STORE_TAPPED,
     HUB_MENU_OPTION_TAPPED,
     HUB_MENU_SETTINGS_TAPPED,
+    VIEW_STORE_SHARE_BUTTON_TAPPED,
 
     // Shortcuts
     SHORTCUT_PAYMENTS_TAPPED,
