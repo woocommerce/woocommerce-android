@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -89,6 +91,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private val accessSession get() = accessSessionProvider.get()
     private var saleSiteId: Int? = null
     private var startOrder = 0L
+    internal val lockTransition by lazy {
+        WooPosLockTransition(window) {
+            activeSaleOwner() === this && lifecycle.currentState == Lifecycle.State.RESUMED &&
+                accessSession.isSessionCurrent
+        }
+    }
 
     @Inject
     lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
@@ -121,6 +129,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         onBackPressedDispatcher.addCallback(this) {}
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
+            current?.get()?.lockTransition?.cancel()
             current = WeakReference(this@WooPosActivity)
             observeSession()
             lifecycleScope.launch {
@@ -149,6 +158,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
+                if (site?.id != saleSiteId) lockTransition.cancel()
                 if (site != null && site.id != saleSiteId) {
                     if (isTaskRoot) finishAndRemoveTask() else finish()
                 }
@@ -157,6 +167,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
+                window.decorView.importantForAccessibility = if (state.isLocked) {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
+                lockTransition.onSessionChanged(state)
                 if (state.isLocked) {
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
                         .keys.forEach(::coverPresentation)
@@ -206,7 +222,19 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (current?.get() === this) autoLockProvider.get().onUserActivity()
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        accessSession.state.value.isLocked || super.dispatchTouchEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        accessSession.state.value.isLocked || super.dispatchKeyEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) lockTransition.onSaleFocusLost()
+    }
+
     override fun onPause() {
+        lockTransition.cancel()
         super.onPause()
         endPosSessionIfFinishing()
     }

@@ -52,6 +52,34 @@ class WooPosAccessSessionTest {
     }
 
     @Test
+    fun `when locking manually twice, then only the active operator can fade the sale`() = runTest {
+        // GIVEN
+        val session = session(fixture())
+        session.initialize()
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
+
+        // WHEN
+        session.unlock("1234")
+        session.lock()
+
+        // THEN
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isTrue()
+        session.lock()
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
+    }
+
+    @Test
+    fun `when POS locks automatically, then no sale frame is requested`() = runTest {
+        val session = session(fixture())
+        session.initialize()
+        listOf(LockReason.BACKGROUND, LockReason.INACTIVITY, LockReason.AFTER_SALE).forEach { reason ->
+            session.unlock("1234")
+            session.lock(reason)
+            assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
+        }
+    }
+
+    @Test
     fun `given flag off, when initialized and locked, then POS remains unprotected`() = runTest {
         // GIVEN
         whenever(flags.isEnabled(FeatureFlag.WOO_POS_ROLES)).thenReturn(false)

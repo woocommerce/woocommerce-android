@@ -65,7 +65,7 @@ class WooPosAccessSession @Inject constructor(
         isSessionCurrent && (_state.value.isLocked || allows(capability))
 
     @get:AnyThread
-    private val isSessionCurrent: Boolean
+    internal val isSessionCurrent: Boolean
         get() = !retired && initialLogoutVersion == logoutVersion.value && localSiteId == selectedSite.getOrNull()?.id
 
     @AnyThread
@@ -162,7 +162,10 @@ class WooPosAccessSession @Inject constructor(
         if (!isEnabled) return
         val wasUnlocked = _state.value is WooPosAccessSessionState.Unlocked
         generation.value++
-        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        _state.value = WooPosAccessSessionState.Locked(
+            status = WooPosPINEntryStatus.Checking,
+            manual = wasUnlocked && reason == LockReason.MANUAL && isSessionCurrent,
+        )
         if (wasUnlocked) trackLock(reason)
         refreshWait()
     }
@@ -202,15 +205,14 @@ class WooPosAccessSession @Inject constructor(
         val request = generation.value
         val wait = rateLimiter.remainingSeconds(id)
         if (!isCurrent(request) || _state.value != current) return
-        _state.value = WooPosAccessSessionState.Locked(
-            when {
-                wait.isFailure -> WooPosPINEntryStatus.StorageUnavailable
-                current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
-                wait.getOrThrow() > 0 -> WooPosPINEntryStatus.Wait(wait.getOrThrow())
-                current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
-                else -> WooPosPINEntryStatus.Idle
-            },
-        )
+        val status = when {
+            wait.isFailure -> WooPosPINEntryStatus.StorageUnavailable
+            current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
+            wait.getOrThrow() > 0 -> WooPosPINEntryStatus.Wait(wait.getOrThrow())
+            current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
+            else -> WooPosPINEntryStatus.Idle
+        }
+        _state.value = current.copy(status = status, manual = current.manual && status == WooPosPINEntryStatus.Idle)
     }
 
     private suspend fun authenticate(action: suspend (Int) -> WooPosLocalRateLimiterResult) {
