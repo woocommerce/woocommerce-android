@@ -162,10 +162,8 @@ class WooPosAccessSession @Inject constructor(
         if (!isEnabled) return
         val wasUnlocked = _state.value is WooPosAccessSessionState.Unlocked
         generation.value++
-        _state.value = WooPosAccessSessionState.Locked(
-            status = WooPosPINEntryStatus.Checking,
-            manual = wasUnlocked && reason == LockReason.MANUAL && isSessionCurrent,
-        )
+        val manual = wasUnlocked && reason == LockReason.MANUAL && isSessionCurrent
+        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking, manual)
         if (wasUnlocked) trackLock(reason)
         refreshWait()
     }
@@ -205,14 +203,16 @@ class WooPosAccessSession @Inject constructor(
         val request = generation.value
         val wait = rateLimiter.remainingSeconds(id)
         if (!isCurrent(request) || _state.value != current) return
-        val status = when {
-            wait.isFailure -> WooPosPINEntryStatus.StorageUnavailable
-            current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
-            wait.getOrThrow() > 0 -> WooPosPINEntryStatus.Wait(wait.getOrThrow())
-            current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
-            else -> WooPosPINEntryStatus.Idle
-        }
-        _state.value = current.copy(status = status, manual = current.manual && status == WooPosPINEntryStatus.Idle)
+        _state.value = WooPosAccessSessionState.Locked(
+            when {
+                wait.isFailure -> WooPosPINEntryStatus.StorageUnavailable
+                current.status == WooPosPINEntryStatus.StorageUnavailable -> WooPosPINEntryStatus.StorageUnavailable
+                wait.getOrThrow() > 0 -> WooPosPINEntryStatus.Wait(wait.getOrThrow())
+                current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
+                else -> WooPosPINEntryStatus.Idle
+            },
+            manual = current.manual && wait.getOrNull() == 0L,
+        )
     }
 
     private suspend fun authenticate(action: suspend (Int) -> WooPosLocalRateLimiterResult) {

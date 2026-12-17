@@ -65,7 +65,6 @@ internal class WooPosLockTransition(
         cancel()
         val view = dialog ?: return
         // The dialog can disappear before the activity submits its first unlocked frame.
-        // Keep an opaque copy underneath it. Only success starts a fade.
         pending = view.doOnPreDraw { coverSale(view) }
         view.invalidate()
     }
@@ -97,7 +96,6 @@ internal class WooPosLockTransition(
             else -> drawToBitmap()
         }
     } catch (_: IllegalArgumentException) {
-        // Keep the opaque lock if the surface cannot be copied.
         null
     }
 
@@ -126,14 +124,11 @@ internal class WooPosLockTransition(
         }
 
     private fun fade(host: View, drawable: BitmapDrawable, growth: Float = 0f) {
-        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        animation = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = FADE_MILLIS
             interpolator = EASE_OUT
             addUpdateListener {
-                if (!canAnimate()) {
-                    it.cancel()
-                    return@addUpdateListener
-                }
+                if (!canAnimate()) return@addUpdateListener it.cancel()
                 val progress = it.animatedFraction
                 val dx = (host.width * growth * progress / 2).roundToInt()
                 val dy = (host.height * growth * progress / 2).roundToInt()
@@ -146,8 +141,7 @@ internal class WooPosLockTransition(
                 animation = null
             }
         }
-        animation = animator
-        animator.start()
+        animation?.start()
     }
 
     private fun removeCover() {

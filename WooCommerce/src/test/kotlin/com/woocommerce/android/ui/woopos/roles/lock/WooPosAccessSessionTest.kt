@@ -52,23 +52,6 @@ class WooPosAccessSessionTest {
     }
 
     @Test
-    fun `when locking manually twice, then only the active operator can fade the sale`() = runTest {
-        // GIVEN
-        val session = session(fixture())
-        session.initialize()
-        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
-
-        // WHEN
-        session.unlock("1234")
-        session.lock()
-
-        // THEN
-        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isTrue()
-        session.lock()
-        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
-    }
-
-    @Test
     fun `when POS locks automatically, then no sale frame is requested`() = runTest {
         val session = session(fixture())
         session.initialize()
@@ -106,6 +89,7 @@ class WooPosAccessSessionTest {
 
         // THEN
         assertThat((session.state.value.status == WooPosPINEntryStatus.Idle)).isTrue()
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
         assertThat(session.state.value.activeRole).isNull()
         assertThat(session.isEnabled).isTrue()
     }
@@ -201,6 +185,9 @@ class WooPosAccessSessionTest {
         // THEN
         assertThat(session.state.value.activeRole).isNull()
         assertThat(session.state.value.isLocked).isTrue()
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isTrue()
+        session.lock()
+        assertThat((session.state.value as WooPosAccessSessionState.Locked).manual).isFalse()
         val restarted = session(fixture)
         restarted.initialize()
         assertThat(restarted.state.value.isLocked).isTrue()

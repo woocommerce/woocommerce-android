@@ -225,11 +225,9 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private val blocksSaleInput: Boolean
         get() = current?.get() === this && accessSession.state.value.isLocked
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        blocksSaleInput || super.dispatchTouchEvent(event)
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = blocksSaleInput || super.dispatchTouchEvent(event)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        blocksSaleInput || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = blocksSaleInput || super.dispatchKeyEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

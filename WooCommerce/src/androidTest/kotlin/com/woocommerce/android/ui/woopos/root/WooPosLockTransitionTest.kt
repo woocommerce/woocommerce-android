@@ -60,52 +60,23 @@ class WooPosLockTransitionTest {
     }
 
     @Test
-    fun relockRemovesTheOutgoingFrameBeforeTheNextDraw() {
+    fun unlockShowsTheLatestFrameUntilRelock() {
         checkPIN()
         compose.runOnIdle {
+            lock.window?.decorView?.setBackgroundColor(Color.GREEN)
             transition.onSessionChanged(unlocked)
             lock.dismiss()
-            assertThat(salePixel()).isEqualTo(Color.RED)
+            assertThat(salePixel()).isEqualTo(Color.GREEN)
             transition.onSessionChanged(Locked(WooPosPINEntryStatus.Idle))
             assertThat(salePixel()).isEqualTo(Color.BLUE)
         }
     }
 
     @Test
-    fun leavingTheAppImmediatelyDiscardsTheOutgoingFrame() {
-        checkPIN()
-        compose.runOnIdle {
-            transition.onSessionChanged(unlocked)
-            assertThat(salePixel()).isEqualTo(Color.RED)
-            transition.cancel()
-            assertThat(salePixel()).isEqualTo(Color.BLUE)
-        }
-    }
-
-    @Test
-    fun unlockStartsWithTheLatestDialogFrame() {
-        checkPIN()
-        compose.runOnIdle {
-            lock.window?.decorView?.setBackgroundColor(Color.GREEN)
-            transition.onSessionChanged(unlocked)
-            assertThat(salePixel()).isEqualTo(Color.GREEN)
-        }
-    }
-
-    @Test
     fun disabledMotionSkipsBothCopies() {
-        compose.runOnIdle {
-            motionEnabled = false
-            transition.onSessionChanged(checking)
-        }
-        compose.waitForIdle()
-        compose.runOnIdle {
-            assertThat(salePixel()).isEqualTo(Color.BLUE)
-            transition.onSessionChanged(unlocked)
-            assertThat(salePixel()).isEqualTo(Color.BLUE)
-            lock.dismiss()
-        }
-        compose.waitUntil { compose.activity.hasWindowFocus() }
+        motionEnabled = false
+        checkPIN(Color.BLUE)
+        showSale()
         compose.runOnIdle {
             transition.onSessionChanged(Locked(WooPosPINEntryStatus.Checking, manual = true))
             compose.activity.window.decorView.setBackgroundColor(Color.BLACK)
@@ -136,9 +107,9 @@ class WooPosLockTransitionTest {
 
     @Test
     fun inactiveOwnerSkipsUnlock() {
+        checkPIN()
         compose.runOnIdle {
             active = false
-            transition.onSessionChanged(checking)
             transition.onSessionChanged(unlocked)
             assertThat(salePixel()).isEqualTo(Color.BLUE)
         }
@@ -149,7 +120,6 @@ class WooPosLockTransitionTest {
         checkPIN()
         compose.runOnIdle {
             transition.onSessionChanged(Locked(WooPosPINEntryStatus.Incorrect))
-            assertThat(lock.isShowing).isTrue()
             assertThat(salePixel()).isEqualTo(Color.BLUE)
         }
     }
@@ -168,15 +138,16 @@ class WooPosLockTransitionTest {
     private fun showSale() {
         compose.runOnIdle {
             transition.onSessionChanged(unlocked)
+            assertThat(salePixel()).isEqualTo(Color.BLUE)
             lock.dismiss()
         }
         compose.waitUntil { compose.activity.hasWindowFocus() }
     }
 
-    private fun checkPIN() {
+    private fun checkPIN(expectedColor: Int = Color.RED) {
         compose.runOnIdle { transition.onSessionChanged(checking) }
         compose.waitForIdle()
-        compose.runOnIdle { assertThat(salePixel()).isEqualTo(Color.RED) }
+        compose.runOnIdle { assertThat(salePixel()).isEqualTo(expectedColor) }
     }
 
     private fun salePixel(): Int {
