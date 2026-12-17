@@ -3,15 +3,12 @@ set -eu
 
 run_job() { echo false; exit 0; }
 
-[[ "${PIPELINE:-pipeline.yml}" == pipeline.yml && -z ${BUILDKITE_TAG:-} ]] || run_job
-[[ -n ${2:-} ]] || run_job
-
 patterns=(
   'README.md' 'AGENTS.md' 'CLAUDE.md' 'CHANGELOG.md' 'CODE-OF-CONDUCT.md' 'CONTRIBUTING.md'
   'CONVENTION.md' 'LICENSE.md' 'docs/*' 'RELEASE-NOTES.txt' 'fastlane/metadata/*'
   '.github/*.md' '.github/dependabot.yml' '.agents/skills/*.md' '.claude/skills/*.md'
 )
-case "$1" in
+case "${1:-}" in
   # Translations can skip tests. Default strings and API overrides such as values-v29 still run.
   validation|instrumented-tests)
     patterns+=(
@@ -20,8 +17,9 @@ case "$1" in
     )
     ;;
   build|gradle) ;;
-  *) exit 15 ;;
+  *) echo "Unknown job type: ${1:-}" >&2; exit 15 ;;
 esac
+[[ -n ${2:-} ]] || run_job
 
 # Prototypes and instrumented tests invoke Fastlane. The other jobs only use Gradle.
 case "$1" in
