@@ -393,7 +393,7 @@ private fun RefundSelectionLayer(
                 back = WooPosModalHeader.Action(onClick = onDismiss),
                 title = resolveToolbarTitle(state),
             ),
-            modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
+            modifier = Modifier.padding(WooPosSpacing.Small.value),
         )
 
         Column(
@@ -487,7 +487,7 @@ private fun RefundModalLayer(
                     back = WooPosModalHeader.Action(onClick = onModalBack),
                     close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
                 ),
-                modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
+                modifier = Modifier.padding(WooPosSpacing.Small.value),
             )
 
             Column(
