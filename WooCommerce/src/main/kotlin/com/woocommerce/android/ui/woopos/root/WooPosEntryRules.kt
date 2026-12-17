@@ -4,14 +4,14 @@ import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
 
 internal object WooPosEntryRules {
     interface Owner {
         val isProtected: Boolean
         val isPaymentInProgress: Boolean
-        fun canExit(): Boolean
-        suspend fun exit(): Boolean
+        fun canRequestExit(): Boolean
     }
 
     enum class Entry { ADMIT, BLOCK, CONFIRM }
@@ -31,7 +31,7 @@ internal object WooPosEntryRules {
         else -> Entry.BLOCK
     }
 
-    private fun Owner.canConfirmExit() = canExit() && !isPaymentInProgress
+    private fun Owner.canConfirmExit() = canRequestExit() && !isPaymentInProgress
 
     class PendingEntry(private val owner: Owner) {
         var target by mutableStateOf<Intent?>(null)
@@ -45,10 +45,16 @@ internal object WooPosEntryRules {
             target = null
         }
 
-        suspend fun confirm(): Intent? {
-            val intent = target ?: return null
+        fun confirm(
+            requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
+            onApproved: (Intent) -> Unit,
+        ) {
+            val intent = target ?: return
             dismiss()
-            return intent.takeIf { owner.canConfirmExit() && owner.exit() }
+            if (!owner.canConfirmExit()) return
+            requestApproval(WooPosApprovalAction.Exit) {
+                if (owner.canConfirmExit()) onApproved(intent)
+            }
         }
     }
 

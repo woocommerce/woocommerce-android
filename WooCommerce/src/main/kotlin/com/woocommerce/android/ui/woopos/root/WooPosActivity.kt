@@ -34,7 +34,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
@@ -226,23 +225,17 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (isFinishing) analyticsEntryPointKeeper.onPosSessionEnded()
     }
 
-    internal fun finishAuthorizedExit() {
-        lifecycleScope.launch { exitPOS(returnToMain = true) }
+    internal fun finishAuthorizedExit(target: Intent? = null) {
+        lifecycleScope.launch {
+            if (exitPOS(returnToMain = target == null) && target != null) startActivity(target)
+        }
     }
 
     override val isProtected get() = accessSession.isEnabled
 
     override val isPaymentInProgress get() = autoLockProvider.get().isPaymentInProgress.value
 
-    override fun canExit() = activeSaleOwner() === this && accessSession.allows(WooPosCapability.EXIT_POS)
-
-    internal fun confirmPendingEntry() {
-        lifecycleScope.launch {
-            pendingEntry.confirm()?.let { startActivity(it) }
-        }
-    }
-
-    override suspend fun exit() = exitPOS(returnToMain = false)
+    override fun canRequestExit() = activeSaleOwner() === this && !accessSession.state.value.isLocked
 
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
         val pinned = isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)

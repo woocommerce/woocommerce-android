@@ -171,12 +171,12 @@ private fun WooPosContent(
                     }
                 }
             )
+            key(hasPendingEntry) { WooPosRootExitConfirmation(activity, homeViewModel) }
         }
         if (!locked) {
             WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
         }
     }
-    key(hasPendingEntry) { WooPosRootExitConfirmation(activity, homeViewModel) }
 }
 
 @Composable
@@ -184,6 +184,7 @@ private fun WooPosRootExitConfirmation(activity: WooPosActivity, homeViewModel: 
     val homeState by homeViewModel.state.collectAsState()
     val fromHome = homeState.dialogState == WooPosHomeState.DialogState.ExitConfirmationDialog
     val pending = activity.pendingEntry
+    val requestApproval = LocalWooPosRequestApproval.current
     val dismissHome = {
         if (fromHome) homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitConfirmationDialogDismissed)
     }
@@ -199,8 +200,10 @@ private fun WooPosRootExitConfirmation(activity: WooPosActivity, homeViewModel: 
         onExit = {
             if (pending.target != null) {
                 dismissHome()
-                homeViewModel.onExitConfirmed()
-                activity.confirmPendingEntry()
+                pending.confirm(requestApproval) { target ->
+                    homeViewModel.onExitConfirmed()
+                    activity.finishAuthorizedExit(target)
+                }
             } else if (fromHome) {
                 homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
             }

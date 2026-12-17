@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.approval
 
+import android.content.Intent
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
@@ -9,6 +10,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiterTestFi
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.root.WooPosEntryRules
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityState
 import com.woocommerce.android.ui.woopos.settings.details.security.WooPosSettingsSecurityViewModel
@@ -118,6 +120,49 @@ class WooPosApprovalViewModelTest {
             verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
             verify(analytics).track(Event.ApprovalGranted(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
             verifyNoMoreInteractions(analytics)
+        }
+
+    @Test
+    fun `given a Cashier confirms a link, when only Admin can approve, then the original link opens once`() = runTest {
+        val viewModel = signIn(CASHIER_PIN)
+        val pending = pendingEntry()
+        val target = mock<Intent>()
+        val opened = mutableListOf<Intent>()
+        pending.request(target)
+        pending.confirm(viewModel::requestApproval) { opened += it }
+        runCurrent()
+
+        assertThat(viewModel.state.value?.action).isEqualTo(WooPosApprovalAction.Exit)
+        assertThat(pending.target).isNull()
+        viewModel.enter(CASHIER_PIN)
+        runCurrent()
+        assertThat(opened).isEmpty()
+        viewModel.enter(ADMIN_PIN)
+        runCurrent()
+
+        assertThat(opened).containsExactly(target)
+        assertThat(viewModel.state.value).isNull()
+    }
+
+    @Test
+    fun `given a Cashier cancels approval for a link, when Admin approves another link, then only that link opens`() =
+        runTest {
+            val viewModel = signIn(CASHIER_PIN)
+            val pending = pendingEntry()
+            val opened = mutableListOf<Intent>()
+            pending.request(mock())
+            pending.confirm(viewModel::requestApproval) { opened += it }
+            runCurrent()
+            viewModel.dismiss()
+
+            val next = mock<Intent>()
+            pending.request(next)
+            pending.confirm(viewModel::requestApproval) { opened += it }
+            runCurrent()
+            viewModel.enter(ADMIN_PIN)
+            runCurrent()
+
+            assertThat(opened).containsExactly(next)
         }
 
     @Test
@@ -633,6 +678,12 @@ class WooPosApprovalViewModelTest {
         verify(analytics).track(Event.ApprovalRequested(WooPosCapability.EXIT_POS, CASHIER_REQUESTER))
         verifyNoMoreInteractions(analytics)
     }
+
+    private fun pendingEntry() = WooPosEntryRules.PendingEntry(
+        mock {
+            on { canRequestExit() }.thenReturn(true)
+        }
+    )
 
     private suspend fun signIn(pin: String): WooPosApprovalViewModel {
         access.initialize()

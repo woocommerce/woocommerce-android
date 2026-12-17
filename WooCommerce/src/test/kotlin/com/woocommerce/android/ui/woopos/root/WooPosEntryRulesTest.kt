@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.root
 
 import android.content.Intent
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
@@ -39,7 +38,6 @@ class WooPosEntryRulesTest {
 
             // THEN
             assertThat(entry).isEqualTo(Entry.CONFIRM)
-            assertThat(owner.exitCalls).isZero()
         }
 
     @Test
@@ -52,11 +50,10 @@ class WooPosEntryRulesTest {
 
         // THEN
         assertThat(entry).isEqualTo(Entry.BLOCK)
-        assertThat(owner.exitCalls).isZero()
     }
 
     @Test
-    fun `given an unlocked Cashier, when an outside entry arrives, then it is dropped and POS stays open`() =
+    fun `given an unlocked Cashier, when an outside entry arrives, then the entry waits for confirmation`() =
         runTest {
             // GIVEN
             val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER))
@@ -65,8 +62,7 @@ class WooPosEntryRulesTest {
             val entry = WooPosEntryRules.entry(owner, shouldReopenPOS)
 
             // THEN
-            assertThat(entry).isEqualTo(Entry.BLOCK)
-            assertThat(owner.exitCalls).isZero()
+            assertThat(entry).isEqualTo(Entry.CONFIRM)
         }
 
     @Test
@@ -80,7 +76,6 @@ class WooPosEntryRulesTest {
 
             // THEN
             assertThat(entry).isEqualTo(Entry.CONFIRM)
-            assertThat(owner.exitCalls).isZero()
         }
 
     @Test
@@ -92,8 +87,7 @@ class WooPosEntryRulesTest {
         owner.isPaymentInProgress = true
 
         assertThat(WooPosEntryRules.entry(owner, shouldReopenPOS)).isEqualTo(Entry.BLOCK)
-        assertThat(pending.confirm()).isNull()
-        assertThat(owner.exitCalls).isZero()
+        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
     }
 
     @Test
@@ -104,9 +98,10 @@ class WooPosEntryRulesTest {
         pending.request(first)
         pending.request(mock())
 
-        assertThat(pending.confirm()).isSameAs(first)
-        assertThat(pending.confirm()).isNull()
-        assertThat(owner.exitCalls).isEqualTo(1)
+        val opened = mutableListOf<Intent>()
+        repeat(2) { pending.confirm({ _, approve -> approve() }) { opened += it } }
+
+        assertThat(opened).containsExactly(first)
     }
 
     @Test
@@ -117,8 +112,7 @@ class WooPosEntryRulesTest {
 
         pending.dismiss()
 
-        assertThat(pending.confirm()).isNull()
-        assertThat(owner.exitCalls).isZero()
+        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
     }
 
     @Test
@@ -129,20 +123,24 @@ class WooPosEntryRulesTest {
 
         owner.state = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
 
-        assertThat(pending.confirm()).isNull()
+        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
         assertThat(pending.target).isNull()
-        assertThat(owner.exitCalls).isZero()
     }
 
     @Test
-    fun `given a confirmed exit, when the exit fails, then the link is dropped`() = runTest {
-        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.ADMIN), exitSucceeds = false)
+    fun `given a Cashier awaiting approval, when a payment starts, then approval cannot open the link`() {
+        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER))
         val pending = WooPosEntryRules.PendingEntry(owner)
         pending.request(mock())
+        var opened = false
 
-        assertThat(pending.confirm()).isNull()
+        pending.confirm({ _, approve ->
+            owner.isPaymentInProgress = true
+            approve()
+        }) { opened = true }
+
+        assertThat(opened).isFalse()
         assertThat(pending.target).isNull()
-        assertThat(owner.exitCalls).isEqualTo(1)
     }
 
     @Test
@@ -181,7 +179,6 @@ class WooPosEntryRulesTest {
 
         // THEN
         assertThat(entry).isEqualTo(Entry.BLOCK)
-        assertThat(owner.exitCalls).isZero()
     }
 
     @Test
@@ -232,17 +229,9 @@ class WooPosEntryRulesTest {
         assertThat(exit).isEqualTo(WooPosEntryRules.Exit.BLOCKED)
     }
 
-    private class FakeOwner(
-        var state: WooPosAccessSessionState,
-        private val exitSucceeds: Boolean = true,
-    ) : WooPosEntryRules.Owner {
+    private class FakeOwner(var state: WooPosAccessSessionState) : WooPosEntryRules.Owner {
         override var isPaymentInProgress = false
-        var exitCalls = 0
         override val isProtected get() = state != WooPosAccessSessionState.Unprotected
-        override fun canExit() = state.allows(WooPosCapability.EXIT_POS)
-        override suspend fun exit(): Boolean {
-            exitCalls++
-            return exitSucceeds
-        }
+        override fun canRequestExit() = !state.isLocked
     }
 }
