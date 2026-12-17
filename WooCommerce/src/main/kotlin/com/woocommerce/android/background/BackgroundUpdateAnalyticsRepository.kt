@@ -10,7 +10,9 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.Selec
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
+import com.woocommerce.android.ui.dashboard.data.withOrderDateType
 import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,23 +31,28 @@ import javax.inject.Inject
 class BackgroundUpdateAnalyticsRepository @Inject constructor(
     private val statsRepository: StatsRepository,
     private val googleAdsStore: WCGoogleStore,
-    private val selectedSite: SelectedSite
+    private val selectedSite: SelectedSite,
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) {
     suspend fun fetchRevenueStats(selectedRange: StatsTimeRangeSelection) = coroutineScope {
+        val orderDateType = orderDateTypeRepository.get()
         val currentPeriod = selectedRange.currentRange
-        val statsIdentifier =
-            selectedRange.selectionType.identifier.asRevenueRangeId(currentPeriod.start, currentPeriod.end)
+        val statsIdentifier = selectedRange.selectionType.identifier
+            .asRevenueRangeId(currentPeriod.start, currentPeriod.end)
+            .withOrderDateType(orderDateType)
 
         val previousPeriod = selectedRange.previousRange
-        val previousStatsIdentifier =
-            selectedRange.selectionType.identifier.asRevenueRangeId(previousPeriod.start, previousPeriod.end)
+        val previousStatsIdentifier = selectedRange.selectionType.identifier
+            .asRevenueRangeId(previousPeriod.start, previousPeriod.end)
+            .withOrderDateType(orderDateType)
 
         val currentResult = async {
             statsRepository.fetchRevenueStats(
                 range = currentPeriod,
                 granularity = selectedRange.revenueStatsGranularity,
                 forced = true,
-                revenueRangeId = statsIdentifier
+                revenueRangeId = statsIdentifier,
+                orderDateType = orderDateType
             )
         }
 
@@ -54,7 +61,8 @@ class BackgroundUpdateAnalyticsRepository @Inject constructor(
                 range = previousPeriod,
                 granularity = selectedRange.revenueStatsGranularity,
                 forced = true,
-                revenueRangeId = previousStatsIdentifier
+                revenueRangeId = previousStatsIdentifier,
+                orderDateType = orderDateType
             )
         }
 

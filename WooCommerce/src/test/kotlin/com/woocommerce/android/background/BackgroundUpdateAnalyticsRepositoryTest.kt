@@ -5,19 +5,23 @@ import com.woocommerce.android.extensions.startOfCurrentDay
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType.CUSTOM
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Rule
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCBundleStats
 import org.wordpress.android.fluxc.model.WCGiftCardStats
@@ -25,6 +29,7 @@ import org.wordpress.android.fluxc.model.WCProductBundleItemReport
 import org.wordpress.android.fluxc.model.WCRevenueStatsModel
 import org.wordpress.android.fluxc.model.google.WCGoogleAdsProgramTotals
 import org.wordpress.android.fluxc.model.google.WCGoogleAdsPrograms
+import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
@@ -45,6 +50,7 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
     private val statsRepository: StatsRepository = mock()
     private val googleAdsStore: WCGoogleStore = mock()
     private val selectedSite: SelectedSite = mock()
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository = mock()
 
     private val testLocale = Locale.US
     private val testTimeZone = TimeZone.getDefault()
@@ -62,7 +68,8 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
     private val backgroundUpdateAnalyticsRepository = BackgroundUpdateAnalyticsRepository(
         statsRepository,
         googleAdsStore,
-        selectedSite
+        selectedSite,
+        orderDateTypeRepository
     )
 
     @Test
@@ -116,6 +123,62 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
         val wrappedException2 = multipleErrorsException.errors[1]
         assertEquals(mockError2.message, wrappedException2.message)
     }
+
+    @Test
+    fun `given an order date type, when fetchRevenueStats, then both periods are fetched with the type and suffixed ids`() =
+        testBlocking {
+            // GIVEN
+            whenever(orderDateTypeRepository.get()).thenReturn(WCAnalyticsOrderDateType.COMPLETED)
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")))
+
+            // WHEN
+            backgroundUpdateAnalyticsRepository.fetchRevenueStats(testSelectionData)
+
+            // THEN
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.currentRangeId}-date_completed"),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.previousRangeId}-date_completed"),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
+            )
+        }
+
+    @Test
+    fun `given no order date type, when fetchRevenueStats, then both periods are fetched without type and suffix`() =
+        testBlocking {
+            // GIVEN
+            whenever(orderDateTypeRepository.get()).thenReturn(null)
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")))
+
+            // WHEN
+            backgroundUpdateAnalyticsRepository.fetchRevenueStats(testSelectionData)
+
+            // THEN
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq(testSelectionData.currentRangeId),
+                orderDateType = eq(null)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq(testSelectionData.previousRangeId),
+                orderDateType = eq(null)
+            )
+        }
 
     @Test
     fun `fetchGiftCardsStats - success`() = testBlocking {
@@ -564,4 +627,10 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
         testCalendar.time = referenceDate
         return testCalendar.endOfCurrentDay()
     }
+
+    private val StatsTimeRangeSelection.currentRangeId: String
+        get() = selectionType.identifier.asRevenueRangeId(currentRange.start, currentRange.end)
+
+    private val StatsTimeRangeSelection.previousRangeId: String
+        get() = selectionType.identifier.asRevenueRangeId(previousRange.start, previousRange.end)
 }

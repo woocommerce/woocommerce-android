@@ -203,12 +203,13 @@ class DashboardStatsView @JvmOverloads constructor(
         binding.statsViewRow.ordersLayout.setOnClickListener { onClick() }
     }
 
-    fun setOrderDateType(orderDateType: WCAnalyticsOrderDateType) {
+    fun setOrderDateType(orderDateType: WCAnalyticsOrderDateType?) {
         binding.statsViewRow.ordersLabel.setText(
             when (orderDateType) {
                 WCAnalyticsOrderDateType.PAID -> R.string.dashboard_stats_paid_orders
                 WCAnalyticsOrderDateType.CREATED -> R.string.dashboard_stats_placed_orders
                 WCAnalyticsOrderDateType.COMPLETED -> R.string.dashboard_stats_completed_orders
+                null -> R.string.dashboard_stats_orders
             }
         )
     }

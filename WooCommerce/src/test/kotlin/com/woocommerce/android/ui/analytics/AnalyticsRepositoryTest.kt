@@ -18,9 +18,11 @@ import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.Revenue
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.RevenueResult.RevenueError
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType.CUSTOM
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -42,6 +44,7 @@ import org.wordpress.android.fluxc.model.WCGiftCardStats
 import org.wordpress.android.fluxc.model.WCProductBundleItemReport
 import org.wordpress.android.fluxc.model.WCProductModel
 import org.wordpress.android.fluxc.model.WCRevenueStatsModel
+import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.network.BaseRequest
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
@@ -68,6 +71,7 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
     private val selectedSite: SelectedSite = mock()
     private val wooCommerceStore: WooCommerceStore = mock()
     private val googleStore: WCGoogleStore = mock()
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository = mock()
 
     private lateinit var testTimeZone: TimeZone
     private lateinit var testLocale: Locale
@@ -83,7 +87,8 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
         statsRepository,
         selectedSite,
         googleStore,
-        wooCommerceStore
+        wooCommerceStore,
+        orderDateTypeRepository
     )
 
     @Before
@@ -1178,6 +1183,194 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
             val result = sut.fetchVisitorsData(rangeSelection = todayRangeSelection, ForceNew)
             assertThat(result).isInstanceOf(AnalyticsRepository.VisitorsResult.VisitorsNotSupported::class.java)
         }
+
+    @Test
+    fun `given an order date type, when fetchRevenueData, then both periods are fetched with the type and suffixed ids`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get()).thenReturn(WCAnalyticsOrderDateType.COMPLETED)
+            val revenue = givenARevenue(TEN_VALUE, TEN_VALUE, TEN_VALUE.toInt())
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(revenue))
+
+            // When
+            sut.fetchRevenueData(testSelectionData, ForceNew)
+
+            // Then
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.currentRangeId}-date_completed"),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.previousRangeId}-date_completed"),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
+            )
+        }
+
+    @Test
+    fun `given no order date type, when fetchRevenueData, then both periods are fetched without type and suffix`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get()).thenReturn(null)
+            val revenue = givenARevenue(TEN_VALUE, TEN_VALUE, TEN_VALUE.toInt())
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(revenue))
+
+            // When
+            sut.fetchRevenueData(testSelectionData, ForceNew)
+
+            // Then
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq(testSelectionData.currentRangeId),
+                orderDateType = eq(null)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq(testSelectionData.previousRangeId),
+                orderDateType = eq(null)
+            )
+        }
+
+    @Test
+    fun `given an order date type and Saved strategy, when fetchRevenueData, then saved rows are read by suffixed ids`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get()).thenReturn(WCAnalyticsOrderDateType.CREATED)
+            val revenue = givenARevenue(TEN_VALUE, TEN_VALUE, TEN_VALUE.toInt())
+            whenever(statsRepository.getRevenueStatsById(any())).thenReturn(Result.success(revenue))
+
+            // When
+            sut.fetchRevenueData(testSelectionData, Saved)
+
+            // Then
+            verify(statsRepository).getRevenueStatsById("${testSelectionData.currentRangeId}-date_created")
+            verify(statsRepository).getRevenueStatsById("${testSelectionData.previousRangeId}-date_created")
+        }
+
+    @Test
+    fun `given the order date type changes, when fetchRevenueData with Saved strategy, then rows of the new type are read`() =
+        runTest {
+            // Given
+            val revenue = givenARevenue(TEN_VALUE, TEN_VALUE, TEN_VALUE.toInt())
+            whenever(statsRepository.getRevenueStatsById(any())).thenReturn(Result.success(revenue))
+            whenever(orderDateTypeRepository.get()).thenReturn(WCAnalyticsOrderDateType.PAID)
+            sut.fetchRevenueData(testSelectionData, Saved)
+
+            // When
+            whenever(orderDateTypeRepository.get()).thenReturn(WCAnalyticsOrderDateType.CREATED)
+            sut.fetchRevenueData(testSelectionData, Saved)
+
+            // Then
+            verify(statsRepository).getRevenueStatsById("${testSelectionData.currentRangeId}-date_paid")
+            verify(statsRepository).getRevenueStatsById("${testSelectionData.currentRangeId}-date_created")
+        }
+
+    @Test
+    fun `given the order date type changes between reads, when fetchRevenueData, then both periods use the first type`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get())
+                .thenReturn(WCAnalyticsOrderDateType.PAID, WCAnalyticsOrderDateType.CREATED)
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")))
+
+            // When
+            sut.fetchRevenueData(testSelectionData, ForceNew)
+
+            // Then
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.currentRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.previousRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+        }
+
+    @Test
+    fun `given the order date type changes between reads, when fetchOrdersData, then both periods use the first type`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get())
+                .thenReturn(WCAnalyticsOrderDateType.PAID, WCAnalyticsOrderDateType.CREATED)
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")))
+
+            // When
+            sut.fetchOrdersData(testSelectionData, ForceNew)
+
+            // Then
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.currentRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.previousRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+        }
+
+    @Test
+    fun `given the order date type changes between reads, when fetchProductsData, then both periods use the first type`() =
+        runTest {
+            // Given
+            whenever(orderDateTypeRepository.get())
+                .thenReturn(WCAnalyticsOrderDateType.PAID, WCAnalyticsOrderDateType.CREATED)
+            whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+                .thenReturn(Result.success(WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")))
+            whenever(statsRepository.fetchTopPerformerProducts(any(), any(), any(), any()))
+                .thenReturn(Result.success(Unit))
+            whenever(statsRepository.getTopPerformers(any(), any())).thenReturn(emptyList())
+
+            // When
+            sut.fetchProductsData(testSelectionData, ForceNew)
+
+            // Then
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.currentRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.currentRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(testSelectionData.previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq("${testSelectionData.previousRangeId}-date_paid"),
+                orderDateType = eq(WCAnalyticsOrderDateType.PAID)
+            )
+        }
+
+    private val StatsTimeRangeSelection.currentRangeId: String
+        get() = selectionType.identifier.asRevenueRangeId(currentRange.start, currentRange.end)
+
+    private val StatsTimeRangeSelection.previousRangeId: String
+        get() = selectionType.identifier.asRevenueRangeId(previousRange.start, previousRange.end)
 
     private fun givenARevenue(totalSales: Double?, netValue: Double?, itemsSold: Int?): WCRevenueStatsModel {
         val stats: WCRevenueStatsModel = mock()
