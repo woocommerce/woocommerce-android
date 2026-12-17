@@ -35,6 +35,7 @@ import org.wordpress.android.fluxc.model.OrderAttributionInfo
 import org.wordpress.android.fluxc.model.WCOrderShipmentTrackingModel
 import org.wordpress.android.fluxc.model.WCOrderStatusModel
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.shippinglabels.LabelItem
+import org.wordpress.android.fluxc.store.RecentOrderCreations
 import org.wordpress.android.fluxc.store.WCOrderStore
 import org.wordpress.android.fluxc.store.WCOrderStore.OnOrderChanged
 import org.wordpress.android.fluxc.store.WCProductStore
@@ -54,8 +55,24 @@ class OrderDetailRepository @Inject constructor(
     private val orderMapper: OrderMapper,
     private val shippingLabelMapper: ShippingLabelMapper,
     private val refreshProductsSignal: RefreshProductsSignal,
-    private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache
+    private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache,
+    private val recentOrderCreations: RecentOrderCreations,
 ) {
+    suspend fun takeCreatedOrderForPayment(orderId: Long): Order? {
+        val site = selectedSite.get()
+        val created = recentOrderCreations.take(site.localId(), orderId) {
+            orderStore.getOrderByIdAndSite(orderId, site)
+        } ?: return null
+        return orderMapper.toAppModel(created)
+    }
+
+    fun confirmCreatedOrderForPayment(orderId: Long) =
+        recentOrderCreations.confirmPayment(selectedSite.get().localId(), orderId)
+
+    fun discardCreatedOrder(orderId: Long) {
+        recentOrderCreations.discard(selectedSite.get().localId(), orderId)
+    }
+
     suspend fun fetchOrderById(orderId: Long): Order? {
         val result = withTimeoutOrNull(AppConstants.REQUEST_TIMEOUT) {
             orderStore.fetchSingleOrder(

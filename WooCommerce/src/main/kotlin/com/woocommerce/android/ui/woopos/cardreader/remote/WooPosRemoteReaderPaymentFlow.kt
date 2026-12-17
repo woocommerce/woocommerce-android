@@ -15,9 +15,12 @@ import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.di.PointOfSaleMode
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.TerminalPaymentIntentConfig
 import com.woocommerce.android.ui.payments.cardreader.payment.TerminalPaymentPreparationResolver
+import com.woocommerce.android.ui.payments.cardreader.payment.matchesPayment
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
@@ -30,6 +33,8 @@ import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
 class WooPosRemoteReaderPaymentFlow @Inject constructor(
+    private val orderRepository: OrderDetailRepository,
+    private val paymentCollectibilityChecker: CardReaderPaymentCollectibilityChecker,
     private val cardReaderStore: CardReaderStore,
     private val remoteReaderSession: WooPosRemoteReaderSession,
     private val selectedSite: SelectedSite,
@@ -62,15 +67,26 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         return result
     }
 
-    private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
-        if (isSimulatedReaderConnected()) {
-            return simulatePayment(onCaptureStarting)
-        }
-
+    private suspend fun collectInternal(original: Order, onCaptureStarting: suspend () -> Unit): Result {
+        val created = orderRepository.takeCreatedOrderForPayment(original.id)
         val site = selectedSite.get()
         val countryCode = wooStore.getStoreCountryCode(site) ?: run {
             logger.e("Remote payment aborted: store country code unavailable")
             return Result.Failed(genericFailureMessage(), "store_country_code_unavailable")
+        }
+
+        val preparation = terminalPaymentPreparationResolver.resolve(
+            countryCode = countryCode,
+            site = site,
+            onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
+        )
+        val order = created?.takeIf { orderRepository.confirmCreatedOrderForPayment(it.id) }
+            ?: orderRepository.fetchOrderById(original.id)
+        if (order == null || !order.matchesPayment(original) || !paymentCollectibilityChecker.isCollectable(order)) {
+            return Result.Failed(genericFailureMessage(), "Order unavailable or no longer collectible")
+        }
+        if (isSimulatedReaderConnected()) {
+            return simulatePayment(onCaptureStarting)
         }
 
         val paymentInfo = PaymentInfo(
@@ -101,11 +117,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             ),
             channel = PaymentInfo.PaymentChannel.Pos,
             cardPresentCaptureMethod = TerminalPaymentIntentConfig.cardPresentCaptureMethod(countryCode),
-            terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
-                countryCode = countryCode,
-                site = site,
-                onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
-            ),
+            terminalPaymentPreparation = preparation,
         )
 
         return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)

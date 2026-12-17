@@ -25,6 +25,7 @@ import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooNetwork
 import org.wordpress.android.fluxc.persistence.entity.OrderEntity
+import org.wordpress.android.fluxc.store.RecentOrderCreations
 import org.wordpress.android.fluxc.store.WCOrderStore.FetchOrderListResponsePayload
 import org.wordpress.android.fluxc.store.WCOrderStore.OrderErrorType
 import org.wordpress.android.fluxc.tools.CoroutineEngine
@@ -37,6 +38,7 @@ class OrderRestClientTest {
     private val orderDtoMapper: OrderDtoMapper = mock()
     private val coroutineEngine: CoroutineEngine = initCoroutineEngine()
     private val testSite = SiteModel()
+    private val creations = RecentOrderCreations { 0L }
 
     private lateinit var orderRestClient: OrderRestClient
 
@@ -47,7 +49,8 @@ class OrderRestClientTest {
             dispatcher = dispatcher,
             orderDtoMapper = orderDtoMapper,
             wooNetwork = wooNetwork,
-            coroutineEngine = coroutineEngine
+            coroutineEngine = coroutineEngine,
+            recentOrderCreations = creations,
         )
     }
 
@@ -567,6 +570,71 @@ class OrderRestClientTest {
             params = eq(emptyMap())
         )
     }
+
+    @Test
+    fun `given a successful create, when starting a payment, then only the create response is available`() = runTest {
+        val dto = OrderDto()
+        val order = paymentOrder()
+        whenever(
+            wooNetwork.executePostGsonRequest(
+                site = eq(testSite),
+                path = eq(WOOCOMMERCE.orders.pathV3),
+                clazz = eq(OrderDto::class.java),
+                body = any()
+            )
+        ).thenReturn(WPAPIResponse.Success(dto, emptyList()))
+        whenever(orderDtoMapper.toDatabaseEntity(eq(dto), any())).thenReturn(order to emptyList())
+
+        orderRestClient.createOrder(testSite, UpdateOrderRequest(), null)
+
+        assertThat(creations.take(order.localSiteId, order.orderId) { order }).isSameAs(order)
+        assertThat(creations.take(order.localSiteId, order.orderId) { order }).isNull()
+    }
+
+    @Test
+    fun `given a recent creation, when updating the order, then the creation cannot be reused`() = runTest {
+        val order = paymentOrder()
+        creations.record(order)
+        stubUpdateOrderResponse()
+
+        orderRestClient.updateOrder(testSite, order.orderId, UpdateOrderRequest())
+
+        assertThat(creations.take(order.localSiteId, order.orderId) { order }).isNull()
+    }
+
+    @Test
+    fun `given a fetched order, when payment starts, then no create response is available`() = runTest {
+        val dto = OrderDto()
+        val order = paymentOrder()
+        whenever(
+            wooNetwork.executeGetGsonRequest(
+                site = eq(testSite),
+                path = eq(WOOCOMMERCE.orders.id(order.orderId).pathV3),
+                clazz = eq(OrderDto::class.java),
+                params = any(),
+                enableCaching = any(),
+                cacheTimeToLive = any(),
+                forced = any(),
+                requestTimeout = any(),
+                retries = any(),
+                readableBodyCheck = anyOrNull()
+            )
+        ).thenReturn(WPAPIResponse.Success(dto, emptyList()))
+        whenever(orderDtoMapper.toDatabaseEntity(eq(dto), any())).thenReturn(order to emptyList())
+
+        orderRestClient.fetchSingleOrder(testSite, order.orderId)
+
+        assertThat(creations.take(order.localSiteId, order.orderId) { order }).isNull()
+    }
+
+    private fun paymentOrder() = OrderEntity(
+        localSiteId = testSite.localId(),
+        orderId = 123L,
+        orderKey = "key",
+        status = "pending",
+        total = "10.00",
+        currency = "EUR"
+    )
 
     /* HELPER */
 
