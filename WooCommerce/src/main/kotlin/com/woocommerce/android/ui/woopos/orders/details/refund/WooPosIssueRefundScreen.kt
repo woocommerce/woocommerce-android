@@ -570,22 +570,8 @@ private fun RefundPaymentInProgressContent(
 @Composable
 private fun resolveToolbarTitle(state: WooPosRefundState): String? {
     return when (state) {
-        is WooPosRefundState.Loading ->
-            stringResource(R.string.woopos_orders_select_items_to_refund)
-        is WooPosRefundState.Content -> when (state.step) {
-            WooPosRefundState.Content.RefundStep.SelectItems ->
-                stringResource(R.string.woopos_orders_select_items_to_refund)
-            WooPosRefundState.Content.RefundStep.ReviewRefund ->
-                stringResource(R.string.woopos_orders_review_refund)
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.Processing ->
-                stringResource(R.string.woopos_orders_confirm_refund_title, state.formattedTotal)
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> null
-        }
+        is WooPosRefundState.Loading,
+        is WooPosRefundState.Content -> stringResource(R.string.woopos_orders_select_items_to_refund)
         is WooPosRefundState.Error,
         is WooPosRefundState.NoRefundableItems,
         is WooPosRefundState.RefundSuccess -> null
