@@ -277,7 +277,10 @@ private fun PINSetupHeader(
                 Modifier.alpha(0f).clearAndSetSemantics {},
             )
         }
-        WooPosModalHeaderRow(state.modalHeader(chooseTitle, confirmTitle, onUIEvent, onClose))
+        WooPosModalHeaderRow(
+            state.modalHeader(chooseTitle, confirmTitle, onUIEvent, onClose),
+            Modifier.matchParentSize(),
+        )
     }
 }
 
