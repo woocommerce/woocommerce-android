@@ -299,6 +299,8 @@
     <string name="login_qr_session_replace_body">Continuing will sign you out of your current session and start a new sign-in.</string>
     <string name="login_qr_session_replace_continue">Continue and sign out</string>
     <string name="login_qr_session_replace_cancel">Cancel</string>
+    <string name="login_session_replace_current_session">Current session</string>
+    <string name="login_session_replace_new_sign_in">New sign-in</string>
 
     <string name="login_pick_store">Select store to connect</string>
     <string name="login_non_woo_stores_label">Other sites</string>
