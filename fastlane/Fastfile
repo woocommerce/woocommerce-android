@@ -987,7 +987,8 @@ platform :android do
       app_apk_path: 'WooCommerce/build/outputs/apk/vanilla/debug/WooCommerce-vanilla-debug.apk',
       tests_apk_path: 'WooCommerce/build/outputs/apk/androidTest/vanilla/debug/WooCommerce-vanilla-debug-androidTest.apk',
       use_tests_in_classes: "#{APP_PACKAGE_NAME}.e2e.tests.screenshot.ScreenshotTest",
-      reinstall_app: false,
+      # Start every locale logged out: logging out from the UI test makes it fail
+      reinstall_app: true,
       # By default, don't clear previous because we differentiate between light
       # and dark mode
       clear_previous_screenshots: options.fetch(:clear_previous_screenshots, false),
