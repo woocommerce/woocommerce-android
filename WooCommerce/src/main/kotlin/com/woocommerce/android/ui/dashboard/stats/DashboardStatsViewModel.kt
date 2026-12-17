@@ -320,7 +320,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                     }
 
-                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it)
+                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it, selectedRange)
 
                     is LoadStatsResult.VisitorsStatsError -> {
                         _visitorStatsState.value = VisitorStatsViewState.Error
@@ -380,7 +380,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onVisitorsStatsSuccess(result: LoadStatsResult.VisitorsStatsSuccess) {
+    private fun onVisitorsStatsSuccess(
+        result: LoadStatsResult.VisitorsStatsSuccess,
+        selectedRange: StatsTimeRangeSelection
+    ) {
         val isPreviousValOutdated = (_visitorStatsState.value as? VisitorStatsViewState.Content)?.isOutdated ?: false
         when {
             result.isOutdated && isPreviousValOutdated.not() -> {
@@ -392,6 +395,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         _visitorStatsState.value = VisitorStatsViewState.Content(
             stats = result.stats,
             totalVisitorCount = result.totalVisitorCount,
+            statsRangeSelection = selectedRange,
             isOutdated = result.isOutdated
         )
     }
@@ -513,6 +517,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         data class Content(
             val stats: Map<String, Int>,
             val totalVisitorCount: Int?,
+            val statsRangeSelection: StatsTimeRangeSelection,
             val isOutdated: Boolean = false
         ) : VisitorStatsViewState()
     }

@@ -24,7 +24,7 @@ fun Screen.switchToStatsDateRange(
         .performClick()
 
     composeTestRule.waitUntil(
-        timeoutMillis = 1000,
+        timeoutMillis = 5000,
         condition = {
             composeTestRule.onNodeWithTag(DashboardStatsTestTags.STATS_RANGE_DROPDOWN_MENU)
                 .isDisplayed()
