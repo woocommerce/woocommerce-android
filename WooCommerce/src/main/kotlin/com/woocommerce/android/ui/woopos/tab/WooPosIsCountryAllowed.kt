@@ -6,8 +6,6 @@ import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
 /**
- * Returns true when the selected site's country is in [WooPosSupportedCountries].
- *
  * Inside POS, card-payment availability is still checked separately from launch eligibility;
  * this gate only decides whether POS is reachable at all.
  */
