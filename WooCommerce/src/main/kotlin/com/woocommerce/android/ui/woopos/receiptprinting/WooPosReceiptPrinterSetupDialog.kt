@@ -52,6 +52,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
@@ -155,11 +157,12 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     val isFullScreen = phoneStyle.resolveFor(currentWooPosBreakpoint()) is WooPosPhoneModalStyle.FullScreen
 
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         isVisible = true,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description
         ),
-        widthFraction = 0.55f,
         phoneStyle = phoneStyle,
         header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle()),
         onDismissRequest = onDismiss,

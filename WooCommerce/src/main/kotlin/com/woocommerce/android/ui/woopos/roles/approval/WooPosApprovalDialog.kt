@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
@@ -42,7 +43,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
@@ -137,16 +137,11 @@ internal fun WooPosApprovalTabletContent(
 ) {
     val isVisible = state != null
     val shownState = rememberRetained(state)
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     WooPosDialogWrapper(
-        modifier = Modifier
-            .padding(horizontal = WooPosSpacing.Large.value)
-            .widthIn(
-                max = APPROVAL_CARD_MAX_WIDTH.toAdaptiveComponentSize() * fontScale,
-            ),
+        size = WooPosModalSize.Small,
+        height = WooPosModalHeight.Hug,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
-        widthFraction = 1f,
         header = WooPosModalHeader.None,
         onDismissRequest = { if (isVisible) onDismiss() },
     ) {
@@ -300,5 +295,4 @@ private fun WooPosApprovalWaitPreview() {
     }
 }
 
-private val APPROVAL_CARD_MAX_WIDTH = 448.dp
 private val APPROVAL_STATUS_MIN_HEIGHT = 44.dp
