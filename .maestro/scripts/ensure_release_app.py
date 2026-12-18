@@ -239,13 +239,20 @@ def validate_release_apk(path: Path) -> ApkMetadata:
     return metadata
 
 
+def install_error(output: str, fallback: str) -> str:
+    # adb prints progress such as "Performing Streamed Install" around the real cause, so
+    # the Failure [...] line wins over whichever line came last.
+    details = [line.strip() for line in output.splitlines() if line.strip()]
+    failures = [line for line in details if "Failure" in line]
+    return (failures or details or [fallback])[-1]
+
+
 def install_release_apk(device: str, path: Path) -> None:
     # Uninstall first, so the run starts from a fresh install with no data from an earlier run.
     adb(device, "uninstall", PRODUCTION_APP_ID)
     result = adb(device, "install", "-r", "-g", str(path))
     if result.returncode != 0:
-        details = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
-        raise ReleaseAppError(details[-1] if details else f"adb could not install {path.name}")
+        raise ReleaseAppError(install_error(result.stdout + result.stderr, f"adb could not install {path.name}"))
 
 
 def ensure_release_app(device: str, apk_path: Path) -> InstalledRelease:
@@ -279,10 +286,7 @@ def upgrade_to_apk(device: str, apk_path: Path) -> InstalledRelease:
             raise ReleaseAppError(
                 f"{apk_path.name} is not signed with the same key as the release; use the Play-signed APK"
             )
-        details = [line.strip() for line in output.splitlines() if line.strip()]
-        failures = [line for line in details if "Failure" in line]
-        message = failures or details or [f"adb could not install {apk_path.name} over the release"]
-        raise ReleaseAppError(message[-1])
+        raise ReleaseAppError(install_error(output, f"adb could not install {apk_path.name} over the release"))
     installed = installed_release(device)
     if installed is None or installed.version_name != metadata.version_name:
         raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")

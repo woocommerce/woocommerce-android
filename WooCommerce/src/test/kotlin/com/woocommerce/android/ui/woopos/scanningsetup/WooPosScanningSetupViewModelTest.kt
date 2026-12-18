@@ -374,6 +374,43 @@ class WooPosScanningSetupViewModelTest {
     }
 
     @Test
+    fun `given keyboard step after a scan, when Back clicked, then test step times out 10 s after Back`() =
+        runTest {
+            // GIVEN
+            val mockIntermediateStep = ScanningSetupStep.ScannerSetupInfo
+            whenever(navigator.isStillOnTestBarcodeStep(ScanningSetupStep.TestYourScanner)).thenReturn(true)
+            whenever(navigator.getTestBarcodeTimeoutStep(ScanningSetupStep.TestYourScanner))
+                .thenReturn(ScanningSetupStep.TestYourScannerTimeout)
+            whenever(navigator.getNextStep(BarcodeReaderDevice.TERA_1200, ScanningSetupStep.DeviceSelection))
+                .thenReturn(mockIntermediateStep)
+            whenever(navigator.getNextStep(BarcodeReaderDevice.TERA_1200, mockIntermediateStep))
+                .thenReturn(ScanningSetupStep.TestYourScanner)
+            whenever(
+                navigator.getNextStepForValidBarcode(BarcodeReaderDevice.TERA_1200, ScanningSetupStep.TestYourScanner)
+            ).thenReturn(ScanningSetupStep.SoftwareKeyboardSetup)
+            whenever(navigator.getPreviousStep(BarcodeReaderDevice.TERA_1200, ScanningSetupStep.SoftwareKeyboardSetup))
+                .thenReturn(ScanningSetupStep.TestYourScanner)
+            val viewModel = createViewModel()
+            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnDeviceSelected(BarcodeReaderDevice.TERA_1200))
+            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnPrimaryButtonClicked)
+            viewModel.onUiEvent(
+                WooPosScanningSetupUiEvent.OnBarcodeScanned(
+                    BarcodeInputDetector.BarcodeResult.Success(barcode = TEST_BARCODE_EAN13, scanDurationMs = 1000L)
+                )
+            )
+            advanceTimeBy(5000L)
+
+            // WHEN
+            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked)
+
+            // THEN
+            advanceTimeBy(6000L)
+            assertThat(viewModel.state.value.currentStep).isEqualTo(ScanningSetupStep.TestYourScanner)
+            advanceTimeBy(5000L)
+            assertThat(viewModel.state.value.currentStep).isEqualTo(ScanningSetupStep.TestYourScannerTimeout)
+        }
+
+    @Test
     fun `given TestYourScannerScanFailed step, when primary button clicked, then should reset to initial state`() =
         runTest {
             // GIVEN
@@ -392,7 +429,7 @@ class WooPosScanningSetupViewModelTest {
         }
 
     @Test
-    fun `given any step with secondary button, when secondary button clicked, then should delegate to navigator for previous step`() =
+    fun `given any step with Back, when Back clicked, then should delegate to navigator for previous step`() =
         runTest {
             // GIVEN
             val mockPreviousStep = ScanningSetupStep.ScannerHIDModeSetup(qrCodeImageRes = android.R.drawable.ic_delete)
@@ -413,7 +450,7 @@ class WooPosScanningSetupViewModelTest {
             )
 
             // WHEN
-            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnSecondaryButtonClicked)
+            viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBackClicked)
 
             // THEN
             assertThat(viewModel.state.value.currentStep).isEqualTo(mockPreviousStep)
@@ -466,7 +503,6 @@ class WooPosScanningSetupViewModelTest {
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_hid_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_hid_message)
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -488,7 +524,6 @@ class WooPosScanningSetupViewModelTest {
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_scanner_pair_mode_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_scanner_pair_mode_message)
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -519,7 +554,6 @@ class WooPosScanningSetupViewModelTest {
             )
         )
         assertThat(step.primaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         assertThat(step.bluetoothSettingsButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_go_to_settings)
     }
 
@@ -549,7 +583,6 @@ class WooPosScanningSetupViewModelTest {
         // THEN
         assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_test_scanner_title)
         assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_test_scanner_message)
-        assertThat(step.secondaryButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
     }
 
     @Test
@@ -611,7 +644,6 @@ class WooPosScanningSetupViewModelTest {
             R.string.woopos_scanning_setup_info_bullet_3
         )
         assertThat(step.infoTextRes).isEqualTo(R.string.woopos_scanning_setup_info_text)
-        assertThat(step.backButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         assertThat(step.nextButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_next)
     }
 
@@ -657,10 +689,9 @@ class WooPosScanningSetupViewModelTest {
             val step = viewModel.state.value.currentStep as ScanningSetupStep.ScannerSetupBarcodesOnProducts
 
             // THEN
-            assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_title)
+            assertThat(step.titleRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_header_title)
             assertThat(step.messageRes).isEqualTo(R.string.woopos_scanning_setup_barcodes_on_products_message)
             assertThat(step.doneButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_done)
-            assertThat(step.backButtonTextRes).isEqualTo(R.string.woopos_scanning_setup_button_back)
         }
 
     @Test

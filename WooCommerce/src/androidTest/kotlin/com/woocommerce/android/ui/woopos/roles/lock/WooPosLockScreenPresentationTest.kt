@@ -121,10 +121,11 @@ class WooPosLockScreenPresentationTest {
     }
 
     @Test
-    fun unavailableDisablesKeysAndShowsMessage() {
+    fun unavailableShowsRetryInsteadOfPINKeys() {
         setLockScreen(WooPosLockScreenState(isLocked = true, status = WooPosPINEntryStatus.StorageUnavailable))
 
-        composeTestRule.onNodeWithText("1").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("1").assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.retry)).assertIsEnabled()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_lock_unavailable)).assertIsDisplayed()
     }
 

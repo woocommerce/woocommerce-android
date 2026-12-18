@@ -16,6 +16,8 @@ import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUi
 import com.woocommerce.android.ui.dashboard.data.AnalyticsScheduledImportRepository
 import com.woocommerce.android.ui.dashboard.data.DashboardRepository
 import com.woocommerce.android.ui.prefs.privacy.banner.domain.ShouldShowPrivacyBanner
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.captureValues
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
@@ -28,8 +30,11 @@ import kotlinx.coroutines.flow.map
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -43,11 +48,11 @@ class DashboardViewModelTest : BaseUnitTest() {
         }
         on { get() } doReturn site
         on { getIfExists() } doReturn site
+        on { observe() } doReturn flowOf(site)
     }
     private val appPrefsWrapper: AppPrefsWrapper = mock()
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter = mock()
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
-    private val myStoreTransactionLauncher: DashboardTransactionLauncher = mock()
     private val shouldShowPrivacyBanner: ShouldShowPrivacyBanner = mock {
         on { invoke() } doReturn true
     }
@@ -76,6 +81,9 @@ class DashboardViewModelTest : BaseUnitTest() {
     private val analyticsScheduledImportRepository: AnalyticsScheduledImportRepository = mock {
         on { observeIsEnabled() } doReturn flowOf(false)
     }
+    private val featureFlagRepository: FeatureFlagRepository = mock {
+        on { isEnabled(any()) } doReturn false
+    }
     private lateinit var viewModel: DashboardViewModel
 
     suspend fun setup(prepareMocks: suspend () -> Unit) {
@@ -84,7 +92,6 @@ class DashboardViewModelTest : BaseUnitTest() {
         viewModel = DashboardViewModel(
             savedState = SavedStateHandle(),
             appPrefsWrapper = appPrefsWrapper,
-            dashboardTransactionLauncher = myStoreTransactionLauncher,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
             usageTracksEventEmitter = usageTracksEventEmitter,
             resourceProvider = resourceProvider,
@@ -95,8 +102,44 @@ class DashboardViewModelTest : BaseUnitTest() {
             pushNotificationRegistrationStatus = pushNotificationRegistrationStatus,
             shouldShowEnablePushNotificationsUi = shouldShowEnablePushNotificationsUi,
             feedbackPrefs = feedbackPrefs,
+            featureFlagRepository = featureFlagRepository,
         )
     }
+
+    @Test
+    fun `given analytics cards redesign flag is on, when created, then isAnalyticsCardsRedesignEnabled is true`() =
+        testBlocking {
+            setup {
+                whenever(featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)).thenReturn(true)
+            }
+
+            assertThat(viewModel.isAnalyticsCardsRedesignEnabled).isTrue()
+        }
+
+    @Test
+    fun `given analytics cards redesign flag is off, when created, then isAnalyticsCardsRedesignEnabled is false`() =
+        testBlocking {
+            setup {
+                whenever(featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)).thenReturn(false)
+            }
+
+            assertThat(viewModel.isAnalyticsCardsRedesignEnabled).isFalse()
+        }
+
+    @Test
+    fun `given analytics cards redesign flag is off at creation, when the flag turns on, then it stays false`() =
+        testBlocking {
+            var isFlagOn = false
+            setup {
+                whenever(featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN))
+                    .thenAnswer { isFlagOn }
+            }
+
+            isFlagOn = true
+
+            assertThat(viewModel.isAnalyticsCardsRedesignEnabled).isFalse()
+            verify(featureFlagRepository, times(1)).isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
+        }
 
     @Test
     fun `when the toolbar is collapsed, then isToolbarExpanded is false`() = testBlocking {
@@ -329,6 +372,29 @@ class DashboardViewModelTest : BaseUnitTest() {
             viewState.widgets.first { it is DashboardViewModel.DashboardWidgetUiModel.ShareStoreWidget }
         assertThat(shareStoreCard.isVisible).isFalse()
     }
+
+    @Test
+    fun `given the selected site is reset, when widgets change, then the selected site is not read`() =
+        testBlocking {
+            // GIVEN
+            val siteFlow = MutableStateFlow<SiteModel?>(SiteModel().apply { url = "https://example.com" })
+            val widgetsFlow = MutableStateFlow(DEFAULT_WIDGETS_WITHOUT_AI)
+            setup {
+                whenever(selectedSite.observe()).thenReturn(siteFlow)
+                whenever(dashboardRepository.widgets).thenReturn(widgetsFlow)
+            }
+            val states = viewModel.dashboardCardsState.captureValues()
+            val stateBeforeReset = states.last()
+            clearInvocations(selectedSite)
+
+            // WHEN
+            siteFlow.value = null
+            widgetsFlow.value = DEFAULT_WIDGETS_WITHOUT_AI.reversed()
+
+            // THEN
+            verify(selectedSite, never()).get()
+            assertThat(states.last()).isEqualTo(stateBeforeReset)
+        }
 
     @Test
     fun `when feedback is due, then show the feedback card`() = testBlocking {

@@ -24,6 +24,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemList
@@ -121,11 +122,15 @@ private fun ProductsList(
                 }
 
                 is WooPosProductsViewState.Loading -> WooPosItemsLoadingIndicator(
-                    modifier = Modifier.padding(top = WooPosSpacing.Large.value)
+                    modifier = Modifier
+                        .padding(horizontal = WooPosSpacing.Medium.value)
+                        .padding(top = WooPosSpacing.Large.value)
                 )
 
                 is WooPosProductsViewState.Empty -> WooPosEmptyScreen(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = WooPosSpacing.Medium.value),
                     title = stringResource(id = R.string.woopos_products_empty_list_title),
                     message = stringResource(id = R.string.woopos_products_empty_list_message),
                     contentDescription = stringResource(id = R.string.woopos_products_empty_list_image_description),
@@ -151,7 +156,9 @@ private fun Content(
     onCustomAmountEntryRowClicked: () -> Unit,
 ) {
     WooPosItemList(
-        modifier = Modifier.padding(top = WooPosSpacing.XSmall.value),
+        modifier = Modifier
+            .padding(horizontal = WooPosSpacing.Medium.value)
+            .padding(top = WooPosSpacing.XSmall.value),
         state = itemsState,
         listState = listState,
         headerContent = {
@@ -179,6 +186,7 @@ fun ProductsError(onRetryClicked: () -> Unit) {
         WooPosErrorScreen(
             message = stringResource(id = R.string.woopos_products_loading_error_title),
             reason = stringResource(id = R.string.woopos_products_loading_error_message),
+            iconSize = WooPosComponentSize.Small.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(id = R.string.woopos_products_loading_error_retry_button),
                 click = onRetryClicked

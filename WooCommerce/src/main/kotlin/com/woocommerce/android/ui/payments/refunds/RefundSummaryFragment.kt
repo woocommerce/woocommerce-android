@@ -23,6 +23,7 @@ import com.woocommerce.android.ui.main.MainActivity.Companion.BackPressListener
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam
 import com.woocommerce.android.ui.payments.refunds.IssueRefundViewModel.IssueRefundEvent.ShowRefundConfirmation
 import com.woocommerce.android.ui.payments.refunds.RefundSummaryViewModel.NavigateToCardReaderScreen
+import com.woocommerce.android.ui.payments.refunds.RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackbar
@@ -81,7 +82,6 @@ class RefundSummaryFragment : BaseFragment(R.layout.fragment_refund_summary), Ba
     private fun setupUiStateObservers() {
         viewModel.refundSummaryStateLiveData.observe(viewLifecycleOwner) { old, new ->
             new.isFormEnabled?.takeIfNotEqualTo(old?.isFormEnabled) {
-                binding.refundSummaryBtnRefund.isEnabled = new.isFormEnabled
                 binding.refundSummaryReason.isEnabled = new.isFormEnabled
             }
             new.isSubmitButtonEnabled.takeIfNotEqualTo(old?.isSubmitButtonEnabled) {
@@ -152,6 +152,10 @@ class RefundSummaryFragment : BaseFragment(R.layout.fragment_refund_summary), Ba
                     findNavController().navigateSafely(action)
                 }
 
+                is ShowRefundSentOrderUpdateFailed -> findNavController().navigateSafely(
+                    RefundSummaryFragmentDirections.actionRefundSummaryFragmentToRefundSentOrderUpdateFailedDialog()
+                )
+
                 else -> event.isHandled = false
             }
         }
@@ -163,6 +167,13 @@ class RefundSummaryFragment : BaseFragment(R.layout.fragment_refund_summary), Ba
             entryId = R.id.refundSummaryFragment
         ) {
             viewModel.onRefundConfirmed(true)
+        }
+
+        handleDialogNotice(
+            key = RefundSentOrderUpdateFailedDialog.REFUND_SENT_ORDER_UPDATE_FAILED_NOTICE,
+            entryId = R.id.refundSummaryFragment
+        ) {
+            viewModel.onRefundSentOrderUpdateFailedAcknowledged()
         }
 
         handleDialogNotice(

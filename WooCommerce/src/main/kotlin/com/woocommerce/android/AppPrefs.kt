@@ -256,7 +256,11 @@ object AppPrefs {
         STORE_SUGGESTION_ROLLOUT_BUCKET,
 
         // Anonymous device id sent in remote feature flag requests to keep rollout bucketing stable
-        REMOTE_FEATURE_FLAGS_DEVICE_ID
+        REMOTE_FEATURE_FLAGS_DEVICE_ID,
+
+        REMOTE_CONFIG_SAVED_CONFIG,
+
+        REMOTE_CONFIG_OVERRIDES
     }
 
     fun init(context: Context) {
@@ -405,6 +409,14 @@ object AppPrefs {
     var remoteFeatureFlagsDeviceId: String
         get() = getString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, "")
         set(value) = setString(UndeletablePrefKey.REMOTE_FEATURE_FLAGS_DEVICE_ID, value)
+
+    var remoteConfigSavedConfig: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_SAVED_CONFIG, value)
+
+    var remoteConfigOverrides: String
+        get() = getString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, "")
+        set(value) = setString(UndeletablePrefKey.REMOTE_CONFIG_OVERRIDES, value)
 
     var isInstallReferrerChecked: Boolean
         get() = getBoolean(UndeletablePrefKey.INSTALL_REFERRER_CHECKED, false)

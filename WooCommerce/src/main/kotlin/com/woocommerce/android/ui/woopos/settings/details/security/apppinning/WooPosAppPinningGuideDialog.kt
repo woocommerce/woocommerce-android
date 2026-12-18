@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +44,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
@@ -70,16 +72,17 @@ fun WooPosAppPinningGuideDialog(
     var shownSlide by remember { mutableStateOf(WooPosAppPinningGuideSlide.SEARCH_SETTINGS) }
     if (slide != null) shownSlide = slide
     WooPosDialogWrapper(
-        widthFraction = 0.55f,
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Fixed,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
-        phoneStyle = WooPosPhoneModalStyle.FullScreen(title),
-        onCloseClick = onDismissRequest,
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = title),
         onDismissRequest = onDismissRequest,
+        keepBehindLock = true,
     ) {
         GuideContent(
             slide = shownSlide,
-            title = title,
             isPhone = isPhone,
             onSlideChange = { if (slide != null) onSlideChange(it) },
             onClose = onDismissRequest,
@@ -90,7 +93,6 @@ fun WooPosAppPinningGuideDialog(
 @Composable
 private fun GuideContent(
     slide: WooPosAppPinningGuideSlide,
-    title: String,
     isPhone: Boolean,
     onSlideChange: (WooPosAppPinningGuideSlide) -> Unit,
     onClose: () -> Unit,
@@ -103,7 +105,6 @@ private fun GuideContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
-        if (!isPhone) GuideHeader(title)
         Column(
             modifier = Modifier
                 .weight(1f, fill = isPhone)
@@ -188,17 +189,6 @@ private fun Context.openDeviceSettings() {
     if (!opened) Toast.makeText(this, R.string.woopos_app_pinning_guide_settings_unavailable, Toast.LENGTH_LONG).show()
 }
 
-@Composable
-private fun GuideHeader(title: String) {
-    WooPosText(
-        text = title,
-        style = WooPosTypography.Heading,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().semantics { heading() },
-    )
-}
-
 /** Both arrows always take their place, so the illustration stays where it is on the first and last slides. */
 @Composable
 private fun SlideArrow(
@@ -240,9 +230,9 @@ private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
 
 private val WooPosAppPinningGuideSlide.caption: Int
     @StringRes get() = when (this) {
-        WooPosAppPinningGuideSlide.SEARCH_SETTINGS -> R.string.woopos_app_pinning_guide_search_caption
-        WooPosAppPinningGuideSlide.TURN_ON -> R.string.woopos_app_pinning_guide_turn_on_caption
-        WooPosAppPinningGuideSlide.PIN_APP -> R.string.woopos_app_pinning_guide_pin_caption
+        WooPosAppPinningGuideSlide.SEARCH_SETTINGS -> R.string.woopos_app_pinning_guide_search_names_caption
+        WooPosAppPinningGuideSlide.TURN_ON -> R.string.woopos_app_pinning_guide_device_lock_caption
+        WooPosAppPinningGuideSlide.PIN_APP -> R.string.woopos_app_pinning_guide_pin_woo_caption
     }
 
 private const val HALF_TURN_DEGREES = 180f

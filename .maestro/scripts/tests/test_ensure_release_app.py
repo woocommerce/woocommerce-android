@@ -150,6 +150,30 @@ class EnsureReleaseAppTests(unittest.TestCase):
         self.assertEqual(result.source, "GitHub release 25.4")
         install.assert_called_once_with("emulator-5554", apk)
 
+    def install(self, install_result):
+        uninstall_result = release_app.subprocess.CompletedProcess([], 0, "Success\n", "")
+        with patch.object(release_app, "adb", side_effect=[uninstall_result, install_result]):
+            release_app.install_release_apk("emulator-5554", Path("WooCommerce-26.2-rc-1-universal.apk"))
+
+    def test_install_failure_shows_the_failure_line_not_the_progress_line(self) -> None:
+        # adb prints its progress on stdout and the failure on stderr.
+        result = release_app.subprocess.CompletedProcess(
+            [],
+            1,
+            "Performing Streamed Install\n",
+            "adb: failed to install WooCommerce-26.2-rc-1-universal.apk: "
+            "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location]\n",
+        )
+
+        with self.assertRaisesRegex(release_app.ReleaseAppError, "INSTALL_FAILED_INSUFFICIENT_STORAGE"):
+            self.install(result)
+
+    def test_install_failure_without_a_failure_line_shows_the_last_error_line(self) -> None:
+        result = release_app.subprocess.CompletedProcess([], 1, "Performing Streamed Install\n", "adb: device offline\n")
+
+        with self.assertRaisesRegex(release_app.ReleaseAppError, "adb: device offline"):
+            self.install(result)
+
     def upgrade(self, install_result, installed_version="25.8"):
         metadata = release_app.ApkMetadata("com.woocommerce.android", "25.8", False)
         installed = release_app.ApkMetadata("com.woocommerce.android", installed_version, False)

@@ -6,6 +6,7 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINAuthenticator
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINHash
 import com.woocommerce.android.util.CoroutineDispatchers
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
@@ -24,9 +25,13 @@ internal class WooPosLocalRateLimiterTestFixture(private val dispatchers: Corout
     var pinReadGate: CompletableDeferred<Unit>? = null
     var pinReads = 0
     val store: WooPosLocalPINStore = mock()
+    val lockSettings: WooPosLockSettings = mock {
+        on { preferences(any()) }.thenReturn(flowOf(WooPosLockPreferences()))
+    }
 
     init {
         runBlocking {
+            whenever(lockSettings.setPOSActive(any(), any(), any())).thenReturn(true)
             whenever(store.getPINs(any())).doSuspendableAnswer {
                 pinReads++
                 pinReadGate?.await()
