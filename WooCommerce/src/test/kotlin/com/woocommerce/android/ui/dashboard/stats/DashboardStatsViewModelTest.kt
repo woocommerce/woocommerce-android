@@ -11,6 +11,7 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
@@ -125,7 +126,7 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             parentViewModel = parentViewModel,
             selectedSite = selectedSite,
             getStats = getStats,
-            statsRepository = statsRepository,
+            orderDateTypeRepository = AnalyticsOrderDateTypeRepository(statsRepository, selectedSite),
             analyticsTrackerWrapper = analyticsTrackerWrapper,
             appPrefsWrapper = appPrefsWrapper,
             customDateRangeDataStore = customDateRangeDataStore,

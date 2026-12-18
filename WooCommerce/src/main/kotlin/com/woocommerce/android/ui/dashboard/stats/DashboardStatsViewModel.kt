@@ -26,7 +26,6 @@ import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
 import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
-import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
 import com.woocommerce.android.ui.dashboard.domain.ObserveLastUpdate
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult
@@ -70,7 +69,6 @@ class DashboardStatsViewModel @AssistedInject constructor(
     @Assisted private val parentViewModel: DashboardViewModel,
     private val selectedSite: SelectedSite,
     private val getStats: GetStats,
-    statsRepository: StatsRepository,
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore,
     getSelectedDateRange: GetSelectedRangeForDashboardStats,
     private val appPrefsWrapper: AppPrefsWrapper,
@@ -83,8 +81,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
     val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     val dateUtils: DateUtils,
     val currencyFormatter: CurrencyFormatter,
-    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository =
-        AnalyticsOrderDateTypeRepository(statsRepository, selectedSite)
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) : ScopedViewModel(savedStateHandle) {
     private val selectedDateRange = getSelectedDateRange()
         .onEach {
