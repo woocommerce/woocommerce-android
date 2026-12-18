@@ -150,29 +150,42 @@ private fun OrderDetailSimpleProductRow(
             .fillMaxWidth()
             .testTag(OrderDetailTestTags.productRow(item.itemId)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = { callbacks.onProductClicked(item) })
-                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4)
-                .testTag(OrderDetailTestTags.productClickable(item.itemId)),
-            verticalAlignment = Alignment.Top,
-        ) {
-            OrderDetailProductInfo(item = item, imageSize = PRODUCT_THUMBNAIL_SIZE)
-            Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
-            Text(
-                text = item.formattedTotal,
-                style = WooTheme.text.bodyLarge.emphasized,
-                color = WooTheme.colors.surface.onDefault,
-                textAlign = TextAlign.End,
-                modifier = Modifier.testTag(OrderDetailTestTags.PRODUCT_ITEM_TOTAL),
-            )
-        }
+        OrderDetailProductItemRow(
+            item = item,
+            onClick = { callbacks.onProductClicked(item) },
+            modifier = Modifier.testTag(OrderDetailTestTags.productClickable(item.itemId)),
+        )
         if (item.hasAddons) {
             OrderDetailAddonsRow(
                 onClick = { callbacks.onViewAddonsClicked(item.itemId) },
             )
         }
+    }
+}
+
+@Composable
+internal fun OrderDetailProductItemRow(
+    item: OrderDetailProductItemUi,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4)
+            .then(modifier),
+        verticalAlignment = Alignment.Top,
+    ) {
+        OrderDetailProductInfo(item = item, imageSize = PRODUCT_THUMBNAIL_SIZE)
+        Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
+        Text(
+            text = item.formattedTotal,
+            style = WooTheme.text.bodyLarge.emphasized,
+            color = WooTheme.colors.surface.onDefault,
+            textAlign = TextAlign.End,
+            modifier = Modifier.testTag(OrderDetailTestTags.PRODUCT_ITEM_TOTAL),
+        )
     }
 }
 

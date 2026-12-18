@@ -15,10 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -28,7 +31,13 @@ import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.component.WooBadge
 import com.woocommerce.android.ui.compose.designsystem.component.WooBadgeDefaults
 import com.woocommerce.android.ui.compose.designsystem.component.WooDivider
+import com.woocommerce.android.ui.compose.designsystem.component.WooIconButton
+import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenu
+import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuItem
+import com.woocommerce.android.ui.compose.designsystem.icons.AngleDown
+import com.woocommerce.android.ui.compose.designsystem.icons.AngleUp
 import com.woocommerce.android.ui.compose.designsystem.icons.CircleInfo
+import com.woocommerce.android.ui.compose.designsystem.icons.Ellipsis
 import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 import com.woocommerce.android.ui.orders.details.OrderDetailStatusUiState
 import com.woocommerce.android.ui.orders.list.toOrderStatusBadgeContainerColorRes
@@ -84,6 +93,7 @@ internal fun OrderDetailKeyValueRow(
     modifier: Modifier = Modifier,
     supportingText: String? = null,
     emphasized: Boolean = false,
+    valueColor: Color = WooTheme.colors.surface.onDefault,
 ) {
     val textStyle = if (emphasized) WooTheme.text.bodyLarge.emphasized else WooTheme.text.bodyLarge.regular
     Column(
@@ -106,7 +116,7 @@ internal fun OrderDetailKeyValueRow(
             Text(
                 text = value,
                 style = textStyle,
-                color = WooTheme.colors.surface.onDefault,
+                color = valueColor,
                 textAlign = TextAlign.End,
                 modifier = Modifier
                     .weight(1f)
@@ -118,6 +128,87 @@ internal fun OrderDetailKeyValueRow(
                 text = supportingText,
                 style = WooTheme.text.bodySmall.regular,
                 color = WooTheme.colors.surface.onVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun OrderDetailExpandToggleRow(
+    label: String,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics {
+                if (isExpanded) {
+                    collapse(action = {
+                        onToggle()
+                        true
+                    })
+                } else {
+                    expand(action = {
+                        onToggle()
+                        true
+                    })
+                }
+            }
+            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = WooTheme.text.labelLarge.emphasized,
+            color = WooTheme.colors.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = if (isExpanded) WooIcons.Regular.AngleUp else WooIcons.Regular.AngleDown,
+            contentDescription = null,
+            tint = WooTheme.colors.primary,
+            modifier = Modifier.size(WooTheme.iconSize.size18),
+        )
+    }
+}
+
+@Composable
+internal fun OrderDetailTrackingOverflowMenu(
+    trackingNumber: String,
+    trackingLink: String,
+    contentDescription: String,
+    onCopyTrackingNumber: (String) -> Unit,
+    onTrackShipment: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    WooOverflowMenu(
+        trigger = { onOpen ->
+            WooIconButton(
+                imageVector = WooIcons.Regular.Ellipsis,
+                contentDescription = contentDescription,
+                onClick = onOpen,
+                modifier = modifier,
+            )
+        },
+    ) { dismiss ->
+        WooOverflowMenuItem(
+            text = stringResource(R.string.orderdetail_copy_tracking_number),
+            onClick = {
+                dismiss()
+                onCopyTrackingNumber(trackingNumber)
+            },
+        )
+        if (trackingLink.isNotEmpty()) {
+            WooOverflowMenuItem(
+                text = stringResource(R.string.orderdetail_track_shipment),
+                onClick = {
+                    dismiss()
+                    onTrackShipment(trackingLink)
+                },
             )
         }
     }
