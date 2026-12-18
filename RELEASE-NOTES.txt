@@ -16,6 +16,7 @@
 - [*] Products: the product list no longer crashes when a product's downloadable file has a name that isn't text [https://github.com/woocommerce/woocommerce-android/pull/17063]
 - [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
 - [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
+- [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
 - [**] Card payments on Canadian WooPayments stores: the card reader is now ready faster, because the app no longer makes an extra request to the store before every payment [https://github.com/woocommerce/woocommerce-android/pull/17105]
 

@@ -55,29 +55,34 @@ class WooPosApprovalViewModel @Inject constructor(
         }
     }
 
-    internal fun requestApproval(
-        action: WooPosApprovalAction,
-        onAllowed: () -> Unit,
-    ) {
-        if (pending != null) return
-        if (accessSession.allows(action.capability)) {
-            onAllowed()
-            return
-        }
-        beginApproval(action) {
+    internal fun requestApproval(action: WooPosApprovalAction, onDiscard: () -> Unit, onAllowed: () -> Unit) {
+        if (pending != null) return onDiscard()
+        if (accessSession.allows(action.capability)) return onAllowed()
+        beginApproval(action, onDiscard) {
             onAllowed()
             true
         }
     }
 
-    internal fun requestFreshApproval(action: WooPosApprovalAction, onApproved: suspend () -> Boolean) {
-        if (pending != null || !accessSession.allows(action.capability)) return
-        beginApproval(action, onApproved)
+    internal fun requestApproval(
+        action: WooPosApprovalAction,
+        onAllowed: () -> Unit,
+    ) {
+        requestApproval(action, {}, onAllowed)
     }
 
-    private fun beginApproval(action: WooPosApprovalAction, perform: suspend () -> Boolean) {
-        val scope = accessSession.approvalScope() ?: return
-        val request = PendingAction(scope, action, accessSession.approvalAnalyticsProperties(), perform)
+    internal fun requestFreshApproval(action: WooPosApprovalAction, onApproved: suspend () -> Boolean) {
+        if (pending != null || !accessSession.allows(action.capability)) return
+        beginApproval(action, perform = onApproved)
+    }
+
+    private fun beginApproval(
+        action: WooPosApprovalAction,
+        onDiscard: () -> Unit = {},
+        perform: suspend () -> Boolean,
+    ) {
+        val scope = accessSession.approvalScope() ?: return onDiscard()
+        val request = PendingAction(scope, action, accessSession.approvalAnalyticsProperties(), perform, onDiscard)
         pending = request
         _state.value = WooPosApprovalState(action, WooPosPINEntryStatus.Initializing)
         job = viewModelScope.launch {
@@ -179,6 +184,7 @@ class WooPosApprovalViewModel @Inject constructor(
 
     internal fun dismiss() {
         job?.cancel()
+        pending?.onDiscard?.invoke()
         clear()
     }
 
@@ -225,6 +231,7 @@ class WooPosApprovalViewModel @Inject constructor(
         val action: WooPosApprovalAction,
         val requesterProperties: Map<String, Any>,
         val perform: suspend () -> Boolean,
+        val onDiscard: () -> Unit,
     )
 }
 

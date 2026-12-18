@@ -27,10 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWindow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
@@ -43,7 +42,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_TABLET_KEY_SIZE
@@ -66,24 +64,17 @@ internal fun WooPosApprovalDialog(
     state: WooPosApprovalState?,
     onUIEvent: (WooPosApprovalUIEvent) -> Unit,
 ) {
+    if (state == null) return
     val onDismiss = {
-        if (state?.canDismiss == true) onUIEvent(WooPosApprovalUIEvent.DismissRequested)
+        if (state.canDismiss) onUIEvent(WooPosApprovalUIEvent.DismissRequested)
     }
-    if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        if (state == null) return
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(
-                dismissOnClickOutside = false,
-                dismissOnBackPress = state.canDismiss,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
+    val phone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
+    WooPosDialogWindow(onDismiss, dismissOnBackPress = state.canDismiss) {
+        if (phone) {
             WooPosApprovalPhoneContent(state, onUIEvent, onDismiss)
+        } else {
+            WooPosApprovalTabletContent(state, onUIEvent, onDismiss)
         }
-    } else {
-        WooPosApprovalTabletContent(state, onUIEvent, onDismiss)
     }
 }
 
@@ -94,7 +85,7 @@ internal fun WooPosApprovalPhoneContent(
     onDismiss: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxSize().reportWooPosUserActivity(),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
         val title = stringResource(R.string.woopos_approval_required)
