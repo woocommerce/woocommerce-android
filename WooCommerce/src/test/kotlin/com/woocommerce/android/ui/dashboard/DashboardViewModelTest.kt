@@ -1103,6 +1103,10 @@ class DashboardViewModelTest : BaseUnitTest() {
         viewModel.onAnalyticsHubClicked()
 
         // THEN
+        verify(analyticsTrackerWrapper).track(
+            eq(AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED),
+            any<Map<String, *>>()
+        )
         verify(analyticsTrackerWrapper, never()).track(
             eq(AnalyticsEvent.DASHBOARD_SEE_MORE_ANALYTICS_TAPPED),
             any<Map<String, *>>()
