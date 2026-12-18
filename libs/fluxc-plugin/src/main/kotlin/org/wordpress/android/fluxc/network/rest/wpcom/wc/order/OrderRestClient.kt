@@ -30,6 +30,7 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.order.OrderRestClient.C
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.toWooError
 import org.wordpress.android.fluxc.persistence.entity.OrderEntity
 import org.wordpress.android.fluxc.persistence.entity.OrderNoteEntity
+import org.wordpress.android.fluxc.store.RecentOrderCreations
 import org.wordpress.android.fluxc.store.WCOrderStore
 import org.wordpress.android.fluxc.store.WCOrderStore.AddOrderShipmentTrackingResponsePayload
 import org.wordpress.android.fluxc.store.WCOrderStore.BulkUpdateOrderStatusResponsePayload
@@ -62,7 +63,8 @@ class OrderRestClient @Inject constructor(
     private val dispatcher: Dispatcher,
     private val orderDtoMapper: OrderDtoMapper,
     private val wooNetwork: WooNetwork,
-    private val coroutineEngine: CoroutineEngine
+    private val coroutineEngine: CoroutineEngine,
+    private val recentOrderCreations: RecentOrderCreations,
 ) {
     suspend fun fetchOrdersSync(
         site: SiteModel,
@@ -501,6 +503,7 @@ class OrderRestClient @Inject constructor(
         site: SiteModel,
         updatePayload: Map<String, Any>
     ): RemoteOrderPayload.Updating {
+        recentOrderCreations.discard(site.localId(), orderToUpdate.orderId)
         val url = WOOCOMMERCE.orders.id(orderToUpdate.orderId).pathV3
 
         val response = wooNetwork.executePutGsonRequest(
@@ -872,8 +875,11 @@ class OrderRestClient @Inject constructor(
             body = body
         )
 
+        val receivedAt = recentOrderCreations.elapsedRealtimeNanos()
         return response.toWooPayload { orderDto ->
-            orderDtoMapper.toDatabaseEntity(orderDto, site.localId()).first
+            orderDtoMapper.toDatabaseEntity(orderDto, site.localId()).first.also {
+                recentOrderCreations.record(it, receivedAt)
+            }
         }
     }
 
@@ -886,6 +892,7 @@ class OrderRestClient @Inject constructor(
         request: UpdateOrderRequest,
         orderCurrency: String? = null
     ): WooPayload<OrderEntity> {
+        recentOrderCreations.discard(site.localId(), orderId)
         val url = WOOCOMMERCE.orders.id(orderId).pathV3
         val body = request.toNetworkRequest()
 

@@ -62,6 +62,7 @@ import com.woocommerce.android.ui.payments.cardreader.payment.TerminalPaymentPre
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState.CardReaderInteracRefundState
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState.CardReaderPaymentState
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState.CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment
+import com.woocommerce.android.ui.payments.cardreader.payment.matchesPayment
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptShare
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
@@ -144,6 +145,7 @@ class CardReaderPaymentController(
     private var paymentFlowJob: Job? = null
     private var refundFlowJob: Job? = null
     private var paymentDataForRetry: PaymentData? = null
+    private var paymentOrder: Order? = null
     private var cardDetails: CardDetails? = null
 
     private var refetchOrderJob: Job? = null
@@ -171,6 +173,9 @@ class CardReaderPaymentController(
         if (cardReaderManager.readerStatus.value is CardReaderStatus.Connected) {
             startFlowWhenReaderConnected()
         } else {
+            if (paymentOrRefund is CardReaderFlowParam.PaymentOrRefund.Payment) {
+                orderRepository.discardCreatedOrder(paymentOrRefund.orderId)
+            }
             exitWithSnackbar(R.string.card_reader_payment_reader_not_connected)
         }
 
@@ -233,29 +238,35 @@ class CardReaderPaymentController(
             if (isRetry) {
                 delay(ARTIFICIAL_RETRY_DELAY)
             }
-            fetchOrder()?.let { order ->
-                cardReaderTrackingInfoKeeper.setCurrency(order.currency)
-
-                if (!paymentCollectibilityChecker.isCollectable(order, allowCancelledStatus)) {
-                    exitWithSnackbar(R.string.card_reader_payment_order_paid_payment_cancelled)
-                    return@launch
-                }
-                launch {
-                    isTTPPaymentInProgress.set(cardReaderType == CardReaderType.BUILT_IN)
-                    collectPaymentFlow(cardReaderManager, order)
-                }
-                launch {
-                    listenForBluetoothCardReaderMessages()
-                }
-            } ?: run {
-                tracker.trackPaymentFailed("Fetching order failed")
-                _paymentState.value = paymentStateProvider.provideNonCancellableFailedPaymentState(
-                    cardReaderType = cardReaderType,
-                    errorType = PaymentFlowError.FetchingOrderFailed,
-                    onRetry = { initPaymentFlow(isRetry = true) },
-                )
+            val created = if (isRetry) null else orderRepository.takeCreatedOrderForPayment(paymentOrRefund.orderId)
+            val order = collectibleOrder(created) { initPaymentFlow(isRetry = true) } ?: return@launch
+            launch {
+                isTTPPaymentInProgress.set(cardReaderType == CardReaderType.BUILT_IN)
+                collectPaymentFlow(order, fromCreation = created != null)
+            }
+            launch {
+                listenForBluetoothCardReaderMessages()
             }
         }
+    }
+
+    private suspend fun collectibleOrder(created: Order?, onRetry: () -> Unit): Order? {
+        val order = created ?: fetchOrder()
+        if (order == null) {
+            tracker.trackPaymentFailed("Fetching order failed")
+            _paymentState.value = paymentStateProvider.provideNonCancellableFailedPaymentState(
+                cardReaderType = cardReaderType,
+                errorType = PaymentFlowError.FetchingOrderFailed,
+                onRetry = onRetry,
+            )
+            return null
+        }
+        cardReaderTrackingInfoKeeper.setCurrency(order.currency)
+        if (!paymentCollectibilityChecker.isCollectable(order, allowCancelledStatus)) {
+            exitWithSnackbar(R.string.card_reader_payment_order_paid_payment_cancelled)
+            return null
+        }
+        return order
     }
 
     private fun initRefundFlow(isRetry: Boolean) {
@@ -301,7 +312,15 @@ class CardReaderPaymentController(
         paymentFlowJob = scope.launch {
             _paymentState.value = CardReaderPaymentState.LoadingData(::onCancelPaymentFlow)
             delay(ARTIFICIAL_RETRY_DELAY)
-            val previousStatusKey = orderRepository.getOrderById(orderId)?.status?.value
+            val order = collectibleOrder(created = null) {
+                retry(orderId, billingEmail, paymentData, amountLabel, onPaymentSucceeded)
+            } ?: return@launch
+            val original = paymentOrder
+            if (original == null || order.id != orderId || !order.matchesPayment(original)) {
+                exitWithSnackbar(R.string.card_reader_payment_failed_canceled)
+                return@launch
+            }
+            val previousStatusKey = order.status.value
             cardReaderManager.retryCollectPayment(orderId, paymentData).collect { paymentStatus ->
                 onPaymentStatusChanged(
                     orderId, previousStatusKey, billingEmail, paymentStatus, amountLabel, onPaymentSucceeded
@@ -314,10 +333,25 @@ class CardReaderPaymentController(
         initRefundFlow(isRetry = true)
     }
 
-    private suspend fun collectPaymentFlow(cardReaderManager: CardReaderManager, order: Order) {
-        val customerEmail = order.billingAddress.email
+    private suspend fun collectPaymentFlow(initialOrder: Order, fromCreation: Boolean) {
         val site = selectedSite.get()
         val countryCode = getStoreCountryCode()
+        val preparation = terminalPaymentPreparationResolver.resolve(
+            countryCode = countryCode,
+            site = site,
+            onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
+        )
+        val order = if (fromCreation && !orderRepository.confirmCreatedOrderForPayment(initialOrder.id)) {
+            collectibleOrder(created = null) { initPaymentFlow(isRetry = true) } ?: return
+        } else {
+            initialOrder
+        }
+        if (!order.matchesPayment(initialOrder)) {
+            exitWithSnackbar(R.string.card_reader_payment_failed_canceled)
+            return
+        }
+        paymentOrder = order
+        val customerEmail = order.billingAddress.email
         val rawStatementDescriptor = appPrefs.getCardReaderStatementDescriptor(
             localSiteId = site.id,
             remoteSiteId = site.siteId,
@@ -344,11 +378,7 @@ class CardReaderPaymentController(
                 ),
                 channel = determinePaymentChannel(paymentOrRefund),
                 cardPresentCaptureMethod = TerminalPaymentIntentConfig.cardPresentCaptureMethod(countryCode),
-                terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
-                    countryCode = countryCode,
-                    site = site,
-                    onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
-                ),
+                terminalPaymentPreparation = preparation,
             )
         ).collect { paymentStatus ->
             onPaymentStatusChanged(

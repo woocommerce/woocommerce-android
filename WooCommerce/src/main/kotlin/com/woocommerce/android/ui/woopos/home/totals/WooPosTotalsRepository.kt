@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.store.RecentOrderCreations
 import org.wordpress.android.fluxc.store.WCOrderStore
 import java.math.BigDecimal
 import java.util.Date
@@ -36,8 +37,11 @@ class WooPosTotalsRepository @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val variationMapper: WooPosVariationMapper,
     private val couponRepository: CouponRepository,
+    private val recentOrderCreations: RecentOrderCreations,
 ) {
     private var orderCreationJob: Deferred<Result<Order>>? = null
+
+    fun discardCreatedOrder(orderId: Long) = recentOrderCreations.discard(selectedSite.get().localId(), orderId)
 
     suspend fun createOrderFromCartItems(
         itemClickedDataList: List<WooPosItemsViewModel.ItemClickedData>

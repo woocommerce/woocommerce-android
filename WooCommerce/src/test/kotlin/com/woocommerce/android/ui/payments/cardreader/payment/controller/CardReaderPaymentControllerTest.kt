@@ -84,6 +84,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -94,6 +95,7 @@ import org.junit.Test
 import org.mockito.ArgumentMatchers.anyFloat
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
@@ -110,6 +112,7 @@ import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
+import java.util.Date
 import kotlin.reflect.KMutableProperty0
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -159,6 +162,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         createController()
         whenever(cardReaderManager.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.Connected(mock())))
         whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(mockedOrder)
+        whenever(orderRepository.confirmCreatedOrderForPayment(ORDER_ID)).thenReturn(true)
         whenever(orderRepository.getOrderById(any())).thenReturn(mockedOrder)
 
         whenever(mockedOrder.total).thenReturn(DUMMY_TOTAL)
@@ -241,6 +245,142 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             crashLogging = crashLogging,
         )
     }
+
+    @Test
+    fun `given a failed capture, when the immediate retry finds a paid order, then it never retries the intent`() =
+        testBlocking {
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(
+                flow {
+                    emit(CapturingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                }
+            )
+            controller.start()
+            val paid = Order.getEmptyOrder(Date(), Date()).copy(id = ORDER_ID, datePaid = Date(), currency = "GBP")
+            whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(paid)
+            whenever(paymentCollectibilityChecker.isCollectable(eq(paid), any())).thenReturn(false)
+
+            val failed = controller.paymentState.value as CardReaderPaymentState.PaymentFailed
+            requireNotNull(failed.onRetry).invoke()
+            advanceUntilIdle()
+
+            verify(orderRepository, times(2)).fetchOrderById(ORDER_ID)
+            verify(paymentCollectibilityChecker).isCollectable(eq(paid), any())
+            verify(cardReaderManager, never()).retryCollectPayment(any(), any())
+        }
+
+    @Test
+    fun `given a retained intent, when the fetched total has changed, then never retry the original intent`() =
+        testBlocking {
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithValidDataForRetry))
+            controller.start()
+            val changed = Order.getEmptyOrder(Date(), Date()).copy(
+                id = ORDER_ID,
+                total = DUMMY_TOTAL + BigDecimal.ONE,
+                currency = mockedOrder.currency,
+                orderKey = mockedOrder.orderKey,
+            )
+            whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(changed)
+
+            val failed = controller.paymentState.value as CardReaderPaymentState.PaymentFailed
+            requireNotNull(failed.onRetry).invoke()
+            advanceUntilIdle()
+
+            verify(paymentCollectibilityChecker).isCollectable(eq(changed), any())
+            verify(cardReaderManager, never()).retryCollectPayment(any(), any())
+        }
+
+    @Test
+    fun `given a failed fresh payment, when reopening checkout, then fetch and block the paid order`() =
+        testBlocking {
+            whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder, null)
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithEmptyDataForRetry))
+            controller.start()
+            controller.stop()
+            whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(false)
+
+            createController()
+            controller.start()
+
+            verify(orderRepository).fetchOrderById(ORDER_ID)
+            verify(cardReaderManager, times(1)).collectPayment(any())
+        }
+
+    @Test
+    fun `given a failed payment with a retained intent, when the retry fetch fails, then stop collection`() =
+        testBlocking {
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithValidDataForRetry))
+            controller.start()
+            whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(null)
+
+            val failed = controller.paymentState.value as CardReaderPaymentState.PaymentFailed
+            requireNotNull(failed.onRetry).invoke()
+            advanceUntilIdle()
+
+            verify(cardReaderManager, never()).retryCollectPayment(any(), any())
+            verify(tracker).trackPaymentFailed("Fetching order failed")
+        }
+
+    @Test
+    fun `given creation expires during preparation, when the store reports paid, then never start collection`() =
+        testBlocking {
+            whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder)
+            whenever(orderRepository.confirmCreatedOrderForPayment(ORDER_ID)).thenReturn(false)
+            val paid = Order.getEmptyOrder(Date(), Date()).copy(id = ORDER_ID, datePaid = Date(), currency = "GBP")
+            whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(paid)
+            whenever(paymentCollectibilityChecker.isCollectable(eq(paid), any())).thenReturn(false)
+
+            controller.start()
+
+            verify(orderRepository).fetchOrderById(ORDER_ID)
+            verify(paymentCollectibilityChecker).isCollectable(eq(paid), any())
+            verify(cardReaderManager, never()).collectPayment(any())
+        }
+
+    @Test
+    fun `given a fresh POS creation, when starting payment, then the original order is checked without a fetch`() =
+        testBlocking {
+            createController(
+                cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+            )
+            whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder)
+
+            controller.start()
+
+            verify(orderRepository, never()).fetchOrderById(any())
+            verify(paymentCollectibilityChecker).isCollectable(eq(mockedOrder), any())
+            verify(cardReaderManager).collectPayment(argThat { amount == DUMMY_TOTAL && currency == "GBP" })
+        }
+
+    @Test
+    fun `given a fresh store order, when payment is cancelled and reopened, then the new controller fetches`() =
+        testBlocking {
+            whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder, null)
+            controller.start()
+            verify(orderRepository, never()).fetchOrderById(any())
+            controller.stop()
+
+            createController()
+            controller.start()
+
+            verify(orderRepository).fetchOrderById(ORDER_ID)
+        }
+
+    @Test
+    fun `given an ineligible create response, when starting payment, then collection is blocked`() =
+        testBlocking {
+            whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder)
+            whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(false)
+
+            controller.start()
+
+            verify(orderRepository, never()).fetchOrderById(any())
+            verify(cardReaderManager, never()).collectPayment(any())
+        }
 
     @Test
     fun `given collect payment shown, when RETRY message received, then collect payment hint updated`() =

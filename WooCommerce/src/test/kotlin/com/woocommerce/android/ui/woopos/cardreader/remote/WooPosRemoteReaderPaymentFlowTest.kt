@@ -12,6 +12,8 @@ import com.woocommerce.android.cardreader.remote.CardReaderRemoteError
 import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoImpl
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
@@ -23,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -57,6 +60,8 @@ class WooPosRemoteReaderPaymentFlowTest {
     private val orderHelper: CardReaderPaymentOrderHelper = mock {
         on { getPaymentDescription(any()) }.thenReturn("Order")
     }
+    private val orderRepository: OrderDetailRepository = mock()
+    private val checker: CardReaderPaymentCollectibilityChecker = mock()
     private val tracker: PaymentsFlowTracker = mock()
     private val errorMapper: WooPosRemoteReaderErrorMapper = mock {
         on { toUserMessage(any(), any()) }.thenReturn("failed")
@@ -73,17 +78,54 @@ class WooPosRemoteReaderPaymentFlowTest {
     private fun createFlow(tracker: PaymentsFlowTracker) = WooPosRemoteReaderPaymentFlow(
         cardReaderStore = store,
         remoteReaderSession = session,
+        orderRepository = orderRepository,
+        paymentCollectibilityChecker = checker,
         selectedSite = selectedSite,
         cardReaderPaymentOrderHelper = orderHelper,
         paymentReceiptHelper = mock(),
         wooStore = wooStore,
-        resourceProvider = mock(),
+        resourceProvider = mock {
+            on { getString(R.string.woopos_remote_payment_failed_generic) }.thenReturn("failed")
+        },
         logger = mock(),
         errorMapper = errorMapper,
         trackingInfoKeeper = trackingInfo,
         paymentsFlowTracker = tracker,
         appPrefs = appPrefs,
     )
+
+    @Before
+    fun setUp() = runTest {
+        whenever(orderRepository.takeCreatedOrderForPayment(order.id)).thenReturn(order)
+        whenever(orderRepository.confirmCreatedOrderForPayment(order.id)).thenReturn(true)
+        whenever(checker.isCollectable(order)).thenReturn(true)
+    }
+
+    @Test
+    fun `given a previous attempt, when the fetched order is paid, then never contact the remote reader`() = runTest {
+        whenever(orderRepository.takeCreatedOrderForPayment(order.id)).thenReturn(null)
+        val paid = order.copy(datePaid = Date())
+        whenever(orderRepository.fetchOrderById(order.id)).thenReturn(paid)
+        whenever(checker.isCollectable(paid)).thenReturn(false)
+
+        val result = flow.collect(order)
+
+        assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Failed::class.java)
+        verify(checker).isCollectable(paid)
+        verify(session, never()).sendCollectPayment(any(), any())
+    }
+
+    @Test
+    fun `given creation expires during setup, when the fetch fails, then never contact the remote reader`() = runTest {
+        whenever(orderRepository.confirmCreatedOrderForPayment(order.id)).thenReturn(false)
+        whenever(orderRepository.fetchOrderById(order.id)).thenReturn(null)
+
+        val result = flow.collect(order)
+
+        assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Failed::class.java)
+        verify(orderRepository).fetchOrderById(order.id)
+        verify(session, never()).sendCollectPayment(any(), any())
+    }
 
     @Test
     fun `given unconfirmed remote outcome, when collecting payment, then confirmation timing is omitted`() = runTest {
