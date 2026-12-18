@@ -11,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -38,25 +35,13 @@ internal fun WooPosForgotPINDialog(
     WooPosDialogWrapper(
         isVisible = state != WooPosForgotPINState.HIDDEN,
         dialogBackgroundContentDescription = stringResource(R.string.woopos_roles_dialog_background),
-        header = WooPosModalHeader.Close(
-            WooPosModalHeader.Action(onClick = onCancel, enabled = !isSigningOut),
-            title = null,
-        ),
+        header = WooPosModalHeader.Title(stringResource(R.string.woopos_forgot_pin_reset_pins_title)),
         onDismissRequest = onCancel,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_forgot_pin_reset_pins_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
             WooPosText(
                 text = stringResource(R.string.woopos_forgot_pin_reset_pins_message),
                 style = WooPosTypography.BodyLarge,

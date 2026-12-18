@@ -306,7 +306,7 @@ fun WooPosSyncErrorDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_settings_local_catalog_sync_error_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
+        header = WooPosModalHeader.None,
         onDismissRequest = onDismissRequest
     ) {
         Column(

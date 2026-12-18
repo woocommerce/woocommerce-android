@@ -62,12 +62,12 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDe
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInput
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTextButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -537,22 +537,13 @@ private fun WooPosDiscardRefundChangesDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_refund_discard_changes_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
+        header = WooPosModalHeader.Title(stringResource(R.string.woopos_refund_discard_changes_title)),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_refund_discard_changes_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
             WooPosText(
                 text = stringResource(R.string.woopos_refund_discard_changes_message),
                 style = WooPosTypography.BodyLarge,
@@ -569,7 +560,7 @@ private fun WooPosDiscardRefundChangesDialog(
 
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-            WooPosOutlinedButton(
+            WooPosTextButton(
                 text = stringResource(R.string.keep_editing),
                 onClick = onDismissRequest,
                 modifier = Modifier.fillMaxWidth()
