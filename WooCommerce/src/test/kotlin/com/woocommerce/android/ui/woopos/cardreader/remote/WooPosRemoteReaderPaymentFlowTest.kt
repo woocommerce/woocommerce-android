@@ -53,19 +53,19 @@ class WooPosRemoteReaderPaymentFlowTest {
     private val orderHelper: CardReaderPaymentOrderHelper = mock {
         on { getPaymentDescription(any()) }.thenReturn("Order")
     }
+    private val orderRepository: OrderDetailRepository = mock()
+    private val checker: CardReaderPaymentCollectibilityChecker = mock()
     private val tracker: PaymentsFlowTracker = mock()
     private val errorMapper: WooPosRemoteReaderErrorMapper = mock {
         on { toUserMessage(any(), any()) }.thenReturn("failed")
     }
     private val trackingInfo = CardReaderTrackingInfoImpl()
     private val appPrefs: AppPrefs = mock()
-    private val orderRepository: OrderDetailRepository = mock()
-    private val checker: CardReaderPaymentCollectibilityChecker = mock()
     private val flow = WooPosRemoteReaderPaymentFlow(
-        orderRepository = orderRepository,
-        paymentCollectibilityChecker = checker,
         cardReaderStore = store,
         remoteReaderSession = session,
+        orderRepository = orderRepository,
+        paymentCollectibilityChecker = checker,
         selectedSite = selectedSite,
         cardReaderPaymentOrderHelper = orderHelper,
         paymentReceiptHelper = mock(),
