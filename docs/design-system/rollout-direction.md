@@ -18,8 +18,10 @@ The first coherent wave migrates:
 - More tab surface.
 - Top Product Detail surface.
 
-The Order Detail migration originally planned for this wave is postponed. Order Detail remains on
-its existing XML and legacy Compose implementation until separately scheduled.
+The Order Detail top surface (WOOMOB-5124) is migrated after this wave. It is one design-system
+`OrderDetailScreen` hosted in `OrderDetailFragment`, which replaces the fragment's XML view tree. The
+XML layouts, views, and adapters that only Order Detail used stay in the codebase until a follow-up
+cleanup PR deletes them.
 
 Each migrated screen should have one design-system UI implementation. Do not keep permanent duplicate
 legacy and design-system screen trees, and do not use the XML bridge explored in earlier branches as
@@ -64,15 +66,14 @@ editors, reviews, custom fields, and share/webview flows.
 
 ### Order Detail
 
-Order Detail is larger, and its migration is postponed from this wave. The future top-surface scope
-still includes the initial rendered detail hub:
+Order Detail is larger. Its top surface is now design-system Compose (WOOMOB-5124). That surface
+covers the initial rendered detail hub:
 status, product list, totals/custom amounts, shipping lines, refunds summary, shipping label
 summary/cards, payment summary, customer summary, subscriptions, gift cards, tracking summary,
 attribution, notes summary, trash action, loading/empty states, and toolbar chrome such as
 previous/next/edit actions.
 
-Until that migration is scheduled, the complete Order Detail screen remains on its existing XML and
-legacy Compose roots. Its launched child flows also remain out of scope. Examples include shipping label
+Launched child flows remain legacy and out of scope for the top surface. Examples include shipping label
 creation/refund/print/customs/Woo Shipping flows, refund creation, order editing/status/address
 flows, payment and card-reader flows, add note, shipment tracking add/provider/barcode flows,
 receipt/printing, fulfillment, custom fields, AI thank-you-note, and product detail launched from
@@ -144,7 +145,7 @@ This keeps the migration focused on UI consistency without forcing a full app re
 | Orders tab | In | Migrate the tab surface to design-system UI. |
 | More tab | In | Migrate the tab surface to design-system UI. |
 | Product Detail top surface | In | Migrate the top detail surface and chrome. Keep launched child/edit flows out. |
-| Order Detail top surface | Deferred | Keep the existing XML and legacy Compose implementation until separately scheduled. |
+| Order Detail top surface | Done (WOOMOB-5124) | Migrated to one design-system `OrderDetailScreen`. Legacy XML views used only by Order Detail are deleted in a follow-up cleanup PR. |
 | Product creation and AI creation | Out | Leave legacy for this wave unless separately assigned later. |
 | Product editors and selectors | Out | Leave pricing, inventory, shipping, taxonomy, linked product, variation, add-on, subscription, review, and custom-field flows legacy for this wave. |
 | Order shipping label flows | Out | Leave creation, refund, print, customs, and Woo Shipping child flows legacy for this wave. |

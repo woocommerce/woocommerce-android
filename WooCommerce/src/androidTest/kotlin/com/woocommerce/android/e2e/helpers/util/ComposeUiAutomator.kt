@@ -94,6 +94,14 @@ internal class ComposeUiAutomator(
         }
     }
 
+    fun scrollTagIntoView(listTag: String, targetTag: String) {
+        waitForTag(listTag)
+        UiScrollable(UiSelector().resourceId(listTag)).apply {
+            setAsVerticalList()
+            scrollIntoView(UiSelector().resourceId(targetTag))
+        }
+    }
+
     private companion object {
         const val DEFAULT_TIMEOUT_MS = 10_000L
     }

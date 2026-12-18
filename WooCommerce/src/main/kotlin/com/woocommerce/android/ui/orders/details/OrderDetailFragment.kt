@@ -2,119 +2,86 @@ package com.woocommerce.android.ui.orders.details
 
 import android.graphics.Color
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.FrameLayout
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.livedata.observeAsState
+import android.view.ViewGroup
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.hilt.navigation.fragment.hiltNavGraphViewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
-import androidx.transition.TransitionManager
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialContainerTransform
 import com.woocommerce.android.R
-import com.woocommerce.android.analytics.AnalyticsEvent.ORDER_DETAIL_PRODUCT_TAPPED
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_ORDER_ID
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_START_PAYMENT_FLOW
-import com.woocommerce.android.cardreader.CardReaderManager
-import com.woocommerce.android.databinding.FragmentOrderDetailBinding
 import com.woocommerce.android.extensions.WindowSizeClass
 import com.woocommerce.android.extensions.handleDialogNotice
 import com.woocommerce.android.extensions.handleDialogResult
 import com.woocommerce.android.extensions.handleNotice
 import com.woocommerce.android.extensions.handleResult
-import com.woocommerce.android.extensions.hide
 import com.woocommerce.android.extensions.isTwoPanesShouldBeUsed
 import com.woocommerce.android.extensions.navigateBackWithResult
-import com.woocommerce.android.extensions.show
 import com.woocommerce.android.extensions.takeIfNotEqualTo
-import com.woocommerce.android.extensions.whenNotNullNorEmpty
 import com.woocommerce.android.extensions.windowWidthSizeClass
-import com.woocommerce.android.model.GiftCardSummary
-import com.woocommerce.android.model.Order
-import com.woocommerce.android.model.Order.OrderStatus
 import com.woocommerce.android.model.OrderNote
 import com.woocommerce.android.model.OrderShipmentTracking
-import com.woocommerce.android.model.Subscription
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
-import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
+import com.woocommerce.android.ui.compose.composeView
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.main.BottomNavigationPosition
 import com.woocommerce.android.ui.main.MainNavigationRouter
-import com.woocommerce.android.ui.orders.CustomAmountCard
-import com.woocommerce.android.ui.orders.Header
+import com.woocommerce.android.ui.orders.OrderCustomerHelper
 import com.woocommerce.android.ui.orders.OrderNavigationTarget
 import com.woocommerce.android.ui.orders.OrderNavigator
-import com.woocommerce.android.ui.orders.OrderProductActionListener
+import com.woocommerce.android.ui.orders.OrderShipmentTrackingHelper
 import com.woocommerce.android.ui.orders.OrderStatusUpdateSource
 import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel
 import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel.CommunicationEvent.OrdersEmptyNotified
 import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel.CommunicationEvent.OrdersLoaded
 import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel.CommunicationEvent.OrdersLoadingNotified
-import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
-import com.woocommerce.android.ui.orders.details.adapter.OrderDetailShippingLabelsAdapter.OnShippingLabelClickListener
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailCustomerCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailLegacyShippingLabelsCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailPaymentCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailProductListCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailScreen
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailScreenCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailShipmentTrackingCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailToolbarCallbacks
+import com.woocommerce.android.ui.orders.details.compose.OrderDetailWooShippingCallbacks
 import com.woocommerce.android.ui.orders.details.editing.OrderEditingViewModel
-import com.woocommerce.android.ui.orders.details.views.OrderDetailAdditionalCheckoutInfoView
-import com.woocommerce.android.ui.orders.details.views.OrderDetailAttributionInfoView
-import com.woocommerce.android.ui.orders.details.views.OrderDetailWooShippingShipmentListView
 import com.woocommerce.android.ui.orders.fulfill.OrderFulfillViewModel
 import com.woocommerce.android.ui.orders.list.OrderListFragment
 import com.woocommerce.android.ui.orders.notes.AddOrderNoteFragment
 import com.woocommerce.android.ui.orders.shippinglabels.PrintShippingLabelFragment
 import com.woocommerce.android.ui.orders.shippinglabels.ShippingLabelRefundFragment
 import com.woocommerce.android.ui.orders.tracking.AddOrderShipmentTrackingFragment
-import com.woocommerce.android.ui.orders.wooshippinglabels.models.ShipmentUIModel
-import com.woocommerce.android.ui.orders.wooshippinglabels.models.ShippingLabelModel
 import com.woocommerce.android.ui.orders.wooshippinglabels.refund.WooShippingLabelRefundFragment
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentDialogFragment
 import com.woocommerce.android.ui.payments.refunds.RefundSummaryFragment
-import com.woocommerce.android.ui.products.ProductImageLoader
-import com.woocommerce.android.util.CurrencyFormatter
-import com.woocommerce.android.util.DateUtils
+import com.woocommerce.android.util.ActivityUtils
+import com.woocommerce.android.util.getAvailablePhoneContactOptions
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
-import com.woocommerce.android.widgets.SkeletonView
-import com.woocommerce.android.widgets.WCEmptyView
+import com.woocommerce.android.widgets.AppRatingDialog
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import org.wordpress.android.fluxc.model.OrderAttributionInfo
-import org.wordpress.android.util.DisplayUtils
 import javax.inject.Inject
-import com.woocommerce.android.ui.compose.designsystem.R as DesignSystemR
 
-@Suppress("LargeClass")
 @AndroidEntryPoint
-class OrderDetailFragment :
-    BaseFragment(R.layout.fragment_order_detail),
-    OrderProductActionListener {
+class OrderDetailFragment : BaseFragment() {
     companion object {
-        val TAG: String = OrderDetailFragment::class.java.simpleName
         private const val MARGINS_FOR_TABLET: Float = 0.1F
     }
 
@@ -126,27 +93,14 @@ class OrderDetailFragment :
     lateinit var navigator: OrderNavigator
 
     @Inject
-    lateinit var currencyFormatter: CurrencyFormatter
-
-    @Inject
     lateinit var uiMessageResolver: UIMessageResolver
 
-    @Inject
-    lateinit var productImageLoaderFactory: ProductImageLoader.Factory
-
-    @Inject
-    lateinit var dateUtils: DateUtils
-
-    @Inject
-    lateinit var cardReaderManager: CardReaderManager
-
-    private var _binding: FragmentOrderDetailBinding? = null
-    private val binding get() = _binding!!
-
-    private val skeletonView = SkeletonView()
     private var undoSnackbar: Snackbar? = null
 
     private val navArgs: OrderDetailFragmentArgs by navArgs()
+
+    private var isViewCustomerOrdersVisible by mutableStateOf(false)
+    private var horizontalContentPadding by mutableStateOf(0.dp)
 
     private var screenTitle = ""
         set(value) {
@@ -156,6 +110,8 @@ class OrderDetailFragment :
 
     override val activityAppBarStatus: AppBarStatus
         get() = AppBarStatus.Hidden
+
+    private val screenCallbacks by lazy { createScreenCallbacks() }
 
     override fun onResume() {
         super.onResume()
@@ -179,6 +135,26 @@ class OrderDetailFragment :
             startContainerColor = backgroundColor
             endContainerColor = backgroundColor
         }
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View = composeView {
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val availablePhoneContactOptions = remember { requireContext().getAvailablePhoneContactOptions() }
+        OrderDetailScreen(
+            state = uiState,
+            showNavigationIcon = !(requireContext().isTwoPanesShouldBeUsed && !navArgs.ignoreTwoPaneLayoutLogic),
+            isViewCustomerOrdersVisible = isViewCustomerOrdersVisible,
+            availablePhoneContactOptions = availablePhoneContactOptions,
+            horizontalContentPadding = horizontalContentPadding,
+            callbacks = screenCallbacks,
+        )
+    }.apply {
+        id = R.id.orderDetail_root
+        ViewCompat.setTransitionName(this, getString(R.string.order_card_detail_transition_name))
     }
 
     override fun getFragmentTitle() = screenTitle
@@ -225,160 +201,28 @@ class OrderDetailFragment :
             communicationViewModel.notifyOrdersLoaded()
         }
 
-        _binding = FragmentOrderDetailBinding.bind(view)
         if (isScreenLargerThanCompact) {
             view.post { startPostponedEnterTransition() }
         }
 
-        setMarginsIfTablet()
-        setupToolbar()
+        horizontalContentPadding = computeHorizontalContentPadding()
+        isViewCustomerOrdersVisible = shouldShowViewCustomerOrdersButton()
 
         setupObservers(viewModel)
         setupOrderEditingObservers(orderEditingViewModel)
         setupResultHandlers(viewModel)
         setupOrdersCommunicationObservers(communicationViewModel)
-
-        binding.orderDetailOrderStatus.initView {
-            viewModel.onEditOrderStatusSelected()
-        }
-        binding.orderRefreshLayout.apply {
-            scrollUpChild = binding.scrollView
-            setOnRefreshListener { viewModel.onRefreshRequested() }
-        }
-        binding.customFieldsCard.customFieldsButton.setOnClickListener {
-            viewModel.onCustomFieldsButtonClicked()
-        }
-        binding.orderDetailsAICard.aiThankYouNoteButton.setOnClickListener {
-            viewModel.onAIThankYouNoteButtonClicked()
-        }
-        binding.orderDetailTrash.setOnClickListener {
-            viewModel.onTrashOrderClicked()
-        }
-
-        binding.orderDetailCustomerInfo.viewCustomerOrdersListener = { order -> onViewCustomerOrdersClicked(order) }
-
-        ViewCompat.setTransitionName(
-            binding.scrollView,
-            getString(R.string.order_card_detail_transition_name)
-        )
     }
 
     private fun isOrderListFragmentNotVisible() = parentFragment?.parentFragment !is OrderListFragment
 
-    private fun setMarginsIfTablet() {
-        val windowWidth = DisplayUtils.getWindowPixelWidth(requireContext())
-        val layoutParams = binding.orderDetailContainer.layoutParams as FrameLayout.LayoutParams
-        when (requireContext().isTwoPanesShouldBeUsed) {
-            true -> {
-                val marginHorizontal = getMarginHorizontal(windowWidth)
-                layoutParams.setMargins(
-                    marginHorizontal,
-                    layoutParams.topMargin,
-                    marginHorizontal,
-                    layoutParams.bottomMargin
-                )
-            }
-
-            false -> return
+    private fun computeHorizontalContentPadding(): Dp {
+        if (!requireContext().isTwoPanesShouldBeUsed) return 0.dp
+        return when (requireContext().windowWidthSizeClass) {
+            WindowSizeClass.Medium -> (resources.getDimension(R.dimen.major_100) / resources.displayMetrics.density).dp
+            WindowSizeClass.ExpandedAndBigger -> (resources.configuration.screenWidthDp * MARGINS_FOR_TABLET).dp
+            WindowSizeClass.Compact -> 0.dp
         }
-        binding.orderDetailContainer.layoutParams = layoutParams
-    }
-
-    private fun getMarginHorizontal(windowWidth: Int): Int = when (requireContext().windowWidthSizeClass) {
-        WindowSizeClass.Medium -> resources.getDimension(R.dimen.major_100).toInt()
-        WindowSizeClass.ExpandedAndBigger -> (windowWidth * MARGINS_FOR_TABLET).toInt()
-        WindowSizeClass.Compact -> 0
-    }
-
-    private fun setupToolbar() {
-        binding.toolbar.title = screenTitle
-        binding.toolbar.setOnMenuItemClickListener { menuItem ->
-            onMenuItemSelected(menuItem)
-        }
-        // Set up the toolbar menu
-        binding.toolbar.inflateMenu(R.menu.menu_order_detail)
-        setupToolbarMenu(binding.toolbar.menu)
-    }
-
-    private fun setupToolbarMenu(menu: Menu) {
-        onPrepareMenu(menu)
-        if (requireContext().isTwoPanesShouldBeUsed && !navArgs.ignoreTwoPaneLayoutLogic) {
-            binding.toolbar.navigationIcon = null
-        } else {
-            binding.toolbar.navigationIcon = AppCompatResources.getDrawable(
-                requireActivity(),
-                DesignSystemR.drawable.woo_ds_ic_regular_arrow_left_24dp
-            )
-            binding.toolbar.setNavigationOnClickListener {
-                if (!findNavController().popBackStack(R.id.orders, false)) {
-                    // in case the back stack is empty, indicating that the OrderDetailsFragment is shown in details pane
-                    // of the OrderListFragment, we need to propagate back press to the parent fragment manually.
-                    requireActivity().onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        }
-        val menuEditOrder = menu.findItem(R.id.menu_edit_order)
-        menuEditOrder.isVisible = true
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
-    fun onPrepareMenu(menu: Menu) {
-        menu.findItem(R.id.menu_edit_order)?.let {
-            it.isEnabled = viewModel.hasOrder()
-        }
-
-        menu.findItem(R.id.menu_arrow_up)?.let {
-            it.isVisible = viewModel.orderNavigationIsEnabled()
-
-            if (it.isVisible) {
-                it.isEnabled = viewModel.previousOrderNavigationIsEnabled()
-            }
-        }
-
-        menu.findItem(R.id.menu_arrow_down)?.let {
-            it.isVisible = viewModel.orderNavigationIsEnabled()
-
-            if (it.isVisible) {
-                it.isEnabled = viewModel.nextOrderNavigationIsEnabled()
-            }
-        }
-    }
-
-    private fun onMenuItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.menu_edit_order -> {
-                viewModel.onEditClicked()
-                true
-            }
-
-            R.id.menu_arrow_up -> {
-                viewModel.onPreviousOrderClicked()
-                true
-            }
-
-            R.id.menu_arrow_down -> {
-                viewModel.onNextOrderClicked()
-                true
-            }
-
-            else -> {
-                false
-            }
-        }
-    }
-
-    override fun openOrderProductDetail(remoteProductId: Long) {
-        AnalyticsTracker.track(ORDER_DETAIL_PRODUCT_TAPPED)
-        (activity as? MainNavigationRouter)?.showProductDetail(remoteProductId)
-    }
-
-    override fun openOrderProductVariationDetail(remoteProductId: Long, remoteVariationId: Long) {
-        AnalyticsTracker.track(ORDER_DETAIL_PRODUCT_TAPPED)
-        (activity as? MainNavigationRouter)?.showProductVariationDetail(remoteProductId, remoteVariationId)
     }
 
     private fun setupOrdersCommunicationObservers(ordersCommunicationViewModel: OrdersCommunicationViewModel) {
@@ -403,83 +247,13 @@ class OrderDetailFragment :
 
     private fun setupObservers(viewModel: OrderDetailViewModel) {
         viewModel.viewStateData.observe(viewLifecycleOwner) { old, new ->
-            new.orderInfo?.takeIfNotEqualTo(old?.orderInfo) {
-                showOrderDetail(it.order!!, it.isVirtualOrder, it.receiptButtonStatus)
+            new.orderInfo?.order?.id?.takeIfNotEqualTo(old?.orderInfo?.order?.id) {
                 if (requireContext().isTwoPanesShouldBeUsed) {
-                    orderEditingViewModel.setOrderId(it.order.id)
+                    orderEditingViewModel.setOrderId(it)
                 }
-                onPrepareMenu(binding.toolbar.menu)
-            }
-            new.orderStatus?.takeIfNotEqualTo(old?.orderStatus) { showOrderStatus(it) }
-            new.isMarkOrderCompleteButtonVisible?.takeIfNotEqualTo(old?.isMarkOrderCompleteButtonVisible) {
-                showMarkOrderCompleteButton(it)
-            }
-            new.isCreateShippingLabelButtonVisible?.takeIfNotEqualTo(old?.isCreateShippingLabelButtonVisible) {
-                showShippingLabelButton(it)
-            }
-            new.isProductListMenuVisible?.takeIfNotEqualTo(old?.isProductListMenuVisible) {
-                showProductListMenuButton(it)
-            }
-            new.isProductListVisible?.takeIfNotEqualTo(old?.isProductListVisible) {
-                binding.orderDetailProductList.isVisible = it
             }
             new.toolbarTitle.takeIfNotEqualTo(old?.toolbarTitle) {
                 screenTitle = it
-                binding.toolbar.title = it
-            }
-            new.isOrderDetailSkeletonShown?.takeIfNotEqualTo(old?.isOrderDetailSkeletonShown) { showSkeleton(it) }
-            new.isShipmentTrackingAvailable?.takeIfNotEqualTo(old?.isShipmentTrackingAvailable) {
-                showAddShipmentTracking(it)
-            }
-            new.isRefreshing?.takeIfNotEqualTo(old?.isRefreshing) {
-                binding.orderRefreshLayout.isRefreshing = it
-            }
-            new.isAIThankYouNoteButtonShown.takeIfNotEqualTo(old?.isAIThankYouNoteButtonShown) {
-                binding.orderDetailsAICard.isVisible = it
-            }
-            new.isOrderDetailEmpty.takeIfNotEqualTo(old?.isOrderDetailEmpty) { showEmptyView(it) }
-        }
-
-        viewModel.orderNotes.observe(viewLifecycleOwner) {
-            showOrderNotes(it)
-        }
-        viewModel.orderRefunds.observe(viewLifecycleOwner) {
-            lifecycleScope.launch {
-                showOrderRefunds(it, viewModel.awaitOrder())
-            }
-        }
-        viewModel.productList.observe(viewLifecycleOwner) {
-            lifecycleScope.launch {
-                showOrderProducts(it, viewModel.awaitOrder().currency)
-            }
-        }
-        showCustomAmounts(viewModel.feeLineList)
-        viewModel.shipmentTrackings.observe(viewLifecycleOwner) {
-            showShipmentTrackings(it)
-        }
-        viewModel.wooShippingShipments.observe(viewLifecycleOwner) {
-            updateWooShippingShipments(it)
-        }
-        viewModel.shippingLabels.observe(viewLifecycleOwner) {
-            lifecycleScope.launch {
-                showShippingLabels(it, viewModel.awaitOrder().currency)
-            }
-        }
-        viewModel.subscriptions.observe(viewLifecycleOwner) {
-            showSubscriptions(it)
-        }
-        showShippingLines(viewModel.shippingLineList)
-
-        setupOrderAttributionInfoCard(viewModel.orderAttributionInfo)
-        setupAdditionalCheckoutInfoCard(viewModel.additionalCheckoutFields)
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.additionalCheckoutFields.collect {
-                    binding.orderDetailCustomerInfo.updateAdditionalCheckoutFields(
-                        billing = it?.billing.orEmpty(),
-                        shipping = it?.shipping.orEmpty()
-                    )
-                }
             }
         }
 
@@ -498,6 +272,7 @@ class OrderDetailFragment :
                 }
 
                 is OrderNavigationTarget -> navigator.navigate(this, event)
+                is OrderDetailViewModel.CustomerAction -> handleCustomerAction(event)
                 is OrderDetailViewModel.TrashOrder -> {
                     if (findNavController().previousBackStackEntry != null) {
                         findNavController().popBackStack()
@@ -513,94 +288,38 @@ class OrderDetailFragment :
         viewModel.start()
     }
 
-    private fun showShippingLines(shippingLineList: LiveData<List<ShippingLineDetails>>) {
-        binding.orderDetailShippingLines.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                val orderCurrency = remember { mutableStateOf<String>("") }
-                LaunchedEffect(Unit) {
-                    orderCurrency.value = viewModel.awaitOrder().currency
-                }
-
-                shippingLineList.observeAsState().value?.let { shippingLines ->
-                    LegacyWooThemeWithBackground {
-                        ShippingLineSection(
-                            shippingLineDetails = shippingLines,
-                            formatCurrency = { amount ->
-                                currencyFormatter.formatCurrency(
-                                    amount,
-                                    currencyCode = orderCurrency.value
-                                )
-                            },
-                            modifier = Modifier.padding(bottom = 1.dp)
-                        )
-                    }
-                }
+    private fun handleCustomerAction(action: OrderDetailViewModel.CustomerAction) {
+        val context = requireContext()
+        when (action) {
+            is OrderDetailViewModel.CustomerAction.EmailCustomer -> {
+                OrderCustomerHelper.createEmail(context, action.order, action.email)
+                AppRatingDialog.incrementInteractions()
             }
-        }
-    }
 
-    private fun showSubscriptions(subscriptions: List<Subscription>) {
-        binding.orderDetailSubscriptionList.run {
-            updateSubscriptionList(
-                subscriptions = subscriptions,
-                currencyFormatter = currencyFormatter
-            )
-
-            // Animate visibility only when necessary
-            if (subscriptions.isEmpty() && visibility == View.GONE) return
-
-            TransitionManager.endTransitions(binding.orderDetailContainer)
-            TransitionManager.beginDelayedTransition(binding.orderDetailContainer)
-            visibility = if (subscriptions.isNotEmpty()) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun showGiftCards(giftCardSummaries: List<GiftCardSummary>, currencyCode: String) {
-        binding.orderDetailGiftCardList.run {
-            updateGiftCardList(
-                giftCards = giftCardSummaries,
-                currencyFormatter = currencyFormatter,
-                currencyCode = currencyCode
-            )
-
-            // Animate visibility only when necessary
-            if (giftCardSummaries.isEmpty() && visibility == View.GONE) return@run
-
-            TransitionManager.endTransitions(binding.orderDetailContainer)
-            TransitionManager.beginDelayedTransition(binding.orderDetailContainer)
-
-            visibility = if (giftCardSummaries.isNotEmpty()) View.VISIBLE else View.GONE
-        }
-        binding.orderDetailPaymentInfo.updateGiftCardSection(
-            giftCardSummaries = giftCardSummaries,
-            formatCurrencyForDisplay = currencyFormatter.buildBigDecimalFormatter(currencyCode)
-        )
-    }
-
-    private fun setupOrderAttributionInfoCard(orderAttributionInfo: LiveData<OrderAttributionInfo>) {
-        binding.orderDetailOrderAttributionInfo.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-
-            setContent {
-                orderAttributionInfo.observeAsState().value?.let {
-                    LegacyWooThemeWithBackground {
-                        OrderDetailAttributionInfoView(attributionInfo = it)
-                    }
-                }
+            is OrderDetailViewModel.CustomerAction.CallCustomer -> {
+                OrderCustomerHelper.dialPhone(context, action.order, action.phone)
+                AppRatingDialog.incrementInteractions()
             }
-        }
-    }
 
-    private fun setupAdditionalCheckoutInfoCard(additionalCheckoutFields: StateFlow<AdditionalCheckoutFields?>) {
-        binding.orderDetailAdditionalCheckoutInfo.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            is OrderDetailViewModel.CustomerAction.SmsCustomer -> {
+                OrderCustomerHelper.sendSms(context, action.order, action.phone)
+                AppRatingDialog.incrementInteractions()
+            }
 
-            setContent {
-                additionalCheckoutFields.collectAsState().value?.let {
-                    LegacyWooThemeWithBackground {
-                        OrderDetailAdditionalCheckoutInfoView(fields = it.other)
-                    }
+            is OrderDetailViewModel.CustomerAction.OpenWhatsApp -> {
+                ActivityUtils.openWhatsApp(context, action.phone)
+                AppRatingDialog.incrementInteractions()
+            }
+
+            is OrderDetailViewModel.CustomerAction.OpenTelegram -> {
+                ActivityUtils.openTelegram(context, action.phone)
+                AppRatingDialog.incrementInteractions()
+            }
+
+            is OrderDetailViewModel.CustomerAction.ViewCustomerOrders -> {
+                communicationViewModel.applyCustomerFilter(action.customerId)
+                if (!context.isTwoPanesShouldBeUsed) {
+                    findNavController().popBackStack(R.id.orders, false)
                 }
             }
         }
@@ -654,229 +373,12 @@ class OrderDetailFragment :
         }
     }
 
-    private fun showOrderDetail(
-        order: Order,
-        isVirtualOrder: Boolean,
-        receiptButtonStatus: OrderDetailViewState.ReceiptButtonStatus
-    ) {
-        binding.orderDetailOrderStatus.updateOrder(order)
-        binding.orderDetailCustomerInfo.updateCustomerInfo(
-            order = order,
-            isVirtualOrder = isVirtualOrder,
-            isReadOnly = false,
-            viewOrdersButtonVissible = shouldShowViewCustomerOrdersButton()
-        )
-        binding.orderDetailPaymentInfo.updatePaymentInfo(
-            order = order,
-            receiptButtonStatus = receiptButtonStatus,
-            formatCurrencyForDisplay = currencyFormatter.buildBigDecimalFormatter(order.currency),
-            onIssueRefundClickListener = { viewModel.onIssueOrderRefundClicked() },
-            onSeeReceiptClickListener = {
-                viewModel.onSeeReceiptClicked()
-            },
-            onCollectPaymentClickListener = {
-                viewModel.onCollectPaymentClicked(requireContext().isTwoPanesShouldBeUsed)
-            },
-            onPrintingInstructionsClickListener = {
-                viewModel.onPrintingInstructionsClicked()
-            }
-        )
-        showGiftCards(order.giftCards, order.currency)
-    }
-
     private fun shouldShowViewCustomerOrdersButton(): Boolean {
         val orderListInBackstack =
             findNavController().previousBackStackEntry?.destination?.id == BottomNavigationPosition.ORDERS.id
         val isInDetailPane =
             requireContext().isTwoPanesShouldBeUsed && (parentFragment?.id == R.id.detailPaneContainer)
         return orderListInBackstack || isInDetailPane
-    }
-
-    private fun showOrderStatus(orderStatus: OrderStatus) {
-        binding.orderDetailOrderStatus.updateStatus(orderStatus)
-    }
-
-    private fun showMarkOrderCompleteButton(isVisible: Boolean) {
-        binding.orderDetailProductList.showMarkOrderCompleteButton(
-            isVisible,
-            viewModel::onMarkOrderCompleteButtonTapped
-        )
-    }
-
-    private fun showShippingLabelButton(isVisible: Boolean) {
-        binding.orderDetailProductList.showCreateShippingLabelButton(
-            isVisible,
-            viewModel::onCreateShippingLabelButtonTapped,
-            viewModel::onShippingLabelNoticeTapped
-        )
-    }
-
-    private fun showProductListMenuButton(isVisible: Boolean) {
-        binding.orderDetailProductList.showProductListMenuButton(isVisible)
-    }
-
-    private fun showSkeleton(show: Boolean) {
-        when (show) {
-            true -> skeletonView.show(binding.orderDetailContainer, R.layout.skeleton_order_detail, delayed = true)
-            false -> skeletonView.hide()
-        }
-    }
-
-    private fun showOrderNotes(orderNotes: List<OrderNote>) {
-        binding.orderDetailNoteList.updateOrderNotesView(orderNotes) {
-            viewModel.onAddOrderNoteClicked()
-        }
-    }
-
-    private fun showOrderRefunds(state: OrderDetailViewState.RefundsState, order: Order) {
-        val formatCurrency = currencyFormatter.buildBigDecimalFormatter(order.currency)
-
-        // display the refunds count in the refunds section
-        binding.orderDetailRefundsInfo.updateRefunds(state, formatCurrency) {
-            viewModel.onViewRefundedProductsClicked()
-        }
-
-        // display refunds list in the payment info section, if available
-        state.refunds.whenNotNullNorEmpty {
-            binding.orderDetailPaymentInfo.showRefunds(order, it, formatCurrency)
-        }.otherwise {
-            binding.orderDetailPaymentInfo.showRefundTotal(
-                show = order.isRefundAvailable,
-                refundTotal = order.refundTotal,
-                formatCurrencyForDisplay = formatCurrency
-            )
-        }
-    }
-
-    private fun showOrderProducts(products: List<OrderProduct>, currency: String) {
-        products.whenNotNullNorEmpty {
-            with(binding.orderDetailProductList) {
-                updateProductItemsList(
-                    orderProductItems = products,
-                    productImageLoaderFactory = productImageLoaderFactory,
-                    formatCurrencyForDisplay = currencyFormatter.buildBigDecimalFormatter(currency),
-                    productClickListener = this@OrderDetailFragment,
-                    onProductMenuItemClicked = viewModel::onCreateShippingLabelButtonTapped,
-                    onViewAddonsClick = viewModel::onViewOrderedAddonButtonTapped
-                )
-            }
-        }.otherwise { binding.orderDetailProductList.hide() }
-    }
-
-    private fun showCustomAmounts(feeLine: LiveData<List<Order.FeeLine>>) {
-        binding.orderDetailCustomAmount.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                val feeLineState = feeLine.observeAsState(emptyList())
-                val currency = produceState<String?>(initialValue = null) {
-                    value = viewModel.awaitOrder().currency
-                }.value
-                if (feeLineState.value.isEmpty().not()) {
-                    LegacyWooThemeWithBackground {
-                        Column(
-                            modifier = Modifier.padding(bottom = 1.dp)
-                        ) {
-                            Header(text = stringResource(id = R.string.order_detail_custom_amounts_header))
-                            feeLineState.value.forEachIndexed { index, feeLine ->
-                                CustomAmountCard(
-                                    CustomAmountUI(
-                                        name = feeLine.name ?: "",
-                                        amount = currency?.let {
-                                            CurrencyFormattedAmount(
-                                                currencyFormatter.formatCurrency(
-                                                    feeLine.total,
-                                                    currencyCode = currency
-                                                )
-                                            )
-                                        } ?: run {
-                                            CurrencyFormattedAmount(
-                                                currencyFormatter.formatCurrency(feeLine.total)
-                                            )
-                                        },
-                                        shouldShowDivider = index < feeLineState.value.size - 1,
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun showAddShipmentTracking(show: Boolean) {
-        with(binding.orderDetailShipmentList) {
-            isVisible = show
-            showAddTrackingButton(show) { viewModel.onAddShipmentTrackingClicked() }
-        }
-    }
-
-    private fun showShipmentTrackings(
-        shipmentTrackings: List<OrderShipmentTracking>
-    ) {
-        binding.orderDetailShipmentList.updateShipmentTrackingList(
-            shipmentTrackings = shipmentTrackings,
-            dateUtils = dateUtils,
-            onDeleteShipmentTrackingClicked = {
-                viewModel.onDeleteShipmentTrackingClicked(it)
-            }
-        )
-    }
-
-    private fun updateWooShippingShipments(
-        shipments: List<ShipmentUIModel>
-    ) {
-        with(binding.orderDetailWooShippingShipmentList) {
-            isVisible = shipments.isNotEmpty()
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-
-            setContent {
-                LegacyWooThemeWithBackground {
-                    OrderDetailWooShippingShipmentListView(
-                        shipments = shipments,
-                        onCreateShippingLabelClicked = viewModel::onCreateShippingLabelButtonTapped,
-                        onViewShippingLabelClicked = viewModel::onViewShippingLabelClicked,
-                        onRequestRefundClicked = viewModel::onRefundShippingLabelClick
-                    )
-                }
-            }
-        }
-    }
-
-    private fun showShippingLabels(
-        shippingLabels: List<ShippingLabelModel>,
-        currency: String
-    ) {
-        shippingLabels.whenNotNullNorEmpty {
-            with(binding.orderDetailShippingLabelList) {
-                show()
-                updateShippingLabels(
-                    shippingLabels = shippingLabels,
-                    productImageLoaderFactory = productImageLoaderFactory,
-                    formatCurrencyForDisplay = currencyFormatter.buildBigDecimalFormatter(currency),
-                    productClickListener = this@OrderDetailFragment,
-                    shippingLabelClickListener = object : OnShippingLabelClickListener {
-                        override fun onRefundRequested(shippingLabel: ShippingLabelModel) {
-                            viewModel.onRefundShippingLabelClick(shippingLabel.labelId)
-                        }
-
-                        override fun onPrintShippingLabelClicked(shippingLabel: ShippingLabelModel) {
-                            viewModel.onPrintShippingLabelClicked(shippingLabel.labelId)
-                        }
-
-                        override fun onPrintCustomsFormClicked(shippingLabel: ShippingLabelModel) {
-                            viewModel.onPrintCustomsFormClicked(shippingLabel)
-                        }
-
-                        override fun onViewShippingLabelClicked(shippingLabel: ShippingLabelModel) {
-                            viewModel.onViewShippingLabelClicked(shippingLabel)
-                        }
-                    }
-                )
-            }
-        }.otherwise {
-            binding.orderDetailShippingLabelList.hide()
-        }
     }
 
     private fun displayUndoSnackbar(
@@ -893,23 +395,106 @@ class OrderDetailFragment :
         }
     }
 
-    private fun onViewCustomerOrdersClicked(order: Order) {
-        val customerId = order.customer?.customerId?.takeIf { it > 0 } ?: return
-
-        communicationViewModel.applyCustomerFilter(customerId)
-        if (!requireContext().isTwoPanesShouldBeUsed) {
-            findNavController().popBackStack(R.id.orders, false)
-        }
-    }
-
-    private fun showEmptyView(show: Boolean) {
-        if (show) {
-            binding.orderDetailContainer.visibility = View.GONE
-            binding.emptyView.show(WCEmptyView.EmptyViewType.ORDER_DETAILS)
+    private fun onProductClicked(item: OrderDetailProductItemUi) {
+        viewModel.onProductTapped()
+        val router = activity as? MainNavigationRouter ?: return
+        if (item.isVariation) {
+            router.showProductVariationDetail(item.productId, item.variationId)
         } else {
-            binding.emptyView.hide()
+            router.showProductDetail(item.productId)
         }
     }
+
+    private fun createScreenCallbacks() = OrderDetailScreenCallbacks(
+        toolbar = OrderDetailToolbarCallbacks(
+            onBackClicked = {
+                if (!findNavController().popBackStack(R.id.orders, false)) {
+                    // in case the back stack is empty, indicating that the OrderDetailsFragment is shown in
+                    // details pane of the OrderListFragment, we need to propagate back press to the parent fragment
+                    // manually.
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                }
+            },
+            onPreviousOrderClicked = viewModel::onPreviousOrderClicked,
+            onNextOrderClicked = viewModel::onNextOrderClicked,
+            onEditClicked = viewModel::onEditClicked,
+        ),
+        onRefreshRequested = viewModel::onRefreshRequested,
+        onEditOrderStatusClicked = viewModel::onEditOrderStatusSelected,
+        onAiThankYouNoteClicked = viewModel::onAIThankYouNoteButtonClicked,
+        productList = OrderDetailProductListCallbacks(
+            onProductClicked = ::onProductClicked,
+            onViewAddonsClicked = viewModel::onViewOrderedAddonButtonTapped,
+            onMarkOrderCompleteClicked = viewModel::onMarkOrderCompleteButtonTapped,
+            onCreateShippingLabelClicked = { viewModel.onCreateShippingLabelButtonTapped() },
+            onShippingLabelNoticeClicked = viewModel::onShippingLabelNoticeTapped,
+            onProductMenuCreateShippingLabelClicked = { viewModel.onCreateShippingLabelButtonTapped() },
+        ),
+        onCustomFieldsClicked = viewModel::onCustomFieldsButtonClicked,
+        onViewRefundedProductsClicked = viewModel::onViewRefundedProductsClicked,
+        wooShipping = createWooShippingCallbacks(),
+        legacyShippingLabels = createLegacyShippingLabelsCallbacks(),
+        payment = OrderDetailPaymentCallbacks(
+            onSeeReceiptClicked = viewModel::onSeeReceiptClicked,
+            onCollectPaymentClicked = { viewModel.onCollectPaymentClicked(requireContext().isTwoPanesShouldBeUsed) },
+            onIssueRefundClicked = viewModel::onIssueOrderRefundClicked,
+            onPrintingInstructionsClicked = viewModel::onPrintingInstructionsClicked,
+        ),
+        customer = OrderDetailCustomerCallbacks(
+            onEditCustomerNoteClicked = viewModel::onEditCustomerNoteClicked,
+            onEditShippingAddressClicked = viewModel::onEditShippingAddressClicked,
+            onEditBillingAddressClicked = viewModel::onEditBillingAddressClicked,
+            onEmailClicked = viewModel::onEmailCustomerClicked,
+            onCallClicked = viewModel::onCallCustomerClicked,
+            onMessageClicked = viewModel::onMessageCustomerClicked,
+            onWhatsAppClicked = viewModel::onWhatsAppCustomerClicked,
+            onTelegramClicked = viewModel::onTelegramCustomerClicked,
+            onBillingExpandedChanged = viewModel::onBillingExpandedChanged,
+            onViewCustomerOrdersClicked = viewModel::onViewCustomerOrdersClicked,
+        ),
+        shipmentTracking = createShipmentTrackingCallbacks(),
+        onAddOrderNoteClicked = viewModel::onAddOrderNoteClicked,
+        onTrashOrderClicked = viewModel::onTrashOrderClicked,
+    )
+
+    private fun createWooShippingCallbacks() = OrderDetailWooShippingCallbacks(
+        onCreateShippingLabelClicked = { viewModel.onCreateShippingLabelButtonTapped(it.toIntOrNull()) },
+        onViewShippingLabelClicked = viewModel::onViewShippingLabelClicked,
+        onRequestRefundClicked = viewModel::onRefundShippingLabelClick,
+        onCopyTrackingNumber = { OrderShipmentTrackingHelper.copyTrackingNumber(requireContext(), it) },
+        onTrackShipment = { OrderShipmentTrackingHelper.trackShipment(requireContext(), it) },
+    )
+
+    private fun createLegacyShippingLabelsCallbacks() = OrderDetailLegacyShippingLabelsCallbacks(
+        onProductClicked = ::onProductClicked,
+        onPrintShippingLabelClicked = viewModel::onPrintShippingLabelClicked,
+        onRefundShippingLabelClicked = viewModel::onRefundShippingLabelClick,
+        onPrintCustomsFormClicked = viewModel::onPrintCustomsFormClicked,
+        onCopyTrackingNumber = {
+            viewModel.onCopyTrackingNumberClicked()
+            OrderShipmentTrackingHelper.copyTrackingNumber(requireContext(), it)
+        },
+        onTrackShipment = {
+            viewModel.onTrackShipmentClicked()
+            OrderShipmentTrackingHelper.trackShipment(requireContext(), it)
+        },
+    )
+
+    private fun createShipmentTrackingCallbacks() = OrderDetailShipmentTrackingCallbacks(
+        onAddTrackingClicked = viewModel::onAddShipmentTrackingClicked,
+        onCopyTrackingNumber = {
+            viewModel.onCopyTrackingNumberClicked()
+            OrderShipmentTrackingHelper.copyTrackingNumber(requireContext(), it)
+        },
+        onTrackShipment = {
+            viewModel.onTrackShipmentClicked()
+            OrderShipmentTrackingHelper.trackShipment(requireContext(), it)
+        },
+        onDeleteTrackingClicked = {
+            viewModel.onDeleteShipmentTrackingClicked(it)
+            AppRatingDialog.incrementInteractions()
+        },
+    )
 
     data class CustomAmountUI(
         val name: String,
