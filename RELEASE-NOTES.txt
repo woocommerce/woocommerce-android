@@ -4,6 +4,7 @@
 
 26.4
 -----
+- [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
 - [*] [POS] Barcode scanner setup now shows Back in the header when available. Step titles without an illustration above them move to the header, and so do the titles of the exit confirmation, refund details and app pinning guide [https://github.com/woocommerce/woocommerce-android/pull/17059]
 - [*] [POS] Modals on tablets now use the Small, Medium and Large sizes from the design system [https://github.com/woocommerce/woocommerce-android/pull/17089]

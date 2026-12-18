@@ -439,6 +439,11 @@
             android:name="clearCache"
             android:defaultValue="false"
             app:argType="boolean" />
+        <argument
+            android:name="storeUrlToShare"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
     </fragment>
 
 </navigation>

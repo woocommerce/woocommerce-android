@@ -20,6 +20,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_M
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_MENU_VIEW_STORE
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.adminUrlOrDefault
+import com.woocommerce.android.extensions.isSitePublic
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.notifications.UnseenReviewsCountHandler
 import com.woocommerce.android.tools.SelectedSite
@@ -406,10 +407,12 @@ class MoreMenuViewModel @Inject constructor(
 
     private fun onViewStoreButtonClick() {
         trackMoreMenuOptionSelected(VALUE_MORE_MENU_VIEW_STORE)
+        val site = selectedSite.get()
         triggerEvent(
             MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView(
-                url = selectedSite.get().url,
-                screenTitle = UiString.UiStringText(selectedSite.get().getSelectedSiteName())
+                url = site.url,
+                screenTitle = UiString.UiStringText(site.getSelectedSiteName()),
+                storeUrlToShare = site.takeIf { it.isSitePublic }?.url
             )
         )
     }
