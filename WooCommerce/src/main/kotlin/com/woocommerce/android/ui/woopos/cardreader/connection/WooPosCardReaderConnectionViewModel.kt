@@ -72,6 +72,10 @@ class WooPosCardReaderConnectionViewModel @Inject constructor(
         controller.cancel()
     }
 
+    fun onDialogClosed() {
+        controller.onDialogClosed()
+    }
+
     fun onBackPressed() {
         when (state.value) {
             is WooPosCardReaderConnectionState.RemoteTapToPayExplainer -> {

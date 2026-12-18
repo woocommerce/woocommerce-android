@@ -176,6 +176,10 @@ class WPApiSiteRepository @Inject constructor(
         dispatcher.dispatchAndAwait<SiteModel, OnSiteChanged>(SiteActionBuilder.newUpdateSiteAction(site))
     }
 
+    fun deleteLocalApplicationPassword(site: SiteModel) {
+        applicationPasswordsStore.deleteCredentials(site)
+    }
+
     suspend fun saveAuthenticationEndpoints(
         site: SiteModel,
         endpoints: CookieNonceAuthenticationEndpoints

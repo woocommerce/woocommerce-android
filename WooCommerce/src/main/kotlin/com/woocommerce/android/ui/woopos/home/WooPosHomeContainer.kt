@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import com.woocommerce.android.ui.barcodescanner.listenForBarcodes
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 internal val LocalWooPosHomeBarcodeInputBlocked = compositionLocalOf { false }
 
@@ -24,7 +25,8 @@ fun Modifier.wooPosHomeRootContainer(
     .background(MaterialTheme.colorScheme.surface)
     .listenForBarcodes(
         onBarcodeEvent = { onHomeUIEvent(WooPosHomeUIEvent.OnBarcodeEvent(it)) },
-        enabled = !LocalWooPosHomeBarcodeInputBlocked.current && state.isBarcodeListeningEnabled(),
+        enabled = !LocalWooPosLocked.current && !LocalWooPosHomeBarcodeInputBlocked.current &&
+            state.isBarcodeListeningEnabled(),
     )
 
 private fun WooPosHomeState.isBarcodeListeningEnabled(): Boolean {

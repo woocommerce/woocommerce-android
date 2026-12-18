@@ -23,7 +23,7 @@ class WooPosResumeParkedCart @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: IllegalStateException) {
-            // The products data source throws when no catalog source is active
+            // The products data source throws when no catalog source is active, and the resolver when a lookup fails
             return failure(ResumeError.Failed)
         }
         if (resolved == null) return failure(ResumeError.UnsupportedSnapshot)

@@ -100,41 +100,89 @@ When a feature has many tracking calls, extract a dedicated tracker (e.g., `WooP
 
 ## Checkout timing
 
-The events `card_present_collect_payment_success`, `card_present_collect_payment_failed`,
-and `cash_collect_payment_success` include the available checkout
-timing properties. Interac payments use the generic timed card-success event after payment is recorded on the store.
-The supplemental `card_present_collect_interac_payment_success` processing event is outside this timing contract;
-it does not consume card-confirmation timing. `card_present_collect_payment_cancelled` keeps its existing
-properties, without the new timing fields or `sync_strategy`.
-`sync_strategy` is the active products source at checkout: `local_catalog`, `remote`, or `unknown`.
-Older loaded and outdated-item events use `local_catalog_file` for the same local source; map that value
-to `local_catalog` when comparing event families.
+`card_present_collect_payment_success`, `card_present_collect_payment_failed` and `cash_collect_payment_success`
+include the available checkout timings. For a successful card payment, timing ends when POS recognizes
+success, before the success screen and order refresh. POS reads the legacy timers before it builds
+the sale properties and the checkout timers just after.
 
-| Optional integer milliseconds | Start boundary |
+| Field | When the timer starts |
 | --- | --- |
-| `pos_time_since_checkout_started_ms` | Order-draft creation entry, before async work |
-| `pos_time_since_order_sync_completed_ms` | Successful order creation for this checkout |
-| `pos_time_since_payment_confirmed_ms` | Native/Tap to Pay capture-state entry after local receipt lookup and before backend capture, including confirmed-intent retry |
+| `pos_time_since_checkout_started_ms` | POS starts creating the order draft, including on automatic resync. |
+| `pos_time_since_order_sync_completed_ms` | Order creation succeeds for this checkout. |
+| `pos_time_since_payment_confirmed_ms` | Native capture starts after receipt lookup, or the Wi-Fi reader reports `requires_capture` or `succeeded`. |
 
-Durations use `SystemClock.elapsedRealtime()`, including sleep. Zero is valid; missing/negative values are omitted.
-The Android Tracks SDK serializes custom properties as strings. These durations are integer-valued milliseconds;
-cast them to numbers for analysis or comparison with iOS raw payloads.
-`pos_time_since_reader_ready_ms` is omitted: the SDK input callback has no operation identity, and processing entry does not prove readiness.
-Automatic product/coupon removal re-sync also restarts checkout timing; this measures a synchronization attempt, not a physical press.
-Three shared timestamps live in `WooPosAnalyticsTrackingDataKeeper`; there are no per-attempt timing contexts.
-Checkout entry resets stage timestamps, and an order-sync generation guard ignores results from an earlier checkout.
-Success snapshots follow success-property lookup. Card outcomes clear confirmation; cancellation clears confirmation without emitting it.
-Cash reads checkout/sync timing without clearing card confirmation, so overlapping card completion retains its own start boundary.
-The existing cart reset clears all timestamps. Native retries retain checkout/sync timing; no unique attempt or journey identity is emitted.
-Native and Tap to Pay use the existing `CapturingPayment` status after successful local receipt lookup and before
-backend capture. A missing receipt fails before this status and omits confirmation timing. iOS records confirmed
-processing completion before backend capture, without this receipt-URL requirement. Account for this boundary
-difference when comparing platforms. Remote readers start it for `requires_capture`/`succeeded` before backend capture;
-simulation omits confirmation.
-Existing wall-clock properties, units, checkout counter and reset behavior remain unchanged. These metrics do not measure first display or card touch.
+Native readers and Tap to Pay require a receipt URL before capture. iOS records confirmation without this check.
+The Wi-Fi simulator skips confirmation. Android omits `pos_time_since_reader_ready_ms` because the SDK input
+callback has no payment ID.
 
-For timing coverage, select Android and iOS cohorts separately with each platform's app-version/build metadata.
-Use the first released version/build that contains these fields as that platform's lower bound; the release
-boundaries can differ. No runtime timing-version property is emitted. Within each cohort, count the eligible
-terminal events and the events with each timing property. A missing property means its start boundary is
-unavailable or its duration is invalid; it does not mean zero. Keep valid zero durations in timing distributions.
+`WooPosAnalyticsTrackingDataKeeper` resets the timers at checkout and ignores earlier sync results.
+Native retries keep checkout and sync times. Card outcomes clear confirmation. Cash neither sends nor clears it.
+`card_present_collect_payment_cancelled` omits the three timers and `sync_strategy`. A new cart clears all timestamps.
+
+`sync_strategy` identifies the product source at checkout as `local_catalog`, `remote` or `unknown`.
+Older loaded and outdated-item events call the local source `local_catalog_file`.
+
+### Interac sales
+
+Use both filters to count Interac sales once in Tracks.
+
+```sql
+WHERE eventname = 'woocommerceandroid_pos_card_present_collect_payment_success'
+  AND element_at(eventprops, 'payment_method_type') = 'card_interac'
+```
+
+At final success, native and Wi-Fi readers also send `pos_card_present_collect_interac_payment_success` once.
+It copies the timings and payment method but omits `amount_normalized`, `currency` and `order_id`.
+Exclude it from counts and timing coverage. Older native builds sent it before capture without timings.
+Older Wi-Fi builds omitted it.
+
+After a store error, native POS keeps the confirmed method if it verifies capture of the same payment.
+An intent that already succeeded before the store call cannot verify that call.
+Failed and canceled attempts send neither success event.
+
+### Sale timing queries
+
+Cast Tracks values to numbers. The three checkout timers use `SystemClock.elapsedRealtime()` and include sleep.
+Keep zero durations for these timers. If a marker is missing, skip only that step. Check coverage by platform and build.
+
+For the legacy fields below, use `milliseconds_since_order_sync_success` as sync,
+`milliseconds_since_reader_ready_to_collect_payment` as ready and `milliseconds_since_card_tapped` as tap.
+Require `reader_ready_signal` for steps that use ready on builds that send it. Wi-Fi readers (`transport = wifi_lan`)
+do not set ready or tap. Skip those steps even if a retry left an earlier timestamp.
+
+| Step | Milliseconds | Required markers |
+| --- | --- | --- |
+| Order creation | `pos_time_since_checkout_started_ms` minus `pos_time_since_order_sync_completed_ms` | Both values and the result are nonnegative |
+| Sync to reader ready, including connection wait after sync | sync minus ready | Current checkout has `pos_time_since_order_sync_completed_ms` and sync ≥ ready > 0 |
+| Reader preparation | `milliseconds_from_order_sync_to_reader_ready` | Value ≥ 0 |
+| Waiting for the card | ready minus tap | ready ≥ tap > 0 |
+| Processing through success | tap | tap > 0 |
+
+Preparation starts at the latest of sync, connection and attempt start. POS records `reader_connected_at_checkout`
+at the first customer interaction. Connection wait starts then and can overlap order creation.
+Do not add `milliseconds_waiting_for_reader_connection` to preparation.
+
+Native Android marks the tap at capture start. This puts confirmation and receipt lookup in waiting time.
+iOS marks the first processing state, which a reader message can also trigger. Across platforms, compare
+checkout to success or ready to success with `reader_ready_signal = input_requested`.
+
+## Roles M1
+
+Roles events and the extra `loaded` properties are gated by `WOO_POS_ROLES`.
+`loaded` includes known `access_control_mode` (`none` or `local`), native Boolean
+`cashier_pin_configured`, and native Boolean `device_security_active`. Unknown values are omitted.
+The device snapshot uses the first OS reading in this POS session; later known App Pinning changes
+use `device_security_state_changed`. Completing the guide does not establish an active OS session.
+Lock preferences are not included on `loaded`.
+
+Every `lock_setting_changed.new_value` is a String: `"true"`/`"false"` for switches and
+`"never"`/`"1"`/`"2"`/`"5"`/`"10"`/`"15"` for inactivity minutes. `unlock_success` keeps native
+Boolean switch snapshots and includes the applied preferences, including defaults.
+Capabilities are sorted identifiers encoded as one JSON String. Approval requests capture the
+requester's properties once and retain them for the grant; the approver does not replace the operator.
+PIN failures describe complete submitted checks, with `verification_error` for local verification errors.
+Polling, canceled requests and operation failures after accepted approval do not emit PIN failures.
+
+Roles outcomes use the existing tracker queue without suspending security or recovery operations.
+The existing Android sink adds POS/device and store context. Inspect the pre-upload JSON to verify
+native types; warehouse String flattening alone does not establish the emitted type.

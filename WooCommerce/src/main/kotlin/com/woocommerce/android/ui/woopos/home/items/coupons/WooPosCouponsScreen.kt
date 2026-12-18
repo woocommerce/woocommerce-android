@@ -21,6 +21,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
@@ -85,7 +86,9 @@ private fun WooPosCouponsScreen(
         when (val itemsState = state.value) {
             is WooPosCouponsViewState.Content -> {
                 WooPosItemList(
-                    modifier = Modifier.padding(top = WooPosSpacing.XSmall.value),
+                    modifier = Modifier
+                        .padding(horizontal = WooPosSpacing.Medium.value)
+                        .padding(top = WooPosSpacing.XSmall.value),
                     state = itemsState,
                     listState = listState,
                     onItemClicked = { item -> onUIEvent(WooPosCouponsUIEvent.CouponClicked(item.id, item.name)) },
@@ -99,7 +102,9 @@ private fun WooPosCouponsScreen(
                 }
             }
 
-            is WooPosCouponsViewState.Loading -> WooPosItemsLoadingIndicator()
+            is WooPosCouponsViewState.Loading -> WooPosItemsLoadingIndicator(
+                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
+            )
 
             is WooPosCouponsViewState.Empty -> WooPosEmptyScreen(
                 modifier = Modifier.fillMaxSize(),
@@ -146,6 +151,7 @@ fun CouponsError(onRetryClicked: () -> Unit) {
         WooPosErrorScreen(
             message = stringResource(id = R.string.woopos_coupons_loading_error_title),
             reason = stringResource(id = R.string.woopos_coupons_loading_error_message),
+            iconSize = WooPosComponentSize.Small.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(id = R.string.woopos_products_loading_error_retry_button),
                 click = onRetryClicked
@@ -163,6 +169,7 @@ fun CouponsDisabledError() {
         WooPosErrorScreen(
             message = stringResource(id = R.string.woopos_coupons_loading_error_coupons_disabled_title),
             reason = stringResource(id = R.string.woopos_coupons_loading_error_coupons_disabled_message),
+            iconSize = WooPosComponentSize.Small.value,
             icon = WooPosIcons.CouponsEmpty,
         )
     }

@@ -73,6 +73,7 @@ class RefundSummaryViewModel @Inject constructor(
 ) : ScopedViewModel(savedStateHandle) {
     companion object {
         private const val REFUND_METHOD_MANUAL = "manual"
+        private const val REFUND_POST_PAYMENT_ERROR_CODE = "woocommerce_refund_post_payment_error"
     }
 
     private val navArgs: RefundSummaryFragmentArgs by savedStateHandle.navArgs()
@@ -152,7 +153,7 @@ class RefundSummaryViewModel @Inject constructor(
     }
 
     fun onRefundConfirmed(wasConfirmed: Boolean) {
-        if (wasConfirmed) {
+        if (wasConfirmed && !isRefundInProgress && refundSummaryState.isSubmitButtonEnabled) {
             if (networkStatus.isConnected()) {
                 refundJob = launch {
                     yield() // ensure the navigation component completes navigation before proceeding
@@ -160,19 +161,6 @@ class RefundSummaryViewModel @Inject constructor(
                     refundSummaryState = refundSummaryState.copy(
                         isFormEnabled = false
                     )
-                    if (isInteracRefund()) {
-                        triggerEvent(NavigateToCardReaderScreen(order.id, refundSummaryState.refundAmount!!))
-                    } else {
-                        val formattedAmount = formatCurrency(refundSummaryState.refundAmount!!, order.currency)
-                        triggerEvent(
-                            ShowSnackbar(
-                                R.string.order_refunds_amount_refund_progress_message,
-                                arrayOf(formattedAmount)
-                            )
-                        )
-                        refund()
-                    }
-
                     analyticsTrackerWrapper.track(
                         REFUND_CREATE,
                         mapOf(
@@ -184,12 +172,28 @@ class RefundSummaryViewModel @Inject constructor(
                             AnalyticsTracker.KEY_REFUND_FLOW to refundFlowAnalyticsValue
                         )
                     )
-                    refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
+                    if (isInteracRefund()) {
+                        triggerEvent(NavigateToCardReaderScreen(order.id, refundSummaryState.refundAmount!!))
+                        refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
+                    } else {
+                        val formattedAmount = formatCurrency(refundSummaryState.refundAmount!!, order.currency)
+                        triggerEvent(
+                            ShowSnackbar(
+                                R.string.order_refunds_amount_refund_progress_message,
+                                arrayOf(formattedAmount)
+                            )
+                        )
+                        submitRefund()
+                    }
                 }
             } else {
                 triggerEvent(ShowSnackbar(R.string.offline_error))
             }
         }
+    }
+
+    fun onRefundSentOrderUpdateFailedAcknowledged() {
+        triggerEvent(Exit)
     }
 
     /**
@@ -282,20 +286,25 @@ class RefundSummaryViewModel @Inject constructor(
    For non-Interac refund -> Process the refund (Entire refund logic lives in the backend)
    For Interac refund -> Update the backend of the successful refund. The actual refund happens on the client-side */
     fun refund() {
+        launch { submitRefund() }
+    }
+
+    private suspend fun submitRefund() {
         triggerUIMessageIfRefundIsInterac()
-        launch {
-            val order = order.await()
-            val result = initiateRefund(order)
-            if (result.isError) {
-                trackRefundError(order, result)
-                triggerUIMessage(result)
-            } else {
-                trackRefundSuccess(order, result)
-                updateRefundSummaryStateWithOrderNote(order)
-                notifyRefundedProductsStockChanged()
-                triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_successful))
-                triggerEvent(Exit)
+        val order = order.await()
+        val result = initiateRefund(order)
+        if (result.isError) {
+            trackRefundError(order, result)
+            triggerUIMessage(result)
+            if (!isRefundSentOrderUpdateFailed(result)) {
+                refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
             }
+        } else {
+            trackRefundSuccess(order, result)
+            updateRefundSummaryStateWithOrderNote(order)
+            notifyRefundedProductsStockChanged()
+            triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_successful))
+            triggerEvent(Exit)
         }
     }
 
@@ -367,10 +376,14 @@ class RefundSummaryViewModel @Inject constructor(
                     R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed
                 )
             )
+            isRefundSentOrderUpdateFailed(result) -> triggerEvent(ShowRefundSentOrderUpdateFailed)
             storeRejectionMessage != null -> triggerEvent(ShowUiStringSnackbar(UiStringText(storeRejectionMessage)))
             else -> triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_error))
         }
     }
+
+    private fun isRefundSentOrderUpdateFailed(result: WooResult<WCRefundModel>) =
+        !isInteracRefund() && result.error.apiErrorCode == REFUND_POST_PAYMENT_ERROR_CODE
 
     private fun trackRefundSuccess(order: Order, result: WooResult<WCRefundModel>) {
         analyticsTrackerWrapper.track(
@@ -431,8 +444,9 @@ class RefundSummaryViewModel @Inject constructor(
         val isFetchingCardData: Boolean = false,
     ) : Parcelable {
         val isSubmitButtonEnabled: Boolean
-            get() = !isSummaryTextTooLong && !isFetchingCardData
+            get() = isFormEnabled == true && !isSummaryTextTooLong && !isFetchingCardData
     }
 
     data class NavigateToCardReaderScreen(val orderId: Long, val refundAmount: BigDecimal) : IssueRefundEvent()
+    data object ShowRefundSentOrderUpdateFailed : IssueRefundEvent()
 }

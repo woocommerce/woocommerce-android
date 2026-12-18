@@ -155,6 +155,9 @@ class WooNetwork @Inject constructor(
                 if (response.error.errorCode == WooError.REST_INVALID_SIGNATURE_CODE) {
                     listener.onInvalidSignatureDetected(site)
                 }
+                if (response.error.isApplicationPasswordRejected) {
+                    listener.onApplicationPasswordRejected(site, response.error)
+                }
             }
 
             is WPAPIResponse.Success -> listener.onSuccessfulConnection(site)
