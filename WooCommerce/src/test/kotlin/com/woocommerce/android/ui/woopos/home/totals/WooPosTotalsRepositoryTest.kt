@@ -23,8 +23,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
 import org.wordpress.android.fluxc.store.WCOrderStore
 import java.math.BigDecimal
+import java.util.Date
 
 class WooPosTotalsRepositoryTest {
     private val orderCreateEditRepository: OrderCreateEditRepository = mock()
@@ -282,6 +285,47 @@ class WooPosTotalsRepositoryTest {
         assertThat(orderCapture.lastValue.items.size).isEqualTo(2)
         assertThat(orderCapture.lastValue.items.map { it.productId }).containsExactly(1L, 3L)
     }
+
+    @Test
+    fun `given status and meta, when createOrderFromCartItems, then creates once with the lines, status and meta`() =
+        runTest {
+            // GIVEN
+            repository = createRepository()
+            whenever(getProductById(1L)).thenReturn(product1)
+            val itemClickedData = listOf(
+                WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L),
+                WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 1L),
+                WooPosItemsViewModel.ItemClickedData.Coupon(id = 5L, couponCode = "SAVE"),
+                WooPosItemsViewModel.ItemClickedData.CustomAmount(
+                    id = 6L,
+                    name = "Service",
+                    amount = BigDecimal("12.50"),
+                    isTaxable = false,
+                ),
+            )
+            val metaData = listOf(WCMetaData(id = 0L, key = "pos_parked", value = WCMetaDataValue.StringValue("1")))
+            whenever(orderCreateEditRepository.createOrderWithMetaData(any(), any(), any()))
+                .thenReturn(Result.success(Order.getEmptyOrder(Date(), Date())))
+
+            // WHEN
+            repository.createOrderFromCartItems(itemClickedData, Order.Status.Custom("checkout-draft"), metaData)
+
+            // THEN
+            val orderCapture = argumentCaptor<Order>()
+            verify(orderCreateEditRepository).createOrderWithMetaData(
+                orderCapture.capture(),
+                eq(OrderCreationSource.POINT_OF_SALE),
+                eq(metaData)
+            )
+            verify(orderCreateEditRepository, never()).createOrUpdateOrder(any(), any(), any())
+            val order = orderCapture.lastValue
+            assertThat(order.id).isEqualTo(0L)
+            assertThat(order.status).isEqualTo(Order.Status.Custom("checkout-draft"))
+            assertThat(order.items.map { it.productId to it.quantity }).containsExactly(1L to 2f)
+            assertThat(order.couponLines.map { it.code }).containsExactly("SAVE")
+            assertThat(order.feesLines.map { it.name to it.taxStatus })
+                .containsExactly("Service" to Order.FeeLine.FeeLineTaxStatus.NONE)
+        }
 
     @Test
     fun `given taxable custom amount, when createOrderFromCartItems, then fee line is taxable`() = runTest {
