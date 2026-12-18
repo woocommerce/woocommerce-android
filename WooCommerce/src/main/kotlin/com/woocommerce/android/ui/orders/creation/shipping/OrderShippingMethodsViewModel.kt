@@ -58,7 +58,9 @@ class OrderShippingMethodsViewModel @Inject constructor(
                 else -> ViewState.Loading
             }
             viewState.value = refreshingState
-            refreshShippingPickerOptions().methods.onFailure { viewState.value = ViewState.Error }
+            val result = refreshShippingPickerOptions()
+            expectZones.value = result.hasZones
+            result.methods.onFailure { viewState.value = ViewState.Error }
         }
     }
 

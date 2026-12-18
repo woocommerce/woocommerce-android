@@ -277,6 +277,22 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given saved zones, when the pull to refresh finds no zones, then zones stop loading`() = testBlocking {
+        val optionsFlow = givenOptionsFlow(savedZones)
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(succeededRefresh(hasZones = true))
+        setup(noSelectedArgs)
+        whenever(refreshShippingPickerOptions.invoke()).doSuspendableAnswer {
+            optionsFlow.value = ShippingPickerOptions(defaultShippingMethods, emptyList())
+            succeededRefresh(hasZones = false)
+        }
+
+        viewModel.refresh()
+
+        assertThat(state().isLoadingZones).isFalse()
+        assertThat(state().zones).isEmpty()
+    }
+
+    @Test
     fun `given the zone methods flag is off, when the picker opens or retries, then zones are not loading`() =
         testBlocking {
             whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)).doReturn(false)
