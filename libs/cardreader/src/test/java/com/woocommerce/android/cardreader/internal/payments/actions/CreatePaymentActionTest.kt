@@ -4,6 +4,7 @@ import com.stripe.stripeterminal.external.models.CaptureMethod
 import com.stripe.stripeterminal.external.models.PaymentIntent
 import com.stripe.stripeterminal.external.models.PaymentIntentParameters
 import com.stripe.stripeterminal.external.models.PaymentMethodOptionsParameters
+import com.stripe.stripeterminal.external.models.TerminalErrorCode
 import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.config.CardReaderConfigFactory
 import com.woocommerce.android.cardreader.config.CardReaderConfigForCanada
@@ -18,18 +19,30 @@ import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentMethodType
 import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.cardreader.payments.StatementDescriptor
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
 import com.stripe.stripeterminal.external.models.CardPresentCaptureMethod as StripeCardPresentCaptureMethod
 
 @Suppress("DoNotMockDataClass")
@@ -50,6 +63,7 @@ internal class CreatePaymentActionTest : CardReaderBaseUnitTest() {
             mock(),
             cardReaderConfigFactory,
             paymentUtils,
+            CoroutineScope(SupervisorJob() + coroutinesTestRule.testDispatcher),
         )
         whenever(paymentIntentParametersFactory.createBuilder(any())).thenReturn(intentParametersBuilder)
         whenever(intentParametersBuilder.setAmount(any())).thenReturn(intentParametersBuilder)
@@ -94,6 +108,114 @@ internal class CreatePaymentActionTest : CardReaderBaseUnitTest() {
         val result = action.createPaymentIntent(createPaymentInfo())
 
         assertThat((result as CreatePaymentStatus.Success).paymentIntent).isEqualTo(updatedPaymentIntent)
+    }
+
+    @Test
+    fun `given SDK does not respond, when creating paymentIntent, then request timed out failure after 30s`() =
+        testBlocking {
+            givenSdkCreateHangs()
+
+            val result = action.createPaymentIntent(createPaymentInfo())
+
+            assertThat((result as CreatePaymentStatus.Failure).exception.errorCode)
+                .isEqualTo(TerminalErrorCode.REQUEST_TIMED_OUT)
+            assertThat(currentTime).isEqualTo(30_000L)
+        }
+
+    @Test
+    fun `given timed out create still runs in SDK, when retrying, then SDK is not called again`() = testBlocking {
+        givenSdkCreateHangs()
+        action.createPaymentIntent(createPaymentInfo())
+
+        val result = action.createPaymentIntent(createPaymentInfo())
+
+        assertThat((result as CreatePaymentStatus.Failure).exception.errorCode)
+            .isEqualTo(TerminalErrorCode.REQUEST_TIMED_OUT)
+        assertThat(currentTime).isEqualTo(60_000L)
+        verify(terminal, times(1)).createPaymentIntent(any())
+    }
+
+    @Test
+    fun `given retry timed out waiting for first create, when first create ends, then SDK is not called again`() =
+        testBlocking {
+            val sdkCalls = givenSdkCreateHangs()
+            repeat(2) { action.createPaymentIntent(createPaymentInfo()) }
+
+            sdkCalls[0].resume(mock())
+            delay(1_000L)
+
+            verify(terminal, times(1)).createPaymentIntent(any())
+        }
+
+    @Test
+    fun `given retry waits for timed out create, when that create fails, then retry creates new paymentIntent`() =
+        testBlocking {
+            val sdkCalls = givenSdkCreateHangs()
+            action.createPaymentIntent(createPaymentInfo())
+            val retry = async { action.createPaymentIntent(createPaymentInfo()) }
+            val newPaymentIntent = mock<PaymentIntent>()
+            delay(1_000L)
+            verify(terminal, times(1)).createPaymentIntent(any())
+
+            sdkCalls[0].resumeWithException(
+                TerminalException(TerminalErrorCode.STRIPE_API_CONNECTION_ERROR, "no network")
+            )
+            delay(1_000L)
+            sdkCalls[1].resume(newPaymentIntent)
+
+            assertThat(retry.await()).isEqualTo(CreatePaymentStatus.Success(newPaymentIntent))
+        }
+
+    @Test
+    fun `given retry waits for timed out create, when that create succeeds, then its paymentIntent is not used`() =
+        testBlocking {
+            val sdkCalls = givenSdkCreateHangs()
+            action.createPaymentIntent(createPaymentInfo())
+            val retry = async { action.createPaymentIntent(createPaymentInfo()) }
+            val newPaymentIntent = mock<PaymentIntent>()
+            delay(1_000L)
+            verify(terminal, times(1)).createPaymentIntent(any())
+
+            sdkCalls[0].resume(mock())
+            delay(1_000L)
+            sdkCalls[1].resume(newPaymentIntent)
+
+            assertThat(retry.await()).isEqualTo(CreatePaymentStatus.Success(newPaymentIntent))
+        }
+
+    @Test
+    fun `given caller cancelled while SDK creates, when creating again, then second create waits for the first`() =
+        testBlocking {
+            val sdkCalls = givenSdkCreateHangs()
+            launch { action.createPaymentIntent(createPaymentInfo()) }.cancel()
+
+            val second = async { action.createPaymentIntent(createPaymentInfo()) }
+            delay(1_000L)
+            verify(terminal, times(1)).createPaymentIntent(any())
+
+            sdkCalls[0].resume(mock())
+            delay(1_000L)
+            verify(terminal, times(2)).createPaymentIntent(any())
+            sdkCalls[1].resume(mock())
+            assertThat(second.await()).isExactlyInstanceOf(CreatePaymentStatus.Success::class.java)
+        }
+
+    @Test
+    fun `given two concurrent creates, when SDK does not respond, then SDK is called once`() = testBlocking {
+        givenSdkCreateHangs()
+
+        val results = List(2) { async { action.createPaymentIntent(createPaymentInfo()) } }.map { it.await() }
+
+        assertThat(results).allMatch { it is CreatePaymentStatus.Failure }
+        verify(terminal, times(1)).createPaymentIntent(any())
+    }
+
+    private suspend fun givenSdkCreateHangs(): List<Continuation<PaymentIntent>> {
+        val sdkCalls = mutableListOf<Continuation<PaymentIntent>>()
+        whenever(terminal.createPaymentIntent(any())).doSuspendableAnswer {
+            suspendCoroutine { sdkCalls.add(it) }
+        }
+        return sdkCalls
     }
 
     @Test
