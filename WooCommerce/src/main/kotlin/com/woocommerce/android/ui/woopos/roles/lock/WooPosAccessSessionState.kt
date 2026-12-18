@@ -17,5 +17,8 @@ sealed interface WooPosAccessSessionState {
 
     data object Unprotected : WooPosAccessSessionState
     data class Unlocked(override val activeRole: WooPosLocalRole) : WooPosAccessSessionState
-    data class Locked(override val status: WooPosPINEntryStatus) : WooPosAccessSessionState
+    data class Locked(
+        override val status: WooPosPINEntryStatus,
+        val manual: Boolean = false,
+    ) : WooPosAccessSessionState
 }

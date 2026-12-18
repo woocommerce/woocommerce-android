@@ -18,9 +18,7 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState.OrderDetailsVi
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 import com.woocommerce.android.ui.woopos.orders.details.refund.RefundRowData
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundInfoBuilder
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
-import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -34,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +72,7 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     private var refreshOrderJob: Job? = null
     private var cachedRefundData: CachedRefundData? = null
     private var lastRequestedOrderId: Long? = null
-    private var approvedRefund: ApprovedRefund? = null
+    private val refundOwner = Any()
 
     init {
         if (singleOrderId != null) {
@@ -161,31 +160,24 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     }
 
     internal fun bindRefundToSession(orderId: Long) {
-        approvedRefund = accessSession.approvalScope()?.let { ApprovedRefund(orderId, it) }
+        coordinator.approveRefund(orderId, refundOwner, accessSession)
     }
 
-    internal fun activeRefundOrderId(orderId: Long?): Long? {
-        if (orderId == null) return null
-        val approval = approvedRefund
-        val isAuthorized = if (approval != null) {
-            approval.orderId == orderId && approval.scope == accessSession.approvalScope()
-        } else {
-            accessSession.state.value == WooPosAccessSessionState.Unprotected &&
-                accessSession.allows(WooPosCapability.ISSUE_REFUNDS)
-        }
-        return orderId.takeIf { isAuthorized }
+    internal fun activeRefundOrderId(orderId: Long?): Long? = orderId?.takeIf {
+        coordinator.isUnprotected(accessSession) || coordinator.ownsRefund(it, refundOwner) &&
+            (coordinator.submittedRefundOrderId.value == it || coordinator.canSubmitRefund(it, accessSession))
     }
 
     internal suspend fun awaitRefundRetirement(orderId: Long) {
-        accessSession.approvalScopeChanges.first { activeRefundOrderId(orderId) == null }
+        combine(accessSession.approvalScopeChanges, coordinator.submittedRefundOrderId) { _, _ ->
+            activeRefundOrderId(orderId) == null
+        }.first { it }
     }
 
     fun onBackFromIssueRefund(orderId: Long? = null) {
-        approvedRefund = null
+        coordinator.closeRefund()
         refreshOrderAfterIssueRefund(orderId)
     }
-
-    private data class ApprovedRefund(val orderId: Long, val scope: WooPosAccessSession.ApprovalScope)
 
     fun onRefundDetailsDialogDismissed() {
         val current = _state.value as? WooPosOrderDetailsState.Loaded ?: return
@@ -308,15 +300,14 @@ class WooPosOrderDetailsViewModel @Inject constructor(
             onFailure = { RefundsFetchResult.Error }
         )
 
+        if ((_state.value as? WooPosOrderDetailsState.Loaded)?.details?.id != updated.id) return
+
+        val details = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult)
         val refundInfo = refundInfoBuilder.buildRefundInfo(updated, historicalRefundsResult)
-        cacheRefundData(updated.id, refundInfo.refundRows, updated)
-
-        val newDetailsViewState = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult)
-
         val current = _state.value as? WooPosOrderDetailsState.Loaded ?: return
-        if (current.details.id == updated.id) {
-            _state.value = current.copy(details = newDetailsViewState)
-        }
+        if (current.details.id != updated.id) return
+        cacheRefundData(updated.id, refundInfo.refundRows, updated)
+        _state.value = current.copy(details = details)
     }
 
     private fun cacheRefundData(orderId: Long, refundRows: List<RefundRowData>, order: Order) {

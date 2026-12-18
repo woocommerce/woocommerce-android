@@ -24,12 +24,12 @@ import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponse
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponseKind
+import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import java.util.Date
 import java.util.Optional
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -355,15 +355,33 @@ class ApplicationPasswordManagerTests {
         }
 
     @Test
+    fun `given newer credentials replaced the deleted password, when deleting a password, then keep them`() =
+        runTest {
+            val site = testSite.apply {
+                origin = SiteModel.ORIGIN_XMLRPC
+                username = testCredentials.userName
+            }
+            val newerCredentials = testCredentials.copy(password = "newer-password", uuid = "newer-uuid")
+            whenever(applicationPasswordsStore.getCredentials(testSite))
+                .thenReturn(testCredentials, newerCredentials)
+            whenever(mWpApiApplicationPasswordsRestClient.deleteApplicationPassword(site, testCredentials))
+                .thenReturn(ApplicationPasswordDeletionPayload(isDeleted = true))
+
+            mApplicationPasswordsManager.deleteApplicationCredentials(site)
+
+            verify(applicationPasswordsStore, never()).deleteCredentials(testSite)
+        }
+
+    @Test
     fun `given the password is still accepted by the site, when deciding whether to regenerate, then don't`() =
         runTest {
             val site = webFlowSite()
             whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-                .thenReturn(ApplicationPasswordValidity.VALID)
+                .thenReturn(ApplicationPasswordValidity.Valid)
 
-            val result = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+            val result = evaluateUnauthorized(site, testCredentials)
 
-            assertFalse(result)
+            assertEquals(ApplicationPasswordValidity.Valid, result)
             verify(mWpApiApplicationPasswordsRestClient).checkApplicationPasswordValidity(site, testCredentials)
         }
 
@@ -371,11 +389,11 @@ class ApplicationPasswordManagerTests {
     fun `given the password is rejected by the site, when deciding whether to regenerate, then do`() = runTest {
         val site = webFlowSite()
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.INVALID)
+            .thenReturn(ApplicationPasswordValidity.Invalid)
 
-        val result = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        val result = evaluateUnauthorized(site, testCredentials)
 
-        assertTrue(result)
+        assertEquals(ApplicationPasswordValidity.Invalid, result)
     }
 
     @Test
@@ -383,11 +401,11 @@ class ApplicationPasswordManagerTests {
         runTest {
             val site = webFlowSite()
             whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-                .thenReturn(ApplicationPasswordValidity.UNKNOWN)
+                .thenReturn(ApplicationPasswordValidity.Unknown)
 
-            val result = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+            val result = evaluateUnauthorized(site, testCredentials)
 
-            assertFalse(result)
+            assertEquals(ApplicationPasswordValidity.Unknown, result)
         }
 
     @Test
@@ -395,11 +413,11 @@ class ApplicationPasswordManagerTests {
         runTest {
             val site = nativeCredentialsSite()
             whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-                .thenReturn(ApplicationPasswordValidity.UNKNOWN)
+                .thenReturn(ApplicationPasswordValidity.Unknown)
 
-            val result = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+            val result = evaluateUnauthorized(site, testCredentials)
 
-            assertTrue(result)
+            assertEquals(ApplicationPasswordValidity.Invalid, result)
         }
 
     @Test
@@ -409,11 +427,63 @@ class ApplicationPasswordManagerTests {
             url = "http://test-site.com"
         }
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.UNKNOWN)
+            .thenReturn(ApplicationPasswordValidity.Unknown)
 
-        val result = mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        val result = evaluateUnauthorized(site, testCredentials)
 
-        assertTrue(result)
+        assertEquals(ApplicationPasswordValidity.Invalid, result)
+    }
+
+    @Test
+    fun `given the site rejects the password with a plugin error, when evaluating, then keep the password`() = runTest {
+        val site = webFlowSite()
+        whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
+            .thenReturn(ApplicationPasswordValidity.Rejected)
+
+        val result = evaluateUnauthorized(site, testCredentials)
+
+        assertEquals(ApplicationPasswordValidity.Rejected, result)
+        verify(listener, never()).onFeatureUnavailable(any(), any(), any(), any())
+        verify(applicationPasswordsStore, never()).deleteCredentials(any())
+    }
+
+    @Test
+    fun `given the feature is disabled for the user, when evaluating, then notify the feature is unavailable`() =
+        runTest {
+            val site = webFlowSite()
+            val error = WPAPINetworkError(
+                BaseNetworkError(GenericErrorType.UNKNOWN),
+                "application_passwords_disabled_for_user"
+            )
+            whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
+                .thenReturn(ApplicationPasswordValidity.FeatureUnavailable(error))
+
+            val result = evaluateUnauthorized(site, testCredentials)
+
+            assertEquals(ApplicationPasswordValidity.FeatureUnavailable(error), result)
+            verify(listener).onFeatureUnavailable(
+                eq(site),
+                eq(error),
+                eq(REQUEST_PATH),
+                eq(ApplicationPasswordGenerationScenario.REGENERATION)
+            )
+        }
+
+    @Test
+    fun `given the feature is disabled for the user, when a burst of 401s arrives, then notify once`() = runTest {
+        val site = webFlowSite()
+        val error = WPAPINetworkError(
+            BaseNetworkError(GenericErrorType.UNKNOWN),
+            "application_passwords_disabled_for_user"
+        )
+        whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
+            .thenReturn(ApplicationPasswordValidity.FeatureUnavailable(error))
+
+        evaluateUnauthorized(site, testCredentials)
+        evaluateUnauthorized(site, testCredentials)
+
+        verify(listener, times(1)).onFeatureUnavailable(any(), any(), any(), any())
+        verify(mWpApiApplicationPasswordsRestClient, times(1)).checkApplicationPasswordValidity(site, testCredentials)
     }
 
     @Test
@@ -752,14 +822,14 @@ class ApplicationPasswordManagerTests {
                 .doSuspendableAnswer {
                     probeStarted.complete(Unit)
                     probeCanFinish.await()
-                    ApplicationPasswordValidity.VALID
+                    ApplicationPasswordValidity.Valid
                 }
 
             val first =
-                async { mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials) }
+                async { evaluateUnauthorized(site, testCredentials) }
             probeStarted.await()
             val second =
-                async { mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials) }
+                async { evaluateUnauthorized(site, testCredentials) }
             runCurrent()
 
             // The second caller is parked on the mutex, not served from a memo that isn't populated yet
@@ -769,8 +839,8 @@ class ApplicationPasswordManagerTests {
 
             probeCanFinish.complete(Unit)
 
-            assertFalse(first.await())
-            assertFalse(second.await())
+            assertEquals(ApplicationPasswordValidity.Valid, first.await())
+            assertEquals(ApplicationPasswordValidity.Valid, second.await())
             verify(mWpApiApplicationPasswordsRestClient, times(1))
                 .checkApplicationPasswordValidity(site, testCredentials)
         }
@@ -780,10 +850,10 @@ class ApplicationPasswordManagerTests {
         val site = webFlowSite()
         val replacement = testCredentials.copy(password = "a-new-password")
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(any(), any()))
-            .thenReturn(ApplicationPasswordValidity.VALID)
+            .thenReturn(ApplicationPasswordValidity.Valid)
 
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, replacement)
+        evaluateUnauthorized(site, testCredentials)
+        evaluateUnauthorized(site, replacement)
 
         verify(mWpApiApplicationPasswordsRestClient).checkApplicationPasswordValidity(site, testCredentials)
         verify(mWpApiApplicationPasswordsRestClient).checkApplicationPasswordValidity(site, replacement)
@@ -793,11 +863,11 @@ class ApplicationPasswordManagerTests {
     fun `given the cached result expired, when deciding whether to regenerate, then probe again`() = runTest {
         val site = webFlowSite()
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.VALID)
+            .thenReturn(ApplicationPasswordValidity.Valid)
 
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        evaluateUnauthorized(site, testCredentials)
         now += 11_000L
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        evaluateUnauthorized(site, testCredentials)
 
         verify(mWpApiApplicationPasswordsRestClient, times(2))
             .checkApplicationPasswordValidity(site, testCredentials)
@@ -807,11 +877,11 @@ class ApplicationPasswordManagerTests {
     fun `given a fresh verdict, when another 401 arrives within the window, then reuse it`() = runTest {
         val site = webFlowSite()
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.VALID)
+            .thenReturn(ApplicationPasswordValidity.Valid)
 
-        assertFalse(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials))
+        assertEquals(ApplicationPasswordValidity.Valid, evaluateUnauthorized(site, testCredentials))
         now += VALIDATION_TTL_MS - 1
-        assertFalse(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials))
+        assertEquals(ApplicationPasswordValidity.Valid, evaluateUnauthorized(site, testCredentials))
 
         verify(mWpApiApplicationPasswordsRestClient, times(1))
             .checkApplicationPasswordValidity(site, testCredentials)
@@ -822,10 +892,10 @@ class ApplicationPasswordManagerTests {
         runTest {
             val site = webFlowSite()
             whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-                .thenReturn(ApplicationPasswordValidity.INVALID)
+                .thenReturn(ApplicationPasswordValidity.Invalid)
 
-            assertTrue(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials))
-            assertTrue(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials))
+            assertEquals(ApplicationPasswordValidity.Invalid, evaluateUnauthorized(site, testCredentials))
+            assertEquals(ApplicationPasswordValidity.Invalid, evaluateUnauthorized(site, testCredentials))
 
             verify(mWpApiApplicationPasswordsRestClient, times(1))
                 .checkApplicationPasswordValidity(site, testCredentials)
@@ -838,11 +908,11 @@ class ApplicationPasswordManagerTests {
             whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
                 .doSuspendableAnswer {
                     now += VALIDATION_TTL_MS
-                    ApplicationPasswordValidity.VALID
+                    ApplicationPasswordValidity.Valid
                 }
 
-            mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
-            mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+            evaluateUnauthorized(site, testCredentials)
+            evaluateUnauthorized(site, testCredentials)
 
             verify(mWpApiApplicationPasswordsRestClient, times(1))
                 .checkApplicationPasswordValidity(site, testCredentials)
@@ -853,12 +923,12 @@ class ApplicationPasswordManagerTests {
         val siteA = webFlowSite().apply { id = 1 }
         val siteB = webFlowSite().apply { id = 2 }
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(siteA, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.VALID)
+            .thenReturn(ApplicationPasswordValidity.Valid)
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(siteB, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.INVALID)
+            .thenReturn(ApplicationPasswordValidity.Invalid)
 
-        assertFalse(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(siteA, testCredentials))
-        assertTrue(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(siteB, testCredentials))
+        assertEquals(ApplicationPasswordValidity.Valid, evaluateUnauthorized(siteA, testCredentials))
+        assertEquals(ApplicationPasswordValidity.Invalid, evaluateUnauthorized(siteB, testCredentials))
 
         verify(mWpApiApplicationPasswordsRestClient).checkApplicationPasswordValidity(siteA, testCredentials)
         verify(mWpApiApplicationPasswordsRestClient).checkApplicationPasswordValidity(siteB, testCredentials)
@@ -868,15 +938,18 @@ class ApplicationPasswordManagerTests {
     fun `given the clock stepped backwards, when deciding whether to regenerate, then probe again`() = runTest {
         val site = webFlowSite()
         whenever(mWpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, testCredentials))
-            .thenReturn(ApplicationPasswordValidity.VALID)
+            .thenReturn(ApplicationPasswordValidity.Valid)
 
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        evaluateUnauthorized(site, testCredentials)
         now -= 60_000L
-        mApplicationPasswordsManager.shouldRegenerateApplicationPassword(site, testCredentials)
+        evaluateUnauthorized(site, testCredentials)
 
         verify(mWpApiApplicationPasswordsRestClient, times(2))
             .checkApplicationPasswordValidity(site, testCredentials)
     }
+
+    private suspend fun evaluateUnauthorized(site: SiteModel, credentials: ApplicationPasswordCredentials) =
+        mApplicationPasswordsManager.evaluateUnauthorizedResponse(site, credentials, REQUEST_PATH)
 
     private fun webFlowSite() = SiteModel().apply {
         origin = SiteModel.ORIGIN_WPAPI

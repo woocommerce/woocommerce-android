@@ -16,6 +16,9 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.RemoteId
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooPayload
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.coupons.CouponDto
@@ -218,7 +221,7 @@ class CouponStoreTest {
 
         val result = couponStore.getCouponByCode(site, "code")
 
-        assertThat(result).isEqualTo(stored)
+        assertThat(result.model).isEqualTo(stored)
     }
 
     @Test
@@ -232,7 +235,7 @@ class CouponStoreTest {
 
         val result = couponStore.getCouponByCode(site, "code")
 
-        assertThat(result).isEqualTo(remoteMatch)
+        assertThat(result.model).isEqualTo(remoteMatch)
     }
 
     @Test
@@ -245,6 +248,19 @@ class CouponStoreTest {
 
         val result = couponStore.getCouponByCode(site, "code")
 
-        assertThat(result).isNull()
+        assertThat(result.isError).isFalse()
+        assertThat(result.model).isNull()
+    }
+
+    @Test
+    fun `given no stored coupon, when remote search fails, then returns the error`() = test {
+        val error = WooError(WooErrorType.GENERIC_ERROR, GenericErrorType.NETWORK_ERROR)
+        whenever(couponsDao.getCouponByCode(site.localId(), "code")).thenReturn(null)
+        whenever(restClient.fetchCoupons(site, CouponStore.DEFAULT_PAGE, CouponStore.DEFAULT_PAGE_SIZE, "code"))
+            .thenReturn(WooPayload(error))
+
+        val result = couponStore.getCouponByCode(site, "code")
+
+        assertThat(result.error).isEqualTo(error)
     }
 }

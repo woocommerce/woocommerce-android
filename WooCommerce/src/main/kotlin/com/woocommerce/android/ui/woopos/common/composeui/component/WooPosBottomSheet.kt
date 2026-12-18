@@ -28,6 +28,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +38,8 @@ fun WooPosBottomSheet(
     modifier: Modifier = Modifier,
     content: @Composable AnimatedVisibilityScope.() -> Unit,
 ) {
+    val locked = LocalWooPosLocked.current
+    LaunchedEffect(locked, isVisible) { if (locked && isVisible) onDismissRequest() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isSheetShown by remember { mutableStateOf(isVisible) }
     LaunchedEffect(isVisible) {
@@ -48,7 +51,7 @@ fun WooPosBottomSheet(
         }
     }
 
-    if (isSheetShown) {
+    if (isSheetShown && !locked) {
         ModalBottomSheet(
             onDismissRequest = {
                 isSheetShown = false

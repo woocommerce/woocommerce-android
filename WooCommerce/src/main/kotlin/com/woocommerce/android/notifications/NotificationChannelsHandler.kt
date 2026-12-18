@@ -9,6 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
+import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.notifications.NotificationChannelType.NEW_ORDER
 import com.woocommerce.android.notifications.NotificationChannelType.OTHER
@@ -76,6 +77,7 @@ class NotificationChannelsHandler @Inject constructor(
                 if (channelType == NEW_ORDER) {
                     val attributes = AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                     setSound(context.getChaChingUri(), attributes)
                 }
@@ -97,8 +99,20 @@ class NotificationChannelsHandler @Inject constructor(
 
         analyticsTracker.track(
             AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_SOUND,
-            mapOf("sound_status" to updatedChannel.getNewOrderNotificationSoundStatus().name)
+            mapOf(
+                AnalyticsTracker.KEY_SOUND_STATUS to updatedChannel.getNewOrderNotificationSoundStatus().name,
+                AnalyticsTracker.KEY_CHANNEL_IMPORTANCE to
+                    updatedChannel.importance.toChannelImportanceAnalyticsValue()
+            )
         )
+    }
+
+    private fun Int.toChannelImportanceAnalyticsValue(): String = when {
+        this < NotificationManager.IMPORTANCE_NONE -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_UNKNOWN
+        this == NotificationManager.IMPORTANCE_NONE -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_OFF
+        this < NotificationManager.IMPORTANCE_DEFAULT -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_SILENT
+        this == NotificationManager.IMPORTANCE_DEFAULT -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_DEFAULT
+        else -> AnalyticsTracker.VALUE_CHANNEL_IMPORTANCE_HIGH
     }
 
     fun NotificationChannelType.getChannelId(): String {

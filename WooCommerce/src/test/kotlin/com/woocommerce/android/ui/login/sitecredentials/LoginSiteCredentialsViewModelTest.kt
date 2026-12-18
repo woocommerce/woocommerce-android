@@ -13,7 +13,6 @@ import com.woocommerce.android.applicationpasswords.ApplicationPasswordsNotifier
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.model.UiString.UiStringText
-import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
 import com.woocommerce.android.ui.login.WPApiSiteRepository
@@ -265,22 +264,112 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
     fun `given invalid edited recovery URL, when continuing, then show only its inline validation error`() =
         testBlocking {
             listOf(
+                "" to R.string.login_site_credentials_endpoint_invalid_url_error,
                 "not a URL" to R.string.login_site_credentials_endpoint_invalid_url_error,
+                "ftp://$SCHEMELESS_SITE/private-login" to R.string.login_site_credentials_endpoint_invalid_url_error,
                 "https://other.example/private-login" to
+                    R.string.login_site_credentials_endpoint_same_site_error,
+                "other.example/private-login" to
                     R.string.login_site_credentials_endpoint_same_site_error
             ).forEach { (url, errorRes) ->
+                // GIVEN
                 setup(recoveryState(EndpointType.LOGIN, url))
 
+                // WHEN
                 viewModel.viewState.observeForTesting {
                     viewModel.onContinueClick()
                     advanceUntilIdle()
                 }
 
+                // THEN
                 val state = viewModel.viewState.value
+                assertThat(state?.endpointRecovery?.url).isEqualTo(url)
                 assertThat(state?.endpointRecovery?.errorMessage).isEqualTo(UiStringRes(errorRes))
                 assertThat(state?.authenticationError).isNull()
             }
             verify(repository, never()).login(any(), any(), any(), any())
+        }
+
+    @Test
+    fun `given a scheme-less or http recovery address, when continuing, then normalize to https and log in`() =
+        testBlocking {
+            listOf(
+                "$SCHEMELESS_SITE/private-login",
+                "http://$SCHEMELESS_SITE/private-login"
+            ).forEach { rawUrl ->
+                // GIVEN
+                whenever(repository.login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS))
+                    .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
+                setup(recoveryState(EndpointType.LOGIN, rawUrl))
+
+                // WHEN
+                viewModel.viewState.observeForTesting {
+                    viewModel.onContinueClick()
+                    advanceUntilIdle()
+                }
+
+                // THEN
+                assertThat(viewModel.viewState.value?.endpointRecovery?.url).isEqualTo(LOGIN_URL)
+            }
+            verify(repository, times(2)).login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS)
+        }
+
+    @Test
+    fun `given a login address without scheme in recovery, when retrying the app passwords check, then normalize to https and log in`() =
+        testBlocking {
+            // GIVEN
+            whenever(repository.login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS))
+                .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
+            setup(recoveryState(EndpointType.LOGIN, "$SCHEMELESS_SITE/private-login"))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.retryApplicationPasswordsCheck()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            assertThat(viewModel.viewState.value?.endpointRecovery?.url).isEqualTo(LOGIN_URL)
+            verify(repository).login(SITE_URL, USERNAME, PASSWORD, LOGIN_ENDPOINTS)
+        }
+
+    @Test
+    fun `given a blank login address in recovery, when retrying the app passwords check, then show its inline error`() =
+        testBlocking {
+            // GIVEN
+            setup(recoveryState(EndpointType.LOGIN, ""))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.retryApplicationPasswordsCheck()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            assertThat(viewModel.viewState.value?.endpointRecovery?.errorMessage)
+                .isEqualTo(UiStringRes(R.string.login_site_credentials_endpoint_invalid_url_error))
+            verify(repository, never()).login(any(), any(), any(), any())
+        }
+
+    @Test
+    fun `given a login address without scheme in recovery, when the browser login switches to the store's own address, then log in without it`() =
+        testBlocking {
+            // GIVEN
+            val storeUrl = "https://www.$SCHEMELESS_SITE"
+            val storeEndpoints = CookieNonceAuthenticationEndpoints(storeUrl)
+            whenever(repository.fetchSiteForBrowserLogin(SITE_URL)).thenReturn(Result.success(siteWithUrl(storeUrl)))
+            whenever(repository.login(storeUrl, USERNAME, PASSWORD, storeEndpoints))
+                .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
+            setup(recoveryState(EndpointType.LOGIN, "$SCHEMELESS_SITE/private-login"))
+
+            // WHEN
+            viewModel.viewState.observeForTesting {
+                viewModel.onStartWebAuthorizationClick()
+                advanceUntilIdle()
+            }
+
+            // THEN
+            verify(repository).login(storeUrl, USERNAME, PASSWORD, storeEndpoints)
         }
 
     @Test
@@ -1742,7 +1831,7 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
             val failure = LOGIN_PAGE_FAILURE.copy(step = LoginUnexpectedResponseFailure.Step.CREDENTIALS_SUBMISSION)
             val supportEvent = LoginUnexpectedResponseSupport.OpenAiSupportChat(failure, SITE_URL)
             whenever(
-                unexpectedResponseSupport.contactSupportEvent(failure, SITE_URL, HelpOrigin.LOGIN_USERNAME_PASSWORD)
+                unexpectedResponseSupport.contactSupportEvent(failure, SITE_URL)
             ).thenReturn(supportEvent)
             whenever(repository.login(SITE_URL, USERNAME, PASSWORD, DEFAULT_ENDPOINTS))
                 .thenReturn(Result.failure(cookieNonceError(Nonce.CookieNonceErrorType.CUSTOM_LOGIN_URL)))
@@ -2007,6 +2096,128 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
             isSuccess = true
         )
     }
+
+    @Test
+    fun `given the store rejects the app password with a message, when logging in, then show the sanitized message`() =
+        testBlocking {
+            val rejection = wooError(apiErrorCode = "custom_plugin_code").copy(
+                message = "<b>Blocked</b> by a plugin",
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            val exception = WooException(rejection)
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(exception))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            val authError = viewModel.viewState.value?.authenticationError
+            assertThat(authError?.errorMessage).isEqualTo(
+                UiStringRes(
+                    R.string.login_application_password_rejected_with_message,
+                    listOf(UiStringText("Blocked by a plugin"))
+                )
+            )
+            assertThat(authError?.showWpAdminFallbackOption).isFalse()
+            verify(analytics).track(
+                stat = AnalyticsEvent.LOGIN_SITE_CREDENTIALS_LOGIN_FAILED,
+                properties = mapOf(
+                    AnalyticsTracker.KEY_STEP to "user_role",
+                    AnalyticsTracker.KEY_NETWORK_STATUS_CODE to "401",
+                    AnalyticsTracker.KEY_URL_WAS_NORMALIZED_TO_HTTPS to "false"
+                ),
+                errorContext = WooError::class.java.simpleName,
+                errorType = WooErrorType.GENERIC_ERROR.name,
+                errorDescription = exception.message
+            )
+        }
+
+    @Test
+    fun `given the store rejects the app password without a message, when logging in, then show the generic rejection`() =
+        testBlocking {
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(rejection)))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            assertThat(viewModel.viewState.value?.authenticationError?.errorMessage)
+                .isEqualTo(UiStringRes(R.string.login_application_password_rejected))
+        }
+
+    @Test
+    fun `given the store rejects the app password, when logging in, then delete the local application password`() =
+        testBlocking {
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(rejection)))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            verify(repository).deleteLocalApplicationPassword(site)
+        }
+
+    @Test
+    fun `given the user info check fails for another reason, when logging in, then keep the local application password`() =
+        testBlocking {
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(Result.failure(WooException(wooError())))
+            setup()
+
+            viewModel.viewState.observeForTesting {
+                enterCredentialsAndContinue()
+                advanceUntilIdle()
+            }
+
+            verify(repository).checkIfUserIsEligible(site)
+            verify(repository, never()).deleteLocalApplicationPassword(site)
+        }
+
+    @Test
+    fun `given the store rejects a browser approved password, when the merchant continues, then log in again`() =
+        testBlocking {
+            site.username = USERNAME
+            val rejection = wooError().copy(
+                message = null,
+                unexpectedStoreResponse = null,
+                isApplicationPasswordRejected = true,
+            )
+            whenever(repository.checkIfUserIsEligible(site)).thenReturn(
+                Result.failure(WooException(rejection)),
+                Result.success(true)
+            )
+            setup()
+
+            viewModel.onUsernameChanged(USERNAME)
+            viewModel.onPasswordChanged(PASSWORD)
+            viewModel.viewState.observeForTesting {
+                viewModel.onStartWebAuthorizationClick()
+                advanceUntilIdle()
+                viewModel.onWebAuthorizationUrlLoaded(WEB_SUCCESS_URL)
+                advanceUntilIdle()
+                viewModel.onContinueClick()
+                advanceUntilIdle()
+            }
+
+            verify(repository).deleteLocalApplicationPassword(site)
+            verify(repository).login(SITE_URL, USERNAME, PASSWORD, DEFAULT_ENDPOINTS)
+        }
 
     @Test
     fun `given app password generation gets an unexpected response, when logging in, then show the alert`() =
