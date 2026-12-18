@@ -7,6 +7,7 @@ import com.woocommerce.android.ui.orders.creation.shipping.OrderShippingMethodsV
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,18 +113,24 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given refresh is called and succeed then update view state`() = testBlocking {
-        givenOptions(defaultShippingMethods)
+    fun `given zones still refreshing, when the methods are saved, then the picker keeps refreshing`() = testBlocking {
+        val optionsFlow = givenOptionsFlow(savedZones)
         setup(noSelectedArgs)
+        val zonesRefresh = CompletableDeferred<Unit>()
+        whenever(refreshShippingPickerOptions.invoke()).doSuspendableAnswer {
+            optionsFlow.value = ShippingPickerOptions(defaultShippingMethods.take(2), savedZones)
+            zonesRefresh.await()
+            succeededRefresh(hasZones = true)
+        }
 
         viewModel.refresh()
-        val viewState = viewModel.viewState.first()
 
-        assertThat(viewState).isNotNull
-        assertThat(viewState)
-            .isInstanceOf(OrderShippingMethodsViewModel.ViewState.ShippingMethodsState::class.java)
-        val isRefreshing = (viewState as OrderShippingMethodsViewModel.ViewState.ShippingMethodsState).isRefreshing
-        assertThat(isRefreshing).isTrue()
+        assertThat(state().methods).hasSize(2)
+        assertThat(state().isRefreshing).isTrue()
+
+        zonesRefresh.complete(Unit)
+
+        assertThat(state().isRefreshing).isFalse()
     }
 
     @Test
@@ -185,6 +192,49 @@ class OrderShippingMethodsViewModelTest : BaseUnitTest() {
 
         assertThat(state().zones.first().methods).hasSize(2)
         assertThat(state().methods.map { it.method }).isEqualTo(defaultShippingMethods)
+    }
+
+    @Test
+    fun `given saved options, when the pull to refresh fails, then the error stays shown`() = testBlocking {
+        val optionsFlow = givenOptionsFlow(savedZones)
+        setup(noSelectedArgs)
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(failedRefresh)
+
+        viewModel.refresh()
+        optionsFlow.value = ShippingPickerOptions(defaultShippingMethods.take(2), savedZones)
+
+        assertThat(viewModel.viewState.value).isEqualTo(ViewState.Error)
+    }
+
+    @Test
+    fun `given a failed pull to refresh, when retrying, then saved options show refreshing until the retry ends`() =
+        testBlocking {
+            givenOptions(defaultShippingMethods, savedZones)
+            setup(noSelectedArgs)
+            whenever(refreshShippingPickerOptions.invoke()).doReturn(failedRefresh)
+            viewModel.refresh()
+            val retryResult = CompletableDeferred<ShippingPickerRefreshResult>()
+            whenever(refreshShippingPickerOptions.invoke()).doSuspendableAnswer { retryResult.await() }
+
+            viewModel.retry()
+
+            assertThat(state().isRefreshing).isTrue()
+            assertThat(state().methods.map { it.method }).isEqualTo(defaultShippingMethods)
+
+            retryResult.complete(succeededRefresh(hasZones = true))
+
+            assertThat(state().isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `given saved options, when the retry fails, then the error is shown`() = testBlocking {
+        givenOptions(defaultShippingMethods, savedZones)
+        setup(noSelectedArgs)
+        whenever(refreshShippingPickerOptions.invoke()).doReturn(failedRefresh)
+
+        viewModel.retry()
+
+        assertThat(viewModel.viewState.value).isEqualTo(ViewState.Error)
     }
 
     @Test

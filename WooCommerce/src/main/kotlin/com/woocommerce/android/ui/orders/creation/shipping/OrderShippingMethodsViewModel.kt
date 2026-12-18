@@ -10,6 +10,7 @@ import com.woocommerce.android.viewmodel.navArgs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -24,6 +25,8 @@ class OrderShippingMethodsViewModel @Inject constructor(
     val viewState: MutableStateFlow<ViewState>
     private val areZonesEnabled = featureFlagRepository.isEnabled(FeatureFlag.WOO_ORDER_SHIPPING_ZONE_METHODS)
     private val expectZones = MutableStateFlow(areZonesEnabled)
+    private val isRefreshing = MutableStateFlow(false)
+    private val hasRefreshFailed = MutableStateFlow(false)
 
     init {
         viewState = MutableStateFlow(ViewState.Loading)
@@ -35,7 +38,7 @@ class OrderShippingMethodsViewModel @Inject constructor(
             expectZones.value = result.hasZones
             result.methods.onFailure {
                 if ((viewState.value is ViewState.ShippingMethodsState).not()) {
-                    viewState.value = ViewState.Error
+                    hasRefreshFailed.value = true
                 }
             }
         }
@@ -44,44 +47,57 @@ class OrderShippingMethodsViewModel @Inject constructor(
     fun retry() {
         launch {
             expectZones.value = areZonesEnabled
-            viewState.value = ViewState.Loading
-            val result = refreshShippingPickerOptions()
-            expectZones.value = result.hasZones
-            result.methods.onFailure { viewState.value = ViewState.Error }
+            refreshOptions()
         }
     }
 
     fun refresh() {
-        launch {
-            val refreshingState = when (val state = viewState.value) {
-                is ViewState.ShippingMethodsState -> state.copy(isRefreshing = true)
-                else -> ViewState.Loading
-            }
-            viewState.value = refreshingState
+        launch { refreshOptions() }
+    }
+
+    private suspend fun refreshOptions() {
+        hasRefreshFailed.value = false
+        isRefreshing.value = true
+        try {
             val result = refreshShippingPickerOptions()
+            hasRefreshFailed.value = result.methods.isFailure
             expectZones.value = result.hasZones
-            result.methods.onFailure { viewState.value = ViewState.Error }
+        } finally {
+            isRefreshing.value = false
         }
     }
 
     private suspend fun getShippingMethods() {
-        observeShippingPickerOptions().combine(expectZones, ::Pair).collect { (options, zonesExpected) ->
-            val selectedKey = navArgs.selectedMethodId?.let {
-                MethodKey(id = it, instanceId = navArgs.selectedInstanceId)
+        combine(
+            observeShippingPickerOptions().onStart<ShippingPickerOptions?> { emit(null) },
+            expectZones,
+            isRefreshing,
+            hasRefreshFailed
+        ) { options, zonesExpected, refreshing, failed ->
+            when {
+                failed -> ViewState.Error
+                options == null -> ViewState.Loading
+                else -> options.toViewState(refreshing, zonesExpected)
             }
-            viewState.value = ViewState.ShippingMethodsState(
-                methods = options.methods.map { ShippingMethodUI(it) }.withSelection(selectedKey),
-                zones = options.zones.map { zone ->
-                    ZoneUI(
-                        id = zone.id,
-                        name = zone.name,
-                        methods = zone.methods.map { ShippingMethodUI(it) }.withSelection(selectedKey)
-                    )
-                },
-                isRefreshing = false,
-                isLoadingZones = zonesExpected && options.zones.isEmpty()
-            )
+        }.collect { viewState.value = it }
+    }
+
+    private fun ShippingPickerOptions.toViewState(refreshing: Boolean, zonesExpected: Boolean): ViewState {
+        val selectedKey = navArgs.selectedMethodId?.let {
+            MethodKey(id = it, instanceId = navArgs.selectedInstanceId)
         }
+        return ViewState.ShippingMethodsState(
+            methods = methods.map { ShippingMethodUI(it) }.withSelection(selectedKey),
+            zones = zones.map { zone ->
+                ZoneUI(
+                    id = zone.id,
+                    name = zone.name,
+                    methods = zone.methods.map { ShippingMethodUI(it) }.withSelection(selectedKey)
+                )
+            },
+            isRefreshing = refreshing,
+            isLoadingZones = zonesExpected && zones.isEmpty()
+        )
     }
 
     fun onMethodSelected(selected: ShippingMethodUI) {
