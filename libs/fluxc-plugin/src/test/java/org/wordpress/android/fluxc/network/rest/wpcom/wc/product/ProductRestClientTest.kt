@@ -9,6 +9,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -65,14 +66,23 @@ class ProductRestClientTest {
         }
 
     @Test
-    fun `given the store rejects a min quantity, when adding a product, then the error type is invalid min max quantity`() =
+    fun `given the store rejects a min or max quantity, when adding a product, then the error type is invalid min max quantity`() =
         runTest {
-            givenAddProductFails(errorCode = "woocommerce_rest_invalid_variation_min_quantity")
+            listOf(
+                "woocommerce_rest_invalid_min_quantity",
+                "woocommerce_rest_invalid_max_quantity",
+                "woocommerce_rest_invalid_variation_min_quantity",
+                "woocommerce_rest_invalid_variation_max_quantity"
+            ).forEach { errorCode ->
+                clearInvocations(dispatcher)
+                givenAddProductFails(errorCode = errorCode)
 
-            sut.addProduct(site, WCProductModel())
+                sut.addProduct(site, WCProductModel())
 
-            assertThat(dispatchedAddProductError()?.type)
-                .isEqualTo(WCProductStore.ProductErrorType.INVALID_MIN_MAX_QUANTITY)
+                assertThat(dispatchedAddProductError()?.type)
+                    .describedAs(errorCode)
+                    .isEqualTo(WCProductStore.ProductErrorType.INVALID_MIN_MAX_QUANTITY)
+            }
         }
 
     @Test
