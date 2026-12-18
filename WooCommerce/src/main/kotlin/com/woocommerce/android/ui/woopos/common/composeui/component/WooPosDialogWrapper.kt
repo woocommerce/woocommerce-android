@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,46 +20,80 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.woocommerce.android.R
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 
 internal val LocalWooPosModalStyle = staticCompositionLocalOf<WooPosPhoneModalStyle> { WooPosPhoneModalStyle.Dialog }
 
-private const val DEFAULT_WIDTH_FRACTION = 0.75f
 private const val PHONE_WIDTH_FRACTION = 0.95f
 private const val PHONE_MAX_HEIGHT_FRACTION = 0.9f
 private const val ENTER_EXIT_DURATION_MS = 300
+
+// Root prompts must receive Back and keyboard input above other POS windows.
+@Composable
+internal fun WooPosDialogWindow(
+    onDismissRequest: () -> Unit,
+    dismissOnBackPress: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            dismissOnBackPress = dismissOnBackPress,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        Box(Modifier.fillMaxSize().reportWooPosUserActivity()) { content() }
+    }
+}
 
 @Composable
 fun WooPosDialogWrapper(
     modifier: Modifier = Modifier,
     isVisible: Boolean,
     dialogBackgroundContentDescription: String,
-    widthFraction: Float = DEFAULT_WIDTH_FRACTION,
+    size: WooPosModalSize,
+    height: WooPosModalHeight,
     phoneStyle: WooPosPhoneModalStyle = WooPosPhoneModalStyle.Dialog,
-    onCloseClick: (() -> Unit)? = null,
+    header: WooPosModalHeader,
     onDismissRequest: () -> Unit,
-    closeButtonEnabled: Boolean = true,
+    keepBehindLock: Boolean = false,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val breakpoint = currentWooPosBreakpoint()
     val style = phoneStyle.resolveFor(breakpoint)
+    val locked = LocalWooPosLocked.current
+    val dismissOnLock = !keepBehindLock && style != WooPosPhoneModalStyle.BottomSheet
+    LaunchedEffect(locked, isVisible, dismissOnLock) {
+        if (locked && isVisible && dismissOnLock) onDismissRequest()
+    }
     CompositionLocalProvider(LocalWooPosModalStyle provides style) {
         when (style) {
             WooPosPhoneModalStyle.Dialog -> WooPosCenterDialog(
@@ -66,10 +101,10 @@ fun WooPosDialogWrapper(
                 isVisible = isVisible,
                 breakpoint = breakpoint,
                 dialogBackgroundContentDescription = dialogBackgroundContentDescription,
-                widthFraction = widthFraction,
-                onCloseClick = onCloseClick,
+                size = size,
+                height = height,
+                header = header,
                 onDismissRequest = onDismissRequest,
-                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
 
@@ -85,6 +120,8 @@ fun WooPosDialogWrapper(
                         bottom = WooPosSpacing.XLarge.value,
                     )
                 ) {
+                    CenterDialogHeader(header)
+
                     content()
                 }
             }
@@ -92,11 +129,8 @@ fun WooPosDialogWrapper(
             is WooPosPhoneModalStyle.FullScreen -> WooPosFullScreenModal(
                 modifier = modifier,
                 isVisible = isVisible,
-                title = style.title,
+                header = header,
                 onDismissRequest = onDismissRequest,
-                onBackClick = style.onBackClick,
-                onCloseClick = onCloseClick,
-                closeButtonEnabled = closeButtonEnabled,
                 content = content,
             )
         }
@@ -109,27 +143,39 @@ private fun WooPosCenterDialog(
     isVisible: Boolean,
     breakpoint: WooPosBreakpoint,
     dialogBackgroundContentDescription: String,
-    widthFraction: Float,
-    onCloseClick: (() -> Unit)?,
+    size: WooPosModalSize,
+    height: WooPosModalHeight,
+    header: WooPosModalHeader,
     onDismissRequest: () -> Unit,
-    closeButtonEnabled: Boolean,
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
-    val closeContentDescription = stringResource(R.string.close)
-    val adaptiveWidthFraction = when (breakpoint) {
-        WooPosBreakpoint.Phone -> PHONE_WIDTH_FRACTION
+    val density = LocalDensity.current
+    val cardSize = when (breakpoint) {
+        WooPosBreakpoint.Phone -> {
+            val containerHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+            Modifier
+                .fillMaxWidth(PHONE_WIDTH_FRACTION)
+                .heightIn(max = containerHeight * PHONE_MAX_HEIGHT_FRACTION)
+        }
+
         WooPosBreakpoint.SmallTablet,
-        WooPosBreakpoint.Tablet -> widthFraction
+        WooPosBreakpoint.Tablet ->
+            Modifier
+                .padding(WooPosSpacing.Large.value)
+                .widthIn(max = size.maxWidth(density.fontScale))
+                .fillMaxWidth()
     }
-    val phoneMaxHeight = if (breakpoint == WooPosBreakpoint.Phone) {
-        val density = LocalDensity.current
-        val containerHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-        containerHeight * PHONE_MAX_HEIGHT_FRACTION
+    val bodyHeight = if (breakpoint != WooPosBreakpoint.Phone && height == WooPosModalHeight.Fixed) {
+        Modifier.heightIn(min = WOO_POS_MODAL_FIXED_HEIGHT)
     } else {
-        null
+        Modifier
+    }
+    val bodyArrangement = when {
+        height == WooPosModalHeight.Hug || header == WooPosModalHeader.InContent -> Arrangement.Top
+        else -> WooPosModalFixedHeightArrangement
     }
 
-    BackHandler(enabled = isVisible) { onDismissRequest() }
+    BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -165,34 +211,33 @@ private fun WooPosCenterDialog(
                 modifier = modifier
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .fillMaxWidth(adaptiveWidthFraction)
-                    .then(
-                        if (phoneMaxHeight != null) {
-                            Modifier.heightIn(max = phoneMaxHeight)
-                        } else {
-                            Modifier
-                        }
-                    ),
+                    .then(cardSize),
             ) {
                 Column(
-                    modifier = Modifier.padding(WooPosSpacing.XLarge.value)
+                    modifier = bodyHeight.padding(WooPosSpacing.XLarge.value),
+                    verticalArrangement = bodyArrangement,
                 ) {
-                    if (onCloseClick != null) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            WooPosCloseButton(
-                                contentDescription = closeContentDescription,
-                                onClick = onCloseClick,
-                                modifier = Modifier.align(Alignment.TopEnd),
-                                enabled = closeButtonEnabled,
-                            )
-                        }
+                    CenterDialogHeader(header)
 
-                        Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
-                    }
-
-                    content()
+                    Column { content() }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CenterDialogHeader(header: WooPosModalHeader) {
+    when (header) {
+        WooPosModalHeader.None,
+        WooPosModalHeader.InContent -> Unit
+        is WooPosModalHeader.Title,
+        is WooPosModalHeader.Close,
+        is WooPosModalHeader.Back,
+        is WooPosModalHeader.BackAndClose -> {
+            WooPosModalHeaderRow(header)
+
+            Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
         }
     }
 }

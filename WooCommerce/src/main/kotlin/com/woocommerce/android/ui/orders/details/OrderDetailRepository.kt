@@ -373,4 +373,9 @@ class OrderDetailRepository @Inject constructor(
     suspend fun getOrderAttributionInfo(orderId: Long) = OrderAttributionInfo(
         orderStore.getOrderMetadata(orderId, selectedSite.get())
     )
+
+    suspend fun getAdditionalCheckoutFields(orderId: Long): AdditionalCheckoutFields? =
+        orderStore.getOrderByIdAndSite(orderId, selectedSite.get())
+            ?.getAdditionalCheckoutFields()
+            ?.toAppModel()
 }

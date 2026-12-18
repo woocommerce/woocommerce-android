@@ -1,13 +1,12 @@
 package com.woocommerce.android.ui.woopos.orders
 
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailTransitions
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.root.navigation.navigateOnce
@@ -45,26 +44,10 @@ private fun NavGraphBuilder.ordersComposable(
     composable(
         route = route,
         arguments = arguments,
-        enterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth },
-            )
-        },
-        exitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> -fullWidth },
-            )
-        },
-        popEnterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> -fullWidth }
-            )
-        },
-        popExitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-            )
-        },
+        enterTransition = { WooPosListDetailTransitions.forwardEnter },
+        exitTransition = { WooPosListDetailTransitions.forwardExit },
+        popEnterTransition = { WooPosListDetailTransitions.backEnter },
+        popExitTransition = { WooPosListDetailTransitions.backExit },
     ) { backStackEntry ->
         WooPosOrdersScreen(
             onNavigationEvent = onNavigationEvent,

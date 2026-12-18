@@ -19,13 +19,17 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.UserAgent
 import org.wordpress.android.fluxc.network.rest.ResponseWithHeaders
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIGsonRequest
+import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
 @RunWith(RobolectricTestRunner::class)
@@ -127,7 +131,7 @@ class ApplicationPasswordsNetworkTests {
 
         val response = network.executeGetGsonRequest(testSite, "path", TestResponse::class.java)
 
-        verify(mApplicationPasswordsManager, never()).shouldRegenerateApplicationPassword(any(), any())
+        verify(mApplicationPasswordsManager, never()).evaluateUnauthorizedResponse(any(), any(), any())
         assertIs<WPAPIResponse.Error<TestResponse>>(response)
         assertEquals(networkError, response.error.volleyError)
     }
@@ -153,14 +157,14 @@ class ApplicationPasswordsNetworkTests {
         runTest {
             whenever(mApplicationPasswordsManager.getApplicationCredentials(testSite, "path"))
                 .thenReturn(ApplicationPasswordCreationResult.Existing(testCredentials))
-            whenever(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(testSite, testCredentials))
-                .thenReturn(false)
+            whenever(mApplicationPasswordsManager.evaluateUnauthorizedResponse(testSite, testCredentials, "path"))
+                .thenReturn(ApplicationPasswordValidity.Valid)
             val networkError = VolleyError(NetworkResponse(401, byteArrayOf(), true, 0, emptyList()))
             givenErrorResponse(networkError)
 
             val response = network.executeGetGsonRequest(testSite, "path", TestResponse::class.java)
 
-            verify(mApplicationPasswordsManager).shouldRegenerateApplicationPassword(testSite, testCredentials)
+            verify(mApplicationPasswordsManager).evaluateUnauthorizedResponse(testSite, testCredentials, "path")
             verify(mApplicationPasswordsManager, never()).deleteLocalApplicationPassword(any(), any())
             verify(mApplicationPasswordsManager, times(1)).getApplicationCredentials(testSite, "path")
             assertIs<WPAPIResponse.Error<TestResponse>>(response)
@@ -176,14 +180,15 @@ class ApplicationPasswordsNetworkTests {
 
             network.executeGetGsonRequest(testSite, "path", TestResponse::class.java)
 
-            verify(mApplicationPasswordsManager, never()).shouldRegenerateApplicationPassword(any(), any())
+            verify(mApplicationPasswordsManager, never()).evaluateUnauthorizedResponse(any(), any(), any())
             verify(mApplicationPasswordsManager, never()).deleteLocalApplicationPassword(any(), any())
             verify(mApplicationPasswordsManager, times(1)).getApplicationCredentials(testSite, "path")
         }
 
     private suspend fun givenPasswordIsRevoked() {
-        whenever(mApplicationPasswordsManager.shouldRegenerateApplicationPassword(eq(testSite), eq(testCredentials)))
-            .thenReturn(true)
+        whenever(
+            mApplicationPasswordsManager.evaluateUnauthorizedResponse(eq(testSite), eq(testCredentials), any())
+        ).thenReturn(ApplicationPasswordValidity.Invalid)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -199,6 +204,45 @@ class ApplicationPasswordsNetworkTests {
             return@thenAnswer request
         }
     }
+
+    @Test
+    fun `given a plugin rejects the saved password, when an endpoint returns 401, then keep it and flag it`() =
+        runTest {
+            whenever(mApplicationPasswordsManager.getApplicationCredentials(testSite, "path"))
+                .thenReturn(ApplicationPasswordCreationResult.Existing(testCredentials))
+            whenever(mApplicationPasswordsManager.evaluateUnauthorizedResponse(testSite, testCredentials, "path"))
+                .thenReturn(ApplicationPasswordValidity.Rejected)
+            val body = """{"code":"custom_plugin_code","message":"Blocked"}""".toByteArray()
+            givenErrorResponse(VolleyError(NetworkResponse(401, body, true, 0, emptyList())))
+
+            val response = network.executeGetGsonRequest(testSite, "path", TestResponse::class.java)
+
+            assertIs<WPAPIResponse.Error<TestResponse>>(response)
+            assertEquals("custom_plugin_code", response.error.errorCode)
+            assertEquals("Blocked", response.error.message)
+            assertTrue(response.error.isApplicationPasswordRejected)
+            verify(mApplicationPasswordsManager, never()).deleteLocalApplicationPassword(any(), any())
+        }
+
+    @Test
+    fun `given the feature is disabled for the user, when an endpoint returns 401, then keep the error unflagged`() =
+        runTest {
+            whenever(mApplicationPasswordsManager.getApplicationCredentials(testSite, "path"))
+                .thenReturn(ApplicationPasswordCreationResult.Existing(testCredentials))
+            val unavailable = WPAPINetworkError(
+                BaseNetworkError(GenericErrorType.UNKNOWN),
+                "application_passwords_disabled_for_user"
+            )
+            whenever(mApplicationPasswordsManager.evaluateUnauthorizedResponse(testSite, testCredentials, "path"))
+                .thenReturn(ApplicationPasswordValidity.FeatureUnavailable(unavailable))
+            givenErrorResponse(VolleyError(NetworkResponse(401, byteArrayOf(), true, 0, emptyList())))
+
+            val response = network.executeGetGsonRequest(testSite, "path", TestResponse::class.java)
+
+            assertIs<WPAPIResponse.Error<TestResponse>>(response)
+            assertFalse(response.error.isApplicationPasswordRejected)
+            verify(mApplicationPasswordsManager, never()).deleteLocalApplicationPassword(any(), any())
+        }
 
     @Suppress("UNCHECKED_CAST")
     private fun givenErrorResponse(error: VolleyError) {

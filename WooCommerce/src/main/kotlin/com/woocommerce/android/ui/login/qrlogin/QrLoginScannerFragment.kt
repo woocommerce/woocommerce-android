@@ -39,11 +39,10 @@ class QrLoginScannerFragment : Fragment() {
 
         /**
          * Creates an instance that skips the camera preview and feeds [rawPayload] (a
-         * `woocommerce://qr-login?...` URI, or a `woocommerce://app-login?...` URI opened while
-         * logged in) straight into the login pipeline — used when the user opens the deep link
-         * from a browser. The payload is held in [arguments] only briefly: the fragment moves it
-         * into a transient field and clears [arguments] in [onCreate] so the single-use token is
-         * never parcelled into fragment instance state.
+         * `woocommerce://qr-login?...` URI) straight into the login pipeline — used when the user
+         * opens the deep link from a browser. The payload is held in [arguments] only briefly: the
+         * fragment moves it into a transient field and clears [arguments] in [onCreate] so the
+         * single-use token is never parcelled into fragment instance state.
          */
         fun forDeepLink(rawPayload: String): QrLoginScannerFragment = QrLoginScannerFragment().apply {
             arguments = Bundle().apply { putString(ARG_DEEP_LINK_PAYLOAD, rawPayload) }
@@ -56,7 +55,6 @@ class QrLoginScannerFragment : Fragment() {
         fun onQrLoginSiteUrlPrefill(siteUrl: String)
         fun onQrLoginAppLoginCredentials(siteUrl: String, username: String)
         fun onQrLoginAppLoginWpComEmail(siteUrl: String, wpComEmail: String)
-        fun onSessionReplacedForAppLoginLink(link: String)
         fun onQrLoginHelpClicked()
 
         /**
@@ -137,7 +135,9 @@ class QrLoginScannerFragment : Fragment() {
         observeScannerEvents()
         observeQrLoginEvents()
         if (savedInstanceState == null) {
-            unifiedLoginTracker.track(UnifiedLoginTracker.Flow.LOGIN_QR, UnifiedLoginTracker.Step.QR_SCAN)
+            if (!isDeepLinkEntry) {
+                unifiedLoginTracker.track(UnifiedLoginTracker.Flow.LOGIN_QR, UnifiedLoginTracker.Step.QR_SCAN)
+            }
             pendingDeepLinkPayload?.let { qrLoginViewModel.onDeepLinkPayload(it) }
             pendingDeepLinkPayload = null
         }
@@ -152,7 +152,10 @@ class QrLoginScannerFragment : Fragment() {
         if (!isDeepLinkEntry) {
             scannerViewModel.startCodesRecognition()
         }
-        unifiedLoginTracker.setFlowAndStep(UnifiedLoginTracker.Flow.LOGIN_QR, UnifiedLoginTracker.Step.QR_SCAN)
+        unifiedLoginTracker.setFlowAndStep(
+            UnifiedLoginTracker.Flow.LOGIN_QR,
+            qrLoginViewModel.currentAnalyticsStep(),
+        )
     }
 
     override fun onPause() {
@@ -201,8 +204,6 @@ class QrLoginScannerFragment : Fragment() {
                     routeToAppLoginCredentials(event.siteUrl, event.username)
                 is QrLoginScannerViewModel.Dispatch.RouteToAppLoginWpComEmail ->
                     routeToAppLoginWpComEmail(event.siteUrl, event.wpComEmail)
-                is QrLoginScannerViewModel.Dispatch.RestartWithAppLoginLink ->
-                    restartWithAppLoginLink(event.link)
             }
         }
     }
@@ -316,12 +317,5 @@ class QrLoginScannerFragment : Fragment() {
         requireNotNull(listener) {
             "${requireActivity().javaClass.simpleName} must implement QrLoginScannerFragment.Listener"
         }.onQrLoginAppLoginWpComEmail(siteUrl, wpComEmail)
-    }
-
-    private fun restartWithAppLoginLink(link: String) {
-        scannerViewModel.stopCodesRecognition()
-        requireNotNull(listener) {
-            "${requireActivity().javaClass.simpleName} must implement QrLoginScannerFragment.Listener"
-        }.onSessionReplacedForAppLoginLink(link)
     }
 }

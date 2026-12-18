@@ -115,13 +115,11 @@ private fun WooPosPhoneProductsContent(
                 state = itemsState,
                 productsContent = {
                     WooPosProductsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         listState = productsListState,
                     )
                 },
                 couponsContent = {
                     WooPosCouponsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         listState = couponsListState,
                     )
                 },
@@ -129,7 +127,7 @@ private fun WooPosPhoneProductsContent(
                 couponsSearchContent = { WooPosCouponsSearchScreen() },
                 variationsContent = { data ->
                     WooPosVariationsScreen(
-                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                        modifier = Modifier,
                         variableProductData = data,
                         onBackClicked = {
                             onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked)

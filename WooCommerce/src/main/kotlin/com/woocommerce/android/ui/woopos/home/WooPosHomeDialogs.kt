@@ -1,9 +1,7 @@
 package com.woocommerce.android.ui.woopos.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureDialog
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
 import com.woocommerce.android.ui.woopos.scanningsetup.WooPosScanningSetupDialog
@@ -21,21 +19,11 @@ fun WooPosHomeDialogs(
         }
     )
 
-    WooPosExitConfirmationDialog(
-        isVisible = dialogState is WooPosHomeState.DialogState.ExitConfirmationDialog,
-        title = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.title),
-        message = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.message),
-        dismissButtonText = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.confirmButton),
-        onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.ExitConfirmationDialogDismissed) },
-        onExit = { onHomeUIEvent(WooPosHomeUIEvent.ExitPosClicked) }
+    WooPosCardReaderConnectionDialog(
+        isVisible = dialogState is WooPosHomeState.DialogState.CardReaderConnectionDialog,
+        onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) },
+        onConnectionSuccess = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) }
     )
-
-    if (dialogState is WooPosHomeState.DialogState.CardReaderConnectionDialog) {
-        WooPosCardReaderConnectionDialog(
-            onDismiss = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) },
-            onConnectionSuccess = { onHomeUIEvent(WooPosHomeUIEvent.DismissCardReaderConnectionDialog) }
-        )
-    }
 
     if (dialogState is WooPosHomeState.DialogState.ReceiptPrinterSetupDialog) {
         WooPosReceiptPrinterSetupDialog(
