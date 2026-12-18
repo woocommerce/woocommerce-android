@@ -1,6 +1,8 @@
 package com.woocommerce.android.ui.woopos.home.cart
 
 import android.os.Parcelable
+import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
 import kotlinx.parcelize.Parcelize
 import java.math.BigDecimal
 
@@ -12,6 +14,7 @@ data class WooPosCartState(
     val areItemsRemovable: Boolean = true,
     val checkoutButtonState: CheckoutButtonState = CheckoutButtonState.Enabled,
     val isCustomAmountDiscountNotAppliedNoteVisible: Boolean = false,
+    val heldOrder: WooPosHeldOrder? = null,
 ) : Parcelable {
     @Parcelize
     sealed class Body : Parcelable {
@@ -43,6 +46,27 @@ data class WooPosCartState(
         Invisible
     }
 }
+
+fun WooPosCartState.toItemClickedDataList(): List<WooPosItemsViewModel.ItemClickedData> =
+    (body as? WooPosCartState.Body.WithItems)?.itemsInCart?.mapNotNull {
+        when (it) {
+            is WooPosCartItemViewState.Product.Simple -> WooPosItemsViewModel.ItemClickedData.Product.Simple(it.id)
+            is WooPosCartItemViewState.Product.Variation -> WooPosItemsViewModel.ItemClickedData.Product.Variation(
+                productId = it.id,
+                id = it.variationId
+            )
+
+            is WooPosCartItemViewState.Coupon -> WooPosItemsViewModel.ItemClickedData.Coupon(it.id, it.name)
+            is WooPosCartItemViewState.CustomAmount -> WooPosItemsViewModel.ItemClickedData.CustomAmount(
+                id = it.itemNumber.toLong(),
+                name = it.name,
+                amount = it.amount,
+                isTaxable = it.isTaxable,
+            )
+            is WooPosCartItemViewState.Loading -> null
+            is WooPosCartItemViewState.Error -> null
+        }
+    } ?: emptyList()
 
 enum class WooPosCartStatus {
     EDITABLE, CHECKOUT, EMPTY,
