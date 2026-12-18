@@ -107,7 +107,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
 import kotlin.reflect.KMutableProperty0
@@ -178,8 +177,8 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             .thenReturn("test statement descriptor")
         whenever(appPrefs.getCardReaderPreferredPlugin(any(), any(), any()))
             .thenReturn(PluginType.WOOCOMMERCE_PAYMENTS)
-        whenever(wooStore.fetchSiteRootApiRoutes(any()))
-            .thenReturn(WooResult(listOf(PREPARE_TERMINAL_PAYMENT_ROUTE)))
+        whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+            .thenReturn("10.8.0")
         whenever(paymentReceiptHelper.isPluginCanSendReceipt(siteModel)).thenReturn(true)
 
         whenever(cardReaderPaymentOrderHelper.getAmountLabel(mockedOrder))
@@ -3003,11 +3002,12 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given canada without terminal preparation route, when flow started, then preparation is skipped`() =
+    fun `given canada with old WooPayments version, when flow started, then preparation is skipped`() =
         testBlocking {
             // Given
             whenever(wooStore.getStoreCountryCode(any())).thenReturn("CA")
-            whenever(wooStore.fetchSiteRootApiRoutes(any())).thenReturn(WooResult(emptyList()))
+            whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+                .thenReturn("10.7.1")
             val captor = argumentCaptor<PaymentInfo>()
 
             // When
@@ -4133,7 +4133,5 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         private val siteModel = SiteModel().apply { name = "testName" }.apply { url = "testUrl.com" }
         private val DUMMY_TOTAL = BigDecimal(10.72)
         private const val DUMMY_CURRENCY_SYMBOL = "£"
-        private const val PREPARE_TERMINAL_PAYMENT_ROUTE =
-            "/wc/v3/payments/orders/(?P<order_id>\\w+)/prepare_terminal_payment"
     }
 }
