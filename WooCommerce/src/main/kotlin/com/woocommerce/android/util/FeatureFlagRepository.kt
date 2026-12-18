@@ -29,6 +29,8 @@ class FeatureFlagRepository @Inject constructor(
         }
     }
 
+    val areRemoteFlagsLoaded: Boolean get() = remoteFlagValues.value != null
+
     fun isEnabled(flag: FeatureFlag) = getFlagState(flag).effectiveValue
 
     fun observeIsEnabled(flag: FeatureFlag): Flow<Boolean> {

@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.dashboard
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -33,6 +32,8 @@ import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUi
 import com.woocommerce.android.ui.dashboard.data.AnalyticsScheduledImportRepository
 import com.woocommerce.android.ui.dashboard.data.DashboardRepository
 import com.woocommerce.android.ui.prefs.privacy.banner.domain.ShouldShowPrivacyBanner
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.PackageUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
+import org.wordpress.android.fluxc.model.SiteModel
 import java.util.Calendar
 import java.util.Date
 import javax.inject.Inject
@@ -67,13 +70,13 @@ class DashboardViewModel @Inject constructor(
     private val appPrefsWrapper: AppPrefsWrapper,
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
-    dashboardTransactionLauncher: DashboardTransactionLauncher,
     shouldShowPrivacyBanner: ShouldShowPrivacyBanner,
     private val dashboardRepository: DashboardRepository,
     private val analyticsScheduledImportRepository: AnalyticsScheduledImportRepository,
     private val pushNotificationRegistrationStatus: PushNotificationRegistrationStatus,
     private val shouldShowEnablePushNotificationsUi: ShouldShowEnablePushNotificationsUi,
     private val feedbackPrefs: FeedbackPrefs,
+    featureFlagRepository: FeatureFlagRepository,
 ) : ScopedViewModel(savedState) {
     companion object {
         private const val DAYS_TO_REDISPLAY_JP_BENEFITS_BANNER = 5
@@ -92,8 +95,6 @@ class DashboardViewModel @Inject constructor(
         )
     }
 
-    val performanceObserver: LifecycleObserver = dashboardTransactionLauncher
-
     // Tracks whether the collapsing toolbar was fully expanded (vertical offset == 0) the last time the
     // dashboard was visible, so it can be restored to the same state when returning to the tab. See
     // DashboardFragment.shouldExpandToolbar().
@@ -103,6 +104,9 @@ class DashboardViewModel @Inject constructor(
     fun onToolbarOffsetChanged(verticalOffset: Int) {
         isToolbarExpanded = verticalOffset == 0
     }
+
+    val isAnalyticsCardsRedesignEnabled: Boolean =
+        featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
 
     private var _appbarState = MutableLiveData<AppbarState>()
     val appbarState: LiveData<AppbarState> = _appbarState
@@ -124,12 +128,18 @@ class DashboardViewModel @Inject constructor(
             jetpackBenefitsBannerState(site.connectionType)
         }.asLiveData()
 
-    private val dashboardWidgets = combine(
-        dashboardRepository.widgets,
-        dashboardRepository.hasNewWidgets,
-        feedbackPrefs.userFeedbackIsDueObservable
-    ) { configurableWidgets, hasNewWidgets, userFeedbackIsDue ->
-        mapWidgetsToUiModels(configurableWidgets, hasNewWidgets, userFeedbackIsDue)
+    private val dashboardWidgets = selectedSite.observe().flatMapLatest { site ->
+        if (site == null) {
+            emptyFlow()
+        } else {
+            combine(
+                dashboardRepository.widgets,
+                dashboardRepository.hasNewWidgets,
+                feedbackPrefs.userFeedbackIsDueObservable
+            ) { configurableWidgets, hasNewWidgets, userFeedbackIsDue ->
+                mapWidgetsToUiModels(site, configurableWidgets, hasNewWidgets, userFeedbackIsDue)
+            }
+        }
     }
 
     val hasNewWidgets = dashboardRepository.hasNewWidgets.asLiveData()
@@ -298,6 +308,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun mapWidgetsToUiModels(
+        site: SiteModel,
         widgets: List<DashboardWidget>,
         hasNewWidgets: Boolean,
         userFeedbackIsDue: Boolean
@@ -310,8 +321,8 @@ class DashboardViewModel @Inject constructor(
         // of the cards is animated properly
 
         val shouldShowShareCard = !widgets.first { it.type == DashboardWidget.Type.STATS }.isAvailable &&
-            selectedSite.get().isSitePublic &&
-            selectedSite.get().url != null
+            site.isSitePublic &&
+            site.url != null
         add(DashboardWidgetUiModel.ShareStoreWidget(shouldShowShareCard, ::onShareStoreClicked))
 
         add(

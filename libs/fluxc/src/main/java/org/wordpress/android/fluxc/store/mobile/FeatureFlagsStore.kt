@@ -49,6 +49,11 @@ class FeatureFlagsStore @Inject constructor(
             }
         }
 
+    suspend fun clearFeatureFlags() =
+        coroutineEngine.withDefaultContext(AppLog.T.API, this, "clear feature-flags") {
+            featureFlagConfigDao.clear()
+        }
+
     fun observeFeatureFlags(): Flow<List<FeatureFlag>> {
         return featureFlagConfigDao.observeFeatureFlagList()
     }

@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.filters.SavedFilter
 import com.woocommerce.android.ui.products.ProductType
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
 import com.woocommerce.android.ui.products.filter.ProductFilterListViewModel.FilterListOptionItemUiModel
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -44,7 +43,6 @@ class ProductFilterListViewModelTest : BaseUnitTest() {
     private lateinit var analyticsTrackerWrapper: AnalyticsTrackerWrapper
     private lateinit var saveProductFilterToHistory: SaveProductFilterToHistory
     private lateinit var productFilterHistoryMapper: ProductFilterHistoryMapper
-    private lateinit var featureFlagRepository: FeatureFlagRepository
     private val siteModel: SiteModel = SiteModel().apply { id = 123 }
     private val selectedSiteMock: SelectedSite = mock {
         on { getIfExists() }.doReturn(siteModel)
@@ -61,7 +59,6 @@ class ProductFilterListViewModelTest : BaseUnitTest() {
         analyticsTrackerWrapper = mock()
         saveProductFilterToHistory = mock()
         productFilterHistoryMapper = mock()
-        featureFlagRepository = mock()
         productFilterListViewModel = ProductFilterListViewModel(
             savedState = ProductFilterListFragmentArgs(
                 selectedStockStatus = "instock",
@@ -77,8 +74,7 @@ class ProductFilterListViewModelTest : BaseUnitTest() {
             selectedSite = selectedSiteMock,
             analyticsTracker = analyticsTrackerWrapper,
             saveProductFilterToHistory = saveProductFilterToHistory,
-            productFilterHistoryMapper = productFilterHistoryMapper,
-            featureFlagRepository = featureFlagRepository
+            productFilterHistoryMapper = productFilterHistoryMapper
         )
 
         whenever(resourceProvider.getString(any())).thenReturn("")

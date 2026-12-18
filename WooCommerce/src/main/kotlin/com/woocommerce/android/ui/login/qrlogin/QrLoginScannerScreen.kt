@@ -16,8 +16,11 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.barcodescanner.BarcodeScannerScreen
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningViewModel
 import com.woocommerce.android.ui.login.HelpButton
+import com.woocommerce.android.ui.login.LoginLoadingScreen
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState
 import com.woocommerce.android.ui.login.qrlogin.flow.ErrorReason
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceLogoutErrorScreen
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceWarningScreen
 
 /**
  * Renders the QR-first login screen. Routes between the camera scanner, the
@@ -66,37 +69,52 @@ fun QrLoginScannerScreen(
                 expiresAtEpochMs = uiState.expiresAtEpochMs,
                 onCancel = onCancelNumberMatch,
             )
-            is UiState.WarningSessionReplace -> QrLoginSessionReplaceWarningScreen(
+            is UiState.WarningSessionReplace -> SessionReplaceWarningScreen(
+                accountDetails = uiState.accountDetails,
                 onConfirm = onConfirmSessionReplace,
                 onCancel = onCancelSessionReplace,
+                onHelpClicked = onHelpClicked,
+            )
+            is UiState.SessionReplaceLogoutFailed -> SessionReplaceLogoutErrorScreen(
+                onRetry = onConfirmSessionReplace,
+                onCancel = onCancelSessionReplace,
+                onHelpClicked = onHelpClicked,
             )
             is UiState.Error -> QrLoginErrorScreen(
                 content = uiState.reason.toErrorContent(),
                 onPrimaryClicked = if (uiState.retryable) onRetryExchange else onStartOver,
                 onSecondaryClicked = onFallbackClicked,
+                onHelpClicked = onHelpClicked,
             )
-            is UiState.Authenticating -> QrLoginAuthenticatingScreen()
+            is UiState.Authenticating -> LoginLoadingScreen(message = R.string.login_qr_scanner_authenticating)
             UiState.SigningOut -> {
                 BackHandler {}
-                QrLoginAuthenticatingScreen(message = R.string.login_qr_scanner_signing_out)
+                LoginLoadingScreen(message = R.string.login_qr_scanner_signing_out)
             }
             UiState.Idle -> Unit
         }
 
-        // White tint when the camera preview is showing behind the icon, otherwise default
-        // onSurface so the icon stays readable on the opaque confirm/error/authenticating overlays.
-        val helpTint = if (showCamera && uiState == UiState.Idle) {
-            Color.White
-        } else {
-            MaterialTheme.colorScheme.onSurface
+        if (!uiState.usesTopBarHelp()) {
+            // White tint when the camera preview is showing behind the icon, otherwise default
+            // onSurface so the icon stays readable on the opaque loading/number-match overlays.
+            val helpTint = if (showCamera && uiState == UiState.Idle) {
+                Color.White
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+            HelpButton(
+                onClick = onHelpClicked,
+                tint = helpTint,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
-        HelpButton(
-            onClick = onHelpClicked,
-            tint = helpTint,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
     }
 }
+
+private fun UiState.usesTopBarHelp(): Boolean =
+    this is UiState.WarningSessionReplace ||
+        this is UiState.SessionReplaceLogoutFailed ||
+        this is UiState.Error
 
 data class QrLoginErrorContent(
     @StringRes val title: Int,
@@ -159,6 +177,11 @@ private fun ErrorReason.toErrorContent(): QrLoginErrorContent = when (this) {
         R.string.login_qr_scanner_error_user_role_title,
         R.string.login_qr_scanner_error_user_role_body,
         R.string.login_qr_error_primary_retry,
+    )
+    ErrorReason.ApplicationPasswordRejected -> errorContent(
+        R.string.application_password_rejected_dialog_title,
+        R.string.login_qr_scanner_error_app_password_rejected_body,
+        R.string.login_qr_error_primary_scan,
     )
     ErrorReason.MatchRejected -> errorContent(
         R.string.login_qr_scanner_error_match_rejected_title,

@@ -27,17 +27,6 @@ fun WooPosRemoteReaderExplainerContent(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         WooPosText(
-            text = stringResource(R.string.woopos_remote_ttp_explainer_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosText(
             text = stringResource(R.string.woopos_remote_ttp_explainer_intro),
             style = WooPosTypography.BodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -78,7 +67,7 @@ fun WooPosRemoteReaderExplainerContent(
                 text = stringResource(R.string.woopos_remote_ttp_explainer_allow_local_network),
                 onClick = onAllowClicked,
             )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
         }
 
         WooPosButton(

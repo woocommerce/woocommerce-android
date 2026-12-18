@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.settings
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.settings.categories.WooPosSettingsCategory
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.WooPosAppPinningGuideSlide
@@ -18,6 +19,14 @@ data class WooPosSettingsState(
 ) : Parcelable {
     val canGoBack: Boolean
         get() = currentDestination.parentDestination != null
+
+    val visiblePane: WooPosListDetailPane
+        get() = if (showingDetail) WooPosListDetailPane.Detail else WooPosListDetailPane.List
+
+    internal val showsSecurity: Boolean
+        get() = currentDestination is WooPosSettingsDetailDestination.Security ||
+            dialogState is WooPosSettingsDialogState.PinSetupDialog ||
+            dialogState is WooPosSettingsDialogState.AppPinningGuideDialog
 }
 
 sealed class WooPosSettingsDetailDestination : Parcelable {
@@ -25,7 +34,6 @@ sealed class WooPosSettingsDetailDestination : Parcelable {
     abstract val titleRes: Int
     abstract val parentDestination: WooPosSettingsDetailDestination?
     abstract val childDestinations: List<WooPosSettingsDetailDestination>
-    open val showsHeading: Boolean get() = true
 
     sealed class Hardware : WooPosSettingsDetailDestination() {
         @Parcelize
@@ -124,8 +132,6 @@ sealed class WooPosSettingsDetailDestination : Parcelable {
         data object Overview : Security() {
             @IgnoredOnParcel
             override val titleRes: Int = R.string.woopos_settings_security_category
-
-            override val showsHeading: Boolean get() = false
 
             @IgnoredOnParcel
             override val parentDestination: WooPosSettingsDetailDestination? = null

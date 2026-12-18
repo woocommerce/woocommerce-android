@@ -13,6 +13,7 @@ import com.woocommerce.android.ui.login.UnifiedLoginTracker.Step
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Authenticating
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Error
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Idle
+import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SessionReplaceLogoutFailed
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SigningOut
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WaitingForApproval
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.WarningSessionReplace
@@ -22,6 +23,8 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
+import com.woocommerce.android.ui.login.sessionreplace.toIncomingTarget
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
@@ -85,35 +88,30 @@ class QrLoginScannerViewModel @Inject constructor(
     }
 
     /**
-     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser, or a
-     * `woocommerce://app-login?...` one while logged in. Reuses the same parse → route pipeline as a
-     * scanned QR, minus the camera.
+     * Entry point when the user opens a `woocommerce://qr-login?...` deep link from a browser.
+     * Reuses the same parse → route pipeline as a scanned QR, minus the camera.
      */
     fun onDeepLinkPayload(raw: String) {
         if (!isIdle()) return
-        when (val payload = parser.parse(raw)) {
-            is QrLoginPayload.AppLogin -> handleHandoff(PendingHandoff.AppLoginDeepLink(raw))
-            else -> handlePayload(payload)
-        }
+        handlePayload(parser.parse(raw))
     }
 
     private fun isIdle(): Boolean = !terminalEventDispatched && _uiState.value is Idle
 
     private fun handlePayload(payload: QrLoginPayload) {
-        when (payload) {
-            is QrLoginPayload.Ticket -> handleHandoff(PendingHandoff.RunFlow(payload))
-            is QrLoginPayload.WpComToken -> handleHandoff(PendingHandoff.RunFlow(payload))
-            is QrLoginPayload.WpComMagicLinkUrl -> handleHandoff(PendingHandoff.WpComMagicLink(payload.url))
-            is QrLoginPayload.SiteUrl -> handleHandoff(PendingHandoff.SiteUrlPrefill(payload.siteUrl))
-            is QrLoginPayload.AppLogin.Credentials -> handleHandoff(
+        val pending = when (payload) {
+            is QrLoginPayload.Ticket -> PendingHandoff.RunFlow(payload)
+            is QrLoginPayload.WpComToken -> PendingHandoff.RunFlow(payload)
+            is QrLoginPayload.WpComMagicLinkUrl -> PendingHandoff.WpComMagicLink(payload.url)
+            is QrLoginPayload.SiteUrl -> PendingHandoff.SiteUrlPrefill(payload.siteUrl)
+            is QrLoginPayload.AppLogin.Credentials ->
                 PendingHandoff.AppLoginCredentials(siteUrl = payload.siteUrl, username = payload.username)
-            )
-            is QrLoginPayload.AppLogin.WpComEmail -> handleHandoff(
+            is QrLoginPayload.AppLogin.WpComEmail ->
                 PendingHandoff.AppLoginWpComEmail(siteUrl = payload.siteUrl, wpComEmail = payload.wpComEmail)
-            )
-            QrLoginPayload.InstallQrCode -> failPayload(ErrorReason.InstallQrCode)
-            QrLoginPayload.Invalid -> failPayload(ErrorReason.InvalidPayload)
+            QrLoginPayload.InstallQrCode -> return failPayload(ErrorReason.InstallQrCode)
+            QrLoginPayload.Invalid -> return failPayload(ErrorReason.InvalidPayload)
         }
+        handleHandoff(pending, incomingTarget = payload.toIncomingTarget())
     }
 
     private fun failPayload(reason: ErrorReason) {
@@ -126,10 +124,16 @@ class QrLoginScannerViewModel @Inject constructor(
      * surface a confirmation screen first; the user must opt in to replacing it before we run
      * [AccountRepository.logout] and resume the original action.
      */
-    private fun handleHandoff(pending: PendingHandoff) {
+    private fun handleHandoff(pending: PendingHandoff, incomingTarget: String?) {
         if (accountRepository.isUserLoggedIn()) {
             unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-            _uiState.value = WarningSessionReplace(pending)
+            _uiState.value = WarningSessionReplace(
+                pending = pending,
+                accountDetails = SessionReplaceAccountDetails(
+                    currentSession = accountRepository.getCurrentSessionLabel(),
+                    incomingTarget = incomingTarget,
+                ),
+            )
         } else {
             resumePending(pending)
         }
@@ -162,10 +166,6 @@ class QrLoginScannerViewModel @Inject constructor(
                 triggerEvent(
                     Dispatch.RouteToAppLoginWpComEmail(siteUrl = pending.siteUrl, wpComEmail = pending.wpComEmail)
                 )
-            }
-            is PendingHandoff.AppLoginDeepLink -> {
-                terminalEventDispatched = true
-                triggerEvent(Dispatch.RestartWithAppLoginLink(link = pending.link))
             }
         }
     }
@@ -327,26 +327,41 @@ class QrLoginScannerViewModel @Inject constructor(
      * If logout fails (only the wp.com path can; it returns false without running cleanup, so
      * the access token and selected site are still in place), we must NOT resume — installing
      * fresh credentials on top of a live session is exactly what the warning exists to prevent.
-     * Surface a generic error and let the merchant scan again, which re-shows the warning.
+     * Stay on [SessionReplaceLogoutFailed] so the merchant can retry the logout from there.
      */
     fun onConfirmSessionReplace() {
-        val pending = (_uiState.value as? WarningSessionReplace)?.pending ?: return
-        unifiedLoginTracker.trackClick(Click.SUBMIT)
+        val pending = pendingSessionReplace() ?: return
+        val isRetry = _uiState.value is SessionReplaceLogoutFailed
+        unifiedLoginTracker.trackClick(if (isRetry) Click.QR_RETRY else Click.SUBMIT)
         _uiState.value = SigningOut
         launch {
             if (accountRepository.logout()) {
                 resumePending(pending)
             } else {
                 trackFailure(reason = ErrorReason.Network, failedAt = SESSION_REPLACE_LOGOUT_FAILED)
-                _uiState.value = Error(reason = ErrorReason.Network, retryable = false)
+                _uiState.value = SessionReplaceLogoutFailed(pending = pending)
             }
         }
     }
 
     fun onCancelSessionReplace() {
-        if (_uiState.value !is WarningSessionReplace) return
+        if (pendingSessionReplace() == null) return
         unifiedLoginTracker.trackClick(Click.DISMISS)
         _uiState.value = Idle
+    }
+
+    private fun pendingSessionReplace(): PendingHandoff? = when (val state = _uiState.value) {
+        is WarningSessionReplace -> state.pending
+        is SessionReplaceLogoutFailed -> state.pending
+        else -> null
+    }
+
+    fun currentAnalyticsStep(): Step = when (_uiState.value) {
+        Idle -> Step.QR_SCAN
+        is WaitingForApproval -> Step.QR_NUMBER_MATCH
+        is WarningSessionReplace, SigningOut -> Step.QR_SESSION_REPLACE_WARNING
+        is Authenticating -> Step.QR_AUTHENTICATING
+        is Error, is SessionReplaceLogoutFailed -> Step.QR_ERROR
     }
 
     sealed class Dispatch : Event() {
@@ -363,7 +378,6 @@ class QrLoginScannerViewModel @Inject constructor(
         data class RouteToSiteAddressEntry(val siteUrl: String) : Dispatch()
         data class RouteToAppLoginCredentials(val siteUrl: String, val username: String) : Dispatch()
         data class RouteToAppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : Dispatch()
-        data class RestartWithAppLoginLink(val link: String) : Dispatch()
     }
 
     sealed interface UiState {
@@ -377,7 +391,11 @@ class QrLoginScannerViewModel @Inject constructor(
             val expiresAtEpochMs: Long,
         ) : UiState
         data class Error(val reason: ErrorReason, val retryable: Boolean) : UiState
-        data class WarningSessionReplace(val pending: PendingHandoff) : UiState
+        data class WarningSessionReplace(
+            val pending: PendingHandoff,
+            val accountDetails: SessionReplaceAccountDetails,
+        ) : UiState
+        data class SessionReplaceLogoutFailed(val pending: PendingHandoff) : UiState
         data object SigningOut : UiState
     }
 
@@ -392,7 +410,6 @@ class QrLoginScannerViewModel @Inject constructor(
         data class SiteUrlPrefill(val siteUrl: String) : PendingHandoff
         data class AppLoginCredentials(val siteUrl: String, val username: String) : PendingHandoff
         data class AppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : PendingHandoff
-        data class AppLoginDeepLink(val link: String) : PendingHandoff
     }
 
     private companion object {

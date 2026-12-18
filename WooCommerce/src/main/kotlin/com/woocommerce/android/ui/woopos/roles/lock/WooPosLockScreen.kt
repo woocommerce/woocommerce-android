@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -23,6 +24,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -38,6 +40,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -60,8 +64,11 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -77,10 +84,13 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadLayout
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadStyle
 import com.woocommerce.android.ui.woopos.common.pin.measureWooPosPINStatusHeight
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 
 @Composable
 fun WooPosLockScreenDialog(
     state: WooPosLockScreenState,
+    modifier: Modifier = Modifier,
+    animateIntro: Boolean = true,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
 ) {
     if (state.isLocked) {
@@ -94,12 +104,22 @@ fun WooPosLockScreenDialog(
             ),
         ) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            val transition = (LocalActivity.current as? WooPosActivity)?.lockTransition
+            DisposableEffect(window, transition) {
+                val decor = window?.decorView
+                if (decor != null) transition?.attach(decor)
+                onDispose { if (decor != null) transition?.detach(decor) }
+            }
             SideEffect {
-                // The opaque lock covers POS from its first frame instead of fading in over dimmed content.
                 window?.setWindowAnimations(0)
                 window?.setDimAmount(0f)
             }
-            WooPosLockScreen(state = state, onUIEvent = onUIEvent)
+            WooPosLockScreen(
+                state = state,
+                onUIEvent = onUIEvent,
+                modifier = modifier,
+                animateIntro = remember { animateIntro },
+            )
         }
     }
 }
@@ -109,6 +129,7 @@ fun WooPosLockScreen(
     state: WooPosLockScreenState,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
     modifier: Modifier = Modifier,
+    animateIntro: Boolean = true,
 ) {
     if (state.status == WooPosPINEntryStatus.Initializing) {
         WooPosLoadingScreen(
@@ -117,14 +138,32 @@ fun WooPosLockScreen(
                 .safeDrawingPadding(),
         )
     } else {
-        BoxWithConstraints(
+        val keyFilter = remember { WooPosLockKeyFilter() }
+        UnfocusedTypingEffect(keyFilter)
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceBright)
-                .safeDrawingPadding(),
+                .onPreviewKeyEvent { keyFilter.onKeyEvent(it.nativeKeyEvent) }
+                .background(MaterialTheme.colorScheme.surfaceBright),
         ) {
-            LockContent(state, onUIEvent)
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                LockContent(state, onUIEvent, animateIntro)
+            }
+            WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
         }
+    }
+}
+
+// Compose sends no key events to the lock while nothing has focus, for example after a wrong PIN.
+@Composable
+private fun UnfocusedTypingEffect(keyFilter: WooPosLockKeyFilter) {
+    val view = LocalView.current
+    DisposableEffect(view, keyFilter) {
+        val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
+            keyFilter.onUnhandledKeyEvent(event)
+        }
+        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
+        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
     }
 }
 
@@ -132,11 +171,12 @@ fun WooPosLockScreen(
 private fun BoxWithConstraintsScope.LockContent(
     state: WooPosLockScreenState,
     onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
+    animateIntro: Boolean,
 ) {
     val isCompactHeight = maxHeight < COMPACT_HEIGHT
     val metrics = lockMetrics(isCompactHeight)
     val layout = calculateLockLayout(metrics, isCompactHeight)
-    val intro = rememberLockIntro(animates = layout.showsIllustration)
+    val intro = rememberLockIntro(animates = animateIntro && layout.showsIllustration)
     val showsBlockedPINPad = state.isLocked && state.status.showsBlockedPINPad
     val contentModifier = Modifier.graphicsLayer {
         alpha = intro.contentAlpha
@@ -158,16 +198,22 @@ private fun BoxWithConstraintsScope.LockContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WooPosPINPadLayout(
-                preferredKeySize = layout.keySize,
+                preferredKeySize = metrics.preferredKeySize,
                 preferredSpacing = metrics.sectionSpacing,
                 modifier = Modifier.weight(1f, fill = false),
-                messageHeight = { _, spacing ->
-                    layout.titleHeight + spacing + layout.statusHeight +
-                        if (layout.showsIllustration) metrics.illustrationSize + spacing else 0.dp
-                },
+                messageHeight = { _, spacing -> layout.messageHeight(spacing, metrics.illustrationSize) },
                 message = { spacing ->
+                    val statusHeight = min(layout.statusHeight, maxHeight)
+                    val overflows = layout.messageHeight(spacing, metrics.illustrationSize) > maxHeight
+                    val messageScroll = if (overflows) {
+                        val scroll = rememberScrollState()
+                        LaunchedEffect(state.enteredDigits, state.status::class) { scroll.scrollTo(0) }
+                        Modifier.verticalScroll(scroll, reverseScrolling = true)
+                    } else {
+                        Modifier
+                    }
                     Column(
-                        Modifier.widthIn(max = CONTENT_MAX_WIDTH).heightIn(max = maxHeight),
+                        Modifier.widthIn(max = metrics.contentMaxWidth).then(messageScroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing),
                     ) {
@@ -177,33 +223,26 @@ private fun BoxWithConstraintsScope.LockContent(
                                     .onGloballyPositioned { intro.animation.slot = it },
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f, fill = false).then(contentModifier)
-                                .verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            WooPosText(
-                                text = title,
-                                style = WooPosTypography.BodyXLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
+                        WooPosText(
+                            text = title,
+                            style = WooPosTypography.BodyXLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = contentModifier.semantics { heading() },
+                        )
                         Box(contentModifier) {
-                            WooPosPINEntryFeedback(state.status, state.enteredDigits, layout.statusHeight)
+                            WooPosPINEntryFeedback(state.status, state.enteredDigits, statusHeight)
                         }
                     }
                 },
                 keypad = { keySize ->
-                    WooPosPINPad(
-                        enteredDigits = state.enteredDigits,
+                    LockKeypad(
+                        state = state,
                         enabled = state.canEnterPIN && !intro.isActive,
-                        onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
-                        onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
+                        blocked = showsBlockedPINPad,
                         keySize = keySize,
-                        style = if (showsBlockedPINPad) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
+                        onUIEvent = onUIEvent,
                         modifier = contentModifier,
                     )
                 },
@@ -212,7 +251,7 @@ private fun BoxWithConstraintsScope.LockContent(
                 ForgotPINButton(
                     enabled = forgotPINEnabled,
                     onClick = { onUIEvent(WooPosLockScreenUIEvent.ForgotPINTapped) },
-                    modifier = contentModifier.padding(top = metrics.sectionSpacing),
+                    modifier = contentModifier.padding(top = metrics.footerSpacing),
                 )
             }
         }
@@ -237,18 +276,24 @@ private fun BoxWithConstraintsScope.LockContent(
                 LockIllustration(shackleAngle = { intro.shackleAngle })
             }
         }
-        WooPosForgotPINDialog(state.forgotPIN, onUIEvent)
     }
 }
 
 @Composable
 private fun lockMetrics(isCompactHeight: Boolean) = WooPosLockScreenLayout.Metrics(
+    contentMaxWidth = if (isCompactHeight) Dp.Infinity else CONTENT_MAX_WIDTH,
+    footerSpacing = if (isCompactHeight) WooPosSpacing.None.value else WooPosSpacing.XLarge.value,
     horizontalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     verticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.XXLarge.value,
     reducedVerticalPadding = if (isCompactHeight) WooPosSpacing.Small.value else WooPosSpacing.Medium.value,
     sectionSpacing = if (isCompactHeight) WooPosSpacing.Medium.value else WooPosSpacing.XLarge.value,
     keySpacing = WooPosSpacing.Small.value,
     illustrationSize = ILLUSTRATION_SIZE,
+    preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+        PIN_PAD_PHONE_KEY_SIZE
+    } else {
+        PIN_PAD_TABLET_KEY_SIZE
+    },
 )
 
 @Composable
@@ -261,7 +306,7 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
     val titleStyle = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
     val textMeasurer = rememberTextMeasurer()
     val contentWidth = maxWidth - metrics.horizontalPadding * 2
-    val textWidth = min(CONTENT_MAX_WIDTH, contentWidth)
+    val textWidth = min(metrics.contentMaxWidth, contentWidth)
     val textConstraints = Constraints(maxWidth = with(density) { textWidth.roundToPx() }.coerceAtLeast(0))
     val titleHeight = with(density) {
         textMeasurer.measure(title, titleStyle, constraints = textConstraints).size.height.toDp()
@@ -277,23 +322,48 @@ private fun BoxWithConstraintsScope.calculateLockLayout(
         ).size
         DpSize(
             width = max(ButtonDefaults.MinWidth, labelSize.width.toDp() + horizontalPadding),
-            height = metrics.sectionSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
+            height = metrics.footerSpacing + max(FORGOT_PIN_MIN_HEIGHT, labelSize.height.toDp()),
         )
-    }
-    val preferredKeySize = if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        PIN_PAD_PHONE_KEY_SIZE
-    } else {
-        PIN_PAD_TABLET_KEY_SIZE
     }
     return WooPosLockScreenLayout.calculate(
         viewport = DpSize(maxWidth, maxHeight),
-        preferredKeySize = preferredKeySize,
         titleHeight = titleHeight,
         statusHeight = statusHeight,
         footerSize = footerSize,
         isCompactHeight = isCompactHeight,
         metrics = metrics,
     )
+}
+
+@Composable
+private fun LockKeypad(
+    state: WooPosLockScreenState,
+    enabled: Boolean,
+    blocked: Boolean,
+    keySize: Dp,
+    onUIEvent: (WooPosLockScreenUIEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state.status == WooPosPINEntryStatus.StorageUnavailable) {
+        val isDialogHidden = state.forgotPIN == WooPosForgotPINState.HIDDEN
+        WooPosButton(
+            modifier = modifier,
+            text = stringResource(R.string.retry),
+            state = if (isDialogHidden) WooPosButtonState.ENABLED else WooPosButtonState.DISABLED,
+        ) {
+            onUIEvent(WooPosLockScreenUIEvent.RetryStorage)
+        }
+    } else {
+        WooPosPINPad(
+            enteredDigits = state.enteredDigits,
+            enabled = enabled,
+            onDigit = { onUIEvent(WooPosLockScreenUIEvent.DigitTapped(it)) },
+            onDelete = { onUIEvent(WooPosLockScreenUIEvent.DeleteTapped) },
+            keySize = keySize,
+            style = if (blocked) WooPosPINPadStyle.BLOCKED else WooPosPINPadStyle.STANDARD,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable

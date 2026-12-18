@@ -31,7 +31,7 @@ class WooPosTotalsViewStateTest {
     @Test
     fun `when no reader is collecting, then no payment is in progress`() {
         listOf(
-            checkout(ReaderStatus.Disconnected("", "", "")),
+            checkout(ReaderStatus.Disconnected("")),
             checkout(ReaderStatus.Unavailable),
             WooPosTotalsViewState.PaymentSuccess(""),
             WooPosTotalsViewState.PaymentFailed("", "", ""),

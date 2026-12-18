@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
@@ -76,7 +77,12 @@ private fun WooPosToolbarPopUpMenuActiveRole(role: WooPosLocalRole) {
             .padding(ButtonDefaults.TextButtonContentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MenuIconAndLabel(R.drawable.ic_user_circle_24dp, title, MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuIconAndLabel(
+            icon = R.drawable.ic_user_circle_24dp,
+            title = title,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -105,6 +111,7 @@ private fun MenuIconAndLabel(
     title: String,
     color: Color,
     labelModifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
 ) {
     Spacer(modifier = Modifier.width(WooPosSpacing.Medium.value))
     Icon(
@@ -118,6 +125,7 @@ private fun MenuIconAndLabel(
         modifier = labelModifier.padding(vertical = WooPosSpacing.Small.value),
         text = title,
         style = WooPosTypography.BodyMedium,
+        fontWeight = fontWeight,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

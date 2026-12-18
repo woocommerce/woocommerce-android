@@ -29,9 +29,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_FLOW
-import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_SOURCE
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_URL
-import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_JETPACK_INSTALLATION_SOURCE_WEB
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_NO_WP_COM
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_WP_COM
 import com.woocommerce.android.analytics.ExperimentTracker
@@ -41,6 +39,7 @@ import com.woocommerce.android.extensions.parcelable
 import com.woocommerce.android.support.help.HelpActivity
 import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.support.requests.SupportRequestFormActivity
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.ageeligibility.AgeCheckTrigger
 import com.woocommerce.android.ui.ageeligibility.AgeEligibilityChecker
 import com.woocommerce.android.ui.ageeligibility.AgeRestrictionSupportLauncher
@@ -62,13 +61,19 @@ import com.woocommerce.android.ui.login.overrides.WooLoginEmailFragment
 import com.woocommerce.android.ui.login.overrides.WooLoginEmailPasswordFragment
 import com.woocommerce.android.ui.login.overrides.WooLoginSiteAddressFragment
 import com.woocommerce.android.ui.login.qrlogin.QrLoginAvailability
+import com.woocommerce.android.ui.login.qrlogin.QrLoginPayload
+import com.woocommerce.android.ui.login.qrlogin.QrLoginPayloadParser
 import com.woocommerce.android.ui.login.qrlogin.QrLoginPrologueFragment
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerFragment
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceFragment
+import com.woocommerce.android.ui.login.sessionreplace.toIncomingTarget
 import com.woocommerce.android.ui.login.sitecredentials.LoginSiteCredentialsFragment
 import com.woocommerce.android.ui.login.sitecredentials.applicationpassword.ApplicationPasswordTutorialFragment
 import com.woocommerce.android.ui.login.storesuggestion.SuggestedStoreLogin
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.notifications.push.RegisterDevice
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.util.ActivityUtils
 import com.woocommerce.android.util.BuildConfigWrapper
 import com.woocommerce.android.util.ChromeCustomTabUtils
@@ -79,6 +84,8 @@ import dagger.android.AndroidInjector
 import dagger.android.DispatchingAndroidInjector
 import dagger.android.HasAndroidInjector
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.greenrobot.eventbus.Subscribe
@@ -171,17 +178,17 @@ class LoginActivity :
     LoginSiteCredentialsFragment.Listener,
     QrLoginPrologueFragment.Listener,
     QrLoginScannerFragment.Listener,
+    SessionReplaceFragment.Listener,
     AgeVerificationRequiredDialogFragment.Listener {
     companion object {
         private const val FORGOT_PASSWORD_URL_SUFFIX = "wp-login.php?action=lostpassword"
-        private const val JETPACK_CONNECT_URL = "https://wordpress.com/jetpack/connect"
-        private const val JETPACK_CONNECTED_REDIRECT_URL = "woocommerce://jetpack-connected"
         private const val APPLICATION_PASSWORD_LOGIN_ZENDESK_TAG = "application_password_login_error"
         private val PROTOCOL_REGEX = Regex("^(http[s]?://)", IGNORE_CASE)
 
         private const val KEY_UNIFIED_TRACKER_SOURCE = "KEY_UNIFIED_TRACKER_SOURCE"
         private const val KEY_UNIFIED_TRACKER_FLOW = "KEY_UNIFIED_TRACKER_FLOW"
         private const val KEY_CONNECT_SITE_INFO = "KEY_CONNECT_SITE_INFO"
+        private const val KEY_LOGIN_INITIALIZED = "KEY_LOGIN_INITIALIZED"
 
         const val LOGIN_WITH_SITE_ADDRESS_ACTION = "login_with_site_address"
         const val LOGIN_WITH_WPCOM_EMAIL_ACTION = "login_with_wpcom_email"
@@ -232,6 +239,9 @@ class LoginActivity :
     internal lateinit var qrLoginAvailability: QrLoginAvailability
 
     @Inject
+    internal lateinit var qrLoginPayloadParser: QrLoginPayloadParser
+
+    @Inject
     internal lateinit var accountRepository: AccountRepository
 
     @Inject
@@ -240,19 +250,43 @@ class LoginActivity :
     @Inject
     internal lateinit var suggestedStoreLogin: SuggestedStoreLogin
 
+    @Inject
+    lateinit var shouldReopenPOS: WooPosShouldReopenPOS
+
     private var loginMode: LoginMode? = null
     private lateinit var binding: ActivityLoginBinding
     private var ageRestrictionDialog: AlertDialog? = null
 
     private var connectSiteInfo: ConnectSiteInfo? = null
     private var pendingSiteAddressWasNormalizedToHttps = false
+    private var restoredInitializedLogin = false
 
     override fun androidInjector(): AndroidInjector<Any> = androidInjector
+
+    private val _resolvingPOSEntry = MutableStateFlow(true)
+    internal val resolvingPOSEntry = _resolvingPOSEntry.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
+        restoredInitializedLogin = savedInstanceState?.getBoolean(KEY_LOGIN_INITIALIZED) == true
+        if (!SelectedSite.hasSelectedSiteId(this)) {
+            initializeLogin(savedInstanceState)
+            _resolvingPOSEntry.value = false
+            return
+        }
+        lifecycleScope.launch {
+            if (!WooPosActivity.admitEntry(this@LoginActivity, shouldReopenPOS)) return@launch
+            val initializedState = savedInstanceState?.takeIf { restoredInitializedLogin }
+            initializeLogin(initializedState)
+            if (initializedState != null) setFragmentsMaxLifecycle(Lifecycle.State.RESUMED)
+            _resolvingPOSEntry.value = false
+        }
+        if (savedInstanceState != null && resolvingPOSEntry.value) setFragmentsMaxLifecycle(Lifecycle.State.CREATED)
+    }
+
+    private fun initializeLogin(savedInstanceState: Bundle?) {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -284,23 +318,11 @@ class LoginActivity :
             savedInstanceState == null &&
                 intent?.action == Intent.ACTION_VIEW &&
                 intent.data?.authority == QR_LOGIN_AUTHORITY -> {
-                if (qrLoginAvailability.isAvailableForDeepLink()) {
-                    intent.data?.let { uri -> handleQrLoginUri(uri) }
-                } else {
-                    showFreshLoginPrologue()
-                }
+                handleQrLoginEntry()
                 // Replace the activity intent so a process restart from recents cannot replay
                 // the single-use token. Mutating fields on the in-memory Intent is not enough —
                 // Android restores getIntent() from the originally launched intent on cold start.
                 setIntent(Intent())
-            }
-
-            hasJetpackConnectedIntent() -> {
-                AnalyticsTracker.track(
-                    stat = AnalyticsEvent.LOGIN_JETPACK_SETUP_COMPLETED,
-                    properties = mapOf(KEY_SOURCE to VALUE_JETPACK_INSTALLATION_SOURCE_WEB)
-                )
-                startLoginViaWPCom()
             }
 
             savedInstanceState == null -> showFreshLoginPrologue()
@@ -317,6 +339,12 @@ class LoginActivity :
         }
 
         keepTrackOfAgeEligibility()
+    }
+
+    private fun setFragmentsMaxLifecycle(state: Lifecycle.State) {
+        supportFragmentManager.beginTransaction().apply {
+            supportFragmentManager.fragments.forEach { setMaxLifecycle(it, state) }
+        }.commitNowAllowingStateLoss()
     }
 
     private fun handleLoginActivityAction(intent: Intent) {
@@ -373,13 +401,14 @@ class LoginActivity :
     override fun onDestroy() {
         super.onDestroy()
 
-        dispatcher.unregister(this)
+        if (::binding.isInitialized) dispatcher.unregister(this)
         if (isFinishing) unifiedLoginTracker.clearSupportDetails()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
+        outState.putBoolean(KEY_LOGIN_INITIALIZED, ::binding.isInitialized || restoredInitializedLogin)
         outState.putString(KEY_UNIFIED_TRACKER_SOURCE, unifiedLoginTracker.getSource().value)
         outState.putParcelable(KEY_CONNECT_SITE_INFO, connectSiteInfo)
         unifiedLoginTracker.getFlow()?.value?.let {
@@ -437,7 +466,7 @@ class LoginActivity :
         showAppLoginWpComEmail(siteUrl = siteUrl, wpComEmail = wpComEmail)
     }
 
-    override fun onSessionReplacedForAppLoginLink(link: String) {
+    override fun onSessionReplacedForAppLogin(link: String) {
         startActivity(
             Intent(this, LoginActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
@@ -448,19 +477,20 @@ class LoginActivity :
         finish()
     }
 
+    override fun onSessionReplaceDismissed() {
+        handleBackPress()
+    }
+
+    override fun onSessionReplaceHelpClicked() {
+        viewHelpAndSupport(HelpOrigin.LOGIN_WITH_QR_CODE)
+    }
+
     override fun onQrLoginHelpClicked() {
         viewHelpAndSupport(HelpOrigin.LOGIN_WITH_QR_CODE)
     }
 
     override fun onQrLoginDismissed() {
         handleBackPress()
-    }
-
-    private fun hasJetpackConnectedIntent(): Boolean {
-        val action = intent.action
-        val uri = intent.data
-
-        return Intent.ACTION_VIEW == action && uri.toString() == JETPACK_CONNECTED_REDIRECT_URL
     }
 
     private fun changeFragment(
@@ -1125,13 +1155,6 @@ class LoginActivity :
         )
     }
 
-    override fun startJetpackInstall(siteAddress: String?) {
-        siteAddress?.let {
-            val url = "$JETPACK_CONNECT_URL?url=$it&mobile_redirect=$JETPACK_CONNECTED_REDIRECT_URL&from=mobile"
-            ChromeCustomTabUtils.launchUrl(this, url)
-        }
-    }
-
     override fun gotUnregisteredEmail(email: String?) {
         // Show the 'No WordPress.com account found' screen
         LoginNoWPcomAccountFoundDialogFragment().show(LoginNoWPcomAccountFoundDialogFragment.TAG)
@@ -1246,14 +1269,39 @@ class LoginActivity :
         dispatcher.dispatch(SiteActionBuilder.newRemoveAllSitesAction())
     }
 
+    private fun handleQrLoginEntry() {
+        when {
+            qrLoginAvailability.isAvailableForDeepLink() -> intent.data?.let { uri -> handleQrLoginUri(uri) }
+            accountRepository.isUserLoggedIn() -> finish()
+            else -> showFreshLoginPrologue()
+        }
+    }
+
     private fun handleQrLoginUri(uri: Uri) {
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)
         changeFragment(QrLoginScannerFragment.forDeepLink(uri.toString()), true, QrLoginScannerFragment.TAG)
     }
 
     private fun handleAppLoginUri(uri: Uri) {
-        if (accountRepository.isUserLoggedIn() && qrLoginAvailability.isAvailableForDeepLink()) {
-            handleQrLoginUri(uri)
+        if (accountRepository.isUserLoggedIn()) {
+            val payload = qrLoginPayloadParser.parse(uri.toString()) as? QrLoginPayload.AppLogin
+            if (payload == null) {
+                AnalyticsTracker.track(
+                    stat = AnalyticsEvent.LOGIN_MALFORMED_APP_LOGIN_LINK,
+                    properties = mapOf(KEY_URL to uri.toString())
+                )
+                ToastUtils.showToast(this, R.string.login_app_login_malformed_link)
+                finish()
+            } else {
+                changeFragment(
+                    SessionReplaceFragment.forAppLogin(
+                        rawLink = uri.toString(),
+                        incomingTarget = payload.toIncomingTarget(),
+                    ),
+                    shouldAddToBackStack = true,
+                    tag = SessionReplaceFragment.TAG,
+                )
+            }
             return
         }
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)
