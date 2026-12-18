@@ -69,3 +69,21 @@ data class OrderDetailShipmentTrackingCallbacks(
     val onTrackShipment: (trackingLink: String) -> Unit,
     val onDeleteTrackingClicked: (trackingNumber: String) -> Unit,
 )
+
+@Immutable
+data class OrderDetailScreenCallbacks(
+    val toolbar: OrderDetailToolbarCallbacks,
+    val onRefreshRequested: () -> Unit,
+    val onEditOrderStatusClicked: () -> Unit,
+    val onAiThankYouNoteClicked: () -> Unit,
+    val productList: OrderDetailProductListCallbacks,
+    val onCustomFieldsClicked: () -> Unit,
+    val onViewRefundedProductsClicked: () -> Unit,
+    val wooShipping: OrderDetailWooShippingCallbacks,
+    val legacyShippingLabels: OrderDetailLegacyShippingLabelsCallbacks,
+    val payment: OrderDetailPaymentCallbacks,
+    val customer: OrderDetailCustomerCallbacks,
+    val shipmentTracking: OrderDetailShipmentTrackingCallbacks,
+    val onAddOrderNoteClicked: () -> Unit,
+    val onTrashOrderClicked: () -> Unit,
+)

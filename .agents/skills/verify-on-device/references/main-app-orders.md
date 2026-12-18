@@ -21,11 +21,11 @@ Fragment: `OrderListFragment` -- Tap `orders` bottom tab.
 | Empty view | `order_list_empty` | Shown when no orders match; its action button is `order_list_empty_action` |
 | Selection header | `order_list_selection_header` | Replaces the top app bar in multi-select mode |
 
-**Order Detail** -- Fragment: `OrderDetailFragment` -- tap any order row
+**Order Detail** -- Fragment: `OrderDetailFragment` (one Compose screen, `OrderDetailScreen`; tags in `OrderDetailTestTags.kt`) -- tap any order row. The root view id is `orderDetail_root`; the rest of the screen is Compose, so match sections by test tag or visible text. Like the Orders List, its test tags surface in `resource-id` verbatim, with no `com.woocommerce.android.dev:id/` prefix.
 
 | Key Element | Identifier | Notes |
 |-------------|-----------|-------|
-| **Primary** | `orderDetail_container` | Main content container |
+| **Primary** | `orderDetail_container` | Scrollable content list. Present only after the order loads, so wait for it before asserting rows |
 | Order status | `orderDetail_orderStatus` | Status card at top |
 | Product list | `orderDetail_productList` | Products in the order |
 | Payment info | `orderDetail_paymentInfo` | Payment details card |
@@ -34,8 +34,12 @@ Fragment: `OrderListFragment` -- Tap `orders` bottom tab.
 | Notes list | `orderDetail_noteList` | Order notes section |
 | Shipment tracking | `orderDetail_shipmentList` | Shipment tracking section |
 | Shipping labels | `orderDetail_shippingLabelList` | Shipping labels section |
+| Woo Shipping shipments | `orderDetail_wooShippingShipmentList` | Woo Shipping shipments section |
 
 ## Workflows
+
+Order Detail sections are Compose. Scroll `orderDetail_container` to reach rows below the fold before
+tapping or asserting them.
 
 ### Orders List
 
@@ -53,7 +57,7 @@ Fragment: `OrderListFragment` -- Tap `orders` bottom tab.
 
 | Step | Action | Element |
 |------|--------|---------|
-| 1 | Tap order status card | id: `orderDetail_orderStatus` |
+| 1 | Tap order status card | id: `orderStatus_container` |
 | 2 | Select new status | status list dialog |
 
 ### Issue Refund Flow
@@ -131,7 +135,7 @@ Payment method selection screen offers multiple options depending on store setup
 
 | Step | Action | Element |
 |------|--------|---------|
-| 1 | Tap edit icon in toolbar | menu: `menu_edit_order` |
+| 1 | Tap "Edit" in the order detail toolbar | `menu_edit_order` (Compose toolbar action) |
 | 2 | Edit products, customer, shipping, fees, etc. | order creation/edit screen |
 | 3 | Save changes | save button |
 

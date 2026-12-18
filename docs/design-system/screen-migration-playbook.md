@@ -3,8 +3,9 @@
 This playbook is for AI-assisted Store Management App screen migrations.
 
 Use [rollout-direction.md](rollout-direction.md) as the canonical source for first-wave scope. The
-assigned first-wave surfaces are Dashboard, Products, Orders, More, and top Product Detail. Order
-Detail is postponed and remains legacy until separately scheduled.
+assigned first-wave surfaces are Dashboard, Products, Orders, More, and top Product Detail. The Order
+Detail top surface was migrated after the first wave (WOOMOB-5124); its launched child flows remain
+legacy until separately scheduled.
 
 ## Supported Outcomes
 

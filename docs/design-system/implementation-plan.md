@@ -7,7 +7,7 @@ The rollout direction is decided in [rollout-direction.md](rollout-direction.md)
 - Build Store-only foundations and production-ready components.
 - Migrate the first coherent wave: Dashboard, Products, Orders, More, and top Product Detail.
 - Keep Product Detail launched child flows out of scope for this wave.
-- Defer Order Detail, including its top surface, until separately scheduled.
+- Order Detail top surface migrated after the first wave (WOOMOB-5124); its launched child flows stay legacy.
 - After the first wave, converge legacy XML and legacy Compose foundations toward the design-system
   look for safe color/chrome tokens only.
 
@@ -149,7 +149,8 @@ Expected output:
 - Orders tab surface migrated to design-system UI.
 - More tab surface migrated to design-system UI.
 - Top Product Detail surface migrated, with launched child/edit flows left legacy.
-- Order Detail remains on its existing XML and legacy Compose implementation until separately scheduled.
+- Order Detail top surface migrated to one design-system Compose screen (WOOMOB-5124). Legacy XML views
+  used only by Order Detail are deleted in a follow-up cleanup PR.
 - Existing Fragments, XML nav graphs, SafeArgs, ViewModels, analytics, strings, and product behavior
   preserved unless there is an explicit product decision.
 - One design-system UI implementation per migrated screen. No permanent duplicate legacy/design-system screen trees.

@@ -37,7 +37,10 @@ import com.woocommerce.android.ui.orders.IsStoreCurrencyMatch
 import com.woocommerce.android.ui.orders.OrderNavigationTarget
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderShipmentTracking
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditBillingAddress
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditCustomerNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditOrder
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditShippingAddress
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.IssueOrderRefund
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.PreviewReceipt
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.PrintShippingLabel
@@ -68,6 +71,7 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
+import com.woocommerce.android.util.PhoneContactOption
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T
 import com.woocommerce.android.viewmodel.LiveDataDelegate
@@ -170,7 +174,6 @@ class OrderDetailViewModel @Inject constructor(
     )
 
     private val _orderNotes = MutableLiveData<List<OrderNote>>()
-    val orderNotes: LiveData<List<OrderNote>> = _orderNotes
 
     private val _orderRefunds = MutableLiveData<List<Refund>>()
     val orderRefunds = _orderRefunds.map { refunds ->
@@ -182,23 +185,18 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     private val _productList = MutableLiveData<List<OrderProduct>>()
-    val productList: LiveData<List<OrderProduct>> = _productList
 
     private val _feeLineList = MutableLiveData<List<Order.FeeLine>>()
-    val feeLineList: LiveData<List<Order.FeeLine>> = _feeLineList
 
     private val _shipmentTrackings = MutableLiveData<List<OrderShipmentTracking>>()
-    val shipmentTrackings: LiveData<List<OrderShipmentTracking>> = _shipmentTrackings
 
     private val _wooShippingShipments = MutableLiveData<List<ShipmentUIModel>>()
     val wooShippingShipments: LiveData<List<ShipmentUIModel>> = _wooShippingShipments
 
     // Legacy Woo Tax shipping labels
     private val _shippingLabels = MutableLiveData<List<ShippingLabelModel>>()
-    val shippingLabels: LiveData<List<ShippingLabelModel>> = _shippingLabels
 
     private val _subscriptions = MutableLiveData<List<Subscription>>()
-    val subscriptions: LiveData<List<Subscription>> = _subscriptions
 
     private val _orderAttributionInfo = MutableLiveData<OrderAttributionInfo>()
     val orderAttributionInfo: LiveData<OrderAttributionInfo> = _orderAttributionInfo
@@ -657,13 +655,19 @@ class OrderDetailViewModel @Inject constructor(
         }
     }
 
-    fun onPrintCustomsFormClicked(shippingLabel: ShippingLabelModel) {
-        shippingLabel.commercialInvoiceUrl?.let {
+    fun onPrintCustomsFormClicked(labelId: Long) {
+        _shippingLabels.value?.firstOrNull { it.labelId == labelId }?.commercialInvoiceUrl?.takeIf {
+            it.isNotBlank()
+        }?.let {
             triggerEvent(ViewPrintCustomsForm(listOf(it), isReprint = true))
         }
     }
 
-    fun onViewShippingLabelClicked(shippingLabel: ShippingLabelModel) {
+    fun onViewShippingLabelClicked(shipmentLocalId: String) {
+        val shippingLabel = _wooShippingShipments.value
+            ?.firstOrNull { it.localId == shipmentLocalId }
+            ?.label
+            ?: return
         launch {
             if (isRevampWooShippingEnabled()) {
                 triggerEvent(
@@ -862,7 +866,8 @@ class OrderDetailViewModel @Inject constructor(
         }
     }
 
-    fun onViewOrderedAddonButtonTapped(orderItem: Order.Item) {
+    fun onViewOrderedAddonButtonTapped(itemId: Long) {
+        val orderItem = viewState.orderInfo?.order?.items?.firstOrNull { it.itemId == itemId } ?: return
         tracker.trackViewAddonsTapped()
         triggerEvent(
             ViewOrderedAddons(
@@ -871,6 +876,86 @@ class OrderDetailViewModel @Inject constructor(
                 orderItem.productId
             )
         )
+    }
+
+    fun onEditCustomerNoteClicked() {
+        launch {
+            triggerEvent(EditCustomerNote(awaitOrder().id))
+        }
+    }
+
+    fun onEditShippingAddressClicked() {
+        launch {
+            triggerEvent(EditShippingAddress(awaitOrder().shippingAddress))
+        }
+    }
+
+    fun onEditBillingAddressClicked() {
+        launch {
+            triggerEvent(EditBillingAddress(awaitOrder().billingAddress))
+        }
+    }
+
+    fun onBillingExpandedChanged(isExpanded: Boolean) {
+        tracker.trackCustomerBillingExpanded(isExpanded)
+    }
+
+    fun onEmailCustomerClicked() {
+        launch {
+            val order = awaitOrder()
+            val email = order.billingAddress.email
+            if (email.isEmpty()) return@launch
+            tracker.trackCustomerEmailTapped()
+            triggerEvent(CustomerAction.EmailCustomer(order, email))
+        }
+    }
+
+    fun onCallCustomerClicked() {
+        triggerPhoneContactAction(PhoneContactOption.CALL) { order, phone -> CustomerAction.CallCustomer(order, phone) }
+    }
+
+    fun onMessageCustomerClicked() {
+        triggerPhoneContactAction(PhoneContactOption.SMS) { order, phone -> CustomerAction.SmsCustomer(order, phone) }
+    }
+
+    fun onWhatsAppCustomerClicked() {
+        triggerPhoneContactAction(PhoneContactOption.WHATSAPP) { _, phone -> CustomerAction.OpenWhatsApp(phone) }
+    }
+
+    fun onTelegramCustomerClicked() {
+        triggerPhoneContactAction(PhoneContactOption.TELEGRAM) { _, phone -> CustomerAction.OpenTelegram(phone) }
+    }
+
+    fun onViewCustomerOrdersClicked() {
+        launch {
+            val customerId = awaitOrder().customer?.customerId?.takeIf { it > 0 } ?: return@launch
+            triggerEvent(CustomerAction.ViewCustomerOrders(customerId))
+        }
+    }
+
+    fun onProductTapped() {
+        tracker.trackOrderProductTapped()
+    }
+
+    fun onCopyTrackingNumberClicked() {
+        tracker.trackShipmentTrackingCopy()
+    }
+
+    fun onTrackShipmentClicked() {
+        tracker.trackShipmentTrackingTrack()
+    }
+
+    private fun triggerPhoneContactAction(
+        option: PhoneContactOption,
+        actionFactory: (Order, String) -> CustomerAction,
+    ) {
+        launch {
+            val order = awaitOrder()
+            val phone = order.billingAddress.phone
+            if (phone.isEmpty()) return@launch
+            tracker.trackCustomerPhoneOptionTapped(option)
+            triggerEvent(actionFactory(order, phone))
+        }
     }
 
     fun onTrashOrderClicked() {
@@ -1213,6 +1298,15 @@ class OrderDetailViewModel @Inject constructor(
 
     data class ListInfo<T>(val isVisible: Boolean = true, val list: List<T> = emptyList())
     data class TrashOrder(val orderId: Long) : MultiLiveEvent.Event()
+
+    sealed class CustomerAction : MultiLiveEvent.Event() {
+        data class EmailCustomer(val order: Order, val email: String) : CustomerAction()
+        data class CallCustomer(val order: Order, val phone: String) : CustomerAction()
+        data class SmsCustomer(val order: Order, val phone: String) : CustomerAction()
+        data class OpenWhatsApp(val phone: String) : CustomerAction()
+        data class OpenTelegram(val phone: String) : CustomerAction()
+        data class ViewCustomerOrders(val customerId: Long) : CustomerAction()
+    }
 
     private enum class LoadCondition {
         ORDER_FETCHED,
