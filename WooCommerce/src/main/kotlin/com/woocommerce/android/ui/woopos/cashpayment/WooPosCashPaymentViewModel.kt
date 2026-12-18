@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromCash
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.CashCollectPaymentSuccess
@@ -32,6 +33,7 @@ class WooPosCashPaymentViewModel @Inject constructor(
     private val analyticsTracker: WooPosAnalyticsTracker,
     private val analyticsData: WooPosAnalyticsTrackingDataKeeper,
     private val paymentSuccessProperties: WooPosPaymentSuccessProperties,
+    private val autoLock: WooPosAutoLock,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val orderId = savedState.get<Long>(CASH_ROUTE_ORDER_ID_KEY)!!
@@ -127,7 +129,9 @@ class WooPosCashPaymentViewModel @Inject constructor(
                 )
             )
 
-            val result = repository.completeOrder(orderId, stateBeforeCompleting.changeDue.toString())
+            val result = autoLock.duringPayment {
+                repository.completeOrder(orderId, stateBeforeCompleting.changeDue.toString())
+            }
             if (result.isSuccess) {
                 trackPaymentSuccess()
                 _state.value = WooPosCashPaymentState.Complete

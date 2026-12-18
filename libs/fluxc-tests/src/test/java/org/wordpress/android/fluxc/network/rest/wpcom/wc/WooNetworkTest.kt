@@ -32,6 +32,11 @@ class WooNetworkTest {
         url = "https://example.com"
         siteId = 123
     }
+    private val selfHostedSite = SiteModel().apply {
+        origin = SiteModel.ORIGIN_WPAPI
+        url = "https://self-hosted.example.com"
+        siteId = 456
+    }
     private val testPath = "path"
     private val applicationPasswordsConfiguration = FakeApplicationPasswordsConfiguration()
     private val applicationPasswordsNetwork: ApplicationPasswordsNetwork = mock()
@@ -246,10 +251,64 @@ class WooNetworkTest {
         verify(invalidSignatureListener).onSuccessfulConnection(testSite)
     }
 
-    private suspend fun givenAppPasswordsResponse(response: WPAPIResponse<SampleResponse>) {
+    @Test
+    fun `given a self-hosted store rejects the app password, when making request, then notify the rejection listener`() =
+        test {
+            val rejection = WPAPINetworkError(mock(), "custom_plugin_code", isApplicationPasswordRejected = true)
+            givenAppPasswordsResponse(WPAPIResponse.Error(rejection), selfHostedSite)
+
+            sut.executeGetGsonRequest(
+                site = selfHostedSite,
+                path = testPath,
+                clazz = SampleResponse::class.java
+            )
+
+            verify(invalidSignatureListener).onApplicationPasswordRejected(selfHostedSite, rejection)
+        }
+
+    @Test
+    fun `given a jetpack site whose app password is rejected, when the tunnel fallback fails, then no rejection`() =
+        test {
+            whenever(jetpackApplicationPasswordsSupport.supportsAppPasswords(testSite)).thenReturn(true)
+            givenAppPasswordsResponse(
+                WPAPIResponse.Error(WPAPINetworkError(mock(), "custom_plugin_code", isApplicationPasswordRejected = true))
+            )
+            givenJetpackTunnelResponse(WPAPIResponse.Error(WPAPINetworkError(mock(), "rest_forbidden")))
+
+            sut.executeGetGsonRequest(
+                site = testSite,
+                path = testPath,
+                clazz = SampleResponse::class.java
+            )
+
+            verify(invalidSignatureListener, never()).onApplicationPasswordRejected(any(), any())
+        }
+
+    @Test
+    fun `given the app password was rejected but the fallback succeeds, when making request, then no rejection`() =
+        test {
+            whenever(jetpackApplicationPasswordsSupport.supportsAppPasswords(testSite)).thenReturn(true)
+            val rejection = WPAPINetworkError(mock(), "custom_plugin_code", isApplicationPasswordRejected = true)
+            givenAppPasswordsResponse(WPAPIResponse.Error(rejection))
+            givenJetpackTunnelResponse(WPAPIResponse.Success(SampleResponse("value"), emptyList()))
+
+            sut.executeGetGsonRequest(
+                site = testSite,
+                path = testPath,
+                clazz = SampleResponse::class.java
+            )
+
+            verify(invalidSignatureListener, never()).onApplicationPasswordRejected(eq(testSite), any())
+            verify(invalidSignatureListener).onSuccessfulConnection(testSite)
+        }
+
+    private suspend fun givenAppPasswordsResponse(
+        response: WPAPIResponse<SampleResponse>,
+        site: SiteModel = testSite,
+    ) {
         given(
             applicationPasswordsNetwork.executeGetGsonRequest(
-                testSite,
+                site,
                 testPath,
                 SampleResponse::class.java
             )

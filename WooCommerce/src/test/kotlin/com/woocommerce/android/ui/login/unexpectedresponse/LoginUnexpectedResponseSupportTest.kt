@@ -1,43 +1,20 @@
 package com.woocommerce.android.ui.login.unexpectedresponse
 
-import com.woocommerce.android.support.help.HelpOrigin
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponse
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponseKind
 
 class LoginUnexpectedResponseSupportTest {
-    private val featureFlagRepository: FeatureFlagRepository = mock()
-    private val support = LoginUnexpectedResponseSupport(featureFlagRepository)
+    private val support = LoginUnexpectedResponseSupport()
 
     @Test
-    fun `given the AI chat is available, when contacting support, then open the AI chat`() {
-        // GIVEN
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)).thenReturn(true)
-
+    fun `when contacting support, then open the AI chat`() {
         // WHEN
-        val event = support.contactSupportEvent(FAILURE, SITE_URL, HelpOrigin.LOGIN_USERNAME_PASSWORD)
+        val event = support.contactSupportEvent(FAILURE, SITE_URL)
 
         // THEN
         assertThat(event).isEqualTo(LoginUnexpectedResponseSupport.OpenAiSupportChat(FAILURE, SITE_URL))
-    }
-
-    @Test
-    fun `given the AI chat is not available, when contacting support, then open the support form`() {
-        // GIVEN
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.AI_SUPPORT_CHAT)).thenReturn(false)
-
-        // WHEN
-        val event = support.contactSupportEvent(FAILURE, SITE_URL, HelpOrigin.LOGIN_USERNAME_PASSWORD)
-
-        // THEN
-        assertThat(event).isEqualTo(
-            LoginUnexpectedResponseSupport.OpenSupportForm(FAILURE, SITE_URL, HelpOrigin.LOGIN_USERNAME_PASSWORD)
-        )
     }
 
     @Test

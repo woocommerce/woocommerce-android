@@ -14,8 +14,8 @@ import com.woocommerce.android.ui.woopos.root.navigation.navigateOnce
 const val PARK_CART_ROUTE = "$HOME_ROUTE/park_cart"
 private const val KEY_PARK_CART_REQUEST = "park_cart_request"
 
-// The request is too large for a route argument, so it goes into the entry's saved state, which also keeps it
-// across process death.
+// The request is too large for a route argument, so it goes into the entry's saved state, which keeps it across
+// configuration changes. After process death, POS starts again from the splash screen.
 fun NavController.navigateToParkCartScreen(request: WooPosParkCartRequest) {
     navigateOnce(PARK_CART_ROUTE)
     getBackStackEntry(PARK_CART_ROUTE).savedStateHandle[KEY_PARK_CART_REQUEST] = request

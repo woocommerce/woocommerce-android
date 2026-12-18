@@ -51,12 +51,10 @@ fun TroubleshootConnectionScreen(viewModel: TroubleshootConnectionViewModel) {
     val technicalDetails by viewModel.technicalDetailsToShow.observeAsState()
 
     TroubleshootConnectionScreen(
-        shouldDisplayContactSupportButton = viewState?.shouldDisplayContactSupportButton ?: false,
         shouldDisplayAiSupportChatButton = viewState?.shouldDisplayAiSupportChatButton ?: false,
         shouldDisplaySummarySection = viewState?.shouldDisplaySummary ?: false,
         checks = viewState?.checks ?: emptyList(),
         onAiSupportChatClicked = viewModel::onAiSupportChatClicked,
-        onContactSupportClicked = viewModel::onContactSupportClicked,
         onReturnClick = viewModel::onReturnClicked,
         onRetryClick = viewModel::onRetryClicked,
         onReadMoreClick = viewModel::onReadMoreClicked,
@@ -73,12 +71,10 @@ fun TroubleshootConnectionScreen(viewModel: TroubleshootConnectionViewModel) {
 
 @Composable
 fun TroubleshootConnectionScreen(
-    shouldDisplayContactSupportButton: Boolean,
     shouldDisplayAiSupportChatButton: Boolean,
     shouldDisplaySummarySection: Boolean,
     checks: List<ConnectivityCheckCardData>,
     onAiSupportChatClicked: () -> Unit,
-    onContactSupportClicked: () -> Unit,
     onReturnClick: () -> Unit,
     onRetryClick: (ConnectivityCheckType) -> Unit,
     onReadMoreClick: (FailureType) -> Unit,
@@ -136,16 +132,6 @@ fun TroubleshootConnectionScreen(
                         end = dimensionResource(id = R.dimen.major_100),
                         top = dimensionResource(id = R.dimen.major_100)
                     )
-                    .fillMaxWidth()
-            ) {
-                Text(stringResource(id = R.string.orderlist_connectivity_tool_contact_support_action))
-            }
-        }
-        if (shouldDisplayContactSupportButton) {
-            WCOutlinedButton(
-                onClick = { onContactSupportClicked() },
-                modifier = modifier
-                    .padding(dimensionResource(id = R.dimen.major_100))
                     .fillMaxWidth()
             ) {
                 Text(stringResource(id = R.string.orderlist_connectivity_tool_contact_support_action))
@@ -360,7 +346,6 @@ fun ResultIcon(
 fun TroubleshootConnectionScreenPreview() {
     LegacyWooThemeWithBackground {
         TroubleshootConnectionScreen(
-            shouldDisplayContactSupportButton = false,
             shouldDisplayAiSupportChatButton = true,
             shouldDisplaySummarySection = true,
             checks = listOf(
@@ -379,7 +364,6 @@ fun TroubleshootConnectionScreenPreview() {
                 ConnectivityCheckCardData(ConnectivityCheckType.PRODUCTS, NotStarted)
             ),
             onAiSupportChatClicked = {},
-            onContactSupportClicked = {},
             onReturnClick = {},
             onRetryClick = {},
             onReadMoreClick = {},

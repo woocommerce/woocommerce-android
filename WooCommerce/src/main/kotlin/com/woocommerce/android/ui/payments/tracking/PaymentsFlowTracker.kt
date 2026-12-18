@@ -17,6 +17,7 @@ import com.woocommerce.android.cardreader.connection.event.SoftwareUpdateStatus.
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentMethodType
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tracker.OrderDurationRecorder
@@ -31,6 +32,7 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptShare
 import com.woocommerce.android.ui.payments.taptopay.TapToPayAvailabilityStatus.Result.NotAvailable
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.PaymentFlowTrackerEvent.CardPresentCollectPaymentSuccess
 import javax.inject.Inject
 
 class PaymentsFlowTracker @Inject constructor(
@@ -72,6 +74,14 @@ class PaymentsFlowTracker @Inject constructor(
             )
         } else {
             trackerWrapper.track(stat, properties)
+            if (stat is CardPresentCollectPaymentSuccess &&
+                properties["payment_method_type"] == PaymentMethodType.INTERAC_PRESENT.stringRepresentation
+            ) {
+                trackerWrapper.track(
+                    eventProvider.CARD_PRESENT_COLLECT_INTERAC_PAYMENT_SUCCESS,
+                    properties - setOf("amount_normalized", "currency", "order_id")
+                )
+            }
         }
     }
 

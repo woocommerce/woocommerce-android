@@ -6,6 +6,7 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivi
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentOwner
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.LockReason
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosElapsedTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -53,6 +55,18 @@ class WooPosAutoLockTest {
     private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
+    fun `given capture is unconfirmed, when collection stops, then exit stays blocked but locking is allowed`() {
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Collecting)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Unconfirmed)
+
+        assertThat(autoLock.blocksExit.value).isTrue()
+        assertThat(autoLock.isPaymentInProgress.value).isFalse()
+
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
+        assertThat(autoLock.blocksExit.value).isFalse()
+    }
+
+    @Test
     fun `given two payment screens, when the old screen clears, then the active payment still pauses inactivity`() = runTest {
         val oldScreen = PaymentOwner()
         val currentScreen = PaymentOwner()
@@ -64,11 +78,11 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE + 1)
 
         assertThat(autoLock.isPaymentInProgress.value).isTrue()
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
         autoLock.onPaymentActivityChanged(currentScreen, PaymentActivity.Idle)
         runCurrent()
         advanceTimeBy(ONE_MINUTE + 1)
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -80,7 +94,7 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE + 1)
 
         // THEN
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -94,7 +108,7 @@ class WooPosAutoLockTest {
 
         // THEN
         verify(lockSettings, never()).preferences(SITE_ID)
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
 
         // WHEN
         sessionState.value = WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER)
@@ -102,7 +116,7 @@ class WooPosAutoLockTest {
 
         // THEN
         verify(lockSettings).preferences(SITE_ID)
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -116,9 +130,9 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE - 1_000)
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
         advanceTimeBy(1_001)
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -133,9 +147,9 @@ class WooPosAutoLockTest {
             advanceTimeBy(ONE_MINUTE)
 
             // THEN
-            verify(accessSession, never()).lock()
+            verify(accessSession, never()).lock(any())
             advanceTimeBy(ONE_MINUTE + 1)
-            verify(accessSession).lock()
+            verify(accessSession).lock(LockReason.INACTIVITY)
         }
 
     @Test
@@ -148,7 +162,7 @@ class WooPosAutoLockTest {
         autoLock.onAppForegrounded()
 
         // THEN
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -161,7 +175,7 @@ class WooPosAutoLockTest {
         autoLock.onAppForegrounded()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -179,10 +193,10 @@ class WooPosAutoLockTest {
             runCurrent()
 
             // THEN
-            verify(accessSession, never()).lock()
+            verify(accessSession, never()).lock(any())
             advanceTimeBy(1)
             runCurrent()
-            verify(accessSession).lock()
+            verify(accessSession).lock(LockReason.INACTIVITY)
         }
 
     @Test
@@ -195,7 +209,7 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE * 2)
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -208,7 +222,7 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE * 2)
         whenever(clock.milliseconds()).thenReturn(ONE_MINUTE * 3)
         autoLock.onAppForegrounded()
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
 
         // WHEN
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
@@ -217,10 +231,10 @@ class WooPosAutoLockTest {
         runCurrent()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
         advanceTimeBy(1)
         runCurrent()
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.INACTIVITY)
     }
 
     @Test
@@ -237,7 +251,7 @@ class WooPosAutoLockTest {
         autoLock.onAppForegrounded()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -250,13 +264,13 @@ class WooPosAutoLockTest {
         advanceTimeBy(ONE_MINUTE * 20)
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
     fun `given the timeout fires, when locking changes the session, then the lock still finishes`() = runTest {
         // GIVEN
-        whenever { accessSession.lock() }.doSuspendableAnswer {
+        whenever { accessSession.lock(LockReason.INACTIVITY) }.doSuspendableAnswer {
             sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
             delay(1)
             sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
@@ -271,12 +285,43 @@ class WooPosAutoLockTest {
     }
 
     @Test
+    fun `given a card refund, when it ends after inactivity, then lock starts a fresh interval`() = runTest {
+        val refundOwner = PaymentOwner()
+        startInactivityTimer()
+        autoLock.onPaymentActivityChanged(refundOwner, PaymentActivity.Refund)
+        runCurrent()
+
+        advanceTimeBy(ONE_MINUTE + 1)
+        whenever(clock.milliseconds()).thenReturn(ONE_MINUTE + 1)
+        autoLock.lockManually()
+        verify(accessSession, never()).lock(any())
+
+        autoLock.onPaymentActivityChanged(refundOwner, PaymentActivity.Idle)
+        autoLock.onAppForegrounded()
+        runCurrent()
+        advanceTimeBy(ONE_MINUTE)
+        verify(accessSession, never()).lock(any())
+        advanceTimeBy(1)
+        verify(accessSession).lock(LockReason.INACTIVITY)
+    }
+
+    @Test
+    fun `given a card refund, when POS goes to background, then POS locks and the refund stays active`() = runTest {
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Refund)
+
+        autoLock.onAppBackgrounded()
+
+        verify(accessSession).lock(LockReason.BACKGROUND)
+        assertThat(autoLock.isPaymentInProgress.value).isTrue()
+    }
+
+    @Test
     fun `given background locking is on, when the app goes to background, then POS locks`() = runTest {
         // WHEN
         autoLock.onAppBackgrounded()
 
         // THEN
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.BACKGROUND)
     }
 
     @Test
@@ -288,7 +333,7 @@ class WooPosAutoLockTest {
         autoLock.onAppBackgrounded()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -300,7 +345,7 @@ class WooPosAutoLockTest {
         autoLock.onAppBackgrounded()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -318,7 +363,7 @@ class WooPosAutoLockTest {
         autoLock.lockManually()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -331,7 +376,7 @@ class WooPosAutoLockTest {
         autoLock.onAppBackgrounded()
 
         // THEN
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.BACKGROUND)
     }
 
     @Test
@@ -343,7 +388,7 @@ class WooPosAutoLockTest {
         autoLock.onAppBackgrounded()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -359,7 +404,7 @@ class WooPosAutoLockTest {
 
             // THEN
             assertThat(backgrounding.isCompleted).isTrue()
-            verify(accessSession, never()).lock()
+            verify(accessSession, never()).lock(any())
         }
 
     @Test
@@ -377,7 +422,7 @@ class WooPosAutoLockTest {
             runCurrent()
 
             // THEN
-            verify(accessSession, never()).lock()
+            verify(accessSession, never()).lock(any())
         }
 
     @Test
@@ -393,7 +438,7 @@ class WooPosAutoLockTest {
 
             // THEN
             assertThat(newOrder.isCompleted).isTrue()
-            verify(accessSession, never()).lock()
+            verify(accessSession, never()).lock(any())
         }
 
     @Test
@@ -405,7 +450,7 @@ class WooPosAutoLockTest {
         autoLock.onNewOrderStarted()
 
         // THEN
-        verify(accessSession).lock()
+        verify(accessSession).lock(LockReason.AFTER_SALE)
     }
 
     @Test
@@ -414,7 +459,7 @@ class WooPosAutoLockTest {
         autoLock.onNewOrderStarted()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     @Test
@@ -426,7 +471,7 @@ class WooPosAutoLockTest {
         autoLock.lockManually()
 
         // THEN
-        verify(accessSession, never()).lock()
+        verify(accessSession, never()).lock(any())
     }
 
     private fun TestScope.startInactivityTimer() {

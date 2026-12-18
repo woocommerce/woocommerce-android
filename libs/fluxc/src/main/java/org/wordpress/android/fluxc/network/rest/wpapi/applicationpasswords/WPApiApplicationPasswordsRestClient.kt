@@ -29,6 +29,7 @@ import kotlin.coroutines.resume
 
 private const val UNAUTHORIZED = 401
 private const val VALIDITY_CHECK_TIMEOUT_MS = 10_000
+private val INVALID_CREDENTIAL_ERROR_CODES = setOf("incorrect_password", "invalid_username", "invalid_email")
 
 @Singleton
 internal class WPApiApplicationPasswordsRestClient @Inject constructor(
@@ -134,8 +135,10 @@ internal class WPApiApplicationPasswordsRestClient @Inject constructor(
      * Asks the site whether [credentials] are still accepted. The introspection endpoint is used because a
      * 401 from it can only mean the credentials themselves were rejected: WordPress answers every permission
      * failure here with `rest_authorization_required_code()`, which is 403 when a user is authenticated and
-     * 401 when none is. A 403 therefore means we did authenticate, so it maps to
-     * [ApplicationPasswordValidity.UNKNOWN] rather than counting as a rejection.
+     * 401 when none is. A 401 with a WordPress core credential code, or without any code, means the credentials
+     * were refused ([ApplicationPasswordValidity.Invalid]). A 401 with a plugin code is kept apart as
+     * [ApplicationPasswordValidity.Rejected], and any other status, including 403, is
+     * [ApplicationPasswordValidity.Unknown] rather than a rejection.
      */
     suspend fun checkApplicationPasswordValidity(
         site: SiteModel,
@@ -153,13 +156,22 @@ internal class WPApiApplicationPasswordsRestClient @Inject constructor(
         )
 
         return when (response) {
-            is WPAPIResponse.Success -> ApplicationPasswordValidity.VALID
+            is WPAPIResponse.Success -> ApplicationPasswordValidity.Valid
             is WPAPIResponse.Error -> {
                 val statusCode = response.error.volleyError?.networkResponse?.statusCode
-                if (statusCode == UNAUTHORIZED) {
-                    ApplicationPasswordValidity.INVALID
+                if (statusCode != UNAUTHORIZED) {
+                    ApplicationPasswordValidity.Unknown
                 } else {
-                    ApplicationPasswordValidity.UNKNOWN
+                    val errorCode = response.error.errorCode
+                    when {
+                        errorCode == ApplicationPasswordsManager.APPLICATION_PASSWORDS_DISABLED_USER_ERROR_CODE ->
+                            ApplicationPasswordValidity.FeatureUnavailable(response.error)
+
+                        errorCode.isNullOrBlank() || errorCode in INVALID_CREDENTIAL_ERROR_CODES ->
+                            ApplicationPasswordValidity.Invalid
+
+                        else -> ApplicationPasswordValidity.Rejected
+                    }
                 }
             }
         }

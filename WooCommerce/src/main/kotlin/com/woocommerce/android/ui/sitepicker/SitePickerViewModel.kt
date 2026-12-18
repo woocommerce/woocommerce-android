@@ -776,7 +776,7 @@ class SitePickerViewModel @Inject constructor(
         unexpectedResponseTracker.trackActionTapped(failure, Action.CONTACT_SUPPORT)
         _unexpectedResponse.value = null
         triggerEvent(
-            unexpectedResponseSupport.contactSupportEvent(failure, getSelectedWooSite()?.url, HelpOrigin.LOGIN_EPILOGUE)
+            unexpectedResponseSupport.contactSupportEvent(failure, getSelectedWooSite()?.url)
         )
     }
 

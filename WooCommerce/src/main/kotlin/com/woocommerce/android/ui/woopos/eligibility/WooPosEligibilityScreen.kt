@@ -2,12 +2,9 @@ package com.woocommerce.android.ui.woopos.eligibility
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -15,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -25,8 +21,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
-import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosFullScreenActionButton
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
@@ -85,15 +81,8 @@ fun WooPosEligibilityScreen(
         is WooPosEligibilityRetryState.Loading -> retryState.suggestionText
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(WooPosSpacing.Large.value)
-    ) {
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    WooPosStatusScreenLayout(
+        message = {
             Image(
                 imageVector = WooPosIcons.ErrorX,
                 contentDescription = null
@@ -115,46 +104,27 @@ fun WooPosEligibilityScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.adaptiveContentWidth()
             )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = WooPosSpacing.Large.value),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val buttonModifier = Modifier.wooPosFullScreenActionButton()
-
-            when (retryState) {
-                is WooPosEligibilityRetryState.RetryableIneligible -> {
-                    WooPosButton(
-                        text = stringResource(id = R.string.woopos_eligibility_retry_check_label),
-                        onClick = onRetry,
-                        state = WooPosButtonState.ENABLED,
-                        modifier = buttonModifier,
-                    )
-                }
-
-                is WooPosEligibilityRetryState.Loading -> {
-                    WooPosButton(
-                        text = stringResource(id = R.string.woopos_eligibility_retry_check_label),
-                        onClick = onRetry,
-                        state = WooPosButtonState.LOADING,
-                        modifier = buttonModifier,
-                    )
-                }
+        },
+        buttons = {
+            val retryButtonState = when (retryState) {
+                is WooPosEligibilityRetryState.RetryableIneligible -> WooPosButtonState.ENABLED
+                is WooPosEligibilityRetryState.Loading -> WooPosButtonState.LOADING
             }
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosButton(
+                text = stringResource(id = R.string.woopos_eligibility_retry_check_label),
+                onClick = onRetry,
+                state = retryButtonState,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             WooPosOutlinedButton(
                 text = stringResource(id = R.string.woopos_eligibility_exit_pos_label),
-                modifier = buttonModifier,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 onNavigationEvent(WooPosNavigationEvent.ExitPosClicked)
             }
-        }
-    }
+        },
+    )
 }
 
 @WooPosPreview

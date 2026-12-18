@@ -33,6 +33,7 @@ class WooPosParkedCartResolver @Inject constructor(
 ) {
     /**
      * Returns null when the snapshot holds a value that cannot be restored, such as an unparsable custom amount.
+     * Throws [IllegalStateException] when a lookup fails, so the cart is not resumed with items missing.
      */
     suspend fun resolve(snapshot: WooPosParkedCartSnapshot): WooPosResolvedParkedCart? {
         val rows = mutableListOf<WooPosResolvedCartRow>()
@@ -60,7 +61,9 @@ class WooPosParkedCartResolver @Inject constructor(
                 }
 
                 is WooPosParkedCartSnapshot.Row.Coupon -> {
-                    val coupon = getCouponByCode(row.code)
+                    val coupon = getCouponByCode(row.code).getOrElse {
+                        throw IllegalStateException("Looking up a saved cart's coupon failed", it)
+                    }
                     if (coupon != null) rows += WooPosResolvedCartRow.Coupon(coupon) else missingCouponCodes += row.code
                 }
 

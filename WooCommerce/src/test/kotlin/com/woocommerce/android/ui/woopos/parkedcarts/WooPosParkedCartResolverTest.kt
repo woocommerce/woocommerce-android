@@ -47,7 +47,7 @@ class WooPosParkedCartResolverTest {
         whenever(getProductById(1L)).thenReturn(product)
         whenever(getVariationById(2L, 3L)).thenReturn(variation)
         whenever(getProductById(2L)).thenReturn(parent)
-        whenever(getCouponByCode("SAVE")).thenReturn(coupon)
+        whenever(getCouponByCode("SAVE")).thenReturn(Result.success(coupon))
 
         val result = resolver.resolve(
             snapshot(
@@ -87,7 +87,7 @@ class WooPosParkedCartResolverTest {
 
     @Test
     fun `given missing coupon, when resolving, then dropped and code in missingCouponCodes`() = runTest {
-        whenever(getCouponByCode("GONE")).thenReturn(null)
+        whenever(getCouponByCode("GONE")).thenReturn(Result.success(null))
 
         val result = resolver.resolve(snapshot(WooPosParkedCartSnapshot.Row.Coupon("GONE")))
 
@@ -117,5 +117,15 @@ class WooPosParkedCartResolverTest {
         val result = resolver.resolve(snapshot(WooPosParkedCartSnapshot.Row.Variation(2L, 3L, "Var", 2)))
 
         assertThat(result?.rows).containsExactly(WooPosResolvedCartRow.Unavailable("Var", 2))
+    }
+
+    @Test
+    fun `given coupon lookup fails, when resolving, then throws IllegalStateException`() = runTest {
+        whenever(getCouponByCode("SAVE")).thenReturn(Result.failure(Exception("offline")))
+
+        val thrown = runCatching { resolver.resolve(snapshot(WooPosParkedCartSnapshot.Row.Coupon("SAVE"))) }
+            .exceptionOrNull()
+
+        assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
     }
 }

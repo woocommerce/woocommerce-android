@@ -14,7 +14,7 @@ import javax.inject.Inject
 
 /**
  * Per-site store for "filter history" — the previously applied filter selections on the order and
- * product lists, gated by [com.woocommerce.android.util.FeatureFlag.FILTER_HISTORY].
+ * product lists.
  *
  * History is unlimited, deduped and newest-first (matching iOS): [save] upserts by [SavedFilter.payload],
  * so re-saving an identical selection bumps it to the top instead of creating a duplicate.

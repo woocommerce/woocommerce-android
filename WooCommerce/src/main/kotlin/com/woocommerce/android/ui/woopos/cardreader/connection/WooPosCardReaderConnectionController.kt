@@ -133,7 +133,6 @@ class WooPosCardReaderConnectionController(
                 when (
                     val result = onboardingErrorMapper.map(
                         state = onboardingState,
-                        onDismiss = { cancel() },
                         onRetry = { startConnectionFlow() },
                         onSkipPendingRequirements = { continueConnectionFlowAfterOnboarding() },
                     )
@@ -279,14 +278,12 @@ class WooPosCardReaderConnectionController(
             logger.d("Bluetooth permission not granted")
             WooPosCardReaderConnectionState.MissingBluetoothPermission(
                 onRequestPermissionClicked = ::requestBluetoothPermission,
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.BluetoothOff -> {
             logger.d("Bluetooth is disabled")
             WooPosCardReaderConnectionState.BluetoothDisabled(
                 onEnableBluetoothClicked = { emitEvent(ControllerEvent.RequestEnableBluetooth) },
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.MissingLocationPermission -> {
@@ -298,14 +295,12 @@ class WooPosCardReaderConnectionController(
             }
             WooPosCardReaderConnectionState.MissingLocationPermission(
                 onRequestPermissionClicked = ::requestLocationPermission,
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.LocationOff -> {
             logger.d("Location is disabled")
             WooPosCardReaderConnectionState.LocationDisabled(
                 onEnableLocationClicked = { emitEvent(ControllerEvent.RequestEnableLocation) },
-                onCancelClicked = { cancel() },
             )
         }
     }
@@ -397,8 +392,11 @@ class WooPosCardReaderConnectionController(
             clearReaderTrackingInfo()
             scope.launch { remoteReaderSession.disconnect() }
         }
-        enterScanningState()
         emitEvent(ControllerEvent.Cancelled)
+    }
+
+    fun onDialogClosed() {
+        enterScanningState()
     }
 
     suspend fun disconnect() {
@@ -602,7 +600,6 @@ class WooPosCardReaderConnectionController(
     private fun scanningFailedState(errorMessage: String) = WooPosCardReaderConnectionState.ScanningFailed(
         errorMessage = errorMessage,
         onRetryClicked = { checkRequirementsAndStartDiscovery() },
-        onCancelClicked = { cancel() },
     )
 
     private fun onConnectToReaderClicked(reader: CardReader) {
@@ -618,7 +615,6 @@ class WooPosCardReaderConnectionController(
             _state.value = WooPosCardReaderConnectionState.MissingLocalNetworkPermission(
                 phone = phone,
                 onRequestPermissionClicked = ::requestLocalNetworkPermission,
-                onCancelClicked = { cancel() },
             )
             return
         }
@@ -684,7 +680,6 @@ class WooPosCardReaderConnectionController(
                 _state.value = WooPosCardReaderConnectionState.ConnectingFailed(
                     errorMessage = result.message,
                     onRetryClicked = { onPhoneRetryConnectClicked(phone) },
-                    onCancelClicked = { cancel() },
                 )
             }
             is WooPosRemoteReaderSession.State.Idle,
@@ -706,22 +701,17 @@ class WooPosCardReaderConnectionController(
                 }
                 is LocationIdFetchingResult.Error.MissingAddress -> {
                     tracker.trackFetchingLocationFailed("Missing Address")
-                    _state.value = WooPosCardReaderConnectionState.InvalidMerchantAddress(
-                        onCancelClicked = { cancel() }
-                    )
+                    _state.value = WooPosCardReaderConnectionState.InvalidMerchantAddress
                 }
                 is LocationIdFetchingResult.Error.InvalidPostalCode -> {
                     tracker.trackFetchingLocationFailed("Invalid Postal Code")
-                    _state.value = WooPosCardReaderConnectionState.InvalidPostalCode(
-                        onCancelClicked = { cancel() }
-                    )
+                    _state.value = WooPosCardReaderConnectionState.InvalidPostalCode
                 }
                 is LocationIdFetchingResult.Error.Other -> {
                     tracker.trackFetchingLocationFailed(locationResult.error)
                     _state.value = WooPosCardReaderConnectionState.ConnectingFailed(
                         errorMessage = locationResult.error ?: "Unknown error",
                         onRetryClicked = { connectToReader(reader) },
-                        onCancelClicked = { cancel() }
                     )
                 }
             }
@@ -774,9 +764,7 @@ class WooPosCardReaderConnectionController(
         tracker.trackConnectionFailed(status.toAnalyticsErrorType(), status.errorMessage)
         when (status.errorCode) {
             CardReaderStatus.NotConnected.ErrorCode.BATTERY_CRITICALLY_LOW -> {
-                _state.value = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow(
-                    onCancelClicked = { cancel() }
-                )
+                _state.value = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow
             }
             CardReaderStatus.NotConnected.ErrorCode.BLUETOOTH_PEER_REMOVED_PAIRING,
             CardReaderStatus.NotConnected.ErrorCode.OTHER,
@@ -786,7 +774,6 @@ class WooPosCardReaderConnectionController(
                     onRetryClicked = {
                         selectedReader?.let { connectToReader(it) } ?: checkRequirementsAndStartDiscovery()
                     },
-                    onCancelClicked = { cancel() }
                 )
             }
         }
@@ -846,7 +833,6 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatusErrorType.BatteryLow -> {
                 _state.value = WooPosCardReaderConnectionState.UpdateFailedBatteryLow(
                     currentBatteryLevel = errorType.currentBatteryLevel,
-                    onCancelClicked = { cancel() }
                 )
             }
             SoftwareUpdateStatusErrorType.Interrupted,
@@ -858,7 +844,6 @@ class WooPosCardReaderConnectionController(
                     onRetryClicked = {
                         scope.launch { cardReaderManager.startAsyncSoftwareUpdate() }
                     },
-                    onCancelClicked = { cancel() }
                 )
             }
         }
