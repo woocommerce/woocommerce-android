@@ -167,8 +167,7 @@
     </fragment>
     <fragment
         android:id="@+id/orderDetailFragment"
-        android:name="com.woocommerce.android.ui.orders.details.OrderDetailFragment"
-        tools:layout="@layout/fragment_order_detail">
+        android:name="com.woocommerce.android.ui.orders.details.OrderDetailFragment">
         <argument
             android:name="orderId"
             android:defaultValue="-1L"

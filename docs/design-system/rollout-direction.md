@@ -19,9 +19,7 @@ The first coherent wave migrates:
 - Top Product Detail surface.
 
 The Order Detail top surface (WOOMOB-5124) is migrated after this wave. It is one design-system
-`OrderDetailScreen` hosted in `OrderDetailFragment`, which replaces the fragment's XML view tree. The
-XML layouts, views, and adapters that only Order Detail used stay in the codebase until a follow-up
-cleanup PR deletes them.
+`OrderDetailScreen` hosted in `OrderDetailFragment`, which replaces the fragment's XML view tree.
 
 Each migrated screen should have one design-system UI implementation. Do not keep permanent duplicate
 legacy and design-system screen trees, and do not use the XML bridge explored in earlier branches as
@@ -145,7 +143,7 @@ This keeps the migration focused on UI consistency without forcing a full app re
 | Orders tab | In | Migrate the tab surface to design-system UI. |
 | More tab | In | Migrate the tab surface to design-system UI. |
 | Product Detail top surface | In | Migrate the top detail surface and chrome. Keep launched child/edit flows out. |
-| Order Detail top surface | Done (WOOMOB-5124) | Migrated to one design-system `OrderDetailScreen`. Legacy XML views used only by Order Detail are deleted in a follow-up cleanup PR. |
+| Order Detail top surface | Done (WOOMOB-5124) | Migrated to one design-system `OrderDetailScreen`. |
 | Product creation and AI creation | Out | Leave legacy for this wave unless separately assigned later. |
 | Product editors and selectors | Out | Leave pricing, inventory, shipping, taxonomy, linked product, variation, add-on, subscription, review, and custom-field flows legacy for this wave. |
 | Order shipping label flows | Out | Leave creation, refund, print, customs, and Woo Shipping child flows legacy for this wave. |

@@ -149,8 +149,7 @@ Expected output:
 - Orders tab surface migrated to design-system UI.
 - More tab surface migrated to design-system UI.
 - Top Product Detail surface migrated, with launched child/edit flows left legacy.
-- Order Detail top surface migrated to one design-system Compose screen (WOOMOB-5124). Legacy XML views
-  used only by Order Detail are deleted in a follow-up cleanup PR.
+- Order Detail top surface migrated to one design-system Compose screen (WOOMOB-5124).
 - Existing Fragments, XML nav graphs, SafeArgs, ViewModels, analytics, strings, and product behavior
   preserved unless there is an explicit product decision.
 - One design-system UI implementation per migrated screen. No permanent duplicate legacy/design-system screen trees.

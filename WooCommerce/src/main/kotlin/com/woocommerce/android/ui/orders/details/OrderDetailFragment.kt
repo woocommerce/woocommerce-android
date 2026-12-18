@@ -514,13 +514,4 @@ class OrderDetailFragment : BaseFragment() {
             AppRatingDialog.incrementInteractions()
         },
     )
-
-    data class CustomAmountUI(
-        val name: String,
-        val amount: CurrencyFormattedAmount,
-        val shouldShowDivider: Boolean,
-    )
-
-    @JvmInline
-    value class CurrencyFormattedAmount(val amount: String)
 }
