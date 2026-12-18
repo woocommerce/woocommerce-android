@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.products.variations
 
 import androidx.lifecycle.SavedStateHandle
+import com.woocommerce.android.R
 import com.woocommerce.android.R.string
 import com.woocommerce.android.model.ProductVariation
 import com.woocommerce.android.tools.NetworkStatus
@@ -14,6 +15,7 @@ import com.woocommerce.android.ui.products.variations.VariationDetailViewModel.H
 import com.woocommerce.android.ui.products.variations.VariationDetailViewModel.VariationViewState
 import com.woocommerce.android.util.Optional
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowActionStringSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -187,8 +189,27 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         sut.onUpdateButtonClicked()
 
         assertThat(showUpdateProductError?.message)
-            .isEqualTo(displayErrorMessage)
+            .isEqualTo(R.string.product_detail_invalid_min_max_quantity_error)
     }
+
+    @Test
+    fun `given the store returns an unmapped error with a message, when updating, then show the generic error only`() =
+        testBlocking {
+            val result = WCProductStore.OnVariationUpdated(remoteProductId = 1, remoteVariationId = 2)
+            result.error = WCProductStore.ProductError(
+                type = WCProductStore.ProductErrorType.GENERIC_ERROR,
+                message = "Raw server text"
+            )
+            doReturn(result).whenever(variationRepository).updateVariation(any())
+            setup()
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            sut.event.observeForever { events.add(it) }
+
+            sut.onUpdateButtonClicked()
+
+            assertThat(events).contains(ShowSnackbar(string.variation_detail_update_variation_error))
+            assertThat(events).noneMatch { it is VariationDetailViewModel.ShowUpdateVariationError }
+        }
 
     @Test
     fun `given the variation image was removed, when the store rejects the removal, then the unsupported version error is shown`() =

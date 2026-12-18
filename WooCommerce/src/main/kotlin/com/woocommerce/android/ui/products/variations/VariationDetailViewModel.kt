@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.products.variations
 import android.content.DialogInterface
 import android.net.Uri
 import android.os.Parcelable
+import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -27,10 +28,10 @@ import com.woocommerce.android.ui.products.ParameterRepository
 import com.woocommerce.android.ui.products.ProductBackorderStatus
 import com.woocommerce.android.ui.products.ProductHelper
 import com.woocommerce.android.ui.products.ProductStockStatus
-import com.woocommerce.android.ui.products.canDisplayMessage
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.ui.products.models.ProductPropertyCard
 import com.woocommerce.android.ui.products.subscriptions.resetSubscriptionLengthIfThePeriodOrIntervalChanged
+import com.woocommerce.android.ui.products.userFacingMessage
 import com.woocommerce.android.ui.products.variations.VariationNavigationTarget.ViewImageGallery
 import com.woocommerce.android.ui.products.variations.VariationNavigationTarget.ViewMediaUploadErrors
 import com.woocommerce.android.util.CurrencyFormatter
@@ -329,10 +330,10 @@ class VariationDetailViewModel @Inject constructor(
                 result.error.type == ProductErrorType.INVALID_VARIATION_IMAGE_ID
             ) {
                 triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_image_error))
-            } else if (result.error.canDisplayMessage) {
-                triggerEvent(ShowUpdateVariationError(result.error.message))
             } else {
-                triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_error))
+                result.error.userFacingMessage
+                    ?.let { triggerEvent(ShowUpdateVariationError(it)) }
+                    ?: triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_error))
             }
         } else {
             triggerEvent(Event.ShowSnackbar(string.offline_error))
@@ -483,7 +484,7 @@ class VariationDetailViewModel @Inject constructor(
 
     object HideImageUploadErrorSnackbar : Event()
 
-    data class ShowUpdateVariationError(val message: String) : Event()
+    data class ShowUpdateVariationError(@StringRes val message: Int) : Event()
 
     @Parcelize
     data class VariationViewState(
