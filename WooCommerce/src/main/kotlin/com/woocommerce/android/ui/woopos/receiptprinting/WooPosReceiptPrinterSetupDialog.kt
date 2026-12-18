@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,6 +60,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -197,6 +199,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     ),
                     message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
                     icon = WooPosIcons.ReceiptPrinter,
+                    iconSize = WooPosComponentSize.XLarge.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_connect_to_printer_button),
                         onClick = { onConnectClicked(currentState.device) },
@@ -226,6 +229,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_no_printers_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_no_printers_message),
                     icon = WooPosIcons.NotFound,
+                    iconSize = WooPosComponentSize.XLarge.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
@@ -240,6 +244,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_message),
                     icon = WooPosIcons.ErrorX,
+                    iconSize = WooPosStatusIconSize.FullScreen.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
@@ -250,6 +255,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_message),
                     icon = WooPosIcons.ErrorX,
+                    iconSize = WooPosStatusIconSize.FullScreen.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_search_again_button),
                         onClick = onSearchAgainClicked,
@@ -266,6 +272,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_message),
                     icon = WooPosIcons.BluetoothSettings,
+                    iconSize = WooPosComponentSize.XLarge.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_turn_on_bluetooth_button),
                         onClick = onEnableBluetoothClicked,
@@ -303,6 +310,7 @@ internal fun MessageContent(
     title: String,
     message: String,
     icon: ImageVector,
+    iconSize: Dp,
     primaryButton: WooPosDialogAction,
     modifier: Modifier = Modifier,
     secondaryButton: WooPosDialogAction? = null,
@@ -315,7 +323,7 @@ internal fun MessageContent(
             Image(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(WooPosComponentSize.XLarge.value),
+                modifier = Modifier.size(iconSize),
             )
         },
         actions = {
@@ -377,6 +385,7 @@ private fun MissingBluetoothPermissionContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_denied_message),
             icon = WooPosIcons.BluetoothSettings,
+            iconSize = WooPosComponentSize.XLarge.value,
             primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_open_settings_button),
                 onClick = onOpenAppSettingsClicked,
@@ -387,6 +396,7 @@ private fun MissingBluetoothPermissionContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_message),
             icon = WooPosIcons.BluetoothSettings,
+            iconSize = WooPosComponentSize.XLarge.value,
             primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_grant_permission_button),
                 onClick = onGrantPermissionClicked,

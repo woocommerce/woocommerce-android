@@ -16,10 +16,12 @@
 - [*] Products: the product list no longer crashes when a product's downloadable file has a name that isn't text [https://github.com/woocommerce/woocommerce-android/pull/17063]
 - [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
 - [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
+- [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
 
 
 26.3
 -----
+- [*] [POS] Status icons on payment, refund, error and setup result screens now have one size on phone and one on tablet [https://github.com/woocommerce/woocommerce-android/pull/17028]
 - [Internal] The minimum WooCommerce version for push notifications now comes from WordPress.com remote config, and Developer Options has a Remote config screen to view and override values [https://github.com/woocommerce/woocommerce-android/pull/17024]
 - [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds. [https://github.com/woocommerce/woocommerce-android/pull/17027]
 - [***] [POS] Receipts can now be printed on Star Micronics printers. Connect a printer in Settings › Hardware › Receipt printers, then tap Print receipt after a payment [https://github.com/woocommerce/woocommerce-android/pull/17016]

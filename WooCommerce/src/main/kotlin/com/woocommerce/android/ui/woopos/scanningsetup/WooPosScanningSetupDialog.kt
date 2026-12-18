@@ -66,6 +66,7 @@ import com.woocommerce.android.ui.compose.component.BarcodeEAN13Code
 import com.woocommerce.android.ui.compose.component.getText
 import com.woocommerce.android.ui.compose.preview.FontScalePreviews
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WOO_POS_SUCCESS_CHECK_FRACTION
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBrightnessControl
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
@@ -77,11 +78,10 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
@@ -379,7 +379,8 @@ private fun TestYourScannerScanFailedContent(
             imageVector = WooPosIcons.ErrorX,
             contentDescription = null,
             modifier = Modifier
-                .padding(bottom = WooPosSpacing.Medium.value),
+                .padding(bottom = WooPosSpacing.Medium.value)
+                .size(WooPosStatusIconSize.FullScreen.value),
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
@@ -599,17 +600,18 @@ private fun ScannerSetupSuccessContent(
 private fun ScannerSetupSuccessIcon(
     modifier: Modifier = Modifier,
 ) {
+    val circleSize = WooPosStatusIconSize.FullScreen.value
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(WooPosComponentSize.Small.value)
+            .size(circleSize)
             .background(WooPosTheme.colors.success, CircleShape)
     ) {
         Icon(
             imageVector = WooPosIcons.Check,
             tint = WooPosTheme.colors.onSuccess,
             contentDescription = stringResource(id = R.string.woopos_payment_successful_label),
-            modifier = Modifier.size(WooPosIconSize.Large.value)
+            modifier = Modifier.size(circleSize * WOO_POS_SUCCESS_CHECK_FRACTION)
         )
     }
 }
