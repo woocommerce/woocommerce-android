@@ -1183,7 +1183,7 @@ platform :android do
     begin
       fastlane_require 'rmagick'
     rescue LoadError
-      UI.user_error!("The rmagick gem doesn't seem to be installed. Be sure to use `bundle install --with screenshots`.")
+      UI.user_error!("The rmagick gem doesn't seem to be installed. Be sure to run `bundle config set with screenshots`, then `bundle install`.")
     end
 
     patch_promo_screenshots_text_rendering
@@ -1236,7 +1236,7 @@ platform :android do
     begin
       fastlane_require 'rmagick'
     rescue LoadError
-      UI.user_error!("The rmagick gem doesn't seem to be installed. Be sure to use `bundle install --with screenshots`.")
+      UI.user_error!("The rmagick gem doesn't seem to be installed. Be sure to run `bundle config set with screenshots`, then `bundle install`.")
     end
 
     patch_promo_screenshots_text_rendering
