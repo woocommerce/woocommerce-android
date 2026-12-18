@@ -127,6 +127,17 @@ class DeveloperOptionsViewModel @Inject constructor(
         )
     )
 
+    private val remoteConfigFlow = flowOf(
+        NonToggleableListItem(
+            icon = R.drawable.ic_lock,
+            label = UiString.UiStringText("Remote config"),
+            isEnabled = true,
+            onClick = {
+                triggerEvent(DeveloperOptionsEvents.OpenRemoteConfig)
+            }
+        )
+    )
+
     private val storeDesignSystemComponentCatalogFlow = flowOf(
         NonToggleableListItem(
             icon = R.drawable.ic_widgets,
@@ -168,6 +179,7 @@ class DeveloperOptionsViewModel @Inject constructor(
         apiFakerFlow,
         sendSentryReportFlow,
         featureFlagsFlow,
+        remoteConfigFlow,
         storeDesignSystemComponentCatalogFlow,
         fetchTestAnnouncementFlow,
         resetScheduledImportNoticeFlow
@@ -241,6 +253,7 @@ class DeveloperOptionsViewModel @Inject constructor(
 
         data object OpenApiFaker : DeveloperOptionsEvents()
         data object OpenFeatureFlags : DeveloperOptionsEvents()
+        data object OpenRemoteConfig : DeveloperOptionsEvents()
         data object OpenStoreDesignSystemComponentCatalog : DeveloperOptionsEvents()
         data class ShowFeatureAnnouncement(val announcement: FeatureAnnouncement) : DeveloperOptionsEvents()
     }

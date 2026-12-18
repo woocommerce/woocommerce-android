@@ -8,6 +8,8 @@ import com.woocommerce.android.OnChangedException
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteFeatureFlagRepository
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
 import com.woocommerce.android.di.AppCoroutineScope
@@ -18,6 +20,7 @@ import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
@@ -29,11 +32,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.generated.AccountActionBuilder
 import org.wordpress.android.fluxc.generated.SiteActionBuilder
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.OnAccountChanged
 import org.wordpress.android.fluxc.store.SiteStore
@@ -57,7 +62,10 @@ class AccountRepository @Inject constructor(
     @DataStoreQualifier(DataStoreType.WOO_POS) private val posDataStore: DataStore<Preferences>,
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val clearLocalPINData: WooPosClearLocalPINData,
+    private val remoteFeatureFlagRepository: WPComRemoteFeatureFlagRepository,
+    private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
     private val notificationMessageHandler: NotificationMessageHandler,
+    private val applicationPasswordsStore: ApplicationPasswordsStore,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
 
@@ -74,6 +82,25 @@ class AccountRepository @Inject constructor(
         return accountStore.hasAccessToken() ||
             (selectedSite.connectionType == SiteConnectionType.ApplicationPasswords)
     }
+
+    fun getCurrentSessionLabel(): String? {
+        return when {
+            accountStore.hasAccessToken() -> {
+                getUserAccount()?.let { account ->
+                    account.email?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: account.userName?.trim()?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+                } ?: selectedSite.getOrNull()?.displayHostOrName()
+            }
+            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords ->
+                selectedSite.getOrNull()?.displayHostOrName()
+            else -> null
+        }
+    }
+
+    private fun SiteModel.displayHostOrName(): String? =
+        url?.trim()?.toHttpUrlOrNull()?.host
+            ?: url?.trim()?.takeIf { it.isNotEmpty() }
+            ?: name?.trim()?.takeIf { it.isNotEmpty() }
 
     suspend fun logout(): Boolean {
         if (!isUserLoggedIn()) {
@@ -126,7 +153,7 @@ class AccountRepository @Inject constructor(
     }
 
     private suspend fun cleanup() {
-        clearLocalPINData()
+        val pinsCleared = clearLocalPINData()
 
         // Reset analytics
         AnalyticsTracker.flush()
@@ -137,11 +164,19 @@ class AccountRepository @Inject constructor(
         appCoroutineScope.launch {
             prefs.resetUserPreferences()
             siteVisibilityDataStore.clearAll()
-            posDataStore.edit { it.clear() }
+            posDataStore.edit {
+                if (pinsCleared) it.clear() else WooPosLockSettings.retainProtection(it)
+            }
         }
 
         selectedSite.reset()
         notificationMessageHandler.removeAllNotificationsFromSystemsBar()
+
+        // Launched separately so logout doesn't wait for an in-flight flags fetch to release the cache lock.
+        appCoroutineScope.launch {
+            remoteFeatureFlagRepository.clearCachedFeatureFlags()
+            loggedOutFeatureFlagsFetcher.fetchInBackground()
+        }
 
         // Delete sites
         dispatcher.dispatch(SiteActionBuilder.newRemoveAllSitesAction())
@@ -168,6 +203,8 @@ class AccountRepository @Inject constructor(
             // Wait for the deletion before the cleanup resets the selected site, which can kill the process.
             withTimeoutOrNull(APP_PASSWORD_DELETION_TIMEOUT_MS) { deleteApplicationPassword(site).join() }
                 ?: WooLog.w(LOGIN, "Application password deletion is taking too long, continuing with logout")
+            // The server may have refused the revocation, so drop the local copy regardless.
+            applicationPasswordsStore.deleteCredentials(site)
         } else {
             WooLog.w(LOGIN, "Skipping application password deletion, the selected site is not available")
         }

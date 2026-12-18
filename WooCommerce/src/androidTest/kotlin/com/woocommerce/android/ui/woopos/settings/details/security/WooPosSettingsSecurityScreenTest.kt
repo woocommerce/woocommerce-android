@@ -39,6 +39,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -83,6 +84,30 @@ class WooPosSettingsSecurityScreenTest {
     @Test
     fun tabletInactivityPickerOpensFromItsTitle() =
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun lockRowsCoverTheCardFromEdgeToEdgeUpToEachDivider() {
+        renderSecurity(DpSize(1024.dp, 680.dp), 1f, dark = false, WooPosBreakpoint.SmallTablet)
+        val card = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_settings))
+            .onParent()
+            .getUnclippedBoundsInRoot()
+        val rows = listOf(
+            R.string.woopos_security_lock_on_background,
+            R.string.woopos_security_lock_after_sale,
+            R.string.woopos_security_lock_after,
+        ).map {
+            composeTestRule.onNodeWithText(context.getString(it)).getUnclippedBoundsInRoot()
+        }
+
+        rows.forEach { row ->
+            assertThat(row.left).isEqualTo(card.left)
+            assertThat(row.right).isEqualTo(card.right)
+        }
+        rows.zipWithNext { previous, next ->
+            assertThat((next.top - previous.bottom).value).isBetween(0f, 2f)
+        }
+        assertThat(rows.last().bottom.value).isCloseTo(card.bottom.value, offset(1f))
+    }
 
     @Test
     fun inactivityPickerTouchReportsActivityAndSelectsTimeout() {
@@ -220,6 +245,17 @@ class WooPosSettingsSecurityScreenTest {
     }
 
     @Test
+    fun failedPINRemovalShowsTheErrorOutsideTheToggle() {
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, removalFailed = true)
+
+        val toggle = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_enable_pin_protection))
+        val error = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_save_failed))
+        error.performScrollTo().assertIsDisplayed()
+        assertThat(error.getUnclippedBoundsInRoot().top)
+            .isGreaterThanOrEqualTo(toggle.getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
     fun failedLockSettingsSaveShowsAnError() {
         setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, lockPreferencesSaveFailed = true)
 
@@ -233,13 +269,14 @@ class WooPosSettingsSecurityScreenTest {
         isAppPinned: Boolean,
         onSetUpAppPinning: () -> Unit,
         lockPreferencesSaveFailed: Boolean = false,
+        removalFailed: Boolean = false,
     ) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosSettingsSecurityScreen(
                     state = WooPosSettingsSecurityState.Protected(
                         hasCashierPIN = false,
-                        removalFailed = false,
+                        removalFailed = removalFailed,
                         lockPreferences = WooPosLockPreferences(),
                         lockPreferencesSaveFailed = lockPreferencesSaveFailed,
                     ),

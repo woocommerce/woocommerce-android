@@ -12,8 +12,6 @@ import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.whatsnew.FeatureAnnouncementRepository
 import com.woocommerce.android.util.BuildConfigWrapper
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import com.woocommerce.android.util.StringUtils
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +35,6 @@ class MainSettingsPresenter @Inject constructor(
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val getWooVersion: GetWooCorePluginCachedVersion,
     private val appPrefs: AppPrefsWrapper,
-    private val featureFlagRepository: FeatureFlagRepository,
     private val pushNotificationRepository: PushNotificationRepository
 ) : MainSettingsContract.Presenter {
     override val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -87,11 +84,6 @@ class MainSettingsPresenter @Inject constructor(
     }
 
     override fun setupNotificationsOption() {
-        if (!featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)) {
-            appSettingsFragmentView?.handleNotificationsOption(showSmarterNotifications = false)
-            return
-        }
-
         coroutineScope.launch {
             selectedSitePushNotificationsSelfDriven = isSelectedSitePushNotificationsSelfDriven()
             appSettingsFragmentView?.handleNotificationsOption(
@@ -101,9 +93,7 @@ class MainSettingsPresenter @Inject constructor(
     }
 
     override fun onNotificationsClicked() {
-        if (featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS) &&
-            selectedSitePushNotificationsSelfDriven
-        ) {
+        if (selectedSitePushNotificationsSelfDriven) {
             appSettingsFragmentView?.showNotificationsSettingsScreen(showSmarterNotifications = true)
         } else if (isChaChingSoundEnabled) {
             analyticsTracker.track(AnalyticsEvent.SETTINGS_NOTIFICATIONS_OPEN_CHANNEL_SETTINGS_BUTTON_TAPPED)

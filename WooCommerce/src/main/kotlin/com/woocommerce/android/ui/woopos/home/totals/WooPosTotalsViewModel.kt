@@ -199,22 +199,22 @@ class WooPosTotalsViewModel @Inject constructor(
         observeLock()
         trackTapToPayUnavailableReasonIfNeeded()
         viewModelScope.launch {
-            uiState.map { it.isPaymentInProgress }.distinctUntilChanged().collect { reportPaymentActivity() }
+            uiState.map { it.paymentActivity() }.distinctUntilChanged().collect {
+                autoLock.onPaymentActivityChanged(paymentOwner, it)
+            }
         }
     }
 
-    private fun reportPaymentActivity() {
-        val activity = when {
-            isTapToPayPayment -> PaymentActivity.TapToPay
-            uiState.value.isPaymentInProgress -> PaymentActivity.Collecting
-            else -> PaymentActivity.Idle
-        }
-        autoLock.onPaymentActivityChanged(paymentOwner, activity)
+    private fun WooPosTotalsViewState.paymentActivity() = when {
+        this is PaymentFailed && isOutcomeUnknown -> PaymentActivity.Unconfirmed
+        isTapToPayPayment -> PaymentActivity.TapToPay
+        isPaymentInProgress -> PaymentActivity.Collecting
+        else -> PaymentActivity.Idle
     }
 
     private fun updateTapToPayActivity(isActive: Boolean) {
         isTapToPayPayment = isActive
-        reportPaymentActivity()
+        autoLock.onPaymentActivityChanged(paymentOwner, uiState.value.paymentActivity())
     }
 
     private fun observeLock() {
@@ -1119,7 +1119,8 @@ class WooPosTotalsViewModel @Inject constructor(
             title = title,
             subtitle = subtitle,
             retryPaymentButtonLabel = retryButtonLabel,
-            isReturnToCheckoutButtonVisible = isRetryAvailable
+            isReturnToCheckoutButtonVisible = isRetryAvailable,
+            isOutcomeUnknown = isOutcomeUnknown,
         )
     }
 
@@ -1426,10 +1427,6 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun buildTotalsReaderNotConnectedError(): WooPosTotalsViewState.ReaderStatus.Disconnected =
         WooPosTotalsViewState.ReaderStatus.Disconnected(
             title = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title),
-            subtitle = resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_subtitle),
-            actionButtonLabel = resourceProvider.getString(
-                R.string.woopos_success_totals_error_reader_not_connected_cta_button_label
-            ),
         )
 
     @Parcelize

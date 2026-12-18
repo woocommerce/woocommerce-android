@@ -14,7 +14,6 @@ class WooPosOnboardingErrorMapperTest {
         on { getString(any<Int>()) }.thenReturn("stub")
         on { getString(any<Int>(), any()) }.thenReturn("stub")
     }
-    private val onDismiss: () -> Unit = mock()
     private val onRetry: () -> Unit = mock()
     private val onSkipPendingRequirements: () -> Unit = mock()
 
@@ -26,7 +25,7 @@ class WooPosOnboardingErrorMapperTest {
         val state = CardReaderOnboardingState.StoreCountryNotSupported("US")
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isInstanceOf(WooPosOnboardingErrorMapper.Result.DialogError::class.java)
@@ -45,7 +44,7 @@ class WooPosOnboardingErrorMapperTest {
         )
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isInstanceOf(WooPosOnboardingErrorMapper.Result.DialogError::class.java)
@@ -61,7 +60,7 @@ class WooPosOnboardingErrorMapperTest {
         val state = CardReaderOnboardingState.NoConnectionError
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isInstanceOf(WooPosOnboardingErrorMapper.Result.DialogError::class.java)
@@ -77,7 +76,7 @@ class WooPosOnboardingErrorMapperTest {
         val state = CardReaderOnboardingState.PluginUnsupportedVersion(PluginType.WOOCOMMERCE_PAYMENTS)
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isInstanceOf(WooPosOnboardingErrorMapper.Result.DialogError::class.java)
@@ -91,7 +90,7 @@ class WooPosOnboardingErrorMapperTest {
         val state = CardReaderOnboardingState.WcpayNotInstalled
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isEqualTo(WooPosOnboardingErrorMapper.Result.FullScreenRequired)
@@ -107,7 +106,7 @@ class WooPosOnboardingErrorMapperTest {
         )
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isEqualTo(WooPosOnboardingErrorMapper.Result.FullScreenRequired)
@@ -119,7 +118,7 @@ class WooPosOnboardingErrorMapperTest {
         val state = CardReaderOnboardingState.ChoosePaymentGatewayProvider
 
         // WHEN
-        val result = sut.map(state, onDismiss, onRetry, onSkipPendingRequirements)
+        val result = sut.map(state, onRetry, onSkipPendingRequirements)
 
         // THEN
         assertThat(result).isEqualTo(WooPosOnboardingErrorMapper.Result.FullScreenRequired)

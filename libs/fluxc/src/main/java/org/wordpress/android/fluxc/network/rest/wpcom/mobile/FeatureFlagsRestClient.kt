@@ -36,7 +36,8 @@ class FeatureFlagsRestClient @Inject constructor(
             this,
             url,
             params,
-            Map::class.java
+            Map::class.java,
+            authenticatedRequest = accessToken.exists()
         )
         return when (response) {
             is Response.Success -> buildFeatureFlagsFetchedPayload(response.data)

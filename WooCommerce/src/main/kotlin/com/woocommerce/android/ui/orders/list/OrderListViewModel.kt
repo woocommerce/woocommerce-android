@@ -5,7 +5,6 @@ import android.view.View
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LiveData
@@ -25,10 +24,12 @@ import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsEvent.ORDERS_LIST_AUTOMATIC_TIMEOUT_RETRY
 import com.woocommerce.android.analytics.AnalyticsEvent.ORDERS_LIST_TOP_BANNER_TROUBLESHOOT_TAPPED
 import com.woocommerce.android.analytics.AnalyticsEvent.ORDER_LIST_PRODUCT_BARCODE_SCANNING_TAPPED
+import com.woocommerce.android.analytics.AnalyticsEvent.ORDER_LIST_WAITING_TIME_LOADED
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_HORIZONTAL_SIZE_CLASS
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.analytics.IsScreenInTwoPaneLayout
+import com.woocommerce.android.analytics.ScreenLoadTimeTracker
 import com.woocommerce.android.analytics.deviceTypeToAnalyticsString
 import com.woocommerce.android.extensions.NotificationReceivedEvent
 import com.woocommerce.android.extensions.drop
@@ -41,7 +42,6 @@ import com.woocommerce.android.network.ConnectionChangeReceiver.ConnectionChange
 import com.woocommerce.android.notifications.NotificationChannelType
 import com.woocommerce.android.notifications.NotificationChannelsHandler
 import com.woocommerce.android.notifications.NotificationChannelsHandler.NewOrderNotificationSoundStatus
-import com.woocommerce.android.notifications.ShowTestNotification
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningTracker
@@ -56,6 +56,7 @@ import com.woocommerce.android.ui.orders.filters.domain.GetWCOrderListDescriptor
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.RetryLoadingOrders
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowErrorSnack
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowOrderFilters
+import com.woocommerce.android.ui.prefs.notifications.OrderNotificationSoundFixHandler
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.DateUtils
 import com.woocommerce.android.util.ThrottleLiveData
@@ -92,7 +93,6 @@ import org.wordpress.android.fluxc.store.WCOrderStore
 import org.wordpress.android.fluxc.store.WCOrderStore.OnOrderSummariesFetched
 import java.util.Locale
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 
 private const val EMPTY_VIEW_THROTTLE = 250L
 
@@ -113,12 +113,11 @@ class OrderListViewModel @Inject constructor(
     private val getWCOrderListDescriptorWithFilters: GetWCOrderListDescriptorWithFilters,
     private val getWCOrderListDescriptorWithFiltersAndSearchQuery: GetWCOrderListDescriptorWithFiltersAndSearchQuery,
     private val getSelectedOrderFiltersCount: GetSelectedOrderFiltersCount,
-    private val orderListTransactionLauncher: OrderListTransactionLauncher,
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val barcodeScanningTracker: BarcodeScanningTracker,
     private val notificationChannelsHandler: NotificationChannelsHandler,
     private val appPrefs: AppPrefsWrapper,
-    private val showTestNotification: ShowTestNotification,
+    private val orderNotificationSoundFixHandler: OrderNotificationSoundFixHandler,
     private val dateUtils: DateUtils,
     private val shouldUpdateOrdersList: ShouldUpdateOrdersList,
     private val observeOrdersListLastUpdate: ObserveOrdersListLastUpdate,
@@ -139,7 +138,11 @@ class OrderListViewModel @Inject constructor(
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
 
-    val performanceObserver: LifecycleObserver = orderListTransactionLauncher
+    private val waitingTimeTracker = ScreenLoadTimeTracker(
+        event = ORDER_LIST_WAITING_TIME_LOADED,
+        conditions = setOf(LoadCondition.FIRST_PAGE),
+        analyticsTracker = analyticsTracker
+    )
 
     internal var ordersPagedListWrapper: PagedListWrapper<OrderListItemUIType>? = null
     internal var activePagedListWrapper: PagedListWrapper<OrderListItemUIType>? = null
@@ -238,6 +241,7 @@ class OrderListViewModel @Inject constructor(
     }
 
     init {
+        waitingTimeTracker.start()
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         lifecycleRegistry.currentState = Lifecycle.State.STARTED
 
@@ -266,7 +270,7 @@ class OrderListViewModel @Inject constructor(
         isFetchingFirstPage.filter { !it }
             .observeForever {
                 // When first page is fetched
-                orderListTransactionLauncher.onListFetched()
+                waitingTimeTracker.onLoaded(LoadCondition.FIRST_PAGE)
                 checkChaChingSoundSettings()
             }
     }
@@ -311,7 +315,7 @@ class OrderListViewModel @Inject constructor(
                 fetchOrdersAndOrderDependencies()
             } else {
                 // List is displayed from cache
-                orderListTransactionLauncher.onListFetched()
+                waitingTimeTracker.onLoaded(LoadCondition.FIRST_PAGE)
             }
             observeOrdersListLastUpdate(listId).collect {
                 _lastUpdateOrdersList.value = it
@@ -750,13 +754,14 @@ class OrderListViewModel @Inject constructor(
         triggerEvent(ShowErrorSnack(R.string.offline_error))
     }
 
+    fun onScreenStopped() = waitingTimeTracker.abort()
+
     override fun onCleared() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         clearLiveDataSources(activePagedListWrapper)
         EventBus.getDefault().unregister(this)
         dispatcher.unregister(this)
         orderListRepository.onCleanup()
-        orderListTransactionLauncher.clear()
         super.onCleared()
     }
 
@@ -976,28 +981,6 @@ class OrderListViewModel @Inject constructor(
     }
 
     private fun checkChaChingSoundSettings() {
-        fun recreateNotificationChannel() {
-            notificationChannelsHandler.recreateNotificationChannel(NotificationChannelType.NEW_ORDER)
-            triggerEvent(
-                Event.ShowActionStringSnackbar(
-                    message = resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar),
-                    actionText = resourceProvider.getString(R.string.cha_ching_sound_succcess_snackbar_action),
-                    action = {
-                        launch {
-                            showTestNotification(
-                                title = resourceProvider.getString(R.string.cha_ching_sound_test_notification_title),
-                                message = resourceProvider.getString(
-                                    R.string.cha_ching_sound_test_notification_message
-                                ),
-                                channelType = NotificationChannelType.NEW_ORDER,
-                                dismissDelay = 10.seconds
-                            )
-                        }
-                    }
-                )
-            )
-        }
-
         if (notificationChannelsHandler.checkNewOrderNotificationSound() == NewOrderNotificationSoundStatus.DISABLED &&
             !appPrefs.chaChingSoundIssueDialogDismissed
         ) {
@@ -1009,11 +992,12 @@ class OrderListViewModel @Inject constructor(
                     positiveButtonId = R.string.cha_ching_sound_issue_dialog_turn_on_sound,
                     negativeButtonId = R.string.cha_ching_sound_issue_dialog_keep_silent,
                     positiveBtnAction = { _, _ ->
-                        analyticsTracker.track(
-                            AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_TAPPED,
-                            mapOf(AnalyticsTracker.KEY_SOURCE to "order_list")
+                        appPrefs.chaChingSoundIssueDialogDismissed = true
+                        orderNotificationSoundFixHandler.fix(
+                            source = OrderNotificationSoundFixHandler.Source.ORDER_LIST,
+                            coroutineScope = this,
+                            triggerEvent = ::triggerEvent
                         )
-                        recreateNotificationChannel()
                     },
                     negativeBtnAction = { _, _ ->
                         analyticsTracker.track(AnalyticsEvent.NEW_ORDER_PUSH_NOTIFICATION_FIX_DISMISSED)
@@ -1341,5 +1325,9 @@ class OrderListViewModel @Inject constructor(
     ) : Parcelable {
         @IgnoredOnParcel
         val isFilteringActive = filterCount > 0
+    }
+
+    private enum class LoadCondition {
+        FIRST_PAGE,
     }
 }

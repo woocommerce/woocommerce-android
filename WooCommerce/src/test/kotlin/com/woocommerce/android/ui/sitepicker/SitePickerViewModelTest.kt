@@ -287,7 +287,7 @@ class SitePickerViewModelTest : BaseUnitTest() {
             val failure = storePickerFailure(LoginUnexpectedResponseFailure.Step.WOO_PLUGIN_CHECK)
             val site = defaultExpectedSiteList[1]
             val supportEvent = LoginUnexpectedResponseSupport.OpenAiSupportChat(failure, site.url)
-            whenever(unexpectedResponseSupport.contactSupportEvent(failure, site.url, HelpOrigin.LOGIN_EPILOGUE))
+            whenever(unexpectedResponseSupport.contactSupportEvent(failure, site.url))
                 .thenReturn(supportEvent)
             whenever(repository.verifySiteWooAPIVersion(any())).thenReturn(WooResult(UNEXPECTED_RESPONSE_ERROR))
             whenSitesAreFetched()

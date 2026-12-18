@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.cardreader.CardReaderManager
+import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.event.SoftwareUpdateStatus
 import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository
@@ -39,6 +40,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -339,4 +341,77 @@ class WooPosCardReaderConnectionControllerTest {
         siteHash = "site-hash",
         siteUrlHash = null,
     )
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `given a connected reader, when cancelling, then the connected state is kept`() = runTest {
+        mockStatic(BluetoothAdapter::class.java).use { bluetoothAdapter ->
+            // GIVEN
+            bluetoothAdapter.`when`<BluetoothAdapter?> { BluetoothAdapter.getDefaultAdapter() }.thenReturn(null)
+            givenConnectedReader()
+            val controller = createController(this)
+            controller.onOnboardingCompleted()
+            advanceUntilIdle()
+
+            // WHEN
+            controller.cancel()
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(controller.state.value).isInstanceOf(WooPosCardReaderConnectionState.Connected::class.java)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `given a connected reader, when cancelling twice, then the remote reader session is not disconnected`() =
+        runTest {
+            mockStatic(BluetoothAdapter::class.java).use { bluetoothAdapter ->
+                // GIVEN
+                bluetoothAdapter.`when`<BluetoothAdapter?> { BluetoothAdapter.getDefaultAdapter() }.thenReturn(null)
+                givenConnectedReader()
+                val controller = createController(this)
+                controller.onOnboardingCompleted()
+                advanceUntilIdle()
+
+                // WHEN
+                controller.cancel()
+                controller.cancel()
+                advanceUntilIdle()
+
+                // THEN
+                verify(remoteReaderSession, never()).disconnect()
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `given a cancelled connection flow, when the dialog is closed, then the scanning state is entered`() =
+        runTest {
+            mockStatic(BluetoothAdapter::class.java).use { bluetoothAdapter ->
+                // GIVEN
+                bluetoothAdapter.`when`<BluetoothAdapter?> { BluetoothAdapter.getDefaultAdapter() }.thenReturn(null)
+                givenConnectedReader()
+                val controller = createController(this)
+                controller.onOnboardingCompleted()
+                advanceUntilIdle()
+                controller.cancel()
+                advanceUntilIdle()
+
+                // WHEN
+                controller.onDialogClosed()
+
+                // THEN
+                assertThat(controller.state.value).isEqualTo(WooPosCardReaderConnectionState.Scanning)
+            }
+        }
+
+    private fun givenConnectedReader() {
+        val cardReader: CardReader = mock {
+            on { id } doReturn "reader-id"
+        }
+        whenever(cardReaderManager.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.Connected(cardReader)))
+        whenever(cardReaderManager.softwareUpdateStatus).thenReturn(emptyFlow())
+        whenever(unifiedDiscoveryStream.discover(any(), any(), any())).thenReturn(emptyFlow())
+    }
 }

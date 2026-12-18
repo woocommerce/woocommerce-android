@@ -2,39 +2,40 @@ package com.woocommerce.android.ui.woopos.roles.lock
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.unit.min
-import kotlin.math.floor
 
 internal data class WooPosLockScreenLayout(
-    val keySize: Dp,
     val verticalPadding: Dp,
     val showsIllustration: Boolean,
     val statusHeight: Dp,
     val titleHeight: Dp,
     val showsFooterBesideKeypad: Boolean,
 ) {
+    fun messageHeight(spacing: Dp, illustrationSize: Dp) = titleHeight + spacing + statusHeight +
+        if (showsIllustration) illustrationSize + spacing else 0.dp
+
     data class Metrics(
+        val contentMaxWidth: Dp,
+        val footerSpacing: Dp,
         val horizontalPadding: Dp,
         val verticalPadding: Dp,
         val reducedVerticalPadding: Dp,
         val sectionSpacing: Dp,
         val keySpacing: Dp,
         val illustrationSize: Dp,
+        val preferredKeySize: Dp,
     )
 
     companion object {
         private const val COLUMNS = 3
         private const val ROWS = 4
         private const val MINIMUM_KEY_SCALE = 0.8f
-        private val MINIMUM_KEY_SIZE = 60.dp
+        private val MINIMUM_KEY_SIZE_WITH_ILLUSTRATION = 60.dp
 
         @Suppress("LongParameterList")
         fun calculate(
             viewport: DpSize,
-            preferredKeySize: Dp,
             titleHeight: Dp,
             statusHeight: Dp,
             footerSize: DpSize,
@@ -56,23 +57,21 @@ internal data class WooPosLockScreenLayout(
             val preferredHeaderHeight = if (isCompactHeight) titleHeight else illustratedHeaderHeight
             val fitsPreferred = contentHeight(preferredKeySize, preferredHeaderHeight) + verticalPadding * 2 <=
                 viewport.height
-            val padding = if (fitsPreferred) verticalPadding else reducedVerticalPadding
+            val padding = when {
+                fitsPreferred -> verticalPadding
+                isCompactHeight && !showsFooterBesideKeypad -> 0.dp
+                else -> reducedVerticalPadding
+            }
             val availableHeight = viewport.height - padding * 2
 
-            fun fittedKeySize(headerHeight: Dp): Dp {
-                val headerSpace = headerHeight + sectionSpacing
-                val keypadHeight = availableHeight - headerSpace - statusHeight - sectionSpacing - footerHeight
-                val widthLimit = (contentWidth - keySpacing * (COLUMNS - 1)) / COLUMNS
-                val heightLimit = (keypadHeight - keySpacing * (ROWS - 1)) / ROWS
-                val minimum = max(MINIMUM_KEY_SIZE, preferredKeySize * MINIMUM_KEY_SCALE)
-                return floor(min(widthLimit, heightLimit).value).dp.coerceIn(minimum, max(minimum, preferredKeySize))
-            }
-
-            val illustratedKeySize = fittedKeySize(illustratedHeaderHeight)
+            val minimumIllustratedKeySize = max(
+                MINIMUM_KEY_SIZE_WITH_ILLUSTRATION,
+                preferredKeySize * MINIMUM_KEY_SCALE,
+            )
             val showsIllustration = !isCompactHeight &&
-                contentHeight(illustratedKeySize, illustratedHeaderHeight) <= availableHeight
+                contentHeight(minimumIllustratedKeySize, illustratedHeaderHeight) <= availableHeight
+
             WooPosLockScreenLayout(
-                keySize = if (showsIllustration) illustratedKeySize else fittedKeySize(titleHeight),
                 verticalPadding = padding,
                 showsIllustration = showsIllustration,
                 statusHeight = statusHeight,
