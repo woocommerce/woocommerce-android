@@ -15,6 +15,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -92,6 +93,19 @@ class UpdateDashboardAnalyticsOnBackgroundTest : BaseUnitTest() {
         val result = sut.invoke()
 
         assertThat(result.exceptionOrNull()).isEqualTo(exception)
+    }
+
+    @Test
+    fun `when invoked, then it waits for the cached feature flags before reading the redesign flag`() = runTest {
+        givenRedesignEnabled(false)
+        whenever(updateAnalyticsDashboardRangeSelections.invoke()).thenReturn(Result.success(Unit))
+
+        sut.invoke()
+
+        inOrder(featureFlagRepository) {
+            verify(featureFlagRepository).awaitRemoteFlagsLoaded()
+            verify(featureFlagRepository).isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
+        }
     }
 
     private fun givenRedesignEnabled(enabled: Boolean) {
