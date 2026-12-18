@@ -42,9 +42,13 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
@@ -105,6 +109,7 @@ private fun WooPosParkedCartsScreen(
                 is WooPosParkedCartsState.Error -> WooPosErrorScreen(
                     message = stringResource(R.string.woopos_parked_carts_list_load_error),
                     reason = state.message,
+                    iconSize = WooPosComponentSize.Small.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(R.string.retry),
                         click = { onUIEvent(WooPosParkedCartsUIEvent.RetryClicked) },
@@ -178,7 +183,9 @@ private fun ResumeDialogs(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_dialog_exit_confirmation_background_content_description
         ),
-        onCloseClick = dismiss,
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(dismiss), title = null),
         onDismissRequest = dismiss,
     ) {
         val isParkFirst = shownDialog.value is ResumeDialog.ParkFirst
