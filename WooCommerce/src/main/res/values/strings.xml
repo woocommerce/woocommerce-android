@@ -70,7 +70,6 @@
     <string name="products">Products</string>
     <string name="point_of_sale">Point of Sale</string>
     <string name="custom_amounts">Custom Amounts</string>
-    <string name="refunds">Refunds</string>
     <string name="something_went_wrong_try_again">Something went wrong, Please try again later.</string>
     <string name="loading">Loading…</string>
     <string name="shipping_labels">Shipping Labels</string>
@@ -1240,7 +1239,6 @@
     <string name="shipping_label_hazmat_content_dhl_instructions_link_text">DHL Express.</string>
     <string name="shipping_label_package_details_hazmat_selection_title">Hazardous material category</string>
     <string name="shipping_label_package_details_hazmat_select_category_action">Select a category</string>
-    <string name="shipping_label_items_count_placeholder">Items count</string>
     <string name="shipping_label_package_details_title_template">Package %1$d</string>
     <string name="shipping_label_package_selector_title">Selected Package</string>
     <string name="shipping_label_package_details_weight_error">Invalid weight</string>

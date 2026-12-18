@@ -1,13 +1,10 @@
 package com.woocommerce.android.ui.orders.details
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.distinctUntilChanged
-import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.google.android.material.snackbar.Snackbar
 import com.woocommerce.android.AppPrefs
@@ -28,7 +25,6 @@ import com.woocommerce.android.model.RequestResult.SUCCESS
 import com.woocommerce.android.model.Subscription
 import com.woocommerce.android.model.WooPlugin
 import com.woocommerce.android.model.getNonRefundedProducts
-import com.woocommerce.android.model.getRefundedShippingLines
 import com.woocommerce.android.model.toShippingLabelModel
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.ProductImageMap
@@ -91,7 +87,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -176,13 +171,6 @@ class OrderDetailViewModel @Inject constructor(
     private val _orderNotes = MutableLiveData<List<OrderNote>>()
 
     private val _orderRefunds = MutableLiveData<List<Refund>>()
-    val orderRefunds = _orderRefunds.map { refunds ->
-        OrderDetailViewState.RefundsState(
-            refunds = refunds,
-            refundedProductsCount = refunds.sumOf { refund -> refund.items.sumOf { it.quantity } },
-            shippingLines = refunds.getRefundedShippingLines()
-        )
-    }
 
     private val _productList = MutableLiveData<List<OrderProduct>>()
 
@@ -191,7 +179,6 @@ class OrderDetailViewModel @Inject constructor(
     private val _shipmentTrackings = MutableLiveData<List<OrderShipmentTracking>>()
 
     private val _wooShippingShipments = MutableLiveData<List<ShipmentUIModel>>()
-    val wooShippingShipments: LiveData<List<ShipmentUIModel>> = _wooShippingShipments
 
     // Legacy Woo Tax shipping labels
     private val _shippingLabels = MutableLiveData<List<ShippingLabelModel>>()
@@ -199,10 +186,8 @@ class OrderDetailViewModel @Inject constructor(
     private val _subscriptions = MutableLiveData<List<Subscription>>()
 
     private val _orderAttributionInfo = MutableLiveData<OrderAttributionInfo>()
-    val orderAttributionInfo: LiveData<OrderAttributionInfo> = _orderAttributionInfo
 
     private val _additionalCheckoutFields = MutableStateFlow<AdditionalCheckoutFields?>(null)
-    val additionalCheckoutFields: StateFlow<AdditionalCheckoutFields?> = _additionalCheckoutFields.asStateFlow()
 
     private val _shippingLineList = MutableStateFlow<List<Order.ShippingLine>>(emptyList())
 
@@ -233,9 +218,6 @@ class OrderDetailViewModel @Inject constructor(
             }
         }
 
-    val shippingLineList: LiveData<List<ShippingLineDetails>> =
-        resolvedShippingLinesFlow.filter { it.isNotEmpty() }.asLiveData()
-
     private val productImageUrls = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val productImageIdsTrigger = MutableSharedFlow<Set<Long>>(
         replay = 1,
@@ -252,7 +234,7 @@ class OrderDetailViewModel @Inject constructor(
     val uiState: StateFlow<OrderDetailUiState> = combine(
         rawUiInput,
         resolvedShippingLinesFlow,
-        additionalCheckoutFields,
+        _additionalCheckoutFields,
         productImageUrlsFlow,
     ) { raw, shippingLines, checkoutFields, productImageUrls ->
         uiMapper.map(raw, shippingLines, checkoutFields, productImageUrls)
