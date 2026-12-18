@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.home
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent.NavigationEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.CheckoutClicked
@@ -16,11 +17,14 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.afterLeavingCheckout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
+import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,10 +44,13 @@ class WooPosHomeViewModel @Inject constructor(
     private val soundHelper: WooPosSoundHelper,
     private val preferencesRepository: WooPosPreferencesRepository,
     private val autoLock: WooPosAutoLock,
+    private val resourceProvider: ResourceProvider,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val newTransactionMutex = Mutex()
+
+    private var lastCartRequest: WooPosParkCartRequest? = null
 
     private val _state = savedStateHandle.getStateFlow(
         scope = viewModelScope,
@@ -361,10 +368,41 @@ class WooPosHomeViewModel @Inject constructor(
                         )
                     }
 
+                    is ChildToParentEvent.CartContentsChanged -> lastCartRequest = event.request
+
+                    ChildToParentEvent.CartParked -> {
+                        if (_state.value.screenPositionState == ScreenPositionState.Cart) {
+                            _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
+                        }
+                        sendEventToChildren(ParentToChildrenEvent.CartParked)
+                        showToast(resourceProvider.getString(R.string.woopos_parked_carts_cart_parked))
+                    }
+
+                    is ChildToParentEvent.ParkedCartResumed -> {
+                        // The resumed cart is editable, so checkout or a receipt must not stay on screen over it. The
+                        // cart is shown next, which opens the cart sheet on phones and looks the same as products on
+                        // tablets.
+                        startNewTransaction()
+                        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Cart)
+                        sendEventToChildren(ParentToChildrenEvent.ParkedCartResumed(event.cart))
+                        if (event.cart.missingCouponCodes.isNotEmpty()) {
+                            showToast(
+                                resourceProvider.getString(
+                                    R.string.woopos_parked_carts_missing_coupons,
+                                    event.cart.missingCouponCodes.joinToString(", ")
+                                )
+                            )
+                        }
+                    }
+
                     is ChildToParentEvent.SettingsEvent -> Unit
                 }
             }
         }
+    }
+
+    private fun showToast(message: String) {
+        viewModelScope.launch { _toastEvent.emit(message) }
     }
 
     private fun sendEventToChildren(event: ParentToChildrenEvent) {
@@ -382,20 +420,31 @@ class WooPosHomeViewModel @Inject constructor(
     }
 
     private suspend fun handleNavigationEvent(event: NavigationEvent) {
-        if (event == NavigationEvent.ToOrders) {
-            cancelCheckoutBeforeOpeningOrders()
+        when (event) {
+            NavigationEvent.ToOrders -> cancelCheckout()
+            is NavigationEvent.ToParkedCarts -> {
+                val leftCheckout = cancelCheckout()
+                // The cart re-publishes its request after leaving checkout, but asynchronously, so the list gets
+                // the request the editable cart is about to publish instead of waiting for it.
+                val currentCart = if (leftCheckout) lastCartRequest?.afterLeavingCheckout() else lastCartRequest
+                _navigationEvent.emit(event.copy(currentCart = currentCart))
+                return
+            }
+            else -> Unit
         }
         _navigationEvent.emit(event)
     }
 
-    private suspend fun cancelCheckoutBeforeOpeningOrders() {
+    // Returns true when a checkout in progress was cancelled.
+    private suspend fun cancelCheckout(): Boolean {
         val position = _state.value.screenPositionState
-        if (position !is ScreenPositionState.Checkout || position == ScreenPositionState.Checkout.Receipt) return
+        if (position !is ScreenPositionState.Checkout || position == ScreenPositionState.Checkout.Receipt) return false
 
         _state.value = _state.value.copy(
             screenPositionState = ScreenPositionState.Cart
         )
         parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+        return true
     }
 
     private fun onOrderSuccessfullyPaid(paymentMethod: PaymentMethod) {
