@@ -34,7 +34,7 @@ ImageMagick is required to apply masks and composite device frames during promo 
 
 ### Install Proxima Nova Font
 
-The Proxima Nova Bold font is required for screenshot text. Install it with Font Book. The promo screenshot lanes stop with an error if it's missing.
+The Proxima Nova Bold font is required for screenshot text. macOS includes it as an optional font: search for Proxima Nova in Font Book and download it. If Font Book doesn't offer it, install the team's Proxima Nova Bold font file instead (Automatticians can find it in the Design shared drive). The promo screenshot lanes stop with an error if the font is missing.
 
 Characters missing from the font (Arabic, Hebrew, Japanese, Korean, Chinese) automatically use a system font instead.
 
