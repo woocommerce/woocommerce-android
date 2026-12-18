@@ -7,12 +7,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso.onView
@@ -286,6 +288,45 @@ class WooOverflowMenuTest {
     }
 
     @Test
+    fun `given two submenus, when the second is opened, then only its options show`() {
+        // GIVEN
+        setTwoSubmenuContent(secondSubmenuText = SECOND_SUBMENU)
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(SECOND_SUBMENU).performClick()
+
+        // THEN
+        composeTestRule.onNodeWithText(SECOND_SUBMENU).assertExists()
+        composeTestRule.onNodeWithText(THIRD_OPTION).assertExists()
+        composeTestRule.onNodeWithText(FOURTH_OPTION).assertExists()
+        composeTestRule.onNodeWithText(SUBMENU).assertDoesNotExist()
+        composeTestRule.onNodeWithText(FIRST_OPTION).assertDoesNotExist()
+        composeTestRule.onNodeWithText(SECOND_OPTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given two submenus with the same text and different keys, when one is opened, then only its options show`() {
+        // GIVEN
+        setTwoSubmenuContent(
+            secondSubmenuText = SUBMENU,
+            firstSubmenuKey = FIRST_SUBMENU_KEY,
+            secondSubmenuKey = SECOND_SUBMENU_KEY,
+        )
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(SECOND_SUBMENU_SUBTITLE).performClick()
+
+        // THEN
+        composeTestRule.onAllNodesWithText(SUBMENU).assertCountEquals(1)
+        composeTestRule.onNodeWithText(THIRD_OPTION).assertExists()
+        composeTestRule.onNodeWithText(FOURTH_OPTION).assertExists()
+        composeTestRule.onNodeWithText(FIRST_OPTION).assertDoesNotExist()
+        composeTestRule.onNodeWithText(SECOND_OPTION).assertDoesNotExist()
+    }
+
+    @Test
     fun `given submenu nested in another submenu, when the outer submenu is opened, then illegal argument is thrown`() {
         // GIVEN
         composeTestRule.setContent {
@@ -343,6 +384,37 @@ class WooOverflowMenuTest {
         }
     }
 
+    private fun setTwoSubmenuContent(
+        secondSubmenuText: String,
+        firstSubmenuKey: String = SUBMENU,
+        secondSubmenuKey: String = secondSubmenuText,
+    ) {
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                WooOverflowMenu(
+                    trigger = { onClick ->
+                        Text(text = TRIGGER, modifier = Modifier.clickable(onClick = onClick))
+                    },
+                ) { dismiss ->
+                    WooOverflowSubmenuItem(text = SUBMENU, subtitle = SUBMENU_SUBTITLE, key = firstSubmenuKey) {
+                        listOf(FIRST_OPTION, SECOND_OPTION).forEach { option ->
+                            WooOverflowMenuItem(text = option, onClick = dismiss)
+                        }
+                    }
+                    WooOverflowSubmenuItem(
+                        text = secondSubmenuText,
+                        subtitle = SECOND_SUBMENU_SUBTITLE,
+                        key = secondSubmenuKey,
+                    ) {
+                        listOf(THIRD_OPTION, FOURTH_OPTION).forEach { option ->
+                            WooOverflowMenuItem(text = option, onClick = dismiss)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun setItemContent(subtitle: String? = null, isSelected: Boolean? = null) {
         composeTestRule.setContent {
             WooDesignSystemTheme {
@@ -390,5 +462,11 @@ class WooOverflowMenuTest {
         const val FIRST_OPTION = "Scheduled"
         const val SECOND_OPTION = "Immediately"
         const val NESTED_SUBMENU = "Frequency"
+        const val SECOND_SUBMENU = "Order date type"
+        const val SECOND_SUBMENU_SUBTITLE = "What counts as order date"
+        const val THIRD_OPTION = "Paid orders"
+        const val FOURTH_OPTION = "Placed orders"
+        const val FIRST_SUBMENU_KEY = "updates"
+        const val SECOND_SUBMENU_KEY = "order_date_type"
     }
 }
