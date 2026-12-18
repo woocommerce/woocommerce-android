@@ -184,7 +184,10 @@ fun WooOverflowMenuItem(
         },
         onClick = onClick,
         modifier = if (isSelected != null) {
-            modifier.semantics { selected = isSelected }
+            modifier.semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
         } else {
             modifier
         },
