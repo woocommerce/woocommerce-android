@@ -266,6 +266,17 @@ class OrderShippingViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the line total is 40_50, when the amount changes to 40_5, then save stays disabled`() = testBlocking {
+        whenever(getShippingMethodById("flat_rate", "3")).doReturn(zoneMethod)
+        setup(zoneLineArgs(total = BigDecimal("40.50")))
+        advanceTimeBy(1001)
+
+        viewModel.onAmountChanged(BigDecimal("40.5"))
+
+        assertThat(shippingState().isSaveChangesEnabled).isFalse()
+    }
+
+    @Test
     fun `given a zone method is selected, when select method is clicked, then the event carries its instance id`() {
         setup(creationArgs)
         viewModel.onMethodSelected(zoneMethod)

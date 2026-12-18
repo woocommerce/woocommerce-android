@@ -81,7 +81,7 @@ class OrderShippingViewModel @Inject constructor(
         val canEditValues = navArgs.currentShippingLine?.let { shippingLine: Order.ShippingLine ->
             shippingLine.methodId != state.method?.id ||
                 shippingLine.methodTitle != state.name ||
-                shippingLine.total != state.amount ||
+                shippingLine.total.compareTo(state.amount) != 0 ||
                 shippingLine.instanceId != state.instanceId
         } ?: true
         return canEditValues
