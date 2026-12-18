@@ -193,7 +193,7 @@ class WooPosEncryptedPINStorageTest {
             "woopos.pin-test",
             reportFailure = { operation, _ -> reported += operation },
         ) { error("Keystore unavailable") }
-        WooPosLocalPINStore(failingKeyStore, CoroutineDispatchers()).clearAll().getOrThrow()
+        WooPosLocalPINStore(failingKeyStore, CoroutineDispatchers()).clearAll { true }.getOrThrow()
         assertThat(store.getPINs(1).getOrThrow()).isEmpty()
         assertThat(directory.exists()).isFalse()
         assertThat(reported).containsExactly("deleteKey")
@@ -205,7 +205,7 @@ class WooPosEncryptedPINStorageTest {
         store.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
         check(directory.setWritable(false))
         try {
-            store.clearAll().getOrThrow()
+            store.clearAll { true }.getOrThrow()
             assertThat(File(directory, "1.pins").exists()).isTrue()
             assertThat(store.getPINs(1).exceptionOrNull()).isEqualTo(WooPosPINError.StorageFailure)
         } finally {
@@ -222,7 +222,7 @@ class WooPosEncryptedPINStorageTest {
         }
         check(directory.setWritable(false))
         try {
-            assertThat(WooPosLocalPINStore(failingKeyStore, CoroutineDispatchers()).clearAll().exceptionOrNull())
+            assertThat(WooPosLocalPINStore(failingKeyStore, CoroutineDispatchers()).clearAll { true }.exceptionOrNull())
                 .isEqualTo(WooPosPINError.StorageFailure)
             assertThat(File(directory, "1.pins").exists()).isTrue()
             assertThat(store.getPINs(1).getOrThrow()).hasSize(1)
@@ -236,7 +236,7 @@ class WooPosEncryptedPINStorageTest {
         val store = WooPosLocalPINStore(storage, CoroutineDispatchers())
         store.setPIN(1, WooPosLocalRole.ADMIN, "1234").getOrThrow()
         store.setPIN(2, WooPosLocalRole.ADMIN, "5678").getOrThrow()
-        store.clearAll().getOrThrow()
+        store.clearAll { true }.getOrThrow()
         assertThat(store.getPINs(1).getOrThrow()).isEmpty()
         assertThat(store.getPINs(2).getOrThrow()).isEmpty()
         assertThat(

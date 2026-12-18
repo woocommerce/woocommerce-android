@@ -4469,4 +4469,14 @@ Language: ar
         <item quantity="many">⁦%1$d⁩ من الدقائق</item>
         <item quantity="other">⁦%1$d⁩ من الدقائق</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">الإعدادات</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">تثبيت التطبيق</string>
+    <string name="woopos_app_pinning_illustration_search_results">نتائج البحث</string>
+    <string name="woopos_app_pinning_illustration_more_security">أمان وخصوصية أكثر</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">استخدام ميزة تثبيت التطبيقات</string>
+    <string name="woopos_app_pinning_illustration_on">\"تشغيل\"</string>
+    <string name="woopos_app_pinning_illustration_off">\"إيقاف تشغيل\"</string>
+    <string name="woopos_app_pinning_illustration_app_info">معلومات التطبيق</string>
+    <string name="woopos_app_pinning_illustration_split_screen">تقسيم الشاشة</string>
+    <string name="woopos_app_pinning_illustration_pin">التثبيت</string>
 </resources>

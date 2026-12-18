@@ -57,6 +57,8 @@ import com.woocommerce.android.ui.shortcuts.AppShortcutsHandler
 import com.woocommerce.android.ui.woopos.common.util.WooPosSurveysNotificationScheduler
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosLocalCatalogSyncScheduler
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
+import com.woocommerce.android.ui.woopos.roles.pin.clearOnStartup
 import com.woocommerce.android.ui.woopos.root.WooPosActivity
 import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.AppThemeUtils
@@ -122,6 +124,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     @Inject lateinit var fluxCCrashLogger: FluxCCrashLogger
 
     @Inject lateinit var dispatcher: Dispatcher
+
+    @Inject lateinit var clearLocalPINData: WooPosClearLocalPINData
 
     @Inject lateinit var accountStore: AccountStore
 
@@ -259,6 +263,8 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
 
         AppRatingDialog.init(application)
 
+        clearLocalPINData.clearOnStartup(appCoroutineScope, accountRepository)
+
         initAnalytics()
 
         notificationChannelsHandler.init()
@@ -391,6 +397,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     override fun onActivityResumed(activity: Activity) {
         val owner = activity as? LifecycleOwner ?: return
         if (activity is WooPosEntryActivity) return
+        WooPosActivity.onTaskActivityResumed(activity)
         owner.lifecycleScope.launch {
             if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
                 owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }

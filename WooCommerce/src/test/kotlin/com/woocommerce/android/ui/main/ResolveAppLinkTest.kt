@@ -36,11 +36,7 @@ class ResolveAppLinkTest {
 
     @Test
     fun `do nothing if deep link is not supported`() {
-        val result = sut(
-            mock {
-                on { path } doReturn "some/random/not/supported/path"
-            }
-        )
+        val result = sut(mockAppLinkUri(uriPath = "some/random/not/supported/path"))
 
         assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
         verifyNoInteractions(tracker)
@@ -231,6 +227,58 @@ class ResolveAppLinkTest {
         verifyNoInteractions(tracker)
     }
 
+    @Test
+    fun `given app link with http scheme, when resolve app link, then DoNothing returned`() {
+        val uri = mockAppLinkUri(uriPath = "mobile/payments", uriScheme = "http")
+
+        val result = sut(uri)
+
+        assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
+        verifyNoInteractions(tracker)
+    }
+
+    @Test
+    fun `given app link with lookalike host, when resolve app link, then DoNothing returned`() {
+        val uri = mockAppLinkUri(uriPath = "mobile/payments", uriHost = "woocommerce.com.evil.example")
+
+        val result = sut(uri)
+
+        assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
+        verifyNoInteractions(tracker)
+    }
+
+    @Test
+    fun `given app link with user info, when resolve app link, then DoNothing returned`() {
+        val uri = mockAppLinkUri(uriPath = "mobile/payments", uriUserInfo = "user")
+
+        val result = sut(uri)
+
+        assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
+        verifyNoInteractions(tracker)
+    }
+
+    @Test
+    fun `given hardware products prefix without slash boundary, when resolve app link, then DoNothing returned`() {
+        val uri = mockAppLinkUri(uriPath = "/products/hardwarefoo")
+
+        val result = sut(uri)
+
+        assertThat(result).isEqualTo(ResolveAppLink.Action.DoNothing)
+        verifyNoInteractions(tracker)
+    }
+
+    private fun mockAppLinkUri(
+        uriPath: String,
+        uriScheme: String = "https",
+        uriHost: String = "woocommerce.com",
+        uriUserInfo: String? = null
+    ): Uri = mock {
+        on { path } doReturn uriPath
+        on { scheme } doReturn uriScheme
+        on { host } doReturn uriHost
+        on { userInfo } doReturn uriUserInfo
+    }
+
     private fun mockSiteSelected(mockedSiteId: Long = TEST_BLOG_ID) {
         whenever(selectedSite.exists()).thenReturn(true)
         whenever(selectedSite.getIfExists()).thenReturn(
@@ -245,6 +293,8 @@ class ResolveAppLinkTest {
         blogId: String = TEST_BLOG_ID.toString()
     ): Uri {
         val uri = mock<Uri> {
+            on { scheme } doReturn "https"
+            on { host } doReturn "woocommerce.com"
             on { path } doReturn "mobile/orders/details"
             on { getQueryParameter("order_id") } doReturn orderId
             on { getQueryParameter("blog_id") } doReturn blogId
@@ -256,6 +306,8 @@ class ResolveAppLinkTest {
         blogId: String? = TEST_BLOG_ID.toString()
     ): Uri {
         val uri = mock<Uri> {
+            on { scheme } doReturn "https"
+            on { host } doReturn "woocommerce.com"
             on { path } doReturn "mobile/payments"
             on { getQueryParameter("blog_id") } doReturn blogId
         }
@@ -266,6 +318,8 @@ class ResolveAppLinkTest {
         blogId: String? = TEST_BLOG_ID.toString()
     ): Uri {
         val uri = mock<Uri> {
+            on { scheme } doReturn "https"
+            on { host } doReturn "woocommerce.com"
             on { path } doReturn "mobile/payments/tap-to-pay"
             on { getQueryParameter("blog_id") } doReturn blogId
         }
@@ -276,6 +330,8 @@ class ResolveAppLinkTest {
         blogId: String? = TEST_BLOG_ID.toString()
     ): Uri {
         val uri = mock<Uri> {
+            on { scheme } doReturn "https"
+            on { host } doReturn "woocommerce.com"
             on { path } doReturn "/products/hardware/tap-to-pay"
             on { getQueryParameter("blog_id") } doReturn blogId
         }
@@ -319,6 +375,8 @@ class ResolveAppLinkTest {
         blogId: String? = TEST_BLOG_ID.toString()
     ): Uri {
         val uri = mock<Uri> {
+            on { scheme } doReturn "https"
+            on { host } doReturn "woocommerce.com"
             on { path } doReturn "/mobile/pos/learn-more"
             on { getQueryParameter("blog_id") } doReturn blogId
         }

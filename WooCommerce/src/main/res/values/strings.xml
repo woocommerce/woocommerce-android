@@ -299,6 +299,8 @@
     <string name="login_qr_session_replace_body">Continuing will sign you out of your current session and start a new sign-in.</string>
     <string name="login_qr_session_replace_continue">Continue and sign out</string>
     <string name="login_qr_session_replace_cancel">Cancel</string>
+    <string name="login_session_replace_current_session">Current session</string>
+    <string name="login_session_replace_new_sign_in">New sign-in</string>
 
     <string name="login_pick_store">Select store to connect</string>
     <string name="login_non_woo_stores_label">Other sites</string>
@@ -496,6 +498,12 @@
     <string name="store_connection_error_dialog_title">Your store can\'t be reached</string>
     <string name="store_connection_error_dialog_body">We\'re having trouble connecting to your store. This is usually a connection issue on your WordPress site, often caused by a security plugin, a recent plugin update, or a Jetpack connection that needs to be refreshed. The WooCommerce app can\'t fix this from your phone.</string>
     <string name="store_connection_error_dialog_contact_support">Contact support</string>
+    <string name="application_password_rejected_dialog_title">Your store rejected the app\'s sign-in</string>
+    <string name="application_password_rejected_dialog_body">Your store\'s security or login settings rejected the app. This is usually caused by a plugin on your WordPress site. Contact support for help, or log out and sign in again.</string>
+    <string name="application_password_rejected_store_message_label">Message from your store</string>
+    <string name="login_application_password_rejected">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site.</string>
+    <string name="login_application_password_rejected_with_message">Your store rejected the app\'s sign-in: %1$s</string>
+    <string name="login_qr_scanner_error_app_password_rejected_body">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site. Contact support for help.</string>
 
     <string name="dashboard_action_view_all_orders">View all orders</string>
 
@@ -4202,11 +4210,11 @@
     <string name="woopos_security_set_up">Set up</string>
     <string name="woopos_security_app_pinning_active">Active</string>
     <string name="woopos_app_pinning_offer_title">Keep your device on POS</string>
-    <string name="woopos_app_pinning_offer_message">Turn on App Pinning to prevent switching to other apps.</string>
+    <string name="woopos_app_pinning_offer_while_pinned_message">Pin Woo to keep it on screen and prevent switching to other apps.</string>
     <string name="woopos_app_pinning_offer_maybe_later">Maybe later</string>
-    <string name="woopos_app_pinning_guide_search_caption">Open Settings and search for “App pinning”.</string>
-    <string name="woopos_app_pinning_guide_turn_on_caption">Open App pinning and turn it on. Unpinning may require your device PIN, pattern or password. Some devices offer “Lock after unpinning”. This is separate from your POS PIN.</string>
-    <string name="woopos_app_pinning_guide_pin_caption">Open recent apps, tap the Woo icon and choose Pin.</string>
+    <string name="woopos_app_pinning_guide_search_names_caption">In Settings, search for ‘App pinning’, ‘Screen pinning’ or ‘Pin app’. The name varies by device.</string>
+    <string name="woopos_app_pinning_guide_device_lock_caption">Turn on pinning. Unpinning may require your device PIN, pattern or password. This is separate from your POS PIN.</string>
+    <string name="woopos_app_pinning_guide_pin_woo_caption">In recent apps, tap Woo’s icon or hold its preview, then select the pin option.</string>
     <string name="woopos_app_pinning_guide_open_settings">Open Settings</string>
     <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
     <string name="woopos_app_pinning_guide_previous">Previous step</string>
@@ -4565,7 +4573,6 @@
     <string name="woopos_eligibility_screen_unable_to_load">Unable to load</string>
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
-    <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>
@@ -4585,7 +4592,7 @@
     <string name="woopos_scanning_setup_info_bullet_2">Scan barcodes while on the item list to add products to the cart.</string>
     <string name="woopos_scanning_setup_info_bullet_3">Ensure the search field is not enabled while scanning barcodes.</string>
     <string name="woopos_scanning_setup_info_text">Barcode scanner may hide keyboard. Tap keyboard icon or enable in OS settings under \"Physical Keyboard\"</string>
-    <string name="woopos_scanning_setup_barcodes_on_products_title">How to set up barcodes on products</string>
+    <string name="woopos_scanning_setup_barcodes_on_products_header_title">Barcodes on products</string>
     <string name="woopos_scanning_setup_barcodes_on_products_message">You can set up barcodes in the GTIN, UPC, EAN, ISBN field in the product\'s inventory tab. For more details</string>
     <string name="woopos_scanning_setup_visit_documentation">visit the documentation</string>
     <string name="woopos_scanning_setup_barcodes_on_products_image_description">Barcode setup inventory example</string>
@@ -4596,10 +4603,9 @@
     <string name="woopos_scanning_setup_scan_failed_title">Scanning issue found</string>
     <string name="woopos_scanning_setup_scan_failed_message">Please check the scanner’s manual and reset it to factory settings, then retry the setup flow.</string>
     <string name="woopos_scanning_setup_button_next">Next</string>
-    <string name="woopos_scanning_setup_button_back">Back</string>
     <string name="woopos_scanning_setup_button_retry">Retry</string>
     <string name="woopos_scanning_setup_button_done">Done</string>
-    <string name="woopos_scanning_setup_software_keyboard_title">Show the On-Screen Keyboard</string>
+    <string name="woopos_scanning_setup_software_keyboard_header_title">On-screen keyboard</string>
     <string name="woopos_scanning_setup_software_keyboard_message">Android treats barcode scanners as physical keyboards, which may hide your on-screen keyboard. Let\'s check:</string>
     <string name="woopos_scanning_setup_software_keyboard_message_two">If the keyboard is not visible, try these options:</string>
     <string name="woopos_scanning_setup_software_keyboard_hint">Tap here to test keyboard visibility</string>
@@ -4678,7 +4684,6 @@
     <string name="woopos_card_reader_update_battery_low_message_with_level">The reader battery is at %d%%, which is too low to install this update. Please charge your reader to at least 50%% and try again.</string>
 
     <string name="woopos_receipt_printer_setup_dialog_background_content_description">Receipt printer setup dialog</string>
-    <string name="woopos_receipt_printer_setup_phone_title">Receipt printer</string>
     <string name="woopos_receipt_printer_setup_searching_title">Searching for printers</string>
     <string name="woopos_receipt_printer_setup_searching_message">Make sure your printer is turned on</string>
     <string name="woopos_receipt_printer_setup_found_title">Found %1$s</string>
@@ -4707,7 +4712,6 @@
     <string name="woopos_receipt_printer_setup_grant_permission_button">Grant permission</string>
     <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">Bluetooth access is turned off. Tap Open Settings and allow Nearby devices, then come back to search for your printer.</string>
     <string name="woopos_receipt_printer_setup_open_settings_button">Open Settings</string>
-    <string name="woopos_receipt_printer_setup_cancel_button">Cancel</string>
 
     <string name="woopos_print_receipt_failure_dialog_background_content_description">Receipt printing failed dialog</string>
     <string name="woopos_print_receipt_failure_paper_empty_title">Check the printer paper</string>

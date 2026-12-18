@@ -69,13 +69,14 @@ class WPApiSiteRepositoryTest : BaseUnitTest() {
         }
     }
     private val userEligibilityFetcher: UserEligibilityFetcher = mock()
+    private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
     private val repository = WPApiSiteRepository(
         dispatcher,
         siteStore,
         authenticator,
         userEligibilityFetcher,
         CookieManager(),
-        mock<ApplicationPasswordsStore>()
+        applicationPasswordsStore
     )
 
     @Test
@@ -168,6 +169,13 @@ class WPApiSiteRepositoryTest : BaseUnitTest() {
             assertThat((exception as ApplicationPasswordGenerationException).networkError).isSameAs(error)
             verify(userEligibilityFetcher, never()).fetchUserInfo(site)
         }
+
+    @Test
+    fun `given a local application password, when deleting it, then delete its stored credentials`() {
+        repository.deleteLocalApplicationPassword(site)
+
+        verify(applicationPasswordsStore).deleteCredentials(site)
+    }
 
     @Test
     fun `given fetched user info, when checking eligibility, then return user eligibility`() =

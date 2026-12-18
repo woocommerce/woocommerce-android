@@ -4,8 +4,12 @@
 
 26.4
 -----
+- [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
+- [*] [POS] Barcode scanner setup now shows Back in the header when available. Step titles without an illustration above them move to the header, and so do the titles of the exit confirmation, refund details and app pinning guide [https://github.com/woocommerce/woocommerce-android/pull/17059]
+- [*] [POS] Modals on tablets now use the Small, Medium and Large sizes from the design system [https://github.com/woocommerce/woocommerce-android/pull/17089]
 - [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
+- [*] [POS] Card reader connection errors and receipt printer setup now close with the X in the header instead of a Cancel button [https://github.com/woocommerce/woocommerce-android/pull/17033]
 - [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
 - [*] Order details now shows additional checkout fields: address fields under the billing and shipping addresses, and contact and order fields in a new "Additional checkout information" card [https://github.com/woocommerce/woocommerce-android/pull/16963]
 - [*] Logging out right after leaving My store no longer restarts the app partway through [https://github.com/woocommerce/woocommerce-android/pull/16989]
@@ -13,10 +17,13 @@
 - [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
 - [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
 - [**] Orders: when adding shipping to an order, you can now pick the shipping methods set up in your store's shipping zones, with their name and amount filled in [https://github.com/woocommerce/woocommerce-android/pull/17046]
+- [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
+- [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
 
 
 26.3
 -----
+- [*] [POS] Status icons on payment, refund, error and setup result screens now have one size on phone and one on tablet [https://github.com/woocommerce/woocommerce-android/pull/17028]
 - [Internal] The minimum WooCommerce version for push notifications now comes from WordPress.com remote config, and Developer Options has a Remote config screen to view and override values [https://github.com/woocommerce/woocommerce-android/pull/17024]
 - [*] [POS] Added PIN protection to Point of Sale, with Admin and Cashier roles to control access to protected settings and actions, such as refunds. [https://github.com/woocommerce/woocommerce-android/pull/17027]
 - [***] [POS] Receipts can now be printed on Star Micronics printers. Connect a printer in Settings › Hardware › Receipt printers, then tap Print receipt after a payment [https://github.com/woocommerce/woocommerce-android/pull/17016]

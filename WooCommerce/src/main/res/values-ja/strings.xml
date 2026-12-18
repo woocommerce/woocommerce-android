@@ -4439,4 +4439,14 @@ Language: ja_JP
     <plurals name="woopos_security_minutes">
         <item quantity="other">%1$d分</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">設定</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">アプリの固定</string>
+    <string name="woopos_app_pinning_illustration_search_results">検索結果</string>
+    <string name="woopos_app_pinning_illustration_more_security">さらなるセキュリティとプライバシー</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">アプリの固定を使用</string>
+    <string name="woopos_app_pinning_illustration_on">オン</string>
+    <string name="woopos_app_pinning_illustration_off">オフ</string>
+    <string name="woopos_app_pinning_illustration_app_info">アプリ情報</string>
+    <string name="woopos_app_pinning_illustration_split_screen">画面を分割</string>
+    <string name="woopos_app_pinning_illustration_pin">固定</string>
 </resources>
