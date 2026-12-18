@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -26,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.login.MagicLinkInterceptActivity
 import com.woocommerce.android.ui.main.MainActivity
@@ -74,6 +77,8 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     @Inject lateinit var selectedSite: SelectedSite
 
+    @Inject lateinit var accountRepository: AccountRepository
+
     @Inject lateinit var featureFlags: FeatureFlagRepository
 
     @Inject lateinit var shouldReopenPOS: WooPosShouldReopenPOS
@@ -86,6 +91,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     internal val pendingEntry = WooPosEntryRules.PendingEntry(this)
     private var saleSiteId: Int? = null
     private var startOrder = 0L
+    internal val lockTransition by lazy {
+        WooPosLockTransition(window) {
+            activeSaleOwner() === this && lifecycle.currentState == Lifecycle.State.RESUMED &&
+                accessSession.isSessionCurrent
+        }
+    }
 
     @Inject
     lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
@@ -104,6 +115,11 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         // savedInstanceState to force a fresh splash. hasInitializedSession is process-
         // scoped: it's reset to false in a new process, true after the first onCreate.
         super.onCreate(if (hasInitializedSession) savedInstanceState else null)
+        if (!accountRepository.isUserLoggedIn()) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+            return
+        }
         startOrder = savedInstanceState?.takeIf { hasInitializedSession }?.getLong(STATE_START_ORDER) ?: ++startCount
         hasInitializedSession = true
         splashScreen?.setKeepOnScreenCondition { restoringFromLauncher }
@@ -113,6 +129,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         onBackPressedDispatcher.addCallback(this) {}
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
+            current?.get()?.lockTransition?.cancel()
             current = WeakReference(this@WooPosActivity)
             observeSession()
             lifecycleScope.launch {
@@ -141,6 +158,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
+                if (site?.id != saleSiteId) lockTransition.cancel()
                 if (site != null && site.id != saleSiteId) {
                     if (isTaskRoot) finishAndRemoveTask() else finish()
                 }
@@ -152,6 +170,12 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
+                window.decorView.importantForAccessibility = if (state.isLocked) {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
+                lockTransition.onSessionChanged(state)
                 if (state.isLocked) {
                     pendingEntry.dismiss()
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
@@ -202,7 +226,20 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (current?.get() === this) autoLockProvider.get().onUserActivity()
     }
 
+    private val blocksSaleInput: Boolean
+        get() = current?.get() === this && accessSession.state.value.isLocked
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = blocksSaleInput || super.dispatchTouchEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = blocksSaleInput || super.dispatchKeyEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) lockTransition.onSaleFocusLost()
+    }
+
     override fun onPause() {
+        lockTransition.cancel()
         super.onPause()
         endPosSessionIfFinishing()
     }

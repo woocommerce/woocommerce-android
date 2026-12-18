@@ -385,8 +385,9 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         val dots = composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
         val chooseBounds = composeTestRule.onNodeWithText(chooseTitle).getUnclippedBoundsInRoot()
         val keypadBounds = key.getUnclippedBoundsInRoot()
-        assertThat(chooseBounds.top)
-            .isGreaterThan(composeTestRule.onNodeWithContentDescription(close).getUnclippedBoundsInRoot().bottom)
+        val closeBounds = composeTestRule.onNodeWithContentDescription(close).getUnclippedBoundsInRoot()
+        assertThat(chooseBounds.top).isLessThan(closeBounds.bottom)
+        assertThat(chooseBounds.bottom).isGreaterThan(closeBounds.top)
 
         composeTestRule.runOnIdle { state.value = Confirm(ADMIN) }
 

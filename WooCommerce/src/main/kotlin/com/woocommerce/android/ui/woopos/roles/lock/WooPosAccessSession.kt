@@ -65,7 +65,7 @@ class WooPosAccessSession @Inject constructor(
         isSessionCurrent && (_state.value.isLocked || allows(capability))
 
     @get:AnyThread
-    private val isSessionCurrent: Boolean
+    internal val isSessionCurrent: Boolean
         get() = !retired && initialLogoutVersion == logoutVersion.value && localSiteId == selectedSite.getOrNull()?.id
 
     @AnyThread
@@ -162,7 +162,8 @@ class WooPosAccessSession @Inject constructor(
         if (!isEnabled) return
         val wasUnlocked = _state.value is WooPosAccessSessionState.Unlocked
         generation.value++
-        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking)
+        val manual = wasUnlocked && reason == LockReason.MANUAL && isSessionCurrent
+        _state.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Checking, manual)
         if (wasUnlocked) trackLock(reason)
         refreshWait()
     }
@@ -210,6 +211,7 @@ class WooPosAccessSession @Inject constructor(
                 current.status == WooPosPINEntryStatus.Incorrect -> WooPosPINEntryStatus.Incorrect
                 else -> WooPosPINEntryStatus.Idle
             },
+            manual = current.manual && wait.getOrNull() == 0L,
         )
     }
 
