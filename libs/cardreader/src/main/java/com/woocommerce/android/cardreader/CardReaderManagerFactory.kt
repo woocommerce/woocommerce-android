@@ -26,11 +26,8 @@ import com.woocommerce.android.cardreader.internal.wrappers.PaymentIntentParamet
 import com.woocommerce.android.cardreader.internal.wrappers.PaymentMethodTypeMapper
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.internal.wrappers.UsbManagerWrapper
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 
 object CardReaderManagerFactory {
-    @OptIn(DelicateCoroutinesApi::class)
     @Suppress("LongMethod")
     fun createCardReaderManager(
         application: Application,
@@ -69,7 +66,6 @@ object CardReaderManagerFactory {
                     logWrapper,
                     cardReaderConfigFactory,
                     paymentUtils,
-                    GlobalScope,
                 ),
                 ProcessPaymentIntentAction(terminal, logWrapper),
                 CancelPaymentAction(terminal),
