@@ -19,9 +19,12 @@ gem install bundler
 ### Install Fastlane and Dependencies
 
 ```sh
-# Install project dependencies including Fastlane and screenshot generation gems
-bundle install --with screenshots
+# Include the optional screenshot generation gems, then install project dependencies including Fastlane
+bundle config set with screenshots
+bundle install
 ```
+
+The `with` setting must also be active when running `bundle exec fastlane`, otherwise Bundler doesn't load the screenshot gems: `bundle config set` saves it, whereas a one-off `BUNDLE_WITH=screenshots` only applies to the command it prefixes.
 
 ### Install ImageMagick
 
