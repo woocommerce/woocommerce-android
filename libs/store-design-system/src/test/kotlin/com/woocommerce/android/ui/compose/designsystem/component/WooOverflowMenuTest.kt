@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.compose.designsystem.component
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -165,6 +166,141 @@ class WooOverflowMenuTest {
         }
     }
 
+    @Test
+    fun `given open menu, when rendered, then submenu row shows and its options are hidden`() {
+        // GIVEN
+        setSubmenuContent()
+
+        // WHEN
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // THEN
+        composeTestRule
+            .onNode(hasClickAction() and hasText(SUBMENU) and hasText(SUBMENU_SUBTITLE))
+            .assertExists()
+        composeTestRule.onNodeWithText(FIRST_ITEM).assertExists()
+        composeTestRule.onNodeWithText(FIRST_OPTION).assertDoesNotExist()
+        composeTestRule.onNodeWithText(SECOND_OPTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given open menu, when the submenu row is clicked, then header and options show and siblings hide`() {
+        // GIVEN
+        setSubmenuContent()
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(SUBMENU).performClick()
+
+        // THEN
+        composeTestRule.onNodeWithText(SUBMENU).assertExists()
+        composeTestRule.onNodeWithText(SUBMENU_SUBTITLE).assertDoesNotExist()
+        composeTestRule.onNode(hasClickAction() and hasText(FIRST_OPTION)).assertIsSelected()
+        composeTestRule.onNode(hasClickAction() and hasText(SECOND_OPTION)).assertIsNotSelected()
+        composeTestRule.onNodeWithText(FIRST_ITEM).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given open submenu, when rendered, then the header is a heading with no click action`() {
+        // GIVEN
+        setSubmenuContent()
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(SUBMENU).performClick()
+
+        // THEN
+        composeTestRule
+            .onNodeWithText(SUBMENU)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assert(hasClickAction().not())
+    }
+
+    @Test
+    fun `given open submenu, when an option is clicked, then callback runs and the popup closes`() {
+        // GIVEN
+        var selected: String? = null
+        setSubmenuContent(onOptionClick = { selected = it })
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+        composeTestRule.onNodeWithText(SUBMENU).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(SECOND_OPTION).performClick()
+
+        // THEN
+        composeTestRule.runOnIdle { assertThat(selected).isEqualTo(SECOND_OPTION) }
+        composeTestRule.onNodeWithText(SECOND_OPTION).assertDoesNotExist()
+        composeTestRule.onNodeWithText(SUBMENU).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given open submenu, when dismissed and reopened, then the top level shows`() {
+        // GIVEN
+        setSubmenuContent()
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+        composeTestRule.onNodeWithText(SUBMENU).performClick()
+
+        // WHEN
+        composeTestRule.onNodeWithText(FIRST_OPTION).performClick()
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // THEN
+        composeTestRule.onNodeWithText(SUBMENU_SUBTITLE).assertExists()
+        composeTestRule.onNodeWithText(FIRST_ITEM).assertExists()
+        composeTestRule.onNodeWithText(FIRST_OPTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given submenu row, when rendered, then its role is drop-down list`() {
+        // GIVEN
+        setSubmenuContent()
+
+        // WHEN
+        composeTestRule.onNodeWithText(TRIGGER).performClick()
+
+        // THEN
+        composeTestRule
+            .onNode(hasClickAction() and hasText(SUBMENU))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList))
+    }
+
+    @Test
+    fun `given blank submenu text, when rendered, then illegal argument is thrown`() {
+        assertThatIllegalArgumentException().isThrownBy {
+            composeTestRule.setContent {
+                WooDesignSystemTheme {
+                    WooOverflowSubmenuItem(text = " ") {}
+                }
+            }
+        }
+    }
+
+    private fun setSubmenuContent(onOptionClick: (String) -> Unit = {}) {
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                WooOverflowMenu(
+                    trigger = { onClick ->
+                        Text(text = TRIGGER, modifier = Modifier.clickable(onClick = onClick))
+                    },
+                ) { dismiss ->
+                    WooOverflowSubmenuItem(text = SUBMENU, subtitle = SUBMENU_SUBTITLE) {
+                        listOf(FIRST_OPTION, SECOND_OPTION).forEach { option ->
+                            WooOverflowMenuItem(
+                                text = option,
+                                onClick = {
+                                    dismiss()
+                                    onOptionClick(option)
+                                },
+                                isSelected = option == FIRST_OPTION,
+                            )
+                        }
+                    }
+                    WooOverflowMenuItem(text = FIRST_ITEM, onClick = dismiss)
+                }
+            }
+        }
+    }
+
     private fun setItemContent(subtitle: String? = null, isSelected: Boolean? = null) {
         composeTestRule.setContent {
             WooDesignSystemTheme {
@@ -207,5 +343,9 @@ class WooOverflowMenuTest {
         const val SECOND_ITEM = "Delete"
         const val TRAILING_CONTENT = "Selected"
         const val SUBTITLE = "Copies the product"
+        const val SUBMENU = "Updates"
+        const val SUBMENU_SUBTITLE = "How often data updates"
+        const val FIRST_OPTION = "Scheduled"
+        const val SECOND_OPTION = "Immediately"
     }
 }
