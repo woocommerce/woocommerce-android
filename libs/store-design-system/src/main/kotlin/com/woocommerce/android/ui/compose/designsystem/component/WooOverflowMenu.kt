@@ -213,7 +213,10 @@ private fun WooOverflowMenuItemText(
     color: Color,
     enabled: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space1)) {
+    Column(
+        modifier = Modifier.padding(vertical = WooTheme.padding.padding3),
+        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space1),
+    ) {
         Text(
             text = text,
             color = color,
