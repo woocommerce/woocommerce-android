@@ -23,6 +23,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -333,6 +334,67 @@ internal fun WooOverflowSubmenuContent(
         content()
     }
 }
+
+@Composable
+internal fun WooOverflowMenuDemo(
+    modifier: Modifier = Modifier,
+) {
+    var isScheduled by rememberSaveable { mutableStateOf(true) }
+    var orderDateType by rememberSaveable { mutableStateOf(DEMO_ORDER_DATE_TYPES.first().title) }
+
+    WooOverflowMenu(
+        trigger = { onClick ->
+            WooOutlinedIconButton(
+                imageVector = WooIcons.Regular.Ellipsis,
+                contentDescription = "Settings",
+                onClick = onClick,
+            )
+        },
+        modifier = modifier,
+    ) { dismiss ->
+        WooOverflowSubmenuItem(text = "Updates", subtitle = "How often data updates") {
+            WooOverflowMenuItem(
+                text = "Scheduled",
+                onClick = {
+                    dismiss()
+                    isScheduled = true
+                },
+                subtitle = "Every 12 hours",
+                isSelected = isScheduled,
+            )
+            WooOverflowMenuItem(
+                text = "Immediately",
+                onClick = {
+                    dismiss()
+                    isScheduled = false
+                },
+                subtitle = "As soon as data arrives",
+                isSelected = !isScheduled,
+            )
+        }
+        WooOverflowSubmenuItem(text = "Order date type", subtitle = "What counts as order date") {
+            DEMO_ORDER_DATE_TYPES.forEach { option ->
+                WooOverflowMenuItem(
+                    text = option.title,
+                    onClick = {
+                        dismiss()
+                        orderDateType = option.title
+                    },
+                    subtitle = option.subtitle,
+                    isSelected = orderDateType == option.title,
+                )
+            }
+        }
+    }
+}
+
+private data class WooOverflowMenuDemoOption(val title: String, val subtitle: String)
+
+private val DEMO_ORDER_DATE_TYPES = listOf(
+    WooOverflowMenuDemoOption("Paid orders", "Count orders on the date the order was paid."),
+    WooOverflowMenuDemoOption("Placed orders", "Count orders on the date they were placed or created."),
+    WooOverflowMenuDemoOption("Completed orders", "Count orders on the date they were marked as completed."),
+)
 
 @Suppress("UnusedPrivateMember")
 @PreviewLightDark
