@@ -1,10 +1,14 @@
 package com.woocommerce.android.ui.compose.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,9 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemTheme
+import com.woocommerce.android.ui.compose.designsystem.icons.CheckSmall
 import com.woocommerce.android.ui.compose.designsystem.icons.Ellipsis
 import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 
@@ -51,12 +61,20 @@ fun WooOverflowMenu(
 /**
  * Text item for [WooOverflowMenu]. [isDestructive] switches the label to the error color. [trailingIcon] renders
  * after the label, for menus that mark the selected entry.
+ *
+ * [subtitle] adds a second, smaller grey line under the label. Screen readers read both lines as one item.
+ *
+ * [isSelected] makes the item a single-choice option: `true` shows a trailing check and `false` shows nothing, and
+ * both are announced as selected or not selected. `null` means the item is not a choice. A selected item can't
+ * also have a [trailingIcon].
  */
 @Composable
 fun WooOverflowMenuItem(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    isSelected: Boolean? = null,
     isDestructive: Boolean = false,
     enabled: Boolean = true,
     trailingIcon: @Composable (() -> Unit)? = null,
@@ -64,23 +82,77 @@ fun WooOverflowMenuItem(
     require(text.isNotBlank()) {
         "WooOverflowMenuItem text must not be blank"
     }
+    require(subtitle == null || subtitle.isNotBlank()) {
+        "WooOverflowMenuItem subtitle must not be blank"
+    }
+    require(isSelected != true || trailingIcon == null) {
+        "A selected WooOverflowMenuItem can't have a trailing icon"
+    }
     DropdownMenuItem(
         text = {
-            Text(
+            WooOverflowMenuItemText(
                 text = text,
+                subtitle = subtitle,
                 color = if (isDestructive) {
                     WooTheme.colors.error
                 } else {
                     WooTheme.colors.surface.onDefault
                 },
-                style = WooTheme.text.bodyLarge.regular,
+                enabled = enabled,
             )
         },
         onClick = onClick,
-        modifier = modifier,
-        trailingIcon = trailingIcon,
+        modifier = if (isSelected != null) {
+            modifier.semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
+        } else {
+            modifier
+        },
+        trailingIcon = if (isSelected == true) {
+            {
+                Icon(
+                    imageVector = WooIcons.Regular.CheckSmall,
+                    contentDescription = null,
+                    tint = WooTheme.colors.primary,
+                )
+            }
+        } else {
+            trailingIcon
+        },
         enabled = enabled,
     )
+}
+
+@Composable
+private fun WooOverflowMenuItemText(
+    text: String,
+    subtitle: String?,
+    color: Color,
+    enabled: Boolean,
+) {
+    Column(
+        modifier = Modifier.padding(vertical = WooTheme.padding.padding3),
+        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space1),
+    ) {
+        Text(
+            text = text,
+            color = color,
+            style = WooTheme.text.bodyLarge.regular,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                color = if (enabled) {
+                    WooTheme.colors.surface.onVariant
+                } else {
+                    WooTheme.colors.surface.onVariantLowest
+                },
+                style = WooTheme.text.bodyMedium.regular,
+            )
+        }
+    }
 }
 
 @Suppress("UnusedPrivateMember")
