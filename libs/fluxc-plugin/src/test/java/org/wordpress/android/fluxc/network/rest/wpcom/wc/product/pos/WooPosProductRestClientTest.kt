@@ -131,7 +131,7 @@ class WooPosProductRestClientTest {
     }
 
     @Test
-    fun `when generating catalog, then request body asks only for the fields POS reads`() = runTest {
+    fun `when generating catalog, then request body contains the field lists shared with iOS`() = runTest {
         // GIVEN
         whenever(
             wooNetwork.executePostGsonRequest(
@@ -151,11 +151,12 @@ class WooPosProductRestClientTest {
             body = bodyCaptor.capture()
         )
         assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(
-            "id,name,sku,global_unique_id,type,price,downloadable,images,attributes,parent_id,status," +
-                "description,short_description"
+            "attributes,description,downloadable,global_unique_id,id,images,manage_stock,name,parent_id,price," +
+                "short_description,sku,status,stock_quantity,stock_status,type,variations"
         )
         assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(
-            "id,parent_id,description,sku,global_unique_id,status,price,attributes,image,downloadable,name,type"
+            "attributes,description,downloadable,global_unique_id,id,image,manage_stock,name,parent_id,price," +
+                "sku,status,stock_quantity,stock_status,type"
         )
     }
 }
