@@ -100,12 +100,9 @@ When a feature has many tracking calls, extract a dedicated tracker (e.g., `WooP
 
 ## Checkout timing
 
-The events `card_present_collect_payment_success`, `card_present_collect_payment_failed`,
-and `cash_collect_payment_success` include the available checkout
-timing properties. Interac payments use the generic timed card-success event after payment is recorded on the store.
-The supplemental `card_present_collect_interac_payment_success` processing event is outside this timing contract;
-it does not consume card-confirmation timing. `card_present_collect_payment_cancelled` keeps its existing
-properties, without the new timing fields or `sync_strategy`.
+The events `card_present_collect_payment_success`, `card_present_collect_interac_payment_success`,
+`card_present_collect_payment_failed` and `cash_collect_payment_success` include the available checkout timings.
+`card_present_collect_payment_cancelled` keeps its existing properties without checkout timing or `sync_strategy`.
 `sync_strategy` is the active products source at checkout: `local_catalog`, `remote`, or `unknown`.
 Older loaded and outdated-item events use `local_catalog_file` for the same local source; map that value
 to `local_catalog` when comparing event families.
@@ -123,7 +120,8 @@ cast them to numbers for analysis or comparison with iOS raw payloads.
 Automatic product/coupon removal re-sync also restarts checkout timing; this measures a synchronization attempt, not a physical press.
 Three shared timestamps live in `WooPosAnalyticsTrackingDataKeeper`; there are no per-attempt timing contexts.
 Checkout entry resets stage timestamps, and an order-sync generation guard ignores results from an earlier checkout.
-Success snapshots follow success-property lookup. Card outcomes clear confirmation; cancellation clears confirmation without emitting it.
+Card success samples the legacy wall clock before the order property lookup and the elapsed clock after it.
+Card outcomes clear confirmation. Cancellation clears confirmation without emitting it.
 Cash reads checkout/sync timing without clearing card confirmation, so overlapping card completion retains its own start boundary.
 The existing cart reset clears all timestamps. Native retries retain checkout/sync timing; no unique attempt or journey identity is emitted.
 Native and Tap to Pay use the existing `CapturingPayment` status after successful local receipt lookup and before
@@ -138,6 +136,51 @@ Use the first released version/build that contains these fields as that platform
 boundaries can differ. No runtime timing-version property is emitted. Within each cohort, count the eligible
 terminal events and the events with each timing property. A missing property means its start boundary is
 unavailable or its duration is invalid; it does not mean zero. Keep valid zero durations in timing distributions.
+
+### Interac sales
+
+Count each card sale once using the generic success. Use both lines for Interac only.
+
+```sql
+WHERE eventname = 'woocommerceandroid_pos_card_present_collect_payment_success'
+  AND element_at(eventprops, 'payment_method_type') = 'card_interac'
+```
+
+Native and Wi-Fi readers send one supplemental `pos_card_present_collect_interac_payment_success` at final
+Interac success. It copies the generic event's timing and reader fields and omits `amount_normalized`,
+`currency` and `order_id`. Exclude it from sale counts and timing coverage. Older native builds sent it at
+processing completion without checkout timings. Older Wi-Fi builds sent only the generic event.
+
+Timing ends when the app recognizes success, before the success screen and any subsequent order refresh.
+Native readers report `PaymentCompleted` after the store call succeeds or the app verifies capture with Stripe.
+For a previously uncaptured intent the app checks the refreshed status and keeps the original confirmed method.
+An Interac intent that already succeeded before the store call cannot prove that the store recorded it.
+Wi-Fi readers report `Completed` after the store call succeeds. The Wi-Fi simulator skips that call.
+Failed or canceled attempts send neither success.
+
+### Sale timing queries
+
+Cast durations to numbers before subtraction. Use `milliseconds_since_order_sync_success` (sync),
+`milliseconds_since_reader_ready_to_collect_payment` (ready) and `milliseconds_since_card_tapped` (tap).
+Require `reader_ready_signal` for steps that use ready on builds that send the signal.
+Retries can retain an earlier legacy marker. Keep each sale for all steps with valid markers.
+
+| Step | Milliseconds | Include when |
+| --- | --- | --- |
+| Order creation | `pos_time_since_checkout_started_ms` minus `pos_time_since_order_sync_completed_ms` | Both exist and checkout ≥ sync elapsed ≥ 0 |
+| Order sync to reader ready, including connection wait after sync | sync minus ready | `pos_time_since_order_sync_completed_ms` exists for this checkout and sync ≥ ready > 0 |
+| Reader preparation only | `milliseconds_from_order_sync_to_reader_ready` | Present and nonnegative |
+| Waiting for the card | ready minus tap | ready ≥ tap > 0 |
+| Processing through success | tap | tap > 0 |
+
+Preparation starts at the latest of order sync, reader connection and attempt start.
+Do not add `milliseconds_waiting_for_reader_connection` to it. Connection wait starts at the first customer
+interaction and can overlap order creation. If checkout reuses an order without a new sync, omit order creation
+and the inclusive sync-to-ready interval.
+
+iOS marks the tap when the SDK starts processing. Native Android marks it at capture start after confirmation
+and receipt lookup. Android therefore includes that work in waiting and excludes it from processing.
+Compare checkout to success or ready to success with equivalent ready signals across platforms.
 
 ## Roles M1
 
