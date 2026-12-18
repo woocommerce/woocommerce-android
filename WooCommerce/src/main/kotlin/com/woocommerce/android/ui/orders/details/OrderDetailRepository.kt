@@ -60,18 +60,15 @@ class OrderDetailRepository @Inject constructor(
 ) {
     suspend fun takeCreatedOrderForPayment(orderId: Long): Order? {
         val site = selectedSite.get()
-        val created = recentOrderCreations.take(site.localId(), orderId) {
+        return recentOrderCreations.take(site.localId(), orderId) {
             orderStore.getOrderByIdAndSite(orderId, site)
-        } ?: return null
-        return orderMapper.toAppModel(created)
+        }?.let { orderMapper.toAppModel(it) }
     }
 
     fun confirmCreatedOrderForPayment(orderId: Long) =
         recentOrderCreations.confirmPayment(selectedSite.get().localId(), orderId)
 
-    fun discardCreatedOrder(orderId: Long) {
-        recentOrderCreations.discard(selectedSite.get().localId(), orderId)
-    }
+    fun discardCreatedOrder(orderId: Long) = recentOrderCreations.discard(selectedSite.get().localId(), orderId)
 
     suspend fun fetchOrderById(orderId: Long): Order? {
         val result = withTimeoutOrNull(AppConstants.REQUEST_TIMEOUT) {

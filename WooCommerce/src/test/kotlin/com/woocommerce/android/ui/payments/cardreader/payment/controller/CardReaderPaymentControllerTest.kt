@@ -84,6 +84,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -273,9 +274,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     fun `given a retained intent, when the fetched total has changed, then never retry the original intent`() =
         testBlocking {
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
-            whenever(cardReaderManager.collectPayment(any())).thenReturn(
-                flow { emit(paymentFailedWithValidDataForRetry) }
-            )
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithValidDataForRetry))
             controller.start()
             val changed = Order.getEmptyOrder(Date(), Date()).copy(
                 id = ORDER_ID,
@@ -298,9 +297,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         testBlocking {
             whenever(orderRepository.takeCreatedOrderForPayment(ORDER_ID)).thenReturn(mockedOrder, null)
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
-            whenever(cardReaderManager.collectPayment(any())).thenReturn(
-                flow { emit(paymentFailedWithEmptyDataForRetry) }
-            )
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithEmptyDataForRetry))
             controller.start()
             controller.stop()
             whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(false)
@@ -316,9 +313,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     fun `given a failed payment with a retained intent, when the retry fetch fails, then stop collection`() =
         testBlocking {
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
-            whenever(cardReaderManager.collectPayment(any())).thenReturn(
-                flow { emit(paymentFailedWithValidDataForRetry) }
-            )
+            whenever(cardReaderManager.collectPayment(any())).thenReturn(flowOf(paymentFailedWithValidDataForRetry))
             controller.start()
             whenever(orderRepository.fetchOrderById(ORDER_ID)).thenReturn(null)
 

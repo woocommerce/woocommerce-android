@@ -9,7 +9,7 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 @Singleton
-class RecentOrderCreations internal constructor(private val now: () -> Long) {
+class RecentOrderCreations internal constructor(internal val elapsedRealtimeNanos: () -> Long) {
     @Inject constructor() : this(SystemClock::elapsedRealtimeNanos)
 
     private class Creation(val order: OrderEntity, val receivedAt: Long) {
@@ -19,10 +19,8 @@ class RecentOrderCreations internal constructor(private val now: () -> Long) {
 
     private val creations = mutableMapOf<Pair<LocalId, Long>, Creation>()
 
-    internal fun elapsedRealtimeNanos() = now()
-
     @Synchronized
-    internal fun record(order: OrderEntity, time: Long = now()) {
+    internal fun record(order: OrderEntity, time: Long = elapsedRealtimeNanos()) {
         creations.values.removeAll { !it.isFresh(time) }
         val key = order.localSiteId to order.orderId
         if (order.hasPaymentDetails() && order.isUnpaid()) {
@@ -56,16 +54,16 @@ class RecentOrderCreations internal constructor(private val now: () -> Long) {
             entry.claimed = true
             entry
         }
-        if (!creation.isFresh(now()) || creation.order != local()) return null
+        if (!creation.isFresh(elapsedRealtimeNanos()) || creation.order != local()) return null
         return synchronized(this) {
-            creation.order.takeIf { creations[key] === creation && creation.isFresh(now()) }
+            creation.order.takeIf { creations[key] === creation && creation.isFresh(elapsedRealtimeNanos()) }
         }
     }
 
     @Synchronized
     fun confirmPayment(siteId: LocalId, orderId: Long): Boolean {
         val creation = creations.remove(siteId to orderId) ?: return false
-        return creation.claimed && creation.isFresh(now())
+        return creation.claimed && creation.isFresh(elapsedRealtimeNanos())
     }
 
     private companion object {

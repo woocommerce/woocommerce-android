@@ -41,9 +41,7 @@ class WooPosTotalsRepository @Inject constructor(
 ) {
     private var orderCreationJob: Deferred<Result<Order>>? = null
 
-    fun discardCreatedOrder(orderId: Long) {
-        recentOrderCreations.discard(selectedSite.get().localId(), orderId)
-    }
+    fun discardCreatedOrder(orderId: Long) = recentOrderCreations.discard(selectedSite.get().localId(), orderId)
 
     suspend fun createOrderFromCartItems(
         itemClickedDataList: List<WooPosItemsViewModel.ItemClickedData>
