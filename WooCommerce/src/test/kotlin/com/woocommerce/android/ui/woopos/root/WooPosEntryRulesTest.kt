@@ -87,7 +87,7 @@ class WooPosEntryRulesTest {
         owner.isPaymentInProgress = true
 
         assertThat(WooPosEntryRules.entry(owner, shouldReopenPOS)).isEqualTo(Entry.BLOCK)
-        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
+        pending.confirm({ _, _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
     }
 
     @Test
@@ -99,7 +99,7 @@ class WooPosEntryRulesTest {
         pending.request(mock())
 
         val opened = mutableListOf<Intent>()
-        repeat(2) { pending.confirm({ _, approve -> approve() }) { opened += it } }
+        repeat(2) { pending.confirm({ _, _, approve -> approve() }) { opened += it.intent } }
 
         assertThat(opened).containsExactly(first)
     }
@@ -112,7 +112,7 @@ class WooPosEntryRulesTest {
 
         pending.dismiss()
 
-        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
+        pending.confirm({ _, _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
     }
 
     @Test
@@ -123,7 +123,7 @@ class WooPosEntryRulesTest {
 
         owner.state = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
 
-        pending.confirm({ _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
+        pending.confirm({ _, _, _ -> error("Unexpected approval request") }) { error("Unexpected exit") }
         assertThat(pending.target).isNull()
     }
 
@@ -134,13 +134,31 @@ class WooPosEntryRulesTest {
         pending.request(mock())
         var opened = false
 
-        pending.confirm({ _, approve ->
+        pending.confirm({ _, _, approve ->
             owner.isPaymentInProgress = true
             approve()
         }) { opened = true }
 
         assertThat(opened).isFalse()
         assertThat(pending.target).isNull()
+    }
+
+    @Test
+    fun `given a Cashier awaiting approval, when a payment starts and ends, then the old approval is invalid`() {
+        val owner = FakeOwner(WooPosAccessSessionState.Unlocked(WooPosLocalRole.CASHIER))
+        val pending = WooPosEntryRules.PendingEntry(owner)
+        pending.request(mock())
+        lateinit var approve: () -> Unit
+        pending.confirm({ _, _, callback -> approve = callback }) { error("Stale exit") }
+
+        owner.isPaymentInProgress = true
+        pending.dismiss()
+        owner.isPaymentInProgress = false
+        val next = mock<Intent>()
+        pending.request(next)
+        approve()
+
+        assertThat(pending.target).isSameAs(next)
     }
 
     @Test

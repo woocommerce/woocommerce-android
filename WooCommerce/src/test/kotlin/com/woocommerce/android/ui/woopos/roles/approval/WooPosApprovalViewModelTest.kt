@@ -129,7 +129,7 @@ class WooPosApprovalViewModelTest {
         val target = mock<Intent>()
         val opened = mutableListOf<Intent>()
         pending.request(target)
-        pending.confirm(viewModel::requestApproval) { opened += it }
+        pending.confirm(viewModel::requestApproval) { opened += it.intent }
         runCurrent()
 
         assertThat(viewModel.state.value?.action).isEqualTo(WooPosApprovalAction.Exit)
@@ -151,13 +151,13 @@ class WooPosApprovalViewModelTest {
             val pending = pendingEntry()
             val opened = mutableListOf<Intent>()
             pending.request(mock())
-            pending.confirm(viewModel::requestApproval) { opened += it }
+            pending.confirm(viewModel::requestApproval) { opened += it.intent }
             runCurrent()
             viewModel.dismiss()
 
             val next = mock<Intent>()
             pending.request(next)
-            pending.confirm(viewModel::requestApproval) { opened += it }
+            pending.confirm(viewModel::requestApproval) { opened += it.intent }
             runCurrent()
             viewModel.enter(ADMIN_PIN)
             runCurrent()

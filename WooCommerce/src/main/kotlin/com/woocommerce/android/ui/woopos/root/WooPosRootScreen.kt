@@ -16,7 +16,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +39,7 @@ import androidx.navigation.compose.rememberNavController
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWindow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
@@ -147,7 +147,7 @@ private fun WooPosContent(
         hasBlockingDialog = approvalState != null || hasPendingEntry,
     ) { isReminderVisible ->
         CompositionLocalProvider(
-            LocalWooPosHomeBarcodeInputBlocked provides (isReminderVisible || hasPendingEntry),
+            LocalWooPosHomeBarcodeInputBlocked provides (isReminderVisible || hasPendingEntry || approvalState != null),
             LocalWooPosRequestApproval provides { action, perform ->
                 approvalViewModel.requestApproval(action, perform)
             },
@@ -171,7 +171,7 @@ private fun WooPosContent(
                     }
                 }
             )
-            key(hasPendingEntry) { WooPosRootExitConfirmation(activity, homeViewModel) }
+            WooPosRootExitConfirmation(activity, homeViewModel, approvalViewModel::requestApproval)
         }
         if (!locked) {
             WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
@@ -180,35 +180,42 @@ private fun WooPosContent(
 }
 
 @Composable
-private fun WooPosRootExitConfirmation(activity: WooPosActivity, homeViewModel: WooPosHomeViewModel) {
+private fun WooPosRootExitConfirmation(
+    activity: WooPosActivity,
+    homeViewModel: WooPosHomeViewModel,
+    requestApproval: (WooPosApprovalAction, () -> Unit, () -> Unit) -> Unit,
+) {
     val homeState by homeViewModel.state.collectAsState()
     val fromHome = homeState.dialogState == WooPosHomeState.DialogState.ExitConfirmationDialog
     val pending = activity.pendingEntry
-    val requestApproval = LocalWooPosRequestApproval.current
     val dismissHome = {
         if (fromHome) homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitConfirmationDialogDismissed)
     }
-    WooPosExitConfirmationDialog(
-        isVisible = fromHome || pending.target != null,
-        title = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.title),
-        message = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.message),
-        dismissButtonText = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.confirmButton),
-        onDismissRequest = {
-            pending.dismiss()
-            dismissHome()
-        },
-        onExit = {
-            if (pending.target != null) {
-                dismissHome()
-                pending.confirm(requestApproval) { target ->
-                    homeViewModel.onExitConfirmed()
-                    activity.finishAuthorizedExit(target)
+    if (!fromHome && pending.target == null) return
+    val dismiss = {
+        pending.dismiss()
+        dismissHome()
+    }
+    WooPosDialogWindow(onDismissRequest = dismiss) {
+        WooPosExitConfirmationDialog(
+            isVisible = true,
+            title = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.title),
+            message = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.message),
+            dismissButtonText = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.confirmButton),
+            onDismissRequest = dismiss,
+            onExit = {
+                if (pending.target != null) {
+                    dismissHome()
+                    pending.confirm(requestApproval) { target ->
+                        homeViewModel.onExitConfirmed()
+                        activity.finishAuthorizedExit(target)
+                    }
+                } else if (fromHome) {
+                    homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
                 }
-            } else if (fromHome) {
-                homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
             }
-        }
-    )
+        )
+    }
 }
 
 @Composable

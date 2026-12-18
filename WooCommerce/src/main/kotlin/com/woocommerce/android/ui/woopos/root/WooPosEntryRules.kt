@@ -34,26 +34,38 @@ internal object WooPosEntryRules {
     private fun Owner.canConfirmExit() = canRequestExit() && !isPaymentInProgress
 
     class PendingEntry(private val owner: Owner) {
-        var target by mutableStateOf<Intent?>(null)
-            private set
+        class Request(val intent: Intent, val resumeReceiver: ((Boolean) -> Unit)?)
 
-        fun request(intent: Intent) {
-            if (target == null) target = intent
+        private var pending by mutableStateOf<Request?>(null)
+        private var approving: Request? = null
+        val target get() = pending?.intent
+
+        fun request(intent: Intent, resumeReceiver: ((Boolean) -> Unit)? = null): Boolean {
+            if (pending != null || approving != null) return false
+            pending = Request(intent, resumeReceiver)
+            return true
         }
 
         fun dismiss() {
-            target = null
+            val request = pending ?: approving
+            pending = null
+            approving = null
+            request?.resumeReceiver?.invoke(false)
         }
 
         fun confirm(
-            requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
-            onApproved: (Intent) -> Unit,
+            requestApproval: (WooPosApprovalAction, () -> Unit, () -> Unit) -> Unit,
+            onApproved: (Request) -> Unit,
         ) {
-            val intent = target ?: return
-            dismiss()
-            if (!owner.canConfirmExit()) return
-            requestApproval(WooPosApprovalAction.Exit) {
-                if (owner.canConfirmExit()) onApproved(intent)
+            val request = pending ?: return
+            if (!owner.canConfirmExit()) return dismiss()
+            pending = null
+            approving = request
+            requestApproval(WooPosApprovalAction.Exit, ::dismiss) {
+                if (approving === request) {
+                    approving = null
+                    if (owner.canConfirmExit()) onApproved(request) else request.resumeReceiver?.invoke(false)
+                }
             }
         }
     }
