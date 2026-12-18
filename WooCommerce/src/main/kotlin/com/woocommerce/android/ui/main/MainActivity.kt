@@ -172,7 +172,6 @@ class MainActivity :
     companion object {
         private const val MAGIC_LOGIN = "magic-login"
 
-        private const val KEY_PENDING_POS_SHARE = "pending-pos-share"
         private const val KEY_BOTTOM_NAV_POSITION = "key-bottom-nav-position"
         private const val KEY_UNFILLED_ORDER_COUNT = "unfilled-order-count"
 
@@ -391,10 +390,6 @@ class MainActivity :
         // Drop stale main-flow state when no site is selected so login can take over cleanly.
         val bundle = if (SelectedSite.hasSelectedSiteId(this)) savedInstanceState else null
         super.onCreate(bundle)
-        if (savedInstanceState?.getBoolean(KEY_PENDING_POS_SHARE) == true) {
-            finish()
-            return
-        }
         ChromeCustomTabUtils.registerForPartialTabUsage(this)
         restoredContentState = savedInstanceState?.takeIf { it.containsKey(KEY_BOTTOM_NAV_POSITION) }
 
@@ -599,9 +594,6 @@ class MainActivity :
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        if (resolvingPOSLaunch.value && WooPosActivity.isImageShare(intent)) {
-            outState.putBoolean(KEY_PENDING_POS_SHARE, true)
-        }
         if (::binding.isInitialized) {
             outState.putInt(KEY_BOTTOM_NAV_POSITION, binding.bottomNav.currentPosition.id)
             outState.putInt(KEY_UNFILLED_ORDER_COUNT, unfilledOrderCount)
