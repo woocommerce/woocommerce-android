@@ -2,11 +2,11 @@ package com.woocommerce.android.e2e.screens.mystore
 
 import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.assertion.ViewAssertions
 import androidx.test.espresso.matcher.ViewMatchers
@@ -87,6 +87,7 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
         composeTestRule: ComposeTestRule
     ): DashboardScreen {
         composeTestRule.onNodeWithTag(DashboardStatsTestTags.DASHBOARD_TOP_PERFORMERS_CARD)
+            .performScrollTo()
             .assertIsDisplayed()
 
         for (i in 0 until topPerformersJSONArray.length()) {
@@ -105,7 +106,6 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
         waitUntil(timeoutMillis = 10_000) {
             onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
-        scrollToNodeThatMatches(hasText(text), requireFullVisibility = false)
-        onNodeWithText(text).assertIsDisplayed()
+        onNodeWithText(text).performScrollTo().assertIsDisplayed()
     }
 }
