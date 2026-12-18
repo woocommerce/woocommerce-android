@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +24,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -118,11 +117,10 @@ private fun WooPosCouponsSearchScreen(
                         WooPosErrorScreen(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = WooPosSpacing.Medium.value)
-                                .verticalScroll(rememberScrollState())
                                 .imePadding(),
                             message = stringResource(id = R.string.woopos_search_coupons_error_title),
                             reason = stringResource(id = R.string.woopos_search_items_error_description),
+                            iconSize = WooPosComponentSize.Small.value,
                             primaryButton = WooPosErrorScreenButtonState(
                                 text = stringResource(id = R.string.woopos_products_loading_error_retry_button),
                                 click = { onUIEvent(WooPosCouponsSearchUiEvent.LoadingErrorRetryButtonClicked) }

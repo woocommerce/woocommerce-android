@@ -16,24 +16,27 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,12 +71,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
@@ -85,6 +89,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCor
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
@@ -94,6 +99,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrBut
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
@@ -159,20 +165,10 @@ private fun WooPosRefundState.Content.asSelectionStep(): WooPosRefundState.Conte
     return copy(step = WooPosRefundState.Content.RefundStep.SelectItems)
 }
 
-private fun WooPosRefundState?.isNonCancelableModal(): Boolean {
-    return this is WooPosRefundState.Content && step.isNonCancelable()
-}
-
 private fun WooPosRefundState.hasPendingChanges(): Boolean {
     val content = this as? WooPosRefundState.Content ?: return false
     val allItemIds = content.refundableItems.map { it.uniqueId }.toSet()
     return content.refundReason.isNotBlank() || content.selectedItemIds != allItemIds
-}
-
-private enum class RefundHeaderNavigationIcon {
-    Back,
-    Close,
-    None
 }
 
 @Composable
@@ -243,20 +239,18 @@ fun WooPosIssueRefundScreen(
     }
 
     val selectionState = state.toSelectionLayerState(lastSelectionContent)
-    val modalState = state.toModalState()
-    val modalIsProcessing = modalState.isNonCancelableModal()
-
-    val handleCancelRefundFlow: () -> Unit = {
-        val currentState = state
-        if (currentState is WooPosRefundState.Content && !currentState.step.isNonCancelable()) {
-            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-            handleDismiss()
-        } else if (!modalIsProcessing) {
-            handleDismiss()
+    val locked = LocalWooPosLocked.current
+    val modalState = when (val modal = state.toModalState()) {
+        is WooPosRefundState.Error -> if (viewModel.canSubmitRefund()) {
+            modal
+        } else {
+            modal.copy(recovery = WooPosRefundState.Recovery.None)
         }
+        else -> modal
     }
+    val modalDismissBlocked = !viewModel.onDismissRequest()
 
-    val handleModalBack: () -> Unit = {
+    val handleModalBack: () -> Unit = back@{
         when (val currentState = state) {
             is WooPosRefundState.Content -> when (currentState.step) {
                 WooPosRefundState.Content.RefundStep.SelectItems ->
@@ -268,10 +262,13 @@ fun WooPosIssueRefundScreen(
                 WooPosRefundState.Content.RefundStep.PreparingReader,
                 WooPosRefundState.Content.RefundStep.ReaderDisconnected,
                 is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-                    if (!currentState.step.isNonCancelable()) {
-                        viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-                        viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+                    if (!viewModel.onDismissRequest()) return@back
+                    if (!viewModel.canSubmitRefund()) {
+                        handleDismiss()
+                        return@back
                     }
+                    viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+                    viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
                 }
                 WooPosRefundState.Content.RefundStep.Processing,
                 WooPosRefundState.Content.RefundStep.ProcessingRefund,
@@ -279,14 +276,14 @@ fun WooPosIssueRefundScreen(
             }
             is WooPosRefundState.Error,
             is WooPosRefundState.RefundSuccess ->
-                handleCancelRefundFlow()
+                handleDismiss()
             is WooPosRefundState.Loading,
             is WooPosRefundState.NoRefundableItems ->
                 handleDismiss()
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !locked) {
         if (modalState != null) {
             handleModalBack()
         } else {
@@ -309,16 +306,16 @@ fun WooPosIssueRefundScreen(
         )
     }
 
-    if (modalState != null) {
+    if (!locked && modalState != null) {
         Dialog(
             onDismissRequest = {
-                if (!modalIsProcessing) {
+                if (!modalDismissBlocked) {
                     handleModalBack()
                 }
             },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                dismissOnBackPress = !modalIsProcessing,
+                dismissOnBackPress = !modalDismissBlocked,
                 dismissOnClickOutside = false,
                 decorFitsSystemWindows = false,
             )
@@ -335,8 +332,8 @@ fun WooPosIssueRefundScreen(
                     orderId = orderId,
                     onDismiss = { handleDismiss() },
                     onModalBack = handleModalBack,
-                    onCancelRefundFlow = handleCancelRefundFlow,
-                    closeButtonEnabled = !modalIsProcessing,
+                    onCancelRefundFlow = { handleDismiss() },
+                    closeButtonEnabled = !modalDismissBlocked,
                     onEvent = viewModel::onUIEvent,
                     onNavigationEvent = onNavigationEvent,
                     contentInsetsModifier = Modifier
@@ -371,10 +368,12 @@ private fun MatchDialogSystemBarsAppearanceToTheme() {
 
 @Composable
 private fun RefundCardReaderConnectionDialog(
+    isVisible: Boolean,
     onDismiss: () -> Unit,
     onConnectionSuccess: () -> Unit,
 ) {
     WooPosCardReaderConnectionDialog(
+        isVisible = isVisible,
         onDismiss = onDismiss,
         onConnectionSuccess = onConnectionSuccess,
     )
@@ -394,11 +393,12 @@ private fun RefundSelectionLayer(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        RefundScreenHeader(
-            title = resolveToolbarTitle(state),
-            onNavigationIconClicked = onDismiss,
-            closeButtonEnabled = true,
-            navigationIcon = RefundHeaderNavigationIcon.Back,
+        WooPosModalHeaderRow(
+            header = WooPosModalHeader.Back(
+                back = WooPosModalHeader.Action(onClick = onDismiss),
+                title = resolveToolbarTitle(state),
+            ),
+            modifier = Modifier.padding(WooPosSpacing.Small.value),
         )
 
         Column(
@@ -486,21 +486,13 @@ private fun RefundModalLayer(
                 .background(MaterialTheme.colorScheme.surface)
                 .then(contentInsetsModifier)
         ) {
-            val navigationIcon = state.modalNavigationIcon()
-            // Only the review step shows its title in the toolbar (to mirror the selection step);
-            // the other modal steps render their own heading inside the content.
-            val modalTitle = (state as? WooPosRefundState.Content)
-                ?.takeIf { it.step == WooPosRefundState.Content.RefundStep.ReviewRefund }
-                ?.let { resolveToolbarTitle(it) }
-            RefundScreenHeader(
-                title = modalTitle,
-                onNavigationIconClicked = when (navigationIcon) {
-                    RefundHeaderNavigationIcon.Back -> onModalBack
-                    RefundHeaderNavigationIcon.Close -> onCancelRefundFlow
-                    RefundHeaderNavigationIcon.None -> ({})
-                },
-                closeButtonEnabled = closeButtonEnabled,
-                navigationIcon = navigationIcon,
+            WooPosModalHeaderRow(
+                header = state.refundModalHeader(
+                    reviewTitle = stringResource(R.string.woopos_orders_review_refund),
+                    back = WooPosModalHeader.Action(onClick = onModalBack),
+                    close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
+                ),
+                modifier = Modifier.padding(WooPosSpacing.Small.value),
             )
 
             Column(
@@ -544,6 +536,7 @@ private fun RefundModalLayer(
                     state = state,
                     onDismiss = onDismiss,
                     onCancelRefundFlow = onCancelRefundFlow,
+                    cancelButtonEnabled = closeButtonEnabled,
                     onEvent = onEvent,
                     onConnectReaderClicked = handleConnectReaderClicked,
                     onNavigationEvent = onNavigationEvent,
@@ -552,15 +545,14 @@ private fun RefundModalLayer(
             }
         }
 
-        if (showCardReaderConnectionDialog) {
-            RefundCardReaderConnectionDialog(
-                onDismiss = { showCardReaderConnectionDialog = false },
-                onConnectionSuccess = {
-                    showCardReaderConnectionDialog = false
-                    onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
-                }
-            )
-        }
+        RefundCardReaderConnectionDialog(
+            isVisible = showCardReaderConnectionDialog,
+            onDismiss = { showCardReaderConnectionDialog = false },
+            onConnectionSuccess = {
+                showCardReaderConnectionDialog = false
+                onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
+            }
+        )
     }
 }
 
@@ -583,111 +575,11 @@ private fun RefundPaymentInProgressContent(
 @Composable
 private fun resolveToolbarTitle(state: WooPosRefundState): String? {
     return when (state) {
-        is WooPosRefundState.Loading ->
-            stringResource(R.string.woopos_orders_select_items_to_refund)
-        is WooPosRefundState.Content -> when (state.step) {
-            WooPosRefundState.Content.RefundStep.SelectItems ->
-                stringResource(R.string.woopos_orders_select_items_to_refund)
-            WooPosRefundState.Content.RefundStep.ReviewRefund ->
-                stringResource(R.string.woopos_orders_review_refund)
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.Processing ->
-                stringResource(R.string.woopos_orders_confirm_refund_title, state.formattedTotal)
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> null
-        }
+        is WooPosRefundState.Loading,
+        is WooPosRefundState.Content -> stringResource(R.string.woopos_orders_select_items_to_refund)
         is WooPosRefundState.Error,
         is WooPosRefundState.NoRefundableItems,
         is WooPosRefundState.RefundSuccess -> null
-    }
-}
-
-private fun WooPosRefundState.modalNavigationIcon(): RefundHeaderNavigationIcon {
-    return when (this) {
-        is WooPosRefundState.Content -> when (step) {
-            WooPosRefundState.Content.RefundStep.ReviewRefund,
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund ->
-                if (step.isNonCancelable()) {
-                    RefundHeaderNavigationIcon.None
-                } else {
-                    RefundHeaderNavigationIcon.Back
-                }
-            WooPosRefundState.Content.RefundStep.SelectItems,
-            WooPosRefundState.Content.RefundStep.Processing,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> RefundHeaderNavigationIcon.None
-        }
-        is WooPosRefundState.Error,
-        is WooPosRefundState.RefundSuccess -> RefundHeaderNavigationIcon.Close
-        is WooPosRefundState.Loading,
-        is WooPosRefundState.NoRefundableItems -> RefundHeaderNavigationIcon.None
-    }
-}
-
-@Composable
-private fun RefundScreenHeader(
-    title: String?,
-    onNavigationIconClicked: () -> Unit,
-    modifier: Modifier = Modifier,
-    closeButtonEnabled: Boolean = true,
-    navigationIcon: RefundHeaderNavigationIcon = RefundHeaderNavigationIcon.Close,
-) {
-    val closeContentDescription = stringResource(R.string.close)
-    val backContentDescription = stringResource(R.string.back)
-    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(WooPosComponentSize.XSmall.value),
-    ) {
-        when (navigationIcon) {
-            RefundHeaderNavigationIcon.Back -> {
-                WooPosBackButton(
-                    contentDescription = backContentDescription,
-                    onClick = onNavigationIconClicked,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WooPosSpacing.Small.value)
-                )
-            }
-            RefundHeaderNavigationIcon.Close -> {
-                IconButton(
-                    onClick = onNavigationIconClicked,
-                    enabled = closeButtonEnabled,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WooPosSpacing.Small.value)
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_close_24dp),
-                        contentDescription = closeContentDescription,
-                        modifier = Modifier.size(WooPosIconSize.Large.value),
-                    )
-                }
-            }
-            RefundHeaderNavigationIcon.None -> Unit
-        }
-
-        if (title != null) {
-            WooPosText(
-                text = title,
-                style = if (isPhone) WooPosTypography.BodyLarge else WooPosTypography.Heading,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                maxLines = if (isPhone) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = WooPosComponentSize.XSmall.value)
-            )
-        }
     }
 }
 
@@ -696,6 +588,7 @@ private fun RefundScreenButtons(
     state: WooPosRefundState,
     onDismiss: () -> Unit,
     onCancelRefundFlow: () -> Unit,
+    cancelButtonEnabled: Boolean = true,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -713,6 +606,7 @@ private fun RefundScreenButtons(
             is WooPosRefundState.Content -> RefundContentStepButtons(
                 state = state,
                 onCancelRefundFlow = onCancelRefundFlow,
+                cancelButtonEnabled = cancelButtonEnabled,
                 onEvent = onEvent,
                 onConnectReaderClicked = onConnectReaderClicked,
             )
@@ -742,6 +636,7 @@ private fun RefundScreenButtons(
 private fun RefundContentStepButtons(
     state: WooPosRefundState.Content,
     onCancelRefundFlow: () -> Unit,
+    cancelButtonEnabled: Boolean,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
 ) {
@@ -788,7 +683,7 @@ private fun RefundContentStepButtons(
         }
         WooPosRefundState.Content.RefundStep.PreparingReader,
         is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-            if (!state.step.isNonCancelable()) {
+            if (cancelButtonEnabled) {
                 WooPosOutlinedButton(
                     text = stringResource(R.string.cancel),
                     onClick = onCancelRefundFlow,
@@ -1070,45 +965,45 @@ private fun ErrorContent(
     errorState: WooPosRefundState.Error,
     modifier: Modifier = Modifier,
 ) {
-    val title = when (errorState.errorType) {
-        WooPosRefundState.Error.ErrorType.Loading ->
-            stringResource(R.string.woopos_refund_loading_error_title)
-        WooPosRefundState.Error.ErrorType.Processing ->
-            stringResource(R.string.woopos_refund_creating_error_title)
-    }
+    val title = stringResource(errorState.title)
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            modifier = Modifier.size(WooPosComponentSize.Small.value),
-            imageVector = com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons.ErrorX,
-            contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
-            tint = WooPosTheme.colors.unspecified,
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
+                imageVector = com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons.ErrorX,
+                contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
+                tint = WooPosTheme.colors.unspecified,
+            )
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
 
-        WooPosText(
-            text = title,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+            WooPosText(
+                text = title,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-        WooPosText(
-            text = errorState.message.ifBlank {
-                stringResource(R.string.woopos_refund_error_subtitle)
-            },
-            style = WooPosTypography.BodyLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+            WooPosText(
+                text = errorState.message.ifBlank {
+                    stringResource(R.string.woopos_refund_error_subtitle)
+                },
+                style = WooPosTypography.BodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
@@ -1392,8 +1287,10 @@ private fun ReviewRefundContent(
 ) {
     val rowModifier = Modifier.padding(horizontal = WooPosSpacing.Small.value)
     Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = WooPosSpacing.Medium.value),
+        verticalArrangement = Arrangement.Top,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),

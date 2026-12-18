@@ -31,13 +31,16 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
@@ -45,6 +48,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,6 +63,7 @@ import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalPhoneContent
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalState
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalTabletContent
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosForgotPINState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreen
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenUIEvent
@@ -95,6 +102,60 @@ class WooPosPINViewportTest {
 
     @Test
     fun tabletPortraitKeypadsFitAcrossTextSizes() = assertViewport(SIZES[5])
+
+    @Test
+    fun forgotPINOverlayCoversBothSystemBars() {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 60, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+            .build()
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                WooPosTheme {
+                    WooPosLockScreen(
+                        state = WooPosLockScreenState(isLocked = true, forgotPIN = WooPosForgotPINState.CONFIRMING),
+                        onUIEvent = {},
+                    )
+                }
+            }
+        }
+
+        val overlay = hasContentDescription(context.getString(R.string.woopos_roles_dialog_background))
+        val root = composeTestRule.onNode(isRoot() and hasAnyDescendant(overlay))
+        assertThat(composeTestRule.onNode(overlay).getUnclippedBoundsInRoot())
+            .isEqualTo(root.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun regularLockScreenKeepsTheIntroOutsideAScrollingViewport() {
+        setScenarioContent(mutableStateOf(Scenario(SIZES[1], 1f, Flow.LOCK)))
+
+        val title = hasText(context.getString(R.string.woopos_lock_enter_pin))
+        val dots = hasContentDescription(context.getString(R.string.woopos_lock_pin_entry))
+        composeTestRule.onAllNodes((title or dots) and !hasAnyAncestor(hasScrollAction())).assertCountEquals(2)
+    }
+
+    @Test
+    fun shortLockScreenKeepsDotsAndKeysVisibleWithForgotPINBelow() {
+        val scenario = Scenario(DpSize(490.dp, 300.dp), 2f, Flow.LOCK)
+        val digits = mutableStateOf(0)
+        setScenarioContent(mutableStateOf(scenario)) {
+            WooPosLockScreen(
+                state = WooPosLockScreenState(isLocked = true, enteredDigits = digits.value),
+                onUIEvent = { if (it is WooPosLockScreenUIEvent.DigitTapped) digits.value++ },
+            )
+        }
+
+        val dots = composeTestRule.onNodeWithContentDescription(context.getString(R.string.woopos_lock_pin_entry))
+        assertThat(dots.getUnclippedBoundsInRoot().height.value).isCloseTo(PIN_DOT_SIZE.value, offset(1f))
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_lock_enter_pin)).performScrollTo()
+        composeTestRule.onNodeWithText("1").performTouchInput { click() }
+        composeTestRule.runOnIdle { assertThat(digits.value).isEqualTo(1) }
+        val visibleDots = dots.fetchSemanticsNode()
+        assertThat(visibleDots.boundsInRoot.height)
+            .isCloseTo(visibleDots.layoutInfo.height.toFloat(), offset(2f))
+        assertCompleteKeypad(scenario)
+    }
 
     @Test
     fun narrowCompactLockScreenKeepsDeleteSeparateFromForgotPIN() {
@@ -187,6 +248,13 @@ class WooPosPINViewportTest {
         assertApprovalHeadingIsReadable(current)
         assertSingleColumn(current)
         val originalBounds = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
+        if (current.fontScale == 1f) {
+            val width = assertThat(originalBounds.width.value).describedAs("Key size for %s", current)
+            when (current.size) {
+                SIZES[1] -> width.isCloseTo(72f, offset(1f))
+                SIZES[4] -> width.isCloseTo(90f, offset(1f))
+            }
+        }
         for (phase in 1..2) {
             composeTestRule.runOnIdle { scenario.value = current.copy(phase = phase) }
             assertCompleteKeypad(current.copy(phase = phase))

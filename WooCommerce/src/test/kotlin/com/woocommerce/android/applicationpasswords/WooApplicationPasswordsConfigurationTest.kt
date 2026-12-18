@@ -2,8 +2,6 @@ package com.woocommerce.android.applicationpasswords
 
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.util.BuildConfigWrapper
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -18,13 +16,10 @@ class WooApplicationPasswordsConfigurationTest {
     private val appPrefs: AppPrefsWrapper = mock {
         on { jetpackAppPasswordsEnabled } doReturn true
     }
-    private val featureFlagRepository: FeatureFlagRepository = mock {
-        on { isEnabled(FeatureFlag.APP_PASSWORDS_FOR_JETPACK_SITES) } doReturn true
-    }
     private val buildConfigWrapper: BuildConfigWrapper = mock()
 
     private val configuration by lazy {
-        WooApplicationPasswordsConfiguration(appPrefs, featureFlagRepository, buildConfigWrapper)
+        WooApplicationPasswordsConfiguration(appPrefs, buildConfigWrapper)
     }
 
     @Test

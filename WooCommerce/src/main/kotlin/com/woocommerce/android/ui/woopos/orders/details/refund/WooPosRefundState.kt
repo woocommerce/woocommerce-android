@@ -94,6 +94,7 @@ sealed class WooPosRefundState {
 
     @Immutable
     data class Error(
+        @StringRes val title: Int,
         val message: String,
         val errorType: ErrorType,
         val recovery: Recovery = Recovery.Retry,

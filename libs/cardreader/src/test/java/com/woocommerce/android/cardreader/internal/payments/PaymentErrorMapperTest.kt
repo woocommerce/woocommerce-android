@@ -96,6 +96,15 @@ class PaymentErrorMapperTest : CardReaderBaseUnitTest() {
     }
 
     @Test
+    fun `when STRIPE_API_CONNECTION_ERROR Terminal exception thrown, then NO_NETWORK type returned`() {
+        whenever(terminalException.errorCode).thenReturn(TerminalErrorCode.STRIPE_API_CONNECTION_ERROR)
+
+        val result = mapper.mapTerminalError(mock(), terminalException)
+
+        assertThat(result.type).isEqualTo(NoNetwork)
+    }
+
+    @Test
     fun `when other Terminal exception thrown, then GENERIC_ERROR type returned`() {
         whenever(terminalException.errorCode).thenReturn(mock())
 

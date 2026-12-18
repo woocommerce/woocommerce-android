@@ -982,8 +982,6 @@ class WooPosTotalsViewModelTest {
         assertThat(state.readerStatus).isNotNull()
         with(state.readerStatus as WooPosTotalsViewState.ReaderStatus.Disconnected) {
             assertThat(title).isEqualTo("Reader not connected")
-            assertThat(subtitle).isEqualTo("To process this payment, please connect your reader.")
-            assertThat(actionButtonLabel).isEqualTo("Connect to reader")
         }
     }
 
@@ -1574,6 +1572,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             val state = vm.state.value as WooPosTotalsViewState.PaymentFailed
+            verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Unconfirmed))
             assertThat(state.title).isEqualTo("Payment not confirmed")
             assertThat(state.subtitle).isEqualTo("The card may already have been charged.")
             assertThat(state.retryPaymentButtonLabel).isEqualTo("Check payment status")
@@ -4198,10 +4197,6 @@ class WooPosTotalsViewModelTest {
     ): WooPosTotalsViewModel {
         whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title))
             .thenReturn("Reader not connected")
-        whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_subtitle))
-            .thenReturn("To process this payment, please connect your reader.")
-        whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_cta_button_label))
-            .thenReturn("Connect to reader")
         whenever(resourceProvider.getString(R.string.woopos_totals_reader_getting_ready))
             .thenReturn("Getting ready")
         whenever(resourceProvider.getString(R.string.woopos_totals_reader_checking_order))

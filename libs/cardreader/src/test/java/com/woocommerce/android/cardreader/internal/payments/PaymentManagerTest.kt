@@ -630,6 +630,37 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         }
 
     @Test
+    fun `given confirmed Interac, when a successful refresh has an unknown method, then Interac is retained`() =
+        testBlocking {
+            assertRecoveredInterac(createPaymentIntent(SUCCEEDED))
+        }
+
+    @Test
+    fun `given confirmed Interac, when a successful refresh omits the method, then Interac is retained`() =
+        testBlocking {
+            val refreshed = mock<PaymentIntent>()
+            whenever(refreshed.status).thenReturn(SUCCEEDED)
+
+            assertRecoveredInterac(refreshed)
+        }
+
+    private suspend fun assertRecoveredInterac(refreshed: PaymentIntent) {
+        val intent = createPaymentIntent(REQUIRES_CAPTURE, interacPresentDetails = StripeCard())
+        whenever(intent.clientSecret).thenReturn("secret")
+        whenever(processPaymentIntentAction.processPaymentIntent(anyOrNull()))
+            .thenReturn(ProcessPaymentIntentStatus.Success(intent))
+        whenever(cardReaderStore.capturePaymentIntent(any(), anyString()))
+            .thenReturn(CapturePaymentResponse.Error.ServerError(""))
+        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(refreshed)
+
+        val result = manager.acceptPayment(createPaymentInfo()).toList()
+
+        assertThat(result.filterIsInstance<ProcessingPaymentCompleted>())
+            .containsExactly(ProcessingPaymentCompleted(PaymentMethodType.INTERAC_PRESENT))
+        assertThat(result.last()).isInstanceOf(PaymentCompleted::class.java)
+    }
+
+    @Test
     fun `given ambiguous capture error and refreshed intent canceled, when capturing payment, then error emitted`() =
         testBlocking {
             val result = captureFailingWith(CapturePaymentResponse.Error.ServerError(""), CANCELED)

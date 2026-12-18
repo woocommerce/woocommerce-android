@@ -50,7 +50,8 @@ internal class PaymentErrorMapper {
             TerminalErrorCode.CARD_READ_TIMED_OUT -> CardReadTimeOut
             TerminalErrorCode.NOT_CONNECTED_TO_READER -> ReaderNotConnected
             TerminalErrorCode.DECLINED_BY_STRIPE_API -> mapDeclinedByStripeApiError(exception)
-            TerminalErrorCode.REQUEST_TIMED_OUT -> NoNetwork
+            TerminalErrorCode.REQUEST_TIMED_OUT,
+            TerminalErrorCode.STRIPE_API_CONNECTION_ERROR -> NoNetwork
             TerminalErrorCode.TAP_TO_PAY_NFC_DISABLED -> NfcDisabled
             TerminalErrorCode.TAP_TO_PAY_UNSUPPORTED_DEVICE,
             TerminalErrorCode.TAP_TO_PAY_DEVICE_TAMPERED,
