@@ -45,11 +45,15 @@ internal fun OrderDetailCustomAmountsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_AMOUNTS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_custom_amounts_header),
-            titleTag = OrderDetailTestTags.CUSTOM_AMOUNTS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_AMOUNTS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_custom_amounts_header),
+                titleTag = OrderDetailTestTags.CUSTOM_AMOUNTS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -110,11 +114,15 @@ internal fun OrderDetailShippingLinesSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.SHIPPING_LINES_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_shipping_header),
-            titleTag = OrderDetailTestTags.SHIPPING_LINES_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.SHIPPING_LINES_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_shipping_header),
+                titleTag = OrderDetailTestTags.SHIPPING_LINES_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -160,11 +168,15 @@ internal fun OrderDetailSubscriptionsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.SUBSCRIPTIONS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_subscription),
-            titleTag = OrderDetailTestTags.SUBSCRIPTIONS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.SUBSCRIPTIONS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_subscription),
+                titleTag = OrderDetailTestTags.SUBSCRIPTIONS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -236,11 +248,15 @@ internal fun OrderDetailGiftCardsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.GIFT_CARDS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_gift_card),
-            titleTag = OrderDetailTestTags.GIFT_CARDS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.GIFT_CARDS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_gift_card),
+                titleTag = OrderDetailTestTags.GIFT_CARDS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -275,11 +291,15 @@ internal fun OrderDetailAttributionSection(
     state: OrderDetailAttributionUiState,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ATTRIBUTION_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_attribution_header).uppercase(),
-            titleTag = OrderDetailTestTags.ATTRIBUTION_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ATTRIBUTION_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_attribution_header).uppercase(),
+                titleTag = OrderDetailTestTags.ATTRIBUTION_TITLE,
+            )
+        },
+    ) {
         OrderDetailKeyValueRow(
             label = stringResource(R.string.order_detail_attribution_origin),
             value = state.originLabel,

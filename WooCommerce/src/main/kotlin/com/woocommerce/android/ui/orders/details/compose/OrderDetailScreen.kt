@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.orders.details.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -133,10 +132,9 @@ private fun OrderDetailContentList(
         contentPadding = PaddingValues(
             start = horizontalContentPadding,
             end = horizontalContentPadding,
-            top = WooTheme.spacing.space3,
+            top = 0.dp,
             bottom = WooTheme.spacing.space5,
         ),
-        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space3),
         modifier = Modifier
             .fillMaxSize()
             .testTag(OrderDetailTestTags.ORDER_DETAIL_CONTAINER),
@@ -184,8 +182,19 @@ private fun LazyListScope.orderSummarySections(
             OrderDetailShippingLinesSection(items = content.shippingLines)
         }
     }
+    val hasNoProductsOrAmounts = content.products == null &&
+        content.customAmounts.isEmpty() &&
+        content.shippingLines.isEmpty()
     item(key = "custom_fields") {
-        OrderDetailCustomFieldsCard(onCustomFieldsClicked = callbacks.onCustomFieldsClicked)
+        OrderDetailCustomFieldsCard(
+            onCustomFieldsClicked = callbacks.onCustomFieldsClicked,
+            isStandalone = hasNoProductsOrAmounts,
+            modifier = if (hasNoProductsOrAmounts) {
+                Modifier.padding(top = WooTheme.spacing.space3)
+            } else {
+                Modifier
+            },
+        )
     }
 }
 

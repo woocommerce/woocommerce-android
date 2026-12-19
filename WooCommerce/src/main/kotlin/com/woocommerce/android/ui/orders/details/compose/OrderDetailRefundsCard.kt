@@ -27,11 +27,15 @@ internal fun OrderDetailRefundsCard(
     onViewRefundedProductsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.REFUNDS_CARD)) {
-        OrderDetailSectionHeader(
-            title = state.title,
-            titleTag = OrderDetailTestTags.REFUNDS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.REFUNDS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = state.title,
+                titleTag = OrderDetailTestTags.REFUNDS_TITLE,
+            )
+        },
+    ) {
         state.refundedProductsText?.let { refundedProductsText ->
             WooCell(
                 title = refundedProductsText,

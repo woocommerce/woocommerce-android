@@ -55,11 +55,15 @@ internal fun OrderDetailWooShippingSection(
     modifier: Modifier = Modifier,
 ) {
     if (shipments.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.WOO_SHIPPING_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.shipping_labels).uppercase(),
-            titleTag = OrderDetailTestTags.WOO_SHIPPING_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.WOO_SHIPPING_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.shipping_labels).uppercase(),
+                titleTag = OrderDetailTestTags.WOO_SHIPPING_TITLE,
+            )
+        },
+    ) {
         shipments.forEachIndexed { index, shipment ->
             if (index > 0) {
                 WooDivider()

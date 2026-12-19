@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.orders.details.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,7 +43,6 @@ internal fun OrderDetailLegacyShippingLabelsSection(
     if (labels.isEmpty()) return
     Column(
         modifier = modifier.fillMaxWidth().testTag(OrderDetailTestTags.LEGACY_SHIPPING_LABELS_SECTION),
-        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space3),
     ) {
         labels.forEach { label ->
             when (label) {
@@ -66,11 +64,15 @@ private fun OrderDetailUnpackagedProductsCard(
     label: OrderDetailShippingLabelUi.UnpackagedProducts,
     onProductClicked: (OrderDetailProductItemUi) -> Unit,
 ) {
-    OrderDetailSectionCard(modifier = Modifier.testTag(OrderDetailTestTags.LEGACY_UNPACKAGED_CARD)) {
-        OrderDetailSectionHeader(
-            title = label.headerTitle,
-            titleTag = OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = Modifier.testTag(OrderDetailTestTags.LEGACY_UNPACKAGED_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = label.headerTitle,
+                titleTag = OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE,
+            )
+        },
+    ) {
         label.products.forEachIndexed { index, product ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -92,16 +94,20 @@ private fun OrderDetailPurchasedLabelCard(
     var isItemsExpanded by rememberSaveable(label.labelId) { mutableStateOf(false) }
     var isDetailsExpanded by rememberSaveable(label.labelId) { mutableStateOf(false) }
     val trackingState = label.trackingState
-    OrderDetailSectionCard(modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelCard(label.labelId))) {
-        OrderDetailSectionHeader(
-            title = label.packageTitle,
-            titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
-            trailingContent = {
-                if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
-                    LegacyShippingLabelMenu(label = label, callbacks = callbacks)
-                }
-            },
-        )
+    OrderDetailSectionCard(
+        modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelCard(label.labelId)),
+        header = {
+            OrderDetailSectionHeader(
+                title = label.packageTitle,
+                titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
+                trailingContent = {
+                    if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
+                        LegacyShippingLabelMenu(label = label, callbacks = callbacks)
+                    }
+                },
+            )
+        },
+    ) {
         OrderDetailExpandToggleRow(
             label = label.itemsCountText,
             isExpanded = isItemsExpanded,

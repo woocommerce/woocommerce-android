@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.orders.details.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -98,21 +99,22 @@ private fun OrderDetailStatusRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrderDetailStatusBadge(
-            status = status,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .testTag(OrderDetailTestTags.ORDER_STATUS_TAGS)
-                .clearAndSetSemantics {
-                    text = AnnotatedString(status.statusLabel)
-                    contentDescription = statusDescription
-                },
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            OrderDetailStatusBadge(
+                status = status,
+                modifier = Modifier
+                    .testTag(OrderDetailTestTags.ORDER_STATUS_TAGS)
+                    .clearAndSetSemantics {
+                        text = AnnotatedString(status.statusLabel)
+                        contentDescription = statusDescription
+                    },
+            )
+        }
         Spacer(modifier = Modifier.width(WooTheme.spacing.space4))
         Icon(
             imageVector = WooIcons.Regular.Pen,
             contentDescription = null,
-            tint = WooTheme.colors.surface.onVariant,
+            tint = WooTheme.colors.primary,
             modifier = Modifier.size(WooTheme.iconSize.size18),
         )
     }
