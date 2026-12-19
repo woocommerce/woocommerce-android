@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.orders.details.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -9,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.woocommerce.android.model.Subscription
-import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
 import com.woocommerce.android.ui.orders.details.OrderDetailAttributionUiState
@@ -40,7 +38,6 @@ private fun OrderDetailPart2CustomerAndShippingPreview() {
     WooDesignSystemThemeWithBackground {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space3),
         ) {
             OrderDetailCustomerSection(
                 state = OrderDetailCustomerUiState(
@@ -125,7 +122,6 @@ private fun OrderDetailPart2SecondaryAndNotesPreview() {
     WooDesignSystemThemeWithBackground {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space3),
         ) {
             OrderDetailAiThankYouCard(onAiThankYouNoteClicked = {})
             OrderDetailCustomFieldsCard(onCustomFieldsClicked = {})

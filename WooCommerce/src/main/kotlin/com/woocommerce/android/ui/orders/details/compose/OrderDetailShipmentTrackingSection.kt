@@ -35,9 +35,11 @@ internal fun OrderDetailShipmentTrackingSection(
     modifier: Modifier = Modifier,
 ) {
     OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.SHIPMENT_TRACKING_CARD)) {
+        WooDivider()
         OrderDetailSectionHeader(
             title = stringResource(R.string.order_shipment_tracking),
             titleTag = OrderDetailTestTags.SHIPMENT_TRACKING_TITLE,
+            inCard = true,
         )
         state.items.forEachIndexed { index, item ->
             if (index > 0) {

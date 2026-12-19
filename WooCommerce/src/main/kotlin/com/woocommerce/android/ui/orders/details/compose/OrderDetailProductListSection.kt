@@ -53,18 +53,22 @@ internal fun OrderDetailProductListSection(
     callbacks: OrderDetailProductListCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.PRODUCT_LIST_CARD)) {
-        OrderDetailSectionHeader(
-            title = state.sectionTitle,
-            titleTag = OrderDetailTestTags.PRODUCT_LIST_TITLE,
-            trailingContent = {
-                if (state.isProductMenuVisible) {
-                    OrderDetailProductMenu(
-                        onCreateShippingLabelClicked = callbacks.onProductMenuCreateShippingLabelClicked,
-                    )
-                }
-            },
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.PRODUCT_LIST_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = state.sectionTitle,
+                titleTag = OrderDetailTestTags.PRODUCT_LIST_TITLE,
+                trailingContent = {
+                    if (state.isProductMenuVisible) {
+                        OrderDetailProductMenu(
+                            onCreateShippingLabelClicked = callbacks.onProductMenuCreateShippingLabelClicked,
+                        )
+                    }
+                },
+            )
+        },
+    ) {
         state.items.forEachIndexed { index, row ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))

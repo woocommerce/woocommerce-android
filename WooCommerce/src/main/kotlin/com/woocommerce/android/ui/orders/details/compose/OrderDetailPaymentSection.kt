@@ -37,11 +37,15 @@ internal fun OrderDetailPaymentSection(
     callbacks: OrderDetailPaymentCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.PAYMENT_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_payment_header),
-            titleTag = OrderDetailTestTags.PAYMENT_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.PAYMENT_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_payment_header),
+                titleTag = OrderDetailTestTags.PAYMENT_TITLE,
+            )
+        },
+    ) {
         if (state.showCoreBreakdown) {
             OrderDetailKeyValueRow(
                 label = stringResource(R.string.products_total),

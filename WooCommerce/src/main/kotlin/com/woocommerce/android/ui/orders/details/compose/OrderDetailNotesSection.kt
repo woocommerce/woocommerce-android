@@ -43,11 +43,15 @@ internal fun OrderDetailNotesSection(
     onAddOrderNoteClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ORDER_NOTES_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.orderdetail_order_notes_uppercase),
-            titleTag = OrderDetailTestTags.ORDER_NOTES_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ORDER_NOTES_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.orderdetail_order_notes_uppercase),
+                titleTag = OrderDetailTestTags.ORDER_NOTES_TITLE,
+            )
+        },
+    ) {
         WooCell(
             title = stringResource(R.string.orderdetail_add_note),
             leadingContent = {

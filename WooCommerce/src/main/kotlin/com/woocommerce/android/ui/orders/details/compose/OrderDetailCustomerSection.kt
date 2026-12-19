@@ -38,6 +38,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.component.WooDivider
 import com.woocommerce.android.ui.compose.designsystem.component.WooIconButton
+import com.woocommerce.android.ui.compose.designsystem.component.WooIconButtonEmphasis
 import com.woocommerce.android.ui.compose.designsystem.component.WooOutlinedButton
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenu
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuItem
@@ -62,11 +63,15 @@ internal fun OrderDetailCustomerSection(
     callbacks: OrderDetailCustomerCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOMER_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.orderdetail_customer_header),
-            titleTag = OrderDetailTestTags.CUSTOMER_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.CUSTOMER_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.orderdetail_customer_header),
+                titleTag = OrderDetailTestTags.CUSTOMER_TITLE,
+            )
+        },
+    ) {
         OrderDetailCustomerNoteBlock(
             note = state.formattedCustomerNote,
             onEditClicked = callbacks.onEditCustomerNoteClicked,
@@ -273,6 +278,7 @@ private fun OrderDetailCustomerPhoneRow(
                         contentDescription = stringResource(R.string.orderdetail_call_or_message_contentdesc),
                         onClick = onOpen,
                         modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_PHONE_MENU),
+                        emphasis = WooIconButtonEmphasis.Primary,
                     )
                 },
             ) { dismiss ->
@@ -315,6 +321,7 @@ private fun OrderDetailCustomerEmailRow(
             contentDescription = stringResource(R.string.orderdetail_email_contentdesc),
             onClick = onEmailClicked,
             modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_EMAIL_BUTTON),
+            emphasis = WooIconButtonEmphasis.Primary,
         )
     }
 }
@@ -325,11 +332,15 @@ internal fun OrderDetailAdditionalCheckoutInfoSection(
     modifier: Modifier = Modifier,
 ) {
     if (fields.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ADDITIONAL_CHECKOUT_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_additional_checkout_info_header).uppercase(),
-            titleTag = OrderDetailTestTags.ADDITIONAL_CHECKOUT_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ADDITIONAL_CHECKOUT_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_additional_checkout_info_header).uppercase(),
+                titleTag = OrderDetailTestTags.ADDITIONAL_CHECKOUT_TITLE,
+            )
+        },
+    ) {
         fields.forEachIndexed { index, field ->
             OrderDetailKeyValueRow(
                 label = field.label,
@@ -390,7 +401,7 @@ private fun OrderDetailActionableFieldRow(
             Icon(
                 imageVector = WooIcons.Regular.Pen,
                 contentDescription = null,
-                tint = WooTheme.colors.surface.onVariant,
+                tint = WooTheme.colors.primary,
                 modifier = Modifier.size(WooTheme.iconSize.size18),
             )
         }

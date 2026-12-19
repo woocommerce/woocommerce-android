@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.orders.details.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,13 +46,17 @@ import com.woocommerce.android.ui.orders.list.toOrderStatusBadgeContainerColorRe
 @Composable
 internal fun OrderDetailSectionCard(
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = WooTheme.colors.surface.bright,
-    ) {
-        Column { content() }
+    Column(modifier = modifier.fillMaxWidth()) {
+        header()
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = WooTheme.colors.surface.bright,
+        ) {
+            Column { content() }
+        }
     }
 }
 
@@ -60,14 +65,21 @@ internal fun OrderDetailSectionHeader(
     title: String,
     titleTag: String,
     modifier: Modifier = Modifier,
+    inCard: Boolean = false,
     trailingContent: @Composable () -> Unit = {},
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = if (inCard) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier.fillMaxWidth().background(WooTheme.colors.background.section)
+        },
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .padding(horizontal = WooTheme.padding.padding7),
+                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -81,7 +93,9 @@ internal fun OrderDetailSectionHeader(
             )
             trailingContent()
         }
-        WooDivider()
+        if (inCard) {
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
+        }
     }
 }
 
