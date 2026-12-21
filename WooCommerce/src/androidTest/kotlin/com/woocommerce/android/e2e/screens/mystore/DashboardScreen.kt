@@ -1,9 +1,12 @@
 package com.woocommerce.android.e2e.screens.mystore
 
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.assertion.ViewAssertions
 import androidx.test.espresso.matcher.ViewMatchers
@@ -11,6 +14,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.e2e.helpers.util.Screen
 import com.woocommerce.android.e2e.helpers.util.StatsSummaryData
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsTestTags
+import org.hamcrest.Matcher
 import org.hamcrest.Matchers
 import org.json.JSONArray
 
@@ -25,37 +29,24 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
     }
 
     fun assertStatsSummary(summary: StatsSummaryData): DashboardScreen {
-        Espresso.onView(
+        val statsRowView = Espresso.onView(
             Matchers.allOf(
                 // Assert there's a Stats container element
                 ViewMatchers.withId(R.id.stats_view_row),
 
-                ViewMatchers.hasDescendant(
-                    Matchers.allOf(
-                        // Which has a descendant with "Total sales" label
-                        ViewMatchers.withText(R.string.analytics_total_sales_title),
-                        // Which has a sibling (meaning they both belong to the same immediate container)
-                        // with expected Revenue value
-                        ViewMatchers.hasSibling(
-                            Matchers.allOf(
-                                ViewMatchers.withId(R.id.totalRevenueTextView),
-                                ViewMatchers.withText(summary.revenue)
-                            )
-                        )
-                    )
-                ),
+                ViewMatchers.hasDescendant(displayedValue(R.id.totalRevenueTextView, summary.revenue)),
 
-                // Same as above but for Orders
                 ViewMatchers.hasDescendant(
                     Matchers.allOf(
-                        ViewMatchers.withId(R.id.ordersLabel),
-                        ViewMatchers.withText(R.string.dashboard_stats_paid_orders),
-                        ViewMatchers.hasSibling(
+                        ViewMatchers.withId(R.id.orders_layout),
+                        ViewMatchers.hasDescendant(
                             Matchers.allOf(
-                                ViewMatchers.withId(R.id.ordersValueTextView),
-                                ViewMatchers.withText(summary.orders)
+                                ViewMatchers.withId(R.id.ordersLabel),
+                                ViewMatchers.withText(R.string.dashboard_stats_paid_orders),
+                                ViewMatchers.isDisplayed()
                             )
-                        )
+                        ),
+                        ViewMatchers.hasDescendant(displayedValue(R.id.ordersValueTextView, summary.orders))
                     )
                 ),
 
@@ -64,12 +55,7 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
                     Matchers.allOf(
                         ViewMatchers.withId(R.id.visitorsLabelTextview),
                         ViewMatchers.withText(R.string.dashboard_stats_visitors),
-                        ViewMatchers.hasSibling(
-                            Matchers.allOf(
-                                ViewMatchers.withId(R.id.visitorsValueTextview),
-                                ViewMatchers.withText(summary.visitors)
-                            )
-                        )
+                        ViewMatchers.hasSibling(displayedValue(R.id.visitorsValueTextview, summary.visitors))
                     )
                 ),
 
@@ -78,26 +64,30 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
                     Matchers.allOf(
                         ViewMatchers.withId(R.id.conversionLabelTextView),
                         ViewMatchers.withText(R.string.dashboard_stats_conversion),
-                        ViewMatchers.hasSibling(
-                            Matchers.allOf(
-                                ViewMatchers.withId(R.id.conversionValueTextView),
-                                ViewMatchers.withText(summary.conversion)
-                            )
-                        )
+                        ViewMatchers.hasSibling(displayedValue(R.id.conversionValueTextView, summary.conversion))
                     )
                 ),
             )
         )
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        // Espresso polls until the selected tab's values settle, instead of relying on Compose idling
+        waitForElementToBeDisplayed(statsRowView)
+        statsRowView.check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
 
         return this
     }
+
+    private fun displayedValue(valueId: Int, value: String): Matcher<View> = Matchers.allOf(
+        ViewMatchers.withId(valueId),
+        ViewMatchers.withText(value),
+        ViewMatchers.isDisplayed()
+    )
 
     fun assertTopPerformers(
         topPerformersJSONArray: JSONArray,
         composeTestRule: ComposeTestRule
     ): DashboardScreen {
         composeTestRule.onNodeWithTag(DashboardStatsTestTags.DASHBOARD_TOP_PERFORMERS_CARD)
+            .performScrollTo()
             .assertIsDisplayed()
 
         for (i in 0 until topPerformersJSONArray.length()) {
@@ -105,12 +95,17 @@ class DashboardScreen : Screen(R.id.dashboard_container) {
             val topPerformerName = innerArray.getJSONObject(0).getString("value")
             val topPerformerSales = innerArray.getJSONObject(2).getString("value")
 
-            composeTestRule.onNodeWithText(topPerformerName)
-                .assertIsDisplayed()
-            composeTestRule.onNodeWithText("Net sales: $$topPerformerSales.00")
-                .assertIsDisplayed()
+            composeTestRule.assertTextIsDisplayed(topPerformerName)
+            composeTestRule.assertTextIsDisplayed("Net sales: $$topPerformerSales.00")
         }
 
         return this
+    }
+
+    private fun ComposeTestRule.assertTextIsDisplayed(text: String) {
+        waitUntil(timeoutMillis = 10_000) {
+            onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNodeWithText(text).performScrollTo().assertIsDisplayed()
     }
 }

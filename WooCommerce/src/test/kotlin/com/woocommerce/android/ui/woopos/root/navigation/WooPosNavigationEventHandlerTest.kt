@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.woopos.root.navigation
 import androidx.navigation.NavHostController
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.home.items.customamount.CUSTOM_AMOUNT_ROUTE
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartSnapshot
 import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -16,6 +18,27 @@ class WooPosNavigationEventHandlerTest {
     fun `given a locked POS, when a delayed web request arrives, then it is dropped`() {
         // GIVEN
         val request = WooPosNavigationEvent.OpenWebView("https://example.com", "Receipt")
+
+        // WHEN
+        controller.handleNavigationEvent(request, isLocked = true) { error("Unexpected exit") }
+
+        // THEN
+        verifyNoInteractions(controller)
+    }
+
+    @Test
+    fun `given a locked POS, when the Save cart screen is requested, then it is dropped`() {
+        // GIVEN
+        val request = WooPosNavigationEvent.OpenParkCart(
+            WooPosParkCartRequest(
+                items = emptyList(),
+                snapshot = WooPosParkedCartSnapshot(rows = emptyList()),
+                itemCount = 0,
+                heldOrder = null,
+                isCartEmpty = true,
+                canPark = false,
+            )
+        )
 
         // WHEN
         controller.handleNavigationEvent(request, isLocked = true) { error("Unexpected exit") }

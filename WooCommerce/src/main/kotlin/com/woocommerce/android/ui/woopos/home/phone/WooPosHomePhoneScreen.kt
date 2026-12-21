@@ -87,14 +87,18 @@ private fun WooPosHomePhoneContent(
             label = "phone_screen_transition",
         ) { screen ->
             when (screen) {
-                WooPosHomeState.PhoneScreen.Products -> WooPosPhoneCartSheet(
-                    isVisible = state.isPhoneCartSheetVisible,
-                    cartState = cartState,
-                    onOpenCartClick = { onHomeUIEvent(WooPosHomeUIEvent.PhoneOpenCartClicked) },
-                    onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.PhoneBackFromCartClicked) },
-                    onCartUIEvent = cartViewModel::onUIEvent,
-                ) {
-                    WooPosPhoneProductsScreen(itemsViewModel = itemsViewModel)
+                WooPosHomeState.PhoneScreen.Products -> Box(modifier = Modifier.fillMaxSize()) {
+                    WooPosPhoneCartSheet(
+                        isVisible = state.isPhoneCartSheetVisible,
+                        cartState = cartState,
+                        onOpenCartClick = { onHomeUIEvent(WooPosHomeUIEvent.PhoneOpenCartClicked) },
+                        onDismissRequest = { onHomeUIEvent(WooPosHomeUIEvent.PhoneBackFromCartClicked) },
+                        onCartUIEvent = cartViewModel::onUIEvent,
+                    ) {
+                        WooPosPhoneProductsScreen(itemsViewModel = itemsViewModel)
+                    }
+
+                    WooPosPhoneProductsMenu()
                 }
 
                 WooPosHomeState.PhoneScreen.Checkout -> WooPosPhoneTotalsScreen(

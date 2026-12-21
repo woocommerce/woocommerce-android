@@ -83,6 +83,9 @@ object AppPrefs {
         SELECTED_SHIPMENT_TRACKING_PROVIDER_IS_CUSTOM,
         LOGIN_SITE_ADDRESS,
         JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT,
+        JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT,
+        LOGIN_MAGIC_LINK_REQUESTED_AT,
+        LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT,
         SITE_PICKER_ERROR_MESSAGE,
         DATABASE_DOWNGRADED,
         ORDER_SUMMARY_MIGRATED,
@@ -118,6 +121,7 @@ object AppPrefs {
         CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_REMIND_ME_LATER,
         CARD_READER_DO_NOT_SHOW_CASH_ON_DELIVERY_DISABLED_ONBOARDING_STATE,
         ACTIVE_STATS_GRANULARITY,
+        ACTIVE_DASHBOARD_ANALYTICS_RANGE,
         DASHBOARD_REVENUE_STATS_TYPE,
         ACTIVE_TOP_PERFORMERS_GRANULARITY,
         DASHBOARD_COUPONS_CARD_TAB,
@@ -478,6 +482,22 @@ object AppPrefs {
             value?.let { setInt(UndeletablePrefKey.STORE_SUGGESTION_ROLLOUT_BUCKET, it) }
         }
 
+    var jetpackSetupMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
+
+    var jetpackSetupMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
+    var loginMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, value)
+
+    var loginMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
     private const val FEATURE_FLAG_OVERRIDE_PREFIX = "feature_flag_override"
 
     fun getFeatureFlagOverride(flag: FeatureFlag): Boolean? {
@@ -798,12 +818,14 @@ object AppPrefs {
         remove(DeletablePrefKey.LOGIN_SITE_ADDRESS)
     }
 
-    var jetpackSetupMagicLinkRequestedAt: Long
-        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
-        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
-
-    fun removeJetpackSetupMagicLinkRequestedAt() {
+    fun clearJetpackSetupMagicLinkRequest() {
         remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+    }
+
+    fun clearLoginMagicLinkRequest() {
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
     }
 
     fun setLoginUserBypassedJetpackRequired(bypassedLogin: Boolean = true) {
@@ -1172,6 +1194,12 @@ object AppPrefs {
     }
 
     fun getActiveStatsTab() = getString(DeletablePrefKey.ACTIVE_STATS_GRANULARITY)
+
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        setString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE, selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = getString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE)
 
     fun setDashboardRevenueStatsType(typeName: String) {
         setString(DeletablePrefKey.DASHBOARD_REVENUE_STATS_TYPE, typeName)

@@ -19,7 +19,7 @@ class UpdateDataOnBackgroundWorker @AssistedInject constructor(
     @Assisted private val appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val accountRepository: AccountRepository,
-    private val updateAnalyticsDashboardRangeSelections: UpdateAnalyticsDashboardRangeSelections,
+    private val updateDashboardAnalyticsOnBackground: UpdateDashboardAnalyticsOnBackground,
     private val updateOrderListBySelectedStore: UpdateOrderListBySelectedStore,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
     private val storeConnectionErrorMonitor: StoreConnectionErrorMonitor
@@ -32,7 +32,7 @@ class UpdateDataOnBackgroundWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val startTime = System.currentTimeMillis()
         val refreshDataResults = listOf(
-            updateAnalyticsDashboardRangeSelections(),
+            updateDashboardAnalyticsOnBackground(),
             updateOrderListBySelectedStore(true)
         )
         return when {

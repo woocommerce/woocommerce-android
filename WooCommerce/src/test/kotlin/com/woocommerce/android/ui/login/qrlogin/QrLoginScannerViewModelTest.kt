@@ -19,6 +19,7 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.ui.orders.creation.CodeScanningErrorType
 import com.woocommerce.android.ui.orders.creation.GoogleBarcodeFormatMapper.BarcodeFormat
@@ -491,6 +492,32 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given logged in, when app-login credentials deep link arrives, then warning carries the incoming target`() =
+        testBlocking {
+            val link = "woocommerce://app-login?siteUrl=https://store.example&username=user"
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            whenever(accountRepository.getCurrentSessionLabel()).thenReturn("@owner")
+            whenever(parser.parse(link))
+                .thenReturn(QrLoginPayload.AppLogin.Credentials(siteUrl = SITE_URL, username = USERNAME))
+
+            viewModel.onDeepLinkPayload(link)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value).isEqualTo(
+                UiState.WarningSessionReplace(
+                    pending = QrLoginScannerViewModel.PendingHandoff.AppLoginCredentials(
+                        siteUrl = SITE_URL,
+                        username = USERNAME,
+                    ),
+                    accountDetails = SessionReplaceAccountDetails(
+                        currentSession = "@owner",
+                        incomingTarget = "admin (store.example.com)",
+                    ),
+                )
+            )
+        }
+
+    @Test
     fun `given each session-replace state, when analytics step is read, then it matches the screen`() =
         testBlocking {
             assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_SCAN)
@@ -515,7 +542,12 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
             advanceUntilIdle()
 
             assertThat(viewModel.uiState.value)
-                .isEqualTo(UiState.WarningSessionReplace(QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket)))
+                .isEqualTo(
+                    UiState.WarningSessionReplace(
+                        pending = QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket),
+                        accountDetails = SessionReplaceAccountDetails(),
+                    )
+                )
             verify(flowFactory, never()).create(any(), any())
         }
 

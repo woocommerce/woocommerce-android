@@ -8,11 +8,14 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import androidx.lifecycle.withStarted
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
@@ -35,7 +39,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationFacade
-import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
@@ -48,6 +53,7 @@ import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.WooLog
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -87,8 +93,17 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     @Inject lateinit var autoLockProvider: Lazy<WooPosAutoLock>
 
     private val accessSession get() = accessSessionProvider.get()
+    private val approval by viewModels<WooPosApprovalViewModel>()
+    private var coveredByActivity = false
+    internal val pendingEntry = WooPosEntryRules.PendingEntry(this)
     private var saleSiteId: Int? = null
     private var startOrder = 0L
+    internal val lockTransition by lazy {
+        WooPosLockTransition(window) {
+            activeSaleOwner() === this && lifecycle.currentState == Lifecycle.State.RESUMED &&
+                accessSession.isSessionCurrent
+        }
+    }
 
     @Inject
     lateinit var rolesAnalytics: WooPosRolesAnalyticsTracker
@@ -121,6 +136,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         onBackPressedDispatcher.addCallback(this) {}
         lifecycleScope.launch {
             featureFlags.awaitRemoteFlagsLoaded()
+            current?.get()?.lockTransition?.cancel()
             current = WeakReference(this@WooPosActivity)
             observeSession()
             lifecycleScope.launch {
@@ -149,15 +165,31 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     private fun observeSession() {
         lifecycleScope.launch {
             selectedSite.observe().distinctUntilChangedBy { it?.id }.collect { site ->
+                if (site?.id != saleSiteId) lockTransition.cancel()
                 if (site != null && site.id != saleSiteId) {
                     if (isTaskRoot) finishAndRemoveTask() else finish()
                 }
             }
         }
         lifecycleScope.launch {
+            autoLockProvider.get().blocksExit.collect { blocked ->
+                if (blocked) {
+                    pendingEntry.dismiss()
+                    if (approval.state.value?.action == WooPosApprovalAction.Exit) approval.dismiss()
+                }
+            }
+        }
+        lifecycleScope.launch {
             accessSession.state.collect { state ->
                 protectWindow(this@WooPosActivity, isProtected)
+                window.decorView.importantForAccessibility = if (state.isLocked) {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
+                lockTransition.onSessionChanged(state)
                 if (state.isLocked) {
+                    pendingEntry.dismiss()
                     started.filter { (activity, order) -> order > startOrder && activity.taskId == taskId }
                         .keys.forEach(::coverPresentation)
                 } else {
@@ -206,7 +238,20 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (current?.get() === this) autoLockProvider.get().onUserActivity()
     }
 
+    private val blocksSaleInput: Boolean
+        get() = current?.get() === this && accessSession.state.value.isLocked
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = blocksSaleInput || super.dispatchTouchEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = blocksSaleInput || super.dispatchKeyEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) lockTransition.onSaleFocusLost()
+    }
+
     override fun onPause() {
+        lockTransition.cancel()
         super.onPause()
         endPosSessionIfFinishing()
     }
@@ -217,6 +262,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
     }
 
     override fun onDestroy() {
+        pendingEntry.dismiss()
         if (current?.get() === this) {
             current = null
             if (isFinishing) coveredActivity = null
@@ -229,15 +275,22 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         if (isFinishing) analyticsEntryPointKeeper.onPosSessionEnded()
     }
 
-    internal fun finishAuthorizedExit() {
-        lifecycleScope.launch { exitPOS(returnToMain = true) }
+    internal fun finishAuthorizedExit(target: WooPosEntryRules.PendingEntry.Request? = null) {
+        lifecycleScope.launch {
+            val exited = !isPaymentInProgress && exitPOS(returnToMain = target == null)
+            if (target?.resumeReceiver != null) {
+                target.resumeReceiver.invoke(exited)
+            } else if (exited && target != null) {
+                launchEntry(this@WooPosActivity) { startActivity(target.intent) }
+            }
+        }
     }
 
     override val isProtected get() = accessSession.isEnabled
 
-    override fun canExit() = accessSession.allows(WooPosCapability.EXIT_POS)
+    override val isPaymentInProgress get() = autoLockProvider.get().blocksExit.value
 
-    override suspend fun exit() = exitPOS(returnToMain = false)
+    override fun canRequestExit() = activeSaleOwner() === this && !accessSession.state.value.isLocked
 
     private suspend fun exitPOS(returnToMain: Boolean) = withContext(NonCancellable) {
         val pinned = isWooPosAppPinned(getSystemService(ActivityManager::class.java).lockTaskModeState)
@@ -285,6 +338,27 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         internal fun sessionFor(activity: Activity): WooPosAccessSession? =
             activeSaleOwner()?.takeIf { it.taskId == activity.taskId }?.accessSession
 
+        internal fun onTaskActivityResumed(activity: Activity) {
+            val owner = activeSaleOwner() ?: return
+            if (activity.taskId != owner.taskId || activity.isFinishing) return
+            if (entryResolution(activity)?.value == true) return
+            owner.coveredByActivity = activity !== owner
+            if (owner.coveredByActivity) owner.pendingEntry.dismiss()
+        }
+
+        private fun launchEntry(activity: Activity, launch: () -> Unit): Boolean {
+            try {
+                launch()
+                return true
+            } catch (e: ActivityNotFoundException) {
+                WooLog.e(WooLog.T.POS, "Entry activity unavailable")
+            } catch (e: SecurityException) {
+                WooLog.e(WooLog.T.POS, "Entry launch denied")
+            }
+            ToastUtils.showToast(activity, R.string.error_generic)
+            return false
+        }
+
         private fun showPOS(activity: Activity, fromLauncher: Boolean = false) {
             val owner = activeSaleOwner()
             if (owner != null && owner.taskId == activity.taskId) {
@@ -309,6 +383,7 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
         }
 
         private fun showPOSRetry(activity: Activity, fromLauncher: Boolean, e: Exception) {
+            activeSaleOwner()?.pendingEntry?.dismiss()
             WooLog.e(WooLog.T.POS, "Unable to open protected POS: ${e.javaClass.simpleName}")
             AlertDialog.Builder(activity)
                 .setMessage(R.string.woopos_launch_retry_message)
@@ -403,22 +478,75 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
             return observer::remove
         }
 
+        internal fun isImageShare(intent: Intent): Boolean =
+            intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
+
+        // Keep the receiver's temporary URI permissions alive. Continue in the original MainActivity.
+        private suspend fun awaitImageShare(activity: MainActivity, owner: WooPosActivity, target: Intent): Boolean {
+            val decision = CompletableDeferred<Boolean>()
+            if (!owner.pendingEntry.request(target, decision::complete)) {
+                activity.finish()
+                return false
+            }
+            val sameTask = activity.taskId == owner.taskId
+            try {
+                val shown = launchEntry(activity) {
+                    if (sameTask) {
+                        activity.startActivity(
+                            Intent(activity, WooPosActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                        )
+                    } else {
+                        owner.moveToFront()
+                    }
+                }
+                val approved = shown && decision.await()
+                if (approved && (sameTask || launchEntry(activity) { activity.moveToFront() })) {
+                    return activity.lifecycle.withResumed { !activity.isFinishing }
+                }
+                activity.finish()
+                return false
+            } finally {
+                if (!decision.isCompleted) owner.pendingEntry.dismiss()
+            }
+        }
+
+        private fun Activity.moveToFront() {
+            val tasks = getSystemService(ActivityManager::class.java).appTasks
+
+            @Suppress("DEPRECATION")
+            val task = tasks.firstOrNull { it.taskInfo?.id == taskId } ?: throw ActivityNotFoundException()
+            task.moveToFront()
+        }
+
         internal suspend fun admitEntry(
             activity: Activity,
             shouldReopenPOS: WooPosShouldReopenPOS,
             fromLauncher: Boolean = false,
         ): Boolean {
-            val blocked = if (fromLauncher) {
-                WooPosEntryRules.keepsPOS(activeSaleOwner(), shouldReopenPOS)
-            } else {
-                !WooPosEntryRules.canLeavePOS(activeSaleOwner(), shouldReopenPOS)
-            }
+            val owner = activeSaleOwner()
+            val entry = WooPosEntryRules.entry(owner, shouldReopenPOS, fromLauncher)
             currentCoroutineContext().ensureActive()
             if (activity.isFinishing) return false
-            if (!blocked) return true
-
+            if (entry == WooPosEntryRules.Entry.ADMIT) return true
+            if (entry == WooPosEntryRules.Entry.CONFIRM && owner != null) {
+                return requestExit(activity, owner)
+            }
             activity.setIntent(Intent(activity, activity.javaClass))
             showPOS(activity, fromLauncher)
+            return false
+        }
+
+        private suspend fun requestExit(activity: Activity, owner: WooPosActivity): Boolean {
+            if (owner.coveredByActivity) {
+                activity.finish()
+                return false
+            }
+            if (activity is MainActivity && isImageShare(activity.intent)) {
+                return awaitImageShare(activity, owner, activity.intent)
+            }
+            owner.pendingEntry.request(Intent(activity.intent).setComponent(activity.componentName))
+            activity.setIntent(Intent(activity, activity.javaClass))
+            showPOS(activity)
             return false
         }
     }

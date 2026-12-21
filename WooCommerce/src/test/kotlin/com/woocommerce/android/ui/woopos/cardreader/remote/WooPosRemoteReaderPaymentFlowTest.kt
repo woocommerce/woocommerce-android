@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.woopos.cardreader.remote
 
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.R
+import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.analytics.IAnalyticsEvent
 import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
@@ -14,6 +16,9 @@ import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentO
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoImpl
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTrackingDataKeeper
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosPaymentSuccessProperties
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosPaymentsFlowTrackerEventProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -21,10 +26,12 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -56,7 +63,14 @@ class WooPosRemoteReaderPaymentFlowTest {
     }
     private val trackingInfo = CardReaderTrackingInfoImpl()
     private val appPrefs: AppPrefs = mock()
-    private val flow = WooPosRemoteReaderPaymentFlow(
+    private val flow = createFlow(tracker)
+    private val order = Order.getEmptyOrder(Date(), Date()).copy(
+        id = 123L,
+        total = BigDecimal("42.50"),
+        currency = "EUR",
+    )
+
+    private fun createFlow(tracker: PaymentsFlowTracker) = WooPosRemoteReaderPaymentFlow(
         cardReaderStore = store,
         remoteReaderSession = session,
         selectedSite = selectedSite,
@@ -69,11 +83,6 @@ class WooPosRemoteReaderPaymentFlowTest {
         trackingInfoKeeper = trackingInfo,
         paymentsFlowTracker = tracker,
         appPrefs = appPrefs,
-    )
-    private val order = Order.getEmptyOrder(Date(), Date()).copy(
-        id = 123L,
-        total = BigDecimal("42.50"),
-        currency = "EUR",
     )
 
     @Test
@@ -137,6 +146,37 @@ class WooPosRemoteReaderPaymentFlowTest {
         // THEN
         verify(tracker).trackPaymentSucceeded(order)
         verify(tracker, never()).trackInteracPaymentSucceeded()
+    }
+
+    @Test
+    fun `given remote Interac, when capture fails then retry succeeds, then only the retry sends both successes`() = runTest {
+        val wrapper = mock<AnalyticsTrackerWrapper>()
+        val data = WooPosAnalyticsTrackingDataKeeper(mock())
+        data.startCheckoutTiming("remote")
+        val properties = WooPosPaymentSuccessProperties(mock(), selectedSite, wooStore)
+        val provider = WooPosPaymentsFlowTrackerEventProvider(data, properties)
+        val paymentFlow = createFlow(PaymentsFlowTracker(wrapper, mock(), selectedSite, trackingInfo, mock(), provider))
+        whenever(session.sendCollectPayment(any(), any()))
+            .thenReturn(CollectPaymentOutcome.Success("pi_123", "succeeded", PaymentMethodType.INTERAC_PRESENT))
+        whenever(store.capturePaymentIntent(order.id, "pi_123"))
+            .thenReturn(CapturePaymentResponse.Error.NetworkError("offline"), CapturePaymentResponse.Successful.Success)
+
+        paymentFlow.collect(order)
+        paymentFlow.collect(order) {
+            verify(wrapper, never()).track(any<IAnalyticsEvent>(), any())
+        }
+
+        val events = argumentCaptor<IAnalyticsEvent>()
+        val payloads = argumentCaptor<Map<String, *>>()
+        verify(wrapper, times(2)).track(events.capture(), payloads.capture())
+        assertThat(events.allValues.map { it.name }).containsExactly(
+            "card_present_collect_payment_success",
+            "card_present_collect_interac_payment_success"
+        )
+        assertThat(payloads.firstValue["payment_method_type"]).isEqualTo("card_interac")
+        assertThat(payloads.lastValue)
+            .isEqualTo(payloads.firstValue - setOf("amount_normalized", "currency", "order_id"))
+        assertThat(payloads.lastValue).containsKey("pos_time_since_payment_confirmed_ms")
     }
 
     @Test
@@ -204,6 +244,8 @@ class WooPosRemoteReaderPaymentFlowTest {
                     stripeErrorCode = "CANCELED",
                 )
             )
+            verify(tracker, never()).trackPaymentSucceeded(any())
+            verify(tracker, never()).trackInteracPaymentSucceeded()
             verify(tracker).trackPaymentFailed(
                 errorMessage = "remote_rejected: canceled - TerminalException: canceled",
                 errorType = CardPaymentStatusErrorType.Canceled,

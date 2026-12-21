@@ -37,11 +37,13 @@ class WooPosAutoLock @Inject constructor(
     private var inactivityDeadline: Long? = null
     internal class PaymentOwner
 
-    internal enum class PaymentActivity { Idle, Collecting, TapToPay, Refund }
+    internal enum class PaymentActivity { Idle, Collecting, TapToPay, Refund, Unconfirmed }
 
     private val activePayments = mutableMapOf<PaymentOwner, PaymentActivity>()
     private val _isPaymentInProgress = MutableStateFlow(false)
     val isPaymentInProgress: StateFlow<Boolean> = _isPaymentInProgress.asStateFlow()
+    private val _blocksExit = MutableStateFlow(false)
+    internal val blocksExit = _blocksExit.asStateFlow()
     private val isUnlocked: Boolean get() = accessSession.state.value is WooPosAccessSessionState.Unlocked
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,10 +98,21 @@ class WooPosAutoLock @Inject constructor(
             activePayments[owner] = activity
             false
         }
-        _isPaymentInProgress.value = activePayments.isNotEmpty()
+        _blocksExit.value = activePayments.isNotEmpty()
+        _isPaymentInProgress.value = activePayments.values.any { it != PaymentActivity.Unconfirmed }
         if (finishedRefund && activePayments.isEmpty()) {
             inactivityDeadline = null
             onUserActivity()
+        }
+    }
+
+    internal suspend fun <T> duringPayment(submit: suspend () -> T): T {
+        val owner = PaymentOwner()
+        onPaymentActivityChanged(owner, PaymentActivity.Collecting)
+        return try {
+            submit()
+        } finally {
+            onPaymentActivityChanged(owner, PaymentActivity.Idle)
         }
     }
 
