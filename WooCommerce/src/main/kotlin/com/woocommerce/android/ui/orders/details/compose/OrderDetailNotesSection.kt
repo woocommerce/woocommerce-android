@@ -69,8 +69,8 @@ internal fun OrderDetailNotesSection(
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
                 Text(
                     text = group.dateHeader,
-                    style = WooTheme.text.bodySmall.regular,
-                    color = WooTheme.colors.surface.onVariant,
+                    style = WooTheme.text.titleSmall.emphasized,
+                    color = WooTheme.colors.surface.onDefault,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)

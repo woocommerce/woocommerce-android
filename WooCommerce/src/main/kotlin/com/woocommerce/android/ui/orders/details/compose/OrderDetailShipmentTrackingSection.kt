@@ -48,7 +48,7 @@ internal fun OrderDetailShipmentTrackingSection(
             OrderDetailShipmentTrackingRowMenu(item = item, callbacks = callbacks)
         }
         if (state.items.isNotEmpty()) {
-            WooDivider()
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
         }
         WooOutlinedButton(
             text = stringResource(R.string.order_shipment_tracking_add_button),

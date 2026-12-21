@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
@@ -66,7 +68,7 @@ internal fun OrderDetailSectionHeader(
     titleTag: String,
     modifier: Modifier = Modifier,
     inCard: Boolean = false,
-    trailingContent: @Composable () -> Unit = {},
+    trailingIconButton: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = if (inCard) {
@@ -79,19 +81,28 @@ internal fun OrderDetailSectionHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space2),
+                .padding(
+                    start = WooTheme.padding.padding7,
+                    end = if (trailingIconButton != null) {
+                        trailingIconButtonEndPadding
+                    } else {
+                        WooTheme.padding.padding7
+                    },
+                    top = WooTheme.spacing.space2,
+                    bottom = WooTheme.spacing.space2,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
                 style = WooTheme.text.titleMedium.emphasized,
-                color = WooTheme.colors.surface.onDefault,
+                color = if (inCard) WooTheme.colors.surface.onDefault else WooTheme.colors.background.onSectionVariant,
                 modifier = Modifier
                     .weight(1f)
                     .testTag(titleTag)
                     .semantics { heading() },
             )
-            trailingContent()
+            trailingIconButton?.invoke()
         }
         if (inCard) {
             WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -108,12 +119,13 @@ internal fun OrderDetailKeyValueRow(
     supportingText: String? = null,
     emphasized: Boolean = false,
     valueColor: Color = WooTheme.colors.surface.onDefault,
+    verticalPadding: Dp = WooTheme.spacing.space3,
 ) {
     val textStyle = if (emphasized) WooTheme.text.bodyLarge.emphasized else WooTheme.text.bodyLarge.regular
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
+            .padding(horizontal = WooTheme.padding.padding7, vertical = verticalPadding)
             .semantics(mergeDescendants = true) {},
     ) {
         Row(
@@ -284,3 +296,10 @@ internal fun OrderDetailPosBadge(modifier: Modifier = Modifier) {
         modifier = modifier.semantics(mergeDescendants = true) {},
     )
 }
+
+// A 48dp WooIconButton centers a 24dp glyph, so a 12dp end padding puts the glyph on the padding7 keyline
+// shared by the pens, chevrons and amounts in the rows around it.
+internal val trailingIconButtonEndPadding: Dp
+    @Composable
+    @ReadOnlyComposable
+    get() = WooTheme.padding.padding4

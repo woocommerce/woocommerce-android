@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
@@ -46,60 +47,19 @@ internal fun OrderDetailPaymentSection(
             )
         },
     ) {
-        if (state.showCoreBreakdown) {
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.products_total),
-                value = state.formattedProductsTotal,
-                valueTag = OrderDetailTestTags.PAYMENT_PRODUCTS_TOTAL,
-            )
-        }
-        state.discount?.let { discount ->
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.discount),
-                value = discount.formattedTotal,
-                valueTag = OrderDetailTestTags.PAYMENT_DISCOUNT_TOTAL,
-                supportingText = discount.itemsText.ifEmpty { null },
-            )
-        }
-        state.giftCardSummary?.let { giftCards ->
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.gift_cards),
-                value = giftCards.formattedTotal,
-                valueTag = OrderDetailTestTags.PAYMENT_GIFT_CARD_TOTAL,
-                supportingText = giftCards.itemsText.ifEmpty { null },
-            )
-        }
-        state.formattedFeesTotal?.let { fees ->
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.custom_amounts),
-                value = fees,
-                valueTag = OrderDetailTestTags.PAYMENT_FEES_TOTAL,
-            )
-        }
-        if (state.showCoreBreakdown) {
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.shipping),
-                value = state.formattedShippingTotal,
-                valueTag = OrderDetailTestTags.PAYMENT_SHIPPING_TOTAL,
-            )
-            OrderDetailKeyValueRow(
-                label = stringResource(R.string.taxes),
-                value = state.formattedTaxesTotal,
-                valueTag = OrderDetailTestTags.PAYMENT_TAXES_TOTAL,
-            )
-        }
+        OrderDetailPaymentBreakdown(state = state)
         OrderDetailKeyValueRow(
             label = stringResource(R.string.order_total),
             value = state.formattedTotal,
             valueTag = OrderDetailTestTags.PAYMENT_TOTAL,
             emphasized = true,
         )
-        WooDivider()
+        WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
         OrderDetailPaidSummary(paidSummary = state.paidSummary)
         state.refundSection?.let { refundSection ->
             OrderDetailPaymentRefundSection(refundSection = refundSection)
         }
-        WooDivider()
+        WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
         OrderDetailReceiptCell(
             status = state.receiptButtonStatus,
             onClick = callbacks.onSeeReceiptClicked,
@@ -140,18 +100,83 @@ internal fun OrderDetailPaymentSection(
 }
 
 @Composable
+private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
+    val hasBreakdown = state.showCoreBreakdown ||
+        state.discount != null ||
+        state.giftCardSummary != null ||
+        state.formattedFeesTotal != null
+    if (!hasBreakdown) return
+
+    val rowPadding = WooTheme.spacing.space1
+    Column(modifier = Modifier.padding(top = WooTheme.spacing.space3)) {
+        if (state.showCoreBreakdown) {
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.products_total),
+                value = state.formattedProductsTotal,
+                valueTag = OrderDetailTestTags.PAYMENT_PRODUCTS_TOTAL,
+                verticalPadding = rowPadding,
+            )
+        }
+        state.discount?.let { discount ->
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.discount),
+                value = discount.formattedTotal,
+                valueTag = OrderDetailTestTags.PAYMENT_DISCOUNT_TOTAL,
+                supportingText = discount.itemsText.ifEmpty { null },
+                verticalPadding = rowPadding,
+            )
+        }
+        state.giftCardSummary?.let { giftCards ->
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.gift_cards),
+                value = giftCards.formattedTotal,
+                valueTag = OrderDetailTestTags.PAYMENT_GIFT_CARD_TOTAL,
+                supportingText = giftCards.itemsText.ifEmpty { null },
+                verticalPadding = rowPadding,
+            )
+        }
+        state.formattedFeesTotal?.let { fees ->
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.custom_amounts),
+                value = fees,
+                valueTag = OrderDetailTestTags.PAYMENT_FEES_TOTAL,
+                verticalPadding = rowPadding,
+            )
+        }
+        if (state.showCoreBreakdown) {
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.shipping),
+                value = state.formattedShippingTotal,
+                valueTag = OrderDetailTestTags.PAYMENT_SHIPPING_TOTAL,
+                verticalPadding = rowPadding,
+            )
+            OrderDetailKeyValueRow(
+                label = stringResource(R.string.taxes),
+                value = state.formattedTaxesTotal,
+                valueTag = OrderDetailTestTags.PAYMENT_TAXES_TOTAL,
+                verticalPadding = rowPadding,
+            )
+        }
+    }
+}
+
+@Composable
 private fun OrderDetailPaidSummary(paidSummary: OrderDetailPaidSummaryUi) {
     when (paidSummary) {
-        is OrderDetailPaidSummaryUi.Paid -> {
+        is OrderDetailPaidSummaryUi.Paid -> Column(
+            modifier = Modifier.padding(vertical = WooTheme.spacing.space3),
+        ) {
             OrderDetailKeyValueRow(
                 label = stringResource(R.string.orderdetail_payment_paid_by_customer),
                 value = paidSummary.formattedPaidAmount,
                 valueTag = OrderDetailTestTags.PAYMENT_PAID,
                 emphasized = true,
+                verticalPadding = WooTheme.spacing.space0,
             )
             OrderDetailPaymentCaption(
                 text = paidSummary.message,
                 tag = OrderDetailTestTags.PAYMENT_MESSAGE,
+                verticalPadding = WooTheme.spacing.space0,
             )
         }
         is OrderDetailPaidSummaryUi.OnHold -> OrderDetailPaymentCaption(
@@ -163,11 +188,11 @@ private fun OrderDetailPaidSummary(paidSummary: OrderDetailPaidSummaryUi) {
 
 @Composable
 private fun OrderDetailPaymentRefundSection(refundSection: OrderDetailPaymentRefundSectionUi) {
-    WooDivider()
+    WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
     when (val refunds = refundSection.refunds) {
         is OrderDetailPaymentRefundsUi.Items -> refunds.rows.forEachIndexed { index, refund ->
             if (index > 0) {
-                WooDivider()
+                WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             }
             OrderDetailPaymentRefundRow(refund = refund)
         }
@@ -178,7 +203,7 @@ private fun OrderDetailPaymentRefundSection(refundSection: OrderDetailPaymentRef
             emphasized = true,
         )
     }
-    WooDivider()
+    WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
     OrderDetailKeyValueRow(
         label = stringResource(R.string.orderdetail_net),
         value = refundSection.formattedNewTotal,
@@ -254,6 +279,7 @@ private fun OrderDetailPaymentRefundRow(refund: OrderDetailPaymentRefundRowUi) {
 private fun OrderDetailPaymentCaption(
     text: String,
     tag: String,
+    verticalPadding: Dp = WooTheme.spacing.space3,
 ) {
     Text(
         text = text,
@@ -261,7 +287,7 @@ private fun OrderDetailPaymentCaption(
         color = WooTheme.colors.surface.onVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
+            .padding(horizontal = WooTheme.padding.padding7, vertical = verticalPadding)
             .testTag(tag),
     )
 }
