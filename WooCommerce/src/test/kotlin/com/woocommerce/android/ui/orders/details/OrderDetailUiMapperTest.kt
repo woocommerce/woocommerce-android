@@ -400,8 +400,23 @@ class OrderDetailUiMapperTest {
         assertThat(sections.customer.billingCheckoutFields).containsExactly(fields.billing.single())
         assertThat(sections.customer.shippingCheckoutFields).containsExactly(fields.shipping.single())
         assertThat(sections.customer.hasCustomerId).isTrue()
-        assertThat(sections.customer.rawPhone).isEqualTo("5550100")
+        assertThat(sections.customer.phone).isEqualTo("5550100")
         assertThat(sections.customer.shippingMethodTitle).isEqualTo("Flat rate")
+    }
+
+    @Test
+    fun `when the billing phone is empty, then the customer phone is null`() {
+        val order = testOrder.copy(
+            customer = Order.Customer(
+                customerId = 5L,
+                billingAddress = Address.EMPTY.copy(phone = ""),
+                shippingAddress = Address.EMPTY,
+            ),
+        )
+
+        val sections = content(rawInput(order = order))
+
+        assertThat(sections.customer.phone).isNull()
     }
 
     @Test
