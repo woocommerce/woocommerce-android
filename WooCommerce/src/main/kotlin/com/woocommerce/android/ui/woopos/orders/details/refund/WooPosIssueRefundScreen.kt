@@ -467,14 +467,15 @@ private fun RefundModalLayer(
 
     Box(modifier = modifier.fillMaxSize()) {
         WooPosModalStepTransition(
-            step = state to header,
-            stepKey = { (layerState, _) -> layerState.isReaderRefundInProgress() },
+            step = RefundModalStep(state, header, confirmButtonState, closeButtonEnabled),
+            stepKey = { it.state.isReaderRefundInProgress() },
             label = "refund_modal_layer_transition",
-        ) { (layerState, layerHeader) ->
+        ) { layer ->
+            val layerState = layer.state
             if (layerState is WooPosRefundState.Content && layerState.isReaderRefundInProgress()) {
                 RefundPaymentInProgressContent(
                     state = layerState,
-                    header = layerHeader,
+                    header = layer.header,
                     contentInsetsModifier = contentInsetsModifier,
                 )
             } else {
@@ -485,28 +486,28 @@ private fun RefundModalLayer(
                         .then(contentInsetsModifier)
                 ) {
                     WooPosModalHeaderRow(
-                        header = layerHeader,
+                        header = layer.header,
                         modifier = Modifier.padding(WooPosSpacing.Small.value),
                     )
                     WooPosModalStepTransition(
-                        step = layerState,
-                        stepKey = { it.refundStepKey() },
+                        step = layer,
+                        stepKey = { it.state.refundStepKey() },
                         modifier = Modifier.weight(1f),
                         label = "refund_modal_step_transition",
-                    ) { stepState ->
+                    ) { step ->
                         Column(modifier = Modifier.padding(bottom = WooPosSpacing.XLarge.value)) {
                             RefundModalStepContent(
-                                state = stepState,
+                                state = step.state,
                                 orderId = orderId,
                                 onNavigationEvent = onNavigationEvent,
                                 modifier = Modifier.weight(1f),
                             )
                             RefundScreenButtons(
-                                state = stepState,
+                                state = step.state,
                                 onDismiss = onDismiss,
                                 onCancelRefundFlow = onCancelRefundFlow,
-                                cancelButtonEnabled = closeButtonEnabled,
-                                confirmButtonState = confirmButtonState,
+                                cancelButtonEnabled = step.cancelButtonEnabled,
+                                confirmButtonState = step.confirmButtonState,
                                 onEvent = onEvent,
                                 onConnectReaderClicked = handleConnectReaderClicked,
                                 onNavigationEvent = onNavigationEvent,
@@ -528,6 +529,13 @@ private fun RefundModalLayer(
         )
     }
 }
+
+private data class RefundModalStep(
+    val state: WooPosRefundState,
+    val header: WooPosModalHeader,
+    val confirmButtonState: WooPosButtonState,
+    val cancelButtonEnabled: Boolean,
+)
 
 @Composable
 private fun RefundPaymentInProgressContent(
