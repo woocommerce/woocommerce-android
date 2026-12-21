@@ -67,20 +67,6 @@ class WooPosAutoLockTest {
     }
 
     @Test
-    fun `given two payment screens, when the old screen clears, then the active capture is still reported`() {
-        val oldScreen = PaymentOwner()
-        val currentScreen = PaymentOwner()
-        autoLock.onPaymentCapturingChanged(oldScreen, isCapturing = true)
-        autoLock.onPaymentCapturingChanged(currentScreen, isCapturing = true)
-
-        autoLock.onPaymentCapturingChanged(oldScreen, isCapturing = false)
-        assertThat(autoLock.isCapturingPayment.value).isTrue()
-
-        autoLock.onPaymentCapturingChanged(currentScreen, isCapturing = false)
-        assertThat(autoLock.isCapturingPayment.value).isFalse()
-    }
-
-    @Test
     fun `given two payment screens, when the old screen clears, then the active payment still pauses inactivity`() = runTest {
         val oldScreen = PaymentOwner()
         val currentScreen = PaymentOwner()

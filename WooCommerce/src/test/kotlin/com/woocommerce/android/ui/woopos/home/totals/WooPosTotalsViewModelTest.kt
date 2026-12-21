@@ -59,6 +59,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsDataSource
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosMenuAvailability
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsUIEvent.OnBackClicked
 import com.woocommerce.android.ui.woopos.localcatalog.WooPosPerformLocalCatalogIncrementalSync
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptButtonState
@@ -220,6 +221,7 @@ class WooPosTotalsViewModelTest {
         on { state }.thenReturn(accessState)
     }
     private val autoLock: WooPosAutoLock = mock()
+    private val menuAvailability: WooPosMenuAvailability = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val performIncrementalSyncUseCase: WooPosPerformLocalCatalogIncrementalSync = mock()
     private val productsDataSource: WooPosProductsDataSource = mock()
@@ -3906,7 +3908,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(remoteReaderPaymentFlow).collect(any(), any())
-            verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
+            verify(menuAvailability).onPaymentCapturingChanged(true)
             verify(childrenToParentEventSender).sendToParent(
                 ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
             )
@@ -4023,7 +4025,7 @@ class WooPosTotalsViewModelTest {
         // GIVEN
         mockPaymentFailedTexts()
         val collection = givenExternalReaderCollecting()
-        verify(autoLock, never()).onPaymentCapturingChanged(any(), eq(true))
+        verify(menuAvailability, never()).onPaymentCapturingChanged(true)
 
         // WHEN
         collection.state.value = CardReaderPaymentState.PaymentCapturing.ExternalReaderPaymentCapturing("")
@@ -4031,10 +4033,10 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
-        verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
-        clearInvocations(autoLock)
+        verify(menuAvailability).onPaymentCapturingChanged(true)
+        clearInvocations(menuAvailability)
         advanceUntilIdle()
-        verify(autoLock, never()).onPaymentCapturingChanged(any(), any())
+        verify(menuAvailability, never()).onPaymentCapturingChanged(any())
 
         // WHEN
         collection.state.value = CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.NonCancelable(
@@ -4044,7 +4046,7 @@ class WooPosTotalsViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        verify(autoLock).onPaymentCapturingChanged(any(), eq(false))
+        verify(menuAvailability).onPaymentCapturingChanged(false)
     }
 
     @Test
@@ -4052,14 +4054,14 @@ class WooPosTotalsViewModelTest {
         // GIVEN
         val (_, paymentState) = givenTtpInFlight()
         advanceUntilIdle()
-        verify(autoLock, never()).onPaymentCapturingChanged(any(), eq(true))
+        verify(menuAvailability, never()).onPaymentCapturingChanged(true)
 
         // WHEN
         paymentState.value = CardReaderPaymentState.PaymentCapturing.BuiltInReaderPaymentCapturing("")
         advanceUntilIdle()
 
         // THEN
-        verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
+        verify(menuAvailability).onPaymentCapturingChanged(true)
     }
 
     @Test
@@ -4373,6 +4375,7 @@ class WooPosTotalsViewModelTest {
         remoteReaderPaymentFlow = remoteReaderPaymentFlow,
         effectiveReaderStatusProvider = WooPosEffectiveReaderStatusProvider(cardReaderFacade, remoteReaderSession),
         autoLock = autoLock,
+        menuAvailability = menuAvailability,
         accessSession = accessSession,
         printReceiptCoordinatorFactory = printReceiptCoordinatorFactory,
     )

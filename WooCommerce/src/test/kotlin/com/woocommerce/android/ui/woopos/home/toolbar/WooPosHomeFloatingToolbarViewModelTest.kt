@@ -56,11 +56,8 @@ class WooPosHomeFloatingToolbarViewModelTest {
     private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(accessState) }
     private val isPaymentInProgress = MutableStateFlow(false)
-    private val isCapturingPayment = MutableStateFlow(false)
-    private val autoLock: WooPosAutoLock = mock {
-        on { isPaymentInProgress }.thenReturn(isPaymentInProgress)
-        on { isCapturingPayment }.thenReturn(isCapturingPayment)
-    }
+    private val autoLock: WooPosAutoLock = mock { on { isPaymentInProgress }.thenReturn(isPaymentInProgress) }
+    private val menuAvailability = WooPosMenuAvailability()
     private val controller: WooPosCardReaderConnectionController = mock()
     private val controllerFactory: WooPosCardReaderConnectionControllerFactory = mock {
         on { create(any()) }.thenReturn(controller)
@@ -276,7 +273,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `given card payment is capturing, when menu opens, then only Orders is disabled`() = runTest {
         // GIVEN
         whenever(accessSession.isEnabled).thenReturn(false)
-        isCapturingPayment.value = true
+        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
         val viewModel = createViewModel()
 
         // WHEN
@@ -298,7 +295,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
 
         // WHEN
-        isCapturingPayment.value = true
+        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
 
         // THEN
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
@@ -796,6 +793,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         controllerFactory,
         accessSession,
         autoLock,
+        menuAvailability,
         couponCreationAvailability,
     )
 
