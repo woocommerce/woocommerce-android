@@ -18,26 +18,36 @@ class DashboardDateRangeFormatter @Inject constructor(private val dateUtils: Dat
         val dateFormatter = SimpleDateFormat.getDateInstance()
 
         return when (rangeSelection.selectionType) {
-            SelectionType.TODAY -> dateFormatter.format(startDate)
-            SelectionType.MONTH_TO_DATE -> startDate.formatToLocalizedMonthYear()
-            SelectionType.YEAR_TO_DATE -> startDate.formatToYYYY()
-            SelectionType.WEEK_TO_DATE, SelectionType.CUSTOM ->
+            SelectionType.TODAY, SelectionType.YESTERDAY -> dateFormatter.format(startDate)
+            SelectionType.MONTH_TO_DATE, SelectionType.LAST_MONTH -> startDate.formatToLocalizedMonthYear()
+            SelectionType.YEAR_TO_DATE, SelectionType.LAST_YEAR -> startDate.formatToYYYY()
+            SelectionType.WEEK_TO_DATE,
+            SelectionType.LAST_WEEK,
+            SelectionType.QUARTER_TO_DATE,
+            SelectionType.LAST_QUARTER,
+            SelectionType.CUSTOM ->
                 "${dateFormatter.format(startDate)} – ${dateFormatter.format(endDate)}"
-
-            else -> error("Unsupported range value used in Dashboard performance card: ${rangeSelection.selectionType}")
         }
     }
 
     fun formatSelectedDate(dateString: String, rangeSelection: StatsTimeRangeSelection): String? {
         return when (rangeSelection.selectionType) {
-            SelectionType.TODAY -> dateUtils.getFriendlyDayHourString(dateString).orEmpty()
-            SelectionType.WEEK_TO_DATE -> dateUtils.getShortMonthDayString(dateString).orEmpty()
-            SelectionType.MONTH_TO_DATE -> dateUtils.getLongMonthDayString(dateString).orEmpty()
-            SelectionType.YEAR_TO_DATE -> dateUtils.getFriendlyLongMonthYear(dateString).orEmpty()
+            SelectionType.TODAY,
+            SelectionType.YESTERDAY -> dateUtils.getFriendlyDayHourString(dateString).orEmpty()
+
+            SelectionType.WEEK_TO_DATE,
+            SelectionType.LAST_WEEK -> dateUtils.getShortMonthDayString(dateString).orEmpty()
+
+            SelectionType.MONTH_TO_DATE,
+            SelectionType.LAST_MONTH -> dateUtils.getLongMonthDayString(dateString).orEmpty()
+
+            SelectionType.QUARTER_TO_DATE,
+            SelectionType.LAST_QUARTER,
+            SelectionType.YEAR_TO_DATE,
+            SelectionType.LAST_YEAR -> dateUtils.getFriendlyLongMonthYear(dateString).orEmpty()
+
             // For custom ranges, we don't display the selected date
             SelectionType.CUSTOM -> null
-
-            else -> error("Unsupported range value used in dashboard card: ${rangeSelection.selectionType}")
         }?.also { result -> trackUnexpectedFormat(result, dateString, rangeSelection) }
     }
 
