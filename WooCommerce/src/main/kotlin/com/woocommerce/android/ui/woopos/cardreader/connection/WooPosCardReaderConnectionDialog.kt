@@ -763,7 +763,7 @@ private fun BluetoothDisabledContent(
 ) {
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_bluetooth_disabled_title),
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
@@ -797,7 +797,7 @@ private fun LocationDisabledContent(
 ) {
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_location_disabled_title),
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
@@ -833,7 +833,7 @@ private fun MissingPermissionContent(
 ) {
     CardReaderDialogContent(
         title = title,
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
