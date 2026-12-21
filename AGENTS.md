@@ -88,8 +88,6 @@ The store management app lets merchants manage orders, products, analytics, etc.
 
 ### POS (Point of Sale)
 
-Read [POS security and PINs](docs/pos-security-and-pins.md) for startup, incoming intents, Recents or sign-out that can affect POS, and for POS permissions, approvals, PINs, lock behavior or authenticated pages.
-
 POS is a tablet-only, landscape-only register interface for in-person sales. It runs in its own Activity with a completely separate architecture.
 
 ```
@@ -110,6 +108,8 @@ POS is a tablet-only, landscape-only register interface for in-person sales. It 
 - Events via parent-child SharedFlow bus
 - Own design system: `WooPosTheme`, `WooPosSpacing`, `WooPosTypography`
 - Skills: `pos`, `pos-analytics`, `pos-tests`
+
+Read [POS security and PINs](docs/pos-security-and-pins.md) for startup, incoming intents, Recents or sign-out that can affect POS, and for POS permissions, approvals, PINs, lock behavior or authenticated pages.
 
 ### How to tell which one you're in
 
