@@ -13,6 +13,7 @@ import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.O
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenEmailReceipt
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenMarkOrderAsPaid
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenOrders
+import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenParkCart
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenScanToPay
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.OpenSettings
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent.ReturnHomeFromCashPayment
@@ -36,7 +37,8 @@ fun WooPosRootHost(
                 NavigationEvent.ReturnHomeFromCashWhenCardPaymentStarted -> onNavigationEvent(ReturnHomeFromCashPayment)
                 NavigationEvent.ToSettings -> onNavigationEvent(OpenSettings)
                 NavigationEvent.ToOrders -> onNavigationEvent(OpenOrders)
-                is NavigationEvent.ToParkCart, NavigationEvent.ToParkedCarts -> Unit
+                is NavigationEvent.ToParkCart -> onNavigationEvent(OpenParkCart(it.request))
+                NavigationEvent.ToParkedCarts -> Unit
             }
         }
     }

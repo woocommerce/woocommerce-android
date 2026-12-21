@@ -4083,6 +4083,14 @@
     <string name="woopos_parked_carts_missing_coupons">Some coupons are no longer available: %1$s</string>
     <string name="woopos_parked_carts_park_button_content_description">Save cart</string>
     <string name="woopos_cart_more_actions_content_description">More actions</string>
+    <string name="woopos_parked_carts_park_title">Save cart</string>
+    <string name="woopos_parked_carts_park_name_label">Name (optional)</string>
+    <string name="woopos_parked_carts_park_name_placeholder">e.g. Sam, blue jacket</string>
+    <string name="woopos_parked_carts_park_note">You can resume it from any device until tomorrow.</string>
+    <string name="woopos_parked_carts_park_error">Couldn\'t save this cart. Check your connection and try again.</string>
+    <string name="woopos_parked_carts_park_button">Save cart</string>
+    <string name="woopos_parked_carts_item_count">%1$d item</string>
+    <string name="woopos_parked_carts_item_count_multiple">%1$d items</string>
 
     <string name="woopos_banner_simple_products_dialog_content_description">Simple, variable and virtual products only dialog</string>
     <string name="woopos_banner_simple_products_dialog_primary_button_content_description">Double tap to dismiss the dialog</string>
