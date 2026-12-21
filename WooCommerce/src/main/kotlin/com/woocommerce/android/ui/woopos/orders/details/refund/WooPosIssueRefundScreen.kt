@@ -339,7 +339,6 @@ fun WooPosIssueRefundScreen(
                     contentInsetsModifier = Modifier
                         .statusBarsPadding()
                         .gesturesOrButtonsNavigationPadding(),
-                    disablePartialRefund = disablePartialRefund,
                 )
             }
         }
@@ -457,7 +456,6 @@ private fun RefundModalLayer(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     modifier: Modifier = Modifier,
     contentInsetsModifier: Modifier = Modifier,
-    disablePartialRefund: Boolean = false,
 ) {
     val readerRefundProcessingState = (state as? WooPosRefundState.Content)
         ?.takeIf {
@@ -516,8 +514,6 @@ private fun RefundModalLayer(
                             state = animatedState,
                             orderId = orderId,
                             onNavigationEvent = onNavigationEvent,
-                            onEvent = onEvent,
-                            disablePartialRefund = disablePartialRefund,
                         )
                         is WooPosRefundState.Error -> ErrorContent(
                             errorState = animatedState,
@@ -858,9 +854,7 @@ private fun ContentStateHandler(
     state: WooPosRefundState.Content,
     orderId: Long,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    onEvent: (WooPosRefundUIEvent) -> Unit,
     modifier: Modifier = Modifier,
-    disablePartialRefund: Boolean = false,
 ) {
     AnimatedContent(
         modifier = modifier,
@@ -881,14 +875,7 @@ private fun ContentStateHandler(
         label = "refund_step_transition",
     ) { step ->
         when (step) {
-            WooPosRefundState.Content.RefundStep.SelectItems -> {
-                SelectItemsContent(
-                    state = state,
-                    onEvent = onEvent,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
-                    disableItemSelection = disablePartialRefund,
-                )
-            }
+            WooPosRefundState.Content.RefundStep.SelectItems -> Unit
 
             WooPosRefundState.Content.RefundStep.ReviewRefund -> {
                 ReviewRefundContent(
