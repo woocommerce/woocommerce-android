@@ -401,7 +401,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given a fetch is in flight, when load more is requested, then load more is ignored`() =
+    fun `given a fetch is in flight, when load more is requested, then it waits for the fetch to finish`() =
         testBlocking {
             // GIVEN
             setup {
@@ -413,15 +413,11 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
             // WHEN
             viewModel.onLoadMore()
-            advanceTimeAndRun(1000L)
 
             // THEN
             verify(couponListHandler, never()).loadMore()
 
-            // WHEN
-            viewModel.onLoadMore()
-
-            // THEN
+            advanceTimeAndRun(1000L)
             verify(couponListHandler).loadMore()
         }
 

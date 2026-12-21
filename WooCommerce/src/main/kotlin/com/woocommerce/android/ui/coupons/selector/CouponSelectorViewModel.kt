@@ -92,8 +92,9 @@ class CouponSelectorViewModel @Inject constructor(
     fun onSearchSubmitted() = fetchCoupons(LoadingState.Loading)
 
     fun onLoadMore() {
-        if (fetchJob?.isActive == true || loadMoreJob?.isActive == true) return
+        if (loadMoreJob?.isActive == true) return
         loadMoreJob = launch {
+            fetchJob?.join()
             loadingState.value = LoadingState.Appending
             couponListHandler
                 .loadMore()
