@@ -56,7 +56,9 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
     }
 
     fun onHardwareBarcodeScanned(status: CodeScannerStatus.Success) {
-        if (viewState.value is ViewState.Loading) return
+        val state = viewState.value
+        if (state is ViewState.Loading) return
+        if (state is ViewState.QuickInventoryBottomSheetVisible && state.newQuantity != state.originalQuantity) return
         handleBarcodeScanningSuccess(status)
     }
 
@@ -270,6 +272,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
     }
 
     private fun onUpdateQuantityUndo(oldQuantity: String, productInfo: ProductInfo) {
+        if (viewState.value !is ViewState.QuickInventoryBottomSheetHidden) return
         updateQuantity(
             productInfo.copy(quantity = oldQuantity.toInt()),
             isUndoUpdate = true,
@@ -328,28 +331,20 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
         val state = viewState.value
         if (state !is ViewState.QuickInventoryBottomSheetVisible) return@launch
 
-        val productInfo = state.product
-        val updatedProductInfo = productInfo.copy(isStockManaged = true)
+        _viewState.value = ViewState.Loading
+        val updatedProductInfo = state.product.copy(isStockManaged = true)
         val product = productRepository.getProduct(updatedProductInfo.id)
-        if (product != null) {
-            val result = if (product.isVariation()) {
-                product.updateVariation(updatedProductInfo)
-            } else {
-                product.updateProduct(updatedProductInfo)
-            }
+        val result = when {
+            product == null -> null
+            product.isVariation() -> product.updateVariation(updatedProductInfo)
+            else -> product.updateProduct(updatedProductInfo)
+        }
 
-            if (viewState.value !== state) return@launch
-            if (result.isSuccess) {
-                _viewState.value = ViewState.QuickInventoryBottomSheetVisible(product = updatedProductInfo)
-            } else {
-                triggerEvent(
-                    ShowUiStringSnackbar(
-                        UiString.UiStringRes(
-                            R.string.scan_to_update_inventory_failure_snackbar
-                        )
-                    )
-                )
-            }
+        if (result?.isSuccess == true) {
+            _viewState.value = ViewState.QuickInventoryBottomSheetVisible(product = updatedProductInfo)
+        } else {
+            _viewState.value = state
+            triggerEvent(ShowUiStringSnackbar(UiString.UiStringRes(R.string.scan_to_update_inventory_failure_snackbar)))
         }
     }
 

@@ -83,7 +83,10 @@ class ScanToUpdateInventoryBarcodeScannerFragment : BaseFragment() {
         listenForHardwareBarcodes(
             hardwareBarcodeScanner = hardwareBarcodeScanner,
             source = ScanningSource.SCAN_TO_UPDATE_INVENTORY,
-            onBarcodeScanned = viewModel::onHardwareBarcodeScanned,
+            onBarcodeScanned = { status ->
+                undoSnackbar?.dismiss()
+                viewModel.onHardwareBarcodeScanned(status)
+            },
         )
     }
 

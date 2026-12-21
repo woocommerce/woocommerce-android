@@ -77,6 +77,18 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given an unsaved quantity, when scanning externally, then keep the edit`() = testBlocking {
+        givenProduct(firstScan, 1L)
+        sut.onHardwareBarcodeScanned(firstScan)
+        sut.onManualQuantityEntered("50")
+
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        verify(fetchProductByIdentifier, never()).invoke(nextScan.code, nextScan.format)
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).newQuantity).isEqualTo("50")
+    }
+
+    @Test
     fun `given a failed lookup, when scanning externally after 1500 ms, then show the next product`() = testBlocking {
         givenFirstProductNotFound()
         givenProduct(nextScan, 2L)
@@ -90,17 +102,28 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given a completed stock update, when scanning externally, then show the next product`() = testBlocking {
-        val product = givenProduct(firstScan, 1L)
         givenProduct(nextScan, 2L)
-        whenever(productRepo.getProduct(product.remoteId)).thenReturn(product)
-        whenever(productRepo.updateProduct(any<Product>())).thenReturn(true to null)
-        whenever(resourceProvider.getString(eq(R.string.scan_to_update_inventory_success_snackbar), any()))
-            .thenReturn("Quantity updated")
-        sut.onHardwareBarcodeScanned(firstScan)
-        sut.onIncrementQuantityClicked()
+        givenCompletedQuantityUpdate()
 
         sut.onHardwareBarcodeScanned(nextScan)
 
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `given a new lookup, when the previous undo action arrives, then leave the lookup alone`() = testBlocking {
+        givenCompletedQuantityUpdate()
+        val undo = sut.event.value as MultiLiveEvent.Event.ShowUndoSnackbar
+        val lookup = CompletableDeferred<Product>()
+        whenever(fetchProductByIdentifier(nextScan.code, nextScan.format)).doSuspendableAnswer {
+            Result.success(lookup.await())
+        }
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        undo.undoAction.onClick(null)
+        lookup.complete(ProductTestUtils.generateProduct(productId = 2L, isStockManaged = true))
+
+        verify(productRepo).updateProduct(any<Product>())
         assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
     }
 
@@ -134,7 +157,7 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given a new scan, when stock management finishes for the previous product, then keep the new product`() =
+    fun `given a pending stock management update, when scanning externally, then only accept scans after it finishes`() =
         testBlocking {
             val first = ProductTestUtils.generateProduct(isStockManaged = false)
             whenever(fetchProductByIdentifier(firstScan.code, firstScan.format)).thenReturn(Result.success(first))
@@ -149,10 +172,27 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
             sut.onManageStockClicked()
 
             sut.onHardwareBarcodeScanned(nextScan)
-            update.complete(Unit)
+            verify(fetchProductByIdentifier, never()).invoke(nextScan.code, nextScan.format)
 
+            update.complete(Unit)
+            sut.onHardwareBarcodeScanned(nextScan)
             assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
         }
+
+    @Test
+    fun `when enabling stock management fails, then restore the sheet and show the error`() = testBlocking {
+        val first = ProductTestUtils.generateProduct(isStockManaged = false)
+        whenever(fetchProductByIdentifier(firstScan.code, firstScan.format)).thenReturn(Result.success(first))
+        whenever(productRepo.getProduct(first.remoteId)).thenReturn(first)
+        whenever(productRepo.updateProduct(any<Product>())).thenReturn(false to null)
+        sut.onHardwareBarcodeScanned(firstScan)
+        val originalSheet = sut.viewState.value
+
+        sut.onManageStockClicked()
+
+        assertThat(sut.viewState.value).isEqualTo(originalSheet)
+        assertThat(sut.event.value).isInstanceOf(MultiLiveEvent.Event.ShowUiStringSnackbar::class.java)
+    }
 
     @Test
     fun `when screen opened, then bottom sheet should be hidden`() = testBlocking {
@@ -690,6 +730,16 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
         val product = ProductTestUtils.generateProduct(productId = id, isStockManaged = true)
         whenever(fetchProductByIdentifier(scan.code, scan.format)).thenReturn(Result.success(product))
         return product
+    }
+
+    private suspend fun givenCompletedQuantityUpdate() {
+        val product = givenProduct(firstScan, 1L)
+        whenever(productRepo.getProduct(product.remoteId)).thenReturn(product)
+        whenever(productRepo.updateProduct(any<Product>())).thenReturn(true to null)
+        whenever(resourceProvider.getString(eq(R.string.scan_to_update_inventory_success_snackbar), any()))
+            .thenReturn("Quantity updated")
+        sut.onHardwareBarcodeScanned(firstScan)
+        sut.onIncrementQuantityClicked()
     }
 
     private suspend fun givenFirstProductNotFound() {

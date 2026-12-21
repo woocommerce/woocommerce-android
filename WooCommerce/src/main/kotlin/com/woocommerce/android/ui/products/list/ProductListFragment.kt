@@ -281,7 +281,7 @@ class ProductListFragment :
                 is ShowProductFilterScreen -> showProductFilterScreen(event)
                 is ShowProductSortingBottomSheet -> showProductSortingBottomSheet()
                 is ShowBarcodeScanner -> showScanToUpdateInventory()
-                is HardwareBarcodeScanned -> inventoryViewModel.onHardwareBarcodeScanned(event.scannedBarcode)
+                is HardwareBarcodeScanned -> handleHardwareBarcodeScan(event)
                 is ShowUpdateDialog -> handleUpdateDialogs(event)
                 is OpenProduct -> openProduct(event)
                 is OpenEmptyProduct -> openEmptyProduct()
@@ -308,6 +308,11 @@ class ProductListFragment :
                 else -> event.isHandled = false
             }
         }
+    }
+
+    private fun handleHardwareBarcodeScan(event: HardwareBarcodeScanned) {
+        inventoryUndoSnack?.dismiss()
+        inventoryViewModel.onHardwareBarcodeScanned(event.scannedBarcode)
     }
 
     private fun observeInventoryEvents() {
