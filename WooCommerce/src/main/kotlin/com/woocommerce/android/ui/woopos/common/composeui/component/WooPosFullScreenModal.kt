@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -208,7 +209,10 @@ private fun RowScope.HeaderTitle(header: WooPosModalHeader, color: Color) {
 @Composable
 private fun headerTitleParagraphStyle(title: String, maxWidth: Int): ParagraphStyle {
     val style = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
-    val longestWordWidth = rememberTextMeasurer().measure(title, style).multiParagraph.minIntrinsicWidth
+    val measurer = rememberTextMeasurer()
+    val longestWordWidth = remember(measurer, title, style) {
+        measurer.measure(title, style).multiParagraph.minIntrinsicWidth
+    }
     val hyphens = if (longestWordWidth > maxWidth) Hyphens.Auto else Hyphens.None
     return ParagraphStyle(lineBreak = LineBreak.Heading, hyphens = hyphens)
 }
