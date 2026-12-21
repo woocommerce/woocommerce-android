@@ -145,7 +145,7 @@ internal class CardReaderManagerImpl(
 
     override suspend fun collectPayment(paymentInfo: PaymentInfo): Flow<CardPaymentStatus> {
         resetBluetoothDisplayMessage()
-        return paymentManager.acceptPayment(paymentInfo).withReaderInputRequests()
+        return paymentManager.acceptPayment(paymentInfo).withReaderEvents()
     }
 
     override suspend fun createPaymentIntent(paymentInfo: PaymentInfo): CreatePaymentIntentResult {
@@ -176,14 +176,18 @@ internal class CardReaderManagerImpl(
     }
 
     override suspend fun retryCollectPayment(orderId: Long, paymentData: PaymentData): Flow<CardPaymentStatus> =
-        paymentManager.retryPayment(orderId, paymentData).withReaderInputRequests()
+        paymentManager.retryPayment(orderId, paymentData).withReaderEvents()
 
-    private fun Flow<CardPaymentStatus>.withReaderInputRequests(): Flow<CardPaymentStatus> = channelFlow {
+    private fun Flow<CardPaymentStatus>.withReaderEvents(): Flow<CardPaymentStatus> = channelFlow {
         val inputRequests = launch(start = CoroutineStart.UNDISPATCHED) {
             connectionManager.readerInputRequests.collect { send(CardPaymentStatus.WaitingForInput) }
         }
-        this@withReaderInputRequests.collect { send(it) }
+        val cardCollectedEvents = launch(start = CoroutineStart.UNDISPATCHED) {
+            terminalListener.cardCollectedEvents.collect { send(CardPaymentStatus.CardCollected) }
+        }
+        this@withReaderEvents.collect { send(it) }
         inputRequests.cancel()
+        cardCollectedEvents.cancel()
     }.buffer(Channel.RENDEZVOUS)
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)

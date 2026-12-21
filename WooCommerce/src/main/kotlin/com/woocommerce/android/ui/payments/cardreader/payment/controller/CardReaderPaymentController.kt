@@ -30,6 +30,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentCompleted
@@ -155,6 +156,11 @@ class CardReaderPaymentController(
     private val _readerReadyForCardInput = MutableSharedFlow<Unit>(extraBufferCapacity = Channel.UNLIMITED)
     val readerReadyForCardInput: Flow<Unit> = _readerReadyForCardInput
     private var hasSignalledReaderReadyForCardInput = false
+
+    // Emits once per collection attempt, when the customer's card has been collected. Analytics only.
+    private val _cardCollected = MutableSharedFlow<Unit>(extraBufferCapacity = Channel.UNLIMITED)
+    val cardCollected: Flow<Unit> = _cardCollected
+    private var hasSignalledCardCollected = false
 
     private fun triggerEvent(event: CardReaderPaymentEvent) = scope.launch {
         _event.emit(event)
@@ -371,9 +377,13 @@ class CardReaderPaymentController(
         amountLabel: String,
         onPaymentSucceeded: suspend () -> Unit,
     ) {
-        // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
+        // Returns before clearing paymentDataForRetry: a reader event must not change how a retry proceeds.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
+            return
+        }
+        if (paymentStatus == CardCollected) {
+            signalCardCollected()
             return
         }
         paymentDataForRetry = null
@@ -385,6 +395,7 @@ class CardReaderPaymentController(
 
             ProcessingPayment -> {
                 hasSignalledReaderReadyForCardInput = false
+                hasSignalledCardCollected = false
                 _paymentState.value = paymentStateProvider.provideProcessingPaymentState(
                     cardReaderType,
                     amountLabel,
@@ -414,7 +425,8 @@ class CardReaderPaymentController(
                 onPaymentCompleted(paymentStatus, orderId, previousStatusKey)
             }
 
-            WaitingForInput -> Unit
+            WaitingForInput,
+            CardCollected -> Unit
 
             is PaymentFailed -> {
                 paymentDataForRetry = paymentStatus.paymentDataForRetry
@@ -428,6 +440,12 @@ class CardReaderPaymentController(
         if (hasSignalledReaderReadyForCardInput) return
         hasSignalledReaderReadyForCardInput = true
         _readerReadyForCardInput.tryEmit(Unit)
+    }
+
+    private fun signalCardCollected() {
+        if (hasSignalledCardCollected) return
+        hasSignalledCardCollected = true
+        _cardCollected.tryEmit(Unit)
     }
 
     private suspend fun refundPaymentFlow(

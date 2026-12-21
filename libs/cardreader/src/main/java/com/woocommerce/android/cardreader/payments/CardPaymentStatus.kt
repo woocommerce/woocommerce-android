@@ -4,6 +4,7 @@ sealed class CardPaymentStatus {
     object InitializingPayment : CardPaymentStatus()
     object WaitingForInput : CardPaymentStatus()
     object ProcessingPayment : CardPaymentStatus()
+    object CardCollected : CardPaymentStatus()
     data class ProcessingPaymentCompleted(val paymentMethodType: PaymentMethodType) : CardPaymentStatus()
     object CapturingPayment : CardPaymentStatus()
     data class PaymentCompleted(
