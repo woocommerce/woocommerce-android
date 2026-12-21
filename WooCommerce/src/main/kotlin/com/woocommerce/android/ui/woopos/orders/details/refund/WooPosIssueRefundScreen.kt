@@ -107,6 +107,7 @@ import java.math.BigDecimal
 
 private const val REFUND_FADE_IN_DELAY_MS = 200
 private const val REFUND_FADE_IN_DURATION_MS = 250
+private const val CONFIRM_TAP_GUARD_MS = 450L
 
 private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): ContentTransform =
     fadeIn(
@@ -123,10 +124,12 @@ private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): Conten
     ) using null
 
 @Composable
-private fun rememberTapGuardedButtonState(): State<WooPosButtonState> {
-    val buttonState = remember { mutableStateOf<WooPosButtonState>(WooPosButtonState.DISABLED) }
-    LaunchedEffect(Unit) {
-        delay((REFUND_FADE_IN_DELAY_MS + REFUND_FADE_IN_DURATION_MS).toLong())
+private fun rememberConfirmButtonState(isConfirmStep: Boolean): State<WooPosButtonState> {
+    val buttonState = remember(isConfirmStep) {
+        mutableStateOf<WooPosButtonState>(if (isConfirmStep) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED)
+    }
+    LaunchedEffect(isConfirmStep) {
+        delay(CONFIRM_TAP_GUARD_MS)
         buttonState.value = WooPosButtonState.ENABLED
     }
     return buttonState
@@ -486,6 +489,9 @@ private fun RefundModalLayer(
         return
     }
 
+    val isConfirmStep =
+        (state as? WooPosRefundState.Content)?.step == WooPosRefundState.Content.RefundStep.ConfirmRefund
+    val confirmButtonState by rememberConfirmButtonState(isConfirmStep)
     var showCardReaderConnectionDialog by remember { mutableStateOf(false) }
     val handleConnectReaderClicked = {
         showCardReaderConnectionDialog = true
@@ -544,6 +550,7 @@ private fun RefundModalLayer(
                     onDismiss = onDismiss,
                     onCancelRefundFlow = onCancelRefundFlow,
                     cancelButtonEnabled = closeButtonEnabled,
+                    confirmButtonState = confirmButtonState,
                     onEvent = onEvent,
                     onConnectReaderClicked = handleConnectReaderClicked,
                     onNavigationEvent = onNavigationEvent,
@@ -596,6 +603,7 @@ private fun RefundScreenButtons(
     onDismiss: () -> Unit,
     onCancelRefundFlow: () -> Unit,
     cancelButtonEnabled: Boolean = true,
+    confirmButtonState: WooPosButtonState = WooPosButtonState.DISABLED,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -614,6 +622,7 @@ private fun RefundScreenButtons(
                 state = state,
                 onCancelRefundFlow = onCancelRefundFlow,
                 cancelButtonEnabled = cancelButtonEnabled,
+                confirmButtonState = confirmButtonState,
                 onEvent = onEvent,
                 onConnectReaderClicked = onConnectReaderClicked,
             )
@@ -644,6 +653,7 @@ private fun RefundContentStepButtons(
     state: WooPosRefundState.Content,
     onCancelRefundFlow: () -> Unit,
     cancelButtonEnabled: Boolean,
+    confirmButtonState: WooPosButtonState,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
 ) {
@@ -660,17 +670,16 @@ private fun RefundContentStepButtons(
             )
         }
         WooPosRefundState.Content.RefundStep.ConfirmRefund -> {
-            val buttonState by rememberTapGuardedButtonState()
             WooPosButton(
                 text = stringResource(R.string.woopos_orders_yes_proceed),
                 onClick = { onEvent(WooPosRefundUIEvent.OnRefundConfirmed) },
-                state = buttonState,
+                state = confirmButtonState,
                 modifier = Modifier.fillMaxWidth()
             )
             WooPosOutlinedButton(
                 text = stringResource(R.string.cancel),
                 onClick = onCancelRefundFlow,
-                state = buttonState,
+                state = confirmButtonState,
                 modifier = Modifier.fillMaxWidth()
             )
         }
