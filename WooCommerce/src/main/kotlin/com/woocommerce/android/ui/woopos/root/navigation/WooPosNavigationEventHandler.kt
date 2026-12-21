@@ -77,8 +77,7 @@ fun NavHostController.handleNavigationEvent(
         is WooPosNavigationEvent.OpenParkCart ->
             navigateToParkCartScreen(event.request)
 
-        is WooPosNavigationEvent.OpenParkedCarts ->
-            navigateToParkedCartsScreen(event.currentCart)
+        is WooPosNavigationEvent.OpenParkedCarts -> navigateToParkedCartsScreen()
 
         is WooPosNavigationEvent.OpenOrders ->
             navigateToOrdersScreen()

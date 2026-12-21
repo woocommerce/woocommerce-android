@@ -87,12 +87,9 @@ sealed class ChildToParentEvent {
         data object ToSettings : NavigationEvent()
         data object ToOrders : NavigationEvent()
         data class ToParkCart(val request: WooPosParkCartRequest) : NavigationEvent()
-
-        // Children send it without a cart; the home view model attaches the cart's latest request when emitting it.
-        data class ToParkedCarts(val currentCart: WooPosParkCartRequest? = null) : NavigationEvent()
+        data object ToParkedCarts : NavigationEvent()
     }
 
-    data class CartContentsChanged(val request: WooPosParkCartRequest) : ChildToParentEvent()
     data object CartParked : ChildToParentEvent()
     data class ParkedCartResumed(val cart: WooPosResolvedParkedCart) : ChildToParentEvent()
 

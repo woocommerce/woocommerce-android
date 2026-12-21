@@ -28,6 +28,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState.Coupon.CouponValidationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedCartRow
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
@@ -64,7 +65,6 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -172,6 +172,7 @@ class WooPosCartViewModelTest {
     private val parkedCartsEnabled: WooPosParkedCartsEnabled = mock {
         on { invoke() } doReturn false
     }
+    private val currentCart = WooPosCurrentCart()
 
     @Test
     fun `given empty cart, when no item is added, then no customer interaction starts`() = runTest {
@@ -1987,6 +1988,7 @@ class WooPosCartViewModelTest {
             variationMapper,
             effectiveReaderStatusProvider,
             parkedCartsEnabled,
+            currentCart,
             savedState,
         )
     }
@@ -2682,42 +2684,44 @@ class WooPosCartViewModelTest {
     }
 
     @Test
-    fun `given parking enabled, when a product is added, then CartContentsChanged sent with the cart's request`() =
-        runTest {
-            // GIVEN
-            whenever(parkedCartsEnabled()).thenReturn(true)
+    fun `given parking enabled, when a product is added, then current cart holds the cart's request`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
 
-            // WHEN
-            createSutWithItemsInCart()
+        // WHEN
+        createSutWithItemsInCart()
 
-            // THEN
-            verify(childrenToParentEventSender).sendToParent(
-                argThat {
-                    this is ChildToParentEvent.CartContentsChanged &&
-                        request.canPark &&
-                        request.items == listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 23L))
-                }
-            )
-        }
+        // THEN
+        val request = currentCart.request.value
+        assertThat(request?.canPark).isTrue()
+        assertThat(request?.items).containsExactly(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 23L))
+    }
 
     @Test
-    fun `given parking enabled, when a change keeps the same request, then CartContentsChanged is not sent again`() =
+    fun `given parking disabled, when a product is added, then current cart is unknown`() = runTest {
+        // WHEN
+        createSutWithItemsInCart()
+
+        // THEN
+        assertThat(currentCart.request.value).isNull()
+    }
+
+    @Test
+    fun `given parking enabled and checkout, when back from checkout, then current cart can be parked again`() =
         runTest {
             // GIVEN
             whenever(parkedCartsEnabled()).thenReturn(true)
-            val (_, states) = createSutWithItemsInCart()
-            simulateCouponClicked()
-            clearInvocations(childrenToParentEventSender)
+            val (sut, _) = createSutWithItemsInCart()
+            sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+            advanceUntilIdle()
+            assertThat(currentCart.request.value?.canPark).isFalse()
 
             // WHEN
-            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.CouponsValidationFailed)
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+            advanceUntilIdle()
 
             // THEN
-            val coupon = getItemsInCart(states).filterIsInstance<WooPosCartItemViewState.Coupon>().single()
-            assertThat(coupon.validationState).isEqualTo(CouponValidationState.Invalid)
-            verify(childrenToParentEventSender, never()).sendToParent(
-                argThat { this is ChildToParentEvent.CartContentsChanged }
-            )
+            assertThat(currentCart.request.value?.canPark).isTrue()
         }
 
     @Test

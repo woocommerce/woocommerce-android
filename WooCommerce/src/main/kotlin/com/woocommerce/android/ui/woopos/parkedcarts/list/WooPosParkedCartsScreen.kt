@@ -52,16 +52,14 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCom
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 
 @Composable
 fun WooPosParkedCartsScreen(
-    currentCart: WooPosParkCartRequest?,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     viewModel: WooPosParkedCartsViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(Unit) { viewModel.start(currentCart) }
+    LaunchedEffect(Unit) { viewModel.start() }
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect { onNavigationEvent(it) }
     }

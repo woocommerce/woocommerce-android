@@ -843,7 +843,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
 
         // THEN
         verify(analyticsTracker).track(ParkedCartsMenuItemTapped)
-        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts())
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts)
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
     }
 

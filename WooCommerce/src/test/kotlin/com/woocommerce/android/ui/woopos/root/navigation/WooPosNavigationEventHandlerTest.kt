@@ -50,7 +50,7 @@ class WooPosNavigationEventHandlerTest {
     @Test
     fun `given a locked POS, when the Saved carts screen is requested, then it is dropped`() {
         // WHEN
-        controller.handleNavigationEvent(WooPosNavigationEvent.OpenParkedCarts(currentCart = null), isLocked = true) {
+        controller.handleNavigationEvent(WooPosNavigationEvent.OpenParkedCarts, isLocked = true) {
             error("Unexpected exit")
         }
 

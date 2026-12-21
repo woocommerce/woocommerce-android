@@ -164,7 +164,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
             is Menu.MenuItem.ParkedCarts -> {
                 viewModelScope.launch {
                     analyticsTracker.track(ParkedCartsMenuItemTapped)
-                    childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts())
+                    childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts)
                 }
             }
 
