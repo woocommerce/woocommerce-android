@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.roles.approval
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
+import com.woocommerce.android.ui.woopos.common.pin.PIN_DOT_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_TABLET_KEY_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINEntryFeedback
@@ -139,21 +141,39 @@ private fun ApprovalBody(
     }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
+    val reasonStyle = WooPosTypography.BodyMedium.style
+    val reasonHeight = { width: Int ->
+        val measured = measurer.measure(reason, reasonStyle, constraints = Constraints(maxWidth = width))
+        with(density) { measured.size.height.toDp() }
+    }
     WooPosPINPadLayout(
         preferredKeySize = keySize,
         preferredSpacing = WooPosSpacing.Medium.value,
         modifier = modifier,
         messageHeight = { width, spacing ->
-            val textConstraints = Constraints(maxWidth = with(density) { width.roundToPx() })
-            val reasonHeight =
-                measurer.measure(reason, WooPosTypography.BodyMedium.style, constraints = textConstraints)
-                    .size.height
-            with(density) { reasonHeight.toDp() } + spacing +
-                measureWooPosPINStatusHeight(measurer, textConstraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
+            val widthPx = with(density) { width.roundToPx() }
+            reasonHeight(widthPx) + spacing +
+                measureWooPosPINStatusHeight(measurer, widthPx, APPROVAL_STATUS_MIN_HEIGHT)
         },
         message = { spacing ->
+            val reasonLineHeight = with(density) { reasonStyle.lineHeight.toDp() }
             val statusHeight = measureWooPosPINStatusHeight(measurer, constraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
-            ApprovalMessage(reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
+            val reservedHeight = minOf(reasonHeight(constraints.maxWidth) + spacing + statusHeight, maxHeight)
+            val statusMaxHeight = (maxHeight - spacing - reasonLineHeight).coerceAtLeast(PIN_DOT_SIZE)
+            val visibleStatusHeight = minOf(statusHeight, statusMaxHeight)
+            val statusModifier = when (visibleStatusHeight < statusHeight) {
+                true -> Modifier.verticalScroll(rememberScrollState())
+                false -> Modifier
+            }
+            ApprovalMessage(
+                reason = reason,
+                spacing = spacing,
+                modifier = Modifier.heightIn(min = reservedHeight, max = maxHeight),
+            ) {
+                Box(Modifier.heightIn(max = statusMaxHeight).then(statusModifier)) {
+                    WooPosPINEntryFeedback(state.status, state.enteredDigits, visibleStatusHeight)
+                }
+            }
         },
         keypad = { ApprovalKeypad(state, it, onUIEvent) },
     )
@@ -162,15 +182,14 @@ private fun ApprovalBody(
 @Composable
 private fun ApprovalMessage(
     reason: String,
-    state: WooPosApprovalState,
-    statusHeight: Dp,
     spacing: Dp,
     modifier: Modifier = Modifier,
+    status: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterVertically),
     ) {
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -184,7 +203,7 @@ private fun ApprovalMessage(
                 textAlign = TextAlign.Center,
             )
         }
-        WooPosPINEntryFeedback(state.status, state.enteredDigits, statusHeight)
+        status()
     }
 }
 
