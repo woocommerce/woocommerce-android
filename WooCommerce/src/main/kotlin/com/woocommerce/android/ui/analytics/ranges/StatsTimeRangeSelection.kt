@@ -181,7 +181,8 @@ fun SelectionType.toDashBoardTrackingGranularityString(): String {
         WEEK_TO_DATE -> StatsGranularity.WEEKS.name
         MONTH_TO_DATE -> StatsGranularity.MONTHS.name
         YEAR_TO_DATE -> StatsGranularity.YEARS.name
+        QUARTER_TO_DATE -> "QUARTERS"
+        YESTERDAY, LAST_WEEK, LAST_MONTH, LAST_QUARTER, LAST_YEAR -> this.name
         CUSTOM -> this.identifier
-        else -> error("My Store tracking granularity unsupported range")
     }.lowercase()
 }

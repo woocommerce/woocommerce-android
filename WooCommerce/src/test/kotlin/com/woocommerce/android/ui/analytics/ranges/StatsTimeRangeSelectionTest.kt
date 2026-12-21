@@ -441,6 +441,30 @@ internal class StatsTimeRangeSelectionTest {
         assertThat(previousRangeDescription).isEqualTo("Jun 30, 2022")
     }
 
+    @Test
+    fun `when getting the My Store tracking value, then every selection type has the expected one`() {
+        // When
+        val trackingValues = StatsTimeRangeSelection.SelectionType.entries
+            .associateWith { it.toDashBoardTrackingGranularityString() }
+
+        // Then
+        assertThat(trackingValues).isEqualTo(
+            mapOf(
+                TODAY to "days",
+                YESTERDAY to "yesterday",
+                LAST_WEEK to "last_week",
+                LAST_MONTH to "last_month",
+                LAST_QUARTER to "last_quarter",
+                LAST_YEAR to "last_year",
+                WEEK_TO_DATE to "weeks",
+                MONTH_TO_DATE to "months",
+                QUARTER_TO_DATE to "quarters",
+                YEAR_TO_DATE to "years",
+                CUSTOM to "custom"
+            )
+        )
+    }
+
     private fun givenDeviceTimeZone(id: String) {
         testTimeZone = TimeZone.getTimeZone(id)
         TimeZone.setDefault(testTimeZone)
