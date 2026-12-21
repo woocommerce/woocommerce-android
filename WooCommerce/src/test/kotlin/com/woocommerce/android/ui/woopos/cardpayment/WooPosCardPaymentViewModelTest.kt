@@ -343,6 +343,17 @@ class WooPosCardPaymentViewModelTest {
     }
 
     @Test
+    fun `given connected reader, when payment starts collecting, then the collected card is tracked`() = runTest {
+        val cardCollected = MutableSharedFlow<Unit>()
+        whenever(paymentController.cardCollected).thenReturn(cardCollected)
+
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        verify(analyticsTracker).trackCardCollected(cardCollected)
+    }
+
+    @Test
     fun `given showCashPaymentButton is true, when created, then showCashPaymentButton is true`() = runTest {
         viewModel = createViewModel(showCashPaymentButton = true)
         advanceUntilIdle()

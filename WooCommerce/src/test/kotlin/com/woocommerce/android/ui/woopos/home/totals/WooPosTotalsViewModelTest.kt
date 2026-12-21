@@ -1116,6 +1116,25 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given payment is collecting, when the card is collected, then card tapped is stamped`() = runTest {
+        // GIVEN
+        givenCardReaderConnectedAndNetworkAvailable()
+        val cardCollected = MutableSharedFlow<Unit>()
+        val controller: CardReaderPaymentController = mock {
+            on { this.cardCollected }.thenReturn(cardCollected)
+        }
+        val factory: WooPosCardReaderPaymentControllerFactory = mock()
+        whenever(factory.create(any(), any(), any(), any())).thenReturn(controller)
+        createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+
+        // WHEN
+        cardCollected.emit(Unit)
+
+        // THEN
+        assertThat(timingData.cardTappedTimestamp).isNotNull()
+    }
+
+    @Test
     fun `given order draft created, when built-in reader connects, then do not auto-collect`() = runTest {
         // GIVEN
         whenever(networkStatus.isConnected()).thenReturn(true)
