@@ -105,18 +105,19 @@ fun WooPosSettingsSecurityPINSetupDialog(
     LaunchedEffect(shouldDismiss) {
         if (shouldDismiss) onClose()
     }
+    val isShown = isVisible && state != AccessUnavailable
     // The flow resets when the dialog hides, so the closing animation keeps showing the last visible step.
-    val shown = rememberRetained(state.takeIf { isVisible && it != AccessUnavailable }) ?: state
+    val shown = rememberRetained(state.takeIf { isShown }) ?: state
     val resolvedChooseTitle = chooseTitle ?: stringResource(shown.role.pinSetupChooseTitleRes)
     val resolvedConfirmTitle = confirmTitle ?: stringResource(shown.role.pinSetupConfirmTitleRes)
-    val sendEvent = { event: WooPosSettingsSecurityPINSetupUIEvent -> if (isVisible) onUIEvent(event) }
-    val close = { if (isVisible && shown.canClose) onClose() }
+    val sendEvent = { event: WooPosSettingsSecurityPINSetupUIEvent -> if (isShown) onUIEvent(event) }
+    val close = { if (isShown && shown.canClose) onClose() }
     val goBack = { sendEvent(WooPosSettingsSecurityPINSetupUIEvent.BackTapped) }
     if (isFullScreen) {
-        BackHandler(enabled = isVisible) {
+        BackHandler(enabled = isShown) {
             if (shown.canGoBack) goBack() else close()
         }
-        AnimatedVisibility(visible = isVisible, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = isShown, enter = fadeIn(), exit = fadeOut()) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceBright) {
                 PINSetupPhoneContent(
                     shown,
@@ -132,12 +133,12 @@ fun WooPosSettingsSecurityPINSetupDialog(
         WooPosDialogWrapper(
             size = WooPosModalSize.Medium,
             height = WooPosModalHeight.Fixed,
-            isVisible = isVisible,
+            isVisible = isShown,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
             header = shown.modalHeader(resolvedChooseTitle, resolvedConfirmTitle, sendEvent, close),
             onDismissRequest = close,
         ) {
-            BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
+            BackHandler(enabled = isShown && shown.canGoBack, onBack = goBack)
             PINSetupDialogContent(
                 shown,
                 sendEvent,

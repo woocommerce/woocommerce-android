@@ -137,6 +137,32 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
+    fun givenAFinishedSetup_whenReopenedWithoutAccess_thenThePreviousStepIsNotShown() {
+        // GIVEN
+        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Saved(ADMIN))
+        val isVisible = mutableStateOf(true)
+        setDialog(state, isVisible)
+        composeTestRule.runOnIdle { isVisible.value = false }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        // WHEN
+        composeTestRule.runOnUiThread {
+            state.value = AccessUnavailable
+            isVisible.value = true
+        }
+
+        // THEN
+        repeat(10) {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.onNodeWithText(context.getString(R.string.done)).assertDoesNotExist()
+            composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_admin_pin_title))
+                .assertDoesNotExist()
+        }
+        assertThat(closeCount).isEqualTo(1)
+    }
+
+    @Test
     fun fillingADotDrawsBeyondItsRestingBounds() {
         val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Choose(ADMIN))
         setDialog(state)
