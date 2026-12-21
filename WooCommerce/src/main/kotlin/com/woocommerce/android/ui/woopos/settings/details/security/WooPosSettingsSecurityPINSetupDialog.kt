@@ -64,6 +64,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.common.pin.PIN_DOT_CLEAR_MILLIS
 import com.woocommerce.android.ui.woopos.common.pin.PIN_DOT_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
@@ -105,7 +106,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
         if (shouldDismiss) onClose()
     }
     // The flow resets when the dialog hides, so the closing animation keeps showing the last visible step.
-    val shown = remember(isVisible, state.takeIf { isVisible }) { state }
+    val shown = rememberRetained(state.takeIf { isVisible && it != AccessUnavailable }) ?: state
     val resolvedChooseTitle = chooseTitle ?: stringResource(shown.role.pinSetupChooseTitleRes)
     val resolvedConfirmTitle = confirmTitle ?: stringResource(shown.role.pinSetupConfirmTitleRes)
     val sendEvent = { event: WooPosSettingsSecurityPINSetupUIEvent -> if (isVisible) onUIEvent(event) }
@@ -233,7 +234,7 @@ private fun PINSetupDialogContent(
                 modifier = Modifier.onSizeChanged { entryHeight = with(density) { it.height.toDp().value } },
             )
             is Saving, AccessUnavailable -> Box(
-                modifier = Modifier.fillMaxWidth().height(entryHeight.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = entryHeight.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 PINSetupProgress()
