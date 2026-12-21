@@ -20,10 +20,6 @@ class WooPosCardPaymentAnalyticsTracker @Inject constructor(
         paymentStateTracker.trackReaderReadyForCardInput(readerReadyForCardInput)
     }
 
-    suspend fun trackCardCollected(cardCollected: Flow<Unit>?) {
-        paymentStateTracker.trackCardCollected(cardCollected)
-    }
-
     suspend fun trackEmailReceiptTapped() {
         analyticsTracker.track(WooPosAnalyticsEvent.Event.EmailReceiptTapped)
     }

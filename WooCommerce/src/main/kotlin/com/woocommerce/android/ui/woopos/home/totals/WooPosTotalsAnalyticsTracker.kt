@@ -27,10 +27,6 @@ class WooPosTotalsAnalyticsTracker @Inject constructor(
         paymentStateTracker.trackReaderReadyForCardInput(readerReadyForCardInput)
     }
 
-    suspend fun trackCardCollected(cardCollected: Flow<Unit>?) {
-        paymentStateTracker.trackCardCollected(cardCollected)
-    }
-
     fun incrementCheckoutButtonTaps() {
         analyticsData.checkoutButtonTapsCount = analyticsData.checkoutButtonTapsCount + 1
     }

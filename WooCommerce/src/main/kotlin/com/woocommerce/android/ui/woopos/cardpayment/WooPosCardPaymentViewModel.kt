@@ -242,7 +242,6 @@ class WooPosCardPaymentViewModel @Inject constructor(
             launch {
                 analyticsTracker.trackReaderReadyForCardInput(cardReaderPaymentController?.readerReadyForCardInput)
             }
-            launch { analyticsTracker.trackCardCollected(cardReaderPaymentController?.cardCollected) }
             analyticsTracker.trackPaymentStates(cardReaderPaymentController?.paymentState)
         }
     }

@@ -46,8 +46,4 @@ class WooPosPaymentStateAnalyticsTracker @Inject constructor(
     suspend fun trackReaderReadyForCardInput(readerReadyForCardInput: Flow<Unit>?) {
         readerReadyForCardInput?.collect { readerReadyForPaymentTracker.track(ReaderReadySignal.INPUT_REQUESTED) }
     }
-
-    suspend fun trackCardCollected(cardCollected: Flow<Unit>?) {
-        cardCollected?.collect { analyticsData.cardTappedTimestamp = System.currentTimeMillis() }
-    }
 }
