@@ -58,6 +58,7 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
     private val softwareUpdateManager: SoftwareUpdateManager = mock()
     private val terminalListener: TerminalListenerImpl = mock {
         on { readerStatus }.thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+        on { cardCollectedEvents }.thenReturn(MutableSharedFlow())
     }
 
     private val supportedReaders =
@@ -339,6 +340,62 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
             // THEN
             assertThat(statuses).contains(CardPaymentStatus.WaitingForInput)
             assertThat(statuses.last()).isEqualTo(CardPaymentStatus.PaymentCompleted("receiptUrl"))
+        }
+
+    @Test
+    fun `given card is collected, when collecting payment, then CardCollected is emitted before capture`() =
+        testBlocking {
+            // GIVEN
+            val cardCollectedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            whenever(connectionManager.readerInputRequests).thenReturn(MutableSharedFlow())
+            whenever(terminalListener.cardCollectedEvents).thenReturn(cardCollectedEvents)
+            whenever(paymentManager.acceptPayment(any())).thenReturn(
+                flow {
+                    emit(CardPaymentStatus.ProcessingPayment)
+                    cardCollectedEvents.emit(Unit)
+                    // Lets the forwarded event reach the collector before the payment moves on
+                    delay(1)
+                    emit(CardPaymentStatus.CapturingPayment)
+                }
+            )
+
+            // WHEN
+            val statuses = cardReaderManager.collectPayment(mock()).toList()
+
+            // THEN
+            assertThat(statuses).containsExactly(
+                CardPaymentStatus.ProcessingPayment,
+                CardPaymentStatus.CardCollected,
+                CardPaymentStatus.CapturingPayment,
+            )
+        }
+
+    @Test
+    fun `given card is collected, when retrying payment, then CardCollected is emitted before capture`() =
+        testBlocking {
+            // GIVEN
+            val cardCollectedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            whenever(connectionManager.readerInputRequests).thenReturn(MutableSharedFlow())
+            whenever(terminalListener.cardCollectedEvents).thenReturn(cardCollectedEvents)
+            whenever(paymentManager.retryPayment(any(), any())).thenReturn(
+                flow {
+                    emit(CardPaymentStatus.ProcessingPayment)
+                    cardCollectedEvents.emit(Unit)
+                    // Lets the forwarded event reach the collector before the payment moves on
+                    delay(1)
+                    emit(CardPaymentStatus.CapturingPayment)
+                }
+            )
+
+            // WHEN
+            val statuses = cardReaderManager.retryCollectPayment(1L, mock()).toList()
+
+            // THEN
+            assertThat(statuses).containsExactly(
+                CardPaymentStatus.ProcessingPayment,
+                CardPaymentStatus.CardCollected,
+                CardPaymentStatus.CapturingPayment,
+            )
         }
 
     // Interac Refund tests

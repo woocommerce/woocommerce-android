@@ -23,6 +23,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
@@ -2674,6 +2675,46 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             controller.stop()
 
             verify(cardReaderManager).cancelPayment(any())
+        }
+
+    @Test
+    fun `given card collected is reported twice in one attempt, when collecting payment, then it is signalled once`() =
+        testBlocking {
+            val signals = mutableListOf<Unit>()
+            val collector = launch { controller.cardCollected.toList(signals) }
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            assertThat(signals).hasSize(1)
+            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
+            collector.cancel()
+        }
+
+    @Test
+    fun `given a new collection attempt starts, when a card is collected again, then it is signalled again`() =
+        testBlocking {
+            val signals = mutableListOf<Unit>()
+            val collector = launch { controller.cardCollected.toList(signals) }
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            assertThat(signals).hasSize(2)
+            collector.cancel()
         }
 
     @Test
