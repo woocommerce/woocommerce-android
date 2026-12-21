@@ -117,6 +117,13 @@ class OrderDetailUiMapperTest {
     }
 
     @Test
+    fun `when an order is loaded, then the content carries the order id`() {
+        val sections = content(rawInput())
+
+        assertThat(sections.orderId).isEqualTo(ORDER_ID)
+    }
+
+    @Test
     fun `when no order is loaded, then toolbar edit is disabled`() {
         val state = map(viewState = OrderDetailViewState(toolbarTitle = "Order"))
 
