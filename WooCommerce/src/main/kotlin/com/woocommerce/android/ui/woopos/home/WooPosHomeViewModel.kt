@@ -17,8 +17,6 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
-import com.woocommerce.android.ui.woopos.parkedcarts.afterLeavingCheckout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -49,8 +47,6 @@ class WooPosHomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val newTransactionMutex = Mutex()
-
-    private var lastCartRequest: WooPosParkCartRequest? = null
 
     private val _state = savedStateHandle.getStateFlow(
         scope = viewModelScope,
@@ -368,8 +364,6 @@ class WooPosHomeViewModel @Inject constructor(
                         )
                     }
 
-                    is ChildToParentEvent.CartContentsChanged -> lastCartRequest = event.request
-
                     ChildToParentEvent.CartParked -> {
                         if (_state.value.screenPositionState == ScreenPositionState.Cart) {
                             _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Products)
@@ -421,30 +415,20 @@ class WooPosHomeViewModel @Inject constructor(
 
     private suspend fun handleNavigationEvent(event: NavigationEvent) {
         when (event) {
-            NavigationEvent.ToOrders -> cancelCheckout()
-            is NavigationEvent.ToParkedCarts -> {
-                val leftCheckout = cancelCheckout()
-                // The cart re-publishes its request after leaving checkout, but asynchronously, so the list gets
-                // the request the editable cart is about to publish instead of waiting for it.
-                val currentCart = if (leftCheckout) lastCartRequest?.afterLeavingCheckout() else lastCartRequest
-                _navigationEvent.emit(event.copy(currentCart = currentCart))
-                return
-            }
+            NavigationEvent.ToOrders, NavigationEvent.ToParkedCarts -> cancelCheckout()
             else -> Unit
         }
         _navigationEvent.emit(event)
     }
 
-    // Returns true when a checkout in progress was cancelled.
-    private suspend fun cancelCheckout(): Boolean {
+    private suspend fun cancelCheckout() {
         val position = _state.value.screenPositionState
-        if (position !is ScreenPositionState.Checkout || position == ScreenPositionState.Checkout.Receipt) return false
+        if (position !is ScreenPositionState.Checkout || position == ScreenPositionState.Checkout.Receipt) return
 
         _state.value = _state.value.copy(
             screenPositionState = ScreenPositionState.Cart
         )
         parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
-        return true
     }
 
     private fun onOrderSuccessfullyPaid(paymentMethod: PaymentMethod) {
