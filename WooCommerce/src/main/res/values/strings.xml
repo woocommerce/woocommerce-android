@@ -4707,8 +4707,8 @@
     <string name="woopos_receipt_printer_setup_connection_failed_title">Can\'t connect to your printer</string>
     <string name="woopos_receipt_printer_setup_connection_failed_message">Make sure your printer is on and nearby with Bluetooth turned on, then try again.</string>
     <string name="woopos_receipt_printer_setup_bluetooth_off_title">Bluetooth is off</string>
-    <string name="woopos_receipt_printer_setup_bluetooth_off_message">Turn on Bluetooth to find and connect to your receipt printer.</string>
-    <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">Turn on Bluetooth</string>
+    <string name="woopos_receipt_printer_setup_bluetooth_off_message">Enable Bluetooth to find and connect to your receipt printer.</string>
+    <string name="woopos_receipt_printer_setup_turn_on_bluetooth_button">Enable Bluetooth</string>
     <string name="woopos_receipt_printer_setup_bluetooth_permission_title">Bluetooth permission required</string>
     <string name="woopos_receipt_printer_setup_bluetooth_permission_message">Bluetooth permission is required to find and connect to a receipt printer.</string>
     <string name="woopos_receipt_printer_setup_grant_permission_button">Grant permission</string>
