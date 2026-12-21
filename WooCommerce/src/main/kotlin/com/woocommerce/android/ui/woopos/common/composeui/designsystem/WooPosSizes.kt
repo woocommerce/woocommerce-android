@@ -95,6 +95,7 @@ enum class WooPosStatusIconSize(
     private val phoneValue: Dp,
 ) {
     Dialog(80.dp, 80.dp, 60.dp),
+    Pane(80.dp, 72.dp, 120.dp),
     FullScreen(160.dp, 160.dp, 120.dp);
 
     val value: Dp

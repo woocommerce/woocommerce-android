@@ -75,8 +75,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
@@ -797,7 +797,7 @@ private fun OrdersList(
                     modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
-                    iconSize = WooPosComponentSize.Small.value,
+                    iconSize = WooPosStatusIconSize.Pane.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.retry),
                         click = onSearchErrorRetry
@@ -968,7 +968,7 @@ private fun OrdersError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_orders_loading_error_title),
         reason = stringResource(id = R.string.woopos_orders_loading_error_message),
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked
@@ -986,7 +986,7 @@ private fun OrderDetailsError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_order_details_loading_error_title),
         reason = message,
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked
