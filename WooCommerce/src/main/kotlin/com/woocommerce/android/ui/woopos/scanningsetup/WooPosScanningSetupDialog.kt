@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -144,13 +146,17 @@ fun WooPosScanningSetupDialog(
     ) {
         WooPosBrightnessControl(temporarilyIncreaseToMax = true)
 
+        val scanFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(state.currentStep) { scanFocusRequester.requestFocus() }
+
         Box(
-            modifier = Modifier.listenForBarcodes(
-                onBarcodeEvent = { barcodeResult ->
-                    viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
-                },
-                enabled = state.currentStep != ScanningSetupStep.SoftwareKeyboardSetup,
-            ),
+            modifier = Modifier
+                .focusRequester(scanFocusRequester)
+                .listenForBarcodes(
+                    onBarcodeEvent = { barcodeResult ->
+                        viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
+                    },
+                ),
             propagateMinConstraints = true,
         ) {
             WooPosModalStepTransition(
