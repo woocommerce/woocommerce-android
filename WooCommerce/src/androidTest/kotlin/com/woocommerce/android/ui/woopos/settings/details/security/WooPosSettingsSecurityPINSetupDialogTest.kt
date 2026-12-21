@@ -107,7 +107,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
-    fun savingShowsOnlyProgressAndCannotClose() {
+    fun savingShowsTheTitleWithProgressAndCannotClose() {
         setDialog(mutableStateOf(Saving(ADMIN)))
 
         // WHEN
@@ -117,7 +117,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         composeTestRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(close).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_confirm_admin_pin_title))
-            .assertDoesNotExist()
+            .assertIsDisplayed()
         composeTestRule.onNodeWithText("1").assertDoesNotExist()
         assertThat(closeCount).isZero()
     }
