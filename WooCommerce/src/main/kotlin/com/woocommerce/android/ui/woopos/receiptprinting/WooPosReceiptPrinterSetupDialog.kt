@@ -271,7 +271,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                 BluetoothOff -> MessageContent(
                     title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_message),
-                    icon = WooPosIcons.CardReaderError,
+                    icon = WooPosIcons.BluetoothSettings,
                     iconSize = WooPosComponentSize.XLarge.value,
                     primaryButton = WooPosDialogAction(
                         text = stringResource(R.string.woopos_receipt_printer_setup_turn_on_bluetooth_button),
@@ -384,7 +384,7 @@ private fun MissingBluetoothPermissionContent(
         MessageContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_denied_message),
-            icon = WooPosIcons.CardReaderError,
+            icon = WooPosIcons.BluetoothSettings,
             iconSize = WooPosComponentSize.XLarge.value,
             primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_open_settings_button),
@@ -395,7 +395,7 @@ private fun MissingBluetoothPermissionContent(
         MessageContent(
             title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_message),
-            icon = WooPosIcons.CardReaderError,
+            icon = WooPosIcons.BluetoothSettings,
             iconSize = WooPosComponentSize.XLarge.value,
             primaryButton = WooPosDialogAction(
                 text = stringResource(R.string.woopos_receipt_printer_setup_grant_permission_button),
