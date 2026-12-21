@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.home.totals
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.woocommerce.android.AppPrefs
@@ -3908,7 +3909,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(remoteReaderPaymentFlow).collect(any(), any())
-            verify(menuAvailability).onPaymentCapturingChanged(true)
+            verify(menuAvailability).onAwaitingPaymentResultChanged(true)
             verify(childrenToParentEventSender).sendToParent(
                 ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
             )
@@ -4025,7 +4026,7 @@ class WooPosTotalsViewModelTest {
         // GIVEN
         mockPaymentFailedTexts()
         val collection = givenExternalReaderCollecting()
-        verify(menuAvailability, never()).onPaymentCapturingChanged(true)
+        verify(menuAvailability, never()).onAwaitingPaymentResultChanged(true)
 
         // WHEN
         collection.state.value = CardReaderPaymentState.PaymentCapturing.ExternalReaderPaymentCapturing("")
@@ -4033,10 +4034,10 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
-        verify(menuAvailability).onPaymentCapturingChanged(true)
+        verify(menuAvailability).onAwaitingPaymentResultChanged(true)
         clearInvocations(menuAvailability)
         advanceUntilIdle()
-        verify(menuAvailability, never()).onPaymentCapturingChanged(any())
+        verify(menuAvailability, never()).onAwaitingPaymentResultChanged(any())
 
         // WHEN
         collection.state.value = CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.NonCancelable(
@@ -4046,7 +4047,7 @@ class WooPosTotalsViewModelTest {
         advanceUntilIdle()
 
         // THEN
-        verify(menuAvailability).onPaymentCapturingChanged(false)
+        verify(menuAvailability).onAwaitingPaymentResultChanged(false)
     }
 
     @Test
@@ -4054,14 +4055,59 @@ class WooPosTotalsViewModelTest {
         // GIVEN
         val (_, paymentState) = givenTtpInFlight()
         advanceUntilIdle()
-        verify(menuAvailability, never()).onPaymentCapturingChanged(true)
+        verify(menuAvailability, never()).onAwaitingPaymentResultChanged(true)
 
         // WHEN
         paymentState.value = CardReaderPaymentState.PaymentCapturing.BuiltInReaderPaymentCapturing("")
         advanceUntilIdle()
 
         // THEN
-        verify(menuAvailability).onPaymentCapturingChanged(true)
+        verify(menuAvailability).onAwaitingPaymentResultChanged(true)
+    }
+
+    @Test
+    fun `given capture is in progress, when checkout is destroyed, then payment result is no longer awaited`() = runTest {
+        // GIVEN
+        val collection = givenExternalReaderCollecting()
+        collection.state.value = CardReaderPaymentState.PaymentCapturing.ExternalReaderPaymentCapturing("")
+        advanceUntilIdle()
+        clearInvocations(menuAvailability)
+
+        // WHEN
+        ViewModelStore().apply { put("totals", collection.vm) }.clear()
+
+        // THEN
+        verify(menuAvailability).onAwaitingPaymentResultChanged(false)
+    }
+
+    @Test
+    fun `given payment in progress is restored after process death, when created, then payment result is not awaited`() = runTest {
+        // GIVEN
+        val savedState = SavedStateHandle(
+            mapOf(
+                "woo_pos_totals_view_state" to WooPosTotalsViewState.PaymentInProgress(title = "", subtitle = "")
+            )
+        )
+
+        // WHEN
+        val vm = createViewModel(
+            parentToChildrenEventReceiver = mock { on { events }.thenReturn(MutableSharedFlow()) },
+            savedState = savedState,
+        )
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentInProgress::class.java)
+        verify(menuAvailability, never()).onAwaitingPaymentResultChanged(true)
+    }
+
+    @Test
+    fun `when payment is not confirmed, then payment result is still awaited`() = runTest {
+        // WHEN
+        givenPaymentNotConfirmed(datePaidOnServer = null, onRetry = {})
+
+        // THEN
+        verify(menuAvailability).onAwaitingPaymentResultChanged(true)
     }
 
     @Test

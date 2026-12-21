@@ -273,7 +273,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `given card payment is capturing, when menu button clicked, then menu stays closed until capture ends`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
@@ -283,7 +283,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
 
         // WHEN
-        menuAvailability.onPaymentCapturingChanged(isCapturing = false)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = false)
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
 
         // THEN
@@ -298,10 +298,26 @@ class WooPosHomeFloatingToolbarViewModelTest {
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
 
         // WHEN
-        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
 
         // THEN
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when Orders clicked in a menu still on screen, then Orders does not open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // WHEN
+        viewModel.onUiEvent(
+            WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders)
+        )
+
+        // THEN
+        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
     }
 
     @Test
