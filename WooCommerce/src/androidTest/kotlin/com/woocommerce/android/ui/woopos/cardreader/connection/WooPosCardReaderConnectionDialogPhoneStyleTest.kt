@@ -1,10 +1,13 @@
 package com.woocommerce.android.ui.woopos.cardreader.connection
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -32,14 +35,11 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun phone_scanning_showsOnlyStepTitleAndCloseDismisses() {
+    fun phone_scanning_showsStepTitleInHeaderAndCloseDismisses() {
         var dismissCount = 0
         showState(DpSize(400.dp, 800.dp), onDismiss = { dismissCount++ })
 
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
-            .assertDoesNotExist()
+        assertOnlyHeadingIs(context.getString(R.string.woopos_card_reader_scanning_title))
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertDoesNotExist()
@@ -49,18 +49,17 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
     }
 
     @Test
-    fun tablet_scanning_showsScanningContentWithoutPhoneTitle() {
+    fun tablet_scanning_showsStepTitleInHeader() {
         showState(DpSize(1280.dp, 800.dp))
 
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_scanning_title))
-            .assertIsDisplayed()
+        assertOnlyHeadingIs(context.getString(R.string.woopos_card_reader_scanning_title))
         composeTestRule.onNodeWithContentDescription(
             context.getString(R.string.woopos_card_reader_connection_dialog_background_content_description)
         ).assertExists()
     }
 
     @Test
-    fun phone_readerFound_showsActionsWithoutGenericTitle() {
+    fun phone_readerFound_showsActionsUnderHeaderTitle() {
         val reader = WooPosCardReaderConnectionState.FoundReader(
             id = "reader-id",
             name = "Reader",
@@ -77,8 +76,21 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_keep_searching_button))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_payment_method_card_reader_label))
-            .assertDoesNotExist()
+        assertOnlyHeadingIs(context.getString(R.string.woopos_card_reader_found_title, "Reader"))
+    }
+
+    @Test
+    fun phone_connected_showsStepTitleWithoutClose() {
+        showState(DpSize(400.dp, 800.dp), state = WooPosCardReaderConnectionState.Connected("Reader"))
+
+        assertOnlyHeadingIs(context.getString(R.string.woopos_card_reader_connected_title))
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+    }
+
+    private fun assertOnlyHeadingIs(title: String) {
+        composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertTextEquals(title)
+            .assertIsDisplayed()
     }
 
     private fun showState(
