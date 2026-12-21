@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -126,8 +125,6 @@ internal sealed interface WooPosFullScreenModalHeaderButtons {
 
     companion object {
         fun of(header: WooPosModalHeader): WooPosFullScreenModalHeaderButtons = when (header) {
-            WooPosModalHeader.None,
-            WooPosModalHeader.InContent,
             is WooPosModalHeader.Title -> None
             is WooPosModalHeader.StepTitle -> Slots(leading = null, trailing = null)
             is WooPosModalHeader.Close -> Slots(
@@ -185,37 +182,24 @@ internal fun WooPosModalHeaderRow(
 @Composable
 private fun RowScope.HeaderTitle(header: WooPosModalHeader, color: Color) {
     WooPosModalStepTransition(
-        step = header.title(),
+        step = header.title,
         modifier = Modifier
             .weight(1f)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
         label = "modal_header_title",
     ) { title ->
-        when (title) {
-            null -> Spacer(modifier = Modifier.fillMaxWidth())
-            else -> WooPosText(
-                text = AnnotatedString(title, paragraphStyle = HeaderTitleParagraphStyle),
-                style = WooPosTypography.BodyXLarge,
-                fontWeight = FontWeight.Bold,
-                color = color,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { heading() },
-            )
-        }
+        WooPosText(
+            text = AnnotatedString(title, paragraphStyle = HeaderTitleParagraphStyle),
+            style = WooPosTypography.BodyXLarge,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { heading() },
+        )
     }
-}
-
-private fun WooPosModalHeader.title(): String? = when (this) {
-    WooPosModalHeader.None,
-    WooPosModalHeader.InContent -> null
-    is WooPosModalHeader.Title -> title
-    is WooPosModalHeader.StepTitle -> title
-    is WooPosModalHeader.Close -> title
-    is WooPosModalHeader.Back -> title
-    is WooPosModalHeader.BackAndClose -> title
 }
 
 @Composable
@@ -287,7 +271,7 @@ fun WooPosFullScreenModalNoTitlePreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = null),
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = "Scanner set up!"),
             onDismissRequest = {},
         ) {
             Column(

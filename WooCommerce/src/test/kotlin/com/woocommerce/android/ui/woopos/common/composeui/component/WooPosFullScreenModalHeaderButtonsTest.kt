@@ -11,7 +11,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given a close header, when resolving buttons, then nothing is before the title and close is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Close(close, title = null))
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Close(close, title = "Title"))
 
         // THEN
         assertThat(result).isEqualTo(
@@ -23,31 +23,13 @@ class WooPosFullScreenModalHeaderButtonsTest {
     fun `given a back and close header, when resolving buttons, then back is before the title and close is after it`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(
-            WooPosModalHeader.BackAndClose(back = back, close = close, title = null)
+            WooPosModalHeader.BackAndClose(back = back, close = close, title = "Title")
         )
 
         // THEN
         assertThat(result).isEqualTo(
             WooPosFullScreenModalHeaderButtons.Slots(leading = Button.Back(back), trailing = Button.Close(close))
         )
-    }
-
-    @Test
-    fun `given no header, when resolving buttons, then the header has no button slots`() {
-        // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.None)
-
-        // THEN
-        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons.None)
-    }
-
-    @Test
-    fun `given a header drawn in the content, when resolving buttons, then the header has no button slots`() {
-        // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.InContent)
-
-        // THEN
-        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons.None)
     }
 
     @Test
@@ -71,7 +53,7 @@ class WooPosFullScreenModalHeaderButtonsTest {
     @Test
     fun `given a back header, when resolving buttons, then back is before the title and nothing is after it`() {
         // WHEN
-        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Back(back = back, title = null))
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Back(back = back, title = "Title"))
 
         // THEN
         assertThat(result).isEqualTo(

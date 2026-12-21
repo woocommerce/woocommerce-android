@@ -170,9 +170,9 @@ private fun WooPosCenterDialog(
     } else {
         Modifier
     }
-    val bodyArrangement = when {
-        height == WooPosModalHeight.Hug || header == WooPosModalHeader.InContent -> Arrangement.Top
-        else -> WooPosModalFixedHeightArrangement
+    val bodyArrangement = when (height) {
+        WooPosModalHeight.Hug -> Arrangement.Top
+        WooPosModalHeight.Fixed -> WooPosModalFixedHeightArrangement
     }
 
     BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
@@ -228,17 +228,7 @@ private fun WooPosCenterDialog(
 
 @Composable
 private fun CenterDialogHeader(header: WooPosModalHeader) {
-    when (header) {
-        WooPosModalHeader.None,
-        WooPosModalHeader.InContent -> Unit
-        is WooPosModalHeader.Title,
-        is WooPosModalHeader.StepTitle,
-        is WooPosModalHeader.Close,
-        is WooPosModalHeader.Back,
-        is WooPosModalHeader.BackAndClose -> {
-            WooPosModalHeaderRow(header)
+    WooPosModalHeaderRow(header)
 
-            Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
-        }
-    }
+    Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
 }

@@ -258,18 +258,6 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
-    fun tablet_noneHeader_showsNoTitle() {
-        setContent(
-            phoneStyle = WooPosPhoneModalStyle.Dialog,
-            size = TABLET_SIZE,
-            header = mutableStateOf(WooPosModalHeader.None),
-        )
-
-        composeTestRule.onNodeWithText(CONTENT).assertExists()
-        composeTestRule.onNodeWithText(TITLE).assertDoesNotExist()
-    }
-
-    @Test
     fun tablet_titleHeader_systemBack_requestsDismiss() {
         setContent(
             phoneStyle = WooPosPhoneModalStyle.Dialog,
@@ -291,7 +279,7 @@ class WooPosDialogWrapperPhoneStyleTest {
         header: MutableState<WooPosModalHeader> = mutableStateOf(
             when (showClose) {
                 true -> close()
-                false -> WooPosModalHeader.None
+                false -> WooPosModalHeader.Title(TITLE)
             }
         ),
         locked: MutableState<Boolean> = mutableStateOf(false),

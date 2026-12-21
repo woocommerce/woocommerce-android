@@ -32,7 +32,7 @@ class WooPosLockPresentationPolicyTest {
                         dialogBackgroundContentDescription = "Ordinary presentation",
                         size = WooPosModalSize.Medium,
                         height = WooPosModalHeight.Hug,
-                        header = WooPosModalHeader.None,
+                        header = WooPosModalHeader.Title("Title"),
                         onDismissRequest = { ordinaryVisible.value = false },
                     ) {}
                     WooPosDialogWrapper(
@@ -41,7 +41,7 @@ class WooPosLockPresentationPolicyTest {
                         dialogBackgroundContentDescription = "Reader presentation",
                         size = WooPosModalSize.Medium,
                         height = WooPosModalHeight.Hug,
-                        header = WooPosModalHeader.None,
+                        header = WooPosModalHeader.Title("Title"),
                         onDismissRequest = { readerDismissals++ },
                     ) {}
                 }
