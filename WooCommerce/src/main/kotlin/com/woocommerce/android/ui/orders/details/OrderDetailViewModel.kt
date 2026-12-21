@@ -1,10 +1,7 @@
 package com.woocommerce.android.ui.orders.details
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.Observer
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.viewModelScope
 import com.google.android.material.snackbar.Snackbar
 import com.woocommerce.android.AppPrefs
@@ -22,7 +19,6 @@ import com.woocommerce.android.model.OrderNote
 import com.woocommerce.android.model.OrderShipmentTracking
 import com.woocommerce.android.model.Refund
 import com.woocommerce.android.model.RequestResult.SUCCESS
-import com.woocommerce.android.model.Subscription
 import com.woocommerce.android.model.WooPlugin
 import com.woocommerce.android.model.getNonRefundedProducts
 import com.woocommerce.android.model.toShippingLabelModel
@@ -105,7 +101,6 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import org.wordpress.android.fluxc.model.OrderAttributionInfo
 import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult.OptimisticUpdateResult
 import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult.RemoteUpdateResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
@@ -167,25 +162,6 @@ class OrderDetailViewModel @Inject constructor(
             isNextOrderEnabled = nextOrderNavigationIsEnabled(),
         )
     )
-
-    private val _orderNotes = MutableLiveData<List<OrderNote>>()
-
-    private val _orderRefunds = MutableLiveData<List<Refund>>()
-
-    private val _productList = MutableLiveData<List<OrderProduct>>()
-
-    private val _feeLineList = MutableLiveData<List<Order.FeeLine>>()
-
-    private val _shipmentTrackings = MutableLiveData<List<OrderShipmentTracking>>()
-
-    private val _wooShippingShipments = MutableLiveData<List<ShipmentUIModel>>()
-
-    // Legacy Woo Tax shipping labels
-    private val _shippingLabels = MutableLiveData<List<ShippingLabelModel>>()
-
-    private val _subscriptions = MutableLiveData<List<Subscription>>()
-
-    private val _orderAttributionInfo = MutableLiveData<OrderAttributionInfo>()
 
     private val _additionalCheckoutFields = MutableStateFlow<AdditionalCheckoutFields?>(null)
 
@@ -274,12 +250,6 @@ class OrderDetailViewModel @Inject constructor(
     private var isGiftCardShownTracked = false
     private var isSubscriptionsShownTracked = false
 
-    private val productListObserver = Observer<List<OrderProduct>> { products ->
-        launch {
-            trackProductsLoaded(products)
-        }
-    }
-
     private var pluginsInformation: Map<String, WooPlugin> = HashMap()
 
     init {
@@ -287,8 +257,13 @@ class OrderDetailViewModel @Inject constructor(
         launch {
             pluginsInformation = orderDetailRepository.getOrderDetailsPluginsInfo()
         }
-        _productList.distinctUntilChanged().observeForever(productListObserver)
-        mirrorLiveDataIntoRawUiInput()
+        launch {
+            rawUiInput
+                .map { it.productList }
+                .distinctUntilChanged()
+                .filter { it.isNotEmpty() }
+                .collect { products -> trackProductsLoaded(products) }
+        }
 
         if (navArgs.startPaymentFlow) {
             triggerEvent(
@@ -321,40 +296,6 @@ class OrderDetailViewModel @Inject constructor(
         }
 
         updateViewStateOnOrderChange()
-    }
-
-    private fun mirrorLiveDataIntoRawUiInput() {
-        _orderNotes.observeForever { orderNotes -> rawUiInput.update { it.copy(orderNotes = orderNotes) } }
-        _orderRefunds.observeForever { orderRefunds -> rawUiInput.update { it.copy(orderRefunds = orderRefunds) } }
-        _productList.observeForever { productList ->
-            rawUiInput.update {
-                it.copy(
-                    productList = productList,
-                    addonProductItemIds = if (appPrefs.isProductAddonsEnabled) {
-                        productList
-                            .filter { product -> product.product.containsAddons }
-                            .map { product -> product.product.itemId }
-                            .toSet()
-                    } else {
-                        emptySet()
-                    },
-                )
-            }
-            triggerProductImageRefresh()
-        }
-        _feeLineList.observeForever { feeLines -> rawUiInput.update { it.copy(feeLines = feeLines) } }
-        _shipmentTrackings.observeForever { trackings ->
-            rawUiInput.update { it.copy(shipmentTrackings = trackings) }
-        }
-        _wooShippingShipments.observeForever { shipments ->
-            rawUiInput.update { it.copy(wooShippingShipments = shipments) }
-        }
-        _shippingLabels.observeForever { labels ->
-            rawUiInput.update { it.copy(shippingLabels = labels) }
-            if (labels.isNotEmpty()) triggerProductImageRefresh()
-        }
-        _subscriptions.observeForever { subscriptions -> rawUiInput.update { it.copy(subscriptions = subscriptions) } }
-        _orderAttributionInfo.observeForever { info -> rawUiInput.update { it.copy(orderAttributionInfo = info) } }
     }
 
     fun start() {
@@ -638,7 +579,7 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     fun onPrintCustomsFormClicked(labelId: Long) {
-        _shippingLabels.value?.firstOrNull { it.labelId == labelId }?.commercialInvoiceUrl?.takeIf {
+        rawUiInput.value.shippingLabels.firstOrNull { it.labelId == labelId }?.commercialInvoiceUrl?.takeIf {
             it.isNotBlank()
         }?.let {
             triggerEvent(ViewPrintCustomsForm(listOf(it), isReprint = true))
@@ -646,8 +587,8 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     fun onViewShippingLabelClicked(shipmentLocalId: String) {
-        val shippingLabel = _wooShippingShipments.value
-            ?.firstOrNull { it.localId == shipmentLocalId }
+        val shippingLabel = rawUiInput.value.wooShippingShipments
+            .firstOrNull { it.localId == shipmentLocalId }
             ?.label
             ?: return
         launch {
@@ -689,7 +630,8 @@ class OrderDetailViewModel @Inject constructor(
 
     fun refreshShipmentTracking() {
         launch {
-            _shipmentTrackings.value = orderDetailRepository.getOrderShipmentTrackings(awaitOrder().id)
+            val shipmentTrackings = orderDetailRepository.getOrderShipmentTrackings(awaitOrder().id)
+            rawUiInput.update { it.copy(shipmentTrackings = shipmentTrackings) }
         }
     }
 
@@ -738,9 +680,7 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     fun onNewOrderNoteAdded(orderNote: OrderNote) {
-        val orderNotes = _orderNotes.value?.toMutableList() ?: mutableListOf()
-        orderNotes.add(0, orderNote)
-        _orderNotes.value = orderNotes
+        rawUiInput.update { it.copy(orderNotes = listOf(orderNote) + it.orderNotes) }
     }
 
     fun onDeleteShipmentTrackingClicked(trackingNumber: String) {
@@ -750,9 +690,7 @@ class OrderDetailViewModel @Inject constructor(
                     awaitOrder().id,
                     trackingNumber
                 )?.let { deletedShipmentTracking ->
-                    val shipmentTrackings = _shipmentTrackings.value?.toMutableList() ?: mutableListOf()
-                    shipmentTrackings.remove(deletedShipmentTracking)
-                    _shipmentTrackings.value = shipmentTrackings
+                    rawUiInput.update { it.copy(shipmentTrackings = it.shipmentTrackings - deletedShipmentTracking) }
 
                     triggerEvent(
                         ShowUndoSnackbar(
@@ -777,9 +715,7 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     private fun onDeleteShipmentTrackingReverted(shipmentTracking: OrderShipmentTracking) {
-        val shipmentTrackings = _shipmentTrackings.value?.toMutableList() ?: mutableListOf()
-        shipmentTrackings.add(shipmentTracking)
-        _shipmentTrackings.value = shipmentTrackings
+        rawUiInput.update { it.copy(shipmentTrackings = it.shipmentTrackings + shipmentTracking) }
     }
 
     private fun deleteOrderShipmentTracking(shipmentTracking: OrderShipmentTracking) {
@@ -976,7 +912,8 @@ class OrderDetailViewModel @Inject constructor(
 
     private fun loadOrderNotes() {
         launch {
-            _orderNotes.value = orderDetailRepository.getOrderNotes(navArgs.orderId)
+            val orderNotes = orderDetailRepository.getOrderNotes(navArgs.orderId)
+            rawUiInput.update { it.copy(orderNotes = orderNotes) }
         }
     }
 
@@ -1014,7 +951,7 @@ class OrderDetailViewModel @Inject constructor(
     ): ListInfo<OrderProduct> {
         val products = refunds.list.getNonRefundedProducts(awaitOrder().items)
         checkAddonAvailability(products)
-        val orderProducts = orderProductMapper.toOrderProducts(_productList.value ?: emptyList(), products)
+        val orderProducts = orderProductMapper.toOrderProducts(rawUiInput.value.productList, products)
         return ListInfo(isVisible = orderProducts.isNotEmpty(), list = orderProducts)
     }
 
@@ -1095,7 +1032,7 @@ class OrderDetailViewModel @Inject constructor(
         val plugin = pluginsInformation[WooCommerceStore.WooPlugin.WOO_SUBSCRIPTIONS.pluginName]
         if (plugin != null && plugin.isOperational) {
             getOrderSubscriptions(navArgs.orderId).getOrNull()?.let { subscription ->
-                _subscriptions.value = subscription
+                rawUiInput.update { it.copy(subscriptions = subscription) }
                 if (subscription.isNotEmpty() && !isSubscriptionsShownTracked) {
                     isSubscriptionsShownTracked = true
                     tracker.trackOrderDetailsSubscriptionsShown()
@@ -1131,29 +1068,27 @@ class OrderDetailViewModel @Inject constructor(
         val shipmentTracking = loadShipmentTracking(shippingLabels, isVirtualOrder)
         val orderRefunds = loadOrderRefunds()
         val orderProducts = loadOrderProducts(orderRefunds)
+        val orderAttributionInfo = orderDetailRepository.getOrderAttributionInfo(navArgs.orderId)
 
-        if (wooShippingShipments.isVisible && _wooShippingShipments.value.isNullOrEmpty()) {
+        if (wooShippingShipments.isVisible && rawUiInput.value.wooShippingShipments.isEmpty()) {
             tracker.trackOrderEligibleForShippingLabelCreation(awaitOrder().status.value, true)
         }
-        _wooShippingShipments.value = wooShippingShipments.let { if (it.isVisible) it.list else emptyList() }
-
-        _shippingLabels.value = shippingLabels.let { if (it.isVisible) it.list else emptyList() }
-
-        if (orderProducts.isVisible) {
-            _productList.value = orderProducts.list
+        rawUiInput.update { raw ->
+            val productList = if (orderProducts.isVisible) orderProducts.list else raw.productList
+            raw.copy(
+                wooShippingShipments = wooShippingShipments.let { if (it.isVisible) it.list else emptyList() },
+                shippingLabels = shippingLabels.let { if (it.isVisible) it.list else emptyList() },
+                productList = productList,
+                addonProductItemIds = productAddonItemIds(productList),
+                orderRefunds = if (orderRefunds.isVisible) orderRefunds.list else raw.orderRefunds,
+                shipmentTrackings = if (shipmentTracking.isVisible) shipmentTracking.list else raw.shipmentTrackings,
+                orderAttributionInfo = orderAttributionInfo,
+            )
         }
-
-        if (orderRefunds.isVisible) {
-            _orderRefunds.value = orderRefunds.list
-        }
-
-        if (shipmentTracking.isVisible) {
-            _shipmentTrackings.value = shipmentTracking.list
-        }
+        refreshProductImagesIfShown(orderProducts, shippingLabels)
 
         _shippingLineList.value = awaitOrder().shippingLines
 
-        _orderAttributionInfo.value = orderDetailRepository.getOrderAttributionInfo(navArgs.orderId)
         _additionalCheckoutFields.value = orderDetailRepository.getAdditionalCheckoutFields(navArgs.orderId)
 
         val isOrderEligibleForLegacySLCreation = isOrderEligibleForLegacySLCreation()
@@ -1178,6 +1113,25 @@ class OrderDetailViewModel @Inject constructor(
         )
     }
 
+    private fun refreshProductImagesIfShown(
+        orderProducts: ListInfo<OrderProduct>,
+        shippingLabels: ListInfo<ShippingLabelModel>,
+    ) {
+        if (orderProducts.isVisible || (shippingLabels.isVisible && shippingLabels.list.isNotEmpty())) {
+            triggerProductImageRefresh()
+        }
+    }
+
+    private fun productAddonItemIds(products: List<OrderProduct>): Set<Long> =
+        if (appPrefs.isProductAddonsEnabled) {
+            products
+                .filter { product -> product.product.containsAddons }
+                .map { product -> product.product.itemId }
+                .toSet()
+        } else {
+            emptySet()
+        }
+
     private suspend fun isOrderEligibleForLegacySLCreation() =
         !isRevampWooShippingEnabled() &&
             shippingPluginSupport.await().isSupported() &&
@@ -1190,7 +1144,8 @@ class OrderDetailViewModel @Inject constructor(
 
     private fun displayCustomAmounts() {
         launch {
-            _feeLineList.value = awaitOrder().feesLines
+            val feeLines = awaitOrder().feesLines
+            rawUiInput.update { it.copy(feeLines = feeLines) }
         }
     }
 
