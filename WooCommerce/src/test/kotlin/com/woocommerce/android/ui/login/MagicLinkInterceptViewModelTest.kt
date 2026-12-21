@@ -355,6 +355,24 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given confirmation shown, when cancel tapped, then cancel without storing token`() = testBlocking {
+        setup {
+            givenLoggedOut()
+            givenLoginRequest(requestedAt = recentTimestamp(), account = "someone.else@example.com")
+        }
+        viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
+        assertThat(viewModel.viewState.value).isEqualTo(ViewState.ConfirmAccount(ACCOUNT))
+
+        val events = viewModel.event.runAndCaptureValues {
+            viewModel.onCancelClick()
+        }
+
+        assertThat(events.last()).isEqualTo(MagicLinkInterceptViewModel.CancelMagicLink)
+        verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
+        verify(appPrefsWrapper, never()).clearLoginMagicLinkRequest()
+    }
+
+    @Test
     fun `given token store in progress, when cancel tapped, then ignore`() = testBlocking {
         val storeResult = CompletableDeferred<RequestResult>()
         setup {
