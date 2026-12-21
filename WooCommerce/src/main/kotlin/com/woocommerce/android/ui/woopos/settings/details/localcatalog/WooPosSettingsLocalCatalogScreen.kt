@@ -309,7 +309,15 @@ fun WooPosSyncErrorDialog(
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_settings_local_catalog_sync_error_dialog_background_content_description
         ),
-        header = WooPosModalHeader.None,
+        header = WooPosModalHeader.Title(
+            stringResource(
+                if (isServerPermissionsError) {
+                    R.string.woopos_settings_local_catalog_sync_error_blocked_title
+                } else {
+                    R.string.woopos_settings_local_catalog_sync_error_dialog_title
+                }
+            )
+        ),
         onDismissRequest = onDismissRequest
     ) {
         Column(
@@ -327,21 +335,6 @@ fun WooPosSyncErrorDialog(
             )
 
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-            WooPosText(
-                text = stringResource(
-                    if (isServerPermissionsError) {
-                        R.string.woopos_settings_local_catalog_sync_error_blocked_title
-                    } else {
-                        R.string.woopos_settings_local_catalog_sync_error_dialog_title
-                    }
-                ),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
             WooPosText(
                 text = stringResource(
