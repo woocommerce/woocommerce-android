@@ -4,6 +4,7 @@ import com.woocommerce.android.model.AnalyticCardConfiguration
 import com.woocommerce.android.model.AnalyticsCards
 import com.woocommerce.android.ui.analytics.hub.ObserveAnalyticsCardsConfiguration
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
+import com.woocommerce.android.ui.analytics.ranges.NotSupportedGranularity
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
 import com.woocommerce.android.viewmodel.BaseUnitTest
@@ -177,5 +178,52 @@ class UpdateAnalyticsDataByRangeSelectionTest : BaseUnitTest() {
             defaultRangeSelection,
             AnalyticsUpdateDataStore.AnalyticData.TOP_PERFORMERS
         )
+    }
+
+    @Test
+    fun `given visitors are not supported, when syncing, then the rest is saved and the result is success`() = runTest {
+        givenRevenueAndTopPerformersSucceed()
+        whenever(
+            backgroundUpdateAnalyticsRepository.fetchVisitorsStats(defaultRangeSelection)
+        ).doReturn(Result.failure(NotSupportedGranularity("Not supported")))
+
+        val result = sut.invoke(defaultRangeSelection, listOf(AnalyticsCards.Products, AnalyticsCards.Session))
+
+        assertTrue(result.isSuccess)
+        verify(analyticsUpdateDataStore).storeLastAnalyticsUpdate(
+            defaultRangeSelection,
+            AnalyticsUpdateDataStore.AnalyticData.REVENUE
+        )
+        verify(analyticsUpdateDataStore).storeLastAnalyticsUpdate(
+            defaultRangeSelection,
+            AnalyticsUpdateDataStore.AnalyticData.TOP_PERFORMERS
+        )
+        verify(analyticsUpdateDataStore, never()).storeLastAnalyticsUpdate(
+            defaultRangeSelection,
+            AnalyticsUpdateDataStore.AnalyticData.VISITORS
+        )
+    }
+
+    @Test
+    fun `given the visitors request fails, when syncing, then the result is that failure`() = runTest {
+        val exception = Exception("Error fetching visitors")
+        givenRevenueAndTopPerformersSucceed()
+        whenever(
+            backgroundUpdateAnalyticsRepository.fetchVisitorsStats(defaultRangeSelection)
+        ).doReturn(Result.failure(exception))
+
+        val result = sut.invoke(defaultRangeSelection, listOf(AnalyticsCards.Products, AnalyticsCards.Session))
+
+        assertEquals(exception, result.exceptionOrNull())
+    }
+
+    private suspend fun givenRevenueAndTopPerformersSucceed() {
+        whenever(analyticsCardsConfiguration.invoke()).doReturn(flowOf(defaultVisibleCards))
+        whenever(
+            backgroundUpdateAnalyticsRepository.fetchRevenueStats(defaultRangeSelection)
+        ).doReturn(Result.success(Unit))
+        whenever(
+            backgroundUpdateAnalyticsRepository.fetchTopPerformers(defaultRangeSelection)
+        ).doReturn(Result.success(Unit))
     }
 }

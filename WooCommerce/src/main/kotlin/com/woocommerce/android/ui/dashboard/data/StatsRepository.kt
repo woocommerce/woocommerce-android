@@ -7,6 +7,11 @@ import com.woocommerce.android.extensions.semverCompareTo
 import com.woocommerce.android.network.giftcard.GiftCardRestClient
 import com.woocommerce.android.network.giftcard.toWCModel
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.analytics.ranges.NotSupportedGranularity
+import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
+import com.woocommerce.android.ui.analytics.ranges.sumsVisitorsByInterval
+import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
+import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import com.woocommerce.android.util.WooLog
@@ -230,6 +235,27 @@ class StatsRepository @Inject constructor(
                 )
                 Result.failure(Exception(errorMessage))
             }
+        }
+    }
+
+    suspend fun fetchVisitorsCount(
+        rangeSelection: StatsTimeRangeSelection,
+        forced: Boolean
+    ): Result<Int> = if (rangeSelection.sumsVisitorsByInterval) {
+        fetchVisitorStats(
+            range = rangeSelection.currentRange,
+            granularity = rangeSelection.visitorStatsGranularity,
+            forced = forced
+        ).map { it.values.sum() }
+    } else {
+        try {
+            fetchTotalVisitorStats(
+                date = rangeSelection.currentRange.end,
+                granularity = rangeSelection.visitorSummaryStatsGranularity,
+                forced = forced
+            )
+        } catch (e: NotSupportedGranularity) {
+            Result.failure(e)
         }
     }
 

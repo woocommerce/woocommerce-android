@@ -24,8 +24,6 @@ import com.woocommerce.android.ui.analytics.ranges.NotSupportedGranularity
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
-import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
-import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.commons.stats.StatsTimeRange
 import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
@@ -192,15 +190,7 @@ class AnalyticsRepository @Inject constructor(
         rangeSelection: StatsTimeRangeSelection,
         fetchStrategy: FetchStrategy
     ): VisitorsResult {
-        val result = when (rangeSelection.selectionType) {
-            SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE -> {
-                getVisitorsCount(rangeSelection, fetchStrategy)
-            }
-            else -> {
-                getVisitorsSummaryCount(rangeSelection, fetchStrategy)
-            }
-        }
-        return result.fold(
+        return statsRepository.fetchVisitorsCount(rangeSelection, forced = fetchStrategy is ForceNew).fold(
             onFailure = {
                 when (it) {
                     is NotSupportedGranularity -> {
@@ -290,30 +280,6 @@ class AnalyticsRepository @Inject constructor(
             quantity = quantity
         ).map {
             statsRepository.getTopPerformers(startDate, endDate)
-        }
-    }
-
-    private suspend fun getVisitorsCount(
-        rangeSelection: StatsTimeRangeSelection,
-        fetchStrategy: FetchStrategy
-    ): Result<Int> = statsRepository.fetchVisitorStats(
-        range = rangeSelection.currentRange,
-        granularity = rangeSelection.visitorStatsGranularity,
-        fetchStrategy is ForceNew,
-    ).map { it.values.sum() }
-
-    private suspend fun getVisitorsSummaryCount(
-        rangeSelection: StatsTimeRangeSelection,
-        fetchStrategy: FetchStrategy
-    ): Result<Int> {
-        return try {
-            statsRepository.fetchTotalVisitorStats(
-                date = rangeSelection.currentRange.end,
-                granularity = rangeSelection.visitorSummaryStatsGranularity,
-                fetchStrategy is ForceNew,
-            )
-        } catch (e: NotSupportedGranularity) {
-            Result.failure(e)
         }
     }
 

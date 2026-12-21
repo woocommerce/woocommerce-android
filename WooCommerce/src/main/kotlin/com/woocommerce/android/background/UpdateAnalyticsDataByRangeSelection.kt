@@ -3,6 +3,7 @@ package com.woocommerce.android.background
 import com.woocommerce.android.model.AnalyticsCards
 import com.woocommerce.android.ui.analytics.hub.ObserveAnalyticsCardsConfiguration
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
+import com.woocommerce.android.ui.analytics.ranges.NotSupportedGranularity
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -46,8 +47,11 @@ class UpdateAnalyticsDataByRangeSelection @Inject constructor(
 
                     BackgroundAPICalls.VISITORS_STATS -> {
                         async {
-                            apiCallsResults[call] =
-                                backgroundUpdateAnalyticsRepository.fetchVisitorsStats(selectedRange)
+                            val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(selectedRange)
+                            // Retrying can't help a range without a visitor total, so it doesn't count as an error
+                            if (result.exceptionOrNull() !is NotSupportedGranularity) {
+                                apiCallsResults[call] = result
+                            }
                         }
                     }
                     else -> null

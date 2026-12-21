@@ -6,10 +6,7 @@ import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.Compani
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.Companion.TOP_PRODUCTS_LIST_SIZE
 import com.woocommerce.android.ui.analytics.hub.sync.toIntervalString
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
-import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
-import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
-import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import kotlinx.coroutines.async
@@ -85,25 +82,8 @@ class BackgroundUpdateAnalyticsRepository @Inject constructor(
         )
     }
 
-    suspend fun fetchVisitorsStats(selectedRange: StatsTimeRangeSelection): Result<Int> {
-        return when (selectedRange.selectionType) {
-            SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE -> {
-                statsRepository.fetchVisitorStats(
-                    range = selectedRange.currentRange,
-                    granularity = selectedRange.visitorStatsGranularity,
-                    forced = true
-                ).map { it.values.sum() }
-            }
-
-            else -> {
-                statsRepository.fetchTotalVisitorStats(
-                    date = selectedRange.currentRange.end,
-                    granularity = selectedRange.visitorSummaryStatsGranularity,
-                    forced = true,
-                )
-            }
-        }
-    }
+    suspend fun fetchVisitorsStats(selectedRange: StatsTimeRangeSelection): Result<Int> =
+        statsRepository.fetchVisitorsCount(selectedRange, forced = true)
 
     suspend fun fetchGiftCardsStats(selectedRange: StatsTimeRangeSelection) = coroutineScope {
         val interval = selectedRange.revenueStatsGranularity.toIntervalString()

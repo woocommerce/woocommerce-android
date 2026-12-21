@@ -16,6 +16,7 @@ import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.Product
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.ProductsResult.ProductsError
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.RevenueResult.RevenueData
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.RevenueResult.RevenueError
+import com.woocommerce.android.ui.analytics.ranges.NotSupportedGranularity
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType.CUSTOM
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
@@ -1114,42 +1115,24 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given fetch session stats is call with a last quarter granularity, then visitors stats is called`() =
+    fun `given a forced fetch, when fetchVisitorsData, then the forced visitors count is returned`() =
         runTest {
-            val latQuarterRangeSelection = StatsTimeRangeSelection.SelectionType.LAST_QUARTER.generateSelectionData(
+            val lastQuarterRangeSelection = StatsTimeRangeSelection.SelectionType.LAST_QUARTER.generateSelectionData(
                 referenceStartDate = "2024-01-01".dayStartFrom(),
                 referenceEndDate = "2024-03-31".dayEndFrom(),
                 calendar = testCalendar,
                 locale = testLocale
             )
+            whenever(statsRepository.fetchVisitorsCount(lastQuarterRangeSelection, forced = true))
+                .thenReturn(Result.success(5))
 
-            val result = Result.success(mapOf("2024-01-05" to 5))
-            whenever(statsRepository.fetchVisitorStats(any(), any(), any())).thenReturn(result)
+            val result = sut.fetchVisitorsData(rangeSelection = lastQuarterRangeSelection, ForceNew)
 
-            sut.fetchVisitorsData(rangeSelection = latQuarterRangeSelection, ForceNew)
-            verify(statsRepository).fetchVisitorStats(any(), any(), any())
+            assertThat(result).isEqualTo(AnalyticsRepository.VisitorsResult.VisitorsData(5))
         }
 
     @Test
-    fun `given fetch session stats is call with a quarter to date granularity, then visitors stats is called`() =
-        runTest {
-            val quarterToDateRangeSelection =
-                StatsTimeRangeSelection.SelectionType.QUARTER_TO_DATE.generateSelectionData(
-                    referenceStartDate = "2024-04-01".dayStartFrom(),
-                    referenceEndDate = "2024-04-14".dayEndFrom(),
-                    calendar = testCalendar,
-                    locale = testLocale
-                )
-
-            val result = Result.success(mapOf("2024-01-05" to 5))
-            whenever(statsRepository.fetchVisitorStats(any(), any(), any())).thenReturn(result)
-
-            sut.fetchVisitorsData(rangeSelection = quarterToDateRangeSelection, ForceNew)
-            verify(statsRepository).fetchVisitorStats(any(), any(), any())
-        }
-
-    @Test
-    fun `given fetch session stats is call with a summary supported granularity, then visitors summary stats is called`() =
+    fun `given a saved fetch, when fetchVisitorsData, then the visitors count is not forced`() =
         runTest {
             val todayRangeSelection = StatsTimeRangeSelection.SelectionType.TODAY.generateSelectionData(
                 referenceStartDate = "2024-04-17".dayStartFrom(),
@@ -1157,26 +1140,40 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
                 calendar = testCalendar,
                 locale = testLocale
             )
+            whenever(statsRepository.fetchVisitorsCount(todayRangeSelection, forced = false))
+                .thenReturn(Result.success(5))
 
-            val result = Result.success(5)
-            whenever(statsRepository.fetchTotalVisitorStats(any(), any(), any())).thenReturn(result)
+            val result = sut.fetchVisitorsData(rangeSelection = todayRangeSelection, Saved)
 
-            sut.fetchVisitorsData(rangeSelection = todayRangeSelection, ForceNew)
-            verify(statsRepository).fetchTotalVisitorStats(any(), any(), any())
+            assertThat(result).isEqualTo(AnalyticsRepository.VisitorsResult.VisitorsData(5))
         }
 
     @Test
     fun `given fetch session stats is call with a non supported granularity, then result is VisitorsNotSupported`() =
         runTest {
-            val todayRangeSelection = StatsTimeRangeSelection.SelectionType.CUSTOM.generateSelectionData(
+            val customRangeSelection = StatsTimeRangeSelection.SelectionType.CUSTOM.generateSelectionData(
                 referenceStartDate = "2024-01-17".dayStartFrom(),
                 referenceEndDate = "2024-04-17".dayEndFrom(),
                 calendar = testCalendar,
                 locale = testLocale
             )
+            whenever(statsRepository.fetchVisitorsCount(any(), any()))
+                .thenReturn(Result.failure(NotSupportedGranularity("Not supported")))
 
-            val result = sut.fetchVisitorsData(rangeSelection = todayRangeSelection, ForceNew)
+            val result = sut.fetchVisitorsData(rangeSelection = customRangeSelection, ForceNew)
+
             assertThat(result).isInstanceOf(AnalyticsRepository.VisitorsResult.VisitorsNotSupported::class.java)
+        }
+
+    @Test
+    fun `given fetching the visitors count fails, when fetchVisitorsData, then result is VisitorsError`() =
+        runTest {
+            whenever(statsRepository.fetchVisitorsCount(any(), any()))
+                .thenReturn(Result.failure(Exception("Error fetching visitors")))
+
+            val result = sut.fetchVisitorsData(rangeSelection = testSelectionData, ForceNew)
+
+            assertThat(result).isEqualTo(AnalyticsRepository.VisitorsResult.VisitorsError)
         }
 
     private fun givenARevenue(totalSales: Double?, netValue: Double?, itemsSold: Int?): WCRevenueStatsModel {
