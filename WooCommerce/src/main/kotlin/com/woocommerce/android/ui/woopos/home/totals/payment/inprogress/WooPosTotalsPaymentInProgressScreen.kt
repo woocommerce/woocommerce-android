@@ -50,14 +50,7 @@ fun WooPosPaymentInProgressScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration))
-            LottieAnimation(
-                modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                clipToCompositionBounds = false,
-                clipSpec = LottieClipSpec.Markers("payment_processing_start", "payment_processing_end")
-            )
+            WooPosPaymentInProgressAnimation()
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 WooPosText(
@@ -76,6 +69,18 @@ fun WooPosPaymentInProgressScreen(
         }
         Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
     }
+}
+
+@Composable
+fun WooPosPaymentInProgressAnimation(modifier: Modifier = Modifier) {
+    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration))
+    LottieAnimation(
+        modifier = modifier.size(WooPosComponentSize.XXLarge.value),
+        composition = composition,
+        iterations = LottieConstants.IterateForever,
+        clipToCompositionBounds = false,
+        clipSpec = LottieClipSpec.Markers("payment_processing_start", "payment_processing_end")
+    )
 }
 
 @WooPosPreview
