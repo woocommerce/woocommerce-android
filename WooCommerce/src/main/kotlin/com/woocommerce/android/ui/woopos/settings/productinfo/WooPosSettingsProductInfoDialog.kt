@@ -22,6 +22,8 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -44,6 +46,8 @@ fun WooPosSettingsProductInfoDialog(
         id = R.string.woopos_dialog_products_info_background_content_description
     )
     WooPosDialogWrapper(
+        size = WooPosModalSize.Large,
+        height = WooPosModalHeight.Hug,
         modifier = Modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = dialogBackgroundContentDescription,

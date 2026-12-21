@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +34,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -44,6 +45,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSta
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
+import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailScroll
 
 @Composable
 fun WooPosSettingsLocalCatalogScreen(
@@ -69,8 +71,7 @@ private fun WooPosSettingsLocalCatalogScreen(
 ) {
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .wooPosSettingsDetailScroll()
             .padding(horizontal = WooPosSpacing.Medium.value),
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value)
     ) {
@@ -301,12 +302,14 @@ fun WooPosSyncErrorDialog(
     onDismissRequest: () -> Unit
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         modifier = modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_settings_local_catalog_sync_error_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
+        header = WooPosModalHeader.None,
         onDismissRequest = onDismissRequest
     ) {
         Column(

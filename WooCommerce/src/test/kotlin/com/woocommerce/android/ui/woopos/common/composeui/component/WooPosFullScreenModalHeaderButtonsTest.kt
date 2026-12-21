@@ -42,6 +42,15 @@ class WooPosFullScreenModalHeaderButtonsTest {
     }
 
     @Test
+    fun `given a header drawn in the content, when resolving buttons, then the header has no button slots`() {
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.InContent)
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons.None)
+    }
+
+    @Test
     fun `given a title only header, when resolving buttons, then the header has no button slots`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Title("Forgot PIN?"))

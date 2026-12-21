@@ -71,6 +71,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundDeviceRowLabel
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -264,31 +266,36 @@ private fun WooPosCardReaderDialogInternal(
 }
 
 @Composable
-private fun WooPosCardReaderConnectionState.headerTitle(): String? = when (this) {
-    is WooPosCardReaderConnectionState.MultipleReadersFound ->
-        stringResource(R.string.woopos_card_reader_multiple_found_title)
-    WooPosCardReaderConnectionState.Scanning,
-    is WooPosCardReaderConnectionState.RemoteTapToPayExplainer,
-    is WooPosCardReaderConnectionState.ScanningFailed,
-    is WooPosCardReaderConnectionState.BluetoothDisabled,
-    is WooPosCardReaderConnectionState.LocationDisabled,
-    is WooPosCardReaderConnectionState.MissingLocationPermission,
-    is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
-    is WooPosCardReaderConnectionState.MissingBluetoothPermission,
-    is WooPosCardReaderConnectionState.ReaderFound,
-    WooPosCardReaderConnectionState.Connecting,
-    is WooPosCardReaderConnectionState.ConnectingFailed,
-    WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
-    WooPosCardReaderConnectionState.InvalidMerchantAddress,
-    WooPosCardReaderConnectionState.InvalidPostalCode,
-    is WooPosCardReaderConnectionState.Connected,
-    is WooPosCardReaderConnectionState.UpdateRequired,
-    is WooPosCardReaderConnectionState.UpdateAvailable,
-    WooPosCardReaderConnectionState.UpdateCompleted,
-    is WooPosCardReaderConnectionState.UpdateFailed,
-    is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
-    is WooPosCardReaderConnectionState.OnboardingError -> null
-}
+private fun WooPosCardReaderConnectionState.modalHeader(close: WooPosModalHeader.Action): WooPosModalHeader =
+    when (this) {
+        is WooPosCardReaderConnectionState.RemoteTapToPayExplainer ->
+            WooPosModalHeader.Title(stringResource(R.string.woopos_remote_ttp_explainer_title))
+        is WooPosCardReaderConnectionState.MultipleReadersFound ->
+            WooPosModalHeader.Close(close, title = stringResource(R.string.woopos_card_reader_multiple_found_title))
+        WooPosCardReaderConnectionState.Scanning,
+        is WooPosCardReaderConnectionState.ScanningFailed,
+        is WooPosCardReaderConnectionState.BluetoothDisabled,
+        is WooPosCardReaderConnectionState.LocationDisabled,
+        is WooPosCardReaderConnectionState.MissingLocationPermission,
+        is WooPosCardReaderConnectionState.MissingLocalNetworkPermission,
+        is WooPosCardReaderConnectionState.MissingBluetoothPermission,
+        is WooPosCardReaderConnectionState.ReaderFound,
+        WooPosCardReaderConnectionState.Connecting,
+        is WooPosCardReaderConnectionState.ConnectingFailed,
+        WooPosCardReaderConnectionState.ConnectingFailedBatteryLow,
+        WooPosCardReaderConnectionState.InvalidMerchantAddress,
+        WooPosCardReaderConnectionState.InvalidPostalCode,
+        is WooPosCardReaderConnectionState.Connected,
+        is WooPosCardReaderConnectionState.UpdateRequired,
+        is WooPosCardReaderConnectionState.UpdateAvailable,
+        WooPosCardReaderConnectionState.UpdateCompleted,
+        is WooPosCardReaderConnectionState.UpdateFailed,
+        is WooPosCardReaderConnectionState.UpdateFailedBatteryLow,
+        is WooPosCardReaderConnectionState.OnboardingError -> when (showCloseButton) {
+            true -> WooPosModalHeader.Close(close, title = null)
+            false -> WooPosModalHeader.None
+        }
+    }
 
 private val WooPosCardReaderConnectionState.isFlowCompleted: Boolean
     get() = this is WooPosCardReaderConnectionState.Connected ||
@@ -307,17 +314,15 @@ fun WooPosCardReaderConnectionDialogContent(
     onExitFinished: () -> Unit = {},
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Fixed,
         keepBehindLock = true,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_card_reader_connection_dialog_background_content_description
         ),
-        widthFraction = 0.55f,
         phoneStyle = phoneStyle,
-        header = when (state.showCloseButton) {
-            true -> WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle())
-            false -> WooPosModalHeader.None
-        },
+        header = state.modalHeader(WooPosModalHeader.Action(onDismiss)),
         onDismissRequest = onBackPressed,
     ) {
         val currentOnShown by rememberUpdatedState(onShown)
@@ -758,7 +763,7 @@ private fun BluetoothDisabledContent(
 ) {
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_bluetooth_disabled_title),
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
@@ -792,7 +797,7 @@ private fun LocationDisabledContent(
 ) {
     CardReaderDialogContent(
         title = stringResource(R.string.woopos_card_reader_location_disabled_title),
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
@@ -828,7 +833,7 @@ private fun MissingPermissionContent(
 ) {
     CardReaderDialogContent(
         title = title,
-        icon = WooPosIcons.CardReaderError,
+        icon = WooPosIcons.BluetoothSettings,
         actions = {
             Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 

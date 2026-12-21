@@ -127,6 +127,7 @@ internal sealed interface WooPosFullScreenModalHeaderButtons {
     companion object {
         fun of(header: WooPosModalHeader): WooPosFullScreenModalHeaderButtons = when (header) {
             WooPosModalHeader.None,
+            WooPosModalHeader.InContent,
             is WooPosModalHeader.Title -> None
             is WooPosModalHeader.Close -> Slots(
                 leading = null,
@@ -214,7 +215,8 @@ private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
 }
 
 private fun WooPosModalHeader.title(): String? = when (this) {
-    WooPosModalHeader.None -> null
+    WooPosModalHeader.None,
+    WooPosModalHeader.InContent -> null
     is WooPosModalHeader.Title -> title
     is WooPosModalHeader.Close -> title
     is WooPosModalHeader.Back -> title

@@ -88,6 +88,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     LOGIN_DISCOVERY_ERROR_MENU_HELP_TAPPED(siteless = true),
     LOGIN_MAGIC_LINK_INTERCEPT_SCREEN_VIEWED(siteless = true),
     LOGIN_MAGIC_LINK_INTERCEPT_RETRY_TAPPED(siteless = true),
+    LOGIN_MAGIC_LINK_ACCOUNT_CONFIRMATION_SHOWN(siteless = true),
     LOGIN_MAGIC_LINK_UPDATE_TOKEN_FAILED(siteless = true),
     LOGIN_MAGIC_LINK_FETCH_ACCOUNT_FAILED(siteless = true),
     LOGIN_MAGIC_LINK_FETCH_ACCOUNT_SETTINGS_FAILED(siteless = true),

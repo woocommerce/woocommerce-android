@@ -62,19 +62,21 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDe
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInput
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTextButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDetailMode
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
@@ -84,6 +86,7 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosPullToRefreshState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetails
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsViewModel
+import com.woocommerce.android.ui.woopos.orders.details.itemImageUrls
 import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_RESULT_KEY
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosIssueRefundScreen
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundDetailsDialog
@@ -323,6 +326,7 @@ private fun WooPosOrdersScreen(
         if (detailPaneIssueRefundOrderId != null) {
             WooPosIssueRefundScreen(
                 orderId = detailPaneIssueRefundOrderId,
+                itemImageUrls = detailState.itemImageUrls(),
                 onNavigationEvent = onNavigationEvent,
                 refundReasonUpdate = refundReasonUpdate,
                 onDismissed = onIssueRefundDismissed,
@@ -372,6 +376,7 @@ private fun WooPosOrdersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT)
             )
         }
 
@@ -442,7 +447,8 @@ private fun SingleOrderModeDetail(
             )
         }
         is WooPosOrderDetailsState.Error -> {
-            OrdersError(
+            OrderDetailsError(
+                message = detailState.message,
                 onRetryClicked = onRetryDetailLoad,
                 modifier = Modifier.statusBarsPadding()
             )
@@ -533,26 +539,19 @@ private fun WooPosDiscardRefundChangesDialog(
     onDiscardChanges: () -> Unit,
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_refund_discard_changes_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = null),
+        header = WooPosModalHeader.Title(stringResource(R.string.woopos_refund_discard_changes_title)),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_refund_discard_changes_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
             WooPosText(
                 text = stringResource(R.string.woopos_refund_discard_changes_message),
                 style = WooPosTypography.BodyLarge,
@@ -569,7 +568,7 @@ private fun WooPosDiscardRefundChangesDialog(
 
             Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-            WooPosOutlinedButton(
+            WooPosTextButton(
                 text = stringResource(R.string.keep_editing),
                 onClick = onDismissRequest,
                 modifier = Modifier.fillMaxWidth()
@@ -612,15 +611,10 @@ private fun OrderDetailsPane(
                 )
             }
             is WooPosOrderDetailsState.Error -> {
-                WooPosErrorScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    message = stringResource(id = R.string.woopos_orders_loading_error_title),
-                    reason = detailState.message,
-                    iconSize = WooPosComponentSize.Small.value,
-                    primaryButton = WooPosErrorScreenButtonState(
-                        text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
-                        click = onRetryDetailLoad
-                    )
+                OrderDetailsError(
+                    message = detailState.message,
+                    onRetryClicked = onRetryDetailLoad,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             is WooPosOrderDetailsState.Idle -> {
@@ -806,7 +800,7 @@ private fun OrdersList(
                     modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
-                    iconSize = WooPosComponentSize.Small.value,
+                    iconSize = WooPosStatusIconSize.Pane.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.retry),
                         click = onSearchErrorRetry
@@ -977,7 +971,25 @@ private fun OrdersError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_orders_loading_error_title),
         reason = stringResource(id = R.string.woopos_orders_loading_error_message),
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.Pane.value,
+        primaryButton = WooPosErrorScreenButtonState(
+            text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
+            click = onRetryClicked
+        )
+    )
+}
+
+@Composable
+private fun OrderDetailsError(
+    message: String,
+    onRetryClicked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    WooPosErrorScreen(
+        modifier = modifier,
+        message = stringResource(id = R.string.woopos_order_details_loading_error_title),
+        reason = message,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked

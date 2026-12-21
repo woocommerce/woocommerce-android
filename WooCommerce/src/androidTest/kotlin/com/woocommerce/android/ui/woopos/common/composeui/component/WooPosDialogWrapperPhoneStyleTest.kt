@@ -278,6 +278,8 @@ class WooPosDialogWrapperPhoneStyleTest {
                             WooPosDialogWrapper(
                                 isVisible = isVisible.value,
                                 dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
+                                size = WooPosModalSize.Medium,
+                                height = WooPosModalHeight.Hug,
                                 phoneStyle = phoneStyle,
                                 header = header.value,
                                 onDismissRequest = { dismissRequests++ },

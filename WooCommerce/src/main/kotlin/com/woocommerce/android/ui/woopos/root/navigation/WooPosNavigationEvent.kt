@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.root.navigation
 
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
 import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 
@@ -34,6 +35,7 @@ sealed class WooPosNavigationEvent {
     data object OpenSettings : Presentation()
     data class OpenCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : Presentation()
     data object CloseCustomAmount : WooPosNavigationEvent()
+    data class OpenParkCart(val request: WooPosParkCartRequest) : Presentation()
     data object OpenOrders : Presentation()
     data class OpenOrderDetails(val orderId: Long) : Presentation()
     data class NavigateToCashPayment(val orderId: Long) : WooPosNavigationEvent()

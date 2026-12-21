@@ -15,7 +15,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
@@ -116,7 +115,7 @@ fun WooPosErrorStateSingleButtonPreview() {
         WooPosErrorScreen(
             message = "Very long title Very long title Very long title Very long title Very long title ",
             reason = "Very loooong reason Very loooong reason Very loooong reason Very loooong reason ",
-            iconSize = WooPosComponentSize.Small.value,
+            iconSize = WooPosStatusIconSize.Pane.value,
             primaryButton = WooPosErrorScreenButtonState(
                 text = stringResource(R.string.retry),
                 click = { }

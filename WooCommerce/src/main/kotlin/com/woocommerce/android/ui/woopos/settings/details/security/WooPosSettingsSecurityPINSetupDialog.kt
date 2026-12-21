@@ -64,6 +64,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircul
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -137,10 +139,11 @@ fun WooPosSettingsSecurityPINSetupDialog(
         }
     } else {
         WooPosDialogWrapper(
-            widthFraction = 0.55f,
+            size = WooPosModalSize.Medium,
+            height = WooPosModalHeight.Fixed,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
-            header = WooPosModalHeader.None,
+            header = WooPosModalHeader.InContent,
             onDismissRequest = close,
         ) {
             BackHandler(enabled = isVisible && shown.canGoBack, onBack = goBack)
@@ -271,9 +274,10 @@ private fun PINSetupHeader(
     onClose: () -> Unit,
 ) {
     Box {
+        val hidden = WooPosModalHeader.Action(onClick = {}, enabled = false)
         listOf(chooseTitle, confirmTitle).forEach { title ->
             WooPosModalHeaderRow(
-                WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}, enabled = false), title = title),
+                WooPosModalHeader.BackAndClose(back = hidden, close = hidden, title = title),
                 Modifier.alpha(0f).clearAndSetSemantics {},
             )
         }

@@ -70,6 +70,11 @@ fun Modifier.wooPosFullScreenActionButton(): Modifier {
 }
 
 @Composable
+fun Modifier.wooPosPhoneBottomButtonPadding(): Modifier = this
+    .padding(horizontal = WooPosSpacing.Medium.value)
+    .padding(bottom = WooPosSpacing.Medium.value + WooPosSpacing.Small.value)
+
+@Composable
 fun WooPosButton(
     modifier: Modifier = Modifier,
     text: String,

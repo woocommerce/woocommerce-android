@@ -161,26 +161,6 @@ object WooPosIcons {
             )
         }
 
-    val CardReaderBatteryLow: ImageVector
-        @Composable
-        get() = if (isSystemInDarkTheme()) {
-            cardReaderBatteryDark(
-                blobColor = Color(0xFF85857A).copy(alpha = 0.5f),
-                readerBodyColor = Color(0xFF82807D),
-                readerFaceColor = Color(0xFFBAB7B2),
-                batteryColor = Color.Black,
-                batteryLevelColor = Color(0xFFFF7122)
-            )
-        } else {
-            cardReaderBattery(
-                blobColor = Color(0xFFE7E7E5),
-                readerBodyColor = Color(0xFF767471),
-                readerFaceColor = Color(0xFFBAB7B2),
-                batteryColor = Color.White,
-                batteryLevelColor = Color(0xFFFF7122)
-            )
-        }
-
     val CardReaderNotConnected: ImageVector
         @Composable
         get() = cardReaderNotConnected(
@@ -750,42 +730,6 @@ object WooPosIcons {
         }
     }
 
-    private fun ImageVector.Builder.addBatteryIcon(
-        batteryColor: Color,
-        batteryLevelColor: Color
-    ) {
-        path(fill = SolidColor(batteryColor)) {
-            moveTo(91.4512f, 60.2461f)
-            curveTo(89.242f, 60.2461f, 87.4512f, 62.037f, 87.4512f, 64.2461f)
-            verticalLineTo(68.2461f)
-            horizontalLineTo(80.4512f)
-            curveTo(77.6897f, 68.2461f, 75.4512f, 70.4847f, 75.4512f, 73.2461f)
-            verticalLineTo(123.246f)
-            curveTo(75.4512f, 126.008f, 77.6897f, 128.246f, 80.4512f, 128.246f)
-            horizontalLineTo(122.451f)
-            curveTo(125.213f, 128.246f, 127.451f, 126.008f, 127.451f, 123.246f)
-            verticalLineTo(73.2461f)
-            curveTo(127.451f, 70.4847f, 125.213f, 68.2461f, 122.451f, 68.2461f)
-            horizontalLineTo(115.451f)
-            verticalLineTo(64.2461f)
-            curveTo(115.451f, 62.037f, 113.66f, 60.2461f, 111.451f, 60.2461f)
-            horizontalLineTo(91.4512f)
-            close()
-        }
-        path(fill = SolidColor(batteryLevelColor)) {
-            moveTo(83.4512f, 114.246f)
-            lineTo(119.4512f, 114.246f)
-            arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 122.4512f, 117.246f)
-            lineTo(122.4512f, 117.246f)
-            arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 119.4512f, 120.246f)
-            lineTo(83.4512f, 120.246f)
-            arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 80.4512f, 117.246f)
-            lineTo(80.4512f, 117.246f)
-            arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 83.4512f, 114.246f)
-            close()
-        }
-    }
-
     private fun cardReaderWithNfc(
         blobColor: Color,
         readerBodyColor: Color,
@@ -859,46 +803,6 @@ object WooPosIcons {
             addCardReaderBlobs(blobColor)
             addCardReaderBody(readerBodyColor, readerFaceColor)
             addExclamationMark(exclamationColor)
-        }.build()
-    }
-
-    private fun cardReaderBattery(
-        blobColor: Color,
-        readerBodyColor: Color,
-        readerFaceColor: Color,
-        batteryColor: Color,
-        batteryLevelColor: Color
-    ): ImageVector {
-        return ImageVector.Builder(
-            name = "CardReaderBattery",
-            defaultWidth = 202.dp,
-            defaultHeight = 181.dp,
-            viewportWidth = 202f,
-            viewportHeight = 181f
-        ).apply {
-            addCardReaderBlobs(blobColor)
-            addCardReaderBody(readerBodyColor, readerFaceColor)
-            addBatteryIcon(batteryColor, batteryLevelColor)
-        }.build()
-    }
-
-    private fun cardReaderBatteryDark(
-        blobColor: Color,
-        readerBodyColor: Color,
-        readerFaceColor: Color,
-        batteryColor: Color,
-        batteryLevelColor: Color
-    ): ImageVector {
-        return ImageVector.Builder(
-            name = "CardReaderBatteryDark",
-            defaultWidth = 202.dp,
-            defaultHeight = 181.dp,
-            viewportWidth = 202f,
-            viewportHeight = 181f
-        ).apply {
-            addCardReaderBlobs(blobColor)
-            addCardReaderBody(readerBodyColor, readerFaceColor)
-            addBatteryIcon(batteryColor, batteryLevelColor)
         }.build()
     }
 
@@ -1396,16 +1300,6 @@ private fun WooPosIconsPreview() {
                     Image(
                         imageVector = WooPosIcons.CardReaderError,
                         contentDescription = "CardReaderError",
-                        modifier = Modifier.size(WooPosComponentSize.Small.value)
-                    )
-                }
-                Box(
-                    modifier = Modifier.size(WooPosComponentSize.Small.value),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        imageVector = WooPosIcons.CardReaderBatteryLow,
-                        contentDescription = "CardReaderBatteryLow",
                         modifier = Modifier.size(WooPosComponentSize.Small.value)
                     )
                 }

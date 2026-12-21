@@ -2,7 +2,9 @@ package com.woocommerce.android.ui.woopos.root
 
 import android.app.Application
 import android.app.Instrumentation.ActivityMonitor
+import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,9 +18,11 @@ import androidx.test.uiautomator.Until
 import com.woocommerce.android.AppInitializer
 import com.woocommerce.android.R
 import com.woocommerce.android.di.AppCoroutineScope
+import com.woocommerce.android.media.ProductImagesServiceWrapper
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.home.items.coupons.creation.WooPosCouponCreationActivity
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.forgotpin.WooPosPINResetReminder
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -28,10 +32,12 @@ import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -79,6 +85,8 @@ class WooPosActivityAdmissionTest {
 
     @Inject lateinit var accountStore: AccountStore
 
+    @Inject lateinit var productImagesService: ProductImagesServiceWrapper
+
     @Inject
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
@@ -86,8 +94,10 @@ class WooPosActivityAdmissionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val mainMonitor = ActivityMonitor(MainActivity::class.java.name, null, false)
     private val stages = CopyOnWriteArrayList<Stage>()
+    private val entryDestroyed = CompletableDeferred<Unit>()
     private val recorder = ActivityLifecycleCallback { activity, stage ->
         if (activity is WooPosActivity) stages += stage
+        if (activity is WooPosEntryActivity && stage == Stage.DESTROYED) entryDestroyed.complete(Unit)
     }
 
     @Before
@@ -113,13 +123,15 @@ class WooPosActivityAdmissionTest {
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
         instrumentation.removeMonitor(mainMonitor)
         ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(recorder)
         accessToken.set(null)
         selectedSite.reset()
         accounts.deleteAccount()
-        appScope.cancel()
+        // Shared images start an upload job that would otherwise outlive the test and crash the next test's process
+        appScope.coroutineContext.job.cancelAndJoin()
+        productImagesService.stopService()
     }
 
     @Test
@@ -209,6 +221,83 @@ class WooPosActivityAdmissionTest {
             }
         }
         assertThat(mainMonitor.hits).isZero()
+    }
+
+    @Test
+    fun sharedImagesStayWithTheOriginalReceiverUntilExit(): Unit = runBlocking {
+        accessToken.set("test")
+        initializeApplication()
+        val device = UiDevice.getInstance(instrumentation)
+        val exit = text(R.string.woopos_exit_dialog_confirmation_confirm_button)
+        ActivityScenario.launch<WooPosActivity>(intent()).use { scenario ->
+            waitForSale(scenario)
+            scenario.onActivity { it.startActivity(shareImages(Intent.ACTION_SEND)) }
+            assertThat(device.wait(Until.hasObject(exit), 10_000)).isTrue()
+            val cancelled = requireNotNull(mainMonitor.lastActivity)
+            device.pressBack()
+            assertThat(device.wait(Until.gone(exit), 5_000)).isTrue()
+            instrumentation.runOnMainSync { assertThat(cancelled.isFinishing).isTrue() }
+
+            scenario.onActivity { it.startActivity(shareImages(Intent.ACTION_SEND_MULTIPLE)) }
+            requireNotNull(device.wait(Until.findObject(exit), 10_000)).click()
+            val receiver = mainMonitor.lastActivity as MainActivity
+            withTimeout(10_000) {
+                while (receiver.resolvingPOSLaunch.value) delay(20)
+            }
+            instrumentation.runOnMainSync {
+                assertThat(receiver.isFinishing).isFalse()
+                assertThat(receiver.intent.clipData?.itemCount).isEqualTo(2)
+                assertThat(mainMonitor.hits).isEqualTo(2)
+                receiver.finish()
+            }
+        }
+    }
+
+    private fun shareImages(action: String): Intent {
+        val context = instrumentation.targetContext
+        val image = Uri.parse("android.resource://${context.packageName}/${R.drawable.img_pos_inventory_setup}")
+        val images = ClipData.newRawUri("image", image)
+        if (action == Intent.ACTION_SEND_MULTIPLE) images.addItem(ClipData.Item(image))
+        return Intent(context, MainActivity::class.java).apply {
+            this.action = action
+            type = "image/png"
+            clipData = images
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    @Test
+    fun entryWhileCreatingCouponDoesNotLeaveAHiddenExitPrompt(): Unit = runBlocking {
+        accessToken.set("test")
+        initializeApplication()
+        val monitor = instrumentation.addMonitor(WooPosCouponCreationActivity::class.java.name, null, false)
+        try {
+            ActivityScenario.launch<WooPosActivity>(intent()).use { scenario ->
+                waitForSale(scenario)
+                scenario.onActivity { it.startActivity(WooPosCouponCreationActivity.buildIntentForCouponCreation(it)) }
+                val coupon = requireNotNull(instrumentation.waitForMonitorWithTimeout(monitor, 10_000))
+                instrumentation.waitForIdleSync()
+                instrumentation.runOnMainSync {
+                    coupon.startActivity(WooPosEntryActivity.wrap(coupon, Intent(coupon, MainActivity::class.java)))
+                }
+                withTimeout(10_000) { entryDestroyed.await() }
+                instrumentation.runOnMainSync {
+                    assertThat(coupon.isFinishing).isFalse()
+                    coupon.finish()
+                }
+                scenario.onActivity { assertThat(it.pendingEntry.target).isNull() }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private suspend fun waitForSale(scenario: ActivityScenario<WooPosActivity>) = withTimeout(10_000) {
+        var ready = false
+        while (!ready) {
+            scenario.onActivity { ready = it.canRequestExit() }
+            delay(20)
+        }
     }
 
     private fun initializeApplication() {

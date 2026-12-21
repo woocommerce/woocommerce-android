@@ -73,6 +73,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -130,6 +132,8 @@ fun WooPosScanningSetupDialog(
 
     val state by viewModel.state.collectAsState()
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
         header = state.currentStep.modalHeader(
@@ -562,7 +566,7 @@ private fun ScannerSetupSuccessContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScannerSetupSuccessIcon()
+        ScannerSetupSuccessIcon(contentDescription = stringResource(step.titleRes))
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
 
@@ -594,6 +598,7 @@ private fun ScannerSetupSuccessContent(
 
 @Composable
 private fun ScannerSetupSuccessIcon(
+    contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val circleSize = WooPosStatusIconSize.FullScreen.value
@@ -606,7 +611,7 @@ private fun ScannerSetupSuccessIcon(
         Icon(
             imageVector = WooPosIcons.Check,
             tint = WooPosTheme.colors.onSuccess,
-            contentDescription = stringResource(id = R.string.woopos_payment_successful_label),
+            contentDescription = contentDescription,
             modifier = Modifier.size(circleSize * WOO_POS_SUCCESS_CHECK_FRACTION)
         )
     }
@@ -864,6 +869,8 @@ private fun ScanningSetupDialogPreviewWrapper(
 ) {
     WooPosTheme {
         WooPosDialogWrapper(
+            size = WooPosModalSize.Medium,
+            height = WooPosModalHeight.Hug,
             isVisible = true,
             dialogBackgroundContentDescription = "",
             header = step.modalHeader(close = WooPosModalHeader.Action({}), back = WooPosModalHeader.Action({})),
