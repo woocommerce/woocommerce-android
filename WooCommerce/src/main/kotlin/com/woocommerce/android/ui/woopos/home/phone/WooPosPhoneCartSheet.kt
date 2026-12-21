@@ -26,7 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +67,7 @@ internal fun WooPosPhoneCartSheet(
     onCartUIEvent: (WooPosCartUIEvent) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val isOpen = isVisible && sheetState.targetValue != SheetValue.Hidden
     val isFullScreen = rememberIsFullScreen(sheetState)
     var footerHeight by remember { mutableIntStateOf(0) }

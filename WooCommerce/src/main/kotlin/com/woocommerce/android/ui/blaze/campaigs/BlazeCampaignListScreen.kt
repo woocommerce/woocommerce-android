@@ -53,6 +53,7 @@ import com.woocommerce.android.ui.blaze.campaigs.BlazeCampaignListViewModel.Unpa
 import com.woocommerce.android.ui.compose.component.InfiniteListHandler
 import com.woocommerce.android.ui.compose.component.WCColoredButton
 import com.woocommerce.android.ui.compose.component.WCModalBottomSheet
+import com.woocommerce.android.ui.compose.component.rememberWCModalBottomSheetState
 import com.woocommerce.android.ui.compose.preview.LightDarkThemePreviews
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ private fun BlazeCampaignListScreen(
     onEndOfTheListReached: () -> Unit,
     onCampaignCelebrationDismissed: () -> Unit,
 ) {
-    val modalSheetState = androidx.compose.material3.rememberModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState()
     val coroutineScope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(state.isCampaignCelebrationShown) }
 
