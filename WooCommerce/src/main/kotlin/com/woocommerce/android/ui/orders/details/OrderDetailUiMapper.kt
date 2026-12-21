@@ -197,10 +197,8 @@ class OrderDetailUiMapper @Inject constructor(
         itemId = item.itemId,
         productId = item.productId,
         variationId = item.variationId,
-        uniqueId = item.uniqueId,
         isVariation = item.isVariation,
         name = item.name,
-        formattedUnitPrice = format(item.price),
         formattedTotal = format(item.total),
         quantityAndPriceText = resourceProvider.getString(
             R.string.orderdetail_product_lineitem_quantity_and_price,
@@ -349,8 +347,9 @@ class OrderDetailUiMapper @Inject constructor(
             resourceProvider.getString(R.string.orderdetail_customer_note, it)
         },
         email = order.billingAddress.email,
-        formattedPhone = PhoneUtils.formatPhone(order.billingAddress.phone),
-        rawPhone = order.billingAddress.phone,
+        phone = order.billingAddress.phone.takeIf { it.isNotEmpty() }?.let {
+            PhoneUtils.formatPhone(it).ifEmpty { it }
+        },
         billingCheckoutFields = checkoutFields?.billing.orEmpty(),
         shippingCheckoutFields = checkoutFields?.shipping.orEmpty(),
         hasCustomerId = (order.customer?.customerId ?: 0L) > 0L,
