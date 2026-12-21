@@ -321,6 +321,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
             WooPosRefundUIEvent.ConnectReaderClicked -> resumePendingRefundIfReaderConnected()
             WooPosRefundUIEvent.OnRefundConfirmed -> {
+                if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
                 trackConfirmRefundTapped(currentState)
                 processRefund(currentState)
             }
