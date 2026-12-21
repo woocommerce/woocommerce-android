@@ -124,7 +124,7 @@ private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): Conten
     ) using null
 
 @Composable
-private fun rememberConfirmButtonState(isConfirmStep: Boolean): State<WooPosButtonState> {
+internal fun rememberConfirmButtonState(isConfirmStep: Boolean): State<WooPosButtonState> {
     val buttonState = remember(isConfirmStep) {
         mutableStateOf<WooPosButtonState>(if (isConfirmStep) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED)
     }
