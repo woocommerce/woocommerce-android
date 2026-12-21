@@ -5,12 +5,6 @@ import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -54,6 +48,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundD
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
@@ -158,24 +153,19 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
 
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Hug,
+        height = WooPosModalHeight.Fixed,
         isVisible = true,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description
         ),
         phoneStyle = phoneStyle,
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.headerTitle()),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = state.title()),
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                    fadeOut(animationSpec = tween(300)) using
-                    SizeTransform(clip = false)
-            },
-            contentKey = { it::class },
+        WooPosModalStepTransition(
+            step = state,
+            stepKey = { it::class },
             label = "ReceiptPrinterSetupStateTransition",
             modifier = if (isFullScreen) {
                 Modifier.fillMaxSize()
@@ -188,15 +178,10 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
             when (currentState) {
                 Idle,
                 Searching -> IllustratedContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_searching_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_searching_message),
                 )
 
                 is FoundOne -> MessageContent(
-                    title = stringResource(
-                        R.string.woopos_receipt_printer_setup_found_title,
-                        "${currentState.device.name} · ${currentState.device.idSuffix()}",
-                    ),
                     message = stringResource(R.string.woopos_receipt_printer_setup_found_message),
                     icon = WooPosIcons.ReceiptPrinter,
                     iconSize = WooPosComponentSize.XLarge.value,
@@ -221,12 +206,10 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
 
                 is Connecting,
                 is Connected -> IllustratedContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_connecting_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_connecting_message),
                 )
 
                 NoPrintersFound -> MessageContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_no_printers_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_no_printers_message),
                     icon = WooPosIcons.NotFound,
                     iconSize = WooPosComponentSize.XLarge.value,
@@ -241,7 +224,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                 )
 
                 DiscoveryFailed -> MessageContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_message),
                     icon = WooPosIcons.ErrorX,
                     iconSize = WooPosStatusIconSize.FullScreen.value,
@@ -252,7 +234,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                 )
 
                 is ConnectionFailed -> MessageContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_connection_failed_message),
                     icon = WooPosIcons.ErrorX,
                     iconSize = WooPosStatusIconSize.FullScreen.value,
@@ -269,7 +250,6 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
                 )
 
                 BluetoothOff -> MessageContent(
-                    title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_title),
                     message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_message),
                     icon = WooPosIcons.BluetoothSettings,
                     iconSize = WooPosComponentSize.XLarge.value,
@@ -284,9 +264,8 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
 }
 
 @Composable
-private fun IllustratedContent(title: String, message: String) {
+private fun IllustratedContent(message: String) {
     WooPosConnectionDialogContent(
-        title = title,
         visual = {
             Image(
                 imageVector = WooPosIcons.ReceiptPrinter,
@@ -307,7 +286,6 @@ private fun IllustratedContent(title: String, message: String) {
 
 @Composable
 internal fun MessageContent(
-    title: String,
     message: String,
     icon: ImageVector,
     iconSize: Dp,
@@ -317,7 +295,6 @@ internal fun MessageContent(
     link: WooPosDialogAction? = null,
 ) {
     WooPosConnectionDialogContent(
-        title = title,
         modifier = modifier,
         visual = {
             Image(
@@ -379,10 +356,8 @@ private fun MissingBluetoothPermissionContent(
     onGrantPermissionClicked: () -> Unit,
     onOpenAppSettingsClicked: () -> Unit,
 ) {
-    val title = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_title)
     if (permanentlyDenied) {
         MessageContent(
-            title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_denied_message),
             icon = WooPosIcons.BluetoothSettings,
             iconSize = WooPosComponentSize.XLarge.value,
@@ -393,7 +368,6 @@ private fun MissingBluetoothPermissionContent(
         )
     } else {
         MessageContent(
-            title = title,
             message = stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_message),
             icon = WooPosIcons.BluetoothSettings,
             iconSize = WooPosComponentSize.XLarge.value,
@@ -406,18 +380,22 @@ private fun MissingBluetoothPermissionContent(
 }
 
 @Composable
-private fun WooPosReceiptPrinterConnectionState.headerTitle(): String? = when (this) {
-    is FoundMultiple -> stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title)
+private fun WooPosReceiptPrinterConnectionState.title(): String = when (this) {
     Idle,
-    is MissingBluetoothPermission,
-    BluetoothOff,
-    Searching,
-    is FoundOne,
+    Searching -> stringResource(R.string.woopos_receipt_printer_setup_searching_title)
+    is FoundOne -> stringResource(
+        R.string.woopos_receipt_printer_setup_found_title,
+        "${device.name} · ${device.idSuffix()}",
+    )
+    is FoundMultiple -> stringResource(R.string.woopos_receipt_printer_setup_multiple_found_title)
     is Connecting,
-    is Connected,
-    NoPrintersFound,
-    DiscoveryFailed,
-    is ConnectionFailed -> null
+    is Connected -> stringResource(R.string.woopos_receipt_printer_setup_connecting_title)
+    NoPrintersFound -> stringResource(R.string.woopos_receipt_printer_setup_no_printers_title)
+    DiscoveryFailed -> stringResource(R.string.woopos_receipt_printer_setup_discovery_failed_title)
+    is ConnectionFailed -> stringResource(R.string.woopos_receipt_printer_setup_connection_failed_title)
+    is MissingBluetoothPermission ->
+        stringResource(R.string.woopos_receipt_printer_setup_bluetooth_permission_title)
+    BluetoothOff -> stringResource(R.string.woopos_receipt_printer_setup_bluetooth_off_title)
 }
 
 @Composable
