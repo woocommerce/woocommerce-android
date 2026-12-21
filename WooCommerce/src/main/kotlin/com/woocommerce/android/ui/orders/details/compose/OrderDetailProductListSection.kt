@@ -59,12 +59,14 @@ internal fun OrderDetailProductListSection(
             OrderDetailSectionHeader(
                 title = state.sectionTitle,
                 titleTag = OrderDetailTestTags.PRODUCT_LIST_TITLE,
-                trailingContent = {
-                    if (state.isProductMenuVisible) {
+                trailingIconButton = if (state.isProductMenuVisible) {
+                    {
                         OrderDetailProductMenu(
                             onCreateShippingLabelClicked = callbacks.onProductMenuCreateShippingLabelClicked,
                         )
                     }
+                } else {
+                    null
                 },
             )
         },

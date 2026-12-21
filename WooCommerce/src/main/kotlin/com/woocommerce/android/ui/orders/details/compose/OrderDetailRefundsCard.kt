@@ -46,7 +46,7 @@ internal fun OrderDetailRefundsCard(
         }
         state.refundedShippingLines.forEachIndexed { index, line ->
             if (index > 0 || state.refundedProductsText != null) {
-                WooDivider()
+                WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             }
             Row(
                 modifier = Modifier

@@ -112,11 +112,15 @@ private fun WooShippingHeaderRow(
     shipment: OrderDetailWooShippingShipmentUi,
     onRequestRefundClicked: (labelId: Long) -> Unit,
 ) {
+    val hasRefundMenu = shipment.purchased && shipment.labelId != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(horizontal = WooTheme.padding.padding7),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (hasRefundMenu) trailingIconButtonEndPadding else WooTheme.padding.padding7,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -263,7 +267,16 @@ private fun WooShippingPurchasedFooter(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (shipment.trackingNumber.isNotEmpty()) {
+                    trailingIconButtonEndPadding
+                } else {
+                    WooTheme.padding.padding7
+                },
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

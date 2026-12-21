@@ -155,7 +155,7 @@ internal fun OrderDetailEmptyState(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.empty_order_detail_title),
             style = WooTheme.text.titleLarge.emphasized,
-            color = WooTheme.colors.surface.onDefault,
+            color = WooTheme.colors.background.onSection,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
@@ -163,7 +163,7 @@ internal fun OrderDetailEmptyState(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.empty_order_detail_message),
             style = WooTheme.text.bodyMedium.regular,
-            color = WooTheme.colors.surface.onVariant,
+            color = WooTheme.colors.background.onSectionVariant,
             textAlign = TextAlign.Center,
         )
     }

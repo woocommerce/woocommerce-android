@@ -235,6 +235,7 @@ private fun OrderDetailCustomerBillingPanel(
             modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_BILLING_CHECKOUT_FIELDS),
         )
         state.phone?.let { phone ->
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             OrderDetailCustomerPhoneRow(
                 phone = phone,
                 options = availablePhoneContactOptions,
@@ -242,6 +243,7 @@ private fun OrderDetailCustomerBillingPanel(
             )
         }
         if (state.email.isNotEmpty()) {
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             OrderDetailCustomerEmailRow(
                 email = state.email,
                 onEmailClicked = callbacks.onEmailClicked,
@@ -259,7 +261,12 @@ private fun OrderDetailCustomerPhoneRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (options.isNotEmpty()) trailingIconButtonEndPadding else WooTheme.padding.padding7,
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionContainer(modifier = Modifier.weight(1f)) {
@@ -305,7 +312,12 @@ private fun OrderDetailCustomerEmailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = trailingIconButtonEndPadding,
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionContainer(modifier = Modifier.weight(1f)) {
@@ -363,7 +375,11 @@ private fun OrderDetailFieldLabel(
         color = WooTheme.colors.surface.onVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space2)
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = WooTheme.padding.padding7,
+                top = WooTheme.spacing.space3,
+            )
             .testTag(tag),
     )
 }
@@ -386,7 +402,11 @@ private fun OrderDetailActionableFieldRow(
                     onClickLabel = stringResource(R.string.edit),
                     onClick = onClick,
                 )
-                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+                .padding(
+                    start = WooTheme.padding.padding7,
+                    end = WooTheme.padding.padding7,
+                    bottom = WooTheme.spacing.space3,
+                ),
             verticalAlignment = Alignment.Top,
         ) {
             Text(

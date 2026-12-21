@@ -100,10 +100,10 @@ private fun OrderDetailPurchasedLabelCard(
             OrderDetailSectionHeader(
                 title = label.packageTitle,
                 titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
-                trailingContent = {
-                    if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
-                        LegacyShippingLabelMenu(label = label, callbacks = callbacks)
-                    }
+                trailingIconButton = if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
+                    { LegacyShippingLabelMenu(label = label, callbacks = callbacks) }
+                } else {
+                    null
                 },
             )
         },
@@ -207,7 +207,16 @@ private fun LegacyShippingLabelActiveBody(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (trackingState.trackingNumber.isNotEmpty()) {
+                    trailingIconButtonEndPadding
+                } else {
+                    WooTheme.padding.padding7
+                },
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
