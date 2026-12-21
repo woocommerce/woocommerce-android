@@ -70,6 +70,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
+import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailScroll
 
 @Composable
 fun WooPosSettingsSecurityScreen(
@@ -89,7 +90,7 @@ fun WooPosSettingsSecurityScreen(
         WooPosSettingsSecurityState.Off -> {
             val illustration = ImageVector.vectorResource(R.drawable.woopos_access_control)
             WooPosEmptyScreen(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
                 message = stringResource(R.string.woopos_security_description),
                 contentDescription = null,
@@ -130,7 +131,7 @@ fun WooPosSettingsSecurityScreen(
 
 @Composable
 private fun CenteredContent(content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,8 +162,7 @@ private fun SecurityCards(
     val setUpAppPinningLabel = stringResource(R.string.woopos_security_set_up_app_pinning)
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .wooPosSettingsDetailScroll()
             .padding(horizontal = WooPosSpacing.Medium.value)
             .padding(bottom = WooPosSpacing.Medium.value),
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),

@@ -376,6 +376,7 @@ private fun WooPosOrdersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT)
             )
         }
 
