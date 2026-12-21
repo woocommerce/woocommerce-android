@@ -23,6 +23,7 @@ import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.model.ShippingLabel
 import com.woocommerce.android.model.ShippingMethod
 import com.woocommerce.android.model.Subscription
+import com.woocommerce.android.model.SubscriptionPeriod
 import com.woocommerce.android.model.WooPlugin
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.ProductImageMap
@@ -116,6 +117,7 @@ import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import org.wordpress.android.fluxc.utils.DateUtils
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.Date
 import java.util.concurrent.CancellationException
 
@@ -2678,7 +2680,16 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         testBlocking {
             val subscriptions = WooCommerceStore.WooPlugin.WOO_SUBSCRIPTIONS.pluginName
             pluginsInfo[subscriptions] = WooPlugin(isInstalled = true, isActive = true, version = "1.0.0")
-            val subscription: Subscription = mock()
+            val subscription = Subscription(
+                id = 1L,
+                status = Subscription.Status.Active,
+                billingPeriod = SubscriptionPeriod.Month,
+                billingInterval = 1,
+                total = BigDecimal.TEN,
+                startDate = LocalDate.of(2026, 1, 1),
+                endDate = null,
+                currency = "USD",
+            )
             doReturn(order).whenever(orderDetailRepository).getOrderById(any())
             doReturn(listOf(subscription)).whenever(getOrderSubscriptions).invoke(any())
             doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
