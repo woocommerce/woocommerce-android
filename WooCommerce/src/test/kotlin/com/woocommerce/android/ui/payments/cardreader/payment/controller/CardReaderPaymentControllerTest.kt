@@ -791,13 +791,10 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given two collection attempts, when cards are collected, then each attempt tracks it once`() =
+    fun `when card is collected, then it is tracked and payment state stays the same`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
                 flow {
-                    emit(ProcessingPayment)
-                    emit(CardCollected)
-                    emit(CardCollected)
                     emit(ProcessingPayment)
                     emit(CardCollected)
                 }
@@ -805,7 +802,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.start()
 
-            verify(tracker, times(2)).onCardCollected()
+            verify(tracker).onCardCollected()
             assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
         }
 
