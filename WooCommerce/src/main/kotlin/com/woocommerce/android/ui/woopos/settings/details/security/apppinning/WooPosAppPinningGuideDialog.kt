@@ -137,8 +137,12 @@ private fun GuideContent(
             )
             SlideCaption(slide)
         }
-        WooPosModalStepTransition(step = slide.next == null, label = "appPinningGuideButton") { isLastSlide ->
-            if (isLastSlide) {
+        WooPosModalStepTransition(
+            step = slide,
+            stepKey = { it.next == null },
+            label = "appPinningGuideButton",
+        ) { buttonSlide ->
+            if (buttonSlide.next == null) {
                 WooPosButton(
                     modifier = Modifier.fillMaxWidth(),
                     text = stringResource(R.string.done),
