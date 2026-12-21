@@ -54,11 +54,6 @@ class DateFormatter @Inject constructor(@ApplicationContext private val context:
      */
     fun formatTime(date: Date): String = date.getTimeString(context)
 
-    /**
-     * Formats a [Date] using the system long date style, e.g. "December 12, 2025".
-     */
-    fun formatLongDate(date: Date): String = DateFormat.getLongDateFormat(context).format(date)
-
     private fun createSkeletonFormatter(skeleton: String, skeleton24h: String? = null): DateTimeFormatter {
         val isSystem24h = DateFormat.is24HourFormat(context)
 

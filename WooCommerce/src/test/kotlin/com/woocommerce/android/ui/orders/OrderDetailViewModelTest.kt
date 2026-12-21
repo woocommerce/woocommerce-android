@@ -224,7 +224,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     private val mapperDateFormatter: DateFormatter = mock<DateFormatter>().apply {
         Mockito.lenient().`when`(formatMediumDate(any())).thenReturn("medium")
         Mockito.lenient().`when`(formatTime(any<Date>())).thenReturn("time")
-        Mockito.lenient().`when`(formatLongDate(any())).thenReturn("long")
     }
     private val uiMapper = OrderDetailUiMapper(
         resourceProvider = mapperResources,

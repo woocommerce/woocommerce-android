@@ -22,9 +22,10 @@ import com.woocommerce.android.util.PhoneUtils
 import com.woocommerce.android.viewmodel.ResourceProvider
 import org.wordpress.android.fluxc.model.OrderAttributionInfo
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.time.format.FormatStyle
-import java.util.GregorianCalendar
 import javax.inject.Inject
 
 class OrderDetailUiMapper @Inject constructor(
@@ -444,15 +445,10 @@ class OrderDetailUiMapper @Inject constructor(
         )
     }
 
-    // Shipment dates are YYYY-MM-DD, parsed in the device time zone so they don't shift across midnight.
-    private fun formatShipmentDate(dateShipped: String): String {
-        val parts = dateShipped.split("-").takeIf { it.size == SHIPMENT_DATE_PARTS } ?: return ""
-        val (year, month, day) = parts.mapNotNull { it.toIntOrNull() }
-            .takeIf { it.size == SHIPMENT_DATE_PARTS } ?: return ""
-        return dateFormatter.formatLongDate(GregorianCalendar(year, month - 1, day).time)
-    }
-
-    private companion object {
-        const val SHIPMENT_DATE_PARTS = 3
-    }
+    private fun formatShipmentDate(dateShipped: String): String =
+        try {
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).format(LocalDate.parse(dateShipped))
+        } catch (_: DateTimeParseException) {
+            ""
+        }
 }
