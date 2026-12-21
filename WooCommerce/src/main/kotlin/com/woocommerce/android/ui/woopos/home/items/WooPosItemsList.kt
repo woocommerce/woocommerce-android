@@ -31,10 +31,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
@@ -290,7 +289,7 @@ fun WooPosProductCard(
                     modifier = Modifier
                         .padding(end = WooPosSpacing.XLarge.value)
                         .size(WooPosIconSize.Small.value),
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right_24dp),
+                    painter = painterResource(R.drawable.ic_chevron_right_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(WooPosTheme.colors.onSurfaceVariantHighest),
                 )
@@ -340,7 +339,7 @@ private fun ProductImage(item: Product) {
             .width(WooPosComponentSize.Large.value)
             .fillMaxHeight()
             .heightIn(min = WooPosComponentSize.Large.value),
-        placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+        placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
         placeholderIconSize = 44.dp
     )
 }
@@ -448,7 +447,7 @@ private fun CouponImage() {
             .width(WooPosComponentSize.Large.value)
             .fillMaxHeight()
             .heightIn(min = WooPosComponentSize.Large.value),
-        placeholderIcon = ImageVector.vectorResource(R.drawable.ic_sell_24dp),
+        placeholderIcon = painterResource(R.drawable.ic_sell_24dp),
         placeholderIconSize = 36.dp
     )
 }

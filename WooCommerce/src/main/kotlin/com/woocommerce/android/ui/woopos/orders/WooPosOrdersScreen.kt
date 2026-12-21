@@ -86,6 +86,7 @@ import com.woocommerce.android.ui.woopos.home.items.WooPosPullToRefreshState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetails
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsViewModel
+import com.woocommerce.android.ui.woopos.orders.details.itemImageUrls
 import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_RESULT_KEY
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosIssueRefundScreen
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundDetailsDialog
@@ -325,6 +326,7 @@ private fun WooPosOrdersScreen(
         if (detailPaneIssueRefundOrderId != null) {
             WooPosIssueRefundScreen(
                 orderId = detailPaneIssueRefundOrderId,
+                itemImageUrls = detailState.itemImageUrls(),
                 onNavigationEvent = onNavigationEvent,
                 refundReasonUpdate = refundReasonUpdate,
                 onDismissed = onIssueRefundDismissed,
@@ -374,6 +376,7 @@ private fun WooPosOrdersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT)
             )
         }
 

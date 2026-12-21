@@ -68,6 +68,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlin
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosPhoneBottomButtonPadding
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -359,6 +360,14 @@ private fun PaymentButtons(
     showTopShadow: Boolean,
     maxHeight: Dp,
 ) {
+    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
+    val outerPaddingModifier = if (isPhone) {
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
+    } else {
+        Modifier.padding(WooPosSpacing.Large.value)
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         ScrollEdgeShadow(visible = showTopShadow, edge = ScrollEdge.Bottom)
         Column(
@@ -367,7 +376,7 @@ private fun PaymentButtons(
                 .navigationBarsPadding()
                 .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(WooPosSpacing.Large.value),
+                .then(outerPaddingModifier),
             verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
         ) {
             when (buttons) {
@@ -496,7 +505,9 @@ private fun CheckoutPaymentButtons(
 ) {
     val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     val outerPaddingModifier = if (isPhone) {
-        Modifier.padding(WooPosSpacing.Large.value)
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
     } else {
         Modifier.padding(horizontal = WooPosSpacing.XLarge.value)
     }
@@ -575,7 +586,9 @@ private fun NoCardCheckoutPaymentButtons(
 ) {
     val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     val outerPaddingModifier = if (isPhone) {
-        Modifier.padding(WooPosSpacing.Large.value)
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
     } else {
         Modifier.padding(horizontal = WooPosSpacing.XLarge.value)
     }

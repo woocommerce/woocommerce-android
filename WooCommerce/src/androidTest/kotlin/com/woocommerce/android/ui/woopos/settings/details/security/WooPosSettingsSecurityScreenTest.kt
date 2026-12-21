@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -168,13 +169,20 @@ class WooPosSettingsSecurityScreenTest {
         val message = context.getString(R.string.woopos_security_description)
         val actionLabel = context.getString(R.string.woopos_security_get_started)
         val requestedRoles = mutableListOf<WooPosLocalRole>()
+        val size = DpSize(360.dp, 240.dp)
+        var observedBreakpoint: WooPosBreakpoint? = null
         var bottomInset = 0.dp
+        var sideInset = 0.dp
         composeTestRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 240.dp))) {
-                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(2f)
+            ) {
+                CompositionLocalProvider(LocalWindowInfo provides rememberWindowInfo(size)) {
                     WooPosTheme {
-                        bottomInset = WooPosSpacing.Large.value +
+                        observedBreakpoint = currentWooPosBreakpoint()
+                        bottomInset = WooPosSpacing.Medium.value + WooPosSpacing.Small.value +
                             LayoutWindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        sideInset = WooPosSpacing.Medium.value
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
                             WooPosSettingsSecurityScreen(
                                 state = WooPosSettingsSecurityState.Off,
@@ -193,6 +201,7 @@ class WooPosSettingsSecurityScreenTest {
                 }
             }
         }
+        composeTestRule.runOnIdle { assertThat(observedBreakpoint).isEqualTo(WooPosBreakpoint.Phone) }
         composeTestRule.onNodeWithText(title)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val content = composeTestRule.onNode(hasScrollAction())
@@ -203,6 +212,8 @@ class WooPosSettingsSecurityScreenTest {
         val initialBounds = action.getUnclippedBoundsInRoot()
         val windowBounds = composeTestRule.onNodeWithTag(WINDOW).getUnclippedBoundsInRoot()
         assertThat(initialBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
+        assertThat(initialBounds.left.value).isCloseTo((windowBounds.left + sideInset).value, offset(1f))
+        assertThat(initialBounds.right.value).isCloseTo((windowBounds.right - sideInset).value, offset(1f))
 
         // WHEN
         composeTestRule.onNodeWithText(message).performScrollTo().assertIsDisplayed()
@@ -294,6 +305,18 @@ class WooPosSettingsSecurityScreenTest {
         }
     }
 
+    @Composable
+    private fun rememberWindowInfo(size: DpSize): WindowInfo {
+        val hostWindow = LocalWindowInfo.current
+        val pixels = with(LocalDensity.current) { IntSize(size.width.roundToPx(), size.height.roundToPx()) }
+        return remember(hostWindow, pixels, size) {
+            object : WindowInfo by hostWindow {
+                override val containerSize = pixels
+                override val containerDpSize = size
+            }
+        }
+    }
+
     private fun renderSecurity(
         size: DpSize,
         fontScale: Float,
@@ -314,18 +337,9 @@ class WooPosSettingsSecurityScreenTest {
                 val themedContext = remember(currentContext) {
                     ContextThemeWrapper(currentContext, R.style.Theme_WooPos)
                 }
-                val density = LocalDensity.current
-                val hostWindow = LocalWindowInfo.current
-                val pixels = with(density) { IntSize(size.width.roundToPx(), size.height.roundToPx()) }
-                val window = remember(hostWindow, pixels, size) {
-                    object : WindowInfo by hostWindow {
-                        override val containerSize = pixels
-                        override val containerDpSize = size
-                    }
-                }
                 CompositionLocalProvider(
                     LocalContext provides themedContext,
-                    LocalWindowInfo provides window,
+                    LocalWindowInfo provides rememberWindowInfo(size),
                     LocalWooPosUserActivity provides onUserActivity,
                 ) {
                     val currentBreakpoint = currentWooPosBreakpoint()
