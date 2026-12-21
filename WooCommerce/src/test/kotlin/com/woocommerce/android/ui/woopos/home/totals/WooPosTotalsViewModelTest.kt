@@ -3906,6 +3906,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(remoteReaderPaymentFlow).collect(any(), any())
+            verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
             verify(childrenToParentEventSender).sendToParent(
                 ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD)
             )
@@ -4015,6 +4016,50 @@ class WooPosTotalsViewModelTest {
         verify(childrenToParentEventSender, never()).sendToParent(BackFromCheckoutToCartClicked)
         advanceUntilIdle()
         assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentInProgress::class.java)
+    }
+
+    @Test
+    fun `given reader waits for card, when capture starts, then capture is reported until the payment fails`() = runTest {
+        // GIVEN
+        mockPaymentFailedTexts()
+        val collection = givenExternalReaderCollecting()
+        verify(autoLock, never()).onPaymentCapturingChanged(any(), eq(true))
+
+        // WHEN
+        collection.state.value = CardReaderPaymentState.PaymentCapturing.ExternalReaderPaymentCapturing("")
+        runCurrent()
+
+        // THEN
+        assertThat(collection.vm.state.value).isInstanceOf(WooPosTotalsViewState.Checkout::class.java)
+        verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
+        clearInvocations(autoLock)
+        advanceUntilIdle()
+        verify(autoLock, never()).onPaymentCapturingChanged(any(), any())
+
+        // WHEN
+        collection.state.value = CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.NonCancelable(
+            errorType = PaymentFlowError.NoNetwork,
+            onRetry = {},
+        )
+        advanceUntilIdle()
+
+        // THEN
+        verify(autoLock).onPaymentCapturingChanged(any(), eq(false))
+    }
+
+    @Test
+    fun `given TTP in flight, when capture starts, then capture is reported`() = runTest {
+        // GIVEN
+        val (_, paymentState) = givenTtpInFlight()
+        advanceUntilIdle()
+        verify(autoLock, never()).onPaymentCapturingChanged(any(), eq(true))
+
+        // WHEN
+        paymentState.value = CardReaderPaymentState.PaymentCapturing.BuiltInReaderPaymentCapturing("")
+        advanceUntilIdle()
+
+        // THEN
+        verify(autoLock).onPaymentCapturingChanged(any(), eq(true))
     }
 
     @Test

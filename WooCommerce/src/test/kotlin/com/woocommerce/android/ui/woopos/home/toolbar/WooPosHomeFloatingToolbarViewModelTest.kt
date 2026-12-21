@@ -56,7 +56,11 @@ class WooPosHomeFloatingToolbarViewModelTest {
     private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
     private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(accessState) }
     private val isPaymentInProgress = MutableStateFlow(false)
-    private val autoLock: WooPosAutoLock = mock { on { isPaymentInProgress }.thenReturn(isPaymentInProgress) }
+    private val isCapturingPayment = MutableStateFlow(false)
+    private val autoLock: WooPosAutoLock = mock {
+        on { isPaymentInProgress }.thenReturn(isPaymentInProgress)
+        on { isCapturingPayment }.thenReturn(isCapturingPayment)
+    }
     private val controller: WooPosCardReaderConnectionController = mock()
     private val controllerFactory: WooPosCardReaderConnectionControllerFactory = mock {
         on { create(any()) }.thenReturn(controller)
@@ -116,7 +120,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
                 WooPosHomeFloatingToolbarState.Menu.Visible(
                     WooPosHomeFloatingToolbarState.Menu.Kind.TABLET,
                     listOf(
-                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
                     ),
@@ -258,13 +262,45 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `when Orders MenuItemClicked, then ToOrders navigation event should be sent`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders()
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
 
         // THEN
         verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when menu opens, then only Orders is disabled`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(false)
+        isCapturingPayment.value = true
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).containsExactly(
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(enabled = false),
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
+        )
+    }
+
+    @Test
+    fun `given menu is open, when card payment capture starts, then menu closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        isCapturingPayment.value = true
+
+        // THEN
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
     }
 
@@ -548,7 +584,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(menu.kind).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Kind.PHONE)
         assertThat(menu.items).containsExactly(
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
         )
     }
@@ -568,7 +604,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(menu.items).containsExactly(
             WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon,
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
         )
     }
@@ -588,7 +624,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
             assertThat(menu.items).containsExactly(
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-                WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Lock(enabled = false),
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
             )
