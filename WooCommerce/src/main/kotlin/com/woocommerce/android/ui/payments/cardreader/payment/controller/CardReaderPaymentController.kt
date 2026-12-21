@@ -394,10 +394,10 @@ class CardReaderPaymentController(
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)
-                when (paymentStatus.paymentMethodType) {
-                    // Interac payments done in one step, without capturing. That's why we track success here
-                    PaymentMethodType.INTERAC_PRESENT -> tracker.trackInteracPaymentSucceeded()
-                    else -> {}
+                if (paymentStatus.paymentMethodType == PaymentMethodType.INTERAC_PRESENT &&
+                    determinePaymentChannel(paymentOrRefund) == PaymentInfo.PaymentChannel.StoreManager
+                ) {
+                    tracker.trackInteracPaymentSucceeded()
                 }
             }
 

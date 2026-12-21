@@ -70,6 +70,11 @@ fun Modifier.wooPosFullScreenActionButton(): Modifier {
 }
 
 @Composable
+fun Modifier.wooPosPhoneBottomButtonPadding(): Modifier = this
+    .padding(horizontal = WooPosSpacing.Medium.value)
+    .padding(bottom = WooPosSpacing.Medium.value + WooPosSpacing.Small.value)
+
+@Composable
 fun WooPosButton(
     modifier: Modifier = Modifier,
     text: String,
@@ -150,6 +155,28 @@ fun WooPosOutlinedButton(
         state = state,
         maxLines = maxLines,
         contentDescription = contentDescription,
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun WooPosTextButton(
+    modifier: Modifier = Modifier,
+    text: String,
+    onClick: () -> Unit,
+) {
+    Button(
+        modifier = modifier,
+        height = WooPosComponentSize.Small.value,
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
+        textStyle = WooPosTypography.BodyLarge,
+        text = text,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = WooPosTheme.colors.transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            disabledContainerColor = WooPosTheme.colors.transparent,
+            disabledContentColor = WooPosTheme.colors.onDisabledContainer,
+        ),
         onClick = onClick,
     )
 }
@@ -411,6 +438,12 @@ fun WooPosButtonsPreview() {
             WooPosOutlinedButton(
                 text = "Button Outlined",
                 state = WooPosButtonState.Success(contentDescription = "Done"),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {}
+            )
+
+            WooPosTextButton(
+                text = "Button Text",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {}
             )

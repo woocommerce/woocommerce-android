@@ -1670,7 +1670,8 @@ class OrderCreateEditViewModel @Inject constructor(
                         shippingLine.copy(
                             methodId = shippingUpdateResult.getMethodIdOrDefault(),
                             total = shippingUpdateResult.amount,
-                            methodTitle = shippingUpdateResult.name
+                            methodTitle = shippingUpdateResult.name,
+                            instanceId = shippingUpdateResult.instanceId
                         )
                     } else {
                         shippingLine
@@ -1678,22 +1679,10 @@ class OrderCreateEditViewModel @Inject constructor(
                 }
 
                 draft.shippingLines.isNotEmpty() -> draft.shippingLines.toMutableList().also {
-                    it.add(
-                        ShippingLine(
-                            methodId = shippingUpdateResult.getMethodIdOrDefault(),
-                            total = shippingUpdateResult.amount,
-                            methodTitle = shippingUpdateResult.name
-                        )
-                    )
+                    it.add(shippingUpdateResult.toNewShippingLine())
                 }
 
-                else -> listOf(
-                    ShippingLine(
-                        methodId = shippingUpdateResult.getMethodIdOrDefault(),
-                        total = shippingUpdateResult.amount,
-                        methodTitle = shippingUpdateResult.name
-                    )
-                )
+                else -> listOf(shippingUpdateResult.toNewShippingLine())
             }
 
             tracker.track(
@@ -1709,6 +1698,12 @@ class OrderCreateEditViewModel @Inject constructor(
         }
         shouldDisplayShippingFeedback()
     }
+
+    private fun ShippingUpdateResult.toNewShippingLine() = ShippingLine(
+        methodId = getMethodIdOrDefault(),
+        total = amount,
+        methodTitle = name
+    ).copy(instanceId = instanceId)
 
     fun onRemoveShipping(itemId: Long) {
         tracker.track(

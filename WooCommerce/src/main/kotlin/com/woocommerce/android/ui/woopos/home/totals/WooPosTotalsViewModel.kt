@@ -199,22 +199,22 @@ class WooPosTotalsViewModel @Inject constructor(
         observeLock()
         trackTapToPayUnavailableReasonIfNeeded()
         viewModelScope.launch {
-            uiState.map { it.isPaymentInProgress }.distinctUntilChanged().collect { reportPaymentActivity() }
+            uiState.map { it.paymentActivity() }.distinctUntilChanged().collect {
+                autoLock.onPaymentActivityChanged(paymentOwner, it)
+            }
         }
     }
 
-    private fun reportPaymentActivity() {
-        val activity = when {
-            isTapToPayPayment -> PaymentActivity.TapToPay
-            uiState.value.isPaymentInProgress -> PaymentActivity.Collecting
-            else -> PaymentActivity.Idle
-        }
-        autoLock.onPaymentActivityChanged(paymentOwner, activity)
+    private fun WooPosTotalsViewState.paymentActivity() = when {
+        this is PaymentFailed && isOutcomeUnknown -> PaymentActivity.Unconfirmed
+        isTapToPayPayment -> PaymentActivity.TapToPay
+        isPaymentInProgress -> PaymentActivity.Collecting
+        else -> PaymentActivity.Idle
     }
 
     private fun updateTapToPayActivity(isActive: Boolean) {
         isTapToPayPayment = isActive
-        reportPaymentActivity()
+        autoLock.onPaymentActivityChanged(paymentOwner, uiState.value.paymentActivity())
     }
 
     private fun observeLock() {
@@ -1118,7 +1118,8 @@ class WooPosTotalsViewModel @Inject constructor(
             title = title,
             subtitle = subtitle,
             retryPaymentButtonLabel = retryButtonLabel,
-            isReturnToCheckoutButtonVisible = isRetryAvailable
+            isReturnToCheckoutButtonVisible = isRetryAvailable,
+            isOutcomeUnknown = isOutcomeUnknown,
         )
     }
 

@@ -735,6 +735,7 @@ class MobileStatusProviderTest : BaseUnitTest() {
             wc_shipping_banner: true (remote)
             woo_analytics_cards_redesign: true (remote)
             woo_mobile_ai_assistant: true (remote)
+            woo_order_shipping_zone_methods: true (remote)
             woo_pos_local_catalog_m1: true (remote)
             woo_pos_mark_order_as_complete: true (remote)
             woo_pos_receipt_printing: true (remote)

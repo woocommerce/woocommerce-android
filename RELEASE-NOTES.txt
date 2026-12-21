@@ -5,7 +5,11 @@
 26.4
 -----
 - [***] [POS] Point of Sale is now available on phones, and Tap to Pay can be used in POS [https://github.com/woocommerce/woocommerce-android/pull/17097]
+- [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
+- [*] [POS] Barcode scanner setup now shows Back in the header when available. Step titles without an illustration above them move to the header, and so do the titles of the exit confirmation, refund details and app pinning guide [https://github.com/woocommerce/woocommerce-android/pull/17059]
+- [*] [POS] Modals on tablets now use the Small, Medium and Large sizes from the design system [https://github.com/woocommerce/woocommerce-android/pull/17089]
+- [*] [POS] Refund complete and refund error screens now show Close on the right, and the refund review step shows its summary at the top [https://github.com/woocommerce/woocommerce-android/pull/17095]
 - [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
 - [*] [POS] Card reader connection errors and receipt printer setup now close with the X in the header instead of a Cancel button [https://github.com/woocommerce/woocommerce-android/pull/17033]
@@ -15,6 +19,13 @@
 - [*] Products: the product list no longer crashes when a product's downloadable file has a name that isn't text [https://github.com/woocommerce/woocommerce-android/pull/17063]
 - [*] Fixed a crash when saving a product that has an attribute with a very large position value, which some plugins and imports set [https://github.com/woocommerce/woocommerce-android/pull/17069]
 - [*] Login: fixed a crash when tapping Retry on the "Application passwords disabled" dialog while the login page address form is showing, and sign-in addresses entered without https:// now default to HTTPS [https://github.com/woocommerce/woocommerce-android/pull/17068]
+- [**] Orders: when adding shipping to an order, you can now pick the shipping methods set up in your store's shipping zones, with their name and amount filled in [https://github.com/woocommerce/woocommerce-android/pull/17046]
+- [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
+- [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
+- [*] [POS] On phones, the Back arrow no longer moves when you open a search or variations, open menus dim the whole screen, and the main buttons at the bottom have the same margins [https://github.com/woocommerce/woocommerce-android/pull/17121]
+- [Internal] [POS] The local catalog and its sync request only the product and variation fields POS reads [https://github.com/woocommerce/woocommerce-android/pull/17111]
+- [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
+- [*] [POS] On phones, refund steps keep the bottom button in the same place and show product photos, change due is easier to read, and long labels in custom amount details no longer break inside a word [https://github.com/woocommerce/woocommerce-android/pull/17122]
 
 
 26.3

@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.home.cart
 
 import android.os.Parcelable
+import androidx.compose.runtime.Immutable
 import kotlinx.parcelize.Parcelize
 import java.math.BigDecimal
 
@@ -48,8 +49,10 @@ enum class WooPosCartStatus {
     EDITABLE, CHECKOUT, EMPTY,
 }
 
+@Immutable
 @Parcelize
 sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: String) : Parcelable {
+    @Immutable
     @Parcelize
     @Suppress("LongParameterList")
     sealed class Product(
@@ -62,6 +65,7 @@ sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: St
         open val productDoesNotExist: Boolean,
         open val discounted: Boolean,
     ) : WooPosCartItemViewState(itemNumber, name) {
+        @Immutable
         @Parcelize
         data class Simple(
             override val itemNumber: Int,
@@ -74,6 +78,7 @@ sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: St
             override val discounted: Boolean = false,
         ) : Product(itemNumber, id, name, price, description, imageUrl, productDoesNotExist, discounted)
 
+        @Immutable
         @Parcelize
         data class Variation(
             override val itemNumber: Int,
@@ -88,6 +93,7 @@ sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: St
         ) : Product(itemNumber, id, name, price, description, imageUrl, productDoesNotExist, discounted)
     }
 
+    @Immutable
     @Parcelize
     data class Coupon(
         override val itemNumber: Int,
@@ -96,19 +102,24 @@ sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: St
         val id: Long,
         val validationState: CouponValidationState = CouponValidationState.Unknown,
     ) : WooPosCartItemViewState(itemNumber, name) {
+        @Immutable
         @Parcelize
         sealed class CouponValidationState : Parcelable {
+            @Immutable
             @Parcelize
             data class Valid(val formattedDiscount: String) : CouponValidationState()
 
+            @Immutable
             @Parcelize
             data object Invalid : CouponValidationState()
 
+            @Immutable
             @Parcelize
             data object Unknown : CouponValidationState()
         }
     }
 
+    @Immutable
     @Parcelize
     data class CustomAmount(
         override val itemNumber: Int,
@@ -118,12 +129,14 @@ sealed class WooPosCartItemViewState(open val itemNumber: Int, open val name: St
         val isTaxable: Boolean,
     ) : WooPosCartItemViewState(itemNumber, name)
 
+    @Immutable
     @Parcelize
     data class Loading(
         override val itemNumber: Int,
         override val name: String,
     ) : WooPosCartItemViewState(itemNumber, name)
 
+    @Immutable
     @Parcelize
     data class Error(
         override val itemNumber: Int,

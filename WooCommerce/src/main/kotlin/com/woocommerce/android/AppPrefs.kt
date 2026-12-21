@@ -118,6 +118,7 @@ object AppPrefs {
         CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_REMIND_ME_LATER,
         CARD_READER_DO_NOT_SHOW_CASH_ON_DELIVERY_DISABLED_ONBOARDING_STATE,
         ACTIVE_STATS_GRANULARITY,
+        ACTIVE_DASHBOARD_ANALYTICS_RANGE,
         DASHBOARD_REVENUE_STATS_TYPE,
         ACTIVE_TOP_PERFORMERS_GRANULARITY,
         DASHBOARD_COUPONS_CARD_TAB,
@@ -1172,6 +1173,12 @@ object AppPrefs {
     }
 
     fun getActiveStatsTab() = getString(DeletablePrefKey.ACTIVE_STATS_GRANULARITY)
+
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        setString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE, selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = getString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE)
 
     fun setDashboardRevenueStatsType(typeName: String) {
         setString(DeletablePrefKey.DASHBOARD_REVENUE_STATS_TYPE, typeName)

@@ -162,7 +162,7 @@ private fun Collecting(
             WooPosText(
                 text = state.changeDueText,
                 style = WooPosTypography.BodySmall,
-                color = WooPosTheme.colors.onSurfaceVariantLowest,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
                 modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
             )
 

@@ -67,10 +67,11 @@ class SessionReplaceFragment : Fragment() {
         const val TAG = "session-replace-fragment"
         private const val ARG_APP_LOGIN_LINK = "arg-session-replace-app-login-link"
 
-        fun forAppLogin(rawLink: String): SessionReplaceFragment =
+        fun forAppLogin(rawLink: String, incomingTarget: String?): SessionReplaceFragment =
             SessionReplaceFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_APP_LOGIN_LINK, rawLink)
+                    putString(SessionReplaceViewModel.ARG_INCOMING_TARGET, incomingTarget)
                 }
             }
     }
