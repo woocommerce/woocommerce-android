@@ -7,15 +7,20 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -105,6 +110,35 @@ class WooPosDialogWrapperPhoneStyleTest {
         composeTestRule.waitForIdle()
 
         assertThat(composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()).isEqualTo(closeOnlyBounds)
+    }
+
+    @Test
+    fun fullScreen_buttonsDisappear_titleKeepsItsBounds() {
+        val header = mutableStateOf<WooPosModalHeader>(backAndClose())
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header)
+        val withButtonsBounds = composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()
+
+        header.value = WooPosModalHeader.StepTitle(TITLE)
+        composeTestRule.waitForIdle()
+
+        assertThat(composeTestRule.onNodeWithText(TITLE).getUnclippedBoundsInRoot()).isEqualTo(withButtonsBounds)
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(context.getString(R.string.close)).assertDoesNotExist()
+    }
+
+    @Test
+    fun fullScreen_titleChanges_exactlyOneHeadingDuringTheTransition() {
+        val header = mutableStateOf<WooPosModalHeader>(backAndClose())
+        setContent(phoneStyle = WooPosPhoneModalStyle.FullScreen, header = header)
+        composeTestRule.mainClock.autoAdvance = false
+
+        header.value = WooPosModalHeader.StepTitle(NEXT_TITLE)
+        composeTestRule.mainClock.advanceTimeBy(MID_STEP_MS)
+
+        composeTestRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertCountEquals(1)
+            .onFirst()
+            .assertTextEquals(NEXT_TITLE)
     }
 
     @Test
@@ -303,9 +337,11 @@ class WooPosDialogWrapperPhoneStyleTest {
 
     private companion object {
         const val TITLE = "Modal title"
+        const val NEXT_TITLE = "Next title"
         const val CONTENT = "Modal content"
         const val BEHIND_TAG = "behind"
         const val SCRIM_DESCRIPTION = "Scrim"
+        const val MID_STEP_MS = 64L
         const val MID_TRANSITION_MS = 100L
         const val AFTER_TRANSITION_MS = 1_000L
         val PHONE_SIZE = DpSize(400.dp, 800.dp)

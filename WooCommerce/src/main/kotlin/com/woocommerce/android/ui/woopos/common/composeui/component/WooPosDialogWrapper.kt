@@ -232,6 +232,7 @@ private fun CenterDialogHeader(header: WooPosModalHeader) {
         WooPosModalHeader.None,
         WooPosModalHeader.InContent -> Unit
         is WooPosModalHeader.Title,
+        is WooPosModalHeader.StepTitle,
         is WooPosModalHeader.Close,
         is WooPosModalHeader.Back,
         is WooPosModalHeader.BackAndClose -> {

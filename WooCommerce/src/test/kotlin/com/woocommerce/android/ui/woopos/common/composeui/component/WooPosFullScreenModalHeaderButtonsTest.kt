@@ -60,6 +60,15 @@ class WooPosFullScreenModalHeaderButtonsTest {
     }
 
     @Test
+    fun `given a step title header, when resolving buttons, then both button slots stay empty`() {
+        // WHEN
+        val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.StepTitle("Connecting"))
+
+        // THEN
+        assertThat(result).isEqualTo(WooPosFullScreenModalHeaderButtons.Slots(leading = null, trailing = null))
+    }
+
+    @Test
     fun `given a back header, when resolving buttons, then back is before the title and nothing is after it`() {
         // WHEN
         val result = WooPosFullScreenModalHeaderButtons.of(WooPosModalHeader.Back(back = back, title = null))
