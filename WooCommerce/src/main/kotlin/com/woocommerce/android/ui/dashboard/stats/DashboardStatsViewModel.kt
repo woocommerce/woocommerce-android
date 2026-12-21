@@ -24,8 +24,8 @@ import com.woocommerce.android.ui.analytics.ranges.toDashBoardTrackingGranularit
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
-import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
 import com.woocommerce.android.ui.dashboard.domain.ObserveLastUpdate
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult
@@ -69,7 +69,6 @@ class DashboardStatsViewModel @AssistedInject constructor(
     @Assisted private val parentViewModel: DashboardViewModel,
     private val selectedSite: SelectedSite,
     private val getStats: GetStats,
-    private val statsRepository: StatsRepository,
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore,
     getSelectedDateRange: GetSelectedRangeForDashboardStats,
     private val appPrefsWrapper: AppPrefsWrapper,
@@ -81,7 +80,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
     private val dateRangeFormatter: DashboardDateRangeFormatter,
     val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     val dateUtils: DateUtils,
-    val currencyFormatter: CurrencyFormatter
+    val currencyFormatter: CurrencyFormatter,
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) : ScopedViewModel(savedStateHandle) {
     private val selectedDateRange = getSelectedDateRange()
         .onEach {
@@ -237,7 +237,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 )
             }
 
-            statsRepository.updateAnalyticsOrderDateType(orderDateType)
+            orderDateTypeRepository.update(orderDateType)
                 .onSuccess { updatedType ->
                     _orderDateTypeState.update {
                         it.copy(
@@ -337,6 +337,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                         parentViewModel.hideRefreshingIndicator()
                     }
+
+                    is LoadStatsResult.PreviousRevenueStats -> Unit
                 }
             }
 
@@ -346,7 +348,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
     private fun fetchOrderDateType() {
         launch {
             _orderDateTypeState.update { it.copy(isLoading = true, hasUpdateError = false) }
-            statsRepository.fetchAnalyticsOrderDateType()
+            orderDateTypeRepository.fetch()
                 .onSuccess { orderDateType ->
                     val previousType = _orderDateTypeState.value.selectedType
                     _orderDateTypeState.update {
