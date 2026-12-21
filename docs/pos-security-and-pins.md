@@ -1,27 +1,23 @@
 # POS security and PINs
 
 POS paths start in [ui/woopos](../WooCommerce/src/main/kotlin/com/woocommerce/android/ui/woopos).
-Find the named tests under the same package tree in `src/test` or `src/androidTest`.
 
 ## Who can act?
 
 - A PIN unlocks a local preset for one store on this device. Both presets use the signed-in account.
   Sales use `WooPosTotalsRepository` → `OrderCreateEditRepository` → FluxC for the selected site.
   Only the endpoint contract establishes server permissions. If it is missing, report those permissions as unknown.
-- `roles/WooPosLocalRole.kt` gives Admin every `WooPosCapability`. Cashier can process sales, view orders and
-  apply coupons. Checkout has no explicit `PROCESS_SALES` check. Keep shared capabilities for analytics.
-  `util/analytics/WooPosRolesAnalyticsProperties.kt` reports the full preset. See `WooPosCapabilityTest` and
-  `WooPosRolesAnalyticsPropertiesTest`.
-- Use the retained `roles/lock/WooPosAccessSession.allows` for actions. With roles enabled it checks the site,
-  logout and session lifetime. Locked denies access. Unprotected allows access. Use `canRetainProtectedState`
-  only to keep UI state through a lock.
+- In `roles/WooPosLocalRole.kt`, Admin has every `WooPosCapability`. Cashier can process sales, view orders and apply coupons.
+  Checkout has no explicit `PROCESS_SALES` check. Keep shared capabilities for the full preset reported by
+  `util/analytics/WooPosRolesAnalyticsProperties.kt`. See `WooPosRolesAnalyticsPropertiesTest`.
+- With roles enabled, the retained `roles/lock/WooPosAccessSession.allows` checks site, logout and session lifetime.
+  Locked denies access. Unprotected allows access. Use `canRetainProtectedState` only for UI state across locks.
 - For actions that allow a one-time override, use `roles/approval/WooPosApprovalViewModel.requestApproval`.
   Approval leaves Cashier active. For delayed protected actions recheck the original `approvalScope()`
   (site and generation) and target. Unprotected sessions have no approval scope.
-  For example, applying a coupon does not permit creation. Follow `home/toolbar/WooPosHomeFloatingToolbarViewModel`
-  and `home/items/WooPosItemsViewModel`. Both gate dispatch on `WooPosApprovalAction.CreateCoupon`
-  and recheck availability after approval. See
-  `WooPosHomeFloatingToolbarViewModelTest` and `WooPosApprovalViewModelTest`.
+  Applying coupons does not permit creation. `home/toolbar/WooPosHomeFloatingToolbarViewModel` and
+  `home/items/WooPosItemsViewModel` request `WooPosApprovalAction.CreateCoupon`, then recheck availability.
+  See `WooPosHomeFloatingToolbarViewModelTest` and `WooPosApprovalViewModelTest`.
 
 ## Startup, routes and windows
 
@@ -72,5 +68,4 @@ Find the named tests under the same package tree in `src/test` or `src/androidTe
 - Open authenticated pages through `WooPosNavigationEvent.OpenWebView` or embed `WooPosSessionWebView`
   from `common/composeui/component/authenticatedwebview/WooPosWebSession.kt`. One approval cannot grant
   ongoing `MANAGE_STORE_SETTINGS` access. Keep the live `webScope()` check on return and callbacks.
-  For protected pages the wrapper disables popups and destroys the view on release. Direct authenticated `WCWebView`
-  calls skip these checks. Test lock, Cashier and site change with `WooPosStorePagesAccessTest`.
+  Direct authenticated `WCWebView` calls skip these checks. See `WooPosStorePagesAccessTest`.
