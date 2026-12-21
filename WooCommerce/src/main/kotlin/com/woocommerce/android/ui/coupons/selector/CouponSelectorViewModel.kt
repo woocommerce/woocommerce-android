@@ -12,6 +12,8 @@ import com.woocommerce.android.ui.coupons.CouponListItem
 import com.woocommerce.android.ui.coupons.toUiModel
 import com.woocommerce.android.util.CouponUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,11 +49,11 @@ class CouponSelectorViewModel @Inject constructor(
     private var loadMoreJob: Job? = null
 
     val couponSelectorState = combine(
-        flow = couponListHandler.couponsFlow
+        couponListHandler.couponsFlow
             .map { coupons -> coupons.map { it.toUiModel(couponUtils, currencyCode.await()) } },
-        flow2 = loadingState.withIndex()
-            .debounce {
-                if (it.index != 0 && it.value == LoadingState.Idle) {
+        loadingState.withIndex()
+            .debounce { (index, state) ->
+                if (index != 0 && state == LoadingState.Idle) {
                     // When resetting to Idle, wait a bit to make sure the coupons list has been fetched from DB
                     LOADING_STATE_DELAY
                 } else {
@@ -59,7 +61,7 @@ class CouponSelectorViewModel @Inject constructor(
                 }
             }
             .map { it.value },
-        flow3 = searchQuery,
+        searchQuery,
     ) { coupons, loadingState, searchQuery ->
         CouponSelectorState(
             loadingState = loadingState,
@@ -73,7 +75,7 @@ class CouponSelectorViewModel @Inject constructor(
     }
 
     fun onCouponClicked(coupon: CouponListItem) {
-        triggerEvent(MultiLiveEvent.Event.ExitWithResult(coupon.code))
+        triggerEvent(ExitWithResult(coupon.code))
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -87,28 +89,15 @@ class CouponSelectorViewModel @Inject constructor(
         }
     }
 
-    fun onSearchSubmitted() {
-        fetchCoupons(LoadingState.Loading)
-    }
+    fun onSearchSubmitted() = fetchCoupons(LoadingState.Loading)
 
     fun onLoadMore() {
-        if (loadMoreJob?.isActive == true) return
+        if (fetchJob?.isActive == true || loadMoreJob?.isActive == true) return
         loadMoreJob = launch {
-            fetchJob?.join()
             loadingState.value = LoadingState.Appending
             couponListHandler
                 .loadMore()
-                .onFailure {
-                    triggerEvent(
-                        MultiLiveEvent.Event.ShowSnackbar(
-                            if (searchQuery.value.isNotBlank()) {
-                                R.string.coupon_list_search_failed
-                            } else {
-                                R.string.coupon_list_loading_failed
-                            }
-                        )
-                    )
-                }
+                .onFailure { showLoadError(isSearch = searchQuery.value.isNotBlank()) }
             loadingState.value = LoadingState.Idle
         }
     }
@@ -126,21 +115,16 @@ class CouponSelectorViewModel @Inject constructor(
         fetchJob = launch {
             loadingState.value = state
             if (delayMs > 0L) delay(delayMs)
-            val query = searchQuery.value.trim().takeIf { it.isNotEmpty() }
+            val query = searchQuery.value.trim().ifEmpty { null }
             couponListHandler.fetchCoupons(searchQuery = query, forceRefresh = true)
-                .onFailure {
-                    triggerEvent(
-                        MultiLiveEvent.Event.ShowSnackbar(
-                            if (query != null) {
-                                R.string.coupon_list_search_failed
-                            } else {
-                                R.string.coupon_list_loading_failed
-                            }
-                        )
-                    )
-                }
+                .onFailure { showLoadError(isSearch = query != null) }
             loadingState.value = LoadingState.Idle
         }
+    }
+
+    private fun showLoadError(isSearch: Boolean) {
+        val message = if (isSearch) R.string.coupon_list_search_failed else R.string.coupon_list_loading_failed
+        triggerEvent(ShowSnackbar(message))
     }
 
     companion object {

@@ -12,7 +12,8 @@ import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.legacyComposeView
-import com.woocommerce.android.viewmodel.MultiLiveEvent
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -37,7 +38,7 @@ class CouponSelectorFragment : BaseFragment() {
         super.onViewCreated(view, savedInstanceState)
         viewModel.event.observe(viewLifecycleOwner) {
             when (it) {
-                is MultiLiveEvent.Event.ExitWithResult<*> -> {
+                is ExitWithResult<*> -> {
                     navigateBackWithResult(KEY_COUPON_SELECTOR_RESULT, it.data)
                 }
 
@@ -47,7 +48,7 @@ class CouponSelectorFragment : BaseFragment() {
                     )
                 }
 
-                is MultiLiveEvent.Event.ShowSnackbar -> uiMessageResolver.showSnack(it.message)
+                is ShowSnackbar -> uiMessageResolver.showSnack(it.message)
             }
         }
     }

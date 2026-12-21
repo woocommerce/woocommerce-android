@@ -27,7 +27,6 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +39,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.InfiniteListHandler
 import com.woocommerce.android.ui.compose.component.WCColoredButton
@@ -110,18 +111,17 @@ fun CouponSelectorScreen(
         )
         Box(modifier = Modifier.weight(1f)) {
             when {
-                state.coupons.isNotEmpty() -> key(state.isSearchActive) {
-                    CouponSelectorList(
-                        coupons = state.coupons,
-                        loadingState = state.loadingState,
-                        onCouponClicked = onCouponClicked,
-                        onRefresh = onRefresh,
-                        onLoadMore = onLoadMore,
-                    )
-                }
+                state.loadingState == LoadingState.Loading -> CouponSelectorListSkeleton()
 
-                state.loadingState == LoadingState.Loading ||
-                    state.loadingState == LoadingState.Refreshing -> CouponSelectorListSkeleton()
+                state.coupons.isNotEmpty() -> CouponSelectorList(
+                    coupons = state.coupons,
+                    loadingState = state.loadingState,
+                    onCouponClicked = onCouponClicked,
+                    onRefresh = onRefresh,
+                    onLoadMore = onLoadMore,
+                )
+
+                state.loadingState == LoadingState.Refreshing -> CouponSelectorListSkeleton()
 
                 state.isSearchActive -> SearchEmptyList(searchQuery = state.searchQuery.trim())
 
@@ -247,10 +247,12 @@ fun CouponSelectorListSkeleton() {
 
 @LightDarkThemePreviews
 @Composable
-private fun CouponSelectorScreenBrowsePreview() {
+private fun CouponSelectorScreenPreview(
+    @PreviewParameter(CouponSelectorStatePreviewProvider::class) state: CouponSelectorState
+) {
     LegacyWooThemeWithBackground {
         CouponSelectorScreen(
-            state = CouponSelectorState(coupons = PREVIEW_COUPONS),
+            state = state,
             onCouponClicked = {},
             onRefresh = {},
             onLoadMore = {},
@@ -261,68 +263,14 @@ private fun CouponSelectorScreenBrowsePreview() {
     }
 }
 
-@LightDarkThemePreviews
-@Composable
-private fun CouponSelectorScreenSearchResultsPreview() {
-    LegacyWooThemeWithBackground {
-        CouponSelectorScreen(
-            state = CouponSelectorState(coupons = PREVIEW_COUPONS, searchQuery = "coupon"),
-            onCouponClicked = {},
-            onRefresh = {},
-            onLoadMore = {},
-            onEmptyScreenButtonClicked = {},
-            onSearchQueryChanged = {},
-            onSearchSubmitted = {},
-        )
-    }
-}
-
-@LightDarkThemePreviews
-@Composable
-private fun CouponSelectorScreenSearchNoResultsPreview() {
-    LegacyWooThemeWithBackground {
-        CouponSelectorScreen(
-            state = CouponSelectorState(searchQuery = "SUMMER"),
-            onCouponClicked = {},
-            onRefresh = {},
-            onLoadMore = {},
-            onEmptyScreenButtonClicked = {},
-            onSearchQueryChanged = {},
-            onSearchSubmitted = {},
-        )
-    }
-}
-
-@LightDarkThemePreviews
-@Composable
-private fun CouponSelectorScreenLoadingPreview() {
-    LegacyWooThemeWithBackground {
-        CouponSelectorScreen(
-            state = CouponSelectorState(loadingState = LoadingState.Loading),
-            onCouponClicked = {},
-            onRefresh = {},
-            onLoadMore = {},
-            onEmptyScreenButtonClicked = {},
-            onSearchQueryChanged = {},
-            onSearchSubmitted = {},
-        )
-    }
-}
-
-@LightDarkThemePreviews
-@Composable
-private fun CouponSelectorScreenEmptyStorePreview() {
-    LegacyWooThemeWithBackground {
-        CouponSelectorScreen(
-            state = CouponSelectorState(),
-            onCouponClicked = {},
-            onRefresh = {},
-            onLoadMore = {},
-            onEmptyScreenButtonClicked = {},
-            onSearchQueryChanged = {},
-            onSearchSubmitted = {},
-        )
-    }
+private class CouponSelectorStatePreviewProvider : PreviewParameterProvider<CouponSelectorState> {
+    override val values = sequenceOf(
+        CouponSelectorState(coupons = PREVIEW_COUPONS),
+        CouponSelectorState(coupons = PREVIEW_COUPONS, searchQuery = "coupon"),
+        CouponSelectorState(searchQuery = "SUMMER"),
+        CouponSelectorState(loadingState = LoadingState.Loading),
+        CouponSelectorState(),
+    )
 }
 
 private val PREVIEW_COUPONS = listOf(

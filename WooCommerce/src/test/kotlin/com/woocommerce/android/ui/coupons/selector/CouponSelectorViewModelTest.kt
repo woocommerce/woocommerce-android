@@ -14,7 +14,8 @@ import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.advanceTimeAndRun
 import com.woocommerce.android.util.captureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
-import com.woocommerce.android.viewmodel.MultiLiveEvent
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -115,7 +116,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
             whenever(couponListHandler.fetchCoupons(forceRefresh = true)).thenReturn(Result.failure(Exception()))
         }
 
-        val event = viewModel.event.captureValues().filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
+        val event = viewModel.event.captureValues().filterIsInstance<ShowSnackbar>().last()
 
         // THEN
         assertThat(event.message).isEqualTo(R.string.coupon_list_loading_failed)
@@ -129,7 +130,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
         }
         viewModel.onLoadMore()
         advanceUntilIdle()
-        val event = viewModel.event.captureValues().filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
+        val event = viewModel.event.captureValues().filterIsInstance<ShowSnackbar>().last()
 
         // THEN
         assertThat(event.message).isEqualTo(R.string.coupon_list_loading_failed)
@@ -144,7 +145,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
         viewModel.onRefresh()
         advanceUntilIdle()
-        val event = viewModel.event.captureValues().filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
+        val event = viewModel.event.captureValues().filterIsInstance<ShowSnackbar>().last()
 
         // THEN
         assertThat(event.message).isEqualTo(R.string.coupon_list_loading_failed)
@@ -157,17 +158,17 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
             // GIVEN
             setup()
             val coupon = CouponListItem(1, "Coupon", "10", true)
-            var event: MultiLiveEvent.Event.ExitWithResult<String>? = null
+            var event: ExitWithResult<String>? = null
             viewModel.event.observeForever {
-                event = it as? MultiLiveEvent.Event.ExitWithResult<String>
+                event = it as? ExitWithResult<String>
             }
 
             // WHEN
             viewModel.onCouponClicked(coupon)
 
             // THEN
-            assertThat(event).isInstanceOf(MultiLiveEvent.Event.ExitWithResult::class.java)
-            val couponCode = (event as MultiLiveEvent.Event.ExitWithResult<String>).data
+            assertThat(event).isInstanceOf(ExitWithResult::class.java)
+            val couponCode = (event as ExitWithResult<String>).data
             assertThat(couponCode).isEqualTo(coupon.code)
         }
 
@@ -261,11 +262,11 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
             // THEN
             assertThat(states.last().loadingState).isEqualTo(LoadingState.Loading)
-            assertThat(events.filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>()).isEmpty()
+            assertThat(events).isEmpty()
 
             advanceUntilIdle()
             verify(couponListHandler).fetchCoupons(searchQuery = "SUMMER", forceRefresh = true)
-            assertThat(events.filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>()).isEmpty()
+            assertThat(events).isEmpty()
         }
 
     @Test
@@ -377,8 +378,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
             // THEN
             verify(couponListHandler, times(2)).fetchCoupons(searchQuery = "SALE", forceRefresh = true)
-            val event = events.filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
-            assertThat(event.message).isEqualTo(R.string.coupon_list_search_failed)
+            assertThat(events).containsExactly(ShowSnackbar(R.string.coupon_list_search_failed))
         }
 
     @Test
@@ -397,12 +397,11 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
             // THEN
             verify(couponListHandler).loadMore()
-            val event = events.filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
-            assertThat(event.message).isEqualTo(R.string.coupon_list_search_failed)
+            assertThat(events).containsExactly(ShowSnackbar(R.string.coupon_list_search_failed))
         }
 
     @Test
-    fun `given the initial fetch is in flight, when load more is requested, then it waits for the fetch to finish`() =
+    fun `given a fetch is in flight, when load more is requested, then load more is ignored`() =
         testBlocking {
             // GIVEN
             setup {
@@ -414,11 +413,15 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
 
             // WHEN
             viewModel.onLoadMore()
+            advanceTimeAndRun(1000L)
 
             // THEN
             verify(couponListHandler, never()).loadMore()
 
-            advanceTimeAndRun(1000L)
+            // WHEN
+            viewModel.onLoadMore()
+
+            // THEN
             verify(couponListHandler).loadMore()
         }
 
@@ -436,8 +439,7 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
         advanceTimeAndRun(AppConstants.SEARCH_TYPING_DELAY_MS)
 
         // THEN
-        val event = events.filterIsInstance<MultiLiveEvent.Event.ShowSnackbar>().last()
-        assertThat(event.message).isEqualTo(R.string.coupon_list_search_failed)
+        assertThat(events).containsExactly(ShowSnackbar(R.string.coupon_list_search_failed))
     }
 
     @Test
