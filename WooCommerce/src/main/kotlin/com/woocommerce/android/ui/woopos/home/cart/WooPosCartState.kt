@@ -17,6 +17,12 @@ data class WooPosCartState(
     val isCustomAmountDiscountNotAppliedNoteVisible: Boolean = false,
     val heldOrder: WooPosHeldOrder? = null,
 ) : Parcelable {
+    /**
+     * Replaces the cart's rows. The held order no longer matches the cart once a row is added, removed or edited, so
+     * it is dropped. Use `copy(body = ...)` only for changes that keep the same rows, such as marking a coupon invalid.
+     */
+    fun withBody(body: Body): WooPosCartState = copy(body = body, heldOrder = null)
+
     @Parcelize
     sealed class Body : Parcelable {
         abstract val amountOfItems: Int
@@ -39,6 +45,7 @@ data class WooPosCartState(
         val backIconVisible: Boolean = false,
         val itemsCount: String? = null,
         val isClearAllButtonVisible: Boolean = false,
+        val isParkButtonVisible: Boolean = false,
     ) : Parcelable
 
     enum class CheckoutButtonState {

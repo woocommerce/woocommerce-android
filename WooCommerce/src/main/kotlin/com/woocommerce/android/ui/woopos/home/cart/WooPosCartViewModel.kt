@@ -21,6 +21,7 @@ import com.woocommerce.android.ui.woopos.common.data.searchbyidentifier.WooPosSe
 import com.woocommerce.android.ui.woopos.common.data.searchbyidentifier.WooPosSearchByIdentifierResult
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
+import com.woocommerce.android.ui.woopos.featureflags.WooPosParkedCartsEnabled
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent.CouponsRemoved
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent.OnNewTransactionStarted
@@ -33,6 +34,11 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.CHECKOUT
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EDITABLE
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EMPTY
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedCartRow
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
+import com.woocommerce.android.ui.woopos.parkedcarts.toParkCartRequest
 import com.woocommerce.android.ui.woopos.util.WooPosGetCachedStoreCurrency
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -42,6 +48,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.EmptyCartSetUpScannerTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.InteractionWithCustomerStarted
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ItemRemovedFromCart
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ParkCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTrackingDataKeeper
@@ -52,6 +59,8 @@ import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -81,6 +90,8 @@ class WooPosCartViewModel @Inject constructor(
     private val barcodeEventTracker: WooPosBarcodeEventTracker,
     private val variationMapper: WooPosVariationMapper,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
+    private val isParkedCartsEnabled: WooPosParkedCartsEnabled,
+    private val currentCart: WooPosCurrentCart,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = savedState.getStateFlow(
@@ -89,7 +100,10 @@ class WooPosCartViewModel @Inject constructor(
         key = "cartViewState"
     )
 
-    val state: LiveData<WooPosCartState> = _state
+    // Read once when the cart starts; parking stays off until it is known.
+    private val isParkingEnabled = MutableStateFlow(false)
+
+    val state: LiveData<WooPosCartState> = combine(_state, isParkingEnabled) { state, _ -> state }
         .asLiveData()
         .map { updateCartStatusDependingOnItems(it) }
         .map { updateToolbarState(it) }
@@ -104,10 +118,15 @@ class WooPosCartViewModel @Inject constructor(
         viewModelScope.launch {
             soundHelper.preloadBarcodeScanFailure()
         }
+        viewModelScope.launch {
+            isParkingEnabled.value = isParkedCartsEnabled()
+        }
+        publishCurrentCart()
     }
 
     override fun onCleared() {
         super.onCleared()
+        currentCart.update(null)
         soundHelper.onCleanup()
     }
 
@@ -144,11 +163,11 @@ class WooPosCartViewModel @Inject constructor(
             WooPosCartUIEvent.ClearAllClicked -> {
                 viewModelScope.launch { analyticsTracker.track(ClearCartTapped) }
                 val currentState = _state.value
-                _state.value = currentState.copy(
-                    body = WooPosCartState.Body.Empty
-                )
+                _state.value = currentState.withBody(WooPosCartState.Body.Empty)
                 sendEventToParent(ChildToParentEvent.CartEmptied)
             }
+
+            WooPosCartUIEvent.ParkClicked -> onParkClicked()
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
                 onBarcodeEvent(event.result)
@@ -163,6 +182,23 @@ class WooPosCartViewModel @Inject constructor(
         }
     }
 
+    private fun onParkClicked() {
+        val request = _state.value.toParkCartRequest(isParkingEnabled.value)
+        if (!request.canPark) return
+        viewModelScope.launch {
+            analyticsTracker.track(ParkCartTapped)
+            childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToParkCart(request))
+        }
+    }
+
+    private fun publishCurrentCart() {
+        viewModelScope.launch {
+            combine(_state, isParkingEnabled) { state, isEnabled ->
+                if (isEnabled) state.toParkCartRequest(isParkingEnabled = true) else null
+            }.collect { currentCart.update(it) }
+        }
+    }
+
     private fun removeItemsFromCart(
         items: Set<WooPosCartItemViewState>,
         source: WooPosAnalyticsEventConstant.CartSource
@@ -170,10 +206,10 @@ class WooPosCartViewModel @Inject constructor(
         val currentState = _state.value
         _state.value = if (currentState.body.amountOfItems == items.size) {
             sendEventToParent(ChildToParentEvent.CartEmptied)
-            currentState.copy(body = WooPosCartState.Body.Empty)
+            currentState.withBody(WooPosCartState.Body.Empty)
         } else {
-            currentState.copy(
-                body = (currentState.body as WooPosCartState.Body.WithItems)
+            currentState.withBody(
+                (currentState.body as WooPosCartState.Body.WithItems)
                     .copy(itemsInCart = currentState.body.itemsInCart - items)
             )
         }
@@ -185,7 +221,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private fun goToTotals() {
-        val itemClickedDataList = _state.value.toItemClickedDataList()
+        val itemClickedDataList = getCartItemsDataList()
         sendEventToParent(ChildToParentEvent.CheckoutClicked(itemClickedDataList))
         _state.value = _state.value.copy(
             cartStatus = CHECKOUT,
@@ -196,6 +232,9 @@ class WooPosCartViewModel @Inject constructor(
             itemClickedDataList.filterIsInstance<WooPosItemsViewModel.ItemClickedData.Coupon>().size
         )
     }
+
+    private fun getCartItemsDataList(): List<WooPosItemsViewModel.ItemClickedData> =
+        _state.value.toItemClickedDataList()
 
     private fun trackCheckoutTapped(productsInCart: Int, couponsInCart: Int) {
         viewModelScope.launch {
@@ -211,7 +250,10 @@ class WooPosCartViewModel @Inject constructor(
 
                     is ParentToChildrenEvent.ItemClickedInItemsList -> handleItemClickedInItemsSelector(event)
 
-                    is ParentToChildrenEvent.OrderSuccessfullyPaid -> clearCart()
+                    is ParentToChildrenEvent.OrderSuccessfullyPaid,
+                    ParentToChildrenEvent.CartParked -> clearCart()
+
+                    is ParentToChildrenEvent.ParkedCartResumed -> resumeParkedCart(event.cart)
 
                     is ParentToChildrenEvent.OrderCreated -> onOrderCreated(event)
 
@@ -276,7 +318,7 @@ class WooPosCartViewModel @Inject constructor(
                         item
                     }
                 }
-                _state.value = _state.value.copy(body = current.copy(itemsInCart = updated))
+                _state.value = _state.value.withBody(current.copy(itemsInCart = updated))
                 analyticsTracker.track(
                     CustomAmountSubmitted(CustomAmountSubmitted.Mode.EDIT, event.isTaxable)
                 )
@@ -326,6 +368,11 @@ class WooPosCartViewModel @Inject constructor(
             body = updatedBody,
             isCustomAmountDiscountNotAppliedNoteVisible = isCheckout &&
                 event.data.wholeCartCouponDiscountApplied,
+            heldOrder = when {
+                isCheckout -> WooPosHeldOrder(id = event.data.orderId, total = event.data.orderTotal)
+                updatedBody != body -> null
+                else -> _state.value.heldOrder
+            },
         )
         if (result.productsChanged) {
             childrenToParentEventSender.sendToParent(
@@ -376,7 +423,7 @@ class WooPosCartViewModel @Inject constructor(
             ?.toSet()?.let { couponsToRemove ->
                 removeItemsFromCart(couponsToRemove, WooPosAnalyticsEventConstant.CartSource.ERROR)
             }
-        sendEventToParent(CouponsRemoved(_state.value.toItemClickedDataList()))
+        sendEventToParent(CouponsRemoved(getCartItemsDataList()))
     }
 
     private fun removeNotFoundProductsFromCart(event: ParentToChildrenEvent.RemoveProductsClicked) {
@@ -394,7 +441,7 @@ class WooPosCartViewModel @Inject constructor(
 
         removeItemsFromCart(itemsToRemove, WooPosAnalyticsEventConstant.CartSource.ERROR)
 
-        sendEventToParent(ChildToParentEvent.ProductsRemoved(_state.value.toItemClickedDataList()))
+        sendEventToParent(ChildToParentEvent.ProductsRemoved(getCartItemsDataList()))
     }
 
     private fun handleBackFromCheckoutToCartClicked() {
@@ -477,6 +524,65 @@ class WooPosCartViewModel @Inject constructor(
 
     private fun clearCart() {
         _state.value = WooPosCartState()
+    }
+
+    private suspend fun resumeParkedCart(cart: WooPosResolvedParkedCart) {
+        itemNumberProvider.set(0)
+        // Rows are saved top to bottom and placeItemInList puts each new item on top of its group, so placing them
+        // from the last row up keeps the parked order.
+        var items = emptyList<WooPosCartItemViewState>()
+        cart.rows.reversed().forEach { row ->
+            row.toCartItems().forEach { item ->
+                items = placeItemInList(WooPosCartState.Body.WithItems(items), item)
+            }
+        }
+        if (items.isNotEmpty()) {
+            analyticsTrackingDataKeeper.startCustomerInteraction(System.currentTimeMillis())
+        }
+        _state.value = WooPosCartState(
+            body = if (items.isEmpty()) WooPosCartState.Body.Empty else WooPosCartState.Body.WithItems(items),
+        )
+    }
+
+    private suspend fun WooPosResolvedCartRow.toCartItems(): List<WooPosCartItemViewState> = when (this) {
+        is WooPosResolvedCartRow.Product -> List(quantity) {
+            product.toCartListItem(itemNumberProvider.incrementAndGet())
+        }
+
+        is WooPosResolvedCartRow.Variation -> List(quantity) {
+            variation.toCartListItem(itemNumberProvider.incrementAndGet(), product)
+        }
+
+        is WooPosResolvedCartRow.Unavailable -> {
+            val message = resourceProvider.getString(R.string.woopos_parked_carts_item_unavailable)
+            List(quantity) {
+                WooPosCartItemViewState.Error(
+                    itemNumber = itemNumberProvider.incrementAndGet(),
+                    name = name,
+                    message = message,
+                )
+            }
+        }
+
+        is WooPosResolvedCartRow.Coupon -> listOf(
+            WooPosCartItemViewState.Coupon(
+                itemNumber = itemNumberProvider.incrementAndGet(),
+                id = coupon.id,
+                name = coupon.code.orEmpty(),
+                summary = couponFormatter.formatSummary(coupon, getCachedStoreCurrency()),
+                validationState = CouponValidationState.Unknown,
+            )
+        )
+
+        is WooPosResolvedCartRow.CustomAmount -> listOf(
+            WooPosCartItemViewState.CustomAmount(
+                itemNumber = itemNumberProvider.incrementAndGet(),
+                name = name,
+                amount = amount,
+                formattedAmount = formatPrice(amount),
+                isTaxable = isTaxable,
+            )
+        )
     }
 
     private suspend fun handleNewTransactionIfNeeded() {
@@ -577,7 +683,7 @@ class WooPosCartViewModel @Inject constructor(
             is WooPosCartState.Body.Empty -> {
                 // The only place an empty cart gets items, so the customer interaction starts here, like on iOS.
                 analyticsTrackingDataKeeper.startCustomerInteraction(System.currentTimeMillis())
-                currentState.copy(body = WooPosCartState.Body.WithItems(listOf(newItem)))
+                currentState.withBody(WooPosCartState.Body.WithItems(listOf(newItem)))
             }
 
             is WooPosCartState.Body.WithItems -> {
@@ -591,7 +697,7 @@ class WooPosCartViewModel @Inject constructor(
                     placeItemInList(body, newItem)
                 }
 
-                currentState.copy(body = body.copy(itemsInCart = updatedItemsList))
+                currentState.withBody(body.copy(itemsInCart = updatedItemsList))
             }
         }
     }
@@ -636,7 +742,8 @@ class WooPosCartViewModel @Inject constructor(
                 WooPosCartState.Toolbar(
                     backIconVisible = false,
                     itemsCount = itemsCount,
-                    isClearAllButtonVisible = newState.body is WooPosCartState.Body.WithItems
+                    isClearAllButtonVisible = newState.body is WooPosCartState.Body.WithItems,
+                    isParkButtonVisible = newState.toParkCartRequest(isParkingEnabled.value).canPark,
                 )
             }
 
