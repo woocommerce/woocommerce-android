@@ -56,20 +56,6 @@ class WooPosPaymentStateAnalyticsTrackerTest {
     }
 
     @Test
-    fun `when the card is collected, then card tapped is stamped`() = runTest {
-        // GIVEN
-        val cardCollected = MutableSharedFlow<Unit>()
-        val job = launch(UnconfinedTestDispatcher(testScheduler)) { tracker.trackCardCollected(cardCollected) }
-
-        // WHEN
-        cardCollected.emit(Unit)
-
-        // THEN
-        assertThat(analyticsData.cardTappedTimestamp).isNotNull()
-        job.cancel()
-    }
-
-    @Test
     fun `when payment data starts loading, then a new payment attempt starts`() = runTest {
         // WHEN
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(CardReaderPaymentState.LoadingData {})

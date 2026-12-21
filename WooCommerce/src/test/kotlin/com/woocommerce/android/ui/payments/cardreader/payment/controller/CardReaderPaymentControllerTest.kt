@@ -791,6 +791,25 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given two collection attempts, when cards are collected, then each attempt tracks it once`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                    emit(CardCollected)
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            verify(tracker, times(2)).onCardCollected()
+            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
+        }
+
+    @Test
     fun `when capturing payment, then capturing payment state emitted`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
@@ -2675,46 +2694,6 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             controller.stop()
 
             verify(cardReaderManager).cancelPayment(any())
-        }
-
-    @Test
-    fun `given card collected is reported twice in one attempt, when collecting payment, then it is signalled once`() =
-        testBlocking {
-            val signals = mutableListOf<Unit>()
-            val collector = launch { controller.cardCollected.toList(signals) }
-            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
-                flow {
-                    emit(ProcessingPayment)
-                    emit(CardCollected)
-                    emit(CardCollected)
-                }
-            }
-
-            controller.start()
-
-            assertThat(signals).hasSize(1)
-            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
-            collector.cancel()
-        }
-
-    @Test
-    fun `given a new collection attempt starts, when a card is collected again, then it is signalled again`() =
-        testBlocking {
-            val signals = mutableListOf<Unit>()
-            val collector = launch { controller.cardCollected.toList(signals) }
-            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
-                flow {
-                    emit(ProcessingPayment)
-                    emit(CardCollected)
-                    emit(ProcessingPayment)
-                    emit(CardCollected)
-                }
-            }
-
-            controller.start()
-
-            assertThat(signals).hasSize(2)
-            collector.cancel()
         }
 
     @Test
