@@ -566,7 +566,7 @@ private fun ScannerSetupSuccessContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScannerSetupSuccessIcon()
+        ScannerSetupSuccessIcon(contentDescription = stringResource(step.titleRes))
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
 
@@ -598,6 +598,7 @@ private fun ScannerSetupSuccessContent(
 
 @Composable
 private fun ScannerSetupSuccessIcon(
+    contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val circleSize = WooPosStatusIconSize.FullScreen.value
@@ -610,7 +611,7 @@ private fun ScannerSetupSuccessIcon(
         Icon(
             imageVector = WooPosIcons.Check,
             tint = WooPosTheme.colors.onSuccess,
-            contentDescription = stringResource(id = R.string.woopos_payment_successful_label),
+            contentDescription = contentDescription,
             modifier = Modifier.size(circleSize * WOO_POS_SUCCESS_CHECK_FRACTION)
         )
     }
