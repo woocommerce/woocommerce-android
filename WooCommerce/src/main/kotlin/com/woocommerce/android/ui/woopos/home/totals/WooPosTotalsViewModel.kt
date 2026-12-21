@@ -206,8 +206,8 @@ class WooPosTotalsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            uiState.map { isCapturingPayment(it) }.distinctUntilChanged().collect {
-                menuAvailability.onPaymentCapturingChanged(it)
+            uiState.map { isCapturingPayment(it) || it.isPaymentUnconfirmed() }.distinctUntilChanged().collect {
+                menuAvailability.onAwaitingPaymentResultChanged(it)
             }
         }
     }
@@ -216,8 +216,10 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun isCapturingPayment(state: WooPosTotalsViewState): Boolean =
         activePaymentMode != null && (isCaptureStarting || state is PaymentInProgress)
 
+    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && isOutcomeUnknown
+
     private fun WooPosTotalsViewState.paymentActivity() = when {
-        this is PaymentFailed && isOutcomeUnknown -> PaymentActivity.Unconfirmed
+        isPaymentUnconfirmed() -> PaymentActivity.Unconfirmed
         isTapToPayPayment -> PaymentActivity.TapToPay
         isPaymentInProgress -> PaymentActivity.Collecting
         else -> PaymentActivity.Idle
@@ -1146,7 +1148,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     override fun onCleared() {
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
-        menuAvailability.onPaymentCapturingChanged(isCapturing = false)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = false)
         if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()

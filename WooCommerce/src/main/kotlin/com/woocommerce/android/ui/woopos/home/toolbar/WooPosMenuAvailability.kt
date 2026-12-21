@@ -11,8 +11,8 @@ class WooPosMenuAvailability @Inject constructor() {
     private val _isMenuEnabled = MutableStateFlow(true)
     val isMenuEnabled: StateFlow<Boolean> = _isMenuEnabled.asStateFlow()
 
-    // A payment that is already capturing can't be cancelled, so the cashier has to wait for its result.
-    fun onPaymentCapturingChanged(isCapturing: Boolean) {
-        _isMenuEnabled.value = !isCapturing
+    // The customer may already be charged, so checkout can't be left through the menu until the result is known.
+    fun onAwaitingPaymentResultChanged(isAwaitingResult: Boolean) {
+        _isMenuEnabled.value = !isAwaitingResult
     }
 }

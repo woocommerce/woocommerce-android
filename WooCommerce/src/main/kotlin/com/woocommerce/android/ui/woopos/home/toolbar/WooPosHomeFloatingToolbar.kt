@@ -85,7 +85,8 @@ private fun WooPosFloatingToolbar(
 
     val labels = getToolbarAccessibilityLabels(
         cardReaderStatus = cardReaderStatus,
-        menuCardDisabled = menu is Menu.Visible
+        menuCardDisabled = menu is Menu.Visible,
+        isMenuEnabled = state.value.isMenuEnabled,
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -160,7 +161,7 @@ private fun Toolbar(
     cardReaderStatus: WooPosCardReaderStatus,
     onUIEvent: (WooPosHomeFloatingToolbarUIEvent) -> Unit
 ) {
-    val labels = getToolbarAccessibilityLabels(cardReaderStatus, menuCardDisabled)
+    val labels = getToolbarAccessibilityLabels(cardReaderStatus, menuCardDisabled, isMenuEnabled)
 
     ConstraintLayout(modifier = modifier) {
         val (menuCard, cardReaderStatusCard) = createRefs()
@@ -354,7 +355,8 @@ private fun BatteryWarningIcon(batteryState: WooPosHomeFloatingToolbarState.Batt
 @Composable
 private fun getToolbarAccessibilityLabels(
     cardReaderStatus: WooPosCardReaderStatus,
-    menuCardDisabled: Boolean
+    menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
 ): WooPosHomeFloatingToolbarAccessibilityLabels {
     val floatingToolbarPopUpMenuOpenContentDescription = stringResource(
         id = R.string.woopos_floating_toolbar_pop_up_menu_open_content_description
@@ -396,7 +398,7 @@ private fun getToolbarAccessibilityLabels(
         }
     }
 
-    val floatingToolbarPopUpMenuStateDescription = when (menuCardDisabled) {
+    val floatingToolbarPopUpMenuStateDescription = when (menuCardDisabled || !isMenuEnabled) {
         true -> {
             stringResource(
                 id = R.string.woopos_floating_toolbar_menu_disabled_content_description

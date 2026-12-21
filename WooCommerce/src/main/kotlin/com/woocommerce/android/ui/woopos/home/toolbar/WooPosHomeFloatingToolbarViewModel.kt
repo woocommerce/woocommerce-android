@@ -145,6 +145,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
     ) {
         hideMenu()
+        if (!menuAvailability.isMenuEnabled.value) return
 
         when (event.menuItem) {
             is Menu.MenuItem.Lock -> viewModelScope.launch { autoLock.lockManually() }
