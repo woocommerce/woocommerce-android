@@ -109,6 +109,8 @@ POS is a tablet-only, landscape-only register interface for in-person sales. It 
 - Own design system: `WooPosTheme`, `WooPosSpacing`, `WooPosTypography`
 - Skills: `pos`, `pos-analytics`, `pos-tests`
 
+Read [POS security and PINs](docs/pos-security-and-pins.md) for startup, incoming intents, Recents or sign-out that can affect POS, and for POS permissions, approvals, PINs, lock behavior or authenticated pages.
+
 ### How to tell which one you're in
 
 - File path contains `woopos/` or class name starts with `WooPos` → **POS**
