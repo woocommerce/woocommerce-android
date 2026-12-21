@@ -7,7 +7,7 @@ import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.parkedcarts.ResumeError
 import com.woocommerce.android.ui.woopos.parkedcarts.ResumeParkedCartException
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartThumbnails
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
@@ -38,6 +38,7 @@ import javax.inject.Inject
 @Suppress("LongParameterList")
 class WooPosParkedCartsViewModel @Inject constructor(
     private val repository: WooPosParkedCartsRepository,
+    private val currentCart: WooPosCurrentCart,
     private val resumeParkedCart: WooPosResumeParkedCart,
     private val rowFormatter: WooPosParkedCartRowFormatter,
     private val thumbnails: WooPosParkedCartThumbnails,
@@ -47,10 +48,6 @@ class WooPosParkedCartsViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
     private var isStarted = false
-
-    // Null means the cart never published a request, which only happens when parking is off. Its contents are then
-    // unknown, so resuming asks before replacing it.
-    private var currentCart: WooPosParkCartRequest? = null
     private var carts: List<WooPosParkedCart> = emptyList()
     private val pendingDeleteIds = mutableSetOf<Long>()
     private var thumbnailUrls: Map<Long, List<String?>> = emptyMap()
@@ -72,12 +69,9 @@ class WooPosParkedCartsViewModel @Inject constructor(
     private val resumingCartId: Long?
         get() = (_state.value as? WooPosParkedCartsState.Content)?.resumingCartId
 
-    // The request comes from the route's back stack entry, which the view model cannot read itself, so the screen
-    // hands it over. The cart cannot change while this screen is open, so the request stays correct.
-    fun start(currentCart: WooPosParkCartRequest?) {
+    fun start() {
         if (isStarted) return
         isStarted = true
-        this.currentCart = currentCart
         load()
     }
 
@@ -156,7 +150,9 @@ class WooPosParkedCartsViewModel @Inject constructor(
         // A second tap can arrive before the rows redraw as disabled.
         if (resumingCartId != null) return
         val cart = carts.firstOrNull { it.id == cartId } ?: return
-        val request = currentCart
+        // Read when tapped, so a cart that left checkout as the list opened is already editable. Null means its
+        // contents are unknown, so resuming asks before replacing it.
+        val request = currentCart.request.value
         when {
             request == null -> _dialog.value = ResumeDialog.Replace(cartId)
             request.isCartEmpty -> resume(cart, parkCurrentCart = false)
@@ -193,13 +189,13 @@ class WooPosParkedCartsViewModel @Inject constructor(
     }
 
     private suspend fun parkCurrentCart(): Boolean {
-        val request = currentCart ?: return true
+        val request = currentCart.request.value ?: return true
         if (repository.park(request, null).isFailure) {
             _message.emit(resourceProvider.getString(R.string.woopos_parked_carts_resume_park_current_failed))
             return false
         }
-        // The home screen clears the cart once it is parked, so a later resume needs no dialog.
-        currentCart = request.copy(isCartEmpty = true, canPark = false)
+        // The home screen clears the cart once it is parked, which empties the current cart, so a later resume needs no
+        // dialog.
         childrenToParentEventSender.sendToParent(ChildToParentEvent.CartParked)
         analyticsTracker.track(WooPosAnalyticsEvent.Event.CartParked)
         return true
