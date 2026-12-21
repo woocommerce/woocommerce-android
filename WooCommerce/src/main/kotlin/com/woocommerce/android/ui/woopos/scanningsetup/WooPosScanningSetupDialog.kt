@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
@@ -68,6 +67,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalActionsAtBottomArrangement
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
@@ -280,7 +280,7 @@ private fun ScannerModeSetupContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -359,7 +359,7 @@ private fun TestYourScannerScanFailedContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -404,7 +404,7 @@ private fun PairYourScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -528,19 +528,6 @@ private fun SetupPrimaryButton(text: String, onClick: () -> Unit) {
     )
 }
 
-private object ContentCenteredActionsAtBottom : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        if (sizes.isEmpty()) return
-        val actionsIndex = sizes.lastIndex
-        var position = ((totalSize - sizes.sum()) / 2).coerceAtLeast(0)
-        for (index in 0 until actionsIndex) {
-            outPositions[index] = position
-            position += sizes[index]
-        }
-        outPositions[actionsIndex] = maxOf(position, totalSize - sizes[actionsIndex])
-    }
-}
-
 @Composable
 private fun ScannerSetupSuccessContent(
     step: ScanningSetupStep.ScannerSetupSuccess,
@@ -550,7 +537,7 @@ private fun ScannerSetupSuccessContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ScannerSetupSuccessIcon(contentDescription = stringResource(step.titleRes))
@@ -615,7 +602,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val visitDocumentationText = stringResource(id = R.string.woopos_scanning_setup_visit_documentation)
@@ -686,7 +673,7 @@ private fun ScannerSetupInfoContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -769,7 +756,7 @@ private fun SoftwareKeyboardSetupContent(
                     focusManager.clearFocus()
                 }
             },
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             WooPosText(
