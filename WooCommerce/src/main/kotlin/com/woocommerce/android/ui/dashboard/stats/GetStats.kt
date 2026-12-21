@@ -13,6 +13,7 @@ import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularit
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository.StatsException
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PluginNotActive
+import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PreviousRevenueStats
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.RevenueStatsError
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.RevenueStatsSuccess
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.VisitorStatUnavailable
@@ -33,7 +34,11 @@ import kotlinx.coroutines.flow.onEach
 import org.wordpress.android.fluxc.model.WCRevenueStatsModel
 import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.store.WCStatsStore.OrderStatsErrorType
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
+import kotlin.math.abs
 
 class GetStats @Inject constructor(
     private val selectedSite: SelectedSite,
@@ -46,15 +51,33 @@ class GetStats @Inject constructor(
         refresh: Boolean,
         selectedRange: StatsTimeRangeSelection,
         orderDateType: WCAnalyticsOrderDateType? = null
+    ): Flow<LoadStatsResult> = invoke(
+        refresh = refresh,
+        selectedRange = selectedRange,
+        orderDateType = orderDateType,
+        includePreviousPeriod = false
+    )
+
+    suspend operator fun invoke(
+        refresh: Boolean,
+        selectedRange: StatsTimeRangeSelection,
+        orderDateType: WCAnalyticsOrderDateType?,
+        includePreviousPeriod: Boolean
     ): Flow<LoadStatsResult> {
         val shouldRefreshRevenue =
             shouldUpdateStats(selectedRange, refresh, AnalyticsUpdateDataStore.AnalyticData.REVENUE)
         val shouldRefreshVisitors =
             shouldUpdateStats(selectedRange, refresh, AnalyticsUpdateDataStore.AnalyticData.VISITORS)
-        return merge(
+        val flows = listOfNotNull(
             revenueStats(selectedRange, shouldRefreshRevenue, orderDateType),
-            visitorStats(selectedRange, shouldRefreshVisitors)
-        ).onEach { result ->
+            visitorStats(selectedRange, shouldRefreshVisitors),
+            if (includePreviousPeriod) {
+                previousRevenueStats(selectedRange, shouldRefreshRevenue, orderDateType)
+            } else {
+                null
+            }
+        )
+        return flows.merge().onEach { result ->
             if (result is RevenueStatsSuccess && shouldRefreshRevenue && result.isOutdated.not()) {
                 analyticsUpdateDataStore.storeLastAnalyticsUpdate(
                     rangeSelection = selectedRange,
@@ -119,6 +142,47 @@ class GetStats @Inject constructor(
             )
         }
         emit(revenueStatsResult)
+    }
+
+    private fun previousRevenueStats(
+        rangeSelection: StatsTimeRangeSelection,
+        forceRefresh: Boolean,
+        orderDateType: WCAnalyticsOrderDateType?
+    ): Flow<LoadStatsResult> = flow {
+        val previousRange = rangeSelection.previousRange
+        val revenueRangeId = rangeSelection.selectionType.identifier.asRevenueRangeId(
+            startDate = previousRange.start,
+            endDate = previousRange.end
+        ).withOrderDateType(orderDateType)
+
+        if (forceRefresh.not()) {
+            val cachedStats = statsRepository.getRevenueStatsById(revenueRangeId).getOrNull()
+            if (cachedStats != null && cachedStats.wasFetchedUntil(previousRange.end)) {
+                emit(PreviousRevenueStats.Success(cachedStats))
+                return@flow
+            }
+        }
+
+        val result = statsRepository.fetchRevenueStats(
+            range = previousRange,
+            granularity = rangeSelection.revenueStatsGranularity,
+            forced = forceRefresh,
+            revenueRangeId = revenueRangeId,
+            orderDateType = orderDateType
+        )
+        emit(
+            result.fold(
+                onSuccess = { PreviousRevenueStats.Success(it) },
+                onFailure = { PreviousRevenueStats.Error }
+            )
+        )
+    }
+
+    private fun WCRevenueStatsModel.wasFetchedUntil(rangeEnd: Date): Boolean {
+        val savedEnd = runCatching {
+            SimpleDateFormat(REVENUE_STATS_DATE_FORMAT, Locale.ROOT).parse(endDate)
+        }.getOrNull() ?: return false
+        return abs(savedEnd.time - rangeEnd.time) <= AnalyticsUpdateDataStore.defaultMaxOutdatedTime
     }
 
     private fun visitorStats(
@@ -245,5 +309,14 @@ class GetStats @Inject constructor(
         data object VisitorStatUnavailable : LoadStatsResult()
         data object RevenueStatsLoading : LoadStatsResult()
         data object VisitorStatsLoading : LoadStatsResult()
+
+        sealed class PreviousRevenueStats : LoadStatsResult() {
+            data class Success(val stats: WCRevenueStatsModel?) : PreviousRevenueStats()
+            data object Error : PreviousRevenueStats()
+        }
+    }
+
+    private companion object {
+        const val REVENUE_STATS_DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss"
     }
 }
