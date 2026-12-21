@@ -203,7 +203,16 @@ class WooPosTotalsViewModel @Inject constructor(
                 autoLock.onPaymentActivityChanged(paymentOwner, it)
             }
         }
+        viewModelScope.launch {
+            uiState.map { isCapturingPayment(it) }.distinctUntilChanged().collect {
+                autoLock.onPaymentCapturingChanged(paymentOwner, it)
+            }
+        }
     }
+
+    // The payment mode is not restored after process death, when no capture is running to wait for.
+    private fun isCapturingPayment(state: WooPosTotalsViewState): Boolean =
+        activePaymentMode != null && (isCaptureStarting || state is PaymentInProgress)
 
     private fun WooPosTotalsViewState.paymentActivity() = when {
         this is PaymentFailed && isOutcomeUnknown -> PaymentActivity.Unconfirmed
@@ -1135,6 +1144,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     override fun onCleared() {
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
+        autoLock.onPaymentCapturingChanged(paymentOwner, isCapturing = false)
         if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()

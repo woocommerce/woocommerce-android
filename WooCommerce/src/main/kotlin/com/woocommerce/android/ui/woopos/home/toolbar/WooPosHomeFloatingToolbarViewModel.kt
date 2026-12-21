@@ -77,6 +77,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                 if (accessSession.isEnabled) hideMenu()
             }
         }
+        viewModelScope.launch { autoLock.isCapturingPayment.collect { hideMenu() } }
         viewModelScope.launch {
             effectiveReaderStatusProvider.flow
                 .flatMapLatest { effective ->
@@ -142,7 +143,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         when (event.menuItem) {
             is Menu.MenuItem.Lock -> viewModelScope.launch { autoLock.lockManually() }
 
-            Menu.MenuItem.Orders -> {
+            is Menu.MenuItem.Orders -> {
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
                     analyticsTracker.track(GoToOrdersTapped)
@@ -236,7 +237,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     }
 
     private fun tabletMenuItems(): List<Menu.MenuItem> = buildList {
-        add(Menu.MenuItem.Orders)
+        add(ordersMenuItem())
         add(Menu.MenuItem.Settings)
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
@@ -245,10 +246,12 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private fun phoneMenuItems(): List<Menu.MenuItem> = buildList {
         if (canCreateCoupon.value) add(Menu.MenuItem.CreateCoupon)
         add(Menu.MenuItem.Settings)
-        add(Menu.MenuItem.Orders)
+        add(ordersMenuItem())
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
     }
+
+    private fun ordersMenuItem() = Menu.MenuItem.Orders(enabled = !autoLock.isCapturingPayment.value)
 
     private fun lockMenuItem(): Menu.MenuItem.Lock? =
         if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null

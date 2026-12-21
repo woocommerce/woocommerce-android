@@ -42,6 +42,11 @@ class WooPosAutoLock @Inject constructor(
     private val activePayments = mutableMapOf<PaymentOwner, PaymentActivity>()
     private val _isPaymentInProgress = MutableStateFlow(false)
     val isPaymentInProgress: StateFlow<Boolean> = _isPaymentInProgress.asStateFlow()
+    private val capturingPayments = mutableSetOf<PaymentOwner>()
+    private val _isCapturingPayment = MutableStateFlow(false)
+
+    // The card is being charged and it can't be cancelled.
+    val isCapturingPayment: StateFlow<Boolean> = _isCapturingPayment.asStateFlow()
     private val _blocksExit = MutableStateFlow(false)
     internal val blocksExit = _blocksExit.asStateFlow()
     private val isUnlocked: Boolean get() = accessSession.state.value is WooPosAccessSessionState.Unlocked
@@ -104,6 +109,11 @@ class WooPosAutoLock @Inject constructor(
             inactivityDeadline = null
             onUserActivity()
         }
+    }
+
+    internal fun onPaymentCapturingChanged(owner: PaymentOwner, isCapturing: Boolean) {
+        if (isCapturing) capturingPayments.add(owner) else capturingPayments.remove(owner)
+        _isCapturingPayment.value = capturingPayments.isNotEmpty()
     }
 
     internal suspend fun <T> duringPayment(submit: suspend () -> T): T {

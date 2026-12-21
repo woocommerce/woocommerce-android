@@ -435,7 +435,7 @@ fun PreviewWooPosFloatingToolbarStatusConnectedWithMenu() {
                 cardReaderStatus = WooPosCardReaderStatus.Connected(),
                 menu = Menu.Visible(
                     kind = Menu.Kind.TABLET,
-                    items = listOf(Menu.MenuItem.Orders, Menu.MenuItem.Settings, Menu.MenuItem.Exit),
+                    items = listOf(Menu.MenuItem.Orders(), Menu.MenuItem.Settings, Menu.MenuItem.Exit),
                     activeRole = WooPosLocalRole.CASHIER,
                 ),
             )
