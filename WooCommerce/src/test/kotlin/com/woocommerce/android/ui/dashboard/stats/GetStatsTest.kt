@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.dashboard.stats
 
 import com.woocommerce.android.AppPrefsWrapper
+import com.woocommerce.android.extensions.formatToYYYYmmDDhhmmss
 import com.woocommerce.android.extensions.toDateAtStartOfDay
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
@@ -10,6 +11,7 @@ import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository.StatsException
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.commons.stats.StatsUtils.asRevenueRangeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.toList
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -28,6 +31,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
@@ -421,6 +425,276 @@ class GetStatsTest : BaseUnitTest() {
             )
         }
 
+    @Test
+    fun `given happy path, when get stats without previous period, then fetches revenue stats once`() =
+        testBlocking {
+            // WHEN
+            getStats(refresh = true, selectedRange = ANY_STATS_RANGE_SELECTION).collect()
+
+            // THEN
+            verify(statsRepository, times(1)).fetchRevenueStats(any(), any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given happy path, when get stats without previous period, then emits no previous revenue stats`() =
+        testBlocking {
+            // WHEN
+            val results = getStats(refresh = true, selectedRange = ANY_STATS_RANGE_SELECTION).toList()
+
+            // THEN
+            assertThat(results).noneMatch { it is GetStats.LoadStatsResult.PreviousRevenueStats }
+        }
+
+    @Test
+    fun `given order date type, when get stats with previous period, then fetches previous range with same date type`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+
+            // WHEN
+            getStats(
+                refresh = true,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = WCAnalyticsOrderDateType.COMPLETED,
+                includePreviousPeriod = true
+            ).collect()
+
+            // THEN
+            verify(statsRepository, times(2)).fetchRevenueStats(any(), any(), any(), any(), anyOrNull())
+            verify(statsRepository).fetchRevenueStats(
+                range = eq(previousRange),
+                granularity = any(),
+                forced = eq(true),
+                revenueRangeId = eq(
+                    ANY_SELECTION_TYPE.identifier.asRevenueRangeId(previousRange.start, previousRange.end) +
+                        "-date_completed"
+                ),
+                orderDateType = eq(WCAnalyticsOrderDateType.COMPLETED)
+            )
+        }
+
+    @Test
+    fun `given previous revenue stats success, when get stats with previous period, then emits previous stats`() =
+        testBlocking {
+            // GIVEN
+            givenFetchPreviousRevenueStats(Result.success(PREVIOUS_REVENUE_STATS))
+
+            // WHEN
+            val result = getStats(
+                refresh = true,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = null,
+                includePreviousPeriod = true
+            ).filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }.last()
+
+            // THEN
+            assertThat(result).isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(PREVIOUS_REVENUE_STATS))
+        }
+
+    @Test
+    fun `given previous revenue stats error, when get stats with previous period, then still emits current stats`() =
+        testBlocking {
+            // GIVEN
+            givenFetchPreviousRevenueStats(Result.failure(StatsException(GENERIC_ORDER_STATS_ERROR)))
+
+            // WHEN
+            val results = getStats(
+                refresh = true,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = null,
+                includePreviousPeriod = true
+            ).toList()
+
+            // THEN
+            assertThat(results).contains(
+                GetStats.LoadStatsResult.RevenueStatsSuccess(ANY_REVENUE_STATS),
+                GetStats.LoadStatsResult.PreviousRevenueStats.Error
+            )
+        }
+
+    @Test
+    fun `given previous revenue stats plugin error, when get stats with previous period, then keeps stats supported`() =
+        testBlocking {
+            // GIVEN
+            givenFetchPreviousRevenueStats(Result.failure(StatsException(PLUGIN_NOT_ACTIVE_ORDER_STATS_ERROR)))
+
+            // WHEN
+            getStats(
+                refresh = true,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = null,
+                includePreviousPeriod = true
+            ).collect()
+
+            // THEN
+            verify(appPrefsWrapper, never()).setV4StatsSupported(false)
+        }
+
+    @Test
+    fun `given current revenue stats error, when get stats with previous period, then does not store last update`() =
+        testBlocking {
+            // GIVEN
+            whenever(
+                statsRepository.fetchRevenueStats(
+                    eq(ANY_STATS_RANGE_SELECTION.currentRange),
+                    any(),
+                    any(),
+                    any(),
+                    anyOrNull()
+                )
+            ).thenReturn(Result.failure(StatsException(GENERIC_ORDER_STATS_ERROR)))
+
+            // WHEN
+            getStats(
+                refresh = true,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = null,
+                includePreviousPeriod = true
+            ).collect()
+
+            // THEN
+            verify(analyticsUpdateDataStore, never()).storeLastAnalyticsUpdate(
+                any(),
+                eq(AnalyticsUpdateDataStore.AnalyticData.REVENUE)
+            )
+        }
+
+    @Test
+    fun `given cached previous revenue stats and no refresh, when get stats with previous period, then emits cached stats`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+            val previousRangeId =
+                ANY_SELECTION_TYPE.identifier.asRevenueRangeId(previousRange.start, previousRange.end) +
+                    "-date_completed"
+            val cachedPreviousStats = PREVIOUS_REVENUE_STATS.copy(
+                rangeId = previousRangeId,
+                endDate = previousRange.end.formatToYYYYmmDDhhmmss()
+            )
+            givenShouldUpdateAnalyticsReturns(false)
+            whenever(statsRepository.getRevenueStatsById(eq(previousRangeId)))
+                .thenReturn(Result.success(cachedPreviousStats))
+
+            // WHEN
+            val result = getStats(
+                refresh = false,
+                selectedRange = ANY_STATS_RANGE_SELECTION,
+                orderDateType = WCAnalyticsOrderDateType.COMPLETED,
+                includePreviousPeriod = true
+            ).filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }.last()
+
+            // THEN
+            assertThat(result).isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(cachedPreviousStats))
+            verify(statsRepository, never()).fetchRevenueStats(eq(previousRange), any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given saved previous revenue stats fetched just within the outdated limit before the previous range end, when get stats, then reuses them`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+            val savedEnd = Date(previousRange.end.time - WITHIN_OUTDATED_LIMIT_MILLIS)
+            val savedPreviousStats = PREVIOUS_REVENUE_STATS.copy(endDate = savedEnd.formatToYYYYmmDDhhmmss())
+            givenShouldUpdateAnalyticsReturns(false)
+            givenSavedPreviousRevenueStats(savedPreviousStats)
+
+            // WHEN
+            val result = getStatsWithPreviousPeriod()
+                .filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }
+                .last()
+
+            // THEN
+            assertThat(result).isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(savedPreviousStats))
+            verify(statsRepository, never()).fetchRevenueStats(eq(previousRange), any(), any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given saved previous revenue stats fetched just past the outdated limit before the previous range end, when get stats, then fetches previous period`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+            val savedEnd = Date(previousRange.end.time - BEYOND_OUTDATED_LIMIT_MILLIS)
+            givenShouldUpdateAnalyticsReturns(false)
+            givenSavedPreviousRevenueStats(PREVIOUS_REVENUE_STATS.copy(endDate = savedEnd.formatToYYYYmmDDhhmmss()))
+            givenFetchPreviousRevenueStats(Result.success(FETCHED_PREVIOUS_REVENUE_STATS))
+
+            // WHEN
+            val result = getStatsWithPreviousPeriod()
+                .filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }
+                .last()
+
+            // THEN
+            assertThat(result)
+                .isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(FETCHED_PREVIOUS_REVENUE_STATS))
+            verify(statsRepository).fetchRevenueStats(eq(previousRange), any(), eq(false), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given saved previous revenue stats ending past the outdated limit after the previous range end, when get stats, then fetches previous period`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+            val savedEnd = Date(previousRange.end.time + BEYOND_OUTDATED_LIMIT_MILLIS)
+            givenShouldUpdateAnalyticsReturns(false)
+            givenSavedPreviousRevenueStats(PREVIOUS_REVENUE_STATS.copy(endDate = savedEnd.formatToYYYYmmDDhhmmss()))
+            givenFetchPreviousRevenueStats(Result.success(FETCHED_PREVIOUS_REVENUE_STATS))
+
+            // WHEN
+            val result = getStatsWithPreviousPeriod()
+                .filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }
+                .last()
+
+            // THEN
+            assertThat(result)
+                .isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(FETCHED_PREVIOUS_REVENUE_STATS))
+            verify(statsRepository).fetchRevenueStats(eq(previousRange), any(), eq(false), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given saved previous revenue stats with unparseable end date, when get stats, then fetches previous period`() =
+        testBlocking {
+            // GIVEN
+            val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+            givenShouldUpdateAnalyticsReturns(false)
+            givenSavedPreviousRevenueStats(PREVIOUS_REVENUE_STATS.copy(endDate = "not a date"))
+            givenFetchPreviousRevenueStats(Result.success(FETCHED_PREVIOUS_REVENUE_STATS))
+
+            // WHEN
+            val result = getStatsWithPreviousPeriod()
+                .filter { it is GetStats.LoadStatsResult.PreviousRevenueStats }
+                .last()
+
+            // THEN
+            assertThat(result)
+                .isEqualTo(GetStats.LoadStatsResult.PreviousRevenueStats.Success(FETCHED_PREVIOUS_REVENUE_STATS))
+            verify(statsRepository).fetchRevenueStats(eq(previousRange), any(), eq(false), any(), anyOrNull())
+        }
+
+    private suspend fun getStatsWithPreviousPeriod() = getStats(
+        refresh = false,
+        selectedRange = ANY_STATS_RANGE_SELECTION,
+        orderDateType = null,
+        includePreviousPeriod = true
+    )
+
+    private suspend fun givenSavedPreviousRevenueStats(stats: WCRevenueStatsModel) {
+        val previousRange = ANY_STATS_RANGE_SELECTION.previousRange
+        val previousRangeId = ANY_SELECTION_TYPE.identifier.asRevenueRangeId(previousRange.start, previousRange.end)
+        whenever(statsRepository.getRevenueStatsById(eq(previousRangeId))).thenReturn(Result.success(stats))
+    }
+
+    private suspend fun givenFetchPreviousRevenueStats(result: Result<WCRevenueStatsModel?>) {
+        whenever(
+            statsRepository.fetchRevenueStats(
+                eq(ANY_STATS_RANGE_SELECTION.previousRange),
+                any(),
+                any(),
+                any(),
+                anyOrNull()
+            )
+        ).thenReturn(result)
+    }
+
     private suspend fun givenFetchRevenueStats(result: Result<WCRevenueStatsModel?>) {
         whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
             .thenReturn(result)
@@ -494,6 +768,13 @@ class GetStatsTest : BaseUnitTest() {
             )
         }
         val ANY_REVENUE_STATS = WCRevenueStatsModel(LocalId(1), "", "", "", "", "", "")
+        val PREVIOUS_REVENUE_STATS = WCRevenueStatsModel(LocalId(2), "", "", "", "", "", "")
+        val FETCHED_PREVIOUS_REVENUE_STATS = WCRevenueStatsModel(LocalId(3), "", "", "", "", "", "")
+        const val OUTDATED_LIMIT_MARGIN_MILLIS = 60 * 1000L
+        const val WITHIN_OUTDATED_LIMIT_MILLIS =
+            AnalyticsUpdateDataStore.defaultMaxOutdatedTime - OUTDATED_LIMIT_MARGIN_MILLIS
+        const val BEYOND_OUTDATED_LIMIT_MILLIS =
+            AnalyticsUpdateDataStore.defaultMaxOutdatedTime + OUTDATED_LIMIT_MARGIN_MILLIS
         val ANY_VISITOR_STATS = mapOf(
             "2020-10-01" to 1,
             "2020-11-01" to 3,

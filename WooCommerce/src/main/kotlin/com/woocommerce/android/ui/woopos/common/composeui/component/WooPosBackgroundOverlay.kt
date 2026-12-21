@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -19,8 +20,19 @@ fun WooPosBackgroundOverlay(
     isVisible: Boolean,
     onClick: () -> Unit,
 ) {
+    val visibleState = remember { MutableTransitionState(isVisible) }
+    visibleState.targetState = isVisible
+    WooPosBackgroundOverlay(modifier = modifier, visibleState = visibleState, onClick = onClick)
+}
+
+@Composable
+fun WooPosBackgroundOverlay(
+    modifier: Modifier = Modifier,
+    visibleState: MutableTransitionState<Boolean>,
+    onClick: () -> Unit,
+) {
     AnimatedVisibility(
-        visible = isVisible,
+        visibleState = visibleState,
         enter = fadeIn(initialAlpha = 0.3f),
         exit = fadeOut(targetAlpha = 0.0f)
     ) {
