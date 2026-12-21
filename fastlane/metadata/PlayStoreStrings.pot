@@ -75,7 +75,7 @@ msgctxt "play_store_promo"
 msgid "Manage orders, get notifications, view metrics, and accept in-person payments."
 msgstr ""
 
-#. translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+#. translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
 #. No specified characters limit here, but try to keep as short as the source one.
 msgctxt "play_store_screenshot_1"
 msgid ""
@@ -83,7 +83,7 @@ msgid ""
 "bestselling products"
 msgstr ""
 
-#. translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+#. translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
 #. No specified characters limit here, but try to keep as short as the source one.
 msgctxt "play_store_screenshot_2"
 msgid ""
@@ -91,7 +91,7 @@ msgid ""
 "on the fly"
 msgstr ""
 
-#. translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+#. translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
 #. No specified characters limit here, but try to keep as short as the source one.
 msgctxt "play_store_screenshot_3"
 msgid ""
@@ -99,7 +99,7 @@ msgid ""
 "in person"
 msgstr ""
 
-#. translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+#. translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
 #. No specified characters limit here, but try to keep as short as the source one.
 msgctxt "play_store_screenshot_4"
 msgid ""
@@ -107,7 +107,7 @@ msgid ""
 "with a touch"
 msgstr ""
 
-#. translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+#. translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
 #. No specified characters limit here, but try to keep as short as the source one.
 msgctxt "play_store_screenshot_5"
 msgid ""

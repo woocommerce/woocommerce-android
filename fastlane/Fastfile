@@ -277,7 +277,7 @@ platform :android do
     app_metadata_source_path = METADATA_SOURCE_DIR_PATH[MOBILE_APP]
 
     screenshot_comment = <<~COMMENT.chomp
-      translators: This is a promo message that will be attached on top of a screenshot in the App Store.
+      translators: This is a promo message that will be attached on top of a screenshot in the Play Store.
       No specified characters limit here, but try to keep as short as the source one.
     COMMENT
 
