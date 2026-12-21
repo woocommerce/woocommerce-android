@@ -15,7 +15,6 @@ data class OrderDetailRawUiInput(
     val orderRefunds: List<Refund> = emptyList(),
     val productList: List<OrderProduct> = emptyList(),
     val addonProductItemIds: Set<Long> = emptySet(),
-    val productImageRefreshGeneration: Int = 0,
     val feeLines: List<Order.FeeLine> = emptyList(),
     val shipmentTrackings: List<OrderShipmentTracking> = emptyList(),
     val wooShippingShipments: List<ShipmentUIModel> = emptyList(),
