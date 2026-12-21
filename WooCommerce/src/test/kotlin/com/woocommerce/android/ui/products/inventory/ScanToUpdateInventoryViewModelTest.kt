@@ -20,12 +20,16 @@ import com.woocommerce.android.util.observeForTesting
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -44,6 +48,9 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     private val variationRepo: VariationDetailRepository = mock()
     private val tracker: AnalyticsTrackerWrapper = mock()
 
+    private val firstScan = CodeScannerStatus.Success("123", GoogleBarcodeFormatMapper.BarcodeFormat.FormatUnknown)
+    private val nextScan = firstScan.copy(code = "456")
+
     private lateinit var sut: ScanToUpdateInventoryViewModel
 
     @Before
@@ -59,6 +66,95 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given a visible sheet, when another product is scanned externally, then show that product`() = testBlocking {
+        givenProduct(firstScan, 1L)
+        givenProduct(nextScan, 2L)
+        sut.onHardwareBarcodeScanned(firstScan)
+
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `given a failed lookup, when scanning externally after 1500 ms, then show the next product`() = testBlocking {
+        givenFirstProductNotFound()
+        givenProduct(nextScan, 2L)
+        sut.onHardwareBarcodeScanned(firstScan)
+
+        advanceTimeBy(1500)
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `given a completed stock update, when scanning externally, then show the next product`() = testBlocking {
+        val product = givenProduct(firstScan, 1L)
+        givenProduct(nextScan, 2L)
+        whenever(productRepo.getProduct(product.remoteId)).thenReturn(product)
+        whenever(productRepo.updateProduct(any<Product>())).thenReturn(true to null)
+        whenever(resourceProvider.getString(eq(R.string.scan_to_update_inventory_success_snackbar), any()))
+            .thenReturn("Quantity updated")
+        sut.onHardwareBarcodeScanned(firstScan)
+        sut.onIncrementQuantityClicked()
+
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `given a lookup in progress, when scanning externally, then skip the second lookup`() = testBlocking {
+        val lookup = CompletableDeferred<Product>()
+        whenever(fetchProductByIdentifier(firstScan.code, firstScan.format)).doSuspendableAnswer {
+            Result.success(lookup.await())
+        }
+        sut.onHardwareBarcodeScanned(firstScan)
+
+        sut.onHardwareBarcodeScanned(nextScan)
+
+        verify(fetchProductByIdentifier, never()).invoke(nextScan.code, nextScan.format)
+        lookup.complete(ProductTestUtils.generateProduct(isStockManaged = true))
+    }
+
+    @Test
+    fun `given a failed lookup, when the camera detects a barcode, then wait for the camera delay`() = testBlocking {
+        givenFirstProductNotFound()
+        givenProduct(nextScan, 2L)
+        sut.onBarcodeScanningResult(firstScan)
+
+        advanceTimeBy(1500)
+        sut.onBarcodeScanningResult(nextScan)
+        verify(fetchProductByIdentifier, never()).invoke(nextScan.code, nextScan.format)
+
+        advanceTimeBy(2100)
+        sut.onBarcodeScanningResult(nextScan)
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `given a new scan, when stock management finishes for the previous product, then keep the new product`() =
+        testBlocking {
+            val first = ProductTestUtils.generateProduct(isStockManaged = false)
+            whenever(fetchProductByIdentifier(firstScan.code, firstScan.format)).thenReturn(Result.success(first))
+            givenProduct(nextScan, 2L)
+            whenever(productRepo.getProduct(first.remoteId)).thenReturn(first)
+            val update = CompletableDeferred<Unit>()
+            whenever(productRepo.updateProduct(any<Product>())).doSuspendableAnswer {
+                update.await()
+                true to null
+            }
+            sut.onHardwareBarcodeScanned(firstScan)
+            sut.onManageStockClicked()
+
+            sut.onHardwareBarcodeScanned(nextScan)
+            update.complete(Unit)
+
+            assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(2L)
+        }
+
+    @Test
     fun `when screen opened, then bottom sheet should be hidden`() = testBlocking {
         sut.viewState.test {
             awaitItem().apply {
@@ -70,12 +166,7 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     @Test
     fun `given restored loading state, when view model created, then it accepts new barcodes`() = testBlocking {
         // GIVEN
-        val savedState = SavedStateHandle(
-            mapOf(
-                "viewState" to ScanToUpdateInventoryViewModel.ViewState.Loading,
-                "productSearchState" to ScanToUpdateInventoryViewModel.ScanToUpdateInventoryState.FetchingProduct,
-            )
-        )
+        val savedState = SavedStateHandle(mapOf("viewState" to ScanToUpdateInventoryViewModel.ViewState.Loading))
         val viewModel = ScanToUpdateInventoryViewModel(
             fetchProductByIdentifier = fetchProductByIdentifier,
             savedState = savedState,
@@ -141,20 +232,14 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when barcode successfully scanned, then should stop accepting new barcodes`() = testBlocking {
-        sut.onBarcodeScanningResult(
-            CodeScannerStatus.Success(
-                "123",
-                GoogleBarcodeFormatMapper.BarcodeFormat.FormatEAN8
-            )
-        )
-        sut.onBarcodeScanningResult(
-            CodeScannerStatus.Success(
-                "123",
-                GoogleBarcodeFormatMapper.BarcodeFormat.FormatEAN8
-            )
-        )
-        verify(fetchProductByIdentifier, times(1)).invoke(any(), any())
+    fun `given a visible sheet, when the camera detects a barcode, then keep the current product`() = testBlocking {
+        givenProduct(firstScan, 1L)
+        sut.onBarcodeScanningResult(firstScan)
+
+        sut.onBarcodeScanningResult(nextScan)
+
+        verify(fetchProductByIdentifier, never()).invoke(nextScan.code, nextScan.format)
+        assertThat((sut.viewState.value as QuickInventoryBottomSheetVisible).product.id).isEqualTo(1L)
     }
 
     @Test
@@ -600,4 +685,16 @@ class ScanToUpdateInventoryViewModelTest : BaseUnitTest() {
                 mapOf(AnalyticsTracker.KEY_ITEM_STOCK_MANAGED to false)
             )
         }
+
+    private suspend fun givenProduct(scan: CodeScannerStatus.Success, id: Long): Product {
+        val product = ProductTestUtils.generateProduct(productId = id, isStockManaged = true)
+        whenever(fetchProductByIdentifier(scan.code, scan.format)).thenReturn(Result.success(product))
+        return product
+    }
+
+    private suspend fun givenFirstProductNotFound() {
+        whenever(fetchProductByIdentifier(firstScan.code, firstScan.format)).thenReturn(Result.failure(Throwable()))
+        whenever(resourceProvider.getString(R.string.scan_to_update_inventory_unable_to_find_product, firstScan.code))
+            .thenReturn("Product not found")
+    }
 }

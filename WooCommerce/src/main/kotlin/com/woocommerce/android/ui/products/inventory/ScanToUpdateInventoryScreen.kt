@@ -1,16 +1,21 @@
 package com.woocommerce.android.ui.products.inventory
 
+import android.app.Dialog
+import android.view.KeyEvent
 import androidx.camera.core.ImageProxy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.window.DialogWindowProvider
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.barcodescanner.BarcodeScannerScreen
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningViewModel
@@ -28,6 +33,7 @@ fun ScanToUpdateInventoryScreen(
     permissionState: State<BarcodeScanningViewModel.PermissionState>,
     onCameraPermissionResult: (Boolean) -> Unit,
     viewState: State<ScanToUpdateInventoryViewModel.ViewState>,
+    onScannerKeyDown: (Int, Boolean) -> Boolean,
     onBottomSheetDismissed: () -> Unit,
     onIncrementQuantityClicked: () -> Unit,
     onUpdateQuantityClicked: () -> Unit,
@@ -61,6 +67,7 @@ fun ScanToUpdateInventoryScreen(
     }
     QuickInventoryUpdateOverlay(
         viewState = viewState,
+        onScannerKeyDown = onScannerKeyDown,
         onBottomSheetDismissed = onBottomSheetDismissed,
         onIncrementQuantityClicked = onIncrementQuantityClicked,
         onUpdateQuantityClicked = onUpdateQuantityClicked,
@@ -74,6 +81,7 @@ fun ScanToUpdateInventoryScreen(
 @Composable
 fun QuickInventoryUpdateOverlay(
     viewState: State<ScanToUpdateInventoryViewModel.ViewState>,
+    onScannerKeyDown: (Int, Boolean) -> Boolean,
     onBottomSheetDismissed: () -> Unit,
     onIncrementQuantityClicked: () -> Unit,
     onUpdateQuantityClicked: () -> Unit,
@@ -93,6 +101,7 @@ fun QuickInventoryUpdateOverlay(
                 sheetState = modalState,
                 onDismissRequest = onBottomSheetDismissed
             ) {
+                ListenForScannerKeys(onScannerKeyDown)
                 QuickInventoryUpdateBottomSheet(
                     state = state,
                     onIncrementQuantityClicked = onIncrementQuantityClicked,
@@ -110,5 +119,17 @@ fun QuickInventoryUpdateOverlay(
                 modalState.hide()
             }
         }
+    }
+}
+
+@Composable
+private fun ListenForScannerKeys(onScannerKeyDown: (Int, Boolean) -> Boolean) {
+    val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window?.callback as? Dialog
+    DisposableEffect(dialog, onScannerKeyDown) {
+        dialog?.setOnKeyListener { _, _, event ->
+            event.action == KeyEvent.ACTION_DOWN &&
+                onScannerKeyDown(event.unicodeChar, dialog.currentFocus?.onCheckIsTextEditor() == true)
+        }
+        onDispose { dialog?.setOnKeyListener(null) }
     }
 }

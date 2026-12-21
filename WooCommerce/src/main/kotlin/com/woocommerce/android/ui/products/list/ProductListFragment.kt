@@ -194,6 +194,7 @@ class ProductListFragment :
             WooTheme {
                 QuickInventoryUpdateOverlay(
                     viewState = inventoryViewModel.viewState.collectAsState(),
+                    onScannerKeyDown = hardwareBarcodeScanner::onKeyDown,
                     onBottomSheetDismissed = {
                         inventoryViewModel.onBottomSheetDismissed()
                         reloadProductsAfterInventoryChange()
@@ -280,7 +281,7 @@ class ProductListFragment :
                 is ShowProductFilterScreen -> showProductFilterScreen(event)
                 is ShowProductSortingBottomSheet -> showProductSortingBottomSheet()
                 is ShowBarcodeScanner -> showScanToUpdateInventory()
-                is HardwareBarcodeScanned -> inventoryViewModel.onBarcodeScanningResult(event.scannedBarcode)
+                is HardwareBarcodeScanned -> inventoryViewModel.onHardwareBarcodeScanned(event.scannedBarcode)
                 is ShowUpdateDialog -> handleUpdateDialogs(event)
                 is OpenProduct -> openProduct(event)
                 is OpenEmptyProduct -> openEmptyProduct()

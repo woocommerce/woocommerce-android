@@ -56,6 +56,7 @@ class ScanToUpdateInventoryBarcodeScannerFragment : BaseFragment() {
                     )
                 },
                 viewState = viewModel.viewState.collectAsState(),
+                onScannerKeyDown = hardwareBarcodeScanner::onKeyDown,
                 onBottomSheetDismissed = viewModel::onBottomSheetDismissed,
                 onIncrementQuantityClicked = viewModel::onIncrementQuantityClicked,
                 onUpdateQuantityClicked = viewModel::onUpdateQuantityClicked,
@@ -82,7 +83,7 @@ class ScanToUpdateInventoryBarcodeScannerFragment : BaseFragment() {
         listenForHardwareBarcodes(
             hardwareBarcodeScanner = hardwareBarcodeScanner,
             source = ScanningSource.SCAN_TO_UPDATE_INVENTORY,
-            onBarcodeScanned = viewModel::onBarcodeScanningResult,
+            onBarcodeScanned = viewModel::onHardwareBarcodeScanned,
         )
     }
 
