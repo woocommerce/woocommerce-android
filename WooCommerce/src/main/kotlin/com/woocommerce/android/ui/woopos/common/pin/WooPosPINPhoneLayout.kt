@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.common.pin
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 
 internal val PIN_PHONE_COMPACT_BODY_HEIGHT = 380.dp
@@ -23,21 +21,14 @@ internal fun WooPosPINPhoneLayout(
     content: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
-            Box(Modifier.fillMaxSize()) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = WooPosIconSize.XLarge.value),
-                    contentAlignment = Alignment.Center,
-                    content = content,
-                )
-                header()
-            }
-            return@BoxWithConstraints
+        val verticalPadding = when (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
+            true -> WooPosSpacing.None.value
+            false -> WooPosSpacing.Medium.value
         }
         Column(
             Modifier.fillMaxSize().padding(
                 horizontal = WooPosSpacing.XLarge.value,
-                vertical = WooPosSpacing.Medium.value,
+                vertical = verticalPadding,
             ),
         ) {
             header()

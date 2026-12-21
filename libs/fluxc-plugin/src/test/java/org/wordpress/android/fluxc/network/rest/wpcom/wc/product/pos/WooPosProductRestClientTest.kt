@@ -129,4 +129,33 @@ class WooPosProductRestClientTest {
         )
         assertThat(bodyCaptor.firstValue).doesNotContainKey("force")
     }
+
+    @Test
+    fun `when generating catalog, then request body asks only for the fields POS reads`() = runTest {
+        // GIVEN
+        whenever(
+            wooNetwork.executePostGsonRequest(
+                any(), any(), eq(WooPosGenerateCatalogResponse::class.java), any()
+            )
+        ) doReturn WPAPIResponse.Success(WooPosGenerateCatalogResponse(), emptyList())
+        val bodyCaptor = argumentCaptor<Map<String, Any>>()
+
+        // WHEN
+        sut.postGenerateCatalog(site)
+
+        // THEN
+        verify(wooNetwork).executePostGsonRequest(
+            site = eq(site),
+            path = eq(WOOCOMMERCE.catalog.create.pathPosV1),
+            clazz = eq(WooPosGenerateCatalogResponse::class.java),
+            body = bodyCaptor.capture()
+        )
+        assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(
+            "id,name,sku,global_unique_id,type,price,downloadable,images,attributes,parent_id,status," +
+                "description,short_description"
+        )
+        assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(
+            "id,parent_id,description,sku,global_unique_id,status,price,attributes,image,downloadable,name,type"
+        )
+    }
 }

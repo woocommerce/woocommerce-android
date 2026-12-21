@@ -815,6 +815,7 @@
     <string name="order_creation_shipping_title_edit">Edit Shipping</string>
     <string name="order_creation_shipping_methods_title">Method</string>
     <string name="order_creation_shipping_methods_error">Error while fetching your shipping methods. Please try again</string>
+    <string name="order_creation_shipping_methods_other_methods">Other methods</string>
     <string name="order_creation_shipping_add">Add Shipping</string>
     <string name="order_creation_shipping_edit">Edit Shipping</string>
     <string name="order_creation_add_shipping">Add shipping</string>
@@ -4579,7 +4580,6 @@
     <string name="woopos_eligibility_screen_unable_to_load">Unable to load</string>
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
-    <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>
@@ -4599,7 +4599,7 @@
     <string name="woopos_scanning_setup_info_bullet_2">Scan barcodes while on the item list to add products to the cart.</string>
     <string name="woopos_scanning_setup_info_bullet_3">Ensure the search field is not enabled while scanning barcodes.</string>
     <string name="woopos_scanning_setup_info_text">Barcode scanner may hide keyboard. Tap keyboard icon or enable in OS settings under \"Physical Keyboard\"</string>
-    <string name="woopos_scanning_setup_barcodes_on_products_title">How to set up barcodes on products</string>
+    <string name="woopos_scanning_setup_barcodes_on_products_header_title">Barcodes on products</string>
     <string name="woopos_scanning_setup_barcodes_on_products_message">You can set up barcodes in the GTIN, UPC, EAN, ISBN field in the product\'s inventory tab. For more details</string>
     <string name="woopos_scanning_setup_visit_documentation">visit the documentation</string>
     <string name="woopos_scanning_setup_barcodes_on_products_image_description">Barcode setup inventory example</string>
@@ -4610,10 +4610,9 @@
     <string name="woopos_scanning_setup_scan_failed_title">Scanning issue found</string>
     <string name="woopos_scanning_setup_scan_failed_message">Please check the scanner’s manual and reset it to factory settings, then retry the setup flow.</string>
     <string name="woopos_scanning_setup_button_next">Next</string>
-    <string name="woopos_scanning_setup_button_back">Back</string>
     <string name="woopos_scanning_setup_button_retry">Retry</string>
     <string name="woopos_scanning_setup_button_done">Done</string>
-    <string name="woopos_scanning_setup_software_keyboard_title">Show the On-Screen Keyboard</string>
+    <string name="woopos_scanning_setup_software_keyboard_header_title">On-screen keyboard</string>
     <string name="woopos_scanning_setup_software_keyboard_message">Android treats barcode scanners as physical keyboards, which may hide your on-screen keyboard. Let\'s check:</string>
     <string name="woopos_scanning_setup_software_keyboard_message_two">If the keyboard is not visible, try these options:</string>
     <string name="woopos_scanning_setup_software_keyboard_hint">Tap here to test keyboard visibility</string>
@@ -4692,7 +4691,6 @@
     <string name="woopos_card_reader_update_battery_low_message_with_level">The reader battery is at %d%%, which is too low to install this update. Please charge your reader to at least 50%% and try again.</string>
 
     <string name="woopos_receipt_printer_setup_dialog_background_content_description">Receipt printer setup dialog</string>
-    <string name="woopos_receipt_printer_setup_phone_title">Receipt printer</string>
     <string name="woopos_receipt_printer_setup_searching_title">Searching for printers</string>
     <string name="woopos_receipt_printer_setup_searching_message">Make sure your printer is turned on</string>
     <string name="woopos_receipt_printer_setup_found_title">Found %1$s</string>

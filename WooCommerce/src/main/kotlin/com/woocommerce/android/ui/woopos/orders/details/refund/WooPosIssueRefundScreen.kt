@@ -37,7 +37,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,11 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,12 +70,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
@@ -169,12 +168,6 @@ private fun WooPosRefundState.hasPendingChanges(): Boolean {
     val content = this as? WooPosRefundState.Content ?: return false
     val allItemIds = content.refundableItems.map { it.uniqueId }.toSet()
     return content.refundReason.isNotBlank() || content.selectedItemIds != allItemIds
-}
-
-private enum class RefundHeaderNavigationIcon {
-    Back,
-    Close,
-    None
 }
 
 @Composable
@@ -399,11 +392,12 @@ private fun RefundSelectionLayer(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        RefundScreenHeader(
-            title = resolveToolbarTitle(state),
-            onNavigationIconClicked = onDismiss,
-            closeButtonEnabled = true,
-            navigationIcon = RefundHeaderNavigationIcon.Back,
+        WooPosModalHeaderRow(
+            header = WooPosModalHeader.Back(
+                back = WooPosModalHeader.Action(onClick = onDismiss),
+                title = resolveToolbarTitle(state),
+            ),
+            modifier = Modifier.padding(WooPosSpacing.Small.value),
         )
 
         Column(
@@ -491,21 +485,13 @@ private fun RefundModalLayer(
                 .background(MaterialTheme.colorScheme.surface)
                 .then(contentInsetsModifier)
         ) {
-            val navigationIcon = state.modalNavigationIcon()
-            // Only the review step shows its title in the toolbar (to mirror the selection step);
-            // the other modal steps render their own heading inside the content.
-            val modalTitle = (state as? WooPosRefundState.Content)
-                ?.takeIf { it.step == WooPosRefundState.Content.RefundStep.ReviewRefund }
-                ?.let { resolveToolbarTitle(it) }
-            RefundScreenHeader(
-                title = modalTitle,
-                onNavigationIconClicked = when (navigationIcon) {
-                    RefundHeaderNavigationIcon.Back -> onModalBack
-                    RefundHeaderNavigationIcon.Close -> onCancelRefundFlow
-                    RefundHeaderNavigationIcon.None -> ({})
-                },
-                closeButtonEnabled = closeButtonEnabled,
-                navigationIcon = navigationIcon,
+            WooPosModalHeaderRow(
+                header = state.refundModalHeader(
+                    reviewTitle = stringResource(R.string.woopos_orders_review_refund),
+                    back = WooPosModalHeader.Action(onClick = onModalBack),
+                    close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
+                ),
+                modifier = Modifier.padding(WooPosSpacing.Small.value),
             )
 
             Column(
@@ -588,111 +574,11 @@ private fun RefundPaymentInProgressContent(
 @Composable
 private fun resolveToolbarTitle(state: WooPosRefundState): String? {
     return when (state) {
-        is WooPosRefundState.Loading ->
-            stringResource(R.string.woopos_orders_select_items_to_refund)
-        is WooPosRefundState.Content -> when (state.step) {
-            WooPosRefundState.Content.RefundStep.SelectItems ->
-                stringResource(R.string.woopos_orders_select_items_to_refund)
-            WooPosRefundState.Content.RefundStep.ReviewRefund ->
-                stringResource(R.string.woopos_orders_review_refund)
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.Processing ->
-                stringResource(R.string.woopos_orders_confirm_refund_title, state.formattedTotal)
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> null
-        }
+        is WooPosRefundState.Loading,
+        is WooPosRefundState.Content -> stringResource(R.string.woopos_orders_select_items_to_refund)
         is WooPosRefundState.Error,
         is WooPosRefundState.NoRefundableItems,
         is WooPosRefundState.RefundSuccess -> null
-    }
-}
-
-private fun WooPosRefundState.modalNavigationIcon(): RefundHeaderNavigationIcon {
-    return when (this) {
-        is WooPosRefundState.Content -> when (step) {
-            WooPosRefundState.Content.RefundStep.ReviewRefund,
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund ->
-                if (step.isNonCancelable()) {
-                    RefundHeaderNavigationIcon.None
-                } else {
-                    RefundHeaderNavigationIcon.Back
-                }
-            WooPosRefundState.Content.RefundStep.SelectItems,
-            WooPosRefundState.Content.RefundStep.Processing,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> RefundHeaderNavigationIcon.None
-        }
-        is WooPosRefundState.Error,
-        is WooPosRefundState.RefundSuccess -> RefundHeaderNavigationIcon.Close
-        is WooPosRefundState.Loading,
-        is WooPosRefundState.NoRefundableItems -> RefundHeaderNavigationIcon.None
-    }
-}
-
-@Composable
-private fun RefundScreenHeader(
-    title: String?,
-    onNavigationIconClicked: () -> Unit,
-    modifier: Modifier = Modifier,
-    closeButtonEnabled: Boolean = true,
-    navigationIcon: RefundHeaderNavigationIcon = RefundHeaderNavigationIcon.Close,
-) {
-    val closeContentDescription = stringResource(R.string.close)
-    val backContentDescription = stringResource(R.string.back)
-    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(WooPosComponentSize.XSmall.value),
-    ) {
-        when (navigationIcon) {
-            RefundHeaderNavigationIcon.Back -> {
-                WooPosBackButton(
-                    contentDescription = backContentDescription,
-                    onClick = onNavigationIconClicked,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WooPosSpacing.Small.value)
-                )
-            }
-            RefundHeaderNavigationIcon.Close -> {
-                IconButton(
-                    onClick = onNavigationIconClicked,
-                    enabled = closeButtonEnabled,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WooPosSpacing.Small.value)
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_close_24dp),
-                        contentDescription = closeContentDescription,
-                        modifier = Modifier.size(WooPosIconSize.Large.value),
-                    )
-                }
-            }
-            RefundHeaderNavigationIcon.None -> Unit
-        }
-
-        if (title != null) {
-            WooPosText(
-                text = title,
-                style = if (isPhone) WooPosTypography.BodyLarge else WooPosTypography.Heading,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                maxLines = if (isPhone) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = WooPosComponentSize.XSmall.value)
-            )
-        }
     }
 }
 
@@ -1366,7 +1252,7 @@ private fun RefundableItemRow(
                     .size(WooPosComponentSize.XSmall.value)
                     .clip(RoundedCornerShape(WooPosCornerRadius.Small.value)),
                 imageUrl = null,
-                placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
                 placeholderIconSize = WooPosIconSize.Small.value
             )
         }
@@ -1400,8 +1286,10 @@ private fun ReviewRefundContent(
 ) {
     val rowModifier = Modifier.padding(horizontal = WooPosSpacing.Small.value)
     Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = WooPosSpacing.Medium.value),
+        verticalArrangement = Arrangement.Top,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),

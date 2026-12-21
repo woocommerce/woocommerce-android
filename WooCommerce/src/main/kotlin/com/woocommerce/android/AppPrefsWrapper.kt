@@ -289,6 +289,12 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun getActiveStoreStatsTab() = AppPrefs.getActiveStatsTab()
 
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        AppPrefs.setActiveDashboardAnalyticsRange(selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = AppPrefs.getActiveDashboardAnalyticsRange()
+
     fun setDashboardRevenueStatsType(typeName: String) {
         AppPrefs.setDashboardRevenueStatsType(typeName)
     }

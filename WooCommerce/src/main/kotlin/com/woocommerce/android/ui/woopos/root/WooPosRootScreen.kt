@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -38,10 +39,13 @@ import androidx.navigation.compose.rememberNavController
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWindow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosExitConfirmationDialog
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.home.LocalWooPosHomeBarcodeInputBlocked
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState
+import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent
 import com.woocommerce.android.ui.woopos.home.WooPosHomeViewModel
 import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_ROUTE
 import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
@@ -115,6 +119,7 @@ private fun WooPosContent(
     val homeViewModel: WooPosHomeViewModel = hiltViewModel()
     val approvalState by approvalViewModel.state.collectAsState()
     val locked = LocalWooPosLocked.current
+    val hasPendingEntry = activity.pendingEntry.target != null
 
     LaunchedEffect(locked) {
         if (locked) {
@@ -139,10 +144,10 @@ private fun WooPosContent(
         rootController = rootController,
         homeViewModel = homeViewModel,
         viewModel = pinResetReminderViewModel,
-        hasApprovalDialog = approvalState != null,
+        hasBlockingDialog = approvalState != null || hasPendingEntry,
     ) { isReminderVisible ->
         CompositionLocalProvider(
-            LocalWooPosHomeBarcodeInputBlocked provides isReminderVisible,
+            LocalWooPosHomeBarcodeInputBlocked provides (isReminderVisible || hasPendingEntry || approvalState != null),
             LocalWooPosRequestApproval provides { action, perform ->
                 approvalViewModel.requestApproval(action, perform)
             },
@@ -166,10 +171,50 @@ private fun WooPosContent(
                     }
                 }
             )
+            WooPosRootExitConfirmation(activity, homeViewModel, approvalViewModel::requestApproval)
         }
         if (!locked) {
             WooPosApprovalDialog(approvalState, approvalViewModel::onUIEvent)
         }
+    }
+}
+
+@Composable
+private fun WooPosRootExitConfirmation(
+    activity: WooPosActivity,
+    homeViewModel: WooPosHomeViewModel,
+    requestApproval: (WooPosApprovalAction, () -> Unit, () -> Unit) -> Unit,
+) {
+    val homeState by homeViewModel.state.collectAsState()
+    val fromHome = homeState.dialogState == WooPosHomeState.DialogState.ExitConfirmationDialog
+    val pending = activity.pendingEntry
+    val dismissHome = {
+        if (fromHome) homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitConfirmationDialogDismissed)
+    }
+    if (!fromHome && pending.target == null) return
+    val dismiss = {
+        pending.dismiss()
+        dismissHome()
+    }
+    WooPosDialogWindow(onDismissRequest = dismiss) {
+        WooPosExitConfirmationDialog(
+            isVisible = true,
+            title = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.title),
+            message = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.message),
+            dismissButtonText = stringResource(id = WooPosHomeState.DialogState.ExitConfirmationDialog.confirmButton),
+            onDismissRequest = dismiss,
+            onExit = {
+                if (pending.target != null) {
+                    dismissHome()
+                    pending.confirm(requestApproval) { target ->
+                        homeViewModel.onExitConfirmed()
+                        activity.finishAuthorizedExit(target)
+                    }
+                } else if (fromHome) {
+                    homeViewModel.onUIEvent(WooPosHomeUIEvent.ExitPosClicked)
+                }
+            }
+        )
     }
 }
 
@@ -218,7 +263,7 @@ private fun WooPosRootPINResetReminder(
     rootController: NavHostController,
     homeViewModel: WooPosHomeViewModel,
     viewModel: WooPosPINResetReminderViewModel,
-    hasApprovalDialog: Boolean,
+    hasBlockingDialog: Boolean,
     content: @Composable (isReminderVisible: Boolean) -> Unit,
 ) {
     val entry by rootController.currentBackStackEntryAsState()
@@ -229,7 +274,7 @@ private fun WooPosRootPINResetReminder(
         isWindowFocused = LocalWindowInfo.current.isWindowFocused,
         isHomeResumed = entry?.destination?.route == HOME_ROUTE && lifecycleState == Lifecycle.State.RESUMED,
         isShowingProducts = homeState.screenPositionState == WooPosHomeState.ScreenPositionState.Products,
-        hasOpenDialog = hasApprovalDialog || homeState.dialogState != WooPosHomeState.DialogState.Hidden,
+        hasOpenDialog = hasBlockingDialog || homeState.dialogState != WooPosHomeState.DialogState.Hidden,
     )
     SideEffect { viewModel.onHostChanged(host) }
     val isVisible = host.canPresent && presentation.isVisible
