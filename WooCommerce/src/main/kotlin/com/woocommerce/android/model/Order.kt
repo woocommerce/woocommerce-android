@@ -216,7 +216,8 @@ data class Order(
         val methodTitle: String,
         val totalTax: BigDecimal,
         val total: BigDecimal,
-        val taxes: List<LineTaxEntry>
+        val taxes: List<LineTaxEntry>,
+        val instanceId: String? = null,
     ) : Parcelable {
         constructor(methodId: String, methodTitle: String, total: BigDecimal) :
             this(0L, methodId, methodTitle, BigDecimal.ZERO, total, emptyList())
