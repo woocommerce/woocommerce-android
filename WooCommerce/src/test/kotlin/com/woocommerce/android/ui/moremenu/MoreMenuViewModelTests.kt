@@ -7,6 +7,7 @@ import com.woocommerce.android.notifications.UnseenReviewsCountHandler
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.blaze.BlazeRepository
 import com.woocommerce.android.ui.blaze.IsBlazeEnabled
+import com.woocommerce.android.ui.common.webview.CanAutoAuthenticateInWebView
 import com.woocommerce.android.ui.google.HasGoogleAdsCampaigns
 import com.woocommerce.android.ui.google.IsGoogleForWooEnabled
 import com.woocommerce.android.ui.moremenu.domain.MoreMenuRepository
@@ -35,7 +36,6 @@ import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.blaze.BlazeBillingSummary
 import org.wordpress.android.fluxc.store.AccountStore
-import org.wordpress.android.fluxc.store.SiteStore.SiteVisibility
 import org.wordpress.android.fluxc.store.blaze.BlazeCampaignsStore
 import java.time.ZonedDateTime
 import com.woocommerce.android.ui.compose.designsystem.R as DesignSystemR
@@ -90,6 +90,8 @@ class MoreMenuViewModelTests : BaseUnitTest() {
 
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
 
+    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView = mock()
+
     private val blazeCampaignsStore: BlazeCampaignsStore = mock {
         on { getBlazeCampaigns(any()) } doReturn emptyList()
     }
@@ -119,6 +121,7 @@ class MoreMenuViewModelTests : BaseUnitTest() {
             isGoogleForWooEnabled = isGoogleForWooEnabled,
             hasGoogleAdsCampaigns = hasGoogleAdsCampaigns,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
+            canAutoAuthenticateInWebView = canAutoAuthenticateInWebView,
         )
     }
 
@@ -594,43 +597,31 @@ class MoreMenuViewModelTests : BaseUnitTest() {
     }
 
     @Test
-    fun `given a self-hosted site, when view store clicked, then store url to share is the site url`() =
-        testBlocking {
-            // GIVEN
-            selectedSiteFlow.update {
-                it.apply {
-                    url = "https://example.com"
-                    setIsWPComAtomic(false)
-                }
-            }
-            setup()
-
-            // WHEN
-            val event = clickViewStore()
-
-            // THEN
-            assertThat(event.url).isEqualTo("https://example.com")
-            assertThat(event.storeUrlToShare).isEqualTo("https://example.com")
-        }
-
-    @Test
-    fun `given a private atomic site, when view store clicked, then store url to share is null`() = testBlocking {
+    fun `given site can be auto authenticated, when view store clicked, then open view store screen`() = testBlocking {
         // GIVEN
-        selectedSiteFlow.update {
-            it.apply {
-                url = "https://example.com"
-                setIsWPComAtomic(true)
-                publishedStatus = SiteVisibility.PRIVATE.value()
-            }
+        setup {
+            whenever(canAutoAuthenticateInWebView("url")).thenReturn(true)
         }
-        setup()
 
         // WHEN
         val event = clickViewStore()
 
         // THEN
-        assertThat(event.url).isEqualTo("https://example.com")
-        assertThat(event.storeUrlToShare).isNull()
+        assertThat(event).isEqualTo(MoreMenuEvent.ViewStoreEvent)
+    }
+
+    @Test
+    fun `given site can not be auto authenticated, when view store clicked, then open chrome tab`() = testBlocking {
+        // GIVEN
+        setup {
+            whenever(canAutoAuthenticateInWebView("url")).thenReturn(false)
+        }
+
+        // WHEN
+        val event = clickViewStore()
+
+        // THEN
+        assertThat(event).isEqualTo(MultiLiveEvent.Event.LaunchUrlInChromeTab("url"))
     }
 
     @Test
@@ -649,13 +640,13 @@ class MoreMenuViewModelTests : BaseUnitTest() {
         assertThat(items.map { it.icon }).doesNotContain(R.drawable.ic_more_menu_ai_assistant)
     }
 
-    private fun clickViewStore(): MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView {
+    private fun clickViewStore(): MultiLiveEvent.Event {
         val state = viewModel.moreMenuViewState.captureValues().last()
         val button = state.menuSections.flatMap { it.items }
             .first { it.title == R.string.more_menu_button_store }
         return viewModel.event.runAndCaptureValues {
             button.onClick()
-        }.last() as MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView
+        }.last()
     }
 
     companion object {

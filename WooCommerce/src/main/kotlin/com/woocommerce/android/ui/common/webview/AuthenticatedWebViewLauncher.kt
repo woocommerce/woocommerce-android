@@ -32,7 +32,7 @@ class AuthenticatedWebViewLauncher @Inject constructor(
 
         if (route == Route.InApp || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
             val screenTitle = event.screenTitle?.let { UiHelpers.getTextOfUiString(context, it) }
-            val action = navController.getAction(event.url, screenTitle, event.storeUrlToShare)
+            val action = navController.getAction(event.url, screenTitle)
             navController.navigate(action)
         } else {
             ChromeCustomTabUtils.launchUrl(context, event.url)
@@ -51,37 +51,21 @@ class AuthenticatedWebViewLauncher @Inject constructor(
         }
     }
 
-    private fun NavController.getAction(
-        url: String,
-        screenTitle: String?,
-        storeUrlToShare: String?
-    ): NavDirections {
+    private fun NavController.getAction(url: String, screenTitle: String?): NavDirections {
         return when (graph.id) {
             R.id.nav_graph_main -> {
                 NavGraphMainDirections
-                    .actionGlobalAuthenticatedWebViewFragment(
-                        urlToLoad = url,
-                        title = screenTitle,
-                        storeUrlToShare = storeUrlToShare
-                    )
+                    .actionGlobalAuthenticatedWebViewFragment(urlToLoad = url, title = screenTitle)
             }
 
             R.id.nav_graph_settings -> {
                 NavGraphSettingsDirections
-                    .actionGlobalAuthenticatedWebViewFragment(
-                        urlToLoad = url,
-                        title = screenTitle,
-                        storeUrlToShare = storeUrlToShare
-                    )
+                    .actionGlobalAuthenticatedWebViewFragment(urlToLoad = url, title = screenTitle)
             }
 
             R.id.nav_graph_payment_flow -> {
                 NavGraphPaymentFlowDirections
-                    .actionGlobalAuthenticatedWebViewFragment(
-                        urlToLoad = url,
-                        title = screenTitle,
-                        storeUrlToShare = storeUrlToShare
-                    )
+                    .actionGlobalAuthenticatedWebViewFragment(urlToLoad = url, title = screenTitle)
             }
 
             else -> error("Unsupported navigation graph for authenticated web view.")

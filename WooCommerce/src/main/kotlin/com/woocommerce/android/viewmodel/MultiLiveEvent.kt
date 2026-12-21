@@ -138,8 +138,7 @@ open class MultiLiveEvent<T : Event> : MutableLiveData<T>() {
         data class LaunchUrlInAuthenticatedWebView(
             val url: String,
             val screenTitle: UiString? = null,
-            val fallbackToChromeTab: Boolean = true,
-            val storeUrlToShare: String? = null
+            val fallbackToChromeTab: Boolean = true
         ) : Event()
 
         data class LaunchUrlInChromeTab(val url: String) : Event()

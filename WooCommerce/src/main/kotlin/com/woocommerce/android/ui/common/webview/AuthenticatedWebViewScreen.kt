@@ -13,8 +13,6 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewViewModel.DisplayMode
 import com.woocommerce.android.ui.compose.component.Toolbar
 import com.woocommerce.android.ui.compose.component.web.WCWebView
-import com.woocommerce.android.ui.compose.designsystem.icons.Share
-import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 
 @Composable
 fun AuthenticatedWebViewScreen(
@@ -36,13 +34,6 @@ fun AuthenticatedWebViewScreen(
                     }
                 ),
                 actions = {
-                    if (viewState.storeUrlToShare != null) {
-                        IconAction(
-                            imageVector = WooIcons.Regular.Share,
-                            contentDescription = stringResource(R.string.share_store_button),
-                            onClick = viewModel::onShareStoreClicked,
-                        )
-                    }
                     if (viewState.displayMode == DisplayMode.TASK) {
                         TextAction(
                             text = stringResource(id = R.string.done),

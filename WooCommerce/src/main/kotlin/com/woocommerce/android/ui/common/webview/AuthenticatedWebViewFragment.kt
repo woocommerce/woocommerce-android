@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosShouldReopenPOS
-import com.woocommerce.android.util.ActivityUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import dagger.hilt.android.AndroidEntryPoint
@@ -57,8 +56,6 @@ class AuthenticatedWebViewFragment : BaseFragment() {
             when (event) {
                 is ExitWithResult<*> -> navigateBackWithNotice(WEBVIEW_RESULT)
                 is Exit -> navigateBackWithNotice(WEBVIEW_DISMISSED)
-                is AuthenticatedWebViewViewModel.ShareStore ->
-                    ActivityUtils.shareStoreUrl(requireActivity(), event.storeUrl)
             }
         }
     }

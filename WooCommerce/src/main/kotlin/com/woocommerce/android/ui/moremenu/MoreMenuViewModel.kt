@@ -20,7 +20,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_M
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_MENU_VIEW_STORE
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.adminUrlOrDefault
-import com.woocommerce.android.extensions.isSitePublic
+import com.woocommerce.android.extensions.getSelectedSiteName
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.notifications.UnseenReviewsCountHandler
 import com.woocommerce.android.tools.SelectedSite
@@ -29,6 +29,7 @@ import com.woocommerce.android.tools.connectionType
 import com.woocommerce.android.ui.blaze.BlazeRepository
 import com.woocommerce.android.ui.blaze.BlazeUrlsHelper.BlazeFlowSource
 import com.woocommerce.android.ui.blaze.IsBlazeEnabled
+import com.woocommerce.android.ui.common.webview.CanAutoAuthenticateInWebView
 import com.woocommerce.android.ui.google.HasGoogleAdsCampaigns
 import com.woocommerce.android.ui.google.IsGoogleForWooEnabled
 import com.woocommerce.android.ui.moremenu.domain.MoreMenuRepository
@@ -75,6 +76,7 @@ class MoreMenuViewModel @Inject constructor(
     private val isGoogleForWooEnabled: IsGoogleForWooEnabled,
     private val hasGoogleAdsCampaigns: HasGoogleAdsCampaigns,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
+    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView,
 ) : ScopedViewModel(savedState) {
     private var storeHasGoogleAdsCampaigns = false
 
@@ -279,13 +281,6 @@ class MoreMenuViewModel @Inject constructor(
             null
         }
 
-    private fun SiteModel.getSelectedSiteName(): String =
-        if (!displayName.isNullOrBlank()) {
-            displayName
-        } else {
-            name
-        }
-
     private fun SiteModel.getSelectedSiteAbsoluteUrl(): String = runCatching { URL(url).host }.getOrDefault("")
 
     fun onSwitchStoreClick() {
@@ -407,14 +402,12 @@ class MoreMenuViewModel @Inject constructor(
 
     private fun onViewStoreButtonClick() {
         trackMoreMenuOptionSelected(VALUE_MORE_MENU_VIEW_STORE)
-        val site = selectedSite.get()
-        triggerEvent(
-            MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView(
-                url = site.url,
-                screenTitle = UiString.UiStringText(site.getSelectedSiteName()),
-                storeUrlToShare = site.takeIf { it.isSitePublic }?.url
-            )
-        )
+        val storeUrl = selectedSite.get().url
+        if (canAutoAuthenticateInWebView(storeUrl)) {
+            triggerEvent(MoreMenuEvent.ViewStoreEvent)
+        } else {
+            triggerEvent(MultiLiveEvent.Event.LaunchUrlInChromeTab(storeUrl))
+        }
     }
 
     private fun onCouponsButtonClick() {
