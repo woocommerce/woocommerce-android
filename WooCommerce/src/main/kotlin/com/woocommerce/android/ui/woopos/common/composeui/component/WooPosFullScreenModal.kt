@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -165,6 +166,7 @@ internal fun WooPosModalHeaderButton(button: WooPosFullScreenModalHeaderButtons.
 internal fun WooPosModalHeaderRow(
     header: WooPosModalHeader,
     modifier: Modifier = Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(header)
     Row(
@@ -175,13 +177,13 @@ internal fun WooPosModalHeaderRow(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
         if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.leading)
-        HeaderTitle(header)
+        HeaderTitle(header, titleColor)
         if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.trailing)
     }
 }
 
 @Composable
-private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
+private fun RowScope.HeaderTitle(header: WooPosModalHeader, color: Color) {
     WooPosModalStepTransition(
         step = header.title(),
         modifier = Modifier
@@ -196,7 +198,7 @@ private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
                 text = AnnotatedString(title, paragraphStyle = HeaderTitleParagraphStyle),
                 style = WooPosTypography.BodyXLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = color,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
