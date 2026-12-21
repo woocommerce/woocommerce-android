@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.compose.component
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +30,7 @@ fun WCModalBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.imePadding(),
         sheetState = sheetState,
         contentWindowInsets = contentWindowInsets,
         shape = shape,
