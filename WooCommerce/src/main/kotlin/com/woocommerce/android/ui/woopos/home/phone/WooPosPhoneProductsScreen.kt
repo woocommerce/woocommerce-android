@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.home.phone
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +10,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -19,13 +17,11 @@ import androidx.compose.ui.res.vectorResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackgroundOverlay
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.common.composeui.component.toItemsUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
-import com.woocommerce.android.ui.woopos.home.items.WOO_POS_ITEMS_TOOLBAR_HEIGHT
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsContent
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbar
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsToolbarViewState
@@ -37,10 +33,8 @@ import com.woocommerce.android.ui.woopos.home.items.coupons.search.WooPosCoupons
 import com.woocommerce.android.ui.woopos.home.items.products.WooPosProductsScreen
 import com.woocommerce.android.ui.woopos.home.items.search.WooPosItemsSearchScreen
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsScreen
-import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarViewModel
-import com.woocommerce.android.ui.woopos.home.toolbar.WooPosToolbarPopUpMenu
 import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
 
 @Composable
@@ -50,27 +44,13 @@ fun WooPosPhoneProductsScreen(
     toolbarViewModel: WooPosHomeFloatingToolbarViewModel = hiltViewModel(),
 ) {
     val itemsState by itemsViewModel.viewState.collectAsState()
-    val toolbarState by toolbarViewModel.state.collectAsState()
     val requestApproval = LocalWooPosRequestApproval.current
 
     WooPosPhoneProductsContent(
         modifier = modifier,
         itemsState = itemsState,
-        menu = toolbarState.menu,
         onMenuClicked = {
             toolbarViewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked, requestApproval)
-        },
-        onMenuDismissed = {
-            toolbarViewModel.onUiEvent(
-                WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked,
-                requestApproval,
-            )
-        },
-        onMenuItemClicked = { menuItem ->
-            toolbarViewModel.onUiEvent(
-                WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem),
-                requestApproval,
-            )
         },
         onItemsUIEvent = { event -> itemsViewModel.onUIEventWithApproval(event, requestApproval) },
     )
@@ -79,85 +59,59 @@ fun WooPosPhoneProductsScreen(
 @Composable
 private fun WooPosPhoneProductsContent(
     itemsState: WooPosItemsToolbarViewState,
-    menu: Menu,
     onMenuClicked: () -> Unit,
-    onMenuDismissed: () -> Unit,
-    onMenuItemClicked: (Menu.MenuItem) -> Unit,
     onItemsUIEvent: (WooPosItemsUIEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            WooPosItemsToolbar(
-                modifier = Modifier.padding(end = WooPosSpacing.Medium.value),
-                state = itemsState,
-                onTabClicked = { onItemsUIEvent(WooPosItemsUIEvent.OnTabClicked(it)) },
-                onSearchEvent = { onItemsUIEvent(it.toItemsUIEvent()) },
-                onBackClicked = { onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked) },
-                onAddCouponEvent = { onItemsUIEvent(WooPosItemsUIEvent.AddCouponIconClicked) },
-                trailingContent = if (itemsState.backNavigation) {
-                    null
-                } else {
-                    { PhoneMenuButton(onMenuClicked) }
-                },
-                showAddCouponButton = false,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-            val productsListState = rememberLazyListState()
-            val couponsListState = rememberLazyListState()
-            WooPosItemsContent(
-                state = itemsState,
-                productsContent = {
-                    WooPosProductsScreen(
-                        listState = productsListState,
-                    )
-                },
-                couponsContent = {
-                    WooPosCouponsScreen(
-                        listState = couponsListState,
-                    )
-                },
-                productsSearchContent = { WooPosItemsSearchScreen() },
-                couponsSearchContent = { WooPosCouponsSearchScreen() },
-                variationsContent = { data ->
-                    WooPosVariationsScreen(
-                        modifier = Modifier,
-                        variableProductData = data,
-                        onBackClicked = {
-                            onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked)
-                        },
-                    )
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        WooPosBackgroundOverlay(
-            modifier = Modifier.fillMaxSize(),
-            isVisible = menu is Menu.Visible,
-            onClick = onMenuDismissed,
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        WooPosItemsToolbar(
+            modifier = Modifier.padding(end = WooPosSpacing.Medium.value),
+            state = itemsState,
+            onTabClicked = { onItemsUIEvent(WooPosItemsUIEvent.OnTabClicked(it)) },
+            onSearchEvent = { onItemsUIEvent(it.toItemsUIEvent()) },
+            onBackClicked = { onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked) },
+            onAddCouponEvent = { onItemsUIEvent(WooPosItemsUIEvent.AddCouponIconClicked) },
+            trailingContent = if (itemsState.backNavigation) {
+                null
+            } else {
+                { PhoneMenuButton(onMenuClicked) }
+            },
+            showAddCouponButton = false,
         )
 
-        if (menu is Menu.Visible) {
-            WooPosToolbarPopUpMenu(
-                menuItems = menu.items,
-                activeRole = menu.activeRole,
-                onClick = onMenuItemClicked,
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .align(Alignment.TopEnd)
-                    .padding(
-                        end = WooPosSpacing.Medium.value,
-                        top = WOO_POS_ITEMS_TOOLBAR_HEIGHT,
-                    )
-            )
-        }
+        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+
+        val productsListState = rememberLazyListState()
+        val couponsListState = rememberLazyListState()
+        WooPosItemsContent(
+            state = itemsState,
+            productsContent = {
+                WooPosProductsScreen(
+                    listState = productsListState,
+                )
+            },
+            couponsContent = {
+                WooPosCouponsScreen(
+                    listState = couponsListState,
+                )
+            },
+            productsSearchContent = { WooPosItemsSearchScreen() },
+            couponsSearchContent = { WooPosCouponsSearchScreen() },
+            variationsContent = { data ->
+                WooPosVariationsScreen(
+                    modifier = Modifier,
+                    variableProductData = data,
+                    onBackClicked = {
+                        onItemsUIEvent(WooPosItemsUIEvent.BackFromVariationsClicked)
+                    },
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -189,10 +143,7 @@ fun WooPosPhoneProductsScreenPreview() {
                 tabs = tabs,
                 search = SearchState.Visible(WooPosSearchInputState.Closed),
             ),
-            menu = Menu.Hidden,
             onMenuClicked = {},
-            onMenuDismissed = {},
-            onMenuItemClicked = {},
             onItemsUIEvent = {},
         )
     }

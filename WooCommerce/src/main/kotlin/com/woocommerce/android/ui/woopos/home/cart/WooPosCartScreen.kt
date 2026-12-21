@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -585,7 +586,7 @@ private fun ProductItem(
                     .width(WooPosComponentSize.Medium.value)
                     .fillMaxHeight()
                     .heightIn(min = WooPosComponentSize.Medium.value),
-                placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
                 placeholderIconSize = 36.dp
             )
 
@@ -703,7 +704,7 @@ private fun CouponItem(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_sell_24dp),
+                    painter = painterResource(R.drawable.ic_sell_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when (item.validationState) {
@@ -969,7 +970,7 @@ private fun ErrorItem(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                    painter = painterResource(R.drawable.ic_inventory_2_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onError),
                     modifier = Modifier.size(36.dp.toAdaptiveIconSize())
@@ -1030,7 +1031,7 @@ private fun RemoveItemFromCartButton(
             .semantics { contentDescription = removeButtonContentDescription }
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
+            painter = painterResource(R.drawable.ic_delete_24dp),
             tint = WooPosTheme.colors.onSurfaceVariantHighest,
             contentDescription = null,
         )
