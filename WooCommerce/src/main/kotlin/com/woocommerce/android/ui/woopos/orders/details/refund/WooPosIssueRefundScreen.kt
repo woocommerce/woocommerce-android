@@ -1031,9 +1031,7 @@ private fun RefundSuccessContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        WooPosSuccessCheckmark(
-            contentDescription = stringResource(R.string.woopos_orders_refund_complete),
-        )
+        WooPosSuccessCheckmark(contentDescription = null)
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
 
