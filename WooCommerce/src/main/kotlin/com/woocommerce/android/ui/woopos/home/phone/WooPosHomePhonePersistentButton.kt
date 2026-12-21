@@ -46,6 +46,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosPhoneBottomButtonPadding
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -82,8 +83,8 @@ internal fun WooPosHomePhonePersistentButton(
             ) { shown ->
                 val buttonModifier = Modifier
                     .fillMaxWidth()
-                    .padding(WooPosSpacing.Medium.value)
-                    .padding(bottom = WooPosSpacing.Small.value)
+                    .padding(top = WooPosSpacing.Medium.value)
+                    .wooPosPhoneBottomButtonPadding()
                     .navigationBarsPadding()
                 when (shown) {
                     is WooPosHomePhonePersistentButtonState.OpenCart -> WooPosPhoneCartButton(

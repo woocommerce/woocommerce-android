@@ -51,7 +51,10 @@ class OrderShippingFragment : BaseFragment() {
                 is RemoveShipping -> navigateBackWithResult(REMOVE_SHIPPING_RESULT, event.id)
                 is SelectShippingMethod -> {
                     val action = OrderShippingFragmentDirections
-                        .actionOrderShippingFragmentToOrderShippingMethodsFragment(event.currentMethodId)
+                        .actionOrderShippingFragmentToOrderShippingMethodsFragment(
+                            selectedMethodId = event.currentMethodId,
+                            selectedInstanceId = event.currentInstanceId
+                        )
                     findNavController().navigate(action)
                 }
             }
