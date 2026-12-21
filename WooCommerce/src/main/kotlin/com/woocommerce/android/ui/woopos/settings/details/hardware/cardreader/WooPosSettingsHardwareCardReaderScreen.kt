@@ -171,13 +171,9 @@ private fun ConnectedBluetoothContent(
                 Row {
                     WooPosSettingsDetailsMenuItemInfo(
                         title = stringResource(R.string.woopos_settings_card_reader_firmware_title),
-                        subtitle = stringResource(
-                            R.string.card_reader_detail_connected_firmware_version,
-                            firmwareVersion
-                        ),
+                        subtitle = firmwareVersion,
+                        modifier = Modifier.weight(1f),
                     )
-
-                    Spacer(modifier = Modifier.weight(1f))
 
                     if (isSoftwareUpdateAvailable) {
                         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
