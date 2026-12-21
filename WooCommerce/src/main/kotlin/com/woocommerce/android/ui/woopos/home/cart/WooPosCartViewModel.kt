@@ -162,10 +162,7 @@ class WooPosCartViewModel @Inject constructor(
             WooPosCartUIEvent.ClearAllClicked -> {
                 viewModelScope.launch { analyticsTracker.track(ClearCartTapped) }
                 val currentState = _state.value
-                _state.value = currentState.copy(
-                    body = WooPosCartState.Body.Empty,
-                    heldOrder = null,
-                )
+                _state.value = currentState.withBody(WooPosCartState.Body.Empty)
                 sendEventToParent(ChildToParentEvent.CartEmptied)
             }
 
@@ -211,12 +208,11 @@ class WooPosCartViewModel @Inject constructor(
         val currentState = _state.value
         _state.value = if (currentState.body.amountOfItems == items.size) {
             sendEventToParent(ChildToParentEvent.CartEmptied)
-            currentState.copy(body = WooPosCartState.Body.Empty, heldOrder = null)
+            currentState.withBody(WooPosCartState.Body.Empty)
         } else {
-            currentState.copy(
-                body = (currentState.body as WooPosCartState.Body.WithItems)
-                    .copy(itemsInCart = currentState.body.itemsInCart - items),
-                heldOrder = null,
+            currentState.withBody(
+                (currentState.body as WooPosCartState.Body.WithItems)
+                    .copy(itemsInCart = currentState.body.itemsInCart - items)
             )
         }
         viewModelScope.launch {
@@ -324,7 +320,7 @@ class WooPosCartViewModel @Inject constructor(
                         item
                     }
                 }
-                _state.value = _state.value.copy(body = current.copy(itemsInCart = updated), heldOrder = null)
+                _state.value = _state.value.withBody(current.copy(itemsInCart = updated))
                 analyticsTracker.track(
                     CustomAmountSubmitted(CustomAmountSubmitted.Mode.EDIT, event.isTaxable)
                 )
@@ -689,7 +685,7 @@ class WooPosCartViewModel @Inject constructor(
             is WooPosCartState.Body.Empty -> {
                 // The only place an empty cart gets items, so the customer interaction starts here, like on iOS.
                 analyticsTrackingDataKeeper.startCustomerInteraction(System.currentTimeMillis())
-                currentState.copy(body = WooPosCartState.Body.WithItems(listOf(newItem)), heldOrder = null)
+                currentState.withBody(WooPosCartState.Body.WithItems(listOf(newItem)))
             }
 
             is WooPosCartState.Body.WithItems -> {
@@ -703,7 +699,7 @@ class WooPosCartViewModel @Inject constructor(
                     placeItemInList(body, newItem)
                 }
 
-                currentState.copy(body = body.copy(itemsInCart = updatedItemsList), heldOrder = null)
+                currentState.withBody(body.copy(itemsInCart = updatedItemsList))
             }
         }
     }
