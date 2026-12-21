@@ -87,6 +87,11 @@ import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.delay
 
+private val ScannerTestSteps = setOf(
+    ScanningSetupStep.TestYourScanner,
+    ScanningSetupStep.TestYourScannerTimeout,
+)
+
 @Composable
 fun WooPosScanningSetupDialog(
     isVisible: Boolean,
@@ -149,7 +154,7 @@ fun WooPosScanningSetupDialog(
                 onBarcodeEvent = { barcodeResult ->
                     viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
                 },
-                enabled = state.currentStep != ScanningSetupStep.SoftwareKeyboardSetup,
+                enabled = state.currentStep in ScannerTestSteps,
             ),
             propagateMinConstraints = true,
         ) {
