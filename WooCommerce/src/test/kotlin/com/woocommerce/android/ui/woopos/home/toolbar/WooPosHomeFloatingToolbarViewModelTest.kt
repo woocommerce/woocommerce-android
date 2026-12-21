@@ -117,7 +117,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
                 WooPosHomeFloatingToolbarState.Menu.Visible(
                     WooPosHomeFloatingToolbarState.Menu.Kind.TABLET,
                     listOf(
-                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
+                        WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
                         WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
                     ),
@@ -259,7 +259,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `when Orders MenuItemClicked, then ToOrders navigation event should be sent`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders()
+        val menuItem = WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
@@ -270,22 +270,25 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
-    fun `given card payment is capturing, when menu opens, then only Orders is disabled`() = runTest {
+    fun `given card payment is capturing, when menu button clicked, then menu stays closed until capture ends`() = runTest {
         // GIVEN
-        whenever(accessSession.isEnabled).thenReturn(false)
-        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
         val viewModel = createViewModel()
+        menuAvailability.onPaymentCapturingChanged(isCapturing = true)
 
         // WHEN
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
 
         // THEN
-        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
-        assertThat(menu.items).containsExactly(
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(enabled = false),
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
-        )
+        assertThat(viewModel.state.value.isMenuEnabled).isFalse()
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+
+        // WHEN
+        menuAvailability.onPaymentCapturingChanged(isCapturing = false)
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        assertThat(viewModel.state.value.isMenuEnabled).isTrue()
+        assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
     }
 
     @Test
@@ -581,7 +584,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(menu.kind).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Kind.PHONE)
         assertThat(menu.items).containsExactly(
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
         )
     }
@@ -601,7 +604,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(menu.items).containsExactly(
             WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon,
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
+            WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
             WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
         )
     }
@@ -621,7 +624,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
             val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
             assertThat(menu.items).containsExactly(
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Settings,
-                WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders(),
+                WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders,
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Lock(enabled = false),
                 WooPosHomeFloatingToolbarState.Menu.MenuItem.Exit,
             )

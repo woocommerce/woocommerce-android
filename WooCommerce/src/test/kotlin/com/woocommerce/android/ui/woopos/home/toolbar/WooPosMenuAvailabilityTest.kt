@@ -7,13 +7,13 @@ class WooPosMenuAvailabilityTest {
     private val menuAvailability = WooPosMenuAvailability()
 
     @Test
-    fun `when payment capture starts and ends, then Orders is disabled only while capturing`() {
-        assertThat(menuAvailability.isOrdersEnabled.value).isTrue()
+    fun `when payment capture starts and ends, then menu is disabled only while capturing`() {
+        assertThat(menuAvailability.isMenuEnabled.value).isTrue()
 
         menuAvailability.onPaymentCapturingChanged(isCapturing = true)
-        assertThat(menuAvailability.isOrdersEnabled.value).isFalse()
+        assertThat(menuAvailability.isMenuEnabled.value).isFalse()
 
         menuAvailability.onPaymentCapturingChanged(isCapturing = false)
-        assertThat(menuAvailability.isOrdersEnabled.value).isTrue()
+        assertThat(menuAvailability.isMenuEnabled.value).isTrue()
     }
 }
