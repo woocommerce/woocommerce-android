@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.roles.lock
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -83,6 +84,7 @@ import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadLayout
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadStyle
 import com.woocommerce.android.ui.woopos.common.pin.measureWooPosPINStatusHeight
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
+import com.woocommerce.android.ui.woopos.root.WooPosActivity
 
 @Composable
 fun WooPosLockScreenDialog(
@@ -102,8 +104,13 @@ fun WooPosLockScreenDialog(
             ),
         ) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            val transition = (LocalActivity.current as? WooPosActivity)?.lockTransition
+            DisposableEffect(window, transition) {
+                val decor = window?.decorView
+                if (decor != null) transition?.attach(decor)
+                onDispose { if (decor != null) transition?.detach(decor) }
+            }
             SideEffect {
-                // The opaque lock covers POS from its first frame instead of fading in over dimmed content.
                 window?.setWindowAnimations(0)
                 window?.setDimAmount(0f)
             }

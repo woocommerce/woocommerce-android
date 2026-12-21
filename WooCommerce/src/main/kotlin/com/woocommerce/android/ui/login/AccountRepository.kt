@@ -32,6 +32,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.generated.AccountActionBuilder
 import org.wordpress.android.fluxc.generated.SiteActionBuilder
@@ -81,6 +82,25 @@ class AccountRepository @Inject constructor(
         return accountStore.hasAccessToken() ||
             (selectedSite.connectionType == SiteConnectionType.ApplicationPasswords)
     }
+
+    fun getCurrentSessionLabel(): String? {
+        return when {
+            accountStore.hasAccessToken() -> {
+                getUserAccount()?.let { account ->
+                    account.email?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: account.userName?.trim()?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+                } ?: selectedSite.getOrNull()?.displayHostOrName()
+            }
+            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords ->
+                selectedSite.getOrNull()?.displayHostOrName()
+            else -> null
+        }
+    }
+
+    private fun SiteModel.displayHostOrName(): String? =
+        url?.trim()?.toHttpUrlOrNull()?.host
+            ?: url?.trim()?.takeIf { it.isNotEmpty() }
+            ?: name?.trim()?.takeIf { it.isNotEmpty() }
 
     suspend fun logout(): Boolean {
         if (!isUserLoggedIn()) {

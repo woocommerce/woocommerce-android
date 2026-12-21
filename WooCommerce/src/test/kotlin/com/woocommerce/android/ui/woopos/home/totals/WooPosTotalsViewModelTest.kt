@@ -1572,6 +1572,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             val state = vm.state.value as WooPosTotalsViewState.PaymentFailed
+            verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Unconfirmed))
             assertThat(state.title).isEqualTo("Payment not confirmed")
             assertThat(state.subtitle).isEqualTo("The card may already have been charged.")
             assertThat(state.retryPaymentButtonLabel).isEqualTo("Check payment status")

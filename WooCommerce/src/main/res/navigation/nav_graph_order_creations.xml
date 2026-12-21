@@ -420,5 +420,10 @@
             android:name="selectedMethodId"
             app:argType="string"
             app:nullable="true" />
+        <argument
+            android:name="selectedInstanceId"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
     </fragment>
 </navigation>

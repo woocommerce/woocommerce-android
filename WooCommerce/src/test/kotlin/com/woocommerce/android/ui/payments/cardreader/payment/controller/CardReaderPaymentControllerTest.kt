@@ -689,6 +689,59 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given POS Interac, when canceled after processing, then neither success is tracked`() = testBlocking {
+        createController(
+            cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+        )
+        whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+            flow {
+                emit(ProcessingPayment)
+                emit(ProcessingPaymentCompleted(PaymentMethodType.INTERAC_PRESENT))
+            }
+        }
+
+        controller.start()
+        controller.onBackPressed()
+
+        verify(tracker).trackPaymentCancelled("Processing")
+        verify(tracker, never()).trackPaymentSucceeded(any())
+        verify(tracker, never()).trackInteracPaymentSucceeded()
+    }
+
+    @Test
+    fun `given POS Interac, when capture fails then retry succeeds, then only final success reaches the tracker`() =
+        testBlocking {
+            createController(
+                cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+            )
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPaymentCompleted(PaymentMethodType.INTERAC_PRESENT))
+                    emit(CapturingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                }
+            }
+            whenever(cardReaderManager.retryCollectPayment(any(), any())).thenAnswer {
+                flow {
+                    emit(CapturingPayment)
+                    emit(PaymentCompleted(""))
+                }
+            }
+
+            controller.start()
+            verify(tracker, never()).trackPaymentSucceeded(any())
+            verify(tracker, never()).trackInteracPaymentSucceeded()
+
+            checkNotNull((controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry).invoke()
+            advanceUntilIdle()
+
+            verify(cardReaderTrackingInfoKeeper).setPaymentMethodType("card_interac")
+            verify(tracker).trackPaymentSucceeded(mockedOrder)
+            verify(tracker, never()).trackInteracPaymentSucceeded()
+        }
+
+    @Test
     fun `when processing payment completed with interac present, then track interac success`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {

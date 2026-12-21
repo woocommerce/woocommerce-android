@@ -53,6 +53,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.action.SiteAction
+import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
@@ -123,6 +124,77 @@ class AccountRepositoryTest : BaseUnitTest() {
         notificationMessageHandler = notificationMessageHandler,
         applicationPasswordsStore = applicationPasswordsStore,
     )
+
+    @Test
+    fun `given wp-com session with an email, when session label is read, then email is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(AccountModel().apply { userId = 1L; email = "me@example.com" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("me@example.com")
+    }
+
+    @Test
+    fun `given wp-com session with a blank email, when session label is read, then username is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(
+            AccountModel().apply { userId = 1L; email = ""; userName = "shop-manager" }
+        )
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("@shop-manager")
+    }
+
+    @Test
+    fun `given application passwords session, when session label is read, then site host is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        lenient().doReturn(AccountModel().apply { userId = 1L; email = "stale@example.com" })
+            .whenever(accountStore).getAccount()
+        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+        given(selectedSite.getOrNull()).willReturn(SiteModel().apply { url = "https://store.example.com/shop" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("store.example.com")
+    }
+
+    @Test
+    fun `given logged out, when session label is read, then null is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        given(selectedSite.connectionType).willReturn(null)
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isNull()
+    }
+
+    @Test
+    fun `given wp-com session with null email and username, when session label is read, then site fallback is used`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(AccountModel().apply { userId = 1L; email = null; userName = null })
+        given(selectedSite.getOrNull()).willReturn(SiteModel().apply { name = "My Store" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("My Store")
+    }
 
     @Test
     fun `when logging out without a session, then stale local PINs are cleared`() = testBlocking {
