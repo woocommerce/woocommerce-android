@@ -41,3 +41,16 @@ internal fun WooPosRefundState.refundTitle(): String = when (this) {
     is WooPosRefundState.Error -> stringResource(title)
     is WooPosRefundState.RefundSuccess -> stringResource(R.string.woopos_orders_refund_complete)
 }
+
+internal fun WooPosRefundState.refundStepKey(): Any = when (this) {
+    is WooPosRefundState.Content -> when (step) {
+        RefundStep.Processing -> RefundStep.ConfirmRefund::class
+        RefundStep.NotifyingStore -> RefundStep.ProcessingRefund::class
+        else -> step::class
+    }
+    else -> this::class
+}
+
+internal fun WooPosRefundState.isReaderRefundInProgress(): Boolean =
+    this is WooPosRefundState.Content &&
+        (step == RefundStep.ProcessingRefund || step == RefundStep.NotifyingStore)
