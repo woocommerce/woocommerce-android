@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -174,6 +175,7 @@ private fun WooPosRefundState.hasPendingChanges(): Boolean {
 @Suppress("CyclomaticComplexMethod")
 fun WooPosIssueRefundScreen(
     orderId: Long,
+    itemImageUrls: Map<Long, String>,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     modifier: Modifier = Modifier,
     refundReasonUpdate: String? = null,
@@ -297,11 +299,14 @@ fun WooPosIssueRefundScreen(
     ) {
         RefundSelectionLayer(
             state = selectionState,
+            itemImageUrls = itemImageUrls,
             onDismiss = { handleDismiss() },
             onEvent = viewModel::onUIEvent,
             onNavigationEvent = onNavigationEvent,
             disablePartialRefund = disablePartialRefund,
-            modifier = Modifier.statusBarsPadding(),
+            modifier = Modifier
+                .statusBarsPadding()
+                .refundStepNavigationPadding(),
         )
     }
 
@@ -337,12 +342,18 @@ fun WooPosIssueRefundScreen(
                     onNavigationEvent = onNavigationEvent,
                     contentInsetsModifier = Modifier
                         .statusBarsPadding()
-                        .gesturesOrButtonsNavigationPadding(),
-                    disablePartialRefund = disablePartialRefund,
+                        .refundStepNavigationPadding(),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.refundStepNavigationPadding(): Modifier = when (currentWooPosBreakpoint()) {
+    WooPosBreakpoint.Phone -> navigationBarsPadding()
+    WooPosBreakpoint.SmallTablet,
+    WooPosBreakpoint.Tablet -> gesturesOrButtonsNavigationPadding()
 }
 
 /**
@@ -381,6 +392,7 @@ private fun RefundCardReaderConnectionDialog(
 @Composable
 private fun RefundSelectionLayer(
     state: WooPosRefundState,
+    itemImageUrls: Map<Long, String>,
     onDismiss: () -> Unit,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -419,10 +431,12 @@ private fun RefundSelectionLayer(
                 when (animatedState) {
                     is WooPosRefundState.Loading -> SelectItemsContent(
                         state = animatedState,
+                        itemImageUrls = itemImageUrls,
                         onEvent = {},
                     )
                     is WooPosRefundState.Content -> SelectItemsContent(
                         state = animatedState,
+                        itemImageUrls = itemImageUrls,
                         onEvent = onEvent,
                         disableItemSelection = disablePartialRefund,
                     )
@@ -456,7 +470,6 @@ private fun RefundModalLayer(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     modifier: Modifier = Modifier,
     contentInsetsModifier: Modifier = Modifier,
-    disablePartialRefund: Boolean = false,
 ) {
     val readerRefundProcessingState = (state as? WooPosRefundState.Content)
         ?.takeIf {
@@ -497,11 +510,7 @@ private fun RefundModalLayer(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(
-                        start = WooPosSpacing.Small.value,
-                        end = WooPosSpacing.Small.value,
-                        bottom = WooPosSpacing.XLarge.value,
-                    ),
+                    .padding(bottom = WooPosSpacing.XLarge.value),
             ) {
                 AnimatedContent(
                     targetState = state,
@@ -515,16 +524,14 @@ private fun RefundModalLayer(
                             state = animatedState,
                             orderId = orderId,
                             onNavigationEvent = onNavigationEvent,
-                            onEvent = onEvent,
-                            disablePartialRefund = disablePartialRefund,
                         )
                         is WooPosRefundState.Error -> ErrorContent(
                             errorState = animatedState,
-                            modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
+                            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         )
                         is WooPosRefundState.RefundSuccess -> RefundSuccessContent(
                             state = animatedState,
-                            modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
+                            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                         )
                         is WooPosRefundState.Loading,
                         is WooPosRefundState.NoRefundableItems -> Unit
@@ -539,7 +546,7 @@ private fun RefundModalLayer(
                     onEvent = onEvent,
                     onConnectReaderClicked = handleConnectReaderClicked,
                     onNavigationEvent = onNavigationEvent,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
+                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
                 )
             }
         }
@@ -857,9 +864,7 @@ private fun ContentStateHandler(
     state: WooPosRefundState.Content,
     orderId: Long,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    onEvent: (WooPosRefundUIEvent) -> Unit,
     modifier: Modifier = Modifier,
-    disablePartialRefund: Boolean = false,
 ) {
     AnimatedContent(
         modifier = modifier,
@@ -880,14 +885,7 @@ private fun ContentStateHandler(
         label = "refund_step_transition",
     ) { step ->
         when (step) {
-            WooPosRefundState.Content.RefundStep.SelectItems -> {
-                SelectItemsContent(
-                    state = state,
-                    onEvent = onEvent,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value),
-                    disableItemSelection = disablePartialRefund,
-                )
-            }
+            WooPosRefundState.Content.RefundStep.SelectItems -> Unit
 
             WooPosRefundState.Content.RefundStep.ReviewRefund -> {
                 ReviewRefundContent(
@@ -905,18 +903,21 @@ private fun ContentStateHandler(
 
             WooPosRefundState.Content.RefundStep.ConfirmRefund,
             WooPosRefundState.Content.RefundStep.Processing -> {
-                ConfirmRefundContent(state = state, modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value))
+                ConfirmRefundContent(
+                    state = state,
+                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                )
             }
 
             WooPosRefundState.Content.RefundStep.ReaderDisconnected -> {
-                RefundReaderDisconnectedContent(modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value))
+                RefundReaderDisconnectedContent(modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
             }
 
             WooPosRefundState.Content.RefundStep.PreparingReader,
             is WooPosRefundState.Content.RefundStep.ReadyForRefund,
             WooPosRefundState.Content.RefundStep.ProcessingRefund,
             WooPosRefundState.Content.RefundStep.NotifyingStore -> {
-                RefundReaderContent(state = state, modifier = Modifier.padding(horizontal = WooPosSpacing.Small.value))
+                RefundReaderContent(state = state, modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
             }
         }
     }
@@ -1075,6 +1076,7 @@ private fun RefundSuccessContent(
 @Composable
 private fun SelectItemsContent(
     state: WooPosRefundState,
+    itemImageUrls: Map<Long, String>,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     modifier: Modifier = Modifier,
     disableItemSelection: Boolean = false,
@@ -1118,6 +1120,7 @@ private fun SelectItemsContent(
                 itemsIndexed(contentState?.refundableItems ?: emptyList()) { index, item ->
                     RefundableItemRow(
                         item = item,
+                        imageUrl = itemImageUrls[item.orderItemId],
                         isSelected = item.uniqueId in (contentState?.selectedItemIds ?: emptySet()),
                         onItemClick = { onEvent(WooPosRefundUIEvent.ItemSelectionToggled(item.uniqueId)) },
                         enabled = !disableItemSelection,
@@ -1206,6 +1209,7 @@ private fun ItemsHeaderRow(
 @Composable
 private fun RefundableItemRow(
     item: WooPosRefundableItem,
+    imageUrl: String?,
     isSelected: Boolean,
     onItemClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1251,7 +1255,7 @@ private fun RefundableItemRow(
                 modifier = Modifier
                     .size(WooPosComponentSize.XSmall.value)
                     .clip(RoundedCornerShape(WooPosCornerRadius.Small.value)),
-                imageUrl = null,
+                imageUrl = imageUrl,
                 placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
                 placeholderIconSize = WooPosIconSize.Small.value
             )
@@ -1284,7 +1288,7 @@ private fun ReviewRefundContent(
     onEditReason: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rowModifier = Modifier.padding(horizontal = WooPosSpacing.Small.value)
+    val rowModifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -1338,9 +1342,8 @@ private fun ReviewRefundContent(
                 verticalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(WooPosCornerRadius.Medium.value))
                     .clickable(onClick = onEditReason)
-                    .padding(horizontal = WooPosSpacing.Small.value, vertical = WooPosSpacing.Medium.value)
+                    .padding(WooPosSpacing.Medium.value)
                     .semantics {
                         contentDescription = editReasonText
                     }
@@ -1598,6 +1601,7 @@ fun SelectItemsContentPreview() {
 
     WooPosTheme {
         SelectItemsContent(
+            itemImageUrls = emptyMap(),
             state = state,
             onEvent = {},
         )
