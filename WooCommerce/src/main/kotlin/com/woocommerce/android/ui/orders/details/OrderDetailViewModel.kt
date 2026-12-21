@@ -82,12 +82,15 @@ import kotlinx.coroutines.CoroutineStart.LAZY
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -97,13 +100,16 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.wordpress.android.fluxc.model.OrderAttributionInfo
 import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult.OptimisticUpdateResult
 import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult.RemoteUpdateResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @HiltViewModel
@@ -232,13 +238,17 @@ class OrderDetailViewModel @Inject constructor(
     val shippingLineList: LiveData<List<ShippingLineDetails>> =
         resolvedShippingLinesFlow.filter { it.isNotEmpty() }.asLiveData()
 
-    private val resolvedProductImages = ConcurrentHashMap<Long, String>()
+    private val productImageUrls = MutableStateFlow<Map<Long, String>>(emptyMap())
+    private val productImageIdsTrigger = MutableSharedFlow<Set<Long>>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val productImageUrlsFlow: Flow<Map<Long, String>> = rawUiInput
-        .map { raw -> raw.productImageRefreshGeneration to productImageIds(raw) }
-        .distinctUntilChanged()
-        .flatMapLatest { (_, uniqueIds) -> resolveProductImages(uniqueIds) }
+    private val productImageUrlsFlow: Flow<Map<Long, String>> = productImageIdsTrigger
+        .onStart { if (productImageIdsTrigger.replayCache.isEmpty()) emit(emptySet()) }
+        .flatMapLatest { uniqueIds -> resolveProductImages(uniqueIds) }
+        .conflate()
         .distinctUntilChanged()
 
     val uiState: StateFlow<OrderDetailUiState> = combine(
@@ -261,19 +271,24 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     private fun resolveProductImages(uniqueIds: Set<Long>): Flow<Map<Long, String>> = channelFlow {
-        send(cachedProductImages(uniqueIds))
-        uniqueIds.filterNot { resolvedProductImages.containsKey(it) }.forEach { uniqueId ->
+        send(productImageUrls.value)
+        val missingIds = uniqueIds.filterNot { it in productImageUrls.value }
+        if (missingIds.isEmpty()) return@channelFlow
+        val semaphore = Semaphore(MAX_CONCURRENT_PRODUCT_IMAGE_LOOKUPS)
+        missingIds.forEach { uniqueId ->
             launch {
-                productImageMap.get(uniqueId)?.let { url ->
-                    resolvedProductImages[uniqueId] = url
-                    send(cachedProductImages(uniqueIds))
+                semaphore.withPermit {
+                    productImageMap.get(uniqueId)?.let { url ->
+                        send(productImageUrls.updateAndGet { it + (uniqueId to url) })
+                    }
                 }
             }
         }
     }
 
-    private fun cachedProductImages(uniqueIds: Set<Long>): Map<Long, String> =
-        resolvedProductImages.filterKeys { it in uniqueIds }
+    private fun triggerProductImageRefresh() {
+        productImageIdsTrigger.tryEmit(productImageIds(rawUiInput.value))
+    }
 
     private var isFetchingData = false
     private var isGiftCardShownTracked = false
@@ -343,9 +358,9 @@ class OrderDetailViewModel @Inject constructor(
                     } else {
                         emptySet()
                     },
-                    productImageRefreshGeneration = it.productImageRefreshGeneration + 1,
                 )
             }
+            triggerProductImageRefresh()
         }
         _feeLineList.observeForever { feeLines -> rawUiInput.update { it.copy(feeLines = feeLines) } }
         _shipmentTrackings.observeForever { trackings ->
@@ -355,12 +370,8 @@ class OrderDetailViewModel @Inject constructor(
             rawUiInput.update { it.copy(wooShippingShipments = shipments) }
         }
         _shippingLabels.observeForever { labels ->
-            rawUiInput.update {
-                it.copy(
-                    shippingLabels = labels,
-                    productImageRefreshGeneration = it.productImageRefreshGeneration + 1,
-                )
-            }
+            rawUiInput.update { it.copy(shippingLabels = labels) }
+            if (labels.isNotEmpty()) triggerProductImageRefresh()
         }
         _subscriptions.observeForever { subscriptions -> rawUiInput.update { it.copy(subscriptions = subscriptions) } }
         _orderAttributionInfo.observeForever { info -> rawUiInput.update { it.copy(orderAttributionInfo = info) } }
@@ -1211,5 +1222,9 @@ class OrderDetailViewModel @Inject constructor(
         SHIPMENT_TRACKINGS_FETCHED,
         PACKAGE_CREATION_ELIGIBLE_FETCHED,
         SUBSCRIPTIONS_FETCHED,
+    }
+
+    companion object {
+        private const val MAX_CONCURRENT_PRODUCT_IMAGE_LOOKUPS = 4
     }
 }

@@ -85,6 +85,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -120,12 +121,15 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Date
 import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 
 @ExperimentalCoroutinesApi
 class OrderDetailViewModelTest : BaseUnitTest() {
     companion object {
         private const val ORDER_ID = 1L
         private const val ORDER_SITE_ID = 1
+        private const val MAX_CONCURRENT_LOOKUPS = 4
+        private const val SHARING_TIMEOUT_MS = 5_000L
     }
 
     private val analyticsTracker: AnalyticsTrackerWrapper = mock()
@@ -2672,6 +2676,71 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             gate.complete(Unit)
 
             assertThat(productRows().map { it.imageUrl }).containsExactly("https://img/10", "https://img/20")
+        }
+
+    @Test
+    fun `given six uncached product images, when uiState is collected, then at most four lookups run at once`() =
+        testBlocking {
+            val gates = (1L..6L).associateWith { CompletableDeferred<Unit>() }
+            val inFlight = AtomicInteger(0)
+            val maxInFlight = AtomicInteger(0)
+            doReturn(order.copy(items = (1L..6L).map { simpleItem(itemId = it, productId = it * 10) }))
+                .whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            gates.forEach { (id, gate) ->
+                whenever(productImageMap.get(id * 10)).doSuspendableAnswer {
+                    maxInFlight.accumulateAndGet(inFlight.incrementAndGet()) { a, b -> maxOf(a, b) }
+                    gate.await()
+                    inFlight.decrementAndGet()
+                    "https://img/$id"
+                }
+            }
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            assertThat(maxInFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+            assertThat(inFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+
+            gates.values.forEach { it.complete(Unit) }
+
+            assertThat(maxInFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+            assertThat(productRows().map { it.imageUrl }).containsExactly(
+                "https://img/1",
+                "https://img/2",
+                "https://img/3",
+                "https://img/4",
+                "https://img/5",
+                "https://img/6",
+            )
+        }
+
+    @Test
+    fun `given lookups queued behind the limit, when uiState collection is cancelled, then they never start`() =
+        testBlocking {
+            val gate = CompletableDeferred<Unit>()
+            doReturn(order.copy(items = (1L..6L).map { simpleItem(itemId = it, productId = it * 10) }))
+                .whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            (1L..6L).forEach { id ->
+                whenever(productImageMap.get(id * 10)).doSuspendableAnswer {
+                    gate.await()
+                    "https://img/$id"
+                }
+            }
+            createViewModel()
+            val collection = backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
+            verify(productImageMap, times(MAX_CONCURRENT_LOOKUPS)).get(any())
+
+            collection.cancel()
+            advanceTimeBy(SHARING_TIMEOUT_MS + 1)
+            gate.complete(Unit)
+            runCurrent()
+
+            verify(productImageMap, never()).get(50L)
+            verify(productImageMap, never()).get(60L)
         }
 
     @Test
