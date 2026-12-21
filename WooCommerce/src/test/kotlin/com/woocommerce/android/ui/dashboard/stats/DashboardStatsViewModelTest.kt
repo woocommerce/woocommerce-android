@@ -480,9 +480,32 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
                     .thenReturn(flowOf(GetStats.LoadStatsResult.VisitorsStatsSuccess(emptyMap(), 0)))
             }
 
-            Assertions.assertThat(viewModel.visitorStatsState.value).isEqualTo(
-                DashboardStatsViewModel.VisitorStatsViewState.Content(emptyMap(), 0)
-            )
+            val state = viewModel.visitorStatsState.value
+                as DashboardStatsViewModel.VisitorStatsViewState.Content
+            Assertions.assertThat(state.stats).isEmpty()
+            Assertions.assertThat(state.totalVisitorCount).isEqualTo(0)
+            Assertions.assertThat(state.statsRangeSelection.selectionType).isEqualTo(DEFAULT_SELECTION_TYPE)
+            Assertions.assertThat(state.isOutdated).isFalse()
+        }
+
+    @Test
+    fun `given identical visitor stats, when range changes, then visitor stats state is emitted again`() =
+        testBlocking {
+            setup {
+                whenever(getStats.invoke(any(), any(), anyOrNull()))
+                    .thenReturn(flowOf(GetStats.LoadStatsResult.VisitorsStatsSuccess(emptyMap(), 0)))
+            }
+            val initialState = viewModel.visitorStatsState.getOrAwaitValue()
+
+            val updatedState = viewModel.visitorStatsState.runAndCaptureValues {
+                viewModel.onRangeChanged(ANY_SELECTION_TYPE)
+            }.last()
+
+            Assertions.assertThat(updatedState)
+                .isInstanceOf(DashboardStatsViewModel.VisitorStatsViewState.Content::class.java)
+            val updatedContent = updatedState as DashboardStatsViewModel.VisitorStatsViewState.Content
+            Assertions.assertThat(updatedContent.statsRangeSelection.selectionType).isEqualTo(ANY_SELECTION_TYPE)
+            Assertions.assertThat(updatedState).isNotEqualTo(initialState)
         }
 
     @Test

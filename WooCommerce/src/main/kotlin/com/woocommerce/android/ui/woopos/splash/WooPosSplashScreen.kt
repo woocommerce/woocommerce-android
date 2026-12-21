@@ -222,6 +222,7 @@ private fun SyncFailed(
     WooPosErrorScreen(
         message = stringResource(title),
         reason = stringResource(reason),
+        iconSize = WooPosComponentSize.Small.value,
         primaryButton = primaryButton,
         secondaryButton = exitButton
     )

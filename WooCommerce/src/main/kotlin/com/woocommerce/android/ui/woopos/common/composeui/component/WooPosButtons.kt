@@ -155,6 +155,28 @@ fun WooPosOutlinedButton(
 }
 
 @Composable
+fun WooPosTextButton(
+    modifier: Modifier = Modifier,
+    text: String,
+    onClick: () -> Unit,
+) {
+    Button(
+        modifier = modifier,
+        height = WooPosComponentSize.Small.value,
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
+        textStyle = WooPosTypography.BodyLarge,
+        text = text,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = WooPosTheme.colors.transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            disabledContainerColor = WooPosTheme.colors.transparent,
+            disabledContentColor = WooPosTheme.colors.onDisabledContainer,
+        ),
+        onClick = onClick,
+    )
+}
+
+@Composable
 fun WooPosOutlinedButtonSmall(
     modifier: Modifier = Modifier,
     state: WooPosButtonState = WooPosButtonState.ENABLED,
@@ -411,6 +433,12 @@ fun WooPosButtonsPreview() {
             WooPosOutlinedButton(
                 text = "Button Outlined",
                 state = WooPosButtonState.Success(contentDescription = "Done"),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {}
+            )
+
+            WooPosTextButton(
+                text = "Button Text",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {}
             )

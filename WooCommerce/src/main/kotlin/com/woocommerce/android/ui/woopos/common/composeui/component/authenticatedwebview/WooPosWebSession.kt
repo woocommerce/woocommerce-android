@@ -13,6 +13,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.common.webview.WebViewAuthenticator
 import com.woocommerce.android.ui.compose.component.web.WCWebView
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -44,6 +45,7 @@ internal fun WooPosSessionWebView(
                     iconContentDescription = null,
                     message = stringResource(R.string.woopos_web_admin_required_title),
                     reason = stringResource(R.string.woopos_web_admin_required_message),
+                    iconSize = WooPosComponentSize.Small.value,
                 )
             }
         } else {

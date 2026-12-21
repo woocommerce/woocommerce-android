@@ -106,6 +106,7 @@ sealed class WooPosTotalsViewState : Parcelable {
         val subtitle: String,
         val retryPaymentButtonLabel: String,
         val isReturnToCheckoutButtonVisible: Boolean = false,
+        val isOutcomeUnknown: Boolean = false,
     ) : WooPosTotalsViewState()
 
     data class Error(val message: String) : WooPosTotalsViewState()

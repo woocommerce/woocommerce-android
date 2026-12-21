@@ -100,7 +100,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     UNIFIED_LOGIN_INTERACTION(siteless = true),
     LOGIN_JETPACK_SETUP_BUTTON_TAPPED(siteless = true),
     LOGIN_JETPACK_SETUP_DISMISSED(siteless = true),
-    LOGIN_JETPACK_SETUP_COMPLETED(siteless = true),
     LOGIN_JETPACK_CONNECTION_ERROR_SHOWN(siteless = true),
     LOGIN_JETPACK_CONNECT_BUTTON_TAPPED(siteless = true),
     LOGIN_JETPACK_CONNECT_DISMISSED(siteless = true),
