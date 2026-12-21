@@ -181,7 +181,7 @@ private fun VariationsError(modifier: Modifier, onRetryClicked: () -> Unit) {
 @Composable
 private fun VariationsPaginationError(onRetryClicked: () -> Unit) {
     WooPosPaginationErrorIndicator(
-        message = stringResource(id = R.string.woopos_items_pagination_error_title),
+        message = stringResource(id = R.string.woopos_variations_pagination_error_title),
         description = stringResource(id = R.string.woopos_items_pagination_error_description),
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_items_pagination_try_again_label),
