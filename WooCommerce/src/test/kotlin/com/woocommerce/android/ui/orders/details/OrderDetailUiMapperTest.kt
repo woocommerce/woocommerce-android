@@ -60,7 +60,6 @@ class OrderDetailUiMapperTest {
     private val dateFormatter: DateFormatter = mock {
         on { formatMediumDate(any()) } doReturn "MEDIUM"
         on { formatTime(any<Date>()) } doReturn "TIME"
-        on { formatLongDate(any()) } doReturn "LONG"
     }
 
     private lateinit var mapper: OrderDetailUiMapper
@@ -311,7 +310,26 @@ class OrderDetailUiMapperTest {
 
         val formatted = requireNotNull(content(raw).shipmentTrackings).items.single().formattedDateShipped
 
-        assertThat(formatted).isEqualTo("LONG")
+        assertThat(formatted)
+            .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).format(LocalDate.of(2025, 12, 12)))
+    }
+
+    @Test
+    fun `when a shipment date has an out-of-range month, then the formatted date is empty`() {
+        val raw = rawInput(shipmentTrackings = listOf(tracking(dateShipped = "2025-13-01")))
+
+        val formatted = requireNotNull(content(raw).shipmentTrackings).items.single().formattedDateShipped
+
+        assertThat(formatted).isEmpty()
+    }
+
+    @Test
+    fun `when a shipment date has a day past the end of its month, then the formatted date is empty`() {
+        val raw = rawInput(shipmentTrackings = listOf(tracking(dateShipped = "2025-02-31")))
+
+        val formatted = requireNotNull(content(raw).shipmentTrackings).items.single().formattedDateShipped
+
+        assertThat(formatted).isEmpty()
     }
 
     @Test

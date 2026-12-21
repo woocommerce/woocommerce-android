@@ -145,19 +145,6 @@ class DateFormatterTest {
         assertThat(result).isEqualTo("11:00 PM")
     }
 
-    @Test
-    fun `when formatLongDate invokes, then the system long date format is used`() {
-        // GIVEN
-        whenever(DateFormat.getLongDateFormat(context)).thenReturn(utcFormat("MMMM d, yyyy"))
-        val date = Date.from(fixedInstant)
-
-        // WHEN
-        val result = formatter.formatLongDate(date)
-
-        // THEN
-        assertThat(result).isEqualTo("December 12, 2025")
-    }
-
     private fun utcFormat(pattern: String) = SimpleDateFormat(pattern, Locale.US).apply {
         timeZone = TimeZone.getTimeZone(ZoneOffset.UTC)
     }
