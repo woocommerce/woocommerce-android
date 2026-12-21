@@ -70,12 +70,12 @@ class WooPosSizesTest {
     }
 
     @Test
-    fun `given a small tablet, when resolving status icon sizes, then panes use a smaller size`() {
+    fun `given a small tablet, when resolving status icon sizes, then tablet sizes are used`() {
         // WHEN
         val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.SmallTablet) }
 
         // THEN
-        assertThat(values).containsExactly(80.dp, 72.dp, 160.dp)
+        assertThat(values).containsExactly(80.dp, 80.dp, 160.dp)
     }
 
     @Test
