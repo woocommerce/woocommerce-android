@@ -69,6 +69,7 @@ import org.wordpress.android.fluxc.persistence.dao.SettingsDao
 import org.wordpress.android.fluxc.persistence.dao.ShippingLabelCreationEligibilityDao
 import org.wordpress.android.fluxc.persistence.dao.ShippingLabelDao
 import org.wordpress.android.fluxc.persistence.dao.ShippingMethodDao
+import org.wordpress.android.fluxc.persistence.dao.ShippingZoneDao
 import org.wordpress.android.fluxc.persistence.dao.SubscriptionProductCreationSettingsDao
 import org.wordpress.android.fluxc.persistence.dao.SupportChatBookmarkDao
 import org.wordpress.android.fluxc.persistence.dao.TaxBasedOnDao
@@ -98,6 +99,8 @@ import org.wordpress.android.fluxc.persistence.entity.OrderEntity
 import org.wordpress.android.fluxc.persistence.entity.OrderNoteEntity
 import org.wordpress.android.fluxc.persistence.entity.RefundEntity
 import org.wordpress.android.fluxc.persistence.entity.ShippingMethodEntity
+import org.wordpress.android.fluxc.persistence.entity.ShippingZoneEntity
+import org.wordpress.android.fluxc.persistence.entity.ShippingZoneMethodEntity
 import org.wordpress.android.fluxc.persistence.entity.SupportChatBookmarkEntity
 import org.wordpress.android.fluxc.persistence.entity.TopPerformerProductEntity
 import org.wordpress.android.fluxc.persistence.entity.VisitorSummaryStatsEntity
@@ -145,7 +148,7 @@ import org.wordpress.android.fluxc.persistence.migrations.MIGRATION_7_8
 import org.wordpress.android.fluxc.persistence.migrations.MIGRATION_8_9
 import org.wordpress.android.fluxc.persistence.migrations.MIGRATION_9_10
 
-const val WC_DATABASE_VERSION = 95
+const val WC_DATABASE_VERSION = 96
 
 // Matches the CursorWindow size used by WooWellSqlConfig; raises SQLite's ~2 MB default on API 28+.
 @Suppress("MagicNumber")
@@ -208,6 +211,8 @@ private val CURSOR_WINDOW_SIZE_BYTES = 1024L * 1024L * 10L
         AnalyticsScheduledImportSettingEntity::class,
         SubscriptionProductCreationSettingsEntity::class,
         FilterHistoryEntity::class,
+        ShippingZoneEntity::class,
+        ShippingZoneMethodEntity::class,
     ],
     autoMigrations = [
         AutoMigration(from = 12, to = 13),
@@ -282,6 +287,7 @@ private val CURSOR_WINDOW_SIZE_BYTES = 1024L * 1024L * 10L
         AutoMigration(from = 92, to = 93),
         AutoMigration(from = 93, to = 94),
         AutoMigration(from = 94, to = 95),
+        AutoMigration(from = 95, to = 96),
     ]
 )
 @TypeConverters(
@@ -341,6 +347,7 @@ abstract class WCAndroidDatabase : RoomDatabase(), TransactionExecutor {
     abstract val analyticsScheduledImportDao: AnalyticsScheduledImportDao
     abstract val subscriptionProductCreationSettingsDao: SubscriptionProductCreationSettingsDao
     abstract val filterHistoryDao: FilterHistoryDao
+    abstract val shippingZoneDao: ShippingZoneDao
 
     companion object {
         fun buildDb(
