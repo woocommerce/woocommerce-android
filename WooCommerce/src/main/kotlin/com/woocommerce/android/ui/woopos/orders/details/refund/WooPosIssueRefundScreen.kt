@@ -411,7 +411,7 @@ private fun RefundSelectionLayer(
         WooPosModalHeaderRow(
             header = WooPosModalHeader.Back(
                 back = WooPosModalHeader.Action(onClick = onDismiss),
-                title = resolveToolbarTitle(state),
+                title = state.refundTitle(),
             ),
             modifier = Modifier.padding(WooPosSpacing.Small.value),
         )
@@ -507,7 +507,7 @@ private fun RefundModalLayer(
         ) {
             WooPosModalHeaderRow(
                 header = state.refundModalHeader(
-                    reviewTitle = stringResource(R.string.woopos_orders_review_refund),
+                    title = state.refundTitle(),
                     back = WooPosModalHeader.Action(onClick = onModalBack),
                     close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
                 ),
@@ -583,17 +583,6 @@ private fun RefundPaymentInProgressContent(
             ),
             onUIEvent = {}
         )
-    }
-}
-
-@Composable
-private fun resolveToolbarTitle(state: WooPosRefundState): String? {
-    return when (state) {
-        is WooPosRefundState.Loading,
-        is WooPosRefundState.Content -> stringResource(R.string.woopos_orders_select_items_to_refund)
-        is WooPosRefundState.Error,
-        is WooPosRefundState.NoRefundableItems,
-        is WooPosRefundState.RefundSuccess -> null
     }
 }
 
@@ -869,6 +858,7 @@ private fun continueToReviewButtonState(state: WooPosRefundState.Content): WooPo
     else -> WooPosButtonState.ENABLED
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun ContentStateHandler(
     state: WooPosRefundState.Content,
@@ -923,16 +913,22 @@ private fun ContentStateHandler(
                 RefundReaderDisconnectedContent(modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
             }
 
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> {
-                RefundReaderContent(
-                    step = step,
-                    formattedTotal = state.formattedTotal,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                )
+            WooPosRefundState.Content.RefundStep.PreparingReader -> RefundReaderContent(
+                subtitle = stringResource(R.string.woopos_refund_reader_preparing_subtitle),
+                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+            ) {
+                WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
             }
+
+            is WooPosRefundState.Content.RefundStep.ReadyForRefund -> RefundReaderContent(
+                subtitle = stringResource(step.cardReaderHint ?: R.string.woopos_refund_reader_ready_subtitle),
+                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+            ) {
+                WooPosTapCardAnimation()
+            }
+
+            WooPosRefundState.Content.RefundStep.ProcessingRefund,
+            WooPosRefundState.Content.RefundStep.NotifyingStore -> Unit
         }
     }
 }
@@ -979,8 +975,6 @@ private fun ErrorContent(
     errorState: WooPosRefundState.Error,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(errorState.title)
-
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -998,16 +992,6 @@ private fun ErrorContent(
             )
 
             Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-            WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
             WooPosText(
                 text = errorState.message.ifBlank {
@@ -1052,16 +1036,6 @@ private fun RefundSuccessContent(
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
-
-        WooPosText(
-            text = stringResource(R.string.woopos_orders_refund_complete),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
         WooPosText(
             text = stringResource(
@@ -1442,16 +1416,6 @@ private fun ConfirmRefundContent(
         verticalArrangement = Arrangement.Center,
     ) {
         WooPosText(
-            text = stringResource(R.string.woopos_orders_confirm_refund_title, state.formattedTotal),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
             text = stringResource(
                 R.string.woopos_orders_confirm_refund_message,
                 state.formattedTotal,
@@ -1467,32 +1431,10 @@ private fun ConfirmRefundContent(
 
 @Composable
 private fun RefundReaderContent(
-    step: WooPosRefundState.Content.RefundStep,
-    formattedTotal: String,
+    subtitle: String,
     modifier: Modifier = Modifier,
+    illustration: @Composable () -> Unit,
 ) {
-    val (title, subtitle) = when (step) {
-        WooPosRefundState.Content.RefundStep.PreparingReader ->
-            stringResource(R.string.woopos_refund_reader_preparing_title) to
-                stringResource(R.string.woopos_refund_reader_preparing_subtitle)
-        is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
-            val subtitle = step.cardReaderHint
-                ?.let { stringResource(it) }
-                ?: stringResource(R.string.woopos_refund_reader_ready_subtitle)
-            stringResource(R.string.woopos_refund_reader_ready_title) to subtitle
-        }
-        WooPosRefundState.Content.RefundStep.ProcessingRefund ->
-            stringResource(R.string.woopos_refund_reader_processing_title) to formattedTotal
-        WooPosRefundState.Content.RefundStep.NotifyingStore ->
-            stringResource(R.string.woopos_refund_notifying_store_title) to
-                stringResource(R.string.woopos_refund_notifying_store_subtitle)
-        WooPosRefundState.Content.RefundStep.SelectItems,
-        WooPosRefundState.Content.RefundStep.ReviewRefund,
-        WooPosRefundState.Content.RefundStep.ConfirmRefund,
-        WooPosRefundState.Content.RefundStep.ReaderDisconnected,
-        WooPosRefundState.Content.RefundStep.Processing -> return
-    }
-
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -1502,22 +1444,9 @@ private fun RefundReaderContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (step is WooPosRefundState.Content.RefundStep.ReadyForRefund) {
-                WooPosTapCardAnimation()
-            } else {
-                WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
-            }
+            illustration()
 
             Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-            WooPosText(
-                text = title,
-                style = WooPosTypography.BodyLarge,
-                color = WooPosTheme.colors.onSurfaceVariantHighest,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
             WooPosText(
                 text = subtitle,
@@ -1546,16 +1475,6 @@ private fun RefundReaderDisconnectedContent(
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
-            text = stringResource(R.string.woopos_refund_reader_not_connected_title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
         WooPosText(
             text = stringResource(R.string.woopos_refund_reader_not_connected_subtitle),
