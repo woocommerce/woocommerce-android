@@ -22,6 +22,7 @@
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
 - [Internal] [POS] The local catalog and its sync request only the product and variation fields POS reads [https://github.com/woocommerce/woocommerce-android/pull/17111]
 - [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
+- [*] [POS] On phones, refund steps keep the bottom button in the same place and show product photos, change due is easier to read, and long labels in custom amount details no longer break inside a word [https://github.com/woocommerce/woocommerce-android/pull/17122]
 
 
 26.3
