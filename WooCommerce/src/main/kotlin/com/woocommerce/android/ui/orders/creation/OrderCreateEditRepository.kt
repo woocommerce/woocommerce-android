@@ -231,7 +231,8 @@ class OrderCreateEditRepository @Inject constructor(
         id = itemId.takeIf { it != 0L },
         methodId = methodId,
         methodTitle = methodTitle.takeIf { it.isNotEmpty() },
-        total = total.toPlainString()
+        total = total.toPlainString(),
+        instanceId = instanceId
     )
 
     private fun Order.FeeLine.toDataModel() = WCFeeLine().also {
