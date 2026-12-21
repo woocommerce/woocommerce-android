@@ -175,6 +175,7 @@ private fun WooPosRefundState.hasPendingChanges(): Boolean {
 @Suppress("CyclomaticComplexMethod")
 fun WooPosIssueRefundScreen(
     orderId: Long,
+    itemImageUrls: Map<Long, String>,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     modifier: Modifier = Modifier,
     refundReasonUpdate: String? = null,
@@ -298,6 +299,7 @@ fun WooPosIssueRefundScreen(
     ) {
         RefundSelectionLayer(
             state = selectionState,
+            itemImageUrls = itemImageUrls,
             onDismiss = { handleDismiss() },
             onEvent = viewModel::onUIEvent,
             onNavigationEvent = onNavigationEvent,
@@ -381,6 +383,7 @@ private fun RefundCardReaderConnectionDialog(
 @Composable
 private fun RefundSelectionLayer(
     state: WooPosRefundState,
+    itemImageUrls: Map<Long, String>,
     onDismiss: () -> Unit,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -419,10 +422,12 @@ private fun RefundSelectionLayer(
                 when (animatedState) {
                     is WooPosRefundState.Loading -> SelectItemsContent(
                         state = animatedState,
+                        itemImageUrls = itemImageUrls,
                         onEvent = {},
                     )
                     is WooPosRefundState.Content -> SelectItemsContent(
                         state = animatedState,
+                        itemImageUrls = itemImageUrls,
                         onEvent = onEvent,
                         disableItemSelection = disablePartialRefund,
                     )
@@ -1063,6 +1068,7 @@ private fun RefundSuccessContent(
 @Composable
 private fun SelectItemsContent(
     state: WooPosRefundState,
+    itemImageUrls: Map<Long, String>,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     modifier: Modifier = Modifier,
     disableItemSelection: Boolean = false,
@@ -1106,6 +1112,7 @@ private fun SelectItemsContent(
                 itemsIndexed(contentState?.refundableItems ?: emptyList()) { index, item ->
                     RefundableItemRow(
                         item = item,
+                        imageUrl = itemImageUrls[item.orderItemId],
                         isSelected = item.uniqueId in (contentState?.selectedItemIds ?: emptySet()),
                         onItemClick = { onEvent(WooPosRefundUIEvent.ItemSelectionToggled(item.uniqueId)) },
                         enabled = !disableItemSelection,
@@ -1194,6 +1201,7 @@ private fun ItemsHeaderRow(
 @Composable
 private fun RefundableItemRow(
     item: WooPosRefundableItem,
+    imageUrl: String?,
     isSelected: Boolean,
     onItemClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1239,7 +1247,7 @@ private fun RefundableItemRow(
                 modifier = Modifier
                     .size(WooPosComponentSize.XSmall.value)
                     .clip(RoundedCornerShape(WooPosCornerRadius.Small.value)),
-                imageUrl = null,
+                imageUrl = imageUrl,
                 placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
                 placeholderIconSize = WooPosIconSize.Small.value
             )
@@ -1586,6 +1594,7 @@ fun SelectItemsContentPreview() {
 
     WooPosTheme {
         SelectItemsContent(
+            itemImageUrls = emptyMap(),
             state = state,
             onEvent = {},
         )
