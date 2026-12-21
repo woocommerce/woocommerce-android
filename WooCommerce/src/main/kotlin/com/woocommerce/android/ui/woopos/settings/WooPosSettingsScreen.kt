@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterSetupDialog
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
@@ -241,10 +242,10 @@ private fun SettingsDialogs(
         onDismissRequest = onDismissDialog
     )
 
+    val shownSyncError = rememberRetained(dialogState as? WooPosSettingsDialogState.SyncErrorDialog)
     WooPosSyncErrorDialog(
         isVisible = dialogState is WooPosSettingsDialogState.SyncErrorDialog,
-        isServerPermissionsError =
-        (dialogState as? WooPosSettingsDialogState.SyncErrorDialog)?.isServerPermissionsError == true,
+        isServerPermissionsError = shownSyncError?.isServerPermissionsError == true,
         onRetry = onRetrySync,
         onDismissRequest = onDismissDialog
     )
