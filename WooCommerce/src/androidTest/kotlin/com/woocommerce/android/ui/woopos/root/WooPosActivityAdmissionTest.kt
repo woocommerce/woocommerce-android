@@ -18,6 +18,7 @@ import androidx.test.uiautomator.Until
 import com.woocommerce.android.AppInitializer
 import com.woocommerce.android.R
 import com.woocommerce.android.di.AppCoroutineScope
+import com.woocommerce.android.media.ProductImagesServiceWrapper
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.LoginActivity
 import com.woocommerce.android.ui.main.MainActivity
@@ -34,8 +35,9 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -83,6 +85,8 @@ class WooPosActivityAdmissionTest {
 
     @Inject lateinit var accountStore: AccountStore
 
+    @Inject lateinit var productImagesService: ProductImagesServiceWrapper
+
     @Inject
     @AppCoroutineScope
     lateinit var appScope: CoroutineScope
@@ -119,13 +123,15 @@ class WooPosActivityAdmissionTest {
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
         instrumentation.removeMonitor(mainMonitor)
         ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(recorder)
         accessToken.set(null)
         selectedSite.reset()
         accounts.deleteAccount()
-        appScope.cancel()
+        // Shared images start an upload job that would otherwise outlive the test and crash the next test's process
+        appScope.coroutineContext.job.cancelAndJoin()
+        productImagesService.stopService()
     }
 
     @Test
