@@ -1,7 +1,5 @@
 # POS (Point of Sale) Architecture
 
-See [POS security and PINs](pos-roles.md) for operator access, coupon creation, authenticated links, PIN recovery and how input, payments and refunds affect locking.
-
 POS is a tablet-only, landscape-only register interface for in-person sales. It runs in its own Activity with a completely separate architecture from the main store management app.
 
 > **Important:** Do NOT apply main-app patterns (ScopedViewModel, Fragments, MultiLiveEvent, XML nav graphs) to POS code. See the [quick reference](#quick-reference-pos-vs-store) at the bottom for a comparison.
@@ -238,6 +236,7 @@ All definitions in `.../ui/woopos/common/composeui/designsystem/` — read these
 - Event bus: `.../ui/woopos/home/WooPosHomeChildToParentCommunication.kt` and `WooPosHomeParentToChildCommunication.kt`
 - Navigation: `.../ui/woopos/home/WooPosHomeNavigation.kt`
 - Activity: `.../ui/woopos/root/WooPosActivity.kt`
+- [POS security and PINs](pos-security-and-pins.md) covers operator access, coupon creation, authenticated links, PIN recovery and how input, payments and refunds affect locking.
 
 ## Quick Reference: POS vs Store
 
