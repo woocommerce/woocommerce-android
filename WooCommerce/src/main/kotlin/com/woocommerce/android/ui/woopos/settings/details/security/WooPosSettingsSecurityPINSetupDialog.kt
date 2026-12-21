@@ -240,7 +240,7 @@ private fun PINSetupDialogContent(
             ) {
                 PINSetupProgress()
             }
-            is Completion -> Box(Modifier.verticalScroll(rememberScrollState())) {
+            is Completion -> Box(Modifier.verticalScroll(rememberScrollState()), propagateMinConstraints = true) {
                 PINSetupCompletion(step, onUIEvent, onClose, onSetUpAppPinning, minHeight = entryHeight.dp)
             }
         }

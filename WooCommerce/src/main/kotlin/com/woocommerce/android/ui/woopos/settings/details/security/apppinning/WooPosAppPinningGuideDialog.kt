@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +45,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalActionsAtBottomArrangement
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
@@ -104,7 +106,7 @@ private fun GuideContent(
     Column(
         modifier = if (isPhone) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
     ) {
         Column(
             modifier = Modifier
@@ -141,6 +143,7 @@ private fun GuideContent(
             step = slide,
             stepKey = { it.next == null },
             label = "appPinningGuideButton",
+            modifier = Modifier.padding(top = WooPosSpacing.Large.value),
         ) { buttonSlide ->
             if (buttonSlide.next == null) {
                 WooPosButton(
