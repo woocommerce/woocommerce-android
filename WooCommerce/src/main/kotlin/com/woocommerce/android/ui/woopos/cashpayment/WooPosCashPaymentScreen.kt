@@ -161,9 +161,8 @@ private fun Collecting(
 
             WooPosText(
                 text = state.changeDueText,
-                style = WooPosTypography.BodyLarge,
+                style = WooPosTypography.BodySmall,
                 color = WooPosTheme.colors.onSurfaceVariantHighest,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value)
             )
 
