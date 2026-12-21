@@ -36,7 +36,7 @@ fun WooPosRootHost(
                 NavigationEvent.ReturnHomeFromCashWhenCardPaymentStarted -> onNavigationEvent(ReturnHomeFromCashPayment)
                 NavigationEvent.ToSettings -> onNavigationEvent(OpenSettings)
                 NavigationEvent.ToOrders -> onNavigationEvent(OpenOrders)
-                is NavigationEvent.ToParkCart, is NavigationEvent.ToParkedCarts -> Unit
+                is NavigationEvent.ToParkCart, NavigationEvent.ToParkedCarts -> Unit
             }
         }
     }

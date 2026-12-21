@@ -34,6 +34,7 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.CHECKOUT
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EDITABLE
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartStatus.EMPTY
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedCartRow
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
@@ -60,8 +61,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -92,6 +91,7 @@ class WooPosCartViewModel @Inject constructor(
     private val variationMapper: WooPosVariationMapper,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
     private val isParkedCartsEnabled: WooPosParkedCartsEnabled,
+    private val currentCart: WooPosCurrentCart,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _state = savedState.getStateFlow(
@@ -121,11 +121,12 @@ class WooPosCartViewModel @Inject constructor(
         viewModelScope.launch {
             isParkingEnabled.value = isParkedCartsEnabled()
         }
-        sendCartContentsChanges()
+        publishCurrentCart()
     }
 
     override fun onCleared() {
         super.onCleared()
+        currentCart.update(null)
         soundHelper.onCleanup()
     }
 
@@ -190,14 +191,11 @@ class WooPosCartViewModel @Inject constructor(
         }
     }
 
-    private fun sendCartContentsChanges() {
+    private fun publishCurrentCart() {
         viewModelScope.launch {
             combine(_state, isParkingEnabled) { state, isEnabled ->
                 if (isEnabled) state.toParkCartRequest(isParkingEnabled = true) else null
-            }
-                .filterNotNull()
-                .distinctUntilChanged()
-                .collect { childrenToParentEventSender.sendToParent(ChildToParentEvent.CartContentsChanged(it)) }
+            }.collect { currentCart.update(it) }
         }
     }
 

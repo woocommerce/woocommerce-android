@@ -11,8 +11,6 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.SystemBackClicke
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartSnapshot
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
@@ -1012,52 +1010,20 @@ class WooPosHomeViewModelTest {
     }
 
     @Test
-    fun `given CartContentsChanged, when ToParkedCarts, then navigation carries that request`() = runTest {
-        // GIVEN
-        val events = MutableSharedFlow<ChildToParentEvent>()
-        whenever(childrenToParentEventReceiver.events).thenReturn(events)
-        val viewModel = createViewModel()
-        val request = WooPosParkCartRequest(
-            items = listOf(ItemClickedData.Product.Simple(1L)),
-            snapshot = WooPosParkedCartSnapshot(
-                rows = listOf(WooPosParkedCartSnapshot.Row.Product(productId = 1L, name = "Shirt", quantity = 1))
-            ),
-            itemCount = 1,
-            heldOrder = null,
-            isCartEmpty = false,
-            canPark = true,
-        )
-        events.emit(ChildToParentEvent.CartContentsChanged(request))
-
-        viewModel.navigationEvent.test {
-            // WHEN
-            events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts())
-
-            // THEN
-            assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts(currentCart = request))
-        }
-    }
-
-    @Test
     fun `given home at CartWithTotals, when ToParkedCarts, then checkout is cancelled before the list opens`() =
         runTest {
             // GIVEN
             val events = MutableSharedFlow<ChildToParentEvent>()
             whenever(childrenToParentEventReceiver.events).thenReturn(events)
             val viewModel = createViewModel()
-            // The cart in checkout publishes a request that cannot be parked
-            val checkoutRequest = parkCartRequest(canPark = false)
-            events.emit(ChildToParentEvent.CartContentsChanged(checkoutRequest))
             events.emit(ChildToParentEvent.CheckoutClicked(listOf(ItemClickedData.Product.Simple(1L))))
 
             viewModel.navigationEvent.test {
                 // WHEN
-                events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts())
+                events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts)
 
                 // THEN
-                assertThat(awaitItem()).isEqualTo(
-                    ChildToParentEvent.NavigationEvent.ToParkedCarts(currentCart = checkoutRequest.copy(canPark = true))
-                )
+                assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts)
             }
             verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
             assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
@@ -1072,25 +1038,14 @@ class WooPosHomeViewModelTest {
 
         viewModel.navigationEvent.test {
             // WHEN
-            events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts())
+            events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts)
 
             // THEN
-            assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts(currentCart = null))
+            assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts)
         }
         verify(parentToChildrenEventSender, never()).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
         assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Products)
     }
-
-    private fun parkCartRequest(canPark: Boolean) = WooPosParkCartRequest(
-        items = listOf(ItemClickedData.Product.Simple(1L)),
-        snapshot = WooPosParkedCartSnapshot(
-            rows = listOf(WooPosParkedCartSnapshot.Row.Product(productId = 1L, name = "Shirt", quantity = 1))
-        ),
-        itemCount = 1,
-        heldOrder = null,
-        isCartEmpty = false,
-        canPark = canPark,
-    )
 
     private fun createViewModelWithPrintFailureDialog(): WooPosHomeViewModel {
         whenever(childrenToParentEventReceiver.events).thenReturn(
