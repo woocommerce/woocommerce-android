@@ -112,6 +112,7 @@ private fun WooPosFloatingToolbar(
                             },
                         cardReaderStatus = cardReaderStatus,
                         menuCardDisabled = false,
+                        isMenuEnabled = state.value.isMenuEnabled,
                         onUIEvent = onUIEvent
                     )
                 }
@@ -125,6 +126,7 @@ private fun WooPosFloatingToolbar(
                             },
                         cardReaderStatus = cardReaderStatus,
                         menuCardDisabled = true,
+                        isMenuEnabled = state.value.isMenuEnabled,
                         onUIEvent = onUIEvent
                     )
 
@@ -154,6 +156,7 @@ private fun WooPosFloatingToolbar(
 private fun Toolbar(
     modifier: Modifier,
     menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
     cardReaderStatus: WooPosCardReaderStatus,
     onUIEvent: (WooPosHomeFloatingToolbarUIEvent) -> Unit
 ) {
@@ -195,6 +198,7 @@ private fun Toolbar(
                     stateDescription = labels.floatingToolbarPopUpMenuStateDescription
                 },
             menuCardDisabled = menuCardDisabled,
+            isMenuEnabled = isMenuEnabled,
         ) { onUIEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked) }
     }
 }
@@ -203,9 +207,11 @@ private fun Toolbar(
 private fun MenuButtonWithPopUpMenu(
     modifier: Modifier,
     menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val menuContentDescription = stringResource(id = R.string.woopos_menu_toolbar_content_description)
+    val dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isMenuEnabled) 1f else 0.38f)
     WooPosCard(
         modifier = modifier,
         backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -216,6 +222,7 @@ private fun MenuButtonWithPopUpMenu(
             modifier = Modifier
                 .semantics { contentDescription = menuContentDescription }
                 .size(WooPosComponentSize.Small.value),
+            enabled = isMenuEnabled,
             onClick = onClick,
             contentPadding = PaddingValues(WooPosSpacing.None.value),
             colors = ButtonDefaults.textButtonColors(
@@ -231,7 +238,7 @@ private fun MenuButtonWithPopUpMenu(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 repeat(3) {
-                    WooPosReaderIndicatorDot(size = 6.dp, color = MaterialTheme.colorScheme.onSurface)
+                    WooPosReaderIndicatorDot(size = 6.dp, color = dotColor)
                     if (it < 2) {
                         Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
                     }
@@ -435,7 +442,7 @@ fun PreviewWooPosFloatingToolbarStatusConnectedWithMenu() {
                 cardReaderStatus = WooPosCardReaderStatus.Connected(),
                 menu = Menu.Visible(
                     kind = Menu.Kind.TABLET,
-                    items = listOf(Menu.MenuItem.Orders(), Menu.MenuItem.Settings, Menu.MenuItem.Exit),
+                    items = listOf(Menu.MenuItem.Orders, Menu.MenuItem.Settings, Menu.MenuItem.Exit),
                     activeRole = WooPosLocalRole.CASHIER,
                 ),
             )

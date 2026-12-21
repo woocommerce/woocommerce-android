@@ -78,7 +78,12 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                 if (accessSession.isEnabled) hideMenu()
             }
         }
-        viewModelScope.launch { menuAvailability.isOrdersEnabled.collect { hideMenu() } }
+        viewModelScope.launch {
+            menuAvailability.isMenuEnabled.collect { isEnabled ->
+                _state.value = _state.value.copy(isMenuEnabled = isEnabled)
+                if (!isEnabled) hideMenu()
+            }
+        }
         viewModelScope.launch {
             effectiveReaderStatusProvider.flow
                 .flatMapLatest { effective ->
@@ -144,7 +149,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         when (event.menuItem) {
             is Menu.MenuItem.Lock -> viewModelScope.launch { autoLock.lockManually() }
 
-            is Menu.MenuItem.Orders -> {
+            Menu.MenuItem.Orders -> {
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
                     analyticsTracker.track(GoToOrdersTapped)
@@ -174,6 +179,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     }
 
     private fun showMenu(kind: Menu.Kind) {
+        if (!menuAvailability.isMenuEnabled.value) return
         _state.value = _state.value.copy(
             menu = Menu.Visible(
                 kind = kind,
@@ -238,7 +244,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     }
 
     private fun tabletMenuItems(): List<Menu.MenuItem> = buildList {
-        add(ordersMenuItem())
+        add(Menu.MenuItem.Orders)
         add(Menu.MenuItem.Settings)
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
@@ -247,12 +253,10 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private fun phoneMenuItems(): List<Menu.MenuItem> = buildList {
         if (canCreateCoupon.value) add(Menu.MenuItem.CreateCoupon)
         add(Menu.MenuItem.Settings)
-        add(ordersMenuItem())
+        add(Menu.MenuItem.Orders)
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
     }
-
-    private fun ordersMenuItem() = Menu.MenuItem.Orders(enabled = menuAvailability.isOrdersEnabled.value)
 
     private fun lockMenuItem(): Menu.MenuItem.Lock? =
         if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null

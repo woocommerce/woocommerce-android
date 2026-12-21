@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 data class WooPosHomeFloatingToolbarState(
     val cardReaderStatus: WooPosCardReaderStatus,
     val menu: Menu,
+    val isMenuEnabled: Boolean = true,
 ) {
     sealed class WooPosCardReaderStatus(@StringRes val title: Int) {
         data object NotConnected : WooPosCardReaderStatus(title = R.string.woopos_reader_disconnected)
@@ -43,8 +44,7 @@ data class WooPosHomeFloatingToolbarState(
                 R.string.woopos_coupons_empty_list_create_coupon_label,
                 R.drawable.ic_add,
             )
-            data class Orders(override val enabled: Boolean = true) :
-                MenuItem(R.string.woopos_orders_title, R.drawable.ic_description_filled_24dp)
+            data object Orders : MenuItem(R.string.woopos_orders_title, R.drawable.ic_description_filled_24dp)
             data object Settings : MenuItem(R.string.woopos_settings_title, R.drawable.ic_settings_filled_24dp)
             data class Lock(override val enabled: Boolean) : MenuItem(R.string.woopos_lock_pos, R.drawable.ic_lock)
             data object Exit : MenuItem(R.string.woopos_exit_confirmation_title, R.drawable.ic_exit_to_app_24dp)

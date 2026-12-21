@@ -8,11 +8,11 @@ import javax.inject.Inject
 
 @ActivityRetainedScoped
 class WooPosMenuAvailability @Inject constructor() {
-    private val _isOrdersEnabled = MutableStateFlow(true)
-    val isOrdersEnabled: StateFlow<Boolean> = _isOrdersEnabled.asStateFlow()
+    private val _isMenuEnabled = MutableStateFlow(true)
+    val isMenuEnabled: StateFlow<Boolean> = _isMenuEnabled.asStateFlow()
 
-    // Opening Orders cancels checkout, but a payment that is already capturing can't be cancelled.
+    // A payment that is already capturing can't be cancelled, so the cashier has to wait for its result.
     fun onPaymentCapturingChanged(isCapturing: Boolean) {
-        _isOrdersEnabled.value = !isCapturing
+        _isMenuEnabled.value = !isCapturing
     }
 }
