@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.parkedcarts.ResumeError
 import com.woocommerce.android.ui.woopos.parkedcarts.ResumeParkedCartException
 import com.woocommerce.android.ui.woopos.parkedcarts.SnapshotResult
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartSnapshot
@@ -69,6 +70,7 @@ class WooPosParkedCartsViewModelTest {
     private val emptyCart = request(isCartEmpty = true, canPark = false)
     private val parkableCart = request(isCartEmpty = false, canPark = true)
     private val unparkableCart = request(isCartEmpty = false, canPark = false)
+    private val currentCart = WooPosCurrentCart()
 
     @Before
     fun setUp() = runTest {
@@ -184,7 +186,7 @@ class WooPosParkedCartsViewModelTest {
     @Test
     fun `given no current cart, when row tapped, then Replace dialog`() = runTest {
         // GIVEN
-        val viewModel = createStartedViewModel(currentCart = null)
+        val viewModel = createStartedViewModel(cart = null)
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
@@ -205,6 +207,19 @@ class WooPosParkedCartsViewModelTest {
         // THEN
         assertThat(viewModel.dialog.value).isEqualTo(ResumeDialog.ParkFirst(cartId = 2L))
         verify(resumeParkedCart, never()).invoke(any())
+    }
+
+    @Test
+    fun `given the cart became parkable after the list opened, when row tapped, then ParkFirst dialog`() = runTest {
+        // GIVEN
+        val viewModel = createStartedViewModel(unparkableCart)
+        currentCart.update(parkableCart)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
+
+        // THEN
+        assertThat(viewModel.dialog.value).isEqualTo(ResumeDialog.ParkFirst(cartId = 2L))
     }
 
     @Test
@@ -411,6 +426,10 @@ class WooPosParkedCartsViewModelTest {
             whenever(resumeParkedCart(newerCart))
                 .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
                 .thenReturn(Result.success(resolved))
+            // Home clears the parked cart, which empties the current cart
+            whenever(childrenToParentEventSender.sendToParent(ChildToParentEvent.CartParked)).thenAnswer {
+                currentCart.update(emptyCart)
+            }
             val viewModel = createStartedViewModel(parkableCart)
             viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
             viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
@@ -575,15 +594,16 @@ class WooPosParkedCartsViewModelTest {
         val viewModel = createStartedViewModel()
 
         // WHEN
-        viewModel.start(emptyCart)
+        viewModel.start()
 
         // THEN
         verify(repository, times(1)).loadParkedCarts()
     }
 
-    private fun createStartedViewModel(currentCart: WooPosParkCartRequest? = emptyCart) =
+    private fun createStartedViewModel(cart: WooPosParkCartRequest? = emptyCart) =
         WooPosParkedCartsViewModel(
             repository = repository,
+            currentCart = currentCart.apply { update(cart) },
             resumeParkedCart = resumeParkedCart,
             rowFormatter = rowFormatter,
             thumbnails = thumbnails,
@@ -591,7 +611,7 @@ class WooPosParkedCartsViewModelTest {
             analyticsTracker = analyticsTracker,
             resourceProvider = resourceProvider,
             clock = clock,
-        ).apply { start(currentCart) }
+        ).apply { start() }
 
     private fun row(id: Long) = WooPosParkedCartsState.Row(
         id = id,

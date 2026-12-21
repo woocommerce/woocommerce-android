@@ -45,12 +45,6 @@ fun WooPosCartState.toParkCartRequest(isParkingEnabled: Boolean): WooPosParkCart
     )
 }
 
-/**
- * The request the cart publishes once it is back to editable after checkout: only [canPark] changes. A request exists
- * only while parking is enabled, so the rule in [toParkCartRequest] reduces to having a parkable row.
- */
-fun WooPosParkCartRequest.afterLeavingCheckout(): WooPosParkCartRequest = copy(canPark = itemCount > 0)
-
 // The cart keeps one row per unit, while the snapshot stores quantities, so units of the same product or variation
 // are grouped into the row where that product first appears.
 private fun List<WooPosCartItemViewState>.toSnapshotRows(): List<WooPosParkedCartSnapshot.Row> {
