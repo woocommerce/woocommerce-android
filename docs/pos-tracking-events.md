@@ -162,9 +162,10 @@ Preparation starts at the latest of sync, connection and attempt start. POS reco
 at the first customer interaction. Connection wait starts then and can overlap order creation.
 Do not add `milliseconds_waiting_for_reader_connection` to preparation.
 
-Native Android marks the tap at capture start. This puts confirmation and receipt lookup in waiting time.
-iOS marks the first processing state, which a reader message can also trigger. Across platforms, compare
-checkout to success or ready to success with `reader_ready_signal = input_requested`.
+Native Android marks the tap when the card is collected, before confirmation. Builds before 26.4 mark it at
+capture start, which puts confirmation and receipt lookup in waiting time. iOS marks the first processing state,
+which a reader message can also trigger. Across platforms, compare waiting and processing only from Android 26.4.
+For older builds, compare checkout to success or ready to success. Require `reader_ready_signal = input_requested`.
 
 ## Roles M1
 

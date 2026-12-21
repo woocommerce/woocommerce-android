@@ -956,6 +956,7 @@ class WooPosTotalsViewModel @Inject constructor(
         paymentAnalyticsJob?.cancel()
         paymentAnalyticsJob = viewModelScope.launch {
             launch { totalsAnalyticsTracker.trackPaymentStates(cardReaderPaymentController?.paymentState) }
+            launch { totalsAnalyticsTracker.trackCardCollected(cardReaderPaymentController?.cardCollected) }
             totalsAnalyticsTracker.trackReaderReadyForCardInput(cardReaderPaymentController?.readerReadyForCardInput)
         }
     }

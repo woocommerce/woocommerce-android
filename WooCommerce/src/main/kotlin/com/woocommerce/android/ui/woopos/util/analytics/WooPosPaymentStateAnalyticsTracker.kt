@@ -20,10 +20,6 @@ class WooPosPaymentStateAnalyticsTracker @Inject constructor(
                 is CardReaderPaymentState.ProcessingPayment.BuiltInReaderProcessingPayment ->
                     readerReadyForPaymentTracker.track(ReaderReadySignal.COLLECTION_STARTED)
 
-                is CardReaderPaymentState.PaymentCapturing -> {
-                    analyticsData.cardTappedTimestamp = System.currentTimeMillis()
-                }
-
                 is CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment,
                 is CardReaderPaymentOrRefundState.CardReaderInteracRefundState.CollectingInteracRefund,
                 is CardReaderPaymentOrRefundState.CardReaderInteracRefundState.InteracRefundFailure.Cancelable,
@@ -31,6 +27,7 @@ class WooPosPaymentStateAnalyticsTracker @Inject constructor(
                 is CardReaderPaymentOrRefundState.CardReaderInteracRefundState.InteracRefundSuccessful,
                 is CardReaderPaymentOrRefundState.CardReaderInteracRefundState.LoadingData,
                 is CardReaderPaymentOrRefundState.CardReaderInteracRefundState.ProcessingInteracRefund,
+                is CardReaderPaymentState.PaymentCapturing,
                 is CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment.Cancelable,
                 is CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment.NonCancelable,
                 is CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.Cancelable,
@@ -48,5 +45,9 @@ class WooPosPaymentStateAnalyticsTracker @Inject constructor(
 
     suspend fun trackReaderReadyForCardInput(readerReadyForCardInput: Flow<Unit>?) {
         readerReadyForCardInput?.collect { readerReadyForPaymentTracker.track(ReaderReadySignal.INPUT_REQUESTED) }
+    }
+
+    suspend fun trackCardCollected(cardCollected: Flow<Unit>?) {
+        cardCollected?.collect { analyticsData.cardTappedTimestamp = System.currentTimeMillis() }
     }
 }
