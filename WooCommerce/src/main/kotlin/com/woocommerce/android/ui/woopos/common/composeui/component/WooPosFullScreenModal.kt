@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +49,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
 private const val ANIMATION_DURATION_MS = 300
-private val HeaderTitleParagraphStyle = ParagraphStyle(lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto)
 
 @Composable
 fun WooPosFullScreenModal(
@@ -189,17 +190,27 @@ private fun RowScope.HeaderTitle(header: WooPosModalHeader, color: Color) {
         contentAlignment = Alignment.Center,
         label = "modal_header_title",
     ) { title ->
-        WooPosText(
-            text = AnnotatedString(title, paragraphStyle = HeaderTitleParagraphStyle),
-            style = WooPosTypography.BodyXLarge,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { heading() },
-        )
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            WooPosText(
+                text = AnnotatedString(title, paragraphStyle = headerTitleParagraphStyle(title, constraints.maxWidth)),
+                style = WooPosTypography.BodyXLarge,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { heading() },
+            )
+        }
     }
+}
+
+@Composable
+private fun headerTitleParagraphStyle(title: String, maxWidth: Int): ParagraphStyle {
+    val style = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
+    val longestWordWidth = rememberTextMeasurer().measure(title, style).multiParagraph.minIntrinsicWidth
+    val hyphens = if (longestWordWidth > maxWidth) Hyphens.Auto else Hyphens.None
+    return ParagraphStyle(lineBreak = LineBreak.Heading, hyphens = hyphens)
 }
 
 @Composable
