@@ -18,7 +18,7 @@ class WooPosPhoneModalStyleTest {
     @Test
     fun `given phone breakpoint, when resolving full screen, then the same full screen style is used`() {
         // Given
-        val style = WooPosPhoneModalStyle.FullScreen(title = "Title")
+        val style = WooPosPhoneModalStyle.FullScreen
 
         // When
         val result = style.resolveFor(WooPosBreakpoint.Phone)
@@ -32,7 +32,7 @@ class WooPosPhoneModalStyleTest {
         // When
         val results = listOf(
             WooPosPhoneModalStyle.BottomSheet,
-            WooPosPhoneModalStyle.FullScreen(title = "Title"),
+            WooPosPhoneModalStyle.FullScreen,
         ).map { it.resolveFor(WooPosBreakpoint.SmallTablet) }
 
         // Then
@@ -44,7 +44,7 @@ class WooPosPhoneModalStyleTest {
         // When
         val results = listOf(
             WooPosPhoneModalStyle.BottomSheet,
-            WooPosPhoneModalStyle.FullScreen(title = "Title"),
+            WooPosPhoneModalStyle.FullScreen,
         ).map { it.resolveFor(WooPosBreakpoint.Tablet) }
 
         // Then

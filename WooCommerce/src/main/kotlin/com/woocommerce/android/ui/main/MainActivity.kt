@@ -87,6 +87,7 @@ import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.common.InfoScreenFragment
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.compose.theme.WooTheme
+import com.woocommerce.android.ui.dashboard.ApplicationPasswordRejectedDialog
 import com.woocommerce.android.ui.dashboard.StoreConnectionErrorDialog
 import com.woocommerce.android.ui.feedback.SurveyType
 import com.woocommerce.android.ui.login.LoginActivity
@@ -827,6 +828,7 @@ class MainActivity :
     @Suppress("DEPRECATION")
     override fun showLoginScreen() {
         selectedSite.reset()
+        appWidgetUpdaters.updateTodayWidget()
         val intent = Intent(this, LoginActivity::class.java)
         LoginMode.WOO_LOGIN_MODE.putInto(intent)
         startActivityForResult(intent, RequestCodes.ADD_ACCOUNT)
@@ -994,12 +996,23 @@ class MainActivity :
         )
         binding.storeConnectionErrorComposeView.setContent {
             WooTheme {
-                val showDialog by viewModel.showStoreConnectionErrorDialog.observeAsState(false)
-                if (showDialog) {
-                    StoreConnectionErrorDialog(
-                        onContactSupportClick = viewModel::onStoreConnectionErrorContactSupportClicked,
-                        onDismissClick = viewModel::onStoreConnectionErrorDismissed,
-                    )
+                val dialogState by viewModel.storeConnectionErrorDialogState.observeAsState(null)
+                when (val state = dialogState) {
+                    null -> Unit
+
+                    MainActivityViewModel.StoreConnectionErrorDialogState.InvalidSignature ->
+                        StoreConnectionErrorDialog(
+                            onContactSupportClick = viewModel::onStoreConnectionErrorContactSupportClicked,
+                            onDismissClick = viewModel::onStoreConnectionErrorDismissed,
+                        )
+
+                    is MainActivityViewModel.StoreConnectionErrorDialogState.ApplicationPasswordRejected ->
+                        ApplicationPasswordRejectedDialog(
+                            serverMessage = state.serverMessage,
+                            onContactSupportClick = viewModel::onStoreConnectionErrorContactSupportClicked,
+                            onLogOutClick = viewModel::onStoreConnectionErrorLogOutClicked,
+                            onDismissClick = viewModel::onStoreConnectionErrorDismissed,
+                        )
                 }
             }
         }
@@ -1072,6 +1085,12 @@ class MainActivity :
                         HelpOrigin.CONNECTION_ERROR,
                         extraSupportTags = listOf(WooError.REST_INVALID_SIGNATURE_CODE)
                     )
+                is MainActivityViewModel.ContactSupportForApplicationPasswordRejected ->
+                    startHelpActivity(
+                        HelpOrigin.MY_STORE,
+                        extraSupportTags = listOfNotNull(event.apiErrorCode)
+                    )
+                MainActivityViewModel.ShowLoginScreen -> showLoginScreen()
                 is MainActivityViewModel.ShowPrivacyPreferenceUpdatedFailed -> {
                     uiMessageResolver.getIndefiniteActionSnack(
                         R.string.privacy_banner_error_save,

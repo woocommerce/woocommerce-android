@@ -1,12 +1,9 @@
 package com.woocommerce.android.ui.dashboard.stats
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.ColorRes
@@ -108,8 +105,6 @@ class DashboardStatsView @JvmOverloads constructor(
             }
             field = value
         }
-
-    private val fadeHandler = Handler(Looper.getMainLooper())
 
     private val revenueValue
         get() = binding.statsViewRow.totalRevenueTextView
@@ -441,9 +436,10 @@ class DashboardStatsView @JvmOverloads constructor(
     }
 
     private fun showVisitorStatsError() {
-        binding.statsViewRow.emptyVisitorStatsIndicator.isVisible = true
-        binding.statsViewRow.emptyVisitorsStatsGroup.isVisible = false
+        binding.statsViewRow.emptyVisitorsStatsGroup.isVisible = true
+        binding.statsViewRow.emptyVisitorStatsIcon.isVisible = false
         binding.statsViewRow.visitorsValueTextview.isVisible = false
+        updateConversionRate()
     }
 
     private fun showJetpackUnavailableVisitorStats(showJetpackIcon: Boolean) {
@@ -454,6 +450,7 @@ class DashboardStatsView @JvmOverloads constructor(
             setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_jetpack_logo))
             imageTintList = null
         }
+        updateConversionRate()
     }
 
     private fun showTotalVisitorStats() {
@@ -659,26 +656,14 @@ class DashboardStatsView @JvmOverloads constructor(
     }
 
     private fun fadeInLabelValue(view: TextView, value: String) {
-        // do nothing if value hasn't changed
-        if (view.text.toString() == value) {
+        // do nothing if value is already shown
+        if (view.isVisible && view.text.toString() == value) {
             return
         }
 
-        // fade out the current value
-        val duration = Duration.SHORT
-        WooAnimUtils.fadeOut(view, duration, View.INVISIBLE)
-
-        // fade in the new value after fade out finishes
-        val delay = duration.toMillis(context) + 200
-        fadeHandler.postDelayed(
-            {
-                WooAnimUtils.fadeIn(view, duration)
-                val color = ContextCompat.getColor(context, R.color.color_on_surface_high)
-                view.setTextColor(color)
-                view.text = value
-            },
-            delay
-        )
+        view.setTextColor(ContextCompat.getColor(context, R.color.color_on_surface_high))
+        WooAnimUtils.fadeIn(view, Duration.SHORT)
+        view.text = value
     }
 
     private fun generateLineDataSet(revenueStats: Map<String, Double>): LineDataSet {

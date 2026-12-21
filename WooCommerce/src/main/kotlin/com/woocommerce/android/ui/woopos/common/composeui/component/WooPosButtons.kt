@@ -126,6 +126,7 @@ fun WooPosOutlinedButton(
     state: WooPosButtonState = WooPosButtonState.ENABLED,
     maxLines: Int = Int.MAX_VALUE,
     textStyle: WooPosTypography = WooPosTypography.BodyLarge,
+    contentDescription: String? = null,
     onClick: () -> Unit,
 ) {
     val borderColor = if (state == WooPosButtonState.DISABLED) {
@@ -148,6 +149,29 @@ fun WooPosOutlinedButton(
         ),
         state = state,
         maxLines = maxLines,
+        contentDescription = contentDescription,
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun WooPosTextButton(
+    modifier: Modifier = Modifier,
+    text: String,
+    onClick: () -> Unit,
+) {
+    Button(
+        modifier = modifier,
+        height = WooPosComponentSize.Small.value,
+        loadingIndicatorSize = WooPosIconSize.Medium.value,
+        textStyle = WooPosTypography.BodyLarge,
+        text = text,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = WooPosTheme.colors.transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            disabledContainerColor = WooPosTheme.colors.transparent,
+            disabledContentColor = WooPosTheme.colors.onDisabledContainer,
+        ),
         onClick = onClick,
     )
 }
@@ -409,6 +433,12 @@ fun WooPosButtonsPreview() {
             WooPosOutlinedButton(
                 text = "Button Outlined",
                 state = WooPosButtonState.Success(contentDescription = "Done"),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {}
+            )
+
+            WooPosTextButton(
+                text = "Button Text",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {}
             )

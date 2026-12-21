@@ -299,6 +299,8 @@
     <string name="login_qr_session_replace_body">Continuing will sign you out of your current session and start a new sign-in.</string>
     <string name="login_qr_session_replace_continue">Continue and sign out</string>
     <string name="login_qr_session_replace_cancel">Cancel</string>
+    <string name="login_session_replace_current_session">Current session</string>
+    <string name="login_session_replace_new_sign_in">New sign-in</string>
 
     <string name="login_pick_store">Select store to connect</string>
     <string name="login_non_woo_stores_label">Other sites</string>
@@ -411,8 +413,8 @@
     <string name="login_site_credentials_admin_url_title">Where is your store\'s dashboard?</string>
     <string name="login_site_credentials_admin_url_description">A security plugin may move the WordPress dashboard. Enter the address you use to open it.</string>
     <string name="login_site_credentials_admin_url_label">WordPress dashboard address</string>
-    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a full web address, including http:// or https://.</string>
-    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its secure connection or port.</string>
+    <string name="login_site_credentials_endpoint_invalid_url_error">Enter a valid web address.</string>
+    <string name="login_site_credentials_endpoint_same_site_error">Enter an address on the same site without changing its port.</string>
     <string name="login_site_credentials_login_url_not_found_error">We couldn\'t find a WordPress sign-in page at that address. Check it and try again.</string>
     <string name="login_site_credentials_admin_url_not_found_error">We couldn\'t reach the WordPress dashboard at that address. Check it and try again.</string>
     <string name="login_site_credentials_endpoint_persistence_failed">We couldn\'t save your store\'s sign-in settings. Please try again.</string>
@@ -496,6 +498,12 @@
     <string name="store_connection_error_dialog_title">Your store can\'t be reached</string>
     <string name="store_connection_error_dialog_body">We\'re having trouble connecting to your store. This is usually a connection issue on your WordPress site, often caused by a security plugin, a recent plugin update, or a Jetpack connection that needs to be refreshed. The WooCommerce app can\'t fix this from your phone.</string>
     <string name="store_connection_error_dialog_contact_support">Contact support</string>
+    <string name="application_password_rejected_dialog_title">Your store rejected the app\'s sign-in</string>
+    <string name="application_password_rejected_dialog_body">Your store\'s security or login settings rejected the app. This is usually caused by a plugin on your WordPress site. Contact support for help, or log out and sign in again.</string>
+    <string name="application_password_rejected_store_message_label">Message from your store</string>
+    <string name="login_application_password_rejected">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site.</string>
+    <string name="login_application_password_rejected_with_message">Your store rejected the app\'s sign-in: %1$s</string>
+    <string name="login_qr_scanner_error_app_password_rejected_body">Your store rejected the app\'s sign-in. This is usually caused by a plugin on your WordPress site. Contact support for help.</string>
 
     <string name="dashboard_action_view_all_orders">View all orders</string>
 
@@ -807,6 +815,7 @@
     <string name="order_creation_shipping_title_edit">Edit Shipping</string>
     <string name="order_creation_shipping_methods_title">Method</string>
     <string name="order_creation_shipping_methods_error">Error while fetching your shipping methods. Please try again</string>
+    <string name="order_creation_shipping_methods_other_methods">Other methods</string>
     <string name="order_creation_shipping_add">Add Shipping</string>
     <string name="order_creation_shipping_edit">Edit Shipping</string>
     <string name="order_creation_add_shipping">Add shipping</string>
@@ -1073,6 +1082,8 @@
     <string name="order_detail_custom_amounts_header">CUSTOM AMOUNTS</string>
     <string name="order_detail_shipping_header">SHIPPING</string>
     <string name="order_detail_attribution_header">Order attribution</string>
+    <string name="order_detail_additional_checkout_info_header">Additional checkout information</string>
+    <string name="order_detail_additional_checkout_field">%1$s: %2$s</string>
     <string name="order_detail_attribution_origin">Origin</string>
     <string name="order_detail_attribution_organic_origin">Organic: %1$s</string>
     <string name="order_detail_attribution_referral_origin">Referral: %1$s</string>
@@ -1458,6 +1469,9 @@
     <string name="order_refunds_amount_refund_confirmation_message">Waiting for refund confirmation…</string>
     <string name="order_refunds_amount_refund_successful">The refund was successfully submitted.</string>
     <string name="order_refunds_amount_refund_error">Something went wrong with the refund. Please try again.</string>
+    <string name="order_refunds_refund_sent_order_update_failed_title">Refund sent but order update failed</string>
+    <string name="order_refunds_refund_sent_order_update_failed_message">The refund was sent to the customer. Don\'t refund this order again. Check the order details. The customer might not get a refund email.</string>
+    <string name="order_refunds_back_to_order">Back to order</string>
     <string name="order_refunds_calculating">Calculating refund</string>
     <string name="order_refunds_refund_manual_refund_note">The payment method does not support automatic refunds. Complete the refund by transferring the money to the customer manually.</string>
     <string name="order_refunds_items_select_all">Select all</string>
@@ -1973,6 +1987,9 @@
     <string name="cha_ching_sound_succcess_snackbar_action">TEST SOUND</string>
     <string name="cha_ching_sound_test_notification_title">Test notification</string>
     <string name="cha_ching_sound_test_notification_message">This is just a test notification to check the Cha-Ching sound.\nYou can swipe it away.</string>
+    <string name="cha_ching_sound_fallback_dialog_title">Turn on sound in device settings</string>
+    <string name="cha_ching_sound_fallback_dialog_message">Your device settings are keeping the new order sound off. Open notification settings to turn on notification sounds.</string>
+    <string name="cha_ching_sound_fallback_dialog_open_settings">Open settings</string>
     <!--
         Product Review Detail
     -->
@@ -4193,11 +4210,11 @@
     <string name="woopos_security_set_up">Set up</string>
     <string name="woopos_security_app_pinning_active">Active</string>
     <string name="woopos_app_pinning_offer_title">Keep your device on POS</string>
-    <string name="woopos_app_pinning_offer_message">Turn on App Pinning to prevent switching to other apps.</string>
+    <string name="woopos_app_pinning_offer_while_pinned_message">Pin Woo to keep it on screen and prevent switching to other apps.</string>
     <string name="woopos_app_pinning_offer_maybe_later">Maybe later</string>
-    <string name="woopos_app_pinning_guide_search_caption">Open Settings and search for “App pinning”.</string>
-    <string name="woopos_app_pinning_guide_turn_on_caption">Open App pinning and turn it on. Unpinning may require your device PIN, pattern or password. Some devices offer “Lock after unpinning”. This is separate from your POS PIN.</string>
-    <string name="woopos_app_pinning_guide_pin_caption">Open recent apps, tap the Woo icon and choose Pin.</string>
+    <string name="woopos_app_pinning_guide_search_names_caption">In Settings, search for ‘App pinning’, ‘Screen pinning’ or ‘Pin app’. The name varies by device.</string>
+    <string name="woopos_app_pinning_guide_device_lock_caption">Turn on pinning. Unpinning may require your device PIN, pattern or password. This is separate from your POS PIN.</string>
+    <string name="woopos_app_pinning_guide_pin_woo_caption">In recent apps, tap Woo’s icon or hold its preview, then select the pin option.</string>
     <string name="woopos_app_pinning_guide_open_settings">Open Settings</string>
     <string name="woopos_app_pinning_guide_settings_unavailable">Settings could not be opened. Open your device’s Settings app to continue.</string>
     <string name="woopos_app_pinning_guide_previous">Previous step</string>
@@ -4233,13 +4250,14 @@
     <string name="woopos_lock_delete_digit">Delete</string>
     <string name="woopos_lock_pin_entry">PIN entry</string>
     <string name="woopos_lock_digits_entered">%1$d of %2$d digits entered</string>
-    <string name="woopos_forgot_pin_log_out_title">Log out and remove PINs?</string>
-    <string name="woopos_forgot_pin_log_out_message">This removes all POS PINs and lock settings on this device. Any orders in progress will be lost. You’ll need to log in again to use POS.</string>
+    <string name="woopos_forgot_pin_reset_pins_title">Log out to reset your PINs</string>
+    <string name="woopos_forgot_pin_reset_pins_message">This clears all POS PINs and lock settings on this device and empties your cart.\n\nYou’ll need to log back in to use POS.</string>
+    <string name="woopos_forgot_pin_reset_pins_action">Log out and reset PINs</string>
     <string name="woopos_forgot_pin_log_out_failed">Couldn’t log out. Try again.</string>
     <string name="woopos_roles_dialog_background">Dialog background</string>
-    <string name="woopos_pin_reset_reminder_set_up_title">Set up PINs again</string>
-    <string name="woopos_pin_reset_reminder_logged_out_message">Logging out removed all PINs on this device. POS won’t ask for a PIN until you set up an Admin PIN.</string>
-    <string name="woopos_pin_reset_reminder_set_up">Set up PINs</string>
+    <string name="woopos_pin_reset_reminder_access_control_title">Set up access control again</string>
+    <string name="woopos_pin_reset_reminder_access_control_message">PIN protection is off. Set up a new Admin PIN to manage what your team can do in POS.</string>
+    <string name="woopos_pin_reset_reminder_access_control_action">Set up access control</string>
     <string name="woopos_pin_reset_reminder_later">Maybe later</string>
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
@@ -4479,6 +4497,8 @@
     <string name="woopos_refund_error_amount_exceeds_order_remaining">The refund amount is more than what\'s left to refund on this order.</string>
     <string name="woopos_refund_error_amount_exceeds_item_remaining">The refund amount is more than what\'s left to refund for this item.</string>
     <string name="woopos_refund_error_invalid_amount">The refund amount isn\'t valid.</string>
+    <string name="woopos_refund_error_refund_sent_order_update_failed_title">Refund sent but order update failed</string>
+    <string name="woopos_refund_error_refund_sent_order_update_failed">The refund was sent to the customer. Don\'t refund this order again. Check the order details. The customer might not get a refund email.</string>
     <string name="woopos_refund_outcome_unconfirmed">The refund result could not be confirmed. Check the original order in your store before issuing another refund.</string>
     <string name="woopos_refund_error_store_not_updated">The card was refunded, but your store wasn\'t updated. Record this refund in your store admin.</string>
     <string name="woopos_refund_review_remaining_items_button">Review remaining items</string>
@@ -4553,7 +4573,6 @@
     <string name="woopos_eligibility_screen_unable_to_load">Unable to load</string>
 
     <string name="woopos_scanning_setup_dialog_content_description">Scanner setup dialog</string>
-    <string name="woopos_scanning_setup_phone_title">Barcode scanner</string>
     <string name="woopos_scanning_setup_barcode_content_description">Barcode</string>
     <string name="woopos_scanning_setup_device_selection_title">Set up a barcode scanner</string>
     <string name="woopos_scanning_setup_device_selection_message">Select a model from the list:</string>
@@ -4573,7 +4592,7 @@
     <string name="woopos_scanning_setup_info_bullet_2">Scan barcodes while on the item list to add products to the cart.</string>
     <string name="woopos_scanning_setup_info_bullet_3">Ensure the search field is not enabled while scanning barcodes.</string>
     <string name="woopos_scanning_setup_info_text">Barcode scanner may hide keyboard. Tap keyboard icon or enable in OS settings under \"Physical Keyboard\"</string>
-    <string name="woopos_scanning_setup_barcodes_on_products_title">How to set up barcodes on products</string>
+    <string name="woopos_scanning_setup_barcodes_on_products_header_title">Barcodes on products</string>
     <string name="woopos_scanning_setup_barcodes_on_products_message">You can set up barcodes in the GTIN, UPC, EAN, ISBN field in the product\'s inventory tab. For more details</string>
     <string name="woopos_scanning_setup_visit_documentation">visit the documentation</string>
     <string name="woopos_scanning_setup_barcodes_on_products_image_description">Barcode setup inventory example</string>
@@ -4584,10 +4603,9 @@
     <string name="woopos_scanning_setup_scan_failed_title">Scanning issue found</string>
     <string name="woopos_scanning_setup_scan_failed_message">Please check the scanner’s manual and reset it to factory settings, then retry the setup flow.</string>
     <string name="woopos_scanning_setup_button_next">Next</string>
-    <string name="woopos_scanning_setup_button_back">Back</string>
     <string name="woopos_scanning_setup_button_retry">Retry</string>
     <string name="woopos_scanning_setup_button_done">Done</string>
-    <string name="woopos_scanning_setup_software_keyboard_title">Show the On-Screen Keyboard</string>
+    <string name="woopos_scanning_setup_software_keyboard_header_title">On-screen keyboard</string>
     <string name="woopos_scanning_setup_software_keyboard_message">Android treats barcode scanners as physical keyboards, which may hide your on-screen keyboard. Let\'s check:</string>
     <string name="woopos_scanning_setup_software_keyboard_message_two">If the keyboard is not visible, try these options:</string>
     <string name="woopos_scanning_setup_software_keyboard_hint">Tap here to test keyboard visibility</string>
@@ -4666,7 +4684,6 @@
     <string name="woopos_card_reader_update_battery_low_message_with_level">The reader battery is at %d%%, which is too low to install this update. Please charge your reader to at least 50%% and try again.</string>
 
     <string name="woopos_receipt_printer_setup_dialog_background_content_description">Receipt printer setup dialog</string>
-    <string name="woopos_receipt_printer_setup_phone_title">Receipt printer</string>
     <string name="woopos_receipt_printer_setup_searching_title">Searching for printers</string>
     <string name="woopos_receipt_printer_setup_searching_message">Make sure your printer is turned on</string>
     <string name="woopos_receipt_printer_setup_found_title">Found %1$s</string>
@@ -4695,7 +4712,6 @@
     <string name="woopos_receipt_printer_setup_grant_permission_button">Grant permission</string>
     <string name="woopos_receipt_printer_setup_bluetooth_permission_denied_message">Bluetooth access is turned off. Tap Open Settings and allow Nearby devices, then come back to search for your printer.</string>
     <string name="woopos_receipt_printer_setup_open_settings_button">Open Settings</string>
-    <string name="woopos_receipt_printer_setup_cancel_button">Cancel</string>
 
     <string name="woopos_print_receipt_failure_dialog_background_content_description">Receipt printing failed dialog</string>
     <string name="woopos_print_receipt_failure_paper_empty_title">Check the printer paper</string>

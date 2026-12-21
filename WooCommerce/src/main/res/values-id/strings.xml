@@ -4439,4 +4439,14 @@ Language: id
     <plurals name="woopos_security_minutes">
         <item quantity="other">%1$d menit</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">Pengaturan</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">Penyematan aplikasi</string>
+    <string name="woopos_app_pinning_illustration_search_results">Hasil pencarian</string>
+    <string name="woopos_app_pinning_illustration_more_security">Keamanan dan privasi lebih lanjut</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">Gunakan penyematan aplikasi</string>
+    <string name="woopos_app_pinning_illustration_on">Aktif</string>
+    <string name="woopos_app_pinning_illustration_off">Nonaktif</string>
+    <string name="woopos_app_pinning_illustration_app_info">Info aplikasi</string>
+    <string name="woopos_app_pinning_illustration_split_screen">Layar terpisah</string>
+    <string name="woopos_app_pinning_illustration_pin">Sematkan</string>
 </resources>

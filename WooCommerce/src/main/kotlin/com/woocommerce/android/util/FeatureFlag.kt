@@ -32,4 +32,6 @@ enum class FeatureFlag(
     LOGGED_OUT_FF_PANEL("logged_out_ff_panel", localValue = PackageUtils.isDebugBuild()),
     AI_ASSISTANT("woo_mobile_ai_assistant"),
     QR_LOGIN("woo_qr_code_login"),
+    ANALYTICS_CARDS_REDESIGN("woo_analytics_cards_redesign", localValue = false),
+    WOO_ORDER_SHIPPING_ZONE_METHODS("woo_order_shipping_zone_methods"),
 }

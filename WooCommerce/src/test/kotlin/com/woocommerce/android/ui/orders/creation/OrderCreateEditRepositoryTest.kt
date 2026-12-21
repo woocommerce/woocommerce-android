@@ -20,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -459,5 +460,32 @@ class OrderCreateEditRepositoryTest : BaseUnitTest() {
 
             // THEN
             verify(refreshProductsSignal, never()).notifyProductsChanged(any())
+        }
+
+    @Test
+    fun `given a shipping line with an instance id, when createOrUpdateOrder, then the request sends it`() =
+        testBlocking {
+            // GIVEN
+            whenever(orderUpdateStore.createOrder(any(), any(), anyOrNull()))
+                .thenReturn(WooResult(OrderTestUtils.generateOrder()))
+            val order = Order.getEmptyOrder(Date(), Date()).copy(
+                shippingLines = listOf(
+                    Order.ShippingLine(
+                        methodId = "flat_rate",
+                        methodTitle = "2-Day",
+                        total = BigDecimal(35)
+                    ).copy(instanceId = "3")
+                )
+            )
+
+            // WHEN
+            sut.createOrUpdateOrder(order, source = OrderCreationSource.STORE_MANAGEMENT)
+
+            // THEN
+            val captor = argumentCaptor<UpdateOrderRequest>()
+            verify(orderUpdateStore).createOrder(any(), captor.capture(), anyOrNull())
+            val shippingLine = captor.firstValue.shippingLines?.single()
+            assertThat(shippingLine?.methodId).isEqualTo("flat_rate")
+            assertThat(shippingLine?.instanceId).isEqualTo("3")
         }
 }
