@@ -51,6 +51,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     controllerFactory: WooPosCardReaderConnectionControllerFactory,
     private val accessSession: WooPosAccessSession,
     private val autoLock: WooPosAutoLock,
+    private val menuAvailability: WooPosMenuAvailability,
     couponCreationAvailability: WooPosCouponCreationAvailability,
 ) : ViewModel() {
 
@@ -77,7 +78,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                 if (accessSession.isEnabled) hideMenu()
             }
         }
-        viewModelScope.launch { autoLock.isCapturingPayment.collect { hideMenu() } }
+        viewModelScope.launch { menuAvailability.isOrdersEnabled.collect { hideMenu() } }
         viewModelScope.launch {
             effectiveReaderStatusProvider.flow
                 .flatMapLatest { effective ->
@@ -251,7 +252,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         add(Menu.MenuItem.Exit)
     }
 
-    private fun ordersMenuItem() = Menu.MenuItem.Orders(enabled = !autoLock.isCapturingPayment.value)
+    private fun ordersMenuItem() = Menu.MenuItem.Orders(enabled = menuAvailability.isOrdersEnabled.value)
 
     private fun lockMenuItem(): Menu.MenuItem.Lock? =
         if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null

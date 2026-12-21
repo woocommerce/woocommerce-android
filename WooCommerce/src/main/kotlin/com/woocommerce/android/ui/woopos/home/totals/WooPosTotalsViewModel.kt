@@ -45,6 +45,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData.CouponInfo
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosMenuAvailability
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentFailed
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentInProgress
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Totals
@@ -110,6 +111,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private val remoteReaderPaymentFlow: WooPosRemoteReaderPaymentFlow,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
     private val autoLock: WooPosAutoLock,
+    private val menuAvailability: WooPosMenuAvailability,
     private val accessSession: WooPosAccessSession,
     printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory,
     savedState: SavedStateHandle,
@@ -205,7 +207,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             uiState.map { isCapturingPayment(it) }.distinctUntilChanged().collect {
-                autoLock.onPaymentCapturingChanged(paymentOwner, it)
+                menuAvailability.onPaymentCapturingChanged(it)
             }
         }
     }
@@ -1144,7 +1146,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     override fun onCleared() {
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
-        autoLock.onPaymentCapturingChanged(paymentOwner, isCapturing = false)
+        menuAvailability.onPaymentCapturingChanged(isCapturing = false)
         if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()
