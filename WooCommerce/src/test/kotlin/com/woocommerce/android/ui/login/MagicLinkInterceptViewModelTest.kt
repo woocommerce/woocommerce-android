@@ -277,6 +277,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             viewModel.handleMagicLink(AUTH_TOKEN, flow = null, wasLinkAdmittedBeforeRestart = false)
 
             assertThat(viewModel.viewState.value).isEqualTo(ViewState.ConfirmAccount(ACCOUNT))
+            verify(analyticsTrackerWrapper).track(AnalyticsEvent.LOGIN_MAGIC_LINK_ACCOUNT_CONFIRMATION_SHOWN)
             verify(magicLinkInterceptRepository, never()).updateMagicLinkAuthToken(AUTH_TOKEN)
             verify(appPrefsWrapper, never()).clearLoginMagicLinkRequest()
         }
@@ -582,6 +583,7 @@ class MagicLinkInterceptViewModelTest : BaseUnitTest() {
             }
             assertThat(events.last()).isEqualTo(MagicLinkInterceptViewModel.OpenSitePicker)
             verify(loginAnalyticsListener).trackAnalyticsSignIn(true)
+            verify(analyticsTrackerWrapper, never()).track(AnalyticsEvent.LOGIN_MAGIC_LINK_ACCOUNT_CONFIRMATION_SHOWN)
         }
 
     @Test

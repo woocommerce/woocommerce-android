@@ -146,6 +146,7 @@ class MagicLinkInterceptViewModel @Inject constructor(
         if (isLoginMagicLinkRequestValid() && account.matchesIdentifier(requestedAccount)) {
             admitLoggedOutAndStoreToken(token, clearPendingLoginRequest = true)
         } else {
+            analyticsTrackerWrapper.track(AnalyticsEvent.LOGIN_MAGIC_LINK_ACCOUNT_CONFIRMATION_SHOWN)
             _viewState.value = ViewState.ConfirmAccount(account)
         }
     }
