@@ -8,10 +8,12 @@ import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.analytics.ranges.dayCount
 import com.woocommerce.android.ui.analytics.ranges.revenueStatsGranularity
+import com.woocommerce.android.ui.analytics.ranges.sumsVisitorsByInterval
 import com.woocommerce.android.ui.analytics.ranges.visitorStatsGranularity
 import com.woocommerce.android.ui.analytics.ranges.visitorSummaryStatsGranularity
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository.StatsException
+import com.woocommerce.android.ui.dashboard.data.totalVisitors
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PluginNotActive
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.PreviousRevenueStats
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult.RevenueStatsError
@@ -191,25 +193,29 @@ class GetStats @Inject constructor(
     ): Flow<LoadStatsResult> {
         // Visitor stats are only available for Jetpack connected sites
         return when (selectedSite.connectionType) {
-            SiteConnectionType.Jetpack -> combine(
-                totalVisitorStats(rangeSelection, forceRefresh),
-                individualVisitorStats(rangeSelection, forceRefresh)
-            ) { total, individual ->
-                if (total.isFailure || individual.isFailure) {
-                    VisitorsStatsError
-                } else {
-                    val individualStats = individual.getOrThrow()
-                    val totalStats = total.getOrThrow()
-                    val noIndividualStatsdData = individualStats.isOutdated && individualStats.value.isEmpty()
-                    val noTotalStatsData = totalStats.isOutdated && totalStats.value == null
-                    if (noIndividualStatsdData && noTotalStatsData) {
-                        LoadStatsResult.VisitorStatsLoading
+            SiteConnectionType.Jetpack -> if (rangeSelection.sumsVisitorsByInterval) {
+                summedVisitorStats(rangeSelection, forceRefresh)
+            } else {
+                combine(
+                    totalVisitorStats(rangeSelection, forceRefresh),
+                    individualVisitorStats(rangeSelection, forceRefresh)
+                ) { total, individual ->
+                    if (total.isFailure || individual.isFailure) {
+                        VisitorsStatsError
                     } else {
-                        VisitorsStatsSuccess(
-                            stats = individualStats.value,
-                            totalVisitorCount = totalStats.value,
-                            isOutdated = individualStats.isOutdated || totalStats.isOutdated
-                        )
+                        val individualStats = individual.getOrThrow()
+                        val totalStats = total.getOrThrow()
+                        val noIndividualStatsdData = individualStats.isOutdated && individualStats.value.isEmpty()
+                        val noTotalStatsData = totalStats.isOutdated && totalStats.value == null
+                        if (noIndividualStatsdData && noTotalStatsData) {
+                            LoadStatsResult.VisitorStatsLoading
+                        } else {
+                            VisitorsStatsSuccess(
+                                stats = individualStats.value,
+                                totalVisitorCount = totalStats.value,
+                                isOutdated = individualStats.isOutdated || totalStats.isOutdated
+                            )
+                        }
                     }
                 }
             }
@@ -218,6 +224,35 @@ class GetStats @Inject constructor(
                 flowOf(VisitorStatUnavailable)
             } ?: emptyFlow()
         }
+    }
+
+    private fun summedVisitorStats(
+        rangeSelection: StatsTimeRangeSelection,
+        forceRefresh: Boolean
+    ): Flow<LoadStatsResult> = flow {
+        val savedStats = statsRepository.getNewVisitorStats(
+            range = rangeSelection.currentRange,
+            granularity = rangeSelection.visitorStatsGranularity,
+            site = selectedSite.get()
+        ).getOrNull()
+
+        // Nothing saved means not loaded yet, so it must not show as 0 visitors
+        if (savedStats.isNullOrEmpty()) {
+            emit(LoadStatsResult.VisitorStatsLoading)
+        } else {
+            emit(VisitorsStatsSuccess(savedStats, savedStats.totalVisitors(), isOutdated = forceRefresh))
+        }
+
+        emit(
+            statsRepository.fetchVisitorStats(
+                range = rangeSelection.currentRange,
+                granularity = rangeSelection.visitorStatsGranularity,
+                forced = forceRefresh
+            ).fold(
+                onSuccess = { VisitorsStatsSuccess(it, it.totalVisitors()) },
+                onFailure = { VisitorsStatsError }
+            )
+        )
     }
 
     private fun individualVisitorStats(

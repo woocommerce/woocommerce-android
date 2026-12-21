@@ -7,6 +7,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
+import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.data.StatsRepository.StatsException
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
@@ -41,6 +42,7 @@ import org.wordpress.android.fluxc.model.settings.WCAnalyticsOrderDateType
 import org.wordpress.android.fluxc.store.WCStatsStore.OrderStatsError
 import org.wordpress.android.fluxc.store.WCStatsStore.OrderStatsErrorType.GENERIC_ERROR
 import org.wordpress.android.fluxc.store.WCStatsStore.OrderStatsErrorType.PLUGIN_NOT_ACTIVE
+import org.wordpress.android.fluxc.store.WCStatsStore.StatsGranularity
 import java.time.LocalDate
 import java.util.Calendar
 import java.util.Date
@@ -670,6 +672,130 @@ class GetStatsTest : BaseUnitTest() {
             verify(statsRepository).fetchRevenueStats(eq(previousRange), any(), eq(false), any(), anyOrNull())
         }
 
+    @Test
+    fun `given a quarter range, when get stats, then emits the sum of the saved and the fetched months`() =
+        testBlocking {
+            // GIVEN
+            givenGetNewVisitorStats(Result.success(SAVED_VISITOR_STATS))
+
+            QUARTER_TYPES.forEach { type ->
+                // WHEN
+                val results = getStats(refresh = true, selectedRange = givenFixedRange(type)).toList()
+
+                // THEN
+                assertThat(results.filterVisitorResults()).describedAs(type.name).containsExactly(
+                    GetStats.LoadStatsResult.VisitorsStatsSuccess(
+                        SAVED_VISITOR_STATS,
+                        SAVED_VISITOR_STATS_SUM,
+                        isOutdated = true
+                    ),
+                    GetStats.LoadStatsResult.VisitorsStatsSuccess(ANY_VISITOR_STATS, ANY_VISITOR_STATS_SUM)
+                )
+            }
+        }
+
+    @Test
+    fun `given a quarter range, when get stats, then fetches the months once and never the summary`() =
+        testBlocking {
+            QUARTER_TYPES.forEach { type ->
+                // GIVEN
+                val selectedRange = givenFixedRange(type)
+
+                // WHEN
+                getStats(refresh = true, selectedRange = selectedRange).collect()
+
+                // THEN
+                verify(statsRepository, times(1))
+                    .fetchVisitorStats(selectedRange.currentRange, StatsGranularity.MONTHS, true)
+            }
+            verify(statsRepository, times(QUARTER_TYPES.size)).fetchVisitorStats(any(), any(), any())
+            verify(statsRepository, never()).getTotalVisitorStats(any(), any())
+            verify(statsRepository, never()).fetchTotalVisitorStats(any(), any(), any())
+        }
+
+    @Test
+    fun `given a quarter range with no saved months, when get stats, then emits loading before the fetched sum`() =
+        testBlocking {
+            // GIVEN
+            givenGetNewVisitorStats(Result.success(emptyMap()))
+
+            QUARTER_TYPES.forEach { type ->
+                // WHEN
+                val results = getStats(refresh = false, selectedRange = givenFixedRange(type)).toList()
+
+                // THEN
+                assertThat(results.filterVisitorResults()).describedAs(type.name).containsExactly(
+                    GetStats.LoadStatsResult.VisitorStatsLoading,
+                    GetStats.LoadStatsResult.VisitorsStatsSuccess(ANY_VISITOR_STATS, ANY_VISITOR_STATS_SUM)
+                )
+            }
+        }
+
+    @Test
+    fun `given a quarter range and a visitor stats error, when get stats, then emits visitor stats error last`() =
+        testBlocking {
+            // GIVEN
+            givenFetchVisitorStats(Result.failure(StatsException(GENERIC_ORDER_STATS_ERROR)))
+
+            QUARTER_TYPES.forEach { type ->
+                // WHEN
+                val results = getStats(refresh = true, selectedRange = givenFixedRange(type)).toList()
+
+                // THEN
+                assertThat(results.filterVisitorResults().last()).describedAs(type.name)
+                    .isEqualTo(GetStats.LoadStatsResult.VisitorsStatsError)
+            }
+        }
+
+    @Test
+    fun `given a quarter range, when get stats with refresh, then updates the last visitors update once`() =
+        testBlocking {
+            QUARTER_TYPES.forEach { type ->
+                // GIVEN
+                val selectedRange = givenFixedRange(type)
+
+                // WHEN
+                getStats(refresh = true, selectedRange = selectedRange).collect()
+
+                // THEN
+                verify(analyticsUpdateDataStore, times(1))
+                    .storeLastAnalyticsUpdate(selectedRange, AnalyticsUpdateDataStore.AnalyticData.VISITORS)
+            }
+        }
+
+    @Test
+    fun `given any range, when get stats, then ends with revenue and visitor stats success`() =
+        testBlocking {
+            SelectionType.entries.forEach { type ->
+                // GIVEN
+                val selectedRange = when (type) {
+                    SelectionType.CUSTOM -> givenCustomRange(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 3))
+                    else -> givenFixedRange(type)
+                }
+                val expectedTotal = when (type) {
+                    SelectionType.CUSTOM -> null
+                    in QUARTER_TYPES -> ANY_VISITOR_STATS_SUM
+                    else -> ANY_TOTAL_VISITOR_COUNT
+                }
+
+                // WHEN
+                val results = getStats(refresh = true, selectedRange = selectedRange).toList()
+
+                // THEN
+                val visitorResults = results.filterVisitorResults()
+                assertThat((results - visitorResults.toSet()).last()).describedAs(type.name)
+                    .isEqualTo(GetStats.LoadStatsResult.RevenueStatsSuccess(ANY_REVENUE_STATS))
+                assertThat(visitorResults.last()).describedAs(type.name)
+                    .isEqualTo(GetStats.LoadStatsResult.VisitorsStatsSuccess(ANY_VISITOR_STATS, expectedTotal))
+            }
+        }
+
+    private fun List<GetStats.LoadStatsResult>.filterVisitorResults() = filter {
+        it is GetStats.LoadStatsResult.VisitorsStatsSuccess ||
+            it is GetStats.LoadStatsResult.VisitorsStatsError ||
+            it is GetStats.LoadStatsResult.VisitorStatsLoading
+    }
+
     private suspend fun getStatsWithPreviousPeriod() = getStats(
         refresh = false,
         selectedRange = ANY_STATS_RANGE_SELECTION,
@@ -754,6 +880,13 @@ class GetStatsTest : BaseUnitTest() {
         locale = Locale.US
     )
 
+    private fun givenFixedRange(selectionType: SelectionType) = StatsTimeRangeSelection.build(
+        selectionType = selectionType,
+        referenceDate = LocalDate.of(2026, 12, 20).toEpochDay().toDateAtStartOfDay(),
+        calendar = Calendar.getInstance(),
+        locale = Locale.US
+    )
+
     private companion object {
         const val ANY_ERROR_MESSAGE = "Error message"
         val GENERIC_ORDER_STATS_ERROR = OrderStatsError(GENERIC_ERROR, ANY_ERROR_MESSAGE)
@@ -780,6 +913,10 @@ class GetStatsTest : BaseUnitTest() {
             "2020-11-01" to 3,
             "2020-12-01" to 4
         )
+        const val ANY_VISITOR_STATS_SUM = 8
         const val ANY_TOTAL_VISITOR_COUNT = 4
+        val SAVED_VISITOR_STATS = mapOf("2020-10-01" to 10, "2020-11-01" to 20)
+        const val SAVED_VISITOR_STATS_SUM = 30
+        val QUARTER_TYPES = listOf(SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE)
     }
 }
