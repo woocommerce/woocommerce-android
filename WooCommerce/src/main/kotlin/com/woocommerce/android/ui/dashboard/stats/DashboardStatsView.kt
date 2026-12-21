@@ -231,12 +231,13 @@ class DashboardStatsView @JvmOverloads constructor(
 
     private fun getChartXAxisLabelCount(): Int {
         val resId = when (statsTimeRangeSelection.selectionType) {
-            SelectionType.TODAY -> R.integer.stats_label_count_days
-            SelectionType.WEEK_TO_DATE -> R.integer.stats_label_count_weeks
-            SelectionType.MONTH_TO_DATE -> R.integer.stats_label_count_months
-            SelectionType.YEAR_TO_DATE -> R.integer.stats_label_count_years
+            SelectionType.TODAY, SelectionType.YESTERDAY -> R.integer.stats_label_count_days
+            SelectionType.LAST_WEEK, SelectionType.WEEK_TO_DATE -> R.integer.stats_label_count_weeks
+            SelectionType.LAST_MONTH, SelectionType.MONTH_TO_DATE -> R.integer.stats_label_count_months
+            SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE,
+            SelectionType.LAST_YEAR, SelectionType.YEAR_TO_DATE -> R.integer.stats_label_count_years
+
             SelectionType.CUSTOM -> R.integer.stats_label_count_custom_range
-            else -> error("Unsupported range value used in my store tab: ${statsTimeRangeSelection.selectionType}")
         }
         val chartRevenueStatsSize = chartRevenueStats.keys.size
         val barLabelCount = context.resources.getInteger(resId)
@@ -642,16 +643,20 @@ class DashboardStatsView @JvmOverloads constructor(
      * To add scrubbing interaction, we are converting the [visitorStats] date format to [chartRevenueStats] date format
      * [StatsGranularity.WEEKS] format is the same for both
      * [StatsGranularity.MONTHS] format is the same for both
-     * [StatsGranularity.YEARS] visitor stats date format (yyyy-MM-dd) to yyyy-MM
+     * [StatsGranularity.YEARS] visitor stats date format (yyyy-MM-dd) to yyyy-MM, also for the quarter ranges
      * [StatsGranularity.DAYS] format is the same for both
      */
     private fun getFormattedVisitorStats(visitorStats: Map<String, Int>): Map<String, Int> {
-        return if (statsTimeRangeSelection.selectionType == SelectionType.YEAR_TO_DATE) {
-            visitorStats.mapKeys {
+        return when (statsTimeRangeSelection.selectionType) {
+            SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE,
+            SelectionType.LAST_YEAR, SelectionType.YEAR_TO_DATE -> visitorStats.mapKeys {
                 dateUtils.getYearMonthString(it.key) ?: it.key.take("yyyy-MM".length)
             }
-        } else {
-            visitorStats
+
+            SelectionType.TODAY, SelectionType.YESTERDAY,
+            SelectionType.LAST_WEEK, SelectionType.WEEK_TO_DATE,
+            SelectionType.LAST_MONTH, SelectionType.MONTH_TO_DATE,
+            SelectionType.CUSTOM -> visitorStats
         }
     }
 
@@ -717,35 +722,41 @@ class DashboardStatsView @JvmOverloads constructor(
 
         private fun getEntryValueForFirstItemOfXAxis(dateString: String): String {
             return when (statsTimeRangeSelection.selectionType) {
-                SelectionType.TODAY -> dateUtils.getShortHourString(dateString).orEmpty()
-                SelectionType.WEEK_TO_DATE -> dateUtils.getShortMonthDayString(dateString).orEmpty()
-                SelectionType.MONTH_TO_DATE -> dateUtils.getShortMonthDayString(dateString).orEmpty()
-                SelectionType.YEAR_TO_DATE -> dateUtils.getShortMonthString(dateString).orEmpty()
+                SelectionType.TODAY, SelectionType.YESTERDAY -> dateUtils.getShortHourString(dateString).orEmpty()
+                SelectionType.LAST_WEEK, SelectionType.WEEK_TO_DATE,
+                SelectionType.LAST_MONTH, SelectionType.MONTH_TO_DATE ->
+                    dateUtils.getShortMonthDayString(dateString).orEmpty()
+
+                SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE,
+                SelectionType.LAST_YEAR, SelectionType.YEAR_TO_DATE ->
+                    dateUtils.getShortMonthString(dateString).orEmpty()
+
                 SelectionType.CUSTOM -> error("Custom range is unsupported to set a special x axis label")
-                else -> error("Unsupported range value used in my store tab: ${statsTimeRangeSelection.selectionType}")
             }.also { result -> trackUnexpectedFormat(result, dateString) }
         }
 
         /**
          * Displays the x-axis labels in the following format based on [SelectionType]
-         * [SelectionType.TODAY] would be 7am, 8am, 9am
-         * [SelectionType.WEEK_TO_DATE] would be 7am, 8am, 9am
-         * [SelectionType.MONTH_TO_DATE] would be Aug 31, Sept 1, 2, 3
-         * [SelectionType.YEAR_TO_DATE] would be Aug 1, 2, 3
+         * [SelectionType.TODAY] and [SelectionType.YESTERDAY] would be 7am, 8am, 9am
+         * [SelectionType.WEEK_TO_DATE] and [SelectionType.LAST_WEEK] would be 30, 31, Sep 1, 2
+         * [SelectionType.MONTH_TO_DATE] and [SelectionType.LAST_MONTH] would be 1, 2, 3
+         * [SelectionType.YEAR_TO_DATE], [SelectionType.LAST_YEAR], [SelectionType.QUARTER_TO_DATE] and
+         * [SelectionType.LAST_QUARTER] would be Jul, Aug, Sep
          * [SelectionType.CUSTOM] Any of the above formats depending on the custom range length
          */
         private fun getAxisLabelFromRangeType(dateString: String): String {
             return when (statsTimeRangeSelection.selectionType) {
-                SelectionType.TODAY -> dateUtils.getShortHourString(dateString).orEmpty()
-                SelectionType.WEEK_TO_DATE -> getWeekLabelValue(dateString)
-                SelectionType.MONTH_TO_DATE -> dateUtils.getDayString(dateString).orEmpty()
-                SelectionType.YEAR_TO_DATE -> dateUtils.getShortMonthString(dateString).orEmpty()
+                SelectionType.TODAY, SelectionType.YESTERDAY -> dateUtils.getShortHourString(dateString).orEmpty()
+                SelectionType.LAST_WEEK, SelectionType.WEEK_TO_DATE -> getWeekLabelValue(dateString)
+                SelectionType.LAST_MONTH, SelectionType.MONTH_TO_DATE -> dateUtils.getDayString(dateString).orEmpty()
+                SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE,
+                SelectionType.LAST_YEAR, SelectionType.YEAR_TO_DATE ->
+                    dateUtils.getShortMonthString(dateString).orEmpty()
+
                 SelectionType.CUSTOM -> getDisplayDateForGranularity(
                     dateString,
                     statsTimeRangeSelection.revenueStatsGranularity
                 )
-
-                else -> error("Unsupported range value used in my store tab: ${statsTimeRangeSelection.selectionType}")
             }.also { result -> trackUnexpectedFormat(result, dateString) }
         }
 
