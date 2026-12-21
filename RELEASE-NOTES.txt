@@ -20,7 +20,7 @@
 - [**] Orders: when adding shipping to an order, you can now pick the shipping methods set up in your store's shipping zones, with their name and amount filled in [https://github.com/woocommerce/woocommerce-android/pull/17046]
 - [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
-- [Internal] [POS] The local catalog and its sync request only the product and variation fields POS reads [https://github.com/woocommerce/woocommerce-android/pull/17111]
+- [Internal] [POS] The local catalog is requested with the same fields as on iOS, so a store using POS on both platforms generates one catalog file instead of two [https://github.com/woocommerce/woocommerce-android/pull/17109]
 - [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
 
 
