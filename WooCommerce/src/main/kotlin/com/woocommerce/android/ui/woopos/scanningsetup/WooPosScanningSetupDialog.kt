@@ -146,9 +146,10 @@ fun WooPosScanningSetupDialog(
 
         Box(
             modifier = Modifier.listenForBarcodes(
-                { barcodeResult ->
+                onBarcodeEvent = { barcodeResult ->
                     viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
-                }
+                },
+                enabled = state.currentStep != ScanningSetupStep.SoftwareKeyboardSetup,
             ),
             propagateMinConstraints = true,
         ) {
