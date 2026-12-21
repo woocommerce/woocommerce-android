@@ -73,6 +73,7 @@ class OrderDetailUiMapper @Inject constructor(
         val viewState = raw.viewState
         val format = currencyFormatter.buildBigDecimalFormatter(order.currency)
         return OrderDetailContentUiState(
+            orderId = order.id,
             header = header(order),
             orderStatus = viewState.orderStatus?.let {
                 OrderDetailStatusUiState(statusLabel = it.label, statusKey = it.statusKey)

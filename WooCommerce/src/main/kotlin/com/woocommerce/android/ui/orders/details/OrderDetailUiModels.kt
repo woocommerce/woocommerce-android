@@ -36,6 +36,7 @@ sealed interface OrderDetailScreenState {
 
 @Immutable
 data class OrderDetailContentUiState(
+    val orderId: Long = 0L,
     val header: OrderDetailHeaderUiState,
     val orderStatus: OrderDetailStatusUiState?,
     val isAiThankYouNoteVisible: Boolean,

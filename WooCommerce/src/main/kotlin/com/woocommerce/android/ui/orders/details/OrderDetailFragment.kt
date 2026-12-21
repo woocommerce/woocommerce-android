@@ -16,7 +16,10 @@ import androidx.core.view.ViewCompat
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.hilt.navigation.fragment.hiltNavGraphViewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.google.android.material.snackbar.Snackbar
@@ -32,7 +35,6 @@ import com.woocommerce.android.extensions.handleNotice
 import com.woocommerce.android.extensions.handleResult
 import com.woocommerce.android.extensions.isTwoPanesShouldBeUsed
 import com.woocommerce.android.extensions.navigateBackWithResult
-import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.extensions.windowWidthSizeClass
 import com.woocommerce.android.model.OrderNote
 import com.woocommerce.android.model.OrderShipmentTracking
@@ -77,6 +79,10 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.widgets.AppRatingDialog
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -246,14 +252,27 @@ class OrderDetailFragment : BaseFragment() {
     }
 
     private fun setupObservers(viewModel: OrderDetailViewModel) {
-        viewModel.viewStateData.observe(viewLifecycleOwner) { old, new ->
-            new.orderInfo?.order?.id?.takeIfNotEqualTo(old?.orderInfo?.order?.id) {
-                if (requireContext().isTwoPanesShouldBeUsed) {
-                    orderEditingViewModel.setOrderId(it)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.uiState
+                        .map { (it.screenState as? OrderDetailScreenState.Content)?.sections?.orderId }
+                        .filterNotNull()
+                        .distinctUntilChanged()
+                        .collect { orderId ->
+                            if (requireContext().isTwoPanesShouldBeUsed) {
+                                orderEditingViewModel.setOrderId(orderId)
+                            }
+                        }
                 }
-            }
-            new.toolbarTitle.takeIfNotEqualTo(old?.toolbarTitle) {
-                screenTitle = it
+                launch {
+                    viewModel.uiState
+                        .map { it.toolbar.title }
+                        .distinctUntilChanged()
+                        .collect { title ->
+                            if (title != screenTitle) screenTitle = title
+                        }
+                }
             }
         }
 
