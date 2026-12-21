@@ -13,8 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.res.painterResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
@@ -56,7 +55,7 @@ fun WooPosParkedCartImageGrid(
                         WooPosItemImage(
                             imageUrl = tiles[index],
                             modifier = tileModifier,
-                            placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                            placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
                             placeholderIconSize = WooPosIconSize.Small.value,
                         )
                     } else {
