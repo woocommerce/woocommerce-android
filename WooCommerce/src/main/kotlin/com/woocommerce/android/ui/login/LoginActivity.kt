@@ -755,6 +755,10 @@ class LoginActivity :
     }
 
     override fun showMagicLinkSentScreen(email: String?, fallbackButton: MagicLinkFallbackButton) {
+        email?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            appPrefsWrapper.loginMagicLinkRequestedAt = System.currentTimeMillis()
+            appPrefsWrapper.loginMagicLinkRequestedAccount = it
+        }
         val loginMagicLinkSentFragment = LoginMagicLinkSentImprovedFragment.newInstance(email, fallbackButton)
         changeFragment(loginMagicLinkSentFragment, true, LoginMagicLinkSentImprovedFragment.TAG, false)
     }
