@@ -14,6 +14,8 @@ data class ShippingLine(
     val methodId: String? = null,
     @SerializedName("method_title")
     val methodTitle: String? = null,
+    @SerializedName("instance_id")
+    val instanceId: String? = null,
     @SerializedName("taxes")
     val taxes: List<WCLineTaxEntry>? = null,
 )

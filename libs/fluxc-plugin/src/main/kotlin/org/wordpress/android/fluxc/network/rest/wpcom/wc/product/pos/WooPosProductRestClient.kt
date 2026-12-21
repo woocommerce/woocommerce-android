@@ -23,14 +23,12 @@ class WooPosProductRestClient @Inject constructor(
     private val wooNetwork: WooNetwork,
 ) {
     companion object {
+        // Only the fields POS reads. Every extra field makes the catalog file and sync responses bigger.
         private const val PRODUCT_FIELDS = "id,name,sku,global_unique_id,type,price,downloadable," +
-            "images,attributes,parent_id,status,regular_price,sale_price,on_sale,description," +
-            "short_description,manage_stock,stock_quantity,stock_status,backorders_allowed," +
-            "backordered,categories,tags,date_modified"
+            "images,attributes,parent_id,status,description,short_description"
 
         private const val VARIATIONS_FIELDS = "id,parent_id,description,sku,global_unique_id,status,price," +
-            "regular_price,sale_price,date_modified,stock_quantity,stock_status,manage_stock," +
-            "backordered,attributes,image,downloadable,name,type"
+            "attributes,image,downloadable,name,type"
 
         private val SECONDS_PER_HOUR = 1.hours.inWholeSeconds
 

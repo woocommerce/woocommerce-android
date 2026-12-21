@@ -1,6 +1,5 @@
 package com.woocommerce.android.background
 
-import com.woocommerce.android.model.AnalyticsCards
 import com.woocommerce.android.ui.dashboard.stats.GetSelectedRangeForDashboardStats
 import com.woocommerce.android.ui.dashboard.topperformers.GetSelectedRangeForTopPerformers
 import kotlinx.coroutines.async
@@ -19,13 +18,12 @@ class UpdateAnalyticsDashboardRangeSelections @Inject constructor(
             getSelectedRangeForTopPerformers.invoke().first().let { add(it) }
             getSelectedRangeForDashboardStats.invoke().first().let { add(it) }
         }
-        val forceCardUpdates = listOf(AnalyticsCards.Products, AnalyticsCards.Revenue, AnalyticsCards.Session)
         return coroutineScope {
             val asyncCalls = dashboardRangeSelections.map { selectedRange ->
                 async {
                     updateAnalyticsData(
                         selectedRange = selectedRange,
-                        forceCardUpdates = forceCardUpdates
+                        forceCardUpdates = UpdateAnalyticsDataByRangeSelection.DASHBOARD_CARDS
                     )
                 }
             }
