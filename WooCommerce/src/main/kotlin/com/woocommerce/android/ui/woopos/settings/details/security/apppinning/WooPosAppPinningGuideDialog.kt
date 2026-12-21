@@ -47,6 +47,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialog
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPageIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
@@ -136,18 +137,20 @@ private fun GuideContent(
             )
             SlideCaption(slide)
         }
-        if (slide.next == null) {
-            WooPosButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.done),
-                onClick = onClose,
-            )
-        } else {
-            WooPosOutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.woopos_app_pinning_guide_open_settings),
-                onClick = { context.openDeviceSettings() },
-            )
+        WooPosModalStepTransition(step = slide.next == null, label = "appPinningGuideButton") { isLastSlide ->
+            if (isLastSlide) {
+                WooPosButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.done),
+                    onClick = onClose,
+                )
+            } else {
+                WooPosOutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.woopos_app_pinning_guide_open_settings),
+                    onClick = { context.openDeviceSettings() },
+                )
+            }
         }
     }
 }
@@ -213,19 +216,23 @@ private fun SlideArrow(
 private fun SlideCaption(slide: WooPosAppPinningGuideSlide) {
     Box(contentAlignment = Alignment.TopCenter) {
         WooPosAppPinningGuideSlide.entries.forEach { page ->
-            WooPosText(
-                text = stringResource(page.caption),
-                style = WooPosTypography.BodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = if (page == slide) {
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                } else {
-                    Modifier.alpha(0f).clearAndSetSemantics { }
-                },
-            )
+            SlideCaptionText(page, Modifier.alpha(0f).clearAndSetSemantics { })
+        }
+        WooPosModalStepTransition(step = slide, label = "appPinningGuideCaption") { page ->
+            SlideCaptionText(page, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
+}
+
+@Composable
+private fun SlideCaptionText(slide: WooPosAppPinningGuideSlide, modifier: Modifier) {
+    WooPosText(
+        text = stringResource(slide.caption),
+        style = WooPosTypography.BodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
 }
 
 private val WooPosAppPinningGuideSlide.caption: Int
