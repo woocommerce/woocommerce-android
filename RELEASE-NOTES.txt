@@ -21,7 +21,7 @@
 - [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
 - [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
-- [**] [POS] Orders is now disabled while a card payment is processing. Opening it used to leave the paid items in the cart, so the shopper could be charged twice [https://github.com/woocommerce/woocommerce-android/pull/17119]
+- [**] [POS] The menu is now disabled while a card payment is processing. Opening Orders from it used to leave the paid items in the cart, so the shopper could be charged twice [https://github.com/woocommerce/woocommerce-android/pull/17119]
 
 
 26.3
