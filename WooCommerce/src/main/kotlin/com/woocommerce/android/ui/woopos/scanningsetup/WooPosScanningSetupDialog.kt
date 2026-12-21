@@ -236,7 +236,10 @@ private fun ScanningSetupStep.modalHeader(
         close,
         title = stringResource(ScanningSetupStep.DeviceSelection.titleRes),
     )
-    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close, title = null)
+    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(
+        close,
+        title = stringResource(ScanningSetupStep.ScannerSetupSuccess.titleRes),
+    )
 
     is ScanningSetupStep.ScannerHIDModeSetup -> backAndClose(back, close, stringResource(titleRes))
     is ScanningSetupStep.ScannerPairModeSetup -> backAndClose(back, close, stringResource(titleRes))
@@ -252,15 +255,15 @@ private fun ScanningSetupStep.modalHeader(
         back,
         title = stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes),
     )
-
-    is ScanningSetupStep.PairYourScanner,
-    ScanningSetupStep.TestYourScannerScanFailed -> backAndClose(back, close, title = null)
+    is ScanningSetupStep.PairYourScanner -> backAndClose(back, close, stringResource(titleRes))
+    ScanningSetupStep.TestYourScannerScanFailed ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.TestYourScannerScanFailed.titleRes))
 }
 
 private fun backAndClose(
     back: WooPosModalHeader.Action,
     close: WooPosModalHeader.Action,
-    title: String?,
+    title: String,
 ) = WooPosModalHeader.BackAndClose(back = back, close = close, title = title)
 
 @Composable
@@ -367,15 +370,6 @@ private fun TestYourScannerScanFailedContent(
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
         WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
-
-        WooPosText(
             text = stringResource(step.messageRes),
             style = WooPosTypography.BodyLarge,
             textAlign = TextAlign.Center,
@@ -409,15 +403,6 @@ private fun PairYourScannerContent(
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
         WooPosText(
             text = step.messageRes.getText(),
@@ -547,18 +532,9 @@ private fun ScannerSetupSuccessContent(
         verticalArrangement = ContentCenteredActionsAtBottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScannerSetupSuccessIcon(contentDescription = stringResource(step.titleRes))
+        ScannerSetupSuccessIcon()
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
         WooPosText(
             text = stringResource(step.messageRes),
@@ -579,7 +555,6 @@ private fun ScannerSetupSuccessContent(
 
 @Composable
 private fun ScannerSetupSuccessIcon(
-    contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val circleSize = WooPosStatusIconSize.FullScreen.value
@@ -592,7 +567,7 @@ private fun ScannerSetupSuccessIcon(
         Icon(
             imageVector = WooPosIcons.Check,
             tint = WooPosTheme.colors.onSuccess,
-            contentDescription = contentDescription,
+            contentDescription = null,
             modifier = Modifier.size(circleSize * WOO_POS_SUCCESS_CHECK_FRACTION)
         )
     }
