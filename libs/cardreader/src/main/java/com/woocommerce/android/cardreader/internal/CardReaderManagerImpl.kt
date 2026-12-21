@@ -32,6 +32,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 
 /**
@@ -145,7 +147,14 @@ internal class CardReaderManagerImpl(
 
     override suspend fun collectPayment(paymentInfo: PaymentInfo): Flow<CardPaymentStatus> {
         resetBluetoothDisplayMessage()
-        return paymentManager.acceptPayment(paymentInfo).withReaderEvents()
+        val cardCollectedEvents =
+            if (paymentInfo.terminalPaymentPreparation == PaymentInfo.TerminalPaymentPreparation.NONE) {
+                terminalListener.cardCollectedEvents
+            } else {
+                // PaymentManager collects the card in a separate step and reports it itself
+                emptyFlow()
+            }
+        return paymentManager.acceptPayment(paymentInfo).withReaderEvents(cardCollectedEvents)
     }
 
     override suspend fun createPaymentIntent(paymentInfo: PaymentInfo): CreatePaymentIntentResult {
@@ -176,18 +185,20 @@ internal class CardReaderManagerImpl(
     }
 
     override suspend fun retryCollectPayment(orderId: Long, paymentData: PaymentData): Flow<CardPaymentStatus> =
-        paymentManager.retryPayment(orderId, paymentData).withReaderEvents()
+        paymentManager.retryPayment(orderId, paymentData).withReaderEvents(terminalListener.cardCollectedEvents)
 
-    private fun Flow<CardPaymentStatus>.withReaderEvents(): Flow<CardPaymentStatus> = channelFlow {
+    private fun Flow<CardPaymentStatus>.withReaderEvents(
+        cardCollectedEvents: Flow<Unit>
+    ): Flow<CardPaymentStatus> = channelFlow {
         val inputRequests = launch(start = CoroutineStart.UNDISPATCHED) {
             connectionManager.readerInputRequests.collect { send(CardPaymentStatus.WaitingForInput) }
         }
-        val cardCollectedEvents = launch(start = CoroutineStart.UNDISPATCHED) {
-            terminalListener.cardCollectedEvents.collect { send(CardPaymentStatus.CardCollected) }
+        val cardCollected = launch(start = CoroutineStart.UNDISPATCHED) {
+            cardCollectedEvents.take(1).collect { send(CardPaymentStatus.CardCollected) }
         }
         this@withReaderEvents.collect { send(it) }
         inputRequests.cancel()
-        cardCollectedEvents.cancel()
+        cardCollected.cancel()
     }.buffer(Channel.RENDEZVOUS)
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)

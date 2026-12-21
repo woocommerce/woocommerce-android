@@ -157,8 +157,6 @@ class CardReaderPaymentController(
     val readerReadyForCardInput: Flow<Unit> = _readerReadyForCardInput
     private var hasSignalledReaderReadyForCardInput = false
 
-    private var hasTrackedCardCollected = false
-
     private fun triggerEvent(event: CardReaderPaymentEvent) = scope.launch {
         _event.emit(event)
     }
@@ -388,7 +386,6 @@ class CardReaderPaymentController(
 
             ProcessingPayment -> {
                 hasSignalledReaderReadyForCardInput = false
-                hasTrackedCardCollected = false
                 _paymentState.value = paymentStateProvider.provideProcessingPaymentState(
                     cardReaderType,
                     amountLabel,
@@ -396,10 +393,7 @@ class CardReaderPaymentController(
                 )
             }
 
-            CardCollected -> {
-                if (!hasTrackedCardCollected) tracker.onCardCollected()
-                hasTrackedCardCollected = true
-            }
+            CardCollected -> tracker.onCardCollected()
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)
