@@ -38,7 +38,7 @@ fun WooPosRootHost(
                 NavigationEvent.ToSettings -> onNavigationEvent(OpenSettings)
                 NavigationEvent.ToOrders -> onNavigationEvent(OpenOrders)
                 is NavigationEvent.ToParkCart -> onNavigationEvent(OpenParkCart(it.request))
-                is NavigationEvent.ToParkedCarts -> Unit
+                NavigationEvent.ToParkedCarts -> Unit
             }
         }
     }
