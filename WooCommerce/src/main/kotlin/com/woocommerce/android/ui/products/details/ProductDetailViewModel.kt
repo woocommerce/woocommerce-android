@@ -660,15 +660,16 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     fun onAddFirstVariationClicked() {
-        val target = viewState.productDraft
-            ?.takeIf { it.variationEnabledAttributes.isNotEmpty() }
-            ?.let { ProductNavigationTarget.ViewProductVariations(it.remoteId) }
-            ?: ProductNavigationTarget.AddProductAttribute(isVariationCreation = true)
-
-        onEditProductCardClicked(
-            target,
-            AnalyticsEvent.PRODUCT_DETAIL_VIEW_PRODUCT_VARIANTS_TAPPED
-        )
+        val productAggregate = viewState.productAggregateDraft ?: return
+        launch {
+            val remoteProductId = saveAsDraftIfNewVariableProduct(productAggregate) ?: return@launch
+            val target = if (productAggregate.product.variationEnabledAttributes.isNotEmpty()) {
+                ProductNavigationTarget.ViewProductVariations(remoteProductId)
+            } else {
+                ProductNavigationTarget.AddProductAttribute(isVariationCreation = true)
+            }
+            onEditProductCardClicked(target, AnalyticsEvent.PRODUCT_DETAIL_VIEW_PRODUCT_VARIANTS_TAPPED)
+        }
     }
 
     /**
@@ -1065,30 +1066,32 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     /**
-     * When creating a new Variable Product, if we're about to do changes
-     * at the Attributes and Variations section, we need the Product to be
-     * represented at the Site too since attributes/variations operations
-     * requires operations with a product remote ID.
+     * Attributes and variations can only be added to a product that exists at the Site. If [productAggregate] is a new
+     * draft of a variable product, this saves it first. If that fails, the merchant sees why.
      *
-     * To be able to achieve that, this method silently pushes the new product
-     * to the site without the user noticing given that:
-     *
-     * 1. it doesn't have a valid remote ID yet
-     * 2. is of Variable type
-     * 3. is a Draft
+     * @return the remote ID of the product, or null if it couldn't be saved
      */
-    fun saveAsDraftIfNewVariableProduct() = launch {
-        viewState.productAggregateDraft
-            ?.takeIf {
-                isProductStoredAtSite.not() &&
-                    it.product.productType.isVariableProduct() &&
-                    (it.product.status == DRAFT)
-            }
-            ?.takeIf { addProduct(it) is AddProductResult.Success }
-            ?.let {
+    private suspend fun saveAsDraftIfNewVariableProduct(productAggregate: ProductAggregate): Long? {
+        val isNewVariableDraft = isProductStoredAtSite.not() &&
+            productAggregate.product.productType.isVariableProduct() &&
+            productAggregate.product.status == DRAFT
+        if (!isNewVariableDraft) return productAggregate.remoteId
+
+        viewState = viewState.copy(isProgressDialogShown = true)
+        val result = addProduct(productAggregate)
+        viewState = viewState.copy(isProgressDialogShown = false)
+
+        return when (result) {
+            is AddProductResult.Success -> {
                 tracker.track(AnalyticsEvent.ADD_PRODUCT_SUCCESS)
+                result.remoteProductId
             }
-            ?: tracker.track(AnalyticsEvent.ADD_PRODUCT_FAILED)
+
+            is AddProductResult.Failure -> {
+                onAddProductFailed(result.error, productStatus = DRAFT)
+                null
+            }
+        }
     }
 
     private fun startUpdateProduct(isPublish: Boolean) {

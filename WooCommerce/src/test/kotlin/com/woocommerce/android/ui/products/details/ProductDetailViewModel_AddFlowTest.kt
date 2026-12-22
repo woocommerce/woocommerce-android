@@ -10,6 +10,7 @@ import com.woocommerce.android.media.MediaFilesRepository
 import com.woocommerce.android.media.ProductImagesServiceWrapper
 import com.woocommerce.android.model.Product
 import com.woocommerce.android.model.ProductAggregate
+import com.woocommerce.android.model.ProductAttribute
 import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
@@ -21,6 +22,7 @@ import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploa
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
 import com.woocommerce.android.ui.products.DuplicateProduct
 import com.woocommerce.android.ui.products.ParameterRepository
+import com.woocommerce.android.ui.products.ProductNavigationTarget
 import com.woocommerce.android.ui.products.ProductStatus
 import com.woocommerce.android.ui.products.ProductTestUtils
 import com.woocommerce.android.ui.products.ProductType
@@ -35,10 +37,12 @@ import com.woocommerce.android.ui.products.variations.VariationRepository
 import com.woocommerce.android.ui.products.variations.domain.GenerateVariationCandidates
 import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.ProductUtils
+import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,9 +62,12 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -710,7 +717,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         testBlocking {
             val flows = givenUploadObserverFlows()
             givenUploadObservers(flows)
-            givenRestoredIdZeroVariableDraft()
+            givenRestoredVariableDraft()
             givenProductPersistenceSucceeds()
 
             mockStatic(Uri::class.java).use { uriMock ->
@@ -721,7 +728,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
                 setup()
                 val states = captureProductDetailStates()
 
-                viewModel.saveAsDraftIfNewVariableProduct().join()
+                viewModel.onAddFirstVariationClicked()
                 advanceUntilIdle()
                 thenObserversHaveSwitchedToPersistedId(flows)
                 emitPersistedResultsAndConflictingLateIdZeroEvents(flows)
@@ -730,6 +737,125 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
                 thenPersistedResultsWinOverLateIdZeroEvents(states.last())
                 thenUploadObserversWereRequestedForBothIds()
             }
+        }
+
+    @Test
+    fun `given a new variable draft with attributes, when adding variations, then save it and open its variations`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft()
+            givenProductPersistenceSucceeds()
+            setup()
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+
+            // THEN
+            assertThat(events).contains(ProductNavigationTarget.ViewProductVariations(PRODUCT_REMOTE_ID))
+            verify(tracker).track(AnalyticsEvent.ADD_PRODUCT_SUCCESS)
+        }
+
+    @Test
+    fun `given a new variable draft without attributes, when adding variations, then save it and open add attribute`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft(attributes = emptyList())
+            givenProductPersistenceSucceeds()
+            setup()
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+
+            // THEN
+            verify(productRepository).addProduct(any<ProductAggregate>())
+            assertThat(events).contains(ProductNavigationTarget.AddProductAttribute(isVariationCreation = true))
+        }
+
+    @Test
+    fun `given the save is in progress, when adding variations, then show progress and wait before navigating`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft()
+            givenProductPersistenceSucceeds()
+            val saveResult = CompletableDeferred<AddProductResult>()
+            productRepository.stub {
+                on { addProduct(any<ProductAggregate>()) } doSuspendableAnswer { saveResult.await() }
+            }
+            setup()
+            val states = captureProductDetailStates()
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+            assertThat(states.last().isProgressDialogShown).isTrue()
+            assertThat(events).noneMatch { it is ProductNavigationTarget }
+
+            // WHEN
+            saveResult.complete(AddProductResult.Success(PRODUCT_REMOTE_ID))
+
+            // THEN
+            assertThat(states.last().isProgressDialogShown).isFalse()
+            assertThat(events).contains(ProductNavigationTarget.ViewProductVariations(PRODUCT_REMOTE_ID))
+        }
+
+    @Test
+    fun `given the store rejects a new variable draft, when adding variations, then show the error and stay`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft()
+            doReturn(AddProductResult.Failure(GTIN_ERROR))
+                .whenever(productRepository).addProduct(any<ProductAggregate>())
+            setup()
+            val states = captureProductDetailStates()
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+
+            // THEN
+            assertThat(events).contains(
+                ProductDetailViewModel.ShowSaveProductError(
+                    title = R.string.product_detail_publish_product_draft_error,
+                    message = UiStringRes(R.string.product_detail_invalid_global_unique_id_error)
+                )
+            )
+            assertThat(events).noneMatch { it is ProductNavigationTarget }
+            assertThat(states.last().isProgressDialogShown).isFalse()
+            verify(tracker).track(
+                stat = AnalyticsEvent.ADD_PRODUCT_FAILED,
+                errorContext = "ProductDetailViewModel",
+                errorType = "INVALID_GLOBAL_UNIQUE_ID",
+                errorDescription = "Raw server text"
+            )
+        }
+
+    @Test
+    fun `given no connection, when adding variations to a new variable draft, then show the offline error and stay`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft()
+            setup()
+            doReturn(false).whenever(networkStatus).isConnected()
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+
+            // THEN
+            assertThat(events).contains(ShowSnackbar(R.string.offline_error))
+            assertThat(events).noneMatch { it is ProductNavigationTarget }
+            verify(productRepository, never()).addProduct(any<ProductAggregate>())
+        }
+
+    @Test
+    fun `given the product is already at the site, when adding variations, then open them without saving again`() =
+        testBlocking {
+            // GIVEN
+            givenRestoredVariableDraft(productId = PRODUCT_REMOTE_ID)
+            setup()
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues { viewModel.onAddFirstVariationClicked() }
+
+            // THEN
+            assertThat(events).contains(ProductNavigationTarget.ViewProductVariations(PRODUCT_REMOTE_ID))
+            verify(productRepository, never()).addProduct(any<ProductAggregate>())
+            verify(tracker, never()).track(eq(AnalyticsEvent.ADD_PRODUCT_FAILED), anyOrNull(), anyOrNull(), anyOrNull())
         }
 
     @Test
@@ -878,12 +1004,15 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         doReturn(flows.persistedErrors).whenever(mediaFileUploadHandler).observeCurrentUploadErrors(PRODUCT_REMOTE_ID)
     }
 
-    private fun givenRestoredIdZeroVariableDraft() {
+    private fun givenRestoredVariableDraft(
+        productId: Long = ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID,
+        attributes: List<ProductAttribute> = ProductTestUtils.generateProductAttributeList(),
+    ) {
         val draft = ProductTestUtils.generateProduct(
-            productId = ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID,
+            productId = productId,
             customStatus = ProductStatus.DRAFT.name,
             productType = ProductType.VARIABLE.value,
-        )
+        ).copy(attributes = attributes)
         savedState.set(
             ProductDetailViewModel.ProductDetailViewState::class.java.name,
             ProductDetailViewModel.ProductDetailViewState(
