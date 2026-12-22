@@ -4,6 +4,7 @@
 
 26.4
 -----
+- [*] Products: when the store rejects a new product, an edited product or a variation because of a duplicate GTIN, UPC, EAN or ISBN, a duplicate SKU, or invalid minimum/maximum quantities, the app now says why. Other store errors still show the generic error [https://github.com/woocommerce/woocommerce-android/pull/17096]
 - [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
