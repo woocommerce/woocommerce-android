@@ -75,7 +75,7 @@ fun AdDestinationParametersScreen(
     onParameterSaved: (String, String) -> Unit,
     onParameterBottomSheetDismissed: () -> Unit
 ) {
-    val modalSheetState = rememberWCModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
 
     Scaffold(
