@@ -99,13 +99,13 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
     @Test
     fun `given the store creates the product, when adding a product, then return its remote id`() = testBlocking {
         // GIVEN
-        givenStoreRespondsToAddProduct(OnProductCreated(remoteProductId = DUPLICATED_PRODUCT_ID))
+        givenStoreRespondsToAddProduct(OnProductCreated(remoteProductId = NEW_PRODUCT_ID))
 
         // WHEN
         val result = sut.addProduct(ProductTestUtils.generateProduct(productId = 0L))
 
         // THEN
-        assertThat(result).isEqualTo(AddProductResult.Success(DUPLICATED_PRODUCT_ID))
+        assertThat(result).isEqualTo(AddProductResult.Success(NEW_PRODUCT_ID))
     }
 
     @Test
@@ -121,6 +121,16 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
         assertThat(result).isEqualTo(AddProductResult.Failure(storeError))
     }
 
+    @Test
+    fun `given the store never responds, when adding a product, then return a failure without a store error`() =
+        testBlocking {
+            // WHEN
+            val result = sut.addProduct(ProductTestUtils.generateProduct(productId = 0L))
+
+            // THEN
+            assertThat(result).isEqualTo(AddProductResult.Failure(error = null))
+        }
+
     private fun givenStoreRespondsToAddProduct(event: OnProductCreated) {
         event.causeOfChange = WCProductAction.ADDED_PRODUCT
         doAnswer { sut.onProductCreated(event) }.whenever(dispatcher).dispatch(any<Action<*>>())
@@ -133,5 +143,6 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
     private companion object {
         const val SOURCE_PRODUCT_ID = 42L
         const val DUPLICATED_PRODUCT_ID = 84L
+        const val NEW_PRODUCT_ID = 126L
     }
 }
