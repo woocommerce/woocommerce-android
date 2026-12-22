@@ -4098,6 +4098,7 @@
     <string name="woopos_parked_carts_list_load_error">Unable to load saved carts</string>
     <string name="woopos_parked_carts_list_delete">Delete</string>
     <string name="woopos_parked_carts_row_resume">Resume</string>
+    <string name="woopos_parked_carts_row_deleting_content_description">Deleting saved cart</string>
     <string name="woopos_parked_carts_replace_title">Replace the current cart?</string>
     <string name="woopos_parked_carts_replace_message">The items in the current cart will be removed.</string>
     <string name="woopos_parked_carts_replace_button">Replace</string>
