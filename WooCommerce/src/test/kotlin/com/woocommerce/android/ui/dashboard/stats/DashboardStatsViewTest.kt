@@ -7,12 +7,15 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.data.Entry
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.convertedFrom
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.RevenueStatsUiModel
+import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.StatsIntervalUiModel
 import com.woocommerce.android.ui.dashboard.stats.DashboardStatsViewModel.VisitorStatsViewState
 import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.DateUtils
@@ -29,6 +32,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.Calendar
 import java.util.Date
+import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -56,10 +60,11 @@ class DashboardStatsViewTest {
         emDash = context.getString(R.string.emdash)
         val currencyFormatter: CurrencyFormatter = mock {
             on { getFormattedAmountZeroRounded(any(), any()) } doReturn "\$0"
+            on { formatCurrencyRounded(any(), any()) } doReturn "\$0"
         }
         view = DashboardStatsView(context).apply {
             initView(
-                dateUtils = mock<DateUtils>(),
+                dateUtils = DateUtils(locale = Locale.US, crashLogger = mock(), selectedSite = mock()),
                 currencyFormatter = currencyFormatter,
                 usageTracksEventEmitter = mock<DashboardStatsUsageTracksEventEmitter>(),
                 lifecycleScope = activity.lifecycleScope,
@@ -136,11 +141,83 @@ class DashboardStatsViewTest {
         assertThat(view.findViewById<View>(R.id.emptyConversionRateIndicator).isVisible).isTrue()
     }
 
+    @Test
+    fun `given any range, when the chart is shown, then the x axis labels match the range`() {
+        val hours = listOf("2026-10-31 13", "2026-10-31 14")
+        val days = listOf("2026-10-31", "2026-11-01")
+        val months = listOf("2026-10", "2026-11")
+
+        SelectionType.entries.forEach { type ->
+            val (intervals, expectedLabels) = when (type) {
+                SelectionType.TODAY, SelectionType.YESTERDAY -> hours to listOf("1pm", "2pm")
+                SelectionType.LAST_WEEK, SelectionType.WEEK_TO_DATE -> days to listOf("Oct 31", "Nov 1")
+                SelectionType.LAST_MONTH, SelectionType.MONTH_TO_DATE -> days to listOf("Oct 31", "1")
+                SelectionType.LAST_QUARTER, SelectionType.QUARTER_TO_DATE,
+                SelectionType.LAST_YEAR, SelectionType.YEAR_TO_DATE -> months to listOf("Oct", "Nov")
+
+                SelectionType.CUSTOM -> days to listOf("31", "1")
+            }
+
+            showChart(type, intervals)
+
+            assertThat(xAxisLabels()).describedAs(type.name).isEqualTo(expectedLabels)
+        }
+    }
+
+    @Test
+    fun `given a range shown by month, when a chart point is selected, then visitors of that month are shown`() {
+        listOf(
+            SelectionType.LAST_QUARTER,
+            SelectionType.QUARTER_TO_DATE,
+            SelectionType.LAST_YEAR,
+            SelectionType.YEAR_TO_DATE
+        ).forEach { type ->
+            showChart(type, listOf("2026-10", "2026-11"))
+            view.showVisitorStats(
+                VisitorStatsViewState.Content(
+                    stats = mapOf("2026-10-01" to 7, "2026-11-01" to 9),
+                    totalVisitorCount = 16,
+                    statsRangeSelection = buildSelection(type),
+                )
+            )
+
+            view.onValueSelected(Entry(1f, 10f), null)
+
+            assertThat(visitorsValue.text.toString()).describedAs(type.name).isEqualTo("7")
+        }
+    }
+
     private val visitorsValue
         get() = view.findViewById<TextView>(R.id.visitorsValueTextview)
 
     private val conversionValue
         get() = view.findViewById<TextView>(R.id.conversionValueTextView)
+
+    private fun buildSelection(type: SelectionType) = type.generateSelectionData(
+        referenceStartDate = GregorianCalendar(2026, Calendar.OCTOBER, 31).time,
+        referenceEndDate = GregorianCalendar(2026, Calendar.NOVEMBER, 2).time,
+        calendar = Calendar.getInstance(),
+        locale = Locale.US
+    )
+
+    private fun showChart(type: SelectionType, intervals: List<String>) {
+        view.loadDashboardStats(buildSelection(type))
+        view.updateView(
+            RevenueStatsUiModel(
+                intervalList = intervals.map { StatsIntervalUiModel(interval = it, ordersCount = 1, sales = 10.0) },
+                totalOrdersCount = intervals.size,
+                totalSales = 10.0 * intervals.size,
+                currencyCode = "USD",
+                rangeId = "r"
+            )
+        )
+    }
+
+    private fun xAxisLabels(): List<String> {
+        val xAxis = view.findViewById<LineChart>(R.id.chart).xAxis
+        xAxis.mEntries = floatArrayOf(1f, 2f)
+        return xAxis.mEntries.map { xAxis.valueFormatter.getAxisLabel(it, xAxis) }
+    }
 
     private fun updateOrdersCount(count: Int) {
         view.updateView(RevenueStatsUiModel(totalOrdersCount = count, currencyCode = "USD", rangeId = "r"))

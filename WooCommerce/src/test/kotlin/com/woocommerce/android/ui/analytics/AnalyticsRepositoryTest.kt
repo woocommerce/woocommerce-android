@@ -7,6 +7,7 @@ import com.woocommerce.android.model.DeltaPercentage
 import com.woocommerce.android.model.ProductItem
 import com.woocommerce.android.model.RevenueStat
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.FetchStrategy.ForceNew
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.FetchStrategy.Saved
@@ -19,9 +20,12 @@ import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsRepository.Revenue
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType.CUSTOM
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
+import com.woocommerce.android.ui.dashboard.stats.GetStats
 import com.woocommerce.android.util.LocalizedDatePatternsTestRule
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -48,6 +52,7 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.persistence.entity.TopPerformerProductEntity
 import org.wordpress.android.fluxc.store.WCGoogleStore
+import org.wordpress.android.fluxc.store.WCStatsStore.StatsGranularity
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1114,6 +1119,40 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the same repository answers, when fetchVisitorsData, then the total matches My store for every range`() =
+        testBlocking {
+            // Given
+            givenVisitorsThatDependOnGranularity()
+            val getStats = GetStats(
+                selectedSite = selectedSite,
+                statsRepository = statsRepository,
+                appPrefsWrapper = mock(),
+                coroutineDispatchers = coroutinesTestRule.testDispatchers,
+                analyticsUpdateDataStore = mock()
+            )
+
+            (StatsTimeRangeSelection.SelectionType.entries - CUSTOM).forEach { type ->
+                val rangeSelection = type.generateSelectionData(
+                    referenceStartDate = "2024-05-15".dayStartFrom(),
+                    referenceEndDate = "2024-05-15".dayEndFrom(),
+                    calendar = testCalendar,
+                    locale = testLocale
+                )
+
+                // When
+                val hubResult = sut.fetchVisitorsData(rangeSelection, ForceNew)
+                val myStoreResult = getStats(refresh = true, selectedRange = rangeSelection)
+                    .filterIsInstance<GetStats.LoadStatsResult.VisitorsStatsSuccess>()
+                    .last()
+
+                // Then
+                assertThat(hubResult).describedAs(type.name).isEqualTo(
+                    AnalyticsRepository.VisitorsResult.VisitorsData(requireNotNull(myStoreResult.totalVisitorCount))
+                )
+            }
+        }
+
+    @Test
     fun `given fetch session stats is call with a last quarter granularity, then visitors stats is called`() =
         runTest {
             val latQuarterRangeSelection = StatsTimeRangeSelection.SelectionType.LAST_QUARTER.generateSelectionData(
@@ -1178,6 +1217,22 @@ class AnalyticsRepositoryTest : BaseUnitTest() {
             val result = sut.fetchVisitorsData(rangeSelection = todayRangeSelection, ForceNew)
             assertThat(result).isInstanceOf(AnalyticsRepository.VisitorsResult.VisitorsNotSupported::class.java)
         }
+
+    private suspend fun givenVisitorsThatDependOnGranularity() {
+        val site = SiteModel()
+        whenever(selectedSite.get()).thenReturn(site)
+        whenever(selectedSite.connectionType).thenReturn(SiteConnectionType.Jetpack)
+        whenever(statsRepository.getRevenueStatsById(any())).thenReturn(Result.success(null))
+        whenever(statsRepository.fetchRevenueStats(any(), any(), any(), any(), anyOrNull()))
+            .thenReturn(Result.success(null))
+        whenever(statsRepository.getNewVisitorStats(any(), any(), any())).thenReturn(Result.success(emptyMap()))
+        StatsGranularity.entries.forEachIndexed { index, granularity ->
+            whenever(statsRepository.fetchTotalVisitorStats(any(), eq(granularity), any()))
+                .thenReturn(Result.success(index + 1))
+            whenever(statsRepository.fetchVisitorStats(any(), eq(granularity), any()))
+                .thenReturn(Result.success(mapOf("2024-04-01" to 100, "2024-05-01" to 200 + index)))
+        }
+    }
 
     private fun givenARevenue(totalSales: Double?, netValue: Double?, itemsSold: Int?): WCRevenueStatsModel {
         val stats: WCRevenueStatsModel = mock()
