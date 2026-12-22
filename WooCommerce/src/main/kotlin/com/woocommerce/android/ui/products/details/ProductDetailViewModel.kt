@@ -1160,7 +1160,12 @@ class ProductDetailViewModel @Inject constructor(
         error?.userFacingMessage
             ?.let { triggerEvent(ShowSaveProductError(title = errorTitle, message = it)) }
             ?: triggerEvent(ShowSnackbar(errorTitle))
-        tracker.track(AnalyticsEvent.ADD_PRODUCT_FAILED)
+        tracker.track(
+            stat = AnalyticsEvent.ADD_PRODUCT_FAILED,
+            errorContext = this::class.java.simpleName,
+            errorType = error?.type?.toString(),
+            errorDescription = error?.message
+        )
     }
 
     /**

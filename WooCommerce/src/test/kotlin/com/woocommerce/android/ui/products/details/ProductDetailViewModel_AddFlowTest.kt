@@ -394,6 +394,45 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given the store rejects the product, when publishing, then track the failure with the error details`() =
+        testBlocking {
+            // given
+            doReturn(AddProductResult.Failure(GTIN_ERROR))
+                .whenever(productRepository).addProduct(any<ProductAggregate>())
+
+            // when
+            viewModel.start()
+            viewModel.onPublishButtonClicked()
+
+            // then
+            verify(tracker).track(
+                stat = AnalyticsEvent.ADD_PRODUCT_FAILED,
+                errorContext = "ProductDetailViewModel",
+                errorType = "INVALID_GLOBAL_UNIQUE_ID",
+                errorDescription = "Raw server text"
+            )
+        }
+
+    @Test
+    fun `given the request fails without a store error, when publishing, then track the failure without error details`() =
+        testBlocking {
+            // given
+            doReturn(AddProductResult.Failure()).whenever(productRepository).addProduct(any<ProductAggregate>())
+
+            // when
+            viewModel.start()
+            viewModel.onPublishButtonClicked()
+
+            // then
+            verify(tracker).track(
+                stat = AnalyticsEvent.ADD_PRODUCT_FAILED,
+                errorContext = "ProductDetailViewModel",
+                errorType = null,
+                errorDescription = null
+            )
+        }
+
+    @Test
     fun `Display error message on add product for NO network`() = testBlocking {
         // given
         doReturn(false).whenever(networkStatus).isConnected()
