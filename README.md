@@ -84,6 +84,7 @@ $ ./gradlew :WooCommerce:connectedVanillaDebugAndroidTest # assemble, install an
     - [Beta Testing](https://woocommercehalo.wordpress.com/setup/join-android-beta/)
 - Features
     - [Feature Flags](docs/feature-flags.md)
+    - [Remote Config](docs/remote-config.md)
 
 ## 👏 Contributing
 

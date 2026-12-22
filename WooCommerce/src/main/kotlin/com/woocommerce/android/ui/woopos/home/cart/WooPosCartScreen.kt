@@ -82,6 +82,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustom
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -132,6 +134,7 @@ fun WooPosCartScreen(
             },
             toolbar = state.toolbar,
             onClearAllClicked = { onUIEvent(WooPosCartUIEvent.ClearAllClicked) },
+            onParkClicked = { onUIEvent(WooPosCartUIEvent.ParkClicked) },
             onBackClicked = { onUIEvent(WooPosCartUIEvent.BackClicked) },
             presentation = presentation,
         )
@@ -355,11 +358,12 @@ private fun ScrollToTopHandler(
 }
 
 @Composable
-@Suppress("DestructuringDeclarationWithTooManyEntries")
+@Suppress("DestructuringDeclarationWithTooManyEntries", "CyclomaticComplexMethod")
 private fun CartToolbar(
     modifier: Modifier = Modifier,
     toolbar: WooPosCartState.Toolbar,
     onClearAllClicked: () -> Unit,
+    onParkClicked: () -> Unit,
     onBackClicked: () -> Unit,
     presentation: WooPosCartPresentation,
 ) {
@@ -387,6 +391,7 @@ private fun CartToolbar(
             .height(WooPosComponentSize.XSmall.value)
     ) {
         val (backButton, title, spacer, itemsCount, clearAllButton) = createRefs()
+        val moreActionsMenu = createRef()
 
         when (presentation) {
             WooPosCartPresentation.Pane -> AnimatedVisibility(
@@ -469,10 +474,10 @@ private fun CartToolbar(
                     .testTag(WooPosTestTags.CART_ITEMS_COUNT)
                     .constrainAs(itemsCount) {
                         end.linkTo(
-                            if (toolbar.isClearAllButtonVisible) {
-                                clearAllButton.start
-                            } else {
-                                parent.end
+                            when {
+                                toolbar.isParkButtonVisible -> moreActionsMenu.start
+                                toolbar.isClearAllButtonVisible -> clearAllButton.start
+                                else -> parent.end
                             },
                             margin = itemsEndMargin,
                         )
@@ -481,7 +486,19 @@ private fun CartToolbar(
             )
         }
 
-        if (toolbar.isClearAllButtonVisible) {
+        if (toolbar.isParkButtonVisible) {
+            CartMoreActionsMenu(
+                modifier = Modifier
+                    .constrainAs(moreActionsMenu) {
+                        end.linkTo(parent.end)
+                        centerVerticallyTo(parent)
+                    }
+                    .padding(end = WooPosSpacing.Small.value),
+                isClearCartVisible = toolbar.isClearAllButtonVisible,
+                onSaveCartClicked = onParkClicked,
+                onClearCartClicked = onClearAllClicked,
+            )
+        } else if (toolbar.isClearAllButtonVisible) {
             ClearCartButton(
                 modifier = Modifier
                     .constrainAs(clearAllButton) {
@@ -493,6 +510,32 @@ private fun CartToolbar(
             )
         }
     }
+}
+
+// Once saving adds a second cart action, both sit behind one menu with labels that say what each does.
+@Composable
+private fun CartMoreActionsMenu(
+    isClearCartVisible: Boolean,
+    onSaveCartClicked: () -> Unit,
+    onClearCartClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val saveCart = WooPosOverflowMenuItem(
+        label = stringResource(R.string.woopos_parked_carts_park_button_content_description),
+        icon = R.drawable.ic_woopos_cart_clock_24dp,
+        onClick = onSaveCartClicked,
+    )
+    val clearCart = WooPosOverflowMenuItem(
+        label = stringResource(R.string.woopos_clear_cart_button),
+        color = MaterialTheme.colorScheme.error,
+        icon = R.drawable.ic_delete_24dp,
+        onClick = onClearCartClicked,
+    )
+    WooPosOverflowMenu(
+        modifier = modifier.testTag(WooPosTestTags.CART_MORE_ACTIONS_BUTTON),
+        items = if (isClearCartVisible) listOf(saveCart, clearCart) else listOf(saveCart),
+        contentDescription = stringResource(R.string.woopos_cart_more_actions_content_description),
+    )
 }
 
 @Composable
@@ -1234,6 +1277,25 @@ fun WooPosCartScreenErrorLoadingPreview(modifier: Modifier = Modifier) {
                 checkoutButtonState = WooPosCartState.CheckoutButtonState.Disabled
             ),
             onUIEvent = {},
+            presentation = WooPosCartPresentation.Pane,
+        )
+    }
+}
+
+@Composable
+@WooPosPreview
+fun WooPosCartToolbarWithParkButtonPreview() {
+    WooPosTheme {
+        CartToolbar(
+            toolbar = WooPosCartState.Toolbar(
+                backIconVisible = false,
+                itemsCount = "2 items",
+                isClearAllButtonVisible = true,
+                isParkButtonVisible = true,
+            ),
+            onClearAllClicked = {},
+            onParkClicked = {},
+            onBackClicked = {},
             presentation = WooPosCartPresentation.Pane,
         )
     }

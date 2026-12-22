@@ -186,7 +186,7 @@ private fun CellularDataSection(
             WooPosText(
                 text = stringResource(R.string.woopos_settings_local_catalog_cellular_data_subtitle),
                 style = WooPosTypography.BodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
                 modifier = Modifier.constrainAs(subtitle) {
                     top.linkTo(title.bottom, margin = marginSmall)
                     start.linkTo(parent.start)
@@ -247,7 +247,7 @@ private fun ManualUpdateSection(
             WooPosText(
                 text = stringResource(R.string.woopos_settings_local_catalog_refresh_description),
                 style = WooPosTypography.BodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
                 modifier = Modifier.constrainAs(subtitle) {
                     top.linkTo(title.bottom, margin = marginSmall)
                     start.linkTo(parent.start)

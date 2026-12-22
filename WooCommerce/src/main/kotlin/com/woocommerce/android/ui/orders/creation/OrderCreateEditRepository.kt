@@ -27,6 +27,7 @@ import com.woocommerce.android.util.WooLog.T
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.WCOrderStatusModel
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.model.order.FeeLineTaxStatus
 import org.wordpress.android.fluxc.model.order.UpdateOrderRequest
 import org.wordpress.android.fluxc.model.taxes.TaxBasedOnSettingEntity
@@ -54,7 +55,27 @@ class OrderCreateEditRepository @Inject constructor(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache,
 ) {
-    suspend fun createOrUpdateOrder(order: Order, source: OrderCreationSource, giftCard: String = ""): Result<Order> {
+    suspend fun createOrUpdateOrder(order: Order, source: OrderCreationSource, giftCard: String = ""): Result<Order> =
+        submitOrder(order, source, giftCard, metaData = null)
+
+    /**
+     * Creates [order] with [metaData] in the same request, so the order never exists without it.
+     */
+    suspend fun createOrderWithMetaData(
+        order: Order,
+        source: OrderCreationSource,
+        metaData: List<WCMetaData>,
+    ): Result<Order> {
+        check(order.id == 0L) { "Only a new order can be created with meta data" }
+        return submitOrder(order, source, giftCard = "", metaData = metaData)
+    }
+
+    private suspend fun submitOrder(
+        order: Order,
+        source: OrderCreationSource,
+        giftCard: String,
+        metaData: List<WCMetaData>?,
+    ): Result<Order> {
         val request = UpdateOrderRequest(
             customerId = order.customer?.customerId,
             status = order.status.toDataModel(),
@@ -67,6 +88,7 @@ class OrderCreateEditRepository @Inject constructor(
             couponLines = order.couponLines.map { it.toDataModel() },
             createdVia = source.value,
             giftCard = giftCard.orNullIfEmpty(),
+            metaData = metaData,
         )
         val previousStatusKey = if (order.id != 0L) {
             orderStore.getOrderByIdAndSite(order.id, selectedSite.get())?.status

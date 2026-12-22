@@ -2436,6 +2436,19 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
+    fun `when order created, then OrderCreated carries orderId and orderTotal`() =
+        runTest {
+            // WHEN
+            createViewModelAndSetupForSuccessfulOrderCreation()
+
+            // THEN
+            val eventCaptor = argumentCaptor<OrderCreated>()
+            verify(childrenToParentEventSender).sendToParent(eventCaptor.capture())
+            assertThat(eventCaptor.firstValue.data.orderId).isEqualTo(CREATED_ORDER_ID)
+            assertThat(eventCaptor.firstValue.data.orderTotal).isEqualTo(BigDecimal("5.00"))
+        }
+
+    @Test
     fun `given valid coupons returned, when order created, then updatedCoupons passed to parent`() =
         runTest {
             // GIVEN

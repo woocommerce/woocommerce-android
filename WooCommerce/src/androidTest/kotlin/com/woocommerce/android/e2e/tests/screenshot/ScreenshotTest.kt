@@ -1,11 +1,11 @@
 package com.woocommerce.android.e2e.tests.screenshot
 
 import android.Manifest
-import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.UiDevice
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.e2e.helpers.InitializationRule
 import com.woocommerce.android.e2e.helpers.TestBase
@@ -21,6 +21,7 @@ import com.woocommerce.android.e2e.tests.FAKE_URL
 import com.woocommerce.android.e2e.tests.FAKE_USERNAME
 import com.woocommerce.android.notifications.WooNotificationBuilder
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.util.FeatureFlag
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
@@ -29,6 +30,7 @@ import org.junit.Test
 import tools.fastlane.screengrab.Screengrab
 import tools.fastlane.screengrab.UiAutomatorScreenshotStrategy
 import tools.fastlane.screengrab.locale.LocaleTestRule
+import java.util.TimeZone
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -47,7 +49,7 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
 
     @get:Rule(order = 4)
     var locationPermissionRule: GrantPermissionRule? = GrantPermissionRule
-        .grant(Manifest.permission.ACCESS_FINE_LOCATION)
+        .grant(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     @get:Rule(order = 5)
     var bluetoothConnectPermissionRule: GrantPermissionRule? = GrantPermissionRule
@@ -71,6 +73,8 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
     fun setUp() {
         cleanStatusBar()
         rule.inject()
+        // The assistant card pushes the top performers card out of the dashboard screenshot
+        AppPrefs.setFeatureFlagOverride(FeatureFlag.AI_ASSISTANT, false)
     }
 
     @Test
@@ -79,7 +83,7 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
         Screengrab.setDefaultScreenshotStrategy(UiAutomatorScreenshotStrategy())
 
         WelcomeScreen
-            .logoutIfNeeded(composeTestRule)
+            .skipCarouselIfNeeded()
             .selectLogin()
             .proceedWith(FAKE_URL)
             .proceedWith(FAKE_USERNAME)
@@ -97,6 +101,7 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
         // My Store
         DashboardScreen()
             .stats.switchToStatsDashboardMonthTab(composeTestRule)
+            .then<DashboardScreen> { revealTopPerformers() }
             .thenTakeScreenshot<DashboardScreen>("order-dashboard")
 
         // Create Orders
@@ -132,17 +137,27 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
             .goBackToApp()
     }
 
+    private fun revealTopPerformers() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val centerX = device.displayWidth / 2
+        // Slow enough to not fling, which would scroll the performance card away
+        device.swipe(centerX, device.displayHeight / 2, centerX, device.displayHeight * 2 / 5, 400)
+        composeTestRule.waitForIdle()
+    }
+
+    // Sent through the shell because the app isn't granted the DUMP permission demo mode requires
     private fun cleanStatusBar() {
-        fun getSystemUiDemoIntent() = Intent("com.android.systemui.demo").setPackage("com.android.systemui")
-        getSystemUiDemoIntent()
-            .putExtra("command", "clock")
-            .putExtra("hhmm", "1230").apply {
-                appContext.sendOrderedBroadcast(this, null)
-            }
-        getSystemUiDemoIntent()
-            .putExtra("command", "network")
-            .putExtra("mobile", "hide").apply {
-                appContext.sendOrderedBroadcast(this, null)
-            }
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.executeShellCommand("settings put global sysui_demo_allowed 1")
+        listOf(
+            "clock -e hhmm 1230",
+            "network -e mobile hide -e satellite hide -e wifi show -e level 4 -e fully true",
+            "battery -e level 100 -e plugged false",
+            "notifications -e visible false"
+        ).forEach { device.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $it") }
+        // The notification shade keeps the date of the previous locale until the time zone changes
+        val timeZone = TimeZone.getDefault().id
+        device.executeShellCommand("cmd alarm set-timezone Etc/GMT+12")
+        device.executeShellCommand("cmd alarm set-timezone $timeZone")
     }
 }

@@ -142,7 +142,8 @@ private fun WooPosFloatingToolbar(
                         activeRole = menu.activeRole,
                         onClick = { menuItem ->
                             onUIEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
-                        }
+                        },
+                        onDismiss = { onUIEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked) },
                     )
                 }
             }
