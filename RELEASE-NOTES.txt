@@ -4,6 +4,7 @@
 
 26.4
 -----
+- [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
 - [*] [POS] Barcode scanner setup now shows Back in the header when available. Step titles without an illustration above them move to the header, and so do the titles of the exit confirmation, refund details and app pinning guide [https://github.com/woocommerce/woocommerce-android/pull/17059]
@@ -30,6 +31,7 @@
 - [*] [POS] On phones, the error for loading the next page now shows its full message, and error, empty and card reader states use the same icons, sizes and wording [https://github.com/woocommerce/woocommerce-android/pull/17123]
 - [*] [POS] On phones, refund steps keep the bottom button in the same place and show product photos, change due is easier to read, and long labels in custom amount details no longer break inside a word [https://github.com/woocommerce/woocommerce-android/pull/17122]
 - [**] [POS] Choosing Tap to Pay while the card reader waits for a card now cancels the payment on the reader. Before, a card could be authorized twice for one order [https://github.com/woocommerce/woocommerce-android/pull/17149]
+- [*] [POS] On phones, order details no longer scroll under the title, Back closes the open menu, and the buttons on Cash payment and Email receipt keep a space from the bottom edge. The list of found card readers stays in place while more readers appear [https://github.com/woocommerce/woocommerce-android/pull/17146]
 
 
 26.3

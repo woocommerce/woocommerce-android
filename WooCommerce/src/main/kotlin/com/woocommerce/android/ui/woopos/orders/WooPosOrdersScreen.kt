@@ -84,6 +84,7 @@ import com.woocommerce.android.ui.woopos.emailreceipt.EMAIL_RECEIPT_SENT
 import com.woocommerce.android.ui.woopos.home.items.WooPosPaginationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosPullToRefreshState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetails
+import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsPresentation
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsViewModel
 import com.woocommerce.android.ui.woopos.orders.details.itemImageUrls
@@ -582,9 +583,8 @@ private fun OrderDetailsPane(
     detailState: WooPosOrderDetailsState,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
+    presentation: WooPosOrderDetailsPresentation,
     modifier: Modifier = Modifier,
-    showOrderNumber: Boolean = true,
-    foldPrimaryAction: Boolean = false,
 ) {
     Box(modifier = modifier) {
         when (detailState) {
@@ -592,8 +592,7 @@ private fun OrderDetailsPane(
                 WooPosOrderDetails(
                     modifier = Modifier.fillMaxHeight(),
                     details = detailState.details,
-                    showOrderNumber = showOrderNumber,
-                    foldPrimaryAction = foldPrimaryAction,
+                    presentation = presentation,
                     onUIEvent = onUIEvent
                 )
             }
@@ -667,7 +666,7 @@ private fun OrdersListWithDetails(
                 detailState = detailState,
                 onUIEvent = onUIEvent,
                 onRetryDetailLoad = onRetryDetailLoad,
-                showOrderNumber = true,
+                presentation = WooPosOrderDetailsPresentation.ListDetail,
                 modifier = Modifier.fillMaxSize()
             )
         },
@@ -683,8 +682,7 @@ private fun SingleOrderDetails(
         detailState = detailState,
         onUIEvent = onUIEvent,
         onRetryDetailLoad = {},
-        showOrderNumber = false,
-        foldPrimaryAction = true,
+        presentation = WooPosOrderDetailsPresentation.SingleOrder,
         modifier = Modifier.fillMaxSize()
     )
 }

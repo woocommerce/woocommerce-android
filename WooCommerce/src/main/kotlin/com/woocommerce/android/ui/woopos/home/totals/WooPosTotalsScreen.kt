@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -711,13 +712,16 @@ private fun ReaderStatusContent(
 
 @Composable
 private fun TapToPayHero() {
+    val waveColor = MaterialTheme.colorScheme.onPrimary
     Column(
         modifier = Modifier.padding(WooPosSpacing.Medium.value),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
         Icon(
-            modifier = Modifier.size(TAP_TO_PAY_HERO_ICON_SIZE),
+            modifier = Modifier
+                .size(TAP_TO_PAY_HERO_ICON_SIZE)
+                .drawBehind { drawCircle(color = waveColor, radius = size.minDimension / 3) },
             painter = painterResource(id = R.drawable.woopos_ic_contactless_filled),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
