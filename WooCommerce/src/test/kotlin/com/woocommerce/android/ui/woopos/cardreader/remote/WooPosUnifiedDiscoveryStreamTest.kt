@@ -358,8 +358,8 @@ class WooPosUnifiedDiscoveryStreamTest {
     fun `given a phone is listed, when a bluetooth reader appears and the phone returns, then the phone stays first`() =
         runTest {
             // GIVEN
-            val phone = phone(name = "Pixel 7", serviceName = "first", fingerprintBase64 = "AB4F", deviceId = "device-1")
-            val returned = phone(name = "Pixel 7", serviceName = "second", fingerprintBase64 = "CD8E", deviceId = "device-1")
+            val phone = phone(name = "Pixel 7")
+            val returned = phone.copy(serviceName = "woopos-remote-9c31", fingerprintBase64 = "CD8E")
             val bluetoothReader = mock<CardReader> { on { id }.thenReturn("CHB20") }
             val bluetoothEvents = MutableSharedFlow<CardReaderDiscoveryEvents>()
             val phoneEvents = MutableSharedFlow<WooPosPhoneDiscoveryEvent>()
