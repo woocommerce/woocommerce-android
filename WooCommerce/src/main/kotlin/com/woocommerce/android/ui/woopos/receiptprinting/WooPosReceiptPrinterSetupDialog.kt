@@ -153,7 +153,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
 
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Hug,
+        height = WooPosModalHeight.Fixed,
         isVisible = true,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description

@@ -130,7 +130,7 @@ fun WooPosScanningSetupDialog(
     val state by viewModel.state.collectAsState()
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Hug,
+        height = WooPosModalHeight.Fixed,
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
         header = state.currentStep.modalHeader(
@@ -844,7 +844,7 @@ private fun ScanningSetupDialogPreviewWrapper(
     WooPosTheme {
         WooPosDialogWrapper(
             size = WooPosModalSize.Medium,
-            height = WooPosModalHeight.Hug,
+            height = WooPosModalHeight.Fixed,
             isVisible = true,
             dialogBackgroundContentDescription = "",
             header = step.modalHeader(close = WooPosModalHeader.Action({}), back = WooPosModalHeader.Action({})),
