@@ -7,6 +7,7 @@ import com.woocommerce.android.notifications.UnseenReviewsCountHandler
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.blaze.BlazeRepository
 import com.woocommerce.android.ui.blaze.IsBlazeEnabled
+import com.woocommerce.android.ui.common.webview.CanAutoAuthenticateInWebView
 import com.woocommerce.android.ui.google.HasGoogleAdsCampaigns
 import com.woocommerce.android.ui.google.IsGoogleForWooEnabled
 import com.woocommerce.android.ui.moremenu.domain.MoreMenuRepository
@@ -89,6 +90,8 @@ class MoreMenuViewModelTests : BaseUnitTest() {
 
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
 
+    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView = mock()
+
     private val blazeCampaignsStore: BlazeCampaignsStore = mock {
         on { getBlazeCampaigns(any()) } doReturn emptyList()
     }
@@ -118,6 +121,7 @@ class MoreMenuViewModelTests : BaseUnitTest() {
             isGoogleForWooEnabled = isGoogleForWooEnabled,
             hasGoogleAdsCampaigns = hasGoogleAdsCampaigns,
             analyticsTrackerWrapper = analyticsTrackerWrapper,
+            canAutoAuthenticateInWebView = canAutoAuthenticateInWebView,
         )
     }
 
@@ -593,6 +597,34 @@ class MoreMenuViewModelTests : BaseUnitTest() {
     }
 
     @Test
+    fun `given site can be auto authenticated, when view store clicked, then open view store screen`() = testBlocking {
+        // GIVEN
+        setup {
+            whenever(canAutoAuthenticateInWebView("url")).thenReturn(true)
+        }
+
+        // WHEN
+        val event = clickViewStore()
+
+        // THEN
+        assertThat(event).isEqualTo(MoreMenuEvent.ViewStoreEvent)
+    }
+
+    @Test
+    fun `given site can not be auto authenticated, when view store clicked, then open chrome tab`() = testBlocking {
+        // GIVEN
+        setup {
+            whenever(canAutoAuthenticateInWebView("url")).thenReturn(false)
+        }
+
+        // WHEN
+        val event = clickViewStore()
+
+        // THEN
+        assertThat(event).isEqualTo(MultiLiveEvent.Event.LaunchUrlInChromeTab("url"))
+    }
+
+    @Test
     fun `when building state, then ai assistant entry point is not part of more menu`() = testBlocking {
         // GIVEN
         setup()
@@ -606,6 +638,15 @@ class MoreMenuViewModelTests : BaseUnitTest() {
         assertThat(items.map { it.title }).doesNotContain(R.string.more_menu_button_ai_assistant)
         assertThat(items.map { it.description }).doesNotContain(R.string.more_menu_button_ai_assistant_description)
         assertThat(items.map { it.icon }).doesNotContain(R.drawable.ic_more_menu_ai_assistant)
+    }
+
+    private fun clickViewStore(): MultiLiveEvent.Event {
+        val state = viewModel.moreMenuViewState.captureValues().last()
+        val button = state.menuSections.flatMap { it.items }
+            .first { it.title == R.string.more_menu_button_store }
+        return viewModel.event.runAndCaptureValues {
+            button.onClick()
+        }.last()
     }
 
     companion object {

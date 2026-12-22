@@ -45,6 +45,12 @@ data class WooPosHomeFloatingToolbarState(
                 R.drawable.ic_add,
             )
             data object Orders : MenuItem(R.string.woopos_orders_title, R.drawable.ic_description_filled_24dp)
+
+            // The count is null until the parked carts are first loaded.
+            data class ParkedCarts(val count: Int?) : MenuItem(
+                R.string.woopos_parked_carts_list_title,
+                R.drawable.ic_shopping_cart,
+            )
             data object Settings : MenuItem(R.string.woopos_settings_title, R.drawable.ic_settings_filled_24dp)
             data class Lock(override val enabled: Boolean) : MenuItem(R.string.woopos_lock_pos, R.drawable.ic_lock)
             data object Exit : MenuItem(R.string.woopos_exit_confirmation_title, R.drawable.ic_exit_to_app_24dp)

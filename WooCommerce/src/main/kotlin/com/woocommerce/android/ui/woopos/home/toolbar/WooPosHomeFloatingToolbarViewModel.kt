@@ -10,6 +10,7 @@ import com.woocommerce.android.ui.woopos.cardreader.WooPosEffectiveReaderStatus
 import com.woocommerce.android.ui.woopos.cardreader.WooPosEffectiveReaderStatusProvider
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionController
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionControllerFactory
+import com.woocommerce.android.ui.woopos.featureflags.WooPosParkedCartsEnabled
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
@@ -19,12 +20,14 @@ import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarU
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.GoToOrdersTapped
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ParkedCartsMenuItemTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.viewmodel.ResourceProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,6 +56,8 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private val autoLock: WooPosAutoLock,
     private val menuAvailability: WooPosMenuAvailability,
     couponCreationAvailability: WooPosCouponCreationAvailability,
+    private val isParkedCartsEnabled: WooPosParkedCartsEnabled,
+    private val parkedCartsRepository: WooPosParkedCartsRepository,
 ) : ViewModel() {
 
     private val controller: WooPosCardReaderConnectionController by lazy {
@@ -70,7 +75,14 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private val canCreateCoupon: StateFlow<Boolean> = couponCreationAvailability.isAvailable
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // The menu is built synchronously when opened, so the suspend check runs once up front.
+    private var showsParkedCarts = false
+
     init {
+        viewModelScope.launch {
+            showsParkedCarts = isParkedCartsEnabled()
+            parkedCartsRepository.parkedCount.collect { refreshVisibleMenuItems() }
+        }
         viewModelScope.launch { accessSession.state.collect { hideMenu() } }
         viewModelScope.launch { canCreateCoupon.collect { hidePhoneMenuIfItemsChanged() } }
         viewModelScope.launch {
@@ -157,6 +169,13 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
                 }
             }
 
+            is Menu.MenuItem.ParkedCarts -> {
+                viewModelScope.launch {
+                    analyticsTracker.track(ParkedCartsMenuItemTapped)
+                    childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+                }
+            }
+
             Menu.MenuItem.Settings -> {
                 viewModelScope.launch {
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.NavigationEvent.ToSettings)
@@ -196,6 +215,15 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private fun hidePhoneMenuIfItemsChanged() {
         val menu = _state.value.menu
         if (menu is Menu.Visible && menu.kind == Menu.Kind.PHONE && menu.items != phoneMenuItems()) hideMenu()
+    }
+
+    private fun refreshVisibleMenuItems() {
+        val menu = _state.value.menu as? Menu.Visible ?: return
+        val items = when (menu.kind) {
+            Menu.Kind.TABLET -> tabletMenuItems()
+            Menu.Kind.PHONE -> phoneMenuItems()
+        }
+        _state.value = _state.value.copy(menu = menu.copy(items = items))
     }
 
     private fun hideMenu() {
@@ -246,6 +274,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
 
     private fun tabletMenuItems(): List<Menu.MenuItem> = buildList {
         add(Menu.MenuItem.Orders)
+        parkedCartsMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Settings)
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
@@ -255,9 +284,13 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         if (canCreateCoupon.value) add(Menu.MenuItem.CreateCoupon)
         add(Menu.MenuItem.Settings)
         add(Menu.MenuItem.Orders)
+        parkedCartsMenuItem()?.let { add(it) }
         lockMenuItem()?.let { add(it) }
         add(Menu.MenuItem.Exit)
     }
+
+    private fun parkedCartsMenuItem(): Menu.MenuItem.ParkedCarts? =
+        if (showsParkedCarts) Menu.MenuItem.ParkedCarts(count = parkedCartsRepository.parkedCount.value) else null
 
     private fun lockMenuItem(): Menu.MenuItem.Lock? =
         if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null
