@@ -78,7 +78,7 @@ fun BlazeCampaignCreationIntroScreen(
     onDismissClick: () -> Unit,
     onLearnMoreClick: () -> Unit,
 ) {
-    val modalSheetState = rememberWCModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
