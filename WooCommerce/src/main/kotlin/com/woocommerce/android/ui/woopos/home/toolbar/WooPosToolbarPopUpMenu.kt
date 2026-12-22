@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.home.toolbar
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -41,8 +42,11 @@ fun WooPosToolbarPopUpMenu(
     menuItems: List<Menu.MenuItem>,
     activeRole: WooPosLocalRole?,
     onClick: (Menu.MenuItem) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(onBack = onDismiss)
+
     WooPosCard(
         modifier = modifier.width(IntrinsicSize.Max),
         elevation = WooPosElevation.Medium,
