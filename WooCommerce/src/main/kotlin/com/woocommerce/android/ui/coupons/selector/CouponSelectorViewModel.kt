@@ -47,6 +47,7 @@ class CouponSelectorViewModel @Inject constructor(
     private val searchQuery = savedState.getStateFlow(this, "", key = KEY_SEARCH_QUERY)
     private var fetchJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var lastFetchSucceeded = false
 
     val couponSelectorState = combine(
         couponListHandler.couponsFlow
@@ -95,6 +96,7 @@ class CouponSelectorViewModel @Inject constructor(
         if (loadMoreJob?.isActive == true) return
         loadMoreJob = launch {
             fetchJob?.join()
+            if (!lastFetchSucceeded) return@launch
             loadingState.value = LoadingState.Appending
             couponListHandler
                 .loadMore()
@@ -117,8 +119,9 @@ class CouponSelectorViewModel @Inject constructor(
             loadingState.value = state
             if (delayMs > 0L) delay(delayMs)
             val query = searchQuery.value.trim().ifEmpty { null }
-            couponListHandler.fetchCoupons(searchQuery = query, forceRefresh = true)
-                .onFailure { showLoadError(isSearch = query != null) }
+            val result = couponListHandler.fetchCoupons(searchQuery = query, forceRefresh = true)
+            lastFetchSucceeded = result.isSuccess
+            result.onFailure { showLoadError(isSearch = query != null) }
             loadingState.value = LoadingState.Idle
         }
     }

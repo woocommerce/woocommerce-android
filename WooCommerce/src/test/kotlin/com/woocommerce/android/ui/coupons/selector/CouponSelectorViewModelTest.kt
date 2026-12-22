@@ -422,6 +422,32 @@ class CouponSelectorViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given clearing search fails, when load more is requested, then load more is skipped`() = testBlocking {
+        // GIVEN
+        setup()
+        viewModel.onSearchQueryChanged("SALE")
+        advanceTimeAndRun(AppConstants.SEARCH_TYPING_DELAY_MS)
+        whenever(couponListHandler.fetchCoupons(searchQuery = null, forceRefresh = true))
+            .thenReturn(Result.failure(Exception()))
+        viewModel.onSearchQueryChanged("")
+
+        // WHEN
+        viewModel.onLoadMore()
+
+        // THEN
+        verify(couponListHandler, never()).loadMore()
+
+        // WHEN
+        whenever(couponListHandler.fetchCoupons(searchQuery = null, forceRefresh = true))
+            .thenReturn(Result.success(true))
+        viewModel.onRefresh()
+        viewModel.onLoadMore()
+
+        // THEN
+        verify(couponListHandler).loadMore()
+    }
+
+    @Test
     fun `given a search, when the search fails, then show a search error`() = testBlocking {
         // GIVEN
         setup {
