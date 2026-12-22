@@ -83,7 +83,7 @@ fun ThemePreviewScreen(
     onActivateThemeClicked: () -> Unit,
     onPreviewTypeChanged: (PreviewType) -> Unit,
 ) {
-    val modalSheetState = rememberWCModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
 
