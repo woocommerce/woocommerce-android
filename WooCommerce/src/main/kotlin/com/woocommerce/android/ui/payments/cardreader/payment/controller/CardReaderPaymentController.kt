@@ -372,9 +372,13 @@ class CardReaderPaymentController(
         amountLabel: String,
         onPaymentSucceeded: suspend () -> Unit,
     ) {
-        // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
+        // Returns before clearing paymentDataForRetry: input requests and card taps must not change how retries work.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
+            return
+        }
+        if (paymentStatus == CardCollected) {
+            tracker.onCardCollected()
             return
         }
         paymentDataForRetry = null
@@ -393,7 +397,7 @@ class CardReaderPaymentController(
                 )
             }
 
-            CardCollected -> tracker.onCardCollected()
+            CardCollected -> Unit
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)

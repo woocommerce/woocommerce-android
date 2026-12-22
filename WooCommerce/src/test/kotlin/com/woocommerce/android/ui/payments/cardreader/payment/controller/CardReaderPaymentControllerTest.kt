@@ -2751,6 +2751,23 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given payment failed with retry data, when a card collected event arrives afterwards, then retry data is kept`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                    emit(CardCollected)
+                }
+            }
+            controller.start()
+
+            controller.stop()
+
+            verify(cardReaderManager).cancelPayment(any())
+        }
+
+    @Test
     fun `given user leaves the screen, when cancel payment throws, then stop does not crash`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
