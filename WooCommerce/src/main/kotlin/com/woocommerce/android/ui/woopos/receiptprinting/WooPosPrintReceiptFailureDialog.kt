@@ -29,11 +29,10 @@ fun WooPosPrintReceiptFailureDialog(
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_print_receipt_failure_dialog_background_content_description
         ),
-        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = null),
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismiss), title = stringResource(failure.title)),
         onDismissRequest = onDismiss,
     ) {
         MessageContent(
-            title = stringResource(failure.title),
             message = stringResource(failure.message),
             icon = WooPosIcons.ErrorX,
             iconSize = WooPosStatusIconSize.Dialog.value,

@@ -5,12 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -56,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
@@ -72,9 +67,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosInputField
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalActionsAtBottomArrangement
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -133,7 +130,7 @@ fun WooPosScanningSetupDialog(
     val state by viewModel.state.collectAsState()
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Hug,
+        height = WooPosModalHeight.Fixed,
         isVisible = isVisible,
         onDismissRequest = onDismissRequestWrapper,
         header = state.currentStep.modalHeader(
@@ -149,31 +146,21 @@ fun WooPosScanningSetupDialog(
     ) {
         WooPosBrightnessControl(temporarilyIncreaseToMax = true)
 
+        val scanFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(state.currentStep) { scanFocusRequester.requestFocus() }
+
         Box(
-            modifier = Modifier.listenForBarcodes(
-                { barcodeResult ->
-                    viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
-                }
-            ),
+            modifier = Modifier
+                .focusRequester(scanFocusRequester)
+                .listenForBarcodes(
+                    onBarcodeEvent = { barcodeResult ->
+                        viewModel.onUiEvent(WooPosScanningSetupUiEvent.OnBarcodeScanned(barcodeResult))
+                    },
+                ),
             propagateMinConstraints = true,
         ) {
-            AnimatedContent(
-                targetState = state.currentStep,
-                transitionSpec = {
-                    fadeIn(
-                        animationSpec = tween(
-                            durationMillis = 250,
-                            delayMillis = 200,
-                            easing = FastOutSlowInEasing
-                        )
-                    ) togetherWith
-                        fadeOut(
-                            animationSpec = tween(
-                                durationMillis = 200,
-                                easing = FastOutSlowInEasing
-                            )
-                        )
-                },
+            WooPosModalStepTransition(
+                step = state.currentStep,
                 label = "step_transition",
             ) { step ->
                 when (step) {
@@ -255,7 +242,10 @@ private fun ScanningSetupStep.modalHeader(
         close,
         title = stringResource(ScanningSetupStep.DeviceSelection.titleRes),
     )
-    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(close, title = null)
+    ScanningSetupStep.ScannerSetupSuccess -> WooPosModalHeader.Close(
+        close,
+        title = stringResource(ScanningSetupStep.ScannerSetupSuccess.titleRes),
+    )
 
     is ScanningSetupStep.ScannerHIDModeSetup -> backAndClose(back, close, stringResource(titleRes))
     is ScanningSetupStep.ScannerPairModeSetup -> backAndClose(back, close, stringResource(titleRes))
@@ -271,15 +261,15 @@ private fun ScanningSetupStep.modalHeader(
         back,
         title = stringResource(ScanningSetupStep.ScannerSetupBarcodesOnProducts.titleRes),
     )
-
-    is ScanningSetupStep.PairYourScanner,
-    ScanningSetupStep.TestYourScannerScanFailed -> backAndClose(back, close, title = null)
+    is ScanningSetupStep.PairYourScanner -> backAndClose(back, close, stringResource(titleRes))
+    ScanningSetupStep.TestYourScannerScanFailed ->
+        backAndClose(back, close, stringResource(ScanningSetupStep.TestYourScannerScanFailed.titleRes))
 }
 
 private fun backAndClose(
     back: WooPosModalHeader.Action,
     close: WooPosModalHeader.Action,
-    title: String?,
+    title: String,
 ) = WooPosModalHeader.BackAndClose(back = back, close = close, title = title)
 
 @Composable
@@ -293,7 +283,7 @@ private fun ScannerModeSetupContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -372,7 +362,7 @@ private fun TestYourScannerScanFailedContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -384,15 +374,6 @@ private fun TestYourScannerScanFailedContent(
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
         WooPosText(
             text = stringResource(step.messageRes),
@@ -417,7 +398,7 @@ private fun PairYourScannerContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
@@ -428,15 +409,6 @@ private fun PairYourScannerContent(
         )
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
 
         WooPosText(
             text = step.messageRes.getText(),
@@ -541,19 +513,6 @@ private fun SetupPrimaryButton(text: String, onClick: () -> Unit) {
     )
 }
 
-private object ContentCenteredActionsAtBottom : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        if (sizes.isEmpty()) return
-        val actionsIndex = sizes.lastIndex
-        var position = ((totalSize - sizes.sum()) / 2).coerceAtLeast(0)
-        for (index in 0 until actionsIndex) {
-            outPositions[index] = position
-            position += sizes[index]
-        }
-        outPositions[actionsIndex] = maxOf(position, totalSize - sizes[actionsIndex])
-    }
-}
-
 @Composable
 private fun ScannerSetupSuccessContent(
     step: ScanningSetupStep.ScannerSetupSuccess,
@@ -563,21 +522,12 @@ private fun ScannerSetupSuccessContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScannerSetupSuccessIcon(contentDescription = stringResource(step.titleRes))
+        ScannerSetupSuccessIcon()
 
         Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
-            text = stringResource(step.titleRes),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
         WooPosText(
             text = stringResource(step.messageRes),
@@ -598,7 +548,6 @@ private fun ScannerSetupSuccessContent(
 
 @Composable
 private fun ScannerSetupSuccessIcon(
-    contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val circleSize = WooPosStatusIconSize.FullScreen.value
@@ -611,7 +560,7 @@ private fun ScannerSetupSuccessIcon(
         Icon(
             imageVector = WooPosIcons.Check,
             tint = WooPosTheme.colors.onSuccess,
-            contentDescription = contentDescription,
+            contentDescription = null,
             modifier = Modifier.size(circleSize * WOO_POS_SUCCESS_CHECK_FRACTION)
         )
     }
@@ -628,7 +577,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val visitDocumentationText = stringResource(id = R.string.woopos_scanning_setup_visit_documentation)
@@ -699,7 +648,7 @@ private fun ScannerSetupInfoContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WooPosText(
@@ -782,7 +731,7 @@ private fun SoftwareKeyboardSetupContent(
                     focusManager.clearFocus()
                 }
             },
-        verticalArrangement = ContentCenteredActionsAtBottom,
+        verticalArrangement = WooPosModalActionsAtBottomArrangement,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             WooPosText(
@@ -870,7 +819,7 @@ private fun ScanningSetupDialogPreviewWrapper(
     WooPosTheme {
         WooPosDialogWrapper(
             size = WooPosModalSize.Medium,
-            height = WooPosModalHeight.Hug,
+            height = WooPosModalHeight.Fixed,
             isVisible = true,
             dialogBackgroundContentDescription = "",
             header = step.modalHeader(close = WooPosModalHeader.Action({}), back = WooPosModalHeader.Action({})),

@@ -13,16 +13,16 @@ class WooPosRefundModalHeaderTest {
     private val close = WooPosModalHeader.Action(onClick = {}, enabled = false)
 
     @Test
-    fun `given review step, when mapping header, then shows back with the review title`() {
+    fun `given review step, when mapping header, then shows back with the title`() {
         // When
         val header = content(RefundStep.ReviewRefund).header()
 
         // Then
-        assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = REVIEW_TITLE))
+        assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = TITLE))
     }
 
     @Test
-    fun `given cancelable steps after review, when mapping header, then shows back without a title`() {
+    fun `given cancelable steps after review, when mapping header, then shows back with the title`() {
         listOf(
             RefundStep.ConfirmRefund,
             RefundStep.PreparingReader,
@@ -33,23 +33,22 @@ class WooPosRefundModalHeaderTest {
             val header = content(step).header()
 
             // Then
-            assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = null))
+            assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = TITLE))
         }
     }
 
     @Test
-    fun `given ready for refund with dismiss blocked, when mapping header, then shows no header`() {
+    fun `given ready for refund with dismiss blocked, when mapping header, then shows only the title`() {
         // When
         val header = content(RefundStep.ReadyForRefund(isDismissBlocked = true)).header()
 
         // Then
-        assertThat(header).isEqualTo(WooPosModalHeader.None)
+        assertThat(header).isEqualTo(WooPosModalHeader.StepTitle(TITLE))
     }
 
     @Test
-    fun `given steps without navigation, when mapping header, then shows no header`() {
+    fun `given steps without navigation, when mapping header, then shows only the title`() {
         listOf(
-            RefundStep.SelectItems,
             RefundStep.Processing,
             RefundStep.ProcessingRefund,
             RefundStep.NotifyingStore,
@@ -58,7 +57,7 @@ class WooPosRefundModalHeaderTest {
             val header = content(step).header()
 
             // Then
-            assertThat(header).isEqualTo(WooPosModalHeader.None)
+            assertThat(header).isEqualTo(WooPosModalHeader.StepTitle(TITLE))
         }
     }
 
@@ -73,7 +72,7 @@ class WooPosRefundModalHeaderTest {
         ).header()
 
         // Then
-        assertThat(header).isEqualTo(WooPosModalHeader.Close(close, title = null))
+        assertThat(header).isEqualTo(WooPosModalHeader.Close(close, title = TITLE))
     }
 
     @Test
@@ -86,22 +85,22 @@ class WooPosRefundModalHeaderTest {
         ).header()
 
         // Then
-        assertThat(header).isEqualTo(WooPosModalHeader.Close(close, title = null))
+        assertThat(header).isEqualTo(WooPosModalHeader.Close(close, title = TITLE))
     }
 
     @Test
-    fun `given loading or no refundable items, when mapping header, then shows no header`() {
+    fun `given loading or no refundable items, when mapping header, then shows back with the title`() {
         listOf(WooPosRefundState.Loading, WooPosRefundState.NoRefundableItems).forEach { state ->
             // When
             val header = state.header()
 
             // Then
-            assertThat(header).isEqualTo(WooPosModalHeader.None)
+            assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = TITLE))
         }
     }
 
     private fun WooPosRefundState.header() = refundModalHeader(
-        reviewTitle = REVIEW_TITLE,
+        title = TITLE,
         back = back,
         close = close,
     )
@@ -125,6 +124,6 @@ class WooPosRefundModalHeaderTest {
     )
 
     private companion object {
-        const val REVIEW_TITLE = "Review refund"
+        const val TITLE = "Title"
     }
 }

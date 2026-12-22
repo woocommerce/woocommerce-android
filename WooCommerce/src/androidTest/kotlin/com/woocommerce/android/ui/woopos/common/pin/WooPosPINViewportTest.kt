@@ -246,6 +246,7 @@ class WooPosPINViewportTest {
         composeTestRule.runOnIdle { scenario.value = current }
         assertCompleteKeypad(current)
         assertApprovalHeadingIsReadable(current)
+        assertApprovalReasonIsVisible(current)
         assertSingleColumn(current)
         val originalBounds = composeTestRule.onNodeWithText("0").getUnclippedBoundsInRoot()
         if (current.fontScale == 1f) {
@@ -385,6 +386,20 @@ class WooPosPINViewportTest {
         assertThat(layouts.maxOf { it.lineCount })
             .describedAs("The approval heading must not wrap into a narrow column: %s", scenario)
             .isLessThanOrEqualTo(3)
+    }
+
+    private fun assertApprovalReasonIsVisible(scenario: Scenario) {
+        if (scenario.flow == Flow.LOCK || scenario.flow == Flow.SETUP) return
+        val reason = when (val action = scenario.approvalAction) {
+            is WooPosApprovalAction.IssueRefund -> context.getString(action.reason, action.orderNumber)
+            else -> context.getString(scenario.approvalAction.reason)
+        }
+        val node = composeTestRule.onNodeWithText(reason)
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertThat(node.fetchSemanticsNode().boundsInRoot.height)
+            .describedAs("At least one line of the approval reason must be visible: %s", scenario)
+            .isGreaterThanOrEqualTo(layouts.first().getLineBottom(0) - 2f)
     }
 
     private fun assertSingleColumn(scenario: Scenario) {

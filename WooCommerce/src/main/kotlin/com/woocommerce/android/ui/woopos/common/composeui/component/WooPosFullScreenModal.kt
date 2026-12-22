@@ -1,23 +1,19 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,15 +25,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -47,8 +50,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
 private const val ANIMATION_DURATION_MS = 300
-private const val HEADER_TITLE_FADE_IN_MS = 250
-private const val HEADER_TITLE_FADE_OUT_MS = 200
 
 @Composable
 fun WooPosFullScreenModal(
@@ -126,9 +127,8 @@ internal sealed interface WooPosFullScreenModalHeaderButtons {
 
     companion object {
         fun of(header: WooPosModalHeader): WooPosFullScreenModalHeaderButtons = when (header) {
-            WooPosModalHeader.None,
-            WooPosModalHeader.InContent,
             is WooPosModalHeader.Title -> None
+            is WooPosModalHeader.StepTitle -> Slots(leading = null, trailing = null)
             is WooPosModalHeader.Close -> Slots(
                 leading = null,
                 trailing = Button.Close(header.close),
@@ -165,6 +165,7 @@ internal fun WooPosModalHeaderButton(button: WooPosFullScreenModalHeaderButtons.
 internal fun WooPosModalHeaderRow(
     header: WooPosModalHeader,
     modifier: Modifier = Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val buttons = WooPosFullScreenModalHeaderButtons.of(header)
     Row(
@@ -174,37 +175,28 @@ internal fun WooPosModalHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        when (buttons) {
-            WooPosFullScreenModalHeaderButtons.None -> HeaderTitle(header)
-            is WooPosFullScreenModalHeaderButtons.Slots -> {
-                HeaderButtonSlot(buttons.leading)
-                HeaderTitle(header)
-                HeaderButtonSlot(buttons.trailing)
-            }
-        }
+        if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.leading)
+        HeaderTitle(header, titleColor)
+        if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.trailing)
     }
 }
 
 @Composable
-private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
-    AnimatedContent(
-        targetState = header.title(),
+private fun RowScope.HeaderTitle(header: WooPosModalHeader, color: Color) {
+    WooPosModalStepTransition(
+        step = header.title,
         modifier = Modifier
             .weight(1f)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        transitionSpec = {
-            fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
-                fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
-        },
+        contentAlignment = Alignment.Center,
         label = "modal_header_title",
     ) { title ->
-        when (title) {
-            null -> Spacer(modifier = Modifier.fillMaxWidth())
-            else -> WooPosText(
-                text = title,
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            WooPosText(
+                text = AnnotatedString(title, paragraphStyle = headerTitleParagraphStyle(title, constraints.maxWidth)),
                 style = WooPosTypography.BodyXLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = color,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -214,22 +206,27 @@ private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
     }
 }
 
-private fun WooPosModalHeader.title(): String? = when (this) {
-    WooPosModalHeader.None,
-    WooPosModalHeader.InContent -> null
-    is WooPosModalHeader.Title -> title
-    is WooPosModalHeader.Close -> title
-    is WooPosModalHeader.Back -> title
-    is WooPosModalHeader.BackAndClose -> title
+@Composable
+private fun headerTitleParagraphStyle(title: String, maxWidth: Int): ParagraphStyle {
+    val style = WooPosTypography.BodyXLarge.style.copy(fontWeight = FontWeight.Bold)
+    val measurer = rememberTextMeasurer()
+    val longestWordWidth = remember(measurer, title, style) {
+        measurer.measure(title, style).multiParagraph.minIntrinsicWidth
+    }
+    val hyphens = if (longestWordWidth > maxWidth) Hyphens.Auto else Hyphens.None
+    return ParagraphStyle(lineBreak = LineBreak.Heading, hyphens = hyphens)
 }
 
 @Composable
 private fun HeaderButtonSlot(button: WooPosFullScreenModalHeaderButtons.Button?) {
-    Box(
+    WooPosModalStepTransition(
+        step = button,
         modifier = Modifier.size(WooPosIconSize.XLarge.value),
         contentAlignment = Alignment.Center,
-    ) {
-        button?.let { WooPosModalHeaderButton(it) }
+        stepKey = { it?.let { button -> button::class } },
+        label = "modal_header_button",
+    ) { slotButton ->
+        slotButton?.let { WooPosModalHeaderButton(it) }
     }
 }
 
@@ -289,7 +286,7 @@ fun WooPosFullScreenModalNoTitlePreview() {
     WooPosTheme {
         WooPosFullScreenModal(
             isVisible = true,
-            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = null),
+            header = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = {}), title = "Scanner set up!"),
             onDismissRequest = {},
         ) {
             Column(

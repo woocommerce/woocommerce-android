@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.update
 
 @Composable
 fun WooPosSuccessCheckmark(
-    contentDescription: String,
+    contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     val isInstrumentedTest = remember {

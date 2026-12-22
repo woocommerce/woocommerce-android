@@ -15,9 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
@@ -29,14 +26,11 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 
 @Composable
 fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modifier = Modifier) {
-    val (title, message) = when (role) {
-        WooPosLocalRole.ADMIN ->
-            R.string.woopos_security_admin_pin_saved_title to R.string.woopos_security_admin_pin_saved_message
-        WooPosLocalRole.CASHIER ->
-            R.string.woopos_security_cashier_pin_saved_title to R.string.woopos_security_cashier_pin_saved_message
+    val message = when (role) {
+        WooPosLocalRole.ADMIN -> R.string.woopos_security_admin_pin_saved_message
+        WooPosLocalRole.CASHIER -> R.string.woopos_security_cashier_pin_saved_message
     }
     SecurityMessage(
-        title = title,
         message = message,
         modifier = modifier,
     ) {
@@ -51,7 +45,6 @@ fun WooPosSettingsSecurityProtectedMessage(role: WooPosLocalRole, modifier: Modi
 @Composable
 fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) {
     SecurityMessage(
-        title = R.string.woopos_app_pinning_offer_title,
         message = R.string.woopos_app_pinning_offer_while_pinned_message,
         modifier = modifier,
     ) {
@@ -64,7 +57,6 @@ fun WooPosSettingsSecurityAppPinningOfferMessage(modifier: Modifier = Modifier) 
 
 @Composable
 private fun SecurityMessage(
-    @StringRes title: Int,
     @StringRes message: Int,
     modifier: Modifier,
     image: @Composable () -> Unit,
@@ -77,14 +69,6 @@ private fun SecurityMessage(
         Box(modifier = Modifier.padding(bottom = WooPosSpacing.Medium.value)) {
             image()
         }
-        WooPosText(
-            text = stringResource(title),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
         WooPosText(
             text = stringResource(message),
             style = WooPosTypography.BodyLarge,
