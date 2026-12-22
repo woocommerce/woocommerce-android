@@ -2147,7 +2147,7 @@
     <string name="product_update_dialog_message">Please wait…</string>
     <string name="product_detail_update_product_error">Error updating product</string>
     <string name="product_detail_invalid_global_unique_id_error">Invalid or duplicated GTIN, UPC, EAN or ISBN.</string>
-    <string name="product_detail_invalid_min_max_quantity_error">The minimum or maximum quantity is invalid. Check the product\'s quantity settings.</string>
+    <string name="product_detail_invalid_min_max_quantity_error">The minimum or maximum quantity is invalid. Check the Quantity Rules.</string>
     <string name="product_detail_save_product_success">Product saved</string>
     <string name="product_detail_update_product_password_error">Error updating password</string>
     <string name="product_detail_title_hint">Enter Product Title</string>
