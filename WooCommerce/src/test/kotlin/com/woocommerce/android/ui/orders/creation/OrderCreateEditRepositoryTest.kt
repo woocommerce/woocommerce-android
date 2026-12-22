@@ -32,6 +32,8 @@ import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCOrderStatusModel
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
 import org.wordpress.android.fluxc.model.order.UpdateOrderRequest
 import org.wordpress.android.fluxc.model.taxes.TaxBasedOnSettingEntity
 import org.wordpress.android.fluxc.network.BaseRequest
@@ -321,6 +323,32 @@ class OrderCreateEditRepositoryTest : BaseUnitTest() {
                 orderId = 123L,
                 statusKey = Order.Status.Processing.value,
             )
+        }
+
+    @Test
+    fun `when createOrderWithMetaData, then one create request carries the status, created_via and meta`() =
+        testBlocking {
+            // GIVEN
+            whenever(orderUpdateStore.createOrder(any(), any(), anyOrNull()))
+                .thenReturn(WooResult(OrderTestUtils.generateOrder()))
+            val order = Order.getEmptyOrder(Date(), Date())
+                .copy(id = 0L, status = Order.Status.Custom("checkout-draft"))
+            val metaData = listOf(WCMetaData(id = 0L, key = "pos_parked", value = WCMetaDataValue.StringValue("1")))
+
+            // WHEN
+            sut.createOrderWithMetaData(order, source = OrderCreationSource.POINT_OF_SALE, metaData = metaData)
+
+            // THEN
+            val requestCaptor = argumentCaptor<UpdateOrderRequest>()
+            verify(orderUpdateStore).createOrder(
+                eq(defaultSiteModel),
+                requestCaptor.capture(),
+                eq(OrderAttributionOrigin.Mobile.SOURCE_TYPE_VALUE)
+            )
+            assertThat(requestCaptor.firstValue.status?.statusKey).isEqualTo("checkout-draft")
+            assertThat(requestCaptor.firstValue.createdVia).isEqualTo("pos-rest-api")
+            assertThat(requestCaptor.firstValue.metaData).isEqualTo(metaData)
+            verify(orderUpdateStore, never()).updateOrder(any(), any(), any(), anyOrNull())
         }
 
     @Test

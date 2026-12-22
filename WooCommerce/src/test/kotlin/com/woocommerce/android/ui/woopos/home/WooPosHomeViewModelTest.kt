@@ -4,12 +4,14 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
+import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.SystemBackClicked
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
@@ -18,6 +20,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesRepository
+import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -55,6 +58,11 @@ class WooPosHomeViewModelTest {
     private val preferencesRepository: WooPosPreferencesRepository = mock {
         on { isPaymentSuccessSoundEnabled } doReturn flowOf(true)
     }
+    private val resourceProvider: ResourceProvider = mock {
+        on { getString(R.string.woopos_parked_carts_cart_parked) } doReturn "Cart saved"
+        on { getString(R.string.woopos_parked_carts_missing_coupons, "save10, vip") } doReturn
+            "Some coupons are no longer available: save10, vip"
+    }
 
     private var viewModel: WooPosHomeViewModel? = null
 
@@ -68,7 +76,11 @@ class WooPosHomeViewModelTest {
         runTest {
             // GIVEN
             whenever(childrenToParentEventReceiver.events).thenReturn(
-                flowOf(ChildToParentEvent.OrderCreated(WooPosOrderCreatedData(emptyList(), emptyList())))
+                flowOf(
+                    ChildToParentEvent.OrderCreated(
+                        WooPosOrderCreatedData(emptyList(), emptyList(), orderId = 1L, orderTotal = BigDecimal.ONE)
+                    )
+                )
             )
 
             // WHEN
@@ -874,6 +886,167 @@ class WooPosHomeViewModelTest {
             )
         }
 
+    @Test
+    fun `when child sends CartParked, then forwarded to children and toast shown`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+
+        viewModel.toastEvent.test {
+            // WHEN
+            events.emit(ChildToParentEvent.CartParked)
+
+            // THEN
+            assertThat(awaitItem()).isEqualTo("Cart saved")
+        }
+        verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.CartParked)
+    }
+
+    @Test
+    fun `given phone cart is open, when cart parked, then products are shown`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosHomeUIEvent.PhoneOpenCartClicked)
+
+        // WHEN
+        events.emit(ChildToParentEvent.CartParked)
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+    }
+
+    @Test
+    fun `given missing coupons, when ParkedCartResumed, then forwarded to children and toast lists the codes`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val viewModel = createViewModel()
+            val cart = WooPosResolvedParkedCart(rows = emptyList(), missingCouponCodes = listOf("save10", "vip"))
+
+            viewModel.toastEvent.test {
+                // WHEN
+                events.emit(ChildToParentEvent.ParkedCartResumed(cart))
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo("Some coupons are no longer available: save10, vip")
+            }
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.ParkedCartResumed(cart))
+        }
+
+    @Test
+    fun `given checkout is shown, when ParkedCartResumed, then the cart is shown`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+        events.emit(ChildToParentEvent.CheckoutClicked(emptyList()))
+        assertThat(viewModel.state.value.screenPositionState)
+            .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals)
+
+        // WHEN
+        events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+    }
+
+    @Test
+    fun `given products are shown, when ParkedCartResumed, then the phone cart sheet is shown`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+
+        // WHEN
+        events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+
+        // THEN
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+        assertThat(viewModel.state.value.isPhoneCartSheetVisible).isTrue()
+    }
+
+    @Test
+    fun `given receipt is shown, when ParkedCartResumed, then the after-sale lock runs and the cart is shown`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val viewModel = createViewModel()
+            events.emit(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CASH))
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
+
+            // WHEN
+            events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+
+            // THEN
+            assertThat(viewModel.state.value.screenPositionState)
+                .isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+            verify(autoLock).onNewOrderStarted()
+        }
+
+    @Test
+    fun `given no missing coupons, when ParkedCartResumed, then no toast is shown`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+
+        viewModel.toastEvent.test {
+            // WHEN
+            events.emit(
+                ChildToParentEvent.ParkedCartResumed(
+                    WooPosResolvedParkedCart(rows = emptyList(), missingCouponCodes = emptyList())
+                )
+            )
+
+            // THEN
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `given home at CartWithTotals, when ToParkedCarts, then checkout is cancelled before the list opens`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val viewModel = createViewModel()
+            events.emit(ChildToParentEvent.CheckoutClicked(listOf(ItemClickedData.Product.Simple(1L))))
+
+            viewModel.navigationEvent.test {
+                // WHEN
+                events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+            }
+            verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+            assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+        }
+
+    @Test
+    fun `given home at Products, when ToParkedCarts, then checkout is not cancelled`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        val viewModel = createViewModel()
+
+        viewModel.navigationEvent.test {
+            // WHEN
+            events.emit(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+
+            // THEN
+            assertThat(awaitItem()).isEqualTo(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+        }
+        verify(parentToChildrenEventSender, never()).sendToChildren(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+        assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Products)
+    }
+
     private fun createViewModelWithPrintFailureDialog(): WooPosHomeViewModel {
         whenever(childrenToParentEventReceiver.events).thenReturn(
             flowOf(
@@ -892,6 +1065,7 @@ class WooPosHomeViewModelTest {
             soundHelper,
             preferencesRepository,
             autoLock,
+            resourceProvider,
             SavedStateHandle()
         ).also { viewModel = it }
     }
