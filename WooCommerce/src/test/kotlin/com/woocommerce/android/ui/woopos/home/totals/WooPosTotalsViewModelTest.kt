@@ -1769,9 +1769,26 @@ class WooPosTotalsViewModelTest {
             // THEN
             assertThat(retryCount).isEqualTo(0)
             verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ToastMessageDisplayed("Check failed"))
+            verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.ExitPosClicked)
             verify(childrenToParentEventSender, never())
                 .sendToParent(ChildToParentEvent.GoBackToCheckoutAfterFailedPayment)
         }
+
+    @Test
+    fun `given payment not confirmed and order fetch fails, when back pressed, then offers POS exit`() = runTest {
+        // GIVEN
+        whenever(resourceProvider.getString(R.string.woopos_payment_status_check_failed_message))
+            .thenReturn("Check failed")
+        val vm = givenPaymentNotConfirmed(datePaidOnServer = null, onRetry = {}, isFetchFailing = true)
+
+        // WHEN
+        vm.onUIEvent(OnBackClicked)
+        advanceUntilIdle()
+
+        // THEN
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ToastMessageDisplayed("Check failed"))
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ExitPosClicked)
+    }
 
     @Test
     fun `given order fetch running, when payment status check starts, then does not go back to checkout after fetch`() =

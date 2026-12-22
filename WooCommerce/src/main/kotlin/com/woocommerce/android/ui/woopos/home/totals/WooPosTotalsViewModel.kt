@@ -585,7 +585,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
-    private fun leaveFailedPayment(leave: suspend () -> Unit) {
+    private fun leaveFailedPayment(onStatusCheckFailed: suspend () -> Unit = {}, leave: suspend () -> Unit) {
         if (leaveFailedPaymentJob?.isActive == true) return
         val paymentStateWhenLeaving = cardReaderPaymentController?.paymentState?.value
         leaveFailedPaymentJob = viewModelScope.launch {
@@ -594,7 +594,10 @@ class WooPosTotalsViewModel @Inject constructor(
             when (unconfirmedPaymentStatus) {
                 UnconfirmedPaymentStatus.PAID -> retryBluetoothFailedTransaction()
                 UnconfirmedPaymentStatus.NOT_PAID -> leave()
-                UnconfirmedPaymentStatus.UNKNOWN -> showPaymentStatusCheckFailedToast()
+                UnconfirmedPaymentStatus.UNKNOWN -> {
+                    showPaymentStatusCheckFailedToast()
+                    onStatusCheckFailed()
+                }
             }
         }
     }
@@ -698,7 +701,11 @@ class WooPosTotalsViewModel @Inject constructor(
                 is PaymentFailed, is PaymentInProgress -> {
                     if (isPaymentInFlight()) return@launch
 
-                    leaveFailedPayment {
+                    leaveFailedPayment(
+                        onStatusCheckFailed = {
+                            childrenToParentEventSender.sendToParent(ChildToParentEvent.ExitPosClicked)
+                        }
+                    ) {
                         if (isTapToPayFlowActive()) {
                             returnToCheckoutAfterTapToPayFailed()
                         } else {
