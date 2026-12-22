@@ -234,8 +234,42 @@ internal class ZendeskTicketRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given an AI chat ID, when creating a request, then include the AI chat ID custom field`() = testBlocking {
+    fun `given a live handoff, when creating a request, then include the chat ID and proof fields`() = testBlocking {
         // Given
+        val signer = AiChatHandoff.Signer(AI_CHAT_ID, PROOF_FIELD_ID, { 1800000000L }) {
+            "12345678-1234-4567-89ab-123456789abc"
+        }
+
+        // When
+        val request = signer.use { createChatRequest(it.handoff) }
+
+        // Then
+        assertThat(request.customFields).anySatisfy {
+            assertThat(it.id).isEqualTo(TicketCustomField.aiChatId)
+            assertThat(it.valueString).isEqualTo(AI_CHAT_ID.toString())
+        }
+        assertThat(request.customFields).anySatisfy {
+            assertThat(it.id).isEqualTo(PROOF_FIELD_ID)
+            assertThat(it.valueString).isEqualTo(
+                "v1.1800000000.8f5ad729d7bed0889972d7517489c288f4affc0aef3ec0d538fe3ee5fcae3989"
+            )
+        }
+    }
+
+    @Test
+    fun `given a restored handoff without a signer, when submitting, then retain the chat ID`() = testBlocking {
+        // When
+        val request = createChatRequest(AiChatHandoff(AI_CHAT_ID, "restored-handle"))
+
+        // Then
+        assertThat(request.customFields).anySatisfy {
+            assertThat(it.id).isEqualTo(TicketCustomField.aiChatId)
+            assertThat(it.valueString).isEqualTo(AI_CHAT_ID.toString())
+        }
+        assertThat(request.customFields.map { it.id }).doesNotContain(TicketCustomField.aiChatProof)
+    }
+
+    private suspend fun createChatRequest(handoff: AiChatHandoff?): CreateRequest {
         val captor = argumentCaptor<CreateRequest>()
 
         // When
@@ -248,16 +282,11 @@ internal class ZendeskTicketRepositoryTest : BaseUnitTest() {
             description = "description",
             extraTags = emptyList(),
             siteAddress = "siteAddress",
-            aiChatHandoff = AiChatHandoff.create(AI_CHAT_ID, "12345678-1234-4567-89ab-123456789abc")
+            aiChatHandoff = handoff
         ).first()
 
-        // Then
         verify(requestProvider).createRequest(captor.capture(), any())
-        assertThat(captor.firstValue.customFields).anySatisfy {
-            assertThat(it.id).isEqualTo(TicketCustomField.aiChatId)
-            assertThat(it.valueString).isEqualTo(AI_CHAT_ID.toString())
-        }
-        assertThat(captor.firstValue.customFields).noneSatisfy { assertThat(it.id).isEqualTo(0L) }
+        return captor.firstValue
     }
 
     @Test
@@ -1160,5 +1189,6 @@ internal class ZendeskTicketRepositoryTest : BaseUnitTest() {
     private companion object {
         const val MSR_REPORT = "mobile app status report"
         const val AI_CHAT_ID = 123L
+        const val PROOF_FIELD_ID = 42L
     }
 }

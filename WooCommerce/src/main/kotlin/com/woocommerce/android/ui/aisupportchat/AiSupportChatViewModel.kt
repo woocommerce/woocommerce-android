@@ -203,9 +203,17 @@ class AiSupportChatViewModel @Inject constructor(
         if (source == HumanSupportContactSource.ERROR_DIALOG) {
             _viewState.update { it.copy(showSendError = false) }
         }
+        val chatId = state.chatId
+        val userId = accountRepository.getUserAccount()?.userId
+        val signer = AiChatHandoff.Signer(chatId) {
+            _viewState.value.takeIf {
+                it.chatId == chatId && accountRepository.getUserAccount()?.userId == userId
+            }?.sessionId
+        }
+        addCloseable(HANDOFF_SIGNER, signer)
         triggerEvent(
             createContactHumanSupportEvent(
-                handoff = AiChatHandoff.create(state.chatId, state.sessionId),
+                handoff = signer.handoff,
                 transcript = state.messages.toTranscript(draftUserMessage = state.input.takeIf { state.showSendError }),
                 source = source,
                 supportArea = state.latestSupportArea,
@@ -215,6 +223,7 @@ class AiSupportChatViewModel @Inject constructor(
     }
 
     fun onSupportTicketCreated() {
+        getCloseable<AiChatHandoff.Signer>(HANDOFF_SIGNER)?.close()
         val chatId = _viewState.value.chatId
         _viewState.update {
             it.copy(
@@ -1084,6 +1093,7 @@ class AiSupportChatViewModel @Inject constructor(
         private const val SELECTED_ISSUE_MESSAGE_ID = "selected-issue"
         private const val RESOLVED_PROMPT_MESSAGE_ID = "resolved-prompt"
         private const val MAX_TRANSCRIPT_MESSAGES = 20
+        private const val HANDOFF_SIGNER = "support-chat-handoff"
         private const val SOURCE_TAG = "in_app_support_escalate"
         private const val AI_SKIP_TAG = "ai_skip"
         private const val STORE_CONNECTION_ERROR_DETAIL = WooError.REST_INVALID_SIGNATURE_CODE

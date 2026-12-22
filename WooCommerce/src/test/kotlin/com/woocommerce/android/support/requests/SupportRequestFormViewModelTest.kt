@@ -226,7 +226,7 @@ internal class SupportRequestFormViewModelTest : BaseUnitTest() {
     fun `given prefill data, when submit request is triggered, then prefilled values are submitted`() = testBlocking {
         // Given
         val context = mock<android.content.Context>()
-        val handoff = AiChatHandoff.create(AI_CHAT_ID, "12345678-1234-4567-89ab-123456789abc")
+        val handoff = AiChatHandoff(AI_CHAT_ID, "restored-handle")
         sut.onPrefillReceived(
             SupportRequestFormViewModel.Prefill(
                 ticketType = TicketType.Payments,
