@@ -67,43 +67,60 @@ fun WooPosOrderDetails(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = WooPosSpacing.Medium.value,
-                end = WooPosSpacing.Medium.value,
-                bottom = WooPosSpacing.XLarge.value
-            )
+            .padding(horizontal = WooPosSpacing.Medium.value)
     ) {
-        Row(
-            modifier = Modifier.heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
-                WooPosText(
-                    text = details.number,
-                    style = WooPosTypography.Heading,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            OrderActions(details, onUIEvent, presentation)
+        if (presentation == WooPosOrderDetailsPresentation.SingleOrder) {
+            OrderTitleRow(details, presentation, onUIEvent)
         }
 
-        Spacer(Modifier.height(WooPosSpacing.Small.value))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = WooPosSpacing.XLarge.value)
+        ) {
+            if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
+                OrderTitleRow(details, presentation, onUIEvent)
+            }
 
-        OrdersHeader(details = details)
+            Spacer(Modifier.height(WooPosSpacing.Small.value))
 
-        Spacer(Modifier.height(WooPosSpacing.Large.value))
+            OrdersHeader(details = details)
 
-        ProductsSection(lineItems = details.lineItems)
+            Spacer(Modifier.height(WooPosSpacing.Large.value))
 
-        RefundedProductsSection(refundedLineItems = details.refundedLineItems)
+            ProductsSection(lineItems = details.lineItems)
 
-        Spacer(Modifier.height(WooPosSpacing.Medium.value))
+            RefundedProductsSection(refundedLineItems = details.refundedLineItems)
 
-        OrdersTotals(details = details, onUIEvent = onUIEvent)
+            Spacer(Modifier.height(WooPosSpacing.Medium.value))
+
+            OrdersTotals(details = details, onUIEvent = onUIEvent)
+        }
+    }
+}
+
+@Composable
+private fun OrderTitleRow(
+    details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
+    presentation: WooPosOrderDetailsPresentation,
+    onUIEvent: (WooPosOrdersUIEvent) -> Unit,
+) {
+    Row(
+        modifier = Modifier.heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
+            WooPosText(
+                text = details.number,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        OrderActions(details, onUIEvent, presentation)
     }
 }
 
