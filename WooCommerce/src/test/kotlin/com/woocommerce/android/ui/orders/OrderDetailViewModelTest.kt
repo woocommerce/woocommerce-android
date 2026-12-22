@@ -28,6 +28,7 @@ import com.woocommerce.android.model.WooPlugin
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.ProductImageMap
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditOrder
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.IssueOrderRefund
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.PreviewReceipt
@@ -1676,6 +1677,25 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
             // Then
             verify(orderDetailTracker).trackViewAddonsTapped()
+        }
+
+    @Test
+    fun `when user taps add order note button, then event is tracked and add note screen opens`() =
+        testBlocking {
+            // Given
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+            viewModel.start()
+
+            // When
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onAddOrderNoteClicked()
+            }.last()
+
+            // Then
+            verify(orderDetailTracker).trackAddOrderNoteTapped()
+            assertThat(event).isEqualTo(AddOrderNote(orderId = order.id, orderNumber = order.number))
         }
 
     @Test

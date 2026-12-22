@@ -633,6 +633,7 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     fun onAddOrderNoteClicked() {
+        tracker.trackAddOrderNoteTapped()
         launch {
             triggerEvent(AddOrderNote(orderId = awaitOrder().id, orderNumber = awaitOrder().number))
         }
