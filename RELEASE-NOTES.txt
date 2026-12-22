@@ -5,6 +5,7 @@
 26.4
 -----
 - [***] [POS] Point of Sale is now available on phones, and Tap to Pay can be used in POS [https://github.com/woocommerce/woocommerce-android/pull/17097]
+- [**] In-Person Payments: Tap to Pay on Android is now available for stores in the Netherlands, Ireland, Finland, Luxembourg, New Zealand and Singapore [https://github.com/woocommerce/woocommerce-android/pull/17098]
 - [*] Products: when the store rejects a new product, an edited product or a variation because of a duplicate GTIN, UPC, EAN or ISBN, a duplicate SKU, or invalid minimum/maximum quantities, the app now says why. Other store errors still show the generic error [https://github.com/woocommerce/woocommerce-android/pull/17096]
 - [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
