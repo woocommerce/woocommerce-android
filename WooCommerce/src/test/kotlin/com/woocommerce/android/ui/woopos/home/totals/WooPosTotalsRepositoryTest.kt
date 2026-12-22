@@ -354,6 +354,5 @@ class WooPosTotalsRepositoryTest {
         resourceProvider,
         variationMapper,
         couponRepository,
-        mock(),
     )
 }

@@ -53,6 +53,3 @@ class CardReaderPaymentCollectibilityChecker @Inject constructor(
         Failed,
     ) || (allowCancelledStatus && status == Order.Status.Cancelled)
 }
-
-internal fun Order.matchesPayment(other: Order) =
-    id == other.id && orderKey == other.orderKey && currency == other.currency && total.compareTo(other.total) == 0

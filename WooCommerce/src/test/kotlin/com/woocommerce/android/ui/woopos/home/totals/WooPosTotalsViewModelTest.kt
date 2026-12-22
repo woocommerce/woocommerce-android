@@ -3393,15 +3393,13 @@ class WooPosTotalsViewModelTest {
         whenever(builtInReaderConnector.connect()).thenReturn(
             Result.failure(MissingFineLocationPermissionException())
         )
-        val totalsRepository = mock<WooPosTotalsRepository>()
-        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation(totalsRepository = totalsRepository)
+        val viewModel = createViewModelAndSetupForSuccessfulOrderCreation()
 
         // WHEN / THEN
         viewModel.screenEvents.test {
             viewModel.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
             assertThat(awaitItem()).isEqualTo(WooPosTotalsScreenEvent.RequestFineLocationPermission)
         }
-        verify(totalsRepository).discardCreatedOrder(CREATED_ORDER_ID)
     }
 
     @Test
@@ -4195,7 +4193,6 @@ class WooPosTotalsViewModelTest {
         orderFetchFinished: Deferred<Unit> = CompletableDeferred(Unit),
         isFetchFailing: Boolean = false,
         nextOrderIds: List<Long> = emptyList(),
-        totalsRepository: WooPosTotalsRepository = mock(),
     ): WooPosTotalsViewModel {
         whenever(resourceProvider.getString(R.string.woopos_success_totals_error_reader_not_connected_title))
             .thenReturn("Reader not connected")
@@ -4231,8 +4228,11 @@ class WooPosTotalsViewModelTest {
             couponLines = couponLines,
         )
         val nextOrders = nextOrderIds.map { order.copy(id = it) }
-        whenever(totalsRepository.createOrderFromCartItems(itemClickedData))
-            .thenReturn(Result.success(order), *nextOrders.map { Result.success(it) }.toTypedArray())
+        val totalsRepository: WooPosTotalsRepository = mock {
+            on {
+                createOrderFromCartItems(itemClickedData)
+            }.thenReturn(Result.success(order), *nextOrders.map { Result.success(it) }.toTypedArray())
+        }
         nextOrders.forEach { whenever(totalsRepository.getOrderById(it.id)).thenReturn(it) }
         val priceFormat: WooPosFormatPrice = mock {
             on { invoke(BigDecimal("1.00")) }.thenReturn("1.00$")

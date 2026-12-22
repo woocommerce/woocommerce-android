@@ -52,7 +52,6 @@ class OrderDetailRepositoryTest : BaseUnitTest() {
         shippingLabelMapper = mock(),
         refreshProductsSignal = refreshProductsSignal,
         newOrderNotificationSuppressionCache = newOrderNotificationSuppressionCache,
-        recentOrderCreations = mock(),
     )
 
     @Test

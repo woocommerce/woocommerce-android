@@ -472,7 +472,6 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private suspend fun attemptTapToPayConnect(orderId: Long) {
         if (!networkStatus.isConnected()) {
-            totalsRepository.discardCreatedOrder(orderId)
             childrenToParentEventSender.sendToParent(
                 ToastMessageDisplayed(resourceProvider.getString(R.string.woopos_no_internet_message))
             )
@@ -481,13 +480,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         val connection = viewModelScope.async { builtInReaderConnector.connect() }
         tapToPayConnectJob = connection
-        val result = try {
-            connection.await()
-        } finally {
-            if (connection.isCancelled || tapToPayConnectJob !== connection) {
-                totalsRepository.discardCreatedOrder(orderId)
-            }
-        }
+        val result = connection.await()
         if (tapToPayConnectJob !== connection) return
         tapToPayConnectJob = null
         result.fold(
@@ -498,7 +491,6 @@ class WooPosTotalsViewModel @Inject constructor(
                 listenToPaymentState(orderId)
             },
             onFailure = { error ->
-                totalsRepository.discardCreatedOrder(orderId)
                 wooPosLogWrapper.e("Tap to Pay connection failed", error)
                 resetTapToPayProgress()
                 when (error) {
