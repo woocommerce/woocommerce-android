@@ -5,7 +5,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.SearchCondition
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.e2e.helpers.InitializationRule
 import com.woocommerce.android.e2e.helpers.TestBase
@@ -30,7 +33,6 @@ import org.junit.Test
 import tools.fastlane.screengrab.Screengrab
 import tools.fastlane.screengrab.UiAutomatorScreenshotStrategy
 import tools.fastlane.screengrab.locale.LocaleTestRule
-import java.util.TimeZone
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -148,16 +150,49 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
     // Sent through the shell because the app isn't granted the DUMP permission demo mode requires
     private fun cleanStatusBar() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.executeShellCommand("settings put global sysui_demo_allowed 1")
-        listOf(
-            "clock -e hhmm 1230",
-            "network -e mobile hide -e satellite hide -e wifi show -e level 4 -e fully true",
-            "battery -e level 100 -e plugged false",
-            "notifications -e visible false"
-        ).forEach { device.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $it") }
-        // The notification shade keeps the date of the previous locale until the time zone changes
-        val timeZone = TimeZone.getDefault().id
-        device.executeShellCommand("cmd alarm set-timezone Etc/GMT+12")
-        device.executeShellCommand("cmd alarm set-timezone $timeZone")
+        fun execute(command: String) {
+            device.executeShellCommand(command)
+            device.waitForIdle()
+        }
+        fun sendDemoCommand(command: String) = execute("am broadcast -a com.android.systemui.demo -e command $command")
+        fun waitFor(condition: SearchCondition<Boolean>) = device.wait(condition, SYSTEM_UI_TIMEOUT)
+        fun systemUi(id: String) = By.res("com.android.systemui", id)
+
+        execute("settings put global sysui_demo_allowed 1")
+        // System UI saves the name of this tile, which can then show up in the language of a previous run
+        execute("cmd statusbar remove-tile com.google.android.gms/.nearby.sharing.SharingTileService")
+        // System UI keeps margins, colors, dates and demo connections of the previous locale and theme until it
+        // restarts. This needs root, which the lane enables.
+        execute("killall com.android.systemui")
+        waitFor(Until.hasObject(systemUi("status_bar")))
+
+        // After a restart, the notification shade hides its date until the density changes while it's open
+        device.openQuickSettings()
+        waitFor(Until.hasObject(systemUi("quick_settings_panel")))
+        execute("wm density ${appContext.resources.configuration.densityDpi + 1}")
+        execute("wm density reset")
+        waitFor(Until.hasObject(systemUi("quick_settings_panel")))
+
+        sendDemoCommand("clock -e hhmm 1230")
+        sendDemoCommand("battery -e level 100 -e plugged false")
+        sendDemoCommand("notifications -e visible false")
+        sendDemoCommand("network -e satellite hide -e wifi show -e level 4 -e fully true -e ssid Woo")
+        // The mobile data tile is unavailable without a connection. Slot 1 would show the real SIM, and System UI
+        // sometimes loses the details of a new slot and calls it "Demo Carrier", so this tries slots until one works.
+        MOBILE_SLOTS.first { slot ->
+            sendDemoCommand("network -e mobile show -e slot $slot -e level 4 -e datatype 5g -e networkname Woo")
+            val isValid = !device.hasObject(By.textContains("Demo Carrier"))
+            // Only removes the icon from the status bar, the tile keeps the connection
+            sendDemoCommand("network -e mobile hide -e slot $slot")
+            isValid
+        }
+
+        execute("cmd statusbar collapse")
+        waitFor(Until.gone(systemUi("notification_panel")))
+    }
+
+    private companion object {
+        const val SYSTEM_UI_TIMEOUT = 10_000L
+        val MOBILE_SLOTS = 2..20
     }
 }
