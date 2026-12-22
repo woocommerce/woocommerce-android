@@ -638,7 +638,11 @@ private fun TapToPayConnecting() {
 
 @Composable
 private fun PreparingReader(title: String, subtitle: String) {
-    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+    WooPosCircularLoadingIndicator(
+        modifier = Modifier
+            .size(WooPosComponentSize.XXLarge.value)
+            .padding(WooPosSpacing.XXLarge.value)
+    )
     Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
     WooPosText(
         text = title,
