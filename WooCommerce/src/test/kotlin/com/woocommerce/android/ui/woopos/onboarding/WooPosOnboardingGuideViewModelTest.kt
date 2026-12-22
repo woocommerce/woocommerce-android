@@ -140,28 +140,28 @@ class WooPosOnboardingGuideViewModelTest {
     }
 
     @Test
-    fun `given the last step is viewed, when learn more clicked, then it is tracked with that step`() = runTest {
+    fun `given the first step is viewed, when video clicked, then it is tracked with that step`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
-        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.StepViewed(WooPosOnboardingGuideStep.SimpleSale))
+        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.StepViewed(WooPosOnboardingGuideStep.SellInPerson))
 
         // WHEN
-        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.LearnMoreClicked)
+        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.VideoClicked)
 
         // THEN
         verify(analyticsTracker).track(
-            WooPosAnalyticsEvent.Event.OnboardingVideoTapped(WooPosOnboardingGuideStep.SimpleSale)
+            WooPosAnalyticsEvent.Event.OnboardingVideoTapped(WooPosOnboardingGuideStep.SellInPerson)
         )
     }
 
     @Test
-    fun `when learn more clicked, then POS neither starts nor exits and nothing is saved`() = runTest {
+    fun `when video clicked, then POS neither starts nor exits and nothing is saved`() = runTest {
         // GIVEN
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
 
         // WHEN
-        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.LearnMoreClicked)
+        viewModel.onUIEvent(WooPosOnboardingGuideUIEvent.VideoClicked)
 
         // THEN
         assertThat(events).isEmpty()
