@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.aisupportchat
 import androidx.lifecycle.SavedStateHandle
 import com.google.gson.JsonObject
 import com.woocommerce.android.R
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticResult
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticStatus
@@ -204,7 +205,7 @@ class AiSupportChatViewModel @Inject constructor(
         }
         triggerEvent(
             createContactHumanSupportEvent(
-                chatId = state.chatId,
+                handoff = AiChatHandoff.create(state.chatId, state.sessionId),
                 transcript = state.messages.toTranscript(draftUserMessage = state.input.takeIf { state.showSendError }),
                 source = source,
                 supportArea = state.latestSupportArea,
@@ -970,7 +971,7 @@ class AiSupportChatViewModel @Inject constructor(
         }
 
     private fun createContactHumanSupportEvent(
-        chatId: Long?,
+        handoff: AiChatHandoff?,
         transcript: String,
         source: HumanSupportContactSource,
         supportArea: SupportChatSupportArea?,
@@ -987,7 +988,7 @@ class AiSupportChatViewModel @Inject constructor(
             HumanSupportContactMode.OPEN_FORM
         }
         return ContactHumanSupport(
-            chatId = chatId,
+            handoff = handoff,
             transcript = transcript,
             source = source,
             mode = mode,
@@ -1202,7 +1203,7 @@ enum class HumanSupportContactMode {
 }
 
 data class ContactHumanSupport(
-    val chatId: Long?,
+    val handoff: AiChatHandoff?,
     val transcript: String,
     val source: HumanSupportContactSource,
     val mode: HumanSupportContactMode,

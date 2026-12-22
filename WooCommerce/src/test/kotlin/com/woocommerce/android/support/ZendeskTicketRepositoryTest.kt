@@ -2,6 +2,7 @@ package com.woocommerce.android.support
 
 import com.woocommerce.android.applicationpasswords.IsAppPasswordsSupportedForJetpackSite
 import com.woocommerce.android.support.help.HelpOrigin
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.MobileStatusProvider
 import com.woocommerce.android.support.zendesk.TicketCustomField
 import com.woocommerce.android.support.zendesk.TicketType
@@ -247,7 +248,7 @@ internal class ZendeskTicketRepositoryTest : BaseUnitTest() {
             description = "description",
             extraTags = emptyList(),
             siteAddress = "siteAddress",
-            aiChatId = AI_CHAT_ID
+            aiChatHandoff = AiChatHandoff.create(AI_CHAT_ID, "12345678-1234-4567-89ab-123456789abc")
         ).first()
 
         // Then
@@ -256,6 +257,7 @@ internal class ZendeskTicketRepositoryTest : BaseUnitTest() {
             assertThat(it.id).isEqualTo(TicketCustomField.aiChatId)
             assertThat(it.valueString).isEqualTo(AI_CHAT_ID.toString())
         }
+        assertThat(captor.firstValue.customFields).noneSatisfy { assertThat(it.id).isEqualTo(0L) }
     }
 
     @Test

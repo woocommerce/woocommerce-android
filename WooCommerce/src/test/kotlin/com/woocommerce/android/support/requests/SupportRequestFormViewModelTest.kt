@@ -8,6 +8,7 @@ import com.woocommerce.android.support.requests.SupportRequestFormViewModel.Requ
 import com.woocommerce.android.support.requests.SupportRequestFormViewModel.RequestCreationSucceeded
 import com.woocommerce.android.support.requests.SupportRequestFormViewModel.ShowSupportIdentityInputDialog
 import com.woocommerce.android.support.requests.SupportRequestFormViewModel.SupportIdentityPrompt
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.support.zendesk.ZendeskException.IdentityNotSetException
 import com.woocommerce.android.support.zendesk.ZendeskSettings
@@ -225,13 +226,14 @@ internal class SupportRequestFormViewModelTest : BaseUnitTest() {
     fun `given prefill data, when submit request is triggered, then prefilled values are submitted`() = testBlocking {
         // Given
         val context = mock<android.content.Context>()
+        val handoff = AiChatHandoff.create(AI_CHAT_ID, "12345678-1234-4567-89ab-123456789abc")
         sut.onPrefillReceived(
             SupportRequestFormViewModel.Prefill(
                 ticketType = TicketType.Payments,
                 subject = "WooPayments Support Request",
                 siteAddress = "https://example.com",
                 message = "Additional details",
-                aiChatId = AI_CHAT_ID,
+                aiChatHandoff = handoff,
                 aiSupportChatTranscript = TRANSCRIPT
             )
         )
@@ -250,7 +252,7 @@ internal class SupportRequestFormViewModelTest : BaseUnitTest() {
             extraTags = eq(listOf("in_app_support_escalate")),
             siteAddress = eq("https://example.com"),
             diagnosticLog = anyOrNull(),
-            aiChatId = eq(AI_CHAT_ID)
+            aiChatHandoff = eq(handoff)
         )
     }
 
@@ -282,7 +284,7 @@ internal class SupportRequestFormViewModelTest : BaseUnitTest() {
                 extraTags = eq(emptyList()),
                 siteAddress = eq("https://example.com"),
                 diagnosticLog = anyOrNull(),
-                aiChatId = anyOrNull()
+                aiChatHandoff = anyOrNull()
             )
         }
 
@@ -319,7 +321,7 @@ internal class SupportRequestFormViewModelTest : BaseUnitTest() {
                 extraTags = eq(listOf("in_app_support_escalate")),
                 siteAddress = eq("https://edited.example.com"),
                 diagnosticLog = anyOrNull(),
-                aiChatId = anyOrNull()
+                aiChatHandoff = anyOrNull()
             )
         }
 

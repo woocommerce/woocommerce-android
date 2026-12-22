@@ -66,7 +66,7 @@ class ZendeskTicketRepository @Inject constructor(
         extraTags: List<String>,
         siteAddress: String,
         diagnosticLog: String? = null,
-        aiChatId: Long? = null
+        aiChatHandoff: AiChatHandoff? = null
     ) = callbackFlow {
         if (zendeskSettings.isIdentitySet.not()) {
             trySend(Result.failure(IdentityNotSetException))
@@ -120,7 +120,7 @@ class ZendeskTicketRepository @Inject constructor(
                 siteAddress = siteAddress,
                 deviceLogs = deviceLogs,
                 msr = msr,
-                aiChatId = aiChatId
+                aiChatHandoff = aiChatHandoff
             )
 
             this.customFields = buildZendeskCustomFields(zendeskCustomFieldsParams)
@@ -216,7 +216,8 @@ class ZendeskTicketRepository @Inject constructor(
             ),
             CustomField(TicketCustomField.siteAddress, params.siteAddress),
             CustomField(TicketCustomField.msr, params.msr),
-            params.aiChatId?.let { CustomField(TicketCustomField.aiChatId, it.toString()) }
+            params.aiChatHandoff?.let { CustomField(TicketCustomField.aiChatId, it.chatId.toString()) },
+            params.aiChatHandoff?.proofField()
         )
     }
 
@@ -360,6 +361,8 @@ object TicketCustomField {
 
     // Links escalated AI chats to the webhook that adds their transcripts to Zendesk tickets.
     const val aiChatId = 33538949515668L
+    // Disabled until the proof field is available on both Zendesk forms.
+    const val aiChatProof = 0L
 
     // MSR refers to the Mobile Status Report, the app-level counterpart to the SSR above.
     const val msr = 51884914117268L
@@ -410,5 +413,5 @@ private data class ZendeskCustomFieldsParams(
     val siteAddress: String,
     val deviceLogs: String,
     val msr: String,
-    val aiChatId: Long?
+    val aiChatHandoff: AiChatHandoff?
 )

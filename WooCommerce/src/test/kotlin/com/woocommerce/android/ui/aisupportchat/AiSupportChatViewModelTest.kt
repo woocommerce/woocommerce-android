@@ -1211,7 +1211,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
             )
 
             val event = events.single() as ContactHumanSupport
-            assertThat(event.chatId).isNull()
+            assertThat(event.handoff).isNull()
             assertThat(event.source).isEqualTo(HumanSupportContactSource.ERROR_DIALOG)
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
             assertThat(event.transcript).contains("User: $ISSUE_DETAILS")
@@ -1311,6 +1311,8 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.DIRECT_CREATE)
+            assertThat(event.handoff?.chatId).isEqualTo(CHAT_ID)
+            assertThat(event.handoff?.proofField(PROOF_FIELD_ID)).isNotNull()
             assertThat(event.ticketType).isEqualTo(TicketType.Payments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_woo_payments)
             assertThat(event.siteAddress).isEqualTo(SITE_URL)
@@ -1356,6 +1358,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
+            assertThat(event.handoff?.proofField(PROOF_FIELD_ID)).isNotNull()
             assertThat(event.ticketType).isEqualTo(TicketType.InPersonPayments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_card_reader)
             assertThat(event.siteAddress).isEqualTo(SITE_URL)
@@ -1375,6 +1378,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
+            assertThat(event.handoff?.proofField(PROOF_FIELD_ID)).isNotNull()
             assertThat(event.ticketType).isEqualTo(TicketType.InPersonPayments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_card_reader)
         }
@@ -2675,8 +2679,9 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
     )
 
     private companion object {
+        const val PROOF_FIELD_ID = 42L
         const val CHAT_ID = 1234L
-        const val SESSION_ID = "session-id"
+        const val SESSION_ID = "12345678-1234-4567-89ab-123456789abc"
         const val ISSUE_LABEL = "I can't see my orders"
         const val ANALYTICS_ISSUE_LABEL = "My analytics aren't loading"
         const val NOTIFICATIONS_ISSUE_LABEL = "I'm not receiving notifications"
