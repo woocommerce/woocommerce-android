@@ -147,13 +147,11 @@ internal class CardReaderManagerImpl(
 
     override suspend fun collectPayment(paymentInfo: PaymentInfo): Flow<CardPaymentStatus> {
         resetBluetoothDisplayMessage()
-        val cardCollectedEvents =
-            if (paymentInfo.terminalPaymentPreparation == PaymentInfo.TerminalPaymentPreparation.NONE) {
-                terminalListener.cardCollectedEvents
-            } else {
-                // PaymentManager collects the card in a separate step and reports it itself
-                emptyFlow()
-            }
+        // WooPayments stores in Canada and Australia may need to prepare Interac and eftpos payments on the server,
+        // so PaymentManager collects every card there in a separate step and reports it itself.
+        val collectsCardSeparately =
+            paymentInfo.terminalPaymentPreparation != PaymentInfo.TerminalPaymentPreparation.NONE
+        val cardCollectedEvents = if (collectsCardSeparately) emptyFlow() else terminalListener.cardCollectedEvents
         return paymentManager.acceptPayment(paymentInfo).withReaderEvents(cardCollectedEvents)
     }
 
