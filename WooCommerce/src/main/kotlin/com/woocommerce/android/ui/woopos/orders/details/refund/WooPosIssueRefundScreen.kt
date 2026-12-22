@@ -937,12 +937,7 @@ private fun ShimmerHeaderRow() {
     ) {
         ShimmerCheckbox()
         Spacer(modifier = Modifier.width(WooPosSpacing.Large.value))
-        Column {
-            WooPosShimmerText(text = "Select all items", style = WooPosTypography.Caption.style)
-            if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-                WooPosShimmerText(text = "(6 selected)", style = WooPosTypography.Caption.style)
-            }
-        }
+        WooPosShimmerText(text = "Select all items", style = WooPosTypography.Caption.style)
     }
 }
 
@@ -971,7 +966,10 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
         )
         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
+        ) {
             WooPosShimmerText(
                 text = "Product item name placeholder",
                 style = WooPosTypography.BodyLarge.style,
@@ -979,7 +977,7 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
             )
             WooPosShimmerText(
                 text = "$18.00",
-                style = WooPosTypography.BodyMedium.style,
+                style = WooPosTypography.BodySmall.style,
             )
         }
     }
