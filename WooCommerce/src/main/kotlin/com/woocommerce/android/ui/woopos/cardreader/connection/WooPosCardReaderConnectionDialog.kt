@@ -8,13 +8,7 @@ import android.util.Patterns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +72,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundD
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -341,14 +336,9 @@ fun WooPosCardReaderConnectionDialogContent(
             onDispose { if (!currentIsVisible) currentOnExitFinished() }
         }
         val isFullScreen = LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                    fadeOut(animationSpec = tween(300)) using
-                    SizeTransform(clip = false)
-            },
-            contentKey = { it::class },
+        WooPosModalStepTransition(
+            step = state,
+            stepKey = { it::class },
             label = "CardReaderConnectionStateTransition",
             modifier = if (isFullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
         ) { currentState ->
