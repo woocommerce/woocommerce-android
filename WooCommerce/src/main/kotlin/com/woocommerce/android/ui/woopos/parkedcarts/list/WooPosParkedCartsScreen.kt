@@ -152,8 +152,9 @@ private fun ParkedCartsList(
             items(state.rows, key = { it.id }) { row ->
                 SwipeableParkedCartRow(
                     row = row,
-                    isEnabled = state.resumingCartId == null,
+                    isEnabled = state.resumingCartId == null && row.id !in state.deletingCartIds,
                     isResuming = state.resumingCartId == row.id,
+                    isDeleting = row.id in state.deletingCartIds,
                     onClick = { onUIEvent(WooPosParkedCartsUIEvent.RowClicked(row.id)) },
                     onDelete = { onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(row.id)) },
                 )
@@ -283,6 +284,19 @@ fun WooPosParkedCartsContentPreview() {
 @Composable
 fun WooPosParkedCartsResumingPreview() {
     ParkedCartsPreview(WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = 2L))
+}
+
+@WooPosPreview
+@Composable
+fun WooPosParkedCartsDeletingPreview() {
+    ParkedCartsPreview(
+        WooPosParkedCartsState.Content(
+            previewRows,
+            isRefreshing = false,
+            resumingCartId = null,
+            deletingCartIds = setOf(2L),
+        )
+    )
 }
 
 @WooPosPreview

@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +35,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +46,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
@@ -60,6 +65,7 @@ internal fun SwipeableParkedCartRow(
     row: WooPosParkedCartsState.Row,
     isEnabled: Boolean,
     isResuming: Boolean,
+    isDeleting: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -93,15 +99,18 @@ internal fun SwipeableParkedCartRow(
             row = row,
             isEnabled = isEnabled,
             isResuming = isResuming,
+            isDeleting = isDeleting,
             onClick = onClick,
             onDelete = onDelete,
             modifier = Modifier.semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(label = deleteLabel) {
-                        onDelete()
-                        true
-                    }
-                )
+                if (isEnabled) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(label = deleteLabel) {
+                            onDelete()
+                            true
+                        }
+                    )
+                }
             },
         )
     }
@@ -112,6 +121,7 @@ private fun ParkedCartRow(
     row: WooPosParkedCartsState.Row,
     isEnabled: Boolean,
     isResuming: Boolean,
+    isDeleting: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -147,7 +157,7 @@ private fun ParkedCartRow(
                     ) {
                         ResumeButton(isEnabled = isEnabled, isResuming = isResuming, onClick = onClick)
                         Spacer(modifier = Modifier.weight(1f))
-                        DeleteMenu(isEnabled = isEnabled, onDelete = onDelete)
+                        DeleteMenu(isEnabled = isEnabled, isDeleting = isDeleting, onDelete = onDelete)
                     }
                 }
             } else {
@@ -158,7 +168,7 @@ private fun ParkedCartRow(
                     modifier = Modifier.weight(1f),
                 )
                 ResumeButton(isEnabled = isEnabled, isResuming = isResuming, onClick = onClick)
-                DeleteMenu(isEnabled = isEnabled, onDelete = onDelete)
+                DeleteMenu(isEnabled = isEnabled, isDeleting = isDeleting, onDelete = onDelete)
             }
         }
     }
@@ -212,16 +222,20 @@ private fun ResumeButton(isEnabled: Boolean, isResuming: Boolean, onClick: () ->
 
 // Delete sits behind a menu so that a single stray tap cannot remove a cart.
 @Composable
-private fun DeleteMenu(isEnabled: Boolean, onDelete: () -> Unit) {
+private fun DeleteMenu(isEnabled: Boolean, isDeleting: Boolean, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val deleteLabel = stringResource(R.string.woopos_parked_carts_list_delete)
-    Box {
-        WooPosIconButton(
-            icon = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
-            contentDescription = deleteLabel,
-            enabled = isEnabled && !expanded,
-            onClick = { expanded = true },
-        )
+    Box(contentAlignment = Alignment.Center) {
+        if (isDeleting) {
+            DeletingIndicator()
+        } else {
+            WooPosIconButton(
+                icon = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
+                contentDescription = deleteLabel,
+                enabled = isEnabled && !expanded,
+                onClick = { expanded = true },
+            )
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -251,5 +265,22 @@ private fun DeleteMenu(isEnabled: Boolean, onDelete: () -> Unit) {
                 },
             )
         }
+    }
+}
+
+// Takes the same space as the icon button it replaces, so the row does not move.
+@Composable
+private fun DeletingIndicator() {
+    val deletingLabel = stringResource(R.string.woopos_parked_carts_row_deleting_content_description)
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .semantics {
+                contentDescription = deletingLabel
+                liveRegion = LiveRegionMode.Polite
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosIconSize.Medium.value))
     }
 }
