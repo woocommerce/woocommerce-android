@@ -13,11 +13,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,13 +33,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 
 /**
  * Keeps YouTube's privacy-enhanced embed of the POS sale [video] loaded while the onboarding guide is open,
- * so the video is ready when the merchant taps Learn more.
+ * so the video is ready when the merchant opens it.
  * Opening youtube.com shows a cookie consent page over the video in some regions; the embed doesn't.
  */
 internal class WooPosOnboardingVideoPlayer(
@@ -42,6 +49,9 @@ internal class WooPosOnboardingVideoPlayer(
     val video: WooPosOnboardingVideo,
 ) {
     private var loadedWebView: WebView? = null
+
+    var isLoading by mutableStateOf(true)
+        private set
 
     val webView: WebView
         get() = loadedWebView ?: createWebView().also { loadedWebView = it }
@@ -63,7 +73,7 @@ internal class WooPosOnboardingVideoPlayer(
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView() = WebView(context).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        setBackgroundColor(Color.Black.toArgb())
+        setBackgroundColor(Color.Transparent.toArgb())
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         webViewClient = object : WebViewClient() {
@@ -71,11 +81,16 @@ internal class WooPosOnboardingVideoPlayer(
             // which brings back the cookie consent page the embed avoids.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                 request.isForMainFrame
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                isLoading = false
+            }
         }
         loadPlayer(this)
     }
 
     private fun loadPlayer(webView: WebView) {
+        isLoading = true
         // YouTube refuses to play embeds without a referrer (player error 153), so the page needs an https origin.
         webView.loadDataWithBaseURL("https://${context.packageName}", playerHtml(video.url), "text/html", "UTF-8", null)
     }
@@ -88,7 +103,7 @@ internal class WooPosOnboardingVideoPlayer(
             <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
             <meta name="referrer" content="strict-origin-when-cross-origin">
             <style>
-            html, body { margin: 0; height: 100%; background: #000; }
+            html, body { margin: 0; height: 100%; }
             iframe { border: 0; width: 100%; height: 100%; }
             </style>
             </head>
@@ -153,14 +168,25 @@ internal fun WooPosOnboardingVideoDialog(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                AndroidView(
-                    // The web view outlives the dialog, so it's moved over from the last time the video was shown.
-                    factory = { player.webView.apply { (parent as? ViewGroup)?.removeView(this) } },
+                Box(
+                    contentAlignment = Alignment.Center,
                     // Sized to the video, so the player doesn't letterbox it with black bars.
                     modifier = Modifier
                         .aspectRatio(player.video.aspectRatio)
                         .background(Color.Black),
-                )
+                ) {
+                    // Behind the web view, which is transparent until YouTube draws its player over the spinner.
+                    if (player.isLoading) {
+                        WooPosCircularLoadingIndicator(
+                            modifier = Modifier.size(WooPosComponentSize.Large.value).progressSemantics(),
+                        )
+                    }
+                    AndroidView(
+                        // The web view outlives the dialog, so it's moved over from the last time the video was shown.
+                        factory = { player.webView.apply { (parent as? ViewGroup)?.removeView(this) } },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

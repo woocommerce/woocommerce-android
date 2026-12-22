@@ -35,7 +35,7 @@ class WooPosOnboardingGuideViewModel @Inject constructor(
             is WooPosOnboardingGuideUIEvent.StepViewed -> onStepViewed(event.step)
             WooPosOnboardingGuideUIEvent.StartSellingClicked -> onStartSellingClicked()
             WooPosOnboardingGuideUIEvent.ExitPosClicked -> onExitPosClicked()
-            WooPosOnboardingGuideUIEvent.LearnMoreClicked -> onLearnMoreClicked()
+            WooPosOnboardingGuideUIEvent.VideoClicked -> onVideoClicked()
         }
     }
 
@@ -65,7 +65,7 @@ class WooPosOnboardingGuideViewModel @Inject constructor(
         }
     }
 
-    private fun onLearnMoreClicked() {
+    private fun onVideoClicked() {
         val step = currentStep
         viewModelScope.launch { analyticsTracker.track(WooPosAnalyticsEvent.Event.OnboardingVideoTapped(step)) }
     }
@@ -75,7 +75,7 @@ sealed interface WooPosOnboardingGuideUIEvent {
     data class StepViewed(val step: WooPosOnboardingGuideStep) : WooPosOnboardingGuideUIEvent
     data object StartSellingClicked : WooPosOnboardingGuideUIEvent
     data object ExitPosClicked : WooPosOnboardingGuideUIEvent
-    data object LearnMoreClicked : WooPosOnboardingGuideUIEvent
+    data object VideoClicked : WooPosOnboardingGuideUIEvent
 }
 
 sealed interface WooPosOnboardingGuideEvent {

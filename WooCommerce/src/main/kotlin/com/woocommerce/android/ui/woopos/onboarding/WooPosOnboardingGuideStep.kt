@@ -9,12 +9,15 @@ enum class WooPosOnboardingGuideStep(
     @StringRes val title: Int,
     @StringRes val message: Int,
     val analyticsValue: String,
+    /** The illustration is a thumbnail of the video of a sale, and opens it. */
+    val hasVideo: Boolean = false,
 ) {
     SellInPerson(
-        illustration = R.drawable.woopos_store,
+        illustration = R.drawable.woopos_onboarding_video_thumbnail,
         title = R.string.woopos_onboarding_guide_sell_in_person_title,
         message = R.string.woopos_onboarding_guide_sell_in_person_message,
         analyticsValue = "step_1",
+        hasVideo = true,
     ),
     SameStore(
         illustration = R.drawable.woopos_tshirts_sync,
