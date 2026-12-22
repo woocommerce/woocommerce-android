@@ -3849,6 +3849,24 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given reader waits for card, when TTP clicked, then checkout no longer says the reader is ready`() = runTest {
+        // GIVEN
+        val switch = givenReaderWaitsForCard()
+        val readyState = switch.vm.state.value as WooPosTotalsViewState.Checkout
+        assertThat(readyState.readerStatus)
+            .isInstanceOf(WooPosTotalsViewState.ReaderStatus.ReadyForPayment::class.java)
+
+        // WHEN
+        switch.vm.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
+        advanceUntilIdle()
+
+        // THEN
+        val state = switch.vm.state.value as WooPosTotalsViewState.Checkout
+        assertThat(state.readerStatus).isInstanceOf(WooPosTotalsViewState.ReaderStatus.Disconnected::class.java)
+        assertThat(state.tapToPayProgress).isEqualTo(WooPosTotalsViewState.TapToPayProgress.SdkActive)
+    }
+
+    @Test
     fun `given reader payment is capturing, when TTP clicked, then the capture continues and TTP does not start`() =
         runTest {
             // GIVEN

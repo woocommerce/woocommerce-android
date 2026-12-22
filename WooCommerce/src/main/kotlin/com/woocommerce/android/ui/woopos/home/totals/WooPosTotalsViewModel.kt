@@ -486,7 +486,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         stopPaymentCollection()
         updateTapToPayActivity(true)
-        setTapToPayInProgress(true)
+        showTapToPayStarting()
         viewModelScope.launch { attemptTapToPayConnect(orderId) }
     }
 
@@ -538,11 +538,15 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun resetTapToPayProgress() {
         updateTapToPayActivity(false)
-        setTapToPayInProgress(false)
+        setTapToPayProgress(null)
     }
 
-    private fun setTapToPayInProgress(inProgress: Boolean) {
-        setTapToPayProgress(if (inProgress) WooPosTotalsViewState.TapToPayProgress.Preparing else null)
+    private fun showTapToPayStarting() {
+        val checkout = uiState.value as? WooPosTotalsViewState.Checkout ?: return
+        uiState.value = checkout.copy(
+            readerStatus = buildTotalsReaderNotConnectedError(),
+            tapToPayProgress = WooPosTotalsViewState.TapToPayProgress.Preparing,
+        )
     }
 
     private fun setTapToPayProgress(progress: WooPosTotalsViewState.TapToPayProgress?) {
