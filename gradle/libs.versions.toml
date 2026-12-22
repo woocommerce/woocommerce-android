@@ -114,7 +114,7 @@ wordpress-aztec = 'v2.1.7'
 wordpress-libaddressinput = '0.0.2'
 wordpress-lint = "2.2.0"
 wordpress-mediapicker = '0.3.5'
-wordpress-utils = '3.15.0'
+wordpress-utils = '158-9a8af65549bbb6fe2d71961fc6bedef078190d0b'
 zendesk = '5.6.0'
 
 [libraries]
