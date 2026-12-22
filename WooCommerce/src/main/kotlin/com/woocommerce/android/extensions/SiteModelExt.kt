@@ -31,13 +31,6 @@ val SiteModel.stateLogInformation: String
 
 fun SiteModel.getSiteName(): String = if (!TextUtils.isEmpty(name)) name else ""
 
-fun SiteModel.getSelectedSiteName(): String =
-    if (!displayName.isNullOrBlank()) {
-        displayName
-    } else {
-        name
-    }
-
 fun SiteModel?.getTitle(default: String): String {
     return when {
         this == null -> default

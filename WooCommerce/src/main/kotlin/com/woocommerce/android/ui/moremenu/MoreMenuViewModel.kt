@@ -20,7 +20,6 @@ import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_M
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_MORE_MENU_VIEW_STORE
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.adminUrlOrDefault
-import com.woocommerce.android.extensions.getSelectedSiteName
 import com.woocommerce.android.model.UiString
 import com.woocommerce.android.notifications.UnseenReviewsCountHandler
 import com.woocommerce.android.tools.SelectedSite
@@ -279,6 +278,13 @@ class MoreMenuViewModel @Inject constructor(
             )
         } else {
             null
+        }
+
+    private fun SiteModel.getSelectedSiteName(): String =
+        if (!displayName.isNullOrBlank()) {
+            displayName
+        } else {
+            name
         }
 
     private fun SiteModel.getSelectedSiteAbsoluteUrl(): String = runCatching { URL(url).host }.getOrDefault("")

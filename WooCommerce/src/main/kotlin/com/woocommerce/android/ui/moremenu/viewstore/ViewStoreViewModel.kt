@@ -3,7 +3,7 @@ package com.woocommerce.android.ui.moremenu.viewstore
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
-import com.woocommerce.android.extensions.getSelectedSiteName
+import com.woocommerce.android.extensions.getTitle
 import com.woocommerce.android.extensions.isSitePublic
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -21,7 +21,7 @@ class ViewStoreViewModel @Inject constructor(
     val viewState = selectedSite.get().let { site ->
         ViewState(
             storeUrl = site.url,
-            title = site.getSelectedSiteName(),
+            title = site.getTitle(default = ""),
             isShareVisible = site.isSitePublic,
         )
     }
