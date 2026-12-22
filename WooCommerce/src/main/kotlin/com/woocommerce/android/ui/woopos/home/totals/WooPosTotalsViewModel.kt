@@ -159,7 +159,6 @@ class WooPosTotalsViewModel @Inject constructor(
     private var cardReaderPaymentController: CardReaderPaymentController? = null
     private var remotePaymentJob: Job? = null
     private var tapToPayConnectJob: Job? = null
-    private var paymentStateJob: Job? = null
     private var paymentAnalyticsJob: Job? = null
     private var activePaymentMode: PaymentMode? = null
 
@@ -223,21 +222,15 @@ class WooPosTotalsViewModel @Inject constructor(
             accessSession.state.map { it.isLocked }.distinctUntilChanged().filter { it }.collect {
                 // Locking leaves card checkout as Back does, so a locked POS never waits for a card.
                 // A capture that has started continues, and Cash or Scan to Pay keeps its screen.
-                if (isCapturing() || isOtherPaymentMethodOpen) return@collect
+                val isCapturing = isCaptureStarting ||
+                    cardReaderPaymentController?.paymentState?.value is CardReaderPaymentState.PaymentCapturing
+                if (isCapturing || isOtherPaymentMethodOpen) return@collect
                 val state = uiState.value
                 val isCardCheckout = state is WooPosTotalsViewState.Checkout &&
                     (state.isPaymentInProgress || state.readerStatus !is WooPosTotalsViewState.ReaderStatus.Unavailable)
                 if (isCardCheckout || state is WooPosTotalsViewState.Loading) handleBackPress()
             }
         }
-    }
-
-    private fun isCapturing(): Boolean = isCaptureStarting || isActiveControllerCapturing()
-
-    private fun isActiveControllerCapturing(): Boolean {
-        val isControllerPaymentActive = activePaymentMode == PaymentMode.BLUETOOTH
-        val lastControllerState = cardReaderPaymentController?.paymentState?.value
-        return isControllerPaymentActive && lastControllerState is CardReaderPaymentState.PaymentCapturing
     }
 
     private fun trackTapToPayUnavailableReasonIfNeeded() {
@@ -292,11 +285,6 @@ class WooPosTotalsViewModel @Inject constructor(
             uiState.value = state.copy(readerStatus = buildPreparingReaderStatusState())
         }
         if (data.orderId != EMPTY_ORDER_ID && !isBluetoothReaderCollecting()) collectPayment()
-    }
-
-    private fun isBluetoothReaderConnected(): Boolean {
-        val readerStatus = cardReaderFacade.readerStatus.value
-        return readerStatus is Connected && !ReaderType.isBuiltInReaderType(readerStatus.cardReader.type)
     }
 
     private fun isBluetoothReaderCollecting(): Boolean {
@@ -487,7 +475,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun launchTapToPayConnect(orderId: Long) {
         if (cardPaymentEnabledForCountry == false) return
-        if (isTapToPayPayment || isCapturing() || uiState.value !is WooPosTotalsViewState.Checkout) return
+        if (isTapToPayPayment || isCaptureStarting || uiState.value !is WooPosTotalsViewState.Checkout) return
         if (!networkStatus.isConnected()) {
             viewModelScope.launch {
                 childrenToParentEventSender.sendToParent(
@@ -497,17 +485,9 @@ class WooPosTotalsViewModel @Inject constructor(
             return
         }
         stopPaymentCollection()
-        showReaderNoLongerReady()
         updateTapToPayActivity(true)
         setTapToPayInProgress(true)
         viewModelScope.launch { attemptTapToPayConnect(orderId) }
-    }
-
-    private fun showReaderNoLongerReady() {
-        val checkout = uiState.value as? WooPosTotalsViewState.Checkout ?: return
-        if (checkout.readerStatus is WooPosTotalsViewState.ReaderStatus.ReadyForPayment) {
-            uiState.value = checkout.copy(readerStatus = buildPreparingReaderStatusState())
-        }
     }
 
     private suspend fun attemptTapToPayConnect(orderId: Long) {
@@ -590,7 +570,7 @@ class WooPosTotalsViewModel @Inject constructor(
             return
         }
         val orderId = dataState.value.orderId
-        if (orderId == EMPTY_ORDER_ID || isOtherPaymentMethodOpen) return
+        if (orderId == EMPTY_ORDER_ID) return
         launchTapToPayConnect(orderId)
     }
 
@@ -653,34 +633,16 @@ class WooPosTotalsViewModel @Inject constructor(
         cardReaderPaymentController?.stop()
         cardReaderPaymentController = null
         isTTPPaymentInProgress = false
-        val orderId = dataState.value.orderId
         builtInReaderConnector.disconnectIfConnected()
-        if (isCheckoutLeft(orderId)) return
-        resetTapToPayProgress()
+        updateTapToPayActivity(false)
         childrenToParentEventSender.sendToParent(
             ChildToParentEvent.ReturnedFromCardReaderPaymentToCheckout
         )
-        val order = totalsRepository.getOrderById(orderId)
+        val order = totalsRepository.getOrderById(dataState.value.orderId)
         checkNotNull(order)
-        val checkout = buildWooPosTotalsViewState(order)
-        val isPaymentRestarted = isTapToPayPayment || cardReaderPaymentController != null || remotePaymentJob != null
-        if (isCheckoutLeft(orderId) || isPaymentRestarted) return
-        uiState.value = checkout
+        uiState.value = buildWooPosTotalsViewState(order)
         activePaymentMode = null
         resumeReaderPayment()
-    }
-
-    private fun isCheckoutLeft(orderId: Long): Boolean = when (uiState.value) {
-        WooPosTotalsViewState.Idle,
-        WooPosTotalsViewState.Loading,
-        is WooPosTotalsViewState.Error,
-        is WooPosTotalsViewState.InvalidCouponError,
-        is WooPosTotalsViewState.ProductNotFoundError,
-        is WooPosTotalsViewState.PaymentSuccess -> true
-
-        is WooPosTotalsViewState.Checkout,
-        is PaymentInProgress,
-        is PaymentFailed -> dataState.value.orderId != orderId
     }
 
     private fun handleRetryFailedTransactionClicked() {
@@ -833,8 +795,10 @@ class WooPosTotalsViewModel @Inject constructor(
         } else {
             val orderId = dataState.value.orderId
             check(orderId != EMPTY_ORDER_ID)
+            val readerStatus = cardReaderFacade.readerStatus.value
             if (
-                isBluetoothReaderConnected() &&
+                readerStatus is Connected &&
+                !ReaderType.isBuiltInReaderType(readerStatus.cardReader.type) &&
                 dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) == 1
             ) {
                 val state = uiState.value
@@ -998,8 +962,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun listenToPaymentState(orderId: Long) {
-        paymentStateJob?.cancel()
-        paymentStateJob = viewModelScope.launch {
+        viewModelScope.launch {
             cardReaderPaymentController?.paymentState?.collect { paymentState ->
                 if (isTapToPayPayment) {
                     handleTapToPayPaymentState(paymentState, orderId)
@@ -1046,12 +1009,7 @@ class WooPosTotalsViewModel @Inject constructor(
                 }
             }
 
-            is CardReaderPaymentState.ProcessingPayment -> {
-                if (uiState.value is WooPosTotalsViewState.Checkout && isBluetoothReaderConnected()) {
-                    handleProcessingPaymentState(paymentState)
-                }
-            }
-
+            is CardReaderPaymentState.ProcessingPayment,
             is CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment,
             CardReaderPaymentState.ReFetchingOrder -> Unit
 
