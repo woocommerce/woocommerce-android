@@ -75,6 +75,7 @@ import org.junit.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
@@ -2358,6 +2359,28 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
                 )
             )
         }
+    }
+
+    @Test
+    fun `when collect payment clicked, then created order is shown with its received time`() = testBlocking {
+        val onMainButtonClicked = argumentCaptor<() -> Unit>()
+        whenever(
+            totalsHelper.mapToPaymentTotalsState(
+                any(), any(), any(), any(), any(), onMainButtonClicked.capture(), any(), any(), any()
+            )
+        ).thenReturn(mock<TotalsSectionsState.Full>())
+        whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
+            .thenReturn(Result.success(defaultOrderValue))
+        whenever(cardPaymentOrderFreshness.elapsedRealtime()).thenReturn(5_000L)
+        var lastEvent: Event? = null
+        sut.event.observeForever { lastEvent = it }
+        sut.totalsData.observeForever { }
+
+        onMainButtonClicked.lastValue.invoke()
+
+        assertThat(lastEvent).isEqualTo(
+            ShowCreatedOrder(defaultOrderValue.id, startPaymentFlow = true, orderReceivedAt = 5_000L)
+        )
     }
 
     @Test

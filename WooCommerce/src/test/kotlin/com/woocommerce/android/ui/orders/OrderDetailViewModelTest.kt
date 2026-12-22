@@ -1512,6 +1512,22 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
             // Then
             assertThat(viewModel.event.value).isInstanceOf(OrderNavigationTarget.StartPaymentFlow::class.java)
+            assertThat((viewModel.event.value as OrderNavigationTarget.StartPaymentFlow).orderReceivedAt).isNull()
+        }
+
+    @Test
+    fun `given opened from order form, when view model starts payment flow, then received time is passed`() =
+        testBlocking {
+            createViewModel(
+                OrderDetailFragmentArgs(
+                    orderId = ORDER_ID,
+                    startPaymentFlow = true,
+                    orderReceivedAt = 5_000L,
+                ).toSavedStateHandle()
+            )
+
+            assertThat((viewModel.event.value as OrderNavigationTarget.StartPaymentFlow).orderReceivedAt)
+                .isEqualTo(5_000L)
         }
 
     @Test

@@ -43,6 +43,7 @@ import com.woocommerce.android.ui.orders.creation.taxes.rates.GetTaxRatePercenta
 import com.woocommerce.android.ui.orders.creation.taxes.rates.setting.GetAutoTaxRateSetting
 import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHelper
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
 import com.woocommerce.android.ui.products.OrderCreationProductRestrictions
 import com.woocommerce.android.ui.products.ParameterRepository
@@ -117,6 +118,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
     protected lateinit var isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported
     protected lateinit var isStoreCurrencyMatch: IsStoreCurrencyMatch
     protected lateinit var getDeletedOrderItems: GetDeletedOrderItems
+    protected val cardPaymentOrderFreshness: CardPaymentOrderFreshness = mock()
 
     protected val defaultOrderValue = Order.getEmptyOrder(Date(), Date()).copy(id = 123)
 
@@ -2393,6 +2395,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
             isCurrencyQueryParamSupported = isCurrencyQueryParamSupported,
             isStoreCurrencyMatch = isStoreCurrencyMatch,
             getDeletedOrderItems = getDeletedOrderItems,
+            cardPaymentOrderFreshness = cardPaymentOrderFreshness,
         )
     }
 

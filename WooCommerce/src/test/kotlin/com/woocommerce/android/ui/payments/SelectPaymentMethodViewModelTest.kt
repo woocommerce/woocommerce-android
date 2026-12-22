@@ -648,6 +648,53 @@ class SelectPaymentMethodViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given order just saved, when card reader is the first method, then its received time is passed`() =
+        testBlocking {
+            val viewModel = initViewModel(justSavedOrderParam)
+
+            viewModel.onBtReaderClicked()
+
+            assertCardPaymentParam(viewModel, justSavedOrderParam)
+        }
+
+    @Test
+    fun `given order just saved, when tap to pay is the first method, then its received time is passed`() =
+        testBlocking {
+            val viewModel = initViewModel(justSavedOrderParam)
+
+            viewModel.onTapToPayClicked()
+
+            assertCardPaymentParam(viewModel, justSavedOrderParam)
+        }
+
+    @Test
+    fun `given another method selected first, when card payment is selected, then no received time is passed`() =
+        testBlocking {
+            listOf<SelectPaymentMethodViewModel.() -> Unit>(
+                { onCashPaymentClicked() },
+                { onSharePaymentUrlClicked() },
+                { onScanToPayClicked() },
+                { onBtReaderClicked() },
+                { onTapToPayClicked() },
+            ).forEach { selectFirstMethod ->
+                val viewModel = initViewModel(justSavedOrderParam)
+                viewModel.selectFirstMethod()
+
+                viewModel.onBtReaderClicked()
+                assertCardPaymentParam(viewModel, justSavedOrderParam.copy(orderReceivedAt = null))
+
+                viewModel.onTapToPayClicked()
+                assertCardPaymentParam(viewModel, justSavedOrderParam.copy(orderReceivedAt = null))
+            }
+        }
+
+    private val justSavedOrderParam = Payment(1L, Payment.PaymentType.ORDER_CREATION, orderReceivedAt = 5_000L)
+
+    private fun assertCardPaymentParam(viewModel: SelectPaymentMethodViewModel, expected: Payment) {
+        assertThat((viewModel.event.value as NavigateToCardReaderPaymentFlow).cardReaderFlowParam).isEqualTo(expected)
+    }
+
+    @Test
     fun `when on tap too pay clicked, then navigate to card reader payment flow`() =
         testBlocking {
             // GIVEN

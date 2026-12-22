@@ -81,6 +81,9 @@
             <argument
                 android:name="startPaymentFlow"
                 app:argType="boolean" />
+            <argument
+                android:name="orderReceivedAt"
+                app:argType="long" />
         </action>
         <action
             android:id="@+id/action_orderCreationFragment_to_orderCreationEditFeeFragment"

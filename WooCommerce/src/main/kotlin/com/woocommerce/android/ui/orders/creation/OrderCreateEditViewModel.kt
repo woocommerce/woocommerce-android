@@ -136,6 +136,7 @@ import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHe
 import com.woocommerce.android.ui.orders.creation.totals.TotalsSectionsState
 import com.woocommerce.android.ui.orders.creation.views.ProductAmountEvent
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.customamounts.CustomAmountsFragment.Companion.CUSTOM_AMOUNT
 import com.woocommerce.android.ui.payments.customamounts.CustomAmountsViewModel.CustomAmountType
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
@@ -218,6 +219,7 @@ class OrderCreateEditViewModel @Inject constructor(
     private val isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported,
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
     private val getDeletedOrderItems: GetDeletedOrderItems,
+    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness,
     dateUtils: DateUtils,
     autoSyncOrder: AutoSyncOrder,
     autoSyncPriceModifier: AutoSyncPriceModifier,
@@ -1373,7 +1375,13 @@ class OrderCreateEditViewModel @Inject constructor(
                     )
                 }
                 createOrder(currentDraft) {
-                    triggerEvent(ShowCreatedOrder(it.id, startPaymentFlow = true))
+                    triggerEvent(
+                        ShowCreatedOrder(
+                            it.id,
+                            startPaymentFlow = true,
+                            orderReceivedAt = cardPaymentOrderFreshness.elapsedRealtime()
+                        )
+                    )
                 }
             }
 

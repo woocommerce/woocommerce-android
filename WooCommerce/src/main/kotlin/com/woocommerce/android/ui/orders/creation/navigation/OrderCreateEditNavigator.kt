@@ -57,7 +57,11 @@ object OrderCreateEditNavigator {
 
             is ShowCreatedOrder -> {
                 OrderCreateEditFormFragmentDirections
-                    .actionOrderCreationFragmentToOrderDetailFragment(target.orderId, target.startPaymentFlow)
+                    .actionOrderCreationFragmentToOrderDetailFragment(
+                        target.orderId,
+                        target.startPaymentFlow,
+                        target.orderReceivedAt
+                    )
             }
 
             is EditShipping -> {

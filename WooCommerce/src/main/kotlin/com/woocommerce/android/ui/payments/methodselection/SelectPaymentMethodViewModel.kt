@@ -97,6 +97,13 @@ class SelectPaymentMethodViewModel @Inject constructor(
     private val cardReaderPaymentFlowParam
         get() = navArgs.cardReaderFlowParam as Payment
 
+    // Saved because the merchant can leave the app to share the payment link.
+    private var selectedMethodsCount: Int
+        get() = savedState[KEY_SELECTED_METHODS_COUNT] ?: 0
+        set(value) {
+            savedState[KEY_SELECTED_METHODS_COUNT] = value
+        }
+
     init {
         checkStatus()
     }
@@ -346,14 +353,14 @@ class SelectPaymentMethodViewModel @Inject constructor(
         launch {
             OrderDurationRecorder.recordCardPaymentStarted()
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_CARD, VALUE_CARD_READER_TYPE_EXTERNAL)
-            triggerEvent(NavigateToCardReaderPaymentFlow(cardReaderPaymentFlowParam, EXTERNAL))
+            triggerEvent(NavigateToCardReaderPaymentFlow(cardPaymentParam(), EXTERNAL))
         }
     }
 
     fun onTapToPayClicked() {
         launch {
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_CARD, VALUE_CARD_READER_TYPE_BUILT_IN)
-            triggerEvent(NavigateToCardReaderPaymentFlow(cardReaderPaymentFlowParam, BUILT_IN))
+            triggerEvent(NavigateToCardReaderPaymentFlow(cardPaymentParam(), BUILT_IN))
         }
     }
 
@@ -424,7 +431,11 @@ class SelectPaymentMethodViewModel @Inject constructor(
         }
     }
 
+    private fun cardPaymentParam() =
+        cardReaderPaymentFlowParam.run { if (selectedMethodsCount == 1) this else copy(orderReceivedAt = null) }
+
     private suspend fun trackPaymentMethodSelection(paymentMethodType: String, cardReaderType: String? = null) {
+        selectedMethodsCount++
         paymentsFlowTracker.trackPaymentsFlowCollect(
             flow = cardReaderPaymentFlowParam.toAnalyticsFlowName(),
             paymentMethod = paymentMethodType,
@@ -563,6 +574,7 @@ class SelectPaymentMethodViewModel @Inject constructor(
 
     companion object {
         private const val DELAY_MS = 1L
+        private const val KEY_SELECTED_METHODS_COUNT = "selected_methods_count"
         const val UTM_CAMPAIGN = "feature_announcement_card"
         const val UTM_SOURCE = "payment_method"
         const val UTM_CONTENT = "upsell_card_readers"

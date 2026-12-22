@@ -544,7 +544,11 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
         }
     }
 
-    private fun openSpecificOrder(orderId: Long?, startPaymentsFlow: Boolean = false) {
+    private fun openSpecificOrder(
+        orderId: Long?,
+        startPaymentsFlow: Boolean = false,
+        orderReceivedAt: Long = -1L,
+    ) {
         val currentSelectedId = selectedOrder.selectedOrderId.value
         val targetOrderId = orderId ?: -1L
         if (targetOrderId == currentSelectedId) return
@@ -563,6 +567,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
                 status = orders.firstOrNull { it.orderId == targetOrderId }?.status.orEmpty(),
             ),
             startPaymentsFlow = startPaymentsFlow,
+            orderReceivedAt = orderReceivedAt,
         )
     }
 
@@ -602,9 +607,9 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
                 openSpecificOrder(it)
             }
         }
-        handleResult<Long>(KEY_START_PAYMENT_FLOW) {
+        handleResult<Pair<Long, Long>>(KEY_START_PAYMENT_FLOW) { (orderId, orderReceivedAt) ->
             if (requireContext().isTwoPanesShouldBeUsed) {
-                openSpecificOrder(it, true)
+                openSpecificOrder(orderId, startPaymentsFlow = true, orderReceivedAt)
             }
         }
         handleDialogResult<OrderStatusUpdateSource>(
@@ -659,6 +664,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
     private fun openOrderDetail(
         target: OrderListNavigationTarget,
         startPaymentsFlow: Boolean = false,
+        orderReceivedAt: Long = -1L,
     ) {
         val isTwoPanes = requireContext().isTwoPanesShouldBeUsed
         if (
@@ -693,6 +699,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
                 allOrderIds = target.loadedOrderIds,
                 navHostFragment = navHostFragment,
                 startPaymentsFlow = startPaymentsFlow,
+                orderReceivedAt = orderReceivedAt,
             )
         }
     }
