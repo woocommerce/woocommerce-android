@@ -2368,7 +2368,13 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
             totalsHelper.mapToPaymentTotalsState(
                 any(), any(), any(), any(), any(), onMainButtonClicked.capture(), any(), any(), any()
             )
-        ).thenReturn(mock<TotalsSectionsState.Full>())
+        ).thenReturn(
+            TotalsSectionsState.Minimised(
+                orderTotal = TotalsSectionsState.OrderTotal(label = "", value = ""),
+                onExpandCollapseClicked = {},
+                onHeightChanged = {},
+            )
+        )
         whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
             .thenReturn(Result.success(defaultOrderValue))
         whenever(cardPaymentOrderFreshness.elapsedRealtime()).thenReturn(5_000L)
