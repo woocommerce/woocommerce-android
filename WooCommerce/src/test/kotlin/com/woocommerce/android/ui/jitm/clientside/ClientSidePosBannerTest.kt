@@ -2,7 +2,7 @@ package com.woocommerce.android.ui.jitm.clientside
 
 import android.content.Context
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
+import com.woocommerce.android.ui.woopos.WooPosIsTabletScreen
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
@@ -27,7 +27,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     private val context: Context = mock()
     private val selectedSite: SelectedSite = mock()
     private val wooStore: WooCommerceStore = mock()
-    private val wooPosIsScreenSizeAllowed: WooPosIsScreenSizeAllowed = mock()
+    private val wooPosIsTabletScreen: WooPosIsTabletScreen = mock()
     private val dismissalStorage: ClientSideBannerDismissalStorage = mock()
     private val featureFlagRepository: FeatureFlagRepository = mock()
 
@@ -40,7 +40,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
             context = context,
             selectedSite = selectedSite,
             wooStore = wooStore,
-            wooPosIsScreenSizeAllowed = wooPosIsScreenSizeAllowed,
+            wooPosIsTabletScreen = wooPosIsTabletScreen,
             dismissalStorage = dismissalStorage,
             featureFlagRepository = featureFlagRepository,
         )
@@ -69,7 +69,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     @Test
     fun `given tablet device, when shouldShow called, then returns false`() = testBlocking {
         setupValidSite()
-        whenever(wooPosIsScreenSizeAllowed()).thenReturn(true)
+        whenever(wooPosIsTabletScreen()).thenReturn(true)
 
         val result = sut.shouldShow()
 
@@ -79,7 +79,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     @Test
     fun `given non-eligible country, when shouldShow called, then returns false`() = testBlocking {
         val site = setupValidSite()
-        whenever(wooPosIsScreenSizeAllowed()).thenReturn(false)
+        whenever(wooPosIsTabletScreen()).thenReturn(false)
         whenever(wooStore.getSiteSettings(site)).thenReturn(settingsWithCountry("CA"))
 
         val result = sut.shouldShow()
@@ -90,7 +90,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     @Test
     fun `given all conditions met, when shouldShow called, then returns true`() = testBlocking {
         val site = setupValidSite()
-        whenever(wooPosIsScreenSizeAllowed()).thenReturn(false)
+        whenever(wooPosIsTabletScreen()).thenReturn(false)
         whenever(wooStore.getSiteSettings(site)).thenReturn(settingsWithCountry("US"))
         whenever(dismissalStorage.isBannerHidden(any(), any())).thenReturn(false)
 
@@ -111,7 +111,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     @Test
     fun `given all conditions met, when shouldShow called, then checks the client banner feature flag`() = testBlocking {
         val site = setupValidSite()
-        whenever(wooPosIsScreenSizeAllowed()).thenReturn(false)
+        whenever(wooPosIsTabletScreen()).thenReturn(false)
         whenever(wooStore.getSiteSettings(site)).thenReturn(settingsWithCountry("US"))
         whenever(dismissalStorage.isBannerHidden(any(), any())).thenReturn(false)
 
@@ -125,7 +125,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
         testBlocking {
             // GIVEN
             val site = setupValidSite()
-            whenever(wooPosIsScreenSizeAllowed()).thenReturn(false)
+            whenever(wooPosIsTabletScreen()).thenReturn(false)
             whenever(wooStore.getSiteSettings(site)).thenReturn(settingsWithCountry("US"))
             whenever(dismissalStorage.isBannerHidden(any(), any())).thenReturn(false)
 
@@ -140,7 +140,7 @@ class ClientSidePosBannerTest : BaseUnitTest() {
     fun `given banner already dismissed, when shouldShow called, then site settings are not read`() = testBlocking {
         // GIVEN
         setupValidSite()
-        whenever(wooPosIsScreenSizeAllowed()).thenReturn(false)
+        whenever(wooPosIsTabletScreen()).thenReturn(false)
         whenever(dismissalStorage.isBannerHidden(any(), any())).thenReturn(true)
 
         // WHEN

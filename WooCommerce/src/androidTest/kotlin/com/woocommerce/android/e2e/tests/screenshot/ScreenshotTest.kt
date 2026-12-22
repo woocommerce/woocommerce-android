@@ -73,8 +73,6 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
     fun setUp() {
         cleanStatusBar()
         rule.inject()
-        // Enabled by default in debug builds only, release builds don't show the POS tab on phones
-        AppPrefs.setFeatureFlagOverride(FeatureFlag.WOO_POS_PHONE, false)
         // The assistant card pushes the top performers card out of the dashboard screenshot
         AppPrefs.setFeatureFlagOverride(FeatureFlag.AI_ASSISTANT, false)
     }
