@@ -54,8 +54,6 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersStatusBadge
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 
-enum class WooPosOrderDetailsPresentation { ListDetail, SingleOrder }
-
 @Composable
 fun WooPosOrderDetails(
     modifier: Modifier = Modifier,
