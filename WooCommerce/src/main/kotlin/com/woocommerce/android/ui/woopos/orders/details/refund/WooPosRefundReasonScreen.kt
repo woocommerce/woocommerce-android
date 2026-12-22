@@ -75,7 +75,7 @@ fun WooPosRefundReasonScreen(
                 onValueChange = { refundReason = it },
                 label = stringResource(R.string.woopos_orders_refund_reason_placeholder),
                 contentAlignment = Alignment.Center,
-                textStyle = WooPosTypography.BodyLarge,
+                textStyle = WooPosTypography.Heading,
                 textColor = MaterialTheme.colorScheme.onSurface,
                 labelMaxLines = 2,
                 modifier = Modifier
