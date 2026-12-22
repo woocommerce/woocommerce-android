@@ -968,7 +968,7 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
+            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value)
         ) {
             WooPosShimmerText(
                 text = "Product item name placeholder",
