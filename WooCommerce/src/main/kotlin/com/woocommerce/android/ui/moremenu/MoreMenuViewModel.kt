@@ -28,6 +28,7 @@ import com.woocommerce.android.tools.connectionType
 import com.woocommerce.android.ui.blaze.BlazeRepository
 import com.woocommerce.android.ui.blaze.BlazeUrlsHelper.BlazeFlowSource
 import com.woocommerce.android.ui.blaze.IsBlazeEnabled
+import com.woocommerce.android.ui.common.webview.CanAutoAuthenticateInWebView
 import com.woocommerce.android.ui.google.HasGoogleAdsCampaigns
 import com.woocommerce.android.ui.google.IsGoogleForWooEnabled
 import com.woocommerce.android.ui.moremenu.domain.MoreMenuRepository
@@ -74,6 +75,7 @@ class MoreMenuViewModel @Inject constructor(
     private val isGoogleForWooEnabled: IsGoogleForWooEnabled,
     private val hasGoogleAdsCampaigns: HasGoogleAdsCampaigns,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
+    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView,
 ) : ScopedViewModel(savedState) {
     private var storeHasGoogleAdsCampaigns = false
 
@@ -406,12 +408,12 @@ class MoreMenuViewModel @Inject constructor(
 
     private fun onViewStoreButtonClick() {
         trackMoreMenuOptionSelected(VALUE_MORE_MENU_VIEW_STORE)
-        triggerEvent(
-            MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView(
-                url = selectedSite.get().url,
-                screenTitle = UiString.UiStringText(selectedSite.get().getSelectedSiteName())
-            )
-        )
+        val storeUrl = selectedSite.get().url
+        if (canAutoAuthenticateInWebView(storeUrl)) {
+            triggerEvent(MoreMenuEvent.ViewStoreEvent)
+        } else {
+            triggerEvent(MultiLiveEvent.Event.LaunchUrlInChromeTab(storeUrl))
+        }
     }
 
     private fun onCouponsButtonClick() {

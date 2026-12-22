@@ -6,6 +6,8 @@ data class WooPosOrderCreatedData(
     val updatedProducts: List<ProductInfo>,
     val updatedCoupons: List<CouponInfo>,
     val wholeCartCouponDiscountApplied: Boolean = false,
+    val orderId: Long,
+    val orderTotal: BigDecimal,
 ) {
     sealed class ProductInfo(
         open val id: Long,

@@ -13,6 +13,7 @@ class UpdateDashboardAnalyticsOnBackground @Inject constructor(
     private val updateAnalyticsData: UpdateAnalyticsDataByRangeSelection
 ) {
     suspend operator fun invoke(): Result<Unit> {
+        featureFlagRepository.awaitRemoteFlagsLoaded()
         if (!featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)) {
             return updateAnalyticsDashboardRangeSelections()
         }

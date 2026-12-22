@@ -23,6 +23,8 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
+import com.woocommerce.android.ui.login.sessionreplace.toIncomingTarget
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
@@ -97,20 +99,19 @@ class QrLoginScannerViewModel @Inject constructor(
     private fun isIdle(): Boolean = !terminalEventDispatched && _uiState.value is Idle
 
     private fun handlePayload(payload: QrLoginPayload) {
-        when (payload) {
-            is QrLoginPayload.Ticket -> handleHandoff(PendingHandoff.RunFlow(payload))
-            is QrLoginPayload.WpComToken -> handleHandoff(PendingHandoff.RunFlow(payload))
-            is QrLoginPayload.WpComMagicLinkUrl -> handleHandoff(PendingHandoff.WpComMagicLink(payload.url))
-            is QrLoginPayload.SiteUrl -> handleHandoff(PendingHandoff.SiteUrlPrefill(payload.siteUrl))
-            is QrLoginPayload.AppLogin.Credentials -> handleHandoff(
+        val pending = when (payload) {
+            is QrLoginPayload.Ticket -> PendingHandoff.RunFlow(payload)
+            is QrLoginPayload.WpComToken -> PendingHandoff.RunFlow(payload)
+            is QrLoginPayload.WpComMagicLinkUrl -> PendingHandoff.WpComMagicLink(payload.url)
+            is QrLoginPayload.SiteUrl -> PendingHandoff.SiteUrlPrefill(payload.siteUrl)
+            is QrLoginPayload.AppLogin.Credentials ->
                 PendingHandoff.AppLoginCredentials(siteUrl = payload.siteUrl, username = payload.username)
-            )
-            is QrLoginPayload.AppLogin.WpComEmail -> handleHandoff(
+            is QrLoginPayload.AppLogin.WpComEmail ->
                 PendingHandoff.AppLoginWpComEmail(siteUrl = payload.siteUrl, wpComEmail = payload.wpComEmail)
-            )
-            QrLoginPayload.InstallQrCode -> failPayload(ErrorReason.InstallQrCode)
-            QrLoginPayload.Invalid -> failPayload(ErrorReason.InvalidPayload)
+            QrLoginPayload.InstallQrCode -> return failPayload(ErrorReason.InstallQrCode)
+            QrLoginPayload.Invalid -> return failPayload(ErrorReason.InvalidPayload)
         }
+        handleHandoff(pending, incomingTarget = payload.toIncomingTarget())
     }
 
     private fun failPayload(reason: ErrorReason) {
@@ -123,10 +124,16 @@ class QrLoginScannerViewModel @Inject constructor(
      * surface a confirmation screen first; the user must opt in to replacing it before we run
      * [AccountRepository.logout] and resume the original action.
      */
-    private fun handleHandoff(pending: PendingHandoff) {
+    private fun handleHandoff(pending: PendingHandoff, incomingTarget: String?) {
         if (accountRepository.isUserLoggedIn()) {
             unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-            _uiState.value = WarningSessionReplace(pending)
+            _uiState.value = WarningSessionReplace(
+                pending = pending,
+                accountDetails = SessionReplaceAccountDetails(
+                    currentSession = accountRepository.getCurrentSessionLabel(),
+                    incomingTarget = incomingTarget,
+                ),
+            )
         } else {
             resumePending(pending)
         }
@@ -384,7 +391,10 @@ class QrLoginScannerViewModel @Inject constructor(
             val expiresAtEpochMs: Long,
         ) : UiState
         data class Error(val reason: ErrorReason, val retryable: Boolean) : UiState
-        data class WarningSessionReplace(val pending: PendingHandoff) : UiState
+        data class WarningSessionReplace(
+            val pending: PendingHandoff,
+            val accountDetails: SessionReplaceAccountDetails,
+        ) : UiState
         data class SessionReplaceLogoutFailed(val pending: PendingHandoff) : UiState
         data object SigningOut : UiState
     }

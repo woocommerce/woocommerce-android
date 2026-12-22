@@ -47,11 +47,13 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
@@ -240,15 +242,7 @@ private fun CardPaymentReadyForPayment(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface),
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val tapCardAnimation by rememberLottieComposition(
-                    LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration)
-                )
-                LottieAnimation(
-                    modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
-                    composition = tapCardAnimation,
-                    clipSpec = LottieClipSpec.Markers("reader_awaiting_start", "reader_awaiting_end"),
-                    iterations = LottieConstants.IterateForever,
-                )
+                WooPosTapCardAnimation()
                 Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
                 WooPosText(
                     text = state.title,
@@ -396,7 +390,7 @@ private fun CardPaymentFailed(
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    modifier = Modifier.size(WooPosComponentSize.Small.value),
+                    modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
                     imageVector = WooPosIcons.ErrorX,
                     contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
                     tint = WooPosTheme.colors.unspecified,

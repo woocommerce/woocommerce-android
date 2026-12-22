@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.root
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -73,6 +74,30 @@ class WooPosEntryActivityIntentTest {
 
         // THEN
         assertThat(forwarded).isNull()
+    }
+
+    @Test
+    fun `given shared images, when approval is cancelled, then the original receiver is released once`() {
+        listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE).forEach { action ->
+            val owner = object : WooPosEntryRules.Owner {
+                override val isProtected = true
+                override val isPaymentInProgress = false
+                override fun canRequestExit() = true
+            }
+            val pending = WooPosEntryRules.PendingEntry(owner)
+            val images = ClipData.newRawUri("image", Uri.parse("content://images/1"))
+            if (action == Intent.ACTION_SEND_MULTIPLE) images.addItem(ClipData.Item(Uri.parse("content://images/2")))
+            val share = Intent(action).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            share.clipData = images
+            assertThat(WooPosActivity.isImageShare(share)).isTrue()
+            val results = mutableListOf<Boolean>()
+            pending.request(share) { results += it }
+            pending.confirm({ _, cancel, _ -> cancel() }) { error("Unexpected replay") }
+            pending.dismiss()
+
+            assertThat(results).containsExactly(false)
+            assertThat(pending.target).isNull()
+        }
     }
 
     private companion object {

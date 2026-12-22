@@ -263,6 +263,26 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
             override val name: String = "clear_cart_tapped"
         }
 
+        data object ParkCartTapped : Event() {
+            override val name: String = "park_cart_tapped"
+        }
+
+        data object CartParked : Event() {
+            override val name: String = "cart_parked"
+        }
+
+        data object ParkedCartResumed : Event() {
+            override val name: String = "parked_cart_resumed"
+        }
+
+        data object ParkedCartDeleted : Event() {
+            override val name: String = "parked_cart_deleted"
+        }
+
+        data object ParkedCartsMenuItemTapped : Event() {
+            override val name: String = "parked_carts_menu_item_tapped"
+        }
+
         data object CustomAmountEntryRowTapped : Event() {
             override val name: String = "custom_amount_entry_row_tapped"
         }

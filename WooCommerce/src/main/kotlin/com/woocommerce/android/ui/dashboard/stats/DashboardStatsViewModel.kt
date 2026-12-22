@@ -26,7 +26,6 @@ import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
 import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
-import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
 import com.woocommerce.android.ui.dashboard.domain.ObserveLastUpdate
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult
@@ -70,7 +69,6 @@ class DashboardStatsViewModel @AssistedInject constructor(
     @Assisted private val parentViewModel: DashboardViewModel,
     private val selectedSite: SelectedSite,
     private val getStats: GetStats,
-    statsRepository: StatsRepository,
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore,
     getSelectedDateRange: GetSelectedRangeForDashboardStats,
     private val appPrefsWrapper: AppPrefsWrapper,
@@ -83,8 +81,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
     val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     val dateUtils: DateUtils,
     val currencyFormatter: CurrencyFormatter,
-    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository =
-        AnalyticsOrderDateTypeRepository(statsRepository, selectedSite)
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) : ScopedViewModel(savedStateHandle) {
     private val selectedDateRange = getSelectedDateRange()
         .onEach {
@@ -323,7 +320,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                     }
 
-                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it)
+                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it, selectedRange)
 
                     is LoadStatsResult.VisitorsStatsError -> {
                         _visitorStatsState.value = VisitorStatsViewState.Error
@@ -385,7 +382,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onVisitorsStatsSuccess(result: LoadStatsResult.VisitorsStatsSuccess) {
+    private fun onVisitorsStatsSuccess(
+        result: LoadStatsResult.VisitorsStatsSuccess,
+        selectedRange: StatsTimeRangeSelection
+    ) {
         val isPreviousValOutdated = (_visitorStatsState.value as? VisitorStatsViewState.Content)?.isOutdated ?: false
         when {
             result.isOutdated && isPreviousValOutdated.not() -> {
@@ -397,6 +397,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         _visitorStatsState.value = VisitorStatsViewState.Content(
             stats = result.stats,
             totalVisitorCount = result.totalVisitorCount,
+            statsRangeSelection = selectedRange,
             isOutdated = result.isOutdated
         )
     }
@@ -518,6 +519,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         data class Content(
             val stats: Map<String, Int>,
             val totalVisitorCount: Int?,
+            val statsRangeSelection: StatsTimeRangeSelection,
             val isOutdated: Boolean = false
         ) : VisitorStatsViewState()
     }

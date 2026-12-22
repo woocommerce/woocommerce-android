@@ -56,11 +56,6 @@ import androidx.core.text.HtmlCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieClipSpec
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
@@ -71,12 +66,15 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosPhoneBottomButtonPadding
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.adaptiveContentWidth
@@ -362,6 +360,14 @@ private fun PaymentButtons(
     showTopShadow: Boolean,
     maxHeight: Dp,
 ) {
+    val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
+    val outerPaddingModifier = if (isPhone) {
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
+    } else {
+        Modifier.padding(WooPosSpacing.Large.value)
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         ScrollEdgeShadow(visible = showTopShadow, edge = ScrollEdge.Bottom)
         Column(
@@ -370,7 +376,7 @@ private fun PaymentButtons(
                 .navigationBarsPadding()
                 .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(WooPosSpacing.Large.value),
+                .then(outerPaddingModifier),
             verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
         ) {
             when (buttons) {
@@ -499,7 +505,9 @@ private fun CheckoutPaymentButtons(
 ) {
     val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     val outerPaddingModifier = if (isPhone) {
-        Modifier.padding(WooPosSpacing.Large.value)
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
     } else {
         Modifier.padding(horizontal = WooPosSpacing.XLarge.value)
     }
@@ -578,7 +586,9 @@ private fun NoCardCheckoutPaymentButtons(
 ) {
     val isPhone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
     val outerPaddingModifier = if (isPhone) {
-        Modifier.padding(WooPosSpacing.Large.value)
+        Modifier
+            .padding(top = WooPosSpacing.Medium.value)
+            .wooPosPhoneBottomButtonPadding()
     } else {
         Modifier.padding(horizontal = WooPosSpacing.XLarge.value)
     }
@@ -647,13 +657,7 @@ private fun PreparingReader(title: String, subtitle: String) {
 
 @Composable
 private fun ReaderReadyForPayment(readerStatus: WooPosTotalsViewState.ReaderStatus.ReadyForPayment) {
-    val tapCardAnimation by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration))
-    LottieAnimation(
-        modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
-        composition = tapCardAnimation,
-        clipSpec = LottieClipSpec.Markers("reader_awaiting_start", "reader_awaiting_end"),
-        iterations = LottieConstants.IterateForever,
-    )
+    WooPosTapCardAnimation()
     Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
     WooPosText(
         text = readerStatus.title,
@@ -911,6 +915,7 @@ private fun TotalsErrorScreen(
     WooPosErrorScreen(
         message = stringResource(R.string.woopos_totals_main_error_label),
         reason = errorMessage,
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.retry),
             click = { onUIEvent(WooPosTotalsUIEvent.RetryOrderCreationClicked) }
@@ -927,6 +932,7 @@ private fun TotalsInvalidCouponsErrorScreen(
     return WooPosErrorScreen(
         message = errorMessage,
         reason = HtmlCompat.fromHtml(errorReason, HtmlCompat.FROM_HTML_MODE_COMPACT).toString(),
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.woopos_totals_coupons_validation_failed_edit_order),
             click = { onUIEvent(WooPosTotalsUIEvent.GoBackToCheckoutAfterFailedCouponValidation) }
@@ -948,6 +954,7 @@ private fun TotalsProductNotFoundErrorScreen(
     return WooPosErrorScreen(
         message = errorMessage,
         reason = errorReason,
+        iconSize = WooPosStatusIconSize.FullScreen.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(R.string.woopos_totals_product_not_found_edit_order),
             click = { onUIEvent(WooPosTotalsUIEvent.GoBackToOrderEditAfterProductNotFound) }

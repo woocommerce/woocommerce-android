@@ -4445,4 +4445,14 @@ Language: sv_SE
         <item quantity="one">%1$d minut</item>
         <item quantity="other">%1$d minuter</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">Inställningar</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">App-fästning</string>
+    <string name="woopos_app_pinning_illustration_search_results">Sökresultat</string>
+    <string name="woopos_app_pinning_illustration_more_security">Mer säkerhet och integritet</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">Använd app-fästning</string>
+    <string name="woopos_app_pinning_illustration_on">På</string>
+    <string name="woopos_app_pinning_illustration_off">Av</string>
+    <string name="woopos_app_pinning_illustration_app_info">App-information</string>
+    <string name="woopos_app_pinning_illustration_split_screen">Dela skärm</string>
+    <string name="woopos_app_pinning_illustration_pin">Fäst</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -83,6 +85,30 @@ class WooPosSettingsSecurityScreenTest {
     @Test
     fun tabletInactivityPickerOpensFromItsTitle() =
         checkPicker(DpSize(1024.dp, 680.dp), 1f, false, WooPosBreakpoint.SmallTablet)
+
+    @Test
+    fun lockRowsCoverTheCardFromEdgeToEdgeUpToEachDivider() {
+        renderSecurity(DpSize(1024.dp, 680.dp), 1f, dark = false, WooPosBreakpoint.SmallTablet)
+        val card = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_lock_settings))
+            .onParent()
+            .getUnclippedBoundsInRoot()
+        val rows = listOf(
+            R.string.woopos_security_lock_on_background,
+            R.string.woopos_security_lock_after_sale,
+            R.string.woopos_security_lock_after,
+        ).map {
+            composeTestRule.onNodeWithText(context.getString(it)).getUnclippedBoundsInRoot()
+        }
+
+        rows.forEach { row ->
+            assertThat(row.left).isEqualTo(card.left)
+            assertThat(row.right).isEqualTo(card.right)
+        }
+        rows.zipWithNext { previous, next ->
+            assertThat((next.top - previous.bottom).value).isBetween(0f, 2f)
+        }
+        assertThat(rows.last().bottom.value).isCloseTo(card.bottom.value, offset(1f))
+    }
 
     @Test
     fun inactivityPickerTouchReportsActivityAndSelectsTimeout() {
@@ -143,13 +169,20 @@ class WooPosSettingsSecurityScreenTest {
         val message = context.getString(R.string.woopos_security_description)
         val actionLabel = context.getString(R.string.woopos_security_get_started)
         val requestedRoles = mutableListOf<WooPosLocalRole>()
+        val size = DpSize(360.dp, 240.dp)
+        var observedBreakpoint: WooPosBreakpoint? = null
         var bottomInset = 0.dp
+        var sideInset = 0.dp
         composeTestRule.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 240.dp))) {
-                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(2f)
+            ) {
+                CompositionLocalProvider(LocalWindowInfo provides rememberWindowInfo(size)) {
                     WooPosTheme {
-                        bottomInset = WooPosSpacing.Large.value +
+                        observedBreakpoint = currentWooPosBreakpoint()
+                        bottomInset = WooPosSpacing.Medium.value + WooPosSpacing.Small.value +
                             LayoutWindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        sideInset = WooPosSpacing.Medium.value
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
                             WooPosSettingsSecurityScreen(
                                 state = WooPosSettingsSecurityState.Off,
@@ -168,6 +201,7 @@ class WooPosSettingsSecurityScreenTest {
                 }
             }
         }
+        composeTestRule.runOnIdle { assertThat(observedBreakpoint).isEqualTo(WooPosBreakpoint.Phone) }
         composeTestRule.onNodeWithText(title)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val content = composeTestRule.onNode(hasScrollAction())
@@ -178,6 +212,8 @@ class WooPosSettingsSecurityScreenTest {
         val initialBounds = action.getUnclippedBoundsInRoot()
         val windowBounds = composeTestRule.onNodeWithTag(WINDOW).getUnclippedBoundsInRoot()
         assertThat(initialBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
+        assertThat(initialBounds.left.value).isCloseTo((windowBounds.left + sideInset).value, offset(1f))
+        assertThat(initialBounds.right.value).isCloseTo((windowBounds.right - sideInset).value, offset(1f))
 
         // WHEN
         composeTestRule.onNodeWithText(message).performScrollTo().assertIsDisplayed()
@@ -220,6 +256,17 @@ class WooPosSettingsSecurityScreenTest {
     }
 
     @Test
+    fun failedPINRemovalShowsTheErrorOutsideTheToggle() {
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, removalFailed = true)
+
+        val toggle = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_enable_pin_protection))
+        val error = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_save_failed))
+        error.performScrollTo().assertIsDisplayed()
+        assertThat(error.getUnclippedBoundsInRoot().top)
+            .isGreaterThanOrEqualTo(toggle.getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
     fun failedLockSettingsSaveShowsAnError() {
         setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, lockPreferencesSaveFailed = true)
 
@@ -233,13 +280,14 @@ class WooPosSettingsSecurityScreenTest {
         isAppPinned: Boolean,
         onSetUpAppPinning: () -> Unit,
         lockPreferencesSaveFailed: Boolean = false,
+        removalFailed: Boolean = false,
     ) {
         composeTestRule.setContent {
             WooPosTheme {
                 WooPosSettingsSecurityScreen(
                     state = WooPosSettingsSecurityState.Protected(
                         hasCashierPIN = false,
-                        removalFailed = false,
+                        removalFailed = removalFailed,
                         lockPreferences = WooPosLockPreferences(),
                         lockPreferencesSaveFailed = lockPreferencesSaveFailed,
                     ),
@@ -253,6 +301,18 @@ class WooPosSettingsSecurityScreenTest {
                     isAppPinned = isAppPinned,
                     onSetUpAppPinning = onSetUpAppPinning,
                 )
+            }
+        }
+    }
+
+    @Composable
+    private fun rememberWindowInfo(size: DpSize): WindowInfo {
+        val hostWindow = LocalWindowInfo.current
+        val pixels = with(LocalDensity.current) { IntSize(size.width.roundToPx(), size.height.roundToPx()) }
+        return remember(hostWindow, pixels, size) {
+            object : WindowInfo by hostWindow {
+                override val containerSize = pixels
+                override val containerDpSize = size
             }
         }
     }
@@ -277,18 +337,9 @@ class WooPosSettingsSecurityScreenTest {
                 val themedContext = remember(currentContext) {
                     ContextThemeWrapper(currentContext, R.style.Theme_WooPos)
                 }
-                val density = LocalDensity.current
-                val hostWindow = LocalWindowInfo.current
-                val pixels = with(density) { IntSize(size.width.roundToPx(), size.height.roundToPx()) }
-                val window = remember(hostWindow, pixels, size) {
-                    object : WindowInfo by hostWindow {
-                        override val containerSize = pixels
-                        override val containerDpSize = size
-                    }
-                }
                 CompositionLocalProvider(
                     LocalContext provides themedContext,
-                    LocalWindowInfo provides window,
+                    LocalWindowInfo provides rememberWindowInfo(size),
                     LocalWooPosUserActivity provides onUserActivity,
                 ) {
                     val currentBreakpoint = currentWooPosBreakpoint()
