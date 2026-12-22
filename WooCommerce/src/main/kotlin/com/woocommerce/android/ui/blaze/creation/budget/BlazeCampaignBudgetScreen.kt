@@ -104,7 +104,7 @@ private fun CampaignBudgetScreen(
     onApplyDurationTapped: (Int, Boolean, Long) -> Unit,
     onDurationSliderUpdated: (Int, Long) -> Unit,
 ) {
-    val modalSheetState = rememberWCModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
