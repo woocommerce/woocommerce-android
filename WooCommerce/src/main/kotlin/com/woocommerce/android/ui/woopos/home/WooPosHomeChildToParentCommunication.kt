@@ -4,6 +4,8 @@ import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccess
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -84,7 +86,12 @@ sealed class ChildToParentEvent {
         data object ExitConfirmed : NavigationEvent()
         data object ToSettings : NavigationEvent()
         data object ToOrders : NavigationEvent()
+        data class ToParkCart(val request: WooPosParkCartRequest) : NavigationEvent()
+        data object ToParkedCarts : NavigationEvent()
     }
+
+    data object CartParked : ChildToParentEvent()
+    data class ParkedCartResumed(val cart: WooPosResolvedParkedCart) : ChildToParentEvent()
 
     sealed class SearchEvent : ChildToParentEvent() {
         data class QueryChanged(val query: String) : SearchEvent()

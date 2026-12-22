@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +42,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItem
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
+import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailScroll
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
@@ -88,8 +86,7 @@ private fun WooPosSettingsHardwareCardReaderContent(
     ) { state ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .wooPosSettingsDetailScroll(),
         ) {
             when (state) {
                 is WooPosSettingsHardwareCardReaderUiState.Connected.Bluetooth -> {
@@ -171,13 +168,9 @@ private fun ConnectedBluetoothContent(
                 Row {
                     WooPosSettingsDetailsMenuItemInfo(
                         title = stringResource(R.string.woopos_settings_card_reader_firmware_title),
-                        subtitle = stringResource(
-                            R.string.card_reader_detail_connected_firmware_version,
-                            firmwareVersion
-                        ),
+                        subtitle = firmwareVersion,
+                        modifier = Modifier.weight(1f),
                     )
-
-                    Spacer(modifier = Modifier.weight(1f))
 
                     if (isSoftwareUpdateAvailable) {
                         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))

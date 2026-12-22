@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.store.WCOrderStore
 import java.math.BigDecimal
 import java.util.Date
@@ -54,6 +55,28 @@ class WooPosTotalsRepository @Inject constructor(
             }
             orderCreationJob = job
             job.await()
+        }
+    }
+
+    /**
+     * Creates an order for the cart with [status] and [metaData] in a single request. Unlike the checkout order, it
+     * does not replace an order creation in progress.
+     */
+    suspend fun createOrderFromCartItems(
+        itemClickedDataList: List<WooPosItemsViewModel.ItemClickedData>,
+        status: Order.Status,
+        metaData: List<WCMetaData>,
+    ): Result<Order> {
+        check(itemClickedDataList.isNotEmpty()) { "List of IDs is empty" }
+
+        return withContext(IO) {
+            check(itemClickedDataList.all { it.id >= 0 }) { "Invalid item ID" }
+            val order = createOrder(itemClickedDataList).copy(status = status)
+            orderCreateEditRepository.createOrderWithMetaData(
+                order,
+                source = OrderCreationSource.POINT_OF_SALE,
+                metaData = metaData,
+            )
         }
     }
 
