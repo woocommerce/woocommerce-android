@@ -710,7 +710,7 @@ class ProductDetailViewModelTest : BaseUnitTest() {
             .isEqualTo(
                 ProductDetailViewModel.ShowSaveProductError(
                     R.string.product_detail_update_product_error,
-                    R.string.product_detail_invalid_min_max_quantity_error
+                    UiStringText(displayErrorMessage)
                 )
             )
         Assertions.assertThat(productData?.isProgressDialogShown).isFalse()

@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.products.variations
 import android.content.DialogInterface
 import android.net.Uri
 import android.os.Parcelable
-import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -19,6 +18,7 @@ import com.woocommerce.android.model.Product.Image
 import com.woocommerce.android.model.ProductVariation
 import com.woocommerce.android.model.SubscriptionPeriod
 import com.woocommerce.android.model.SubscriptionProductVariation
+import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.VariantOption
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.tools.NetworkStatus
@@ -484,7 +484,7 @@ class VariationDetailViewModel @Inject constructor(
 
     object HideImageUploadErrorSnackbar : Event()
 
-    data class ShowUpdateVariationError(@StringRes val message: Int) : Event()
+    data class ShowUpdateVariationError(val message: UiString) : Event()
 
     @Parcelize
     data class VariationViewState(

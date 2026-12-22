@@ -483,10 +483,10 @@ class ProductDetailFragment :
             .show()
     }
 
-    private fun showSaveProductError(@StringRes title: Int, @StringRes message: Int) {
+    private fun showSaveProductError(@StringRes title: Int, message: UiString) {
         MaterialAlertDialogBuilder(requireActivity())
             .setTitle(title)
-            .setMessage(message)
+            .setMessage(getTextOfUiString(requireContext(), message))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

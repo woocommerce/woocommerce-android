@@ -10,6 +10,7 @@ import com.woocommerce.android.media.MediaFilesRepository
 import com.woocommerce.android.media.ProductImagesServiceWrapper
 import com.woocommerce.android.model.Product
 import com.woocommerce.android.model.ProductAggregate
+import com.woocommerce.android.model.UiString.UiStringRes
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.blaze.IsBlazeEnabled
@@ -346,7 +347,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         Assertions.assertThat(events).contains(
             ProductDetailViewModel.ShowSaveProductError(
                 title = R.string.product_detail_publish_product_error,
-                message = R.string.product_detail_invalid_global_unique_id_error
+                message = UiStringRes(R.string.product_detail_invalid_global_unique_id_error)
             )
         )
         Assertions.assertThat(events.filterIsInstance<ShowSnackbar>()).isEmpty()
@@ -368,7 +369,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         Assertions.assertThat(events).contains(
             ProductDetailViewModel.ShowSaveProductError(
                 title = R.string.product_detail_publish_product_draft_error,
-                message = R.string.product_detail_invalid_global_unique_id_error
+                message = UiStringRes(R.string.product_detail_invalid_global_unique_id_error)
             )
         )
     }
@@ -941,7 +942,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         const val PRODUCT_REMOTE_ID = 1L
         val GTIN_ERROR = WCProductStore.ProductError(
             type = WCProductStore.ProductErrorType.INVALID_GLOBAL_UNIQUE_ID,
-            message = "Invalid or duplicated GTIN, UPC, EAN or ISBN."
+            message = "Raw server text"
         )
         const val ACTIVE_UPLOAD_URI = "file:///product-image.jpg"
         const val LATE_ZERO_UPLOAD_URI = "file:///late-zero-image.jpg"

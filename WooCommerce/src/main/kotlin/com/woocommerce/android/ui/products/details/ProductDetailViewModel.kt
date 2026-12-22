@@ -42,6 +42,7 @@ import com.woocommerce.android.model.ProductTag
 import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.model.SubscriptionDetails
 import com.woocommerce.android.model.SubscriptionPeriod
+import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringText
 import com.woocommerce.android.model.addTags
 import com.woocommerce.android.model.sortCategories
@@ -2829,7 +2830,7 @@ class ProductDetailViewModel @Inject constructor(
 
     object ProductUpdated : Event()
 
-    data class ShowSaveProductError(@StringRes val title: Int, @StringRes val message: Int) : Event()
+    data class ShowSaveProductError(@StringRes val title: Int, val message: UiString) : Event()
 
     data class TrashProduct(val productId: Long) : Event()
 

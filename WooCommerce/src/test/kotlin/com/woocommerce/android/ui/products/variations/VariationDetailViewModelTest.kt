@@ -1,9 +1,9 @@
 package com.woocommerce.android.ui.products.variations
 
 import androidx.lifecycle.SavedStateHandle
-import com.woocommerce.android.R
 import com.woocommerce.android.R.string
 import com.woocommerce.android.model.ProductVariation
+import com.woocommerce.android.model.UiString.UiStringText
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
@@ -189,7 +189,7 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         sut.onUpdateButtonClicked()
 
         assertThat(showUpdateProductError?.message)
-            .isEqualTo(R.string.product_detail_invalid_min_max_quantity_error)
+            .isEqualTo(UiStringText(displayErrorMessage))
     }
 
     @Test
