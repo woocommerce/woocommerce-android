@@ -15,6 +15,7 @@ import com.woocommerce.android.ui.woopos.markorderascomplete.navigateToMarkOrder
 import com.woocommerce.android.ui.woopos.orders.details.refund.navigateToRefundReason
 import com.woocommerce.android.ui.woopos.orders.navigateToOrderDetailsScreen
 import com.woocommerce.android.ui.woopos.orders.navigateToOrdersScreen
+import com.woocommerce.android.ui.woopos.parkedcarts.list.navigateToParkedCartsScreen
 import com.woocommerce.android.ui.woopos.parkedcarts.park.navigateToParkCartScreen
 import com.woocommerce.android.ui.woopos.paymentsuccess.navigateToPaymentSuccessScreen
 import com.woocommerce.android.ui.woopos.scantopay.navigateToScanToPayScreen
@@ -75,6 +76,8 @@ fun NavHostController.handleNavigationEvent(
 
         is WooPosNavigationEvent.OpenParkCart ->
             navigateToParkCartScreen(event.request)
+
+        is WooPosNavigationEvent.OpenParkedCarts -> navigateToParkedCartsScreen()
 
         is WooPosNavigationEvent.OpenOrders ->
             navigateToOrdersScreen()

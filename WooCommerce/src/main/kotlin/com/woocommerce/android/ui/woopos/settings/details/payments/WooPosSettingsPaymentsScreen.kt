@@ -98,7 +98,7 @@ private fun PaymentSuccessSoundSection(
                 WooPosText(
                     text = stringResource(R.string.woopos_settings_payments_success_sound_subtitle),
                     style = WooPosTypography.BodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = WooPosTheme.colors.onSurfaceVariantHighest,
                 )
             }
 
