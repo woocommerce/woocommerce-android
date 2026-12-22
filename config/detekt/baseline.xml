@@ -1752,17 +1752,6 @@
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when no tracking, refund should be unavailable`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when used, refund should be unavailable`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when usps, refund should be unavailable`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is not ready and Shipping plugin is, then isShippingPluginReady is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is ready and Shipping plugin is, then use Shipping plugin`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is ready, then isShippingPluginReady is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping is active, when order is eligible for shipping label, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when install WCS banner is dismissed, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order has only virtual products, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is eligible for SL and IPP, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is eligible for shipping label, then show shipping banner is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is not in USD, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when site is not in the US, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given both WC legacy and shipping plugins are not ready, then isShippingPluginReady is false`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Displays the refund shipping label view correctly`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Refunds the shipping label correctly`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Refunds the shipping label results in an error`()</ID>

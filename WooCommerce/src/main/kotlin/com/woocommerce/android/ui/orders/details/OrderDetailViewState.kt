@@ -17,8 +17,6 @@ data class OrderDetailViewState(
     val isCreateShippingLabelButtonVisible: Boolean? = null,
     val isProductListVisible: Boolean? = null,
     val isProductListMenuVisible: Boolean? = null,
-    val wcShippingBannerVisible: Boolean? = null,
-    val isWcShippingBannerEnabled: Boolean = false,
     val isAIThankYouNoteButtonShown: Boolean = false,
     val isOrderDetailEmpty: Boolean = false,
 ) : Parcelable {

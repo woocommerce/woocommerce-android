@@ -103,16 +103,6 @@
                         android:contentDescription="@string/refunds"
                         android:visibility="gone" />
 
-                    <!-- Install WC shipping plugin banner -->
-                    <com.woocommerce.android.ui.orders.details.views.OrderDetailInstallWcShippingBanner
-                        android:id="@+id/orderDetail_installWcShippingBanner"
-                        style="@style/Woo.Card.WithoutPadding"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/minor_100"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
-
                     <!-- Woo Shipping Shipment List -->
                     <androidx.compose.ui.platform.ComposeView
                         android:id="@+id/orderDetail_wooShippingShipmentList"

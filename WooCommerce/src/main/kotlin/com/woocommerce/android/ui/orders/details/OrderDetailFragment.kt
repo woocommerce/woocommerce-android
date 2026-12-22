@@ -49,7 +49,6 @@ import com.woocommerce.android.extensions.handleResult
 import com.woocommerce.android.extensions.hide
 import com.woocommerce.android.extensions.isTwoPanesShouldBeUsed
 import com.woocommerce.android.extensions.navigateBackWithResult
-import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.extensions.show
 import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.extensions.whenNotNullNorEmpty
@@ -94,7 +93,6 @@ import com.woocommerce.android.ui.orders.wooshippinglabels.refund.WooShippingLab
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentDialogFragment
 import com.woocommerce.android.ui.payments.refunds.RefundSummaryFragment
 import com.woocommerce.android.ui.products.ProductImageLoader
-import com.woocommerce.android.ui.shipping.InstallWCShippingViewModel
 import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.DateUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -436,9 +434,6 @@ class OrderDetailFragment :
             new.isRefreshing?.takeIfNotEqualTo(old?.isRefreshing) {
                 binding.orderRefreshLayout.isRefreshing = it
             }
-            new.wcShippingBannerVisible?.takeIfNotEqualTo(old?.wcShippingBannerVisible) {
-                showInstallWcShippingBanner(it, new.isWcShippingBannerEnabled)
-            }
             new.isAIThankYouNoteButtonShown.takeIfNotEqualTo(old?.isAIThankYouNoteButtonShown) {
                 binding.orderDetailsAICard.isVisible = it
             }
@@ -503,7 +498,6 @@ class OrderDetailFragment :
                 }
 
                 is OrderNavigationTarget -> navigator.navigate(this, event)
-                is InstallWCShippingViewModel.InstallWcShipping -> navigateToInstallWcShippingFlow()
                 is OrderDetailViewModel.TrashOrder -> {
                     if (findNavController().previousBackStackEntry != null) {
                         findNavController().popBackStack()
@@ -610,21 +604,6 @@ class OrderDetailFragment :
                 }
             }
         }
-    }
-
-    private fun navigateToInstallWcShippingFlow() {
-        findNavController().navigateSafely(
-            OrderDetailFragmentDirections.actionOrderDetailFragmentToInstallWcShippingFlow()
-        )
-    }
-
-    private fun showInstallWcShippingBanner(isVisible: Boolean, isWcShippingBannerEnabled: Boolean) {
-        val banner = binding.orderDetailInstallWcShippingBanner
-        banner.isVisible = isVisible && isWcShippingBannerEnabled
-        banner.setClickListeners(
-            onInstallWcShipping = { viewModel.onGetWcShippingClicked() },
-            onDismiss = { viewModel.onWcShippingBannerDismissed() }
-        )
     }
 
     private fun setupOrderEditingObservers(orderEditingViewModel: OrderEditingViewModel) {
