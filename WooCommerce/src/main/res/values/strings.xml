@@ -1430,9 +1430,6 @@
     <string name="shipping_label_move_item_dialog_description">This item is currently in %s. Where would you like to move it?</string>
     <string name="shipping_label_move_item_dialog_new_package_option">Add to new package</string>
     <string name="shipping_label_move_item_dialog_original_packaging_option">Ship in original packaging</string>
-    <string name="shipping_label_install_wc_shipping_banner_title">Need a shipping label?</string>
-    <string name="shipping_label_install_wc_shipping_banner_description">Print labels from your phone, with WooCommerce Shipping.</string>
-    <string name="shipping_label_install_wc_shipping_banner_button">Get WooCommerce Shipping</string>
 
     <!--
             Refunds
@@ -3192,20 +3189,6 @@
     <string name="product_selector_subscription_not_supported">Subscription products are not supported for order creation</string>
     <string name="product_selector_bundle_with_subscription_not_supported">This bundle contains a subscription product, which is not supported for order creation</string>
 
-    <!-- WC Shipping installation flow -->
-    <string name="install_wc_shipping_flow_onboarding_screen_title">Fulfill your orders with WooCommerce Shipping</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_subtitle">Save time and money</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_postage_bullet_title">Buy postage when you need it</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_postage_bullet_desc">No need to wonder where that stampbook went.</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_print_bullet_title">Print from your phone</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_print_bullet_desc">Pick up an order, then just pay, print, package, and post.</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_discounts_bullet_title">Discounted rates</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_discounts_bullet_desc">Access discounted shipping rates. Currently available with DHL and USPS, with more to come soon!</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_link">What is WooCommerce Shipping?</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_add_extension_button">Add Extension To Store</string>
-    <string name="install_wc_shipping_flow_onboarding_screen_not_now_button">Not Now</string>
-    <string name="install_wc_shipping_extension_name">WooCommerce Shipping</string>
-
     <!-- Other -->
     <string name="error_loading_image">Unable to load image</string>
     <string name="login_invalid_site_url">Please enter a complete website address, like example.com.</string>
@@ -3292,9 +3275,6 @@
     <string name="about_automattic_work_with_us_item_title">Work With Us</string>
     <string name="about_automattic_work_with_us_item_subtitle">Work from Anywhere</string>
     <string name="error_generic">An error occurred</string>
-    <string name="install_wc_shipping_preinstall_title">Install extension</string>
-    <string name="install_wc_shipping_installation_info">Things to know before installing</string>
-    <string name="install_wc_shipping_proceed_button">Proceed With Installation</string>
     <string name="tests_notification_new_order_title">You have a new order! 🎉</string>
     <string name="tests_notification_new_order_message">New order for $50 on Your WooCommerce Store</string>
     <string name="login_magic_links_sent_label_short">Check your email on this device!</string>

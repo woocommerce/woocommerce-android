@@ -24,7 +24,6 @@ enum class FeatureFlag(
     WOO_POS_TABLET_PROMO_BANNER("woo_pos_tablet_promo_banner"),
     WOO_POS_RECEIPT_PRINTING("woo_pos_receipt_printing"),
     WOO_POS_ROLES("woo_pos_roles"),
-    WC_SHIPPING_BANNER("wc_shipping_banner", localValue = PackageUtils.isDebugBuild()),
     BETTER_CUSTOMER_SEARCH_M2("better_customer_search_m2", localValue = PackageUtils.isDebugBuild()),
     ORDER_CREATION_AUTO_TAX_RATE("order_creation_auto_tax_rate", localValue = PackageUtils.isDebugBuild()),
     AGE_ELIGIBILITY_CHECKS("age_eligibility_checks"),

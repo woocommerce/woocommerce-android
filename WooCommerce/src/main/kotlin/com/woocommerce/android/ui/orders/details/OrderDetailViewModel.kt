@@ -67,9 +67,6 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
-import com.woocommerce.android.ui.shipping.InstallWCShippingViewModel
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T
 import com.woocommerce.android.viewmodel.LiveDataDelegate
@@ -111,7 +108,6 @@ class OrderDetailViewModel @Inject constructor(
     private val selectedSite: SelectedSite,
     private val paymentsFlowTracker: PaymentsFlowTracker,
     private val tracker: OrderDetailTracker,
-    private val shippingLabelOnboardingRepository: ShippingLabelOnboardingRepository,
     private val getShippingLabelSupport: GetShippingLabelSupport,
     private val shippingLabelRepository: WooShippingLabelRepository,
     private val eligibilityDataStore: WooShippingEligibilityDataStore,
@@ -119,7 +115,6 @@ class OrderDetailViewModel @Inject constructor(
     private val getOrderSubscriptions: GetOrderSubscriptions,
     private val orderProductMapper: OrderProductMapper,
     private val productDetailRepository: ProductDetailRepository,
-    featureFlagRepository: FeatureFlagRepository,
     private val paymentReceiptHelper: PaymentReceiptHelper,
     private val analyticsTracker: AnalyticsTrackerWrapper,
     private val refreshShippingMethods: RefreshShippingMethods,
@@ -144,11 +139,7 @@ class OrderDetailViewModel @Inject constructor(
     private var deletedOrderShipmentTrackingSet = mutableSetOf<String>()
 
     // Do NOT store the ViewState in SavedState bundle - it can be easily recreated on process death.
-    val viewStateData = LiveDataDelegate(
-        OrderDetailViewState(
-            isWcShippingBannerEnabled = featureFlagRepository.isEnabled(FeatureFlag.WC_SHIPPING_BANNER)
-        )
-    )
+    val viewStateData = LiveDataDelegate(OrderDetailViewState())
     private var viewState by viewStateData
 
     private val _orderNotes = MutableLiveData<List<OrderNote>>()
@@ -493,10 +484,6 @@ class OrderDetailViewModel @Inject constructor(
 
     fun onPrintingInstructionsClicked() {
         triggerEvent(ViewPrintingInstructions)
-    }
-
-    fun onGetWcShippingClicked() {
-        triggerEvent(InstallWCShippingViewModel.InstallWcShipping)
     }
 
     /**
@@ -994,9 +981,6 @@ class OrderDetailViewModel @Inject constructor(
             isProductListMenuVisible = isOrderEligibleForLegacySLCreation && shippingLabels.isVisible,
             isShipmentTrackingAvailable = shipmentTracking.isVisible,
             isProductListVisible = orderProducts.isVisible,
-            wcShippingBannerVisible = shippingLabelOnboardingRepository.shouldShowWcShippingBanner(
-                awaitOrder()
-            ),
             isAIThankYouNoteButtonShown = shouldShowThankYouNoteButton()
         )
     }
@@ -1050,10 +1034,6 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     suspend fun awaitOrder(): Order = _order.filterNotNull().first()
-
-    fun onWcShippingBannerDismissed() {
-        shippingLabelOnboardingRepository.markWcShippingBannerAsDismissed()
-    }
 
     fun onAIThankYouNoteButtonClicked() {
         launch {

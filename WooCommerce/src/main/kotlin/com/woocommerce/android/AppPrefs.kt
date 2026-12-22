@@ -199,9 +199,6 @@ object AppPrefs {
 
         WC_PREF_NOTIFICATIONS_TOKEN,
 
-        // Hide banner in order detail to install WC Shipping plugin
-        WC_SHIPPING_BANNER_DISMISSED,
-
         ONBOARDING_CAROUSEL_DISPLAYED,
 
         // If the IPP feedback survey was completed
@@ -1107,19 +1104,6 @@ object AppPrefs {
             endDay
         )
     }
-
-    fun setWcShippingBannerDismissed(dismissed: Boolean, currentSiteId: Int) {
-        setBoolean(
-            PrefKeyString("${UndeletablePrefKey.WC_SHIPPING_BANNER_DISMISSED}:$currentSiteId"),
-            dismissed
-        )
-    }
-
-    fun getWcShippingBannerDismissed(currentSiteId: Int) =
-        getBoolean(
-            PrefKeyString("${UndeletablePrefKey.WC_SHIPPING_BANNER_DISMISSED}:$currentSiteId"),
-            false
-        )
 
     fun getLocalNotificationWorkRequestId() = getString(DeletablePrefKey.PRE_LOGIN_NOTIFICATION_WORK_REQUEST)
 

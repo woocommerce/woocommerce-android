@@ -205,21 +205,6 @@
         <attr name="hasEditButton" format="boolean" />
     </declare-styleable>
 
-    <declare-styleable name="ScalableImageView">
-        <attr name="scalableType" format="enum">
-            <enum name="center" value="0" />
-            <enum name="centerCrop" value="1" />
-            <enum name="centerInside" value="2" />
-            <enum name="fitCenter" value="3" />
-            <enum name="fitEnd" value="4" />
-            <enum name="fitStart" value="5" />
-            <enum name="fitXY" value="6" />
-            <enum name="fitTop" value="7" />
-            <enum name="fitBottom" value="8" />
-            <enum name="matrix" value="9" />
-        </attr>
-    </declare-styleable>
-
     <declare-styleable name="ExpandableMessageView">
         <attr name="title" />
         <attr name="message" />
