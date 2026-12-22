@@ -155,7 +155,8 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
             device.waitForIdle()
         }
         fun sendDemoCommand(command: String) = execute("am broadcast -a com.android.systemui.demo -e command $command")
-        fun waitFor(condition: SearchCondition<Boolean>) = device.wait(condition, SYSTEM_UI_TIMEOUT)
+        fun waitFor(condition: SearchCondition<Boolean>) =
+            check(device.wait(condition, SYSTEM_UI_TIMEOUT)) { "Timed out waiting for System UI: $condition" }
         fun systemUi(id: String) = By.res("com.android.systemui", id)
 
         execute("settings put global sysui_demo_allowed 1")
@@ -168,24 +169,26 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
 
         // After a restart, the notification shade hides its date until the density changes while it's open
         device.openQuickSettings()
-        waitFor(Until.hasObject(systemUi("quick_settings_panel")))
+        waitFor(Until.hasObject(systemUi("quick_settings_container")))
         execute("wm density ${appContext.resources.configuration.densityDpi + 1}")
         execute("wm density reset")
-        waitFor(Until.hasObject(systemUi("quick_settings_panel")))
+        waitFor(Until.hasObject(systemUi("date")))
 
         sendDemoCommand("clock -e hhmm 1230")
         sendDemoCommand("battery -e level 100 -e plugged false")
         sendDemoCommand("notifications -e visible false")
-        sendDemoCommand("network -e satellite hide -e wifi show -e level 4 -e fully true -e ssid Woo")
         // The mobile data tile is unavailable without a connection. Slot 1 would show the real SIM, and System UI
         // sometimes loses the details of a new slot and calls it "Demo Carrier", so this tries slots until one works.
         MOBILE_SLOTS.first { slot ->
             sendDemoCommand("network -e mobile show -e slot $slot -e level 4 -e datatype 5g -e networkname Woo")
-            val isValid = !device.hasObject(By.textContains("Demo Carrier"))
+            val tileName = By.pkg("com.android.systemui").textContains("Woo")
+            val isValid = device.wait(Until.hasObject(tileName), MOBILE_TILE_TIMEOUT)
             // Only removes the icon from the status bar, the tile keeps the connection
             sendDemoCommand("network -e mobile hide -e slot $slot")
             isValid
         }
+        // Sent last because the Wi-Fi tile shows the same name, which would pass the check above
+        sendDemoCommand("network -e satellite hide -e wifi show -e level 4 -e fully true -e ssid Woo")
 
         execute("cmd statusbar collapse")
         waitFor(Until.gone(systemUi("notification_panel")))
@@ -193,6 +196,7 @@ class ScreenshotTest : TestBase(failOnUnmatchedWireMockRequests = false) {
 
     private companion object {
         const val SYSTEM_UI_TIMEOUT = 10_000L
+        const val MOBILE_TILE_TIMEOUT = 3_000L
         val MOBILE_SLOTS = 2..20
     }
 }
