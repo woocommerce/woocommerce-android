@@ -81,6 +81,30 @@ class WooPosLocalCatalogStore @Inject constructor(
         }
 
     /**
+     * Gets the products with the given remote IDs from the local database in a single query.
+     * IDs that are not in the catalog are left out.
+     */
+    suspend fun getProductsByIds(
+        siteId: LocalOrRemoteId.LocalId,
+        remoteProductIds: List<LocalOrRemoteId.RemoteId>
+    ): Result<List<WooPosProductEntity>> =
+        coroutineEngine.withDefaultContext(API, this, "getProductsByIds") {
+            runCatchingCancellable { posProductDao.getProductsByIds(siteId, remoteProductIds) }
+        }
+
+    /**
+     * Gets the variations with the given remote IDs from the local database in a single query.
+     * IDs that are not in the catalog are left out.
+     */
+    suspend fun getVariationsByIds(
+        siteId: LocalOrRemoteId.LocalId,
+        remoteVariationIds: List<LocalOrRemoteId.RemoteId>
+    ): Result<List<WooPosVariationEntity>> =
+        coroutineEngine.withDefaultContext(API, this, "getVariationsByIds") {
+            runCatchingCancellable { posVariationsDao.getVariationsByIds(siteId, remoteVariationIds) }
+        }
+
+    /**
      * Finds a product by its unique identifier (globalUniqueId) from the local database. It returns even products
      * that are not supported in the POS, so the business logic can display Unsupported Product message instead of
      * displaying Not Found message.

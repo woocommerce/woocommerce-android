@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLoadingScreen
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.onboarding.WooPosOnboardingGuideScreen
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
@@ -222,7 +223,7 @@ private fun SyncFailed(
     WooPosErrorScreen(
         message = stringResource(title),
         reason = stringResource(reason),
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = primaryButton,
         secondaryButton = exitButton
     )

@@ -397,6 +397,7 @@ class AppInitializer @Inject constructor() : ApplicationLifecycleListener {
     override fun onActivityResumed(activity: Activity) {
         val owner = activity as? LifecycleOwner ?: return
         if (activity is WooPosEntryActivity) return
+        WooPosActivity.onTaskActivityResumed(activity)
         owner.lifecycleScope.launch {
             if (WooPosActivity.requiresStartupAdmission(shouldReopenPOS)) {
                 owner.lifecycle.currentStateFlow.first { it.isAtLeast(RESUMED) }

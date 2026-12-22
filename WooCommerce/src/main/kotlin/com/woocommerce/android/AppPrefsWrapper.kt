@@ -81,6 +81,14 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var suggestedStoreLoginUrl by AppPrefs::suggestedStoreLoginUrl
 
+    var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
+
+    var jetpackSetupMagicLinkRequestedAccount by AppPrefs::jetpackSetupMagicLinkRequestedAccount
+
+    var loginMagicLinkRequestedAt by AppPrefs::loginMagicLinkRequestedAt
+
+    var loginMagicLinkRequestedAccount by AppPrefs::loginMagicLinkRequestedAccount
+
     fun getAppInstallationDate() = AppPrefs.installationDate
 
     fun getReceiptUrl(localSiteId: Int, remoteSiteId: Long, selfHostedSiteId: Long, orderId: Long) =
@@ -245,9 +253,9 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun removeLoginSiteAddress() = AppPrefs.removeLoginSiteAddress()
 
-    var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
+    fun clearJetpackSetupMagicLinkRequest() = AppPrefs.clearJetpackSetupMagicLinkRequest()
 
-    fun removeJetpackSetupMagicLinkRequestedAt() = AppPrefs.removeJetpackSetupMagicLinkRequestedAt()
+    fun clearLoginMagicLinkRequest() = AppPrefs.clearLoginMagicLinkRequest()
 
     fun getLoginSiteAddress() = AppPrefs.getLoginSiteAddress().takeIf { it.isNotEmpty() }
 
@@ -280,6 +288,12 @@ open class AppPrefsWrapper @Inject constructor() {
     }
 
     fun getActiveStoreStatsTab() = AppPrefs.getActiveStatsTab()
+
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        AppPrefs.setActiveDashboardAnalyticsRange(selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = AppPrefs.getActiveDashboardAnalyticsRange()
 
     fun setDashboardRevenueStatsType(typeName: String) {
         AppPrefs.setDashboardRevenueStatsType(typeName)

@@ -2,12 +2,13 @@ package com.woocommerce.android.ui.woopos.roles.approval
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -26,24 +27,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCloseButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWindow
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_PHONE_KEY_SIZE
 import com.woocommerce.android.ui.woopos.common.pin.PIN_PAD_TABLET_KEY_SIZE
+import com.woocommerce.android.ui.woopos.common.pin.PIN_PHONE_COMPACT_BODY_HEIGHT
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINEntryFeedback
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPad
 import com.woocommerce.android.ui.woopos.common.pin.WooPosPINPadLayout
@@ -62,24 +64,17 @@ internal fun WooPosApprovalDialog(
     state: WooPosApprovalState?,
     onUIEvent: (WooPosApprovalUIEvent) -> Unit,
 ) {
+    if (state == null) return
     val onDismiss = {
-        if (state?.canDismiss == true) onUIEvent(WooPosApprovalUIEvent.DismissRequested)
+        if (state.canDismiss) onUIEvent(WooPosApprovalUIEvent.DismissRequested)
     }
-    if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
-        if (state == null) return
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(
-                dismissOnClickOutside = false,
-                dismissOnBackPress = state.canDismiss,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
+    val phone = currentWooPosBreakpoint() == WooPosBreakpoint.Phone
+    WooPosDialogWindow(onDismiss, dismissOnBackPress = state.canDismiss) {
+        if (phone) {
             WooPosApprovalPhoneContent(state, onUIEvent, onDismiss)
+        } else {
+            WooPosApprovalTabletContent(state, onUIEvent, onDismiss)
         }
-    } else {
-        WooPosApprovalTabletContent(state, onUIEvent, onDismiss)
     }
 }
 
@@ -90,16 +85,37 @@ internal fun WooPosApprovalPhoneContent(
     onDismiss: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxSize().reportWooPosUserActivity(),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
-        WooPosPINPhoneLayout(header = { ApprovalCloseHeader(onDismiss, state.canDismiss) }) {
-            ApprovalBody(
-                state,
-                onUIEvent,
-                keySize = PIN_PAD_PHONE_KEY_SIZE,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        val title = stringResource(R.string.woopos_approval_required)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            when (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
+                true -> Box(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = WooPosIconSize.XLarge.value),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ApprovalBody(
+                            state,
+                            onUIEvent,
+                            keySize = PIN_PAD_PHONE_KEY_SIZE,
+                            bodyTitle = title,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    ApprovalHeader(onDismiss, state.canDismiss, headerTitle = null)
+                }
+                false -> WooPosPINPhoneLayout(header = { ApprovalHeader(onDismiss, state.canDismiss, title) }) {
+                    ApprovalBody(
+                        state,
+                        onUIEvent,
+                        keySize = PIN_PAD_PHONE_KEY_SIZE,
+                        bodyTitle = null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }
@@ -112,26 +128,26 @@ internal fun WooPosApprovalTabletContent(
 ) {
     val isVisible = state != null
     val shownState = rememberRetained(state)
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     WooPosDialogWrapper(
-        modifier = Modifier
-            .padding(horizontal = WooPosSpacing.Large.value)
-            .widthIn(
-                max = APPROVAL_CARD_MAX_WIDTH.toAdaptiveComponentSize() * fontScale,
-            ),
+        size = WooPosModalSize.Small,
+        height = WooPosModalHeight.Hug,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(R.string.dismiss),
-        widthFraction = 1f,
         header = WooPosModalHeader.None,
         onDismissRequest = { if (isVisible) onDismiss() },
     ) {
         if (shownState == null) return@WooPosDialogWrapper
-        Column {
-            ApprovalCloseHeader({ if (isVisible) onDismiss() }, isVisible && shownState.canDismiss)
+        Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
+            ApprovalHeader(
+                { if (isVisible) onDismiss() },
+                isVisible && shownState.canDismiss,
+                stringResource(R.string.woopos_approval_required),
+            )
             ApprovalBody(
                 shownState,
                 onUIEvent = { if (isVisible) onUIEvent(it) },
                 keySize = PIN_PAD_TABLET_KEY_SIZE,
+                bodyTitle = null,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth(),
@@ -141,14 +157,13 @@ internal fun WooPosApprovalTabletContent(
 }
 
 @Composable
-private fun ApprovalCloseHeader(onDismiss: () -> Unit, enabled: Boolean) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        WooPosCloseButton(
-            contentDescription = stringResource(R.string.close),
-            onClick = onDismiss,
-            enabled = enabled,
-        )
-    }
+private fun ApprovalHeader(onDismiss: () -> Unit, enabled: Boolean, headerTitle: String?) {
+    WooPosModalHeaderRow(
+        WooPosModalHeader.Close(
+            close = WooPosModalHeader.Action(onClick = onDismiss, enabled = enabled),
+            title = headerTitle,
+        ),
+    )
 }
 
 @Composable
@@ -156,32 +171,37 @@ private fun ApprovalBody(
     state: WooPosApprovalState,
     onUIEvent: (WooPosApprovalUIEvent) -> Unit,
     keySize: Dp,
+    bodyTitle: String?,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(R.string.woopos_approval_required)
     val reason = when (val action = state.action) {
         is WooPosApprovalAction.IssueRefund -> stringResource(action.reason, action.orderNumber)
         else -> stringResource(action.reason)
     }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val headingStyle = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
+    val titleStyle = WooPosTypography.Heading.style.copy(fontWeight = FontWeight.Bold)
     WooPosPINPadLayout(
         preferredKeySize = keySize,
         preferredSpacing = WooPosSpacing.Medium.value,
         modifier = modifier,
         messageHeight = { width, spacing ->
             val textConstraints = Constraints(maxWidth = with(density) { width.roundToPx() })
-            val titleHeight = measurer.measure(title, headingStyle, constraints = textConstraints).size.height
+            val titleHeight = when (bodyTitle) {
+                null -> 0.dp
+                else -> with(density) {
+                    measurer.measure(bodyTitle, titleStyle, constraints = textConstraints).size.height.toDp()
+                } + spacing
+            }
             val reasonHeight =
                 measurer.measure(reason, WooPosTypography.BodyMedium.style, constraints = textConstraints)
                     .size.height
-            with(density) { (titleHeight + reasonHeight).toDp() } + spacing * 2 +
+            titleHeight + with(density) { reasonHeight.toDp() } + spacing +
                 measureWooPosPINStatusHeight(measurer, textConstraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
         },
         message = { spacing ->
             val statusHeight = measureWooPosPINStatusHeight(measurer, constraints.maxWidth, APPROVAL_STATUS_MIN_HEIGHT)
-            ApprovalMessage(title, reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
+            ApprovalMessage(bodyTitle, reason, state, statusHeight, spacing, Modifier.heightIn(max = maxHeight))
         },
         keypad = { ApprovalKeypad(state, it, onUIEvent) },
     )
@@ -189,7 +209,7 @@ private fun ApprovalBody(
 
 @Composable
 private fun ApprovalMessage(
-    title: String,
+    bodyTitle: String?,
     reason: String,
     state: WooPosApprovalState,
     statusHeight: Dp,
@@ -206,13 +226,15 @@ private fun ApprovalMessage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
-            WooPosText(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
+            bodyTitle?.let {
+                WooPosText(
+                    text = it,
+                    modifier = Modifier.semantics { heading() },
+                    style = WooPosTypography.Heading,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+            }
             WooPosText(
                 text = reason,
                 style = WooPosTypography.BodyMedium,
@@ -264,5 +286,4 @@ private fun WooPosApprovalWaitPreview() {
     }
 }
 
-private val APPROVAL_CARD_MAX_WIDTH = 448.dp
 private val APPROVAL_STATUS_MIN_HEIGHT = 44.dp

@@ -3,6 +3,7 @@ package org.wordpress.android.fluxc.store;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.volley.Request;
 import com.android.volley.Response;
 import com.android.volley.VolleyError;
 
@@ -47,6 +48,7 @@ import org.wordpress.android.util.AppLog.T;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -1152,6 +1154,15 @@ public class AccountStore extends Store {
 
     public AccountModel getAccount() {
         return mAccount;
+    }
+
+    /**
+     * Fetches the account for the given access token and passes the result to {@code onResult}. Unlike the
+     * action-based fetch, this does not update the stored account, the stored token or emit change events.
+     */
+    @NonNull
+    public Request fetchAccount(@NonNull String accessToken, @NonNull Consumer<AccountRestPayload> onResult) {
+        return mAccountRestClient.fetchAccount(accessToken, onResult);
     }
 
     /**

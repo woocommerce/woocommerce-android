@@ -1572,6 +1572,7 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             val state = vm.state.value as WooPosTotalsViewState.PaymentFailed
+            verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Unconfirmed))
             assertThat(state.title).isEqualTo("Payment not confirmed")
             assertThat(state.subtitle).isEqualTo("The card may already have been charged.")
             assertThat(state.retryPaymentButtonLabel).isEqualTo("Check payment status")
@@ -2432,6 +2433,19 @@ class WooPosTotalsViewModelTest {
 
             // THEN
             verify(childrenToParentEventSender).sendToParent(argThat { this is OrderCreated })
+        }
+
+    @Test
+    fun `when order created, then OrderCreated carries orderId and orderTotal`() =
+        runTest {
+            // WHEN
+            createViewModelAndSetupForSuccessfulOrderCreation()
+
+            // THEN
+            val eventCaptor = argumentCaptor<OrderCreated>()
+            verify(childrenToParentEventSender).sendToParent(eventCaptor.capture())
+            assertThat(eventCaptor.firstValue.data.orderId).isEqualTo(CREATED_ORDER_ID)
+            assertThat(eventCaptor.firstValue.data.orderTotal).isEqualTo(BigDecimal("5.00"))
         }
 
     @Test
