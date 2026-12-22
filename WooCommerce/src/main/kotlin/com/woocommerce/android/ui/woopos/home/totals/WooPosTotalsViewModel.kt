@@ -14,6 +14,7 @@ import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam.PaymentOrRefund
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
+import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentController
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState
@@ -111,6 +112,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
     private val autoLock: WooPosAutoLock,
     private val accessSession: WooPosAccessSession,
+    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness,
     printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -162,6 +164,9 @@ class WooPosTotalsViewModel @Inject constructor(
     private var paymentAnalyticsJob: Job? = null
     private var activePaymentMode: PaymentMode? = null
 
+    // Kept only until the first payment attempt, so every later attempt fetches the order.
+    private var orderReceivedAt: Long? = null
+
     // Capture has started but checkout is still shown while the totals hide. Reacting to the reader here
     // would cancel the capture, losing the result of a charge that may already be done.
     private var isCaptureStarting = false
@@ -189,7 +194,9 @@ class WooPosTotalsViewModel @Inject constructor(
             paymentType = PaymentOrRefund.Payment.PaymentType.WOO_POS,
             isTTPPaymentInProgress = ::isTTPPaymentInProgress,
             cardReaderType = cardReaderType,
+            orderReceivedAt = orderReceivedAt,
         )
+        orderReceivedAt = null
     }
 
     init {
@@ -284,6 +291,7 @@ class WooPosTotalsViewModel @Inject constructor(
         if (state.readerStatus !is WooPosTotalsViewState.ReaderStatus.ReadyForPayment) {
             uiState.value = state.copy(readerStatus = buildPreparingReaderStatusState())
         }
+        orderReceivedAt = null
         if (data.orderId != EMPTY_ORDER_ID) collectPayment()
     }
 
@@ -421,6 +429,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         // The card reader must not take a card while the order is being paid another way.
         isOtherPaymentMethodOpen = true
+        orderReceivedAt = null
         stopPaymentCollection()
         (uiState.value as? WooPosTotalsViewState.Checkout)?.let {
             uiState.value = it.copy(readerStatus = WooPosTotalsViewState.ReaderStatus.Unavailable)
@@ -809,10 +818,10 @@ class WooPosTotalsViewModel @Inject constructor(
             return
         }
         val orderId = dataState.value.orderId
-        if (orderId == EMPTY_ORDER_ID) return
-        if (dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) != 1) return
+        if (orderId == EMPTY_ORDER_ID || dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) != 1) return
 
         activePaymentMode = PaymentMode.REMOTE
+        orderReceivedAt = null
         remotePaymentJob = viewModelScope.launch {
             val order = orderOverride ?: totalsRepository.getOrderById(orderId) ?: run {
                 wooPosLogWrapper.e("Remote payment: order $orderId not found")
@@ -1144,6 +1153,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun createOrderDraft(itemClickedDataList: List<WooPosItemsViewModel.ItemClickedData>) {
         createDraftOrderJob?.cancel()
+        orderReceivedAt = null
         val timingGeneration = totalsAnalyticsTracker.startCheckoutTiming()
         createDraftOrderJob = viewModelScope.launch {
             uiState.value = WooPosTotalsViewState.Loading
@@ -1151,6 +1161,7 @@ class WooPosTotalsViewModel @Inject constructor(
             totalsRepository.createOrderFromCartItems(itemClickedDataList = itemClickedDataList)
                 .fold(
                     onSuccess = { order ->
+                        orderReceivedAt = cardPaymentOrderFreshness.elapsedRealtime()
                         totalsAnalyticsTracker.orderSyncCompleted(timingGeneration)
                         handleCreatedOrder(order)
                     },

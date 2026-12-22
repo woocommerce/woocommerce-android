@@ -50,6 +50,7 @@ import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
+import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundErrorMapper
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
@@ -124,6 +125,7 @@ class CardReaderPaymentController(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val crashLogging: CrashLogging,
     private val allowCancelledStatus: Boolean = false,
+    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness = CardPaymentOrderFreshness(),
 ) {
     @OptIn(InternalCoroutinesApi::class)
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -233,7 +235,8 @@ class CardReaderPaymentController(
             if (isRetry) {
                 delay(ARTIFICIAL_RETRY_DELAY)
             }
-            fetchOrder()?.let { order ->
+            val justSavedOrder = if (isRetry) null else getJustSavedOrder()
+            (justSavedOrder ?: fetchOrder())?.let { order ->
                 cardReaderTrackingInfoKeeper.setCurrency(order.currency)
 
                 if (!paymentCollectibilityChecker.isCollectable(order, allowCancelledStatus)) {
@@ -547,6 +550,13 @@ class CardReaderPaymentController(
                 triggerEvent(CardReaderPaymentEvent.Exit)
             }
         }
+    }
+
+    private suspend fun getJustSavedOrder(): Order? {
+        val receivedAt = (paymentOrRefund as? CardReaderFlowParam.PaymentOrRefund.Payment)?.orderReceivedAt
+            ?: return null
+        return orderRepository.getOrderById(paymentOrRefund.orderId)
+            ?.takeIf { cardPaymentOrderFreshness.canSkipFetch(it, receivedAt) }
     }
 
     private suspend fun fetchOrder(): Order? {

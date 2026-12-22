@@ -470,7 +470,8 @@ sealed class CardReaderFlowParam : Parcelable {
         @Parcelize
         data class Payment(
             override val orderId: Long,
-            val paymentType: PaymentType
+            val paymentType: PaymentType,
+            val orderReceivedAt: Long? = null,
         ) : PaymentOrRefund() {
             enum class PaymentType {
                 SIMPLE,
