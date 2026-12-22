@@ -54,12 +54,13 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersStatusBadge
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 
+enum class WooPosOrderDetailsPresentation { ListDetail, SingleOrder }
+
 @Composable
 fun WooPosOrderDetails(
     modifier: Modifier = Modifier,
     details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
-    showOrderNumber: Boolean = true,
-    foldPrimaryAction: Boolean = false,
+    presentation: WooPosOrderDetailsPresentation,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit
 ) {
     Column(
@@ -77,7 +78,7 @@ fun WooPosOrderDetails(
             modifier = Modifier.heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (showOrderNumber) {
+            if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
                 WooPosText(
                     text = details.number,
                     style = WooPosTypography.Heading,
@@ -87,7 +88,7 @@ fun WooPosOrderDetails(
 
             Spacer(Modifier.weight(1f))
 
-            OrderActions(details, onUIEvent, foldPrimaryAction)
+            OrderActions(details, onUIEvent, presentation)
         }
 
         Spacer(Modifier.height(WooPosSpacing.Small.value))
@@ -110,11 +111,14 @@ fun WooPosOrderDetails(
 private fun OrderActions(
     details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
-    foldPrimaryAction: Boolean = false,
+    presentation: WooPosOrderDetailsPresentation,
 ) {
     val actions = details.actions
-    val primaryAction = if (foldPrimaryAction) null else actions.firstOrNull()
-    val overflowActions = if (foldPrimaryAction) actions else actions.drop(1)
+    val primaryAction = when (presentation) {
+        WooPosOrderDetailsPresentation.ListDetail -> actions.firstOrNull()
+        WooPosOrderDetailsPresentation.SingleOrder -> null
+    }
+    val overflowActions = if (primaryAction == null) actions else actions.drop(1)
 
     WooPosOverflowMenu(
         primaryAction = primaryAction?.let { action ->
@@ -756,6 +760,7 @@ fun WooPosOrderDetailsPreview() {
     WooPosTheme {
         WooPosOrderDetails(
             details = orderDetails,
+            presentation = WooPosOrderDetailsPresentation.ListDetail,
             onUIEvent = {}
         )
     }
