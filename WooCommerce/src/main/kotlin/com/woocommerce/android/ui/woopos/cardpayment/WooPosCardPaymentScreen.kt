@@ -47,6 +47,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -241,15 +242,7 @@ private fun CardPaymentReadyForPayment(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface),
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val tapCardAnimation by rememberLottieComposition(
-                    LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration)
-                )
-                LottieAnimation(
-                    modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
-                    composition = tapCardAnimation,
-                    clipSpec = LottieClipSpec.Markers("reader_awaiting_start", "reader_awaiting_end"),
-                    iterations = LottieConstants.IterateForever,
-                )
+                WooPosTapCardAnimation()
                 Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
                 WooPosText(
                     text = state.title,

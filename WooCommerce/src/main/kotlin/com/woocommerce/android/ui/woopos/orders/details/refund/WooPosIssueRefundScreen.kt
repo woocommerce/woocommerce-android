@@ -82,6 +82,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlin
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSuccessCheckmark
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -94,7 +95,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
@@ -917,10 +917,37 @@ private fun ContentStateHandler(
             is WooPosRefundState.Content.RefundStep.ReadyForRefund,
             WooPosRefundState.Content.RefundStep.ProcessingRefund,
             WooPosRefundState.Content.RefundStep.NotifyingStore -> {
-                RefundReaderContent(state = state, modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
+                RefundReaderContent(
+                    step = step,
+                    formattedTotal = state.formattedTotal,
+                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                )
             }
         }
     }
+}
+
+@Composable
+private fun ShimmerHeaderRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = WooPosSpacing.Medium.value),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerCheckbox()
+        Spacer(modifier = Modifier.width(WooPosSpacing.Large.value))
+        WooPosShimmerText(text = "Select all items", style = WooPosTypography.Caption.style)
+    }
+}
+
+@Composable
+private fun ShimmerCheckbox() {
+    WooPosShimmerBox(
+        modifier = Modifier
+            .size(WooPosIconSize.Medium.value)
+            .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
+    )
 }
 
 @Composable
@@ -931,15 +958,11 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
             .padding(vertical = WooPosSpacing.XSmall.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WooPosShimmerBox(
-            modifier = Modifier
-                .size(24.dp.toAdaptiveIconSize())
-                .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
-        )
+        ShimmerCheckbox()
         Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
         WooPosShimmerBox(
             modifier = Modifier
-                .size(56.dp.toAdaptiveIconSize())
+                .size(WooPosComponentSize.XSmall.value)
                 .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
         )
         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
@@ -954,7 +977,7 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
             )
             WooPosShimmerText(
                 text = "$18.00",
-                style = WooPosTypography.BodyMedium.style,
+                style = WooPosTypography.BodySmall.style,
             )
         }
     }
@@ -1085,15 +1108,17 @@ private fun SelectItemsContent(
     val isLoading = state is WooPosRefundState.Loading
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (!isLoading) {
+        if (isLoading) {
+            ShimmerHeaderRow()
+        } else {
             ItemsHeaderRow(
                 allItemsSelected = contentState?.allItemsSelected ?: false,
                 selectedCount = contentState?.selectedItemIds?.size ?: 0,
                 onSelectAllToggled = { onEvent(WooPosRefundUIEvent.SelectAllToggled) },
                 enabled = !disableItemSelection,
             )
-            Divider()
         }
+        Divider()
 
         if (isLoading) {
             Column(
@@ -1103,9 +1128,11 @@ private fun SelectItemsContent(
                 verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
             ) {
                 repeat(4) { index ->
-                    ShimmerItemRow()
-                    if (index < 3) {
-                        Divider()
+                    Column {
+                        ShimmerItemRow()
+                        if (index < 3) {
+                            Divider()
+                        }
                     }
                 }
             }
@@ -1453,10 +1480,11 @@ private fun ConfirmRefundContent(
 
 @Composable
 private fun RefundReaderContent(
-    state: WooPosRefundState.Content,
+    step: WooPosRefundState.Content.RefundStep,
+    formattedTotal: String,
     modifier: Modifier = Modifier,
 ) {
-    val (title, subtitle) = when (val step = state.step) {
+    val (title, subtitle) = when (step) {
         WooPosRefundState.Content.RefundStep.PreparingReader ->
             stringResource(R.string.woopos_refund_reader_preparing_title) to
                 stringResource(R.string.woopos_refund_reader_preparing_subtitle)
@@ -1467,7 +1495,7 @@ private fun RefundReaderContent(
             stringResource(R.string.woopos_refund_reader_ready_title) to subtitle
         }
         WooPosRefundState.Content.RefundStep.ProcessingRefund ->
-            stringResource(R.string.woopos_refund_reader_processing_title) to state.formattedTotal
+            stringResource(R.string.woopos_refund_reader_processing_title) to formattedTotal
         WooPosRefundState.Content.RefundStep.NotifyingStore ->
             stringResource(R.string.woopos_refund_notifying_store_title) to
                 stringResource(R.string.woopos_refund_notifying_store_subtitle)
@@ -1478,31 +1506,40 @@ private fun RefundReaderContent(
         WooPosRefundState.Content.RefundStep.Processing -> return
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (step is WooPosRefundState.Content.RefundStep.ReadyForRefund) {
+                WooPosTapCardAnimation()
+            } else {
+                WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+            }
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
 
-        WooPosText(
-            text = title,
-            style = WooPosTypography.BodyLarge,
-            color = WooPosTheme.colors.onSurfaceVariantHighest,
-            textAlign = TextAlign.Center,
-        )
+            WooPosText(
+                text = title,
+                style = WooPosTypography.BodyLarge,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
+                textAlign = TextAlign.Center,
+            )
 
-        Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
-        WooPosText(
-            text = subtitle,
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
+            WooPosText(
+                text = subtitle,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package org.wordpress.android.fluxc.model.order
 
 import org.wordpress.android.fluxc.model.WCOrderStatusModel
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
 
 data class UpdateOrderRequest(
     val customerId: Long? = null,
@@ -16,4 +17,5 @@ data class UpdateOrderRequest(
     val giftCard: String? = null,
     val createdVia: String? = null,
     val decimalPlaces: Int? = 8,
+    val metaData: List<WCMetaData>? = null,
 )

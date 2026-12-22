@@ -310,6 +310,33 @@ class WooPosProductsInDbDataSource @Inject constructor(
         }
     }
 
+    /**
+     * Looks up all the given products and variations at once, with one query for each kind.
+     */
+    suspend fun getProductsAndVariationsByIds(
+        productIds: Set<Long>,
+        variationIds: Set<Long>,
+    ): Result<WooPosCatalogItems> = withContext(Dispatchers.IO) {
+        val siteId = selectedSite.getOrNull()?.localId()
+            ?: return@withContext Result.failure(IllegalStateException("No site selected"))
+        val products = if (productIds.isEmpty()) {
+            Result.success(emptyList())
+        } else {
+            posLocalCatalogStore.getProductsByIds(siteId, productIds.map { LocalOrRemoteId.RemoteId(it) })
+        }
+        val variations = if (variationIds.isEmpty()) {
+            Result.success(emptyList())
+        } else {
+            posLocalCatalogStore.getVariationsByIds(siteId, variationIds.map { LocalOrRemoteId.RemoteId(it) })
+        }
+        runCatching {
+            WooPosCatalogItems(
+                products = products.getOrThrow().map { productMapper.fromEntity(it) },
+                variations = variations.getOrThrow().map { it.toWooPosVariation(variationMapper) },
+            )
+        }
+    }
+
     override suspend fun resetVariationsListHandler() = Unit
 
     override suspend fun prepopulateCache(): Result<Unit> {
@@ -733,3 +760,8 @@ private fun Result<Unit>.logVariationFailure() {
     val errorMessage = error?.message ?: "Unknown error"
     WooLog.e(WooLog.T.POS, "Loading variations failed - $errorMessage", error)
 }
+
+data class WooPosCatalogItems(
+    val products: List<WooPosProductModel>,
+    val variations: List<WooPosVariation>,
+)

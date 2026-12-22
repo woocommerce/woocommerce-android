@@ -13,6 +13,8 @@ import com.woocommerce.android.ui.woopos.home.items.customamount.customAmountScr
 import com.woocommerce.android.ui.woopos.markorderascomplete.markOrderAsCompleteScreen
 import com.woocommerce.android.ui.woopos.orders.details.refund.refundReasonScreen
 import com.woocommerce.android.ui.woopos.orders.ordersScreen
+import com.woocommerce.android.ui.woopos.parkedcarts.list.parkedCartsScreen
+import com.woocommerce.android.ui.woopos.parkedcarts.park.parkCartScreen
 import com.woocommerce.android.ui.woopos.paymentsuccess.paymentSuccessScreen
 import com.woocommerce.android.ui.woopos.scantopay.scanToPayScreen
 import com.woocommerce.android.ui.woopos.settings.settingsScreen
@@ -34,6 +36,8 @@ fun NavGraphBuilder.mainGraph(
         cardPaymentScreen(onNavigationEvent = onNavigationEvent)
         cashPaymentScreen(onNavigationEvent = onNavigationEvent)
         customAmountScreen(onNavigationEvent = onNavigationEvent)
+        parkCartScreen(onNavigationEvent = onNavigationEvent)
+        parkedCartsScreen(onNavigationEvent = onNavigationEvent)
         markOrderAsCompleteScreen(onNavigationEvent = onNavigationEvent)
         scanToPayScreen(onNavigationEvent = onNavigationEvent)
         emailReceiptScreen(onNavigationEvent = onNavigationEvent)

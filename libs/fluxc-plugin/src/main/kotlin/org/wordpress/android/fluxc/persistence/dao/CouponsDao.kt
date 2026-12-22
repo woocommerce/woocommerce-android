@@ -36,6 +36,10 @@ interface CouponsDao {
     @Query("SELECT * FROM Coupons WHERE localSiteId = :localSiteId AND id = :couponId")
     suspend fun getCoupon(localSiteId: LocalId, couponId: RemoteId): CouponWithEmails?
 
+    @Transaction
+    @Query("SELECT * FROM Coupons WHERE localSiteId = :localSiteId AND LOWER(code) = LOWER(:code) LIMIT 1")
+    suspend fun getCouponByCode(localSiteId: LocalId, code: String): CouponWithEmails?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateCoupon(entity: CouponEntity): Long
 

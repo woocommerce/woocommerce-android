@@ -109,6 +109,8 @@ POS is a tablet-only, landscape-only register interface for in-person sales. It 
 - Own design system: `WooPosTheme`, `WooPosSpacing`, `WooPosTypography`
 - Skills: `pos`, `pos-analytics`, `pos-tests`
 
+Read [POS security and PINs](docs/pos-security-and-pins.md) for startup, incoming intents, Recents or sign-out that can affect POS, and for POS permissions, approvals, PINs, lock behavior or authenticated pages.
+
 ### How to tell which one you're in
 
 - File path contains `woopos/` or class name starts with `WooPos` → **POS**
@@ -145,6 +147,7 @@ Both parts use Kotlin Coroutines, Hilt DI, and the same data layer:
 - Use `sealed class` / `sealed interface` for restricted hierarchies
 - Use `data class` for value types
 - Avoid `!!` — use safe calls, `requireNotNull()`, or `checkNotNull()`
+- A setting we may need to change without an app release, such as a minimum plugin version, goes in `RemoteConfigKeys.kt` with the current value as its default. Use the same wire name as iOS. See `docs/remote-config.md`
 - Detekt rules enforced: see `config/detekt/detekt.yml`
 
 ## Git & PR Conventions
@@ -201,6 +204,7 @@ Detailed patterns and conventions are in the `docs/` folder and loaded on-demand
 - `docs/pos-testing.md` — Unit testing (POS)
 - `docs/pull-request-guidelines.md` — PR conventions
 - `docs/coding-style.md` — Kotlin coding style and detekt
+- `docs/remote-config.md` — adding, reading and testing remote config keys
 - `docs/ai-tools.md` — every AI skill, agent, MCP server and testing helper (e.g. auto-login), with availability. Check it before testing on a device. When you add or change an agent, MCP server, testing helper or CI workflow, update it in the same change
 
 @CONVENTION.md

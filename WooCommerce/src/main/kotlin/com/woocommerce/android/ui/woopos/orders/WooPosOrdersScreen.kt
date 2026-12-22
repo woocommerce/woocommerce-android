@@ -72,11 +72,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTextButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDetailMode
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
@@ -84,6 +84,7 @@ import com.woocommerce.android.ui.woopos.emailreceipt.EMAIL_RECEIPT_SENT
 import com.woocommerce.android.ui.woopos.home.items.WooPosPaginationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosPullToRefreshState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetails
+import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsPresentation
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsViewModel
 import com.woocommerce.android.ui.woopos.orders.details.itemImageUrls
@@ -447,7 +448,8 @@ private fun SingleOrderModeDetail(
             )
         }
         is WooPosOrderDetailsState.Error -> {
-            OrdersError(
+            OrderDetailsError(
+                message = detailState.message,
                 onRetryClicked = onRetryDetailLoad,
                 modifier = Modifier.statusBarsPadding()
             )
@@ -581,9 +583,8 @@ private fun OrderDetailsPane(
     detailState: WooPosOrderDetailsState,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
+    presentation: WooPosOrderDetailsPresentation,
     modifier: Modifier = Modifier,
-    showOrderNumber: Boolean = true,
-    foldPrimaryAction: Boolean = false,
 ) {
     Box(modifier = modifier) {
         when (detailState) {
@@ -591,8 +592,7 @@ private fun OrderDetailsPane(
                 WooPosOrderDetails(
                     modifier = Modifier.fillMaxHeight(),
                     details = detailState.details,
-                    showOrderNumber = showOrderNumber,
-                    foldPrimaryAction = foldPrimaryAction,
+                    presentation = presentation,
                     onUIEvent = onUIEvent
                 )
             }
@@ -610,15 +610,10 @@ private fun OrderDetailsPane(
                 )
             }
             is WooPosOrderDetailsState.Error -> {
-                WooPosErrorScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    message = stringResource(id = R.string.woopos_orders_loading_error_title),
-                    reason = detailState.message,
-                    iconSize = WooPosComponentSize.Small.value,
-                    primaryButton = WooPosErrorScreenButtonState(
-                        text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
-                        click = onRetryDetailLoad
-                    )
+                OrderDetailsError(
+                    message = detailState.message,
+                    onRetryClicked = onRetryDetailLoad,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             is WooPosOrderDetailsState.Idle -> {
@@ -671,7 +666,7 @@ private fun OrdersListWithDetails(
                 detailState = detailState,
                 onUIEvent = onUIEvent,
                 onRetryDetailLoad = onRetryDetailLoad,
-                showOrderNumber = true,
+                presentation = WooPosOrderDetailsPresentation.ListDetail,
                 modifier = Modifier.fillMaxSize()
             )
         },
@@ -687,8 +682,7 @@ private fun SingleOrderDetails(
         detailState = detailState,
         onUIEvent = onUIEvent,
         onRetryDetailLoad = {},
-        showOrderNumber = false,
-        foldPrimaryAction = true,
+        presentation = WooPosOrderDetailsPresentation.SingleOrder,
         modifier = Modifier.fillMaxSize()
     )
 }
@@ -804,7 +798,7 @@ private fun OrdersList(
                     modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
-                    iconSize = WooPosComponentSize.Small.value,
+                    iconSize = WooPosStatusIconSize.Pane.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.retry),
                         click = onSearchErrorRetry
@@ -975,7 +969,25 @@ private fun OrdersError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_orders_loading_error_title),
         reason = stringResource(id = R.string.woopos_orders_loading_error_message),
-        iconSize = WooPosComponentSize.Small.value,
+        iconSize = WooPosStatusIconSize.Pane.value,
+        primaryButton = WooPosErrorScreenButtonState(
+            text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
+            click = onRetryClicked
+        )
+    )
+}
+
+@Composable
+private fun OrderDetailsError(
+    message: String,
+    onRetryClicked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    WooPosErrorScreen(
+        modifier = modifier,
+        message = stringResource(id = R.string.woopos_order_details_loading_error_title),
+        reason = message,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked
