@@ -145,7 +145,7 @@ Both parts use Kotlin Coroutines, Hilt DI, and the same data layer:
 - Use `sealed class` / `sealed interface` for restricted hierarchies
 - Use `data class` for value types
 - Avoid `!!` — use safe calls, `requireNotNull()`, or `checkNotNull()`
-- A hardcoded value that depends on something outside the app, such as a minimum plugin version, goes in `RemoteConfigKeys.kt` with the current value as its default. Use the same wire name as iOS. See `docs/remote-config.md`
+- A setting we may need to change without an app release, such as a minimum plugin version, goes in `RemoteConfigKeys.kt` with the current value as its default. Use the same wire name as iOS. See `docs/remote-config.md`
 - Detekt rules enforced: see `config/detekt/detekt.yml`
 
 ## Git & PR Conventions

@@ -4,7 +4,8 @@ Values the app reads from the WordPress.com `mobile/config` endpoint, so we can 
 
 ## Adding a key
 
-- A hardcoded value that depends on something outside the app, such as a minimum plugin version, goes in `RemoteConfigKeys.kt` with the current value as its default. Add it to `all` too.
+- A setting we may need to change without an app release, such as a minimum plugin version, goes in `RemoteConfigKeys.kt` with the current value as its default. Add it to `all` too.
+- Fixed values the app has to match, such as server error codes, stay as constants.
 - Use the same wire name as iOS, and never rename it.
 - Without a server value the key acts like a constant, so it can ship before the endpoint has it.
 
