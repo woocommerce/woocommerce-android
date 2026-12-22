@@ -311,6 +311,35 @@ class WooPosCardReaderConnectionControllerTest {
             }
         }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun `given a phone is listed, when a bluetooth reader is found, then it is added below the phone`() = runTest {
+        mockStatic(BluetoothAdapter::class.java).use { bluetoothAdapter ->
+            // GIVEN
+            bluetoothAdapter.`when`<BluetoothAdapter?> { BluetoothAdapter.getDefaultAdapter() }.thenReturn(null)
+            whenever(cardReaderManager.readerStatus).thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+            val discoveryEvents = MutableSharedFlow<WooPosUnifiedDiscoveryEvent>()
+            whenever(unifiedDiscoveryStream.discover(any(), any(), any())).thenReturn(discoveryEvents)
+            val bluetoothReader = mock<CardReader> { on { id }.thenReturn("CHB20") }
+            val controller = createController(this)
+            controller.onBluetoothEnabled()
+            advanceUntilIdle()
+
+            // WHEN
+            discoveryEvents.emit(
+                WooPosUnifiedDiscoveryEvent.ReadersFound(
+                    listOf(phone(deviceId = "phone", port = 1), WooPosDiscoveredReader.Bluetooth(bluetoothReader))
+                )
+            )
+            advanceUntilIdle()
+
+            // THEN
+            val state = controller.state.value as WooPosCardReaderConnectionState.MultipleReadersFound
+            assertThat(state.readers.map { it.name }).containsExactly("Pixel 7", "CHB20")
+            controller.cancel()
+        }
+    }
+
     @Test
     fun `given optional update started, when installing progress arrives, then the update stays optional`() = runTest {
         // GIVEN
