@@ -205,9 +205,13 @@ class AiSupportChatViewModel @Inject constructor(
         }
         val chatId = state.chatId
         val userId = accountRepository.getUserAccount()?.userId
+        // Both guests and application-password logins can have no WordPress.com account.
+        val wasLoggedIn = accountRepository.isUserLoggedIn()
         val signer = AiChatHandoff.Signer(chatId) {
             _viewState.value.takeIf {
-                it.chatId == chatId && accountRepository.getUserAccount()?.userId == userId
+                it.chatId == chatId &&
+                    accountRepository.isUserLoggedIn() == wasLoggedIn &&
+                    accountRepository.getUserAccount()?.userId == userId
             }?.sessionId
         }
         addCloseable(HANDOFF_SIGNER, signer)

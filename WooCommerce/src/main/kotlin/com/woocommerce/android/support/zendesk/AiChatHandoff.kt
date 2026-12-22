@@ -15,12 +15,21 @@ import javax.crypto.spec.SecretKeySpec
 // Only this reference can cross the activity boundary. After process death the ID still works without a proof.
 @Parcelize
 class AiChatHandoff internal constructor(val chatId: Long, internal val handle: String) : Parcelable {
-    internal fun proofField(): CustomField? = active[handle]?.get()?.sign(chatId)
+    private val signer: Signer?
+        get() = active[handle]?.get()
+
+    internal fun proof(): String? = signer?.sign(chatId)
+
+    internal fun proofField(): CustomField? {
+        val fieldId = signer?.fieldId ?: return null
+        if (fieldId <= 0 || fieldId == TicketCustomField.aiChatId) return null
+        return proof()?.let { CustomField(fieldId, it) }
+    }
 
     // The originating chat ViewModel owns the signer across rotation, consent and form retries.
     internal class Signer(
         chatId: Long?,
-        private val fieldId: Long = TicketCustomField.aiChatProof,
+        val fieldId: Long = TicketCustomField.aiChatProof,
         private val now: () -> Long = { Instant.now().epochSecond },
         private val sessionId: () -> String?
     ) : AutoCloseable {
@@ -34,8 +43,8 @@ class AiChatHandoff internal constructor(val chatId: Long, internal val handle: 
             handoff?.let { active.remove(it.handle) }
         }
 
-        fun sign(chatId: Long): CustomField? {
-            if (chatId != handoff?.chatId || fieldId <= 0 || fieldId == TicketCustomField.aiChatId) return null
+        fun sign(chatId: Long): String? {
+            if (chatId != handoff?.chatId) return null
             val session = sessionId()?.takeIf(SESSION_ID::matches) ?: return null
             val timestamp = now()
             return try {
@@ -43,7 +52,7 @@ class AiChatHandoff internal constructor(val chatId: Long, internal val handle: 
                 mac.init(SecretKeySpec(session.toByteArray(), mac.algorithm))
                 val message = "woo-handoff:v1:$chatId:$timestamp"
                 val signature = mac.doFinal(message.toByteArray()).toHexString()
-                CustomField(fieldId, "v1.$timestamp.$signature")
+                "v1.$timestamp.$signature"
             } catch (_: GeneralSecurityException) {
                 // Losing an optional field must never prevent contacting support.
                 null

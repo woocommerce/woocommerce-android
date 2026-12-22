@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.aisupportchat
 import androidx.lifecycle.SavedStateHandle
 import com.google.gson.JsonObject
 import com.woocommerce.android.R
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.ui.aisupportchat.AiSupportChatViewModel.Companion.DEFAULT_BOT_SLUG
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticResult
@@ -1465,6 +1466,39 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given an application password login, when logging out with the form open, then only the chat ID survives`() =
+        testBlocking {
+            // GIVEN
+            whenever(accountRepository.getUserAccount()).thenReturn(null)
+            startChatWithBotResponse()
+            val handoff = openSupportForm()
+            assertThat(handoff.proof()).isNotBlank()
+
+            // WHEN
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(false)
+
+            // THEN
+            assertThat(handoff.proof()).isNull()
+            assertThat(handoff.chatId).isEqualTo(CHAT_ID)
+        }
+
+    @Test
+    fun `given a repeated escalation, when the ticket is created, then the last active signer is cleared`() = testBlocking {
+        // GIVEN
+        startChatWithBotResponse()
+        val previous = openSupportForm()
+        val current = openSupportForm()
+        assertThat(previous.proof()).isNull()
+        assertThat(current.proof()).isNotBlank()
+
+        // WHEN
+        viewModel.onSupportTicketCreated()
+
+        // THEN
+        assertThat(current.proof()).isNull()
+    }
+
+    @Test
     fun `given ticket is created for chat, when state updates, then ticket created state is persisted`() =
         testBlocking {
             val result = createSuccessDiagnosticResult()
@@ -2480,6 +2514,12 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
         continueToChatAfterSuccessfulDiagnostics(result)
         viewModel.onInputChanged(ISSUE_DETAILS)
         viewModel.onSendClicked()
+    }
+
+    private fun openSupportForm(): AiChatHandoff {
+        viewModel.onContactSupportClicked(HumanSupportContactSource.TOOLBAR, canCreateTicketDirectly = false)
+        val event = viewModel.event.value as ContactHumanSupport
+        return requireNotNull(event.handoff)
     }
 
     private suspend fun startChatWithBotResponse() {
