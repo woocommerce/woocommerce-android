@@ -169,14 +169,15 @@ When defining tokens:
 ## Public Color Source Reconciliation
 
 Every production `WooTheme.colors` field below is backed by normal `Light` / `Dark` values from
-`figma-export.json` according to the Figma export parsing rules, except `chart.series1` and
-`chart.series2`. Those two are the only Android overrides: they come from the design file
-(WOOMOB-4791) and are not in `figma-export.json` yet. WOOMOB-3552 flagged the dark Primary Container tint ramp as inconsistent, with 08/10/16
+`figma-export.json` according to the Figma export parsing rules. There are no remaining Android
+overrides. WOOMOB-3552 flagged the dark Primary Container tint ramp as inconsistent, with 08/10/16
 holding white while 24 held the container colour of the day; the refreshed export resolves that by
 aliasing all four to `Purple 90`.
 
 High-contrast state-layer values are not present in the current export and are not part of normal
 runtime mapping.
+
+`Woo Theme/Color/Icon-Container/Gray` is in the export but has no Android token or consumer yet.
 
 | Android API | Source path | Export file | Light hex / alpha | Dark hex / alpha | M3 projection | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -200,24 +201,24 @@ runtime mapping.
 | `WooTheme.colors.surface.bright` | `Woo Theme/Surface/Surface-Bright` | `figma-export.json` | `#FFFFFF` / 100% | `#101517` / 100% | `surfaceBright` | production | Shell for Cell, Filter Chip, Top Navigation Bar, Page Header, Search, Segmented Control, Sheet, Tab Bar, Tabs, and Table. |
 | `WooTheme.colors.surface.surfaceDim` | `Woo Theme/Surface/Surface-Dim` | `figma-export.json` | `#F6F7F7` / 100% | `#2C3338` / 100% | `surfaceDim` | production | Promoted source-backed surface role, aliasing `Gray 0` / `Gray 80`. |
 | `WooTheme.colors.surface.surfaceContainerHighest` | `Woo Theme/Surface/Surface-Container-Highest` | `figma-export.json` | `#8C8F94` / 100% | `#50575E` / 100% | `surfaceContainerHighest` | production | Promoted source-backed surface role. |
-| `WooTheme.colors.surface.onDefault` | `Woo Theme/Surface/On-Surface` | `figma-export.json` | `#101517` / 100% | `#FFFFFF` / 100% | `onSurface` | production | Foreground for neutral surfaces. |
-| `WooTheme.colors.surface.onVariant` | `Woo Theme/Surface/On-Surface-Variant` | `figma-export.json` | `#2C3338` / 100% | `#C3C4C7` / 100% | `onSurfaceVariant` | production | Variant foreground and enabled Cell affordance color. |
-| `WooTheme.colors.surface.onVariantLowest` | `Woo Theme/Surface/On-Surface-Variant-Lowest` | `figma-export.json` | `#8C8F94` / 100% | `#646970` / 100% | No direct M3 role | production | Lowest-emphasis variant foreground. |
-| `WooTheme.colors.surface.onVariantHighest` | `Woo Theme/Surface/On-Surface-Variant-Highest` | `figma-export.json` | `#50575E` / 100% | `#A7AAAD` / 100% | No direct M3 role | production | Highest-emphasis variant foreground. |
+| `WooTheme.colors.surface.onDefault` | `Woo Theme/On-Surface/On-Surface` | `figma-export.json` | `#101517` / 100% | `#FFFFFF` / 100% | `onSurface` | production | Foreground for neutral surfaces. |
+| `WooTheme.colors.surface.onVariant` | `Woo Theme/On-Surface/On-Surface-Variant` | `figma-export.json` | `#2C3338` / 100% | `#C3C4C7` / 100% | `onSurfaceVariant` | production | Variant foreground and enabled Cell affordance color. |
+| `WooTheme.colors.surface.onVariantLowest` | `Woo Theme/On-Surface/On-Surface-Variant-Lowest` | `figma-export.json` | `#8C8F94` / 100% | `#646970` / 100% | No direct M3 role | production | Lowest-emphasis variant foreground. |
+| `WooTheme.colors.surface.onVariantHighest` | `Woo Theme/On-Surface/On-Surface-Variant-Highest` | `figma-export.json` | `#50575E` / 100% | `#A7AAAD` / 100% | No direct M3 role | production | Highest-emphasis variant foreground. |
 | `WooTheme.colors.surface.inverted` | `Woo Theme/Surface/Inverse-Surface` | `figma-export.json` | `#101517` / 100% | `#FFFFFF` / 100% | `inverseSurface` | production | Inverse surface. |
-| `WooTheme.colors.surface.onInverted` | `Woo Theme/Surface/On-Inverse-Surface` | `figma-export.json` | `#FFFFFF` / 100% | `#101517` / 100% | `inverseOnSurface` | production | Foreground for inverse surface. |
+| `WooTheme.colors.surface.onInverted` | `Woo Theme/On-Surface/On-Inverse-Surface` | `figma-export.json` | `#FFFFFF` / 100% | `#101517` / 100% | `inverseOnSurface` | production | Foreground for inverse surface. |
 | `WooTheme.colors.status.errorContainer` | `Woo Theme/Alerts/Error-Container` | `figma-export.json` | `#F6E6E3` / 100% | `#F6E6E3` / 100% | `errorContainer` | production | Error container. |
-| `WooTheme.colors.status.onErrorContainer` | `Woo Theme/Alerts/On-Error-Container` | `figma-export.json` | `#470000` / 100% | `#470000` / 100% | `onErrorContainer` | production | Foreground for `errorContainer`. |
+| `WooTheme.colors.status.onErrorContainer` | `Woo Theme/On-Alerts/On-Error-Container` | `figma-export.json` | `#470000` / 100% | `#470000` / 100% | `onErrorContainer` | production | Foreground for `errorContainer`. |
 | `WooTheme.colors.status.warningContainer` | `Woo Theme/Alerts/Warning-Container` | `figma-export.json` | `#FDE6BE` / 100% | `#FFDDEE` / 100% | No direct M3 role | production | Warning container; caution remains a separate unchanged meaning. |
-| `WooTheme.colors.status.onWarningContainer` | `Woo Theme/Alerts/On-Warning-Container` | `figma-export.json` | `#2E1900` / 100% | `#2E1900` / 100% | No direct M3 role | production | Foreground for `warningContainer`. |
+| `WooTheme.colors.status.onWarningContainer` | `Woo Theme/On-Alerts/On-Warning-Container` | `figma-export.json` | `#2E1900` / 100% | `#2E1900` / 100% | No direct M3 role | production | Foreground for `warningContainer`. |
 | `WooTheme.colors.status.cautionContainer` | `Woo Theme/Alerts/Caution-Container` | `figma-export.json` | `#FEE995` / 100% | `#FEE995` / 100% | No direct M3 role | production | Caution container. |
-| `WooTheme.colors.status.onCautionContainer` | `Woo Theme/Alerts/On-Caution-Container` | `figma-export.json` | `#281D00` / 100% | `#281D00` / 100% | No direct M3 role | production | Foreground for `cautionContainer`. |
+| `WooTheme.colors.status.onCautionContainer` | `Woo Theme/On-Alerts/On-Caution-Container` | `figma-export.json` | `#281D00` / 100% | `#281D00` / 100% | No direct M3 role | production | Foreground for `cautionContainer`. |
 | `WooTheme.colors.status.successContainer` | `Woo Theme/Alerts/Success-Container` | `figma-export.json` | `#C6F7CD` / 100% | `#C6F7CD` / 100% | No direct M3 role | production | Success container. |
-| `WooTheme.colors.status.onSuccessContainer` | `Woo Theme/Alerts/On-Success-Container` | `figma-export.json` | `#002900` / 100% | `#002900` / 100% | No direct M3 role | production | Foreground for `successContainer`. |
+| `WooTheme.colors.status.onSuccessContainer` | `Woo Theme/On-Alerts/On-Success-Container` | `figma-export.json` | `#002900` / 100% | `#002900` / 100% | No direct M3 role | production | Foreground for `successContainer`. |
 | `WooTheme.colors.status.infoContainer` | `Woo Theme/Alerts/Info-Container` | `figma-export.json` | `#DEEBFA` / 100% | `#DEEBFA` / 100% | No direct M3 role | production | Info container. |
-| `WooTheme.colors.status.onInfoContainer` | `Woo Theme/Alerts/On-Info-Container` | `figma-export.json` | `#001B4F` / 100% | `#001B4F` / 100% | No direct M3 role | production | Foreground for `infoContainer`. |
+| `WooTheme.colors.status.onInfoContainer` | `Woo Theme/On-Alerts/On-Info-Container` | `figma-export.json` | `#001B4F` / 100% | `#001B4F` / 100% | No direct M3 role | production | Foreground for `infoContainer`. |
 | `WooTheme.colors.status.neutralContainer` | `Woo Theme/Alerts/Neutral-Container` | `figma-export.json` | `#F4F4F4` / 100% | `#F4F4F4` / 100% | No direct M3 role | production | Neutral container. |
-| `WooTheme.colors.status.onNeutralContainer` | `Woo Theme/Alerts/On-Neutral-Container` | `figma-export.json` | `#1E1E1E` / 100% | `#1E1E1E` / 100% | No direct M3 role | production | Foreground for `neutralContainer`. |
+| `WooTheme.colors.status.onNeutralContainer` | `Woo Theme/On-Alerts/On-Neutral-Container` | `figma-export.json` | `#1E1E1E` / 100% | `#1E1E1E` / 100% | No direct M3 role | production | Foreground for `neutralContainer`. |
 | `WooTheme.colors.iconContainer.sandstone` | `Woo Theme/Color/Icon-Container/Sandstone` | `figma-export.json` | `#F1EEEB` / 100% | `#3D3C39` / 100% | No direct M3 role | production | Sandstone icon box background, aliasing `Sandstone 10` / `Sandstone 80`. |
 | `WooTheme.colors.overlay.overlay20` | `Woo Theme/Tint-Layers/Overlay/Opacity-20` | `figma-export.json` | `#101517` / 20% | `#101517` / 20% | No direct M3 role | production | Overlay color; Android `#33101517`. |
 | `WooTheme.colors.overlay.overlay50` | `Woo Theme/Tint-Layers/Overlay/Opacity-50` | `figma-export.json` | `#2C3338` / 50% | `#2C3338` / 50% | `scrim` | production | Overlay color; Android `#802C3338`. |
@@ -233,15 +234,15 @@ runtime mapping.
 | `WooTheme.colors.tintLayers.onSurface.opacity24` | `Woo Theme/Tint-Layers/On-Surface/Opacity-24` | `figma-export.json` | `#1015173D` | `#FFFFFF3D` | No M3 projection | production | Normalised to the State Layer base, as WOOMOB-3552 proposed. |
 | `WooTheme.colors.tintLayers.primary.opacity08..opacity24` | `Woo Theme/Tint-Layers/Primary/Opacity-08..Opacity-24` | `figma-export.json` | Primary at matching alpha | Primary at matching alpha | No M3 projection | production | Dark opacity16 is the supplied Secondary Container source. |
 | `WooTheme.colors.alert.red` | `Woo Theme/Alerts/Red` | `figma-export.json` | `#FC4A5B` / 100% | `#FC4A5B` / 100% | No direct M3 role | production | Alert ramp color. |
-| `WooTheme.colors.alert.onRed` | `Woo Theme/Alerts/On-Red` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `red`. |
+| `WooTheme.colors.alert.onRed` | `Woo Theme/On-Alerts/On-Red` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `red`. |
 | `WooTheme.colors.alert.orange` | `Woo Theme/Alerts/Orange` | `figma-export.json` | `#FF9000` / 100% | `#EAAB2D` / 100% | No direct M3 role | production | Alert ramp color. |
-| `WooTheme.colors.alert.onOrange` | `Woo Theme/Alerts/On-Orange` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `orange`. |
+| `WooTheme.colors.alert.onOrange` | `Woo Theme/On-Alerts/On-Orange` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `orange`. |
 | `WooTheme.colors.alert.green` | `Woo Theme/Alerts/Green` | `figma-export.json` | `#27AE32` / 100% | `#69B66F` / 100% | No direct M3 role | production | Alert ramp color. |
-| `WooTheme.colors.alert.onGreen` | `Woo Theme/Alerts/On-Green` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `green`. |
+| `WooTheme.colors.alert.onGreen` | `Woo Theme/On-Alerts/On-Green` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `green`. |
 | `WooTheme.colors.alert.blue` | `Woo Theme/Alerts/Blue` | `figma-export.json` | `#1E94D0` / 100% | `#1E94D0` / 100% | No direct M3 role | production | Alert ramp color. |
-| `WooTheme.colors.alert.onBlue` | `Woo Theme/Alerts/On-Blue` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `blue`. |
-| `WooTheme.colors.chart.series1` | `Chart/Series 1` | Not in `figma-export.json` yet (design file, WOOMOB-4791) | `#0270AE` / 100% | `#0270AE` / 100% | No direct M3 role | production | First chart series line and matching checkbox. |
-| `WooTheme.colors.chart.series2` | `Chart/Series 2` | Not in `figma-export.json` yet (design file, WOOMOB-4791) | `#058D5E` / 100% | `#058D5E` / 100% | No direct M3 role | production | Second chart series line and matching checkbox. |
+| `WooTheme.colors.alert.onBlue` | `Woo Theme/On-Alerts/On-Blue` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `blue`. |
+| `WooTheme.colors.chart.series1` | `Woo Theme/Color/Chart/Series-1` | `figma-export.json` | `#0270AE` / 100% | `#0270AE` / 100% | No direct M3 role | production | First chart series line and matching checkbox, aliasing `Blue 50` in both modes. |
+| `WooTheme.colors.chart.series2` | `Woo Theme/Color/Chart/Series-2` | `figma-export.json` | `#058D5E` / 100% | `#058D5E` / 100% | No direct M3 role | production | Second chart series line and matching checkbox, aliasing `Green 50` in both modes. |
 | `WooTheme.colors.palette.sandstone.shade5` | `Colors/Sandstone/Sandstone-5` | `figma-export.json` | `#FBF9F6` / 100% | `#FBF9F6` / 100% | No direct M3 role | production | Public palette ramp token. |
 | `WooTheme.colors.palette.sandstone.shade10` | `Colors/Sandstone/Sandstone-10` | `figma-export.json` | `#F1EEEB` / 100% | `#F1EEEB` / 100% | No direct M3 role | production | Public palette ramp token. |
 | `WooTheme.colors.palette.sandstone.shade20` | `Colors/Sandstone/Sandstone-20` | `figma-export.json` | `#E6E2DE` / 100% | `#E6E2DE` / 100% | No direct M3 role | production | Public palette ramp token. |
