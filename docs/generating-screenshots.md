@@ -66,7 +66,7 @@ When generating screenshots, unwanted notifications from other apps may appear. 
 ### Setup
 
 1. Connect the appropriate device or start an emulator:
-   - **Phone**: Pixel 9 XL device or emulator
+   - **Phone**: Pixel 9 Pro XL emulator (API 37)
    - **Tablet (POS)**: Pixel Tablet device or emulator (API 35)
    - Emulators can be started from Android Studio UI (Device Manager) or command line
 

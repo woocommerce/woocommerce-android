@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.products.ProductStatus
 import com.woocommerce.android.ui.products.ai.preview.UploadImage
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.tags.ProductTagsRepository
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CoroutineScope
@@ -60,14 +61,16 @@ class SaveAiGeneratedProduct @Inject constructor(
             status = ProductStatus.DRAFT
         )
 
-        productDetailRepository.addProduct(updatedProduct).let { (success, productId) ->
-            if (success) {
+        when (val result = productDetailRepository.addProduct(updatedProduct)) {
+            is AddProductResult.Success -> {
                 WooLog.d(
                     tag = WooLog.T.PRODUCTS,
-                    message = "Successfully saved the AI generated product as draft with id $productId"
+                    message = "Successfully saved the AI generated product as draft with id ${result.remoteProductId}"
                 )
-                AiProductSaveResult.Success(productId)
-            } else {
+                AiProductSaveResult.Success(result.remoteProductId)
+            }
+
+            is AddProductResult.Failure -> {
                 WooLog.e(WooLog.T.PRODUCTS, "Failed to save the AI generated product as draft")
                 AiProductSaveResult.Failure.Generic(image?.asWPMediaLibraryImage())
             }
