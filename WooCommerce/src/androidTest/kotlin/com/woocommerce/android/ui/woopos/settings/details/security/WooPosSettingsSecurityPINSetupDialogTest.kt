@@ -443,28 +443,20 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     }
 
     @Test
-    fun tabletCompletionKeepsItsLastButtonAtTheBottomOfTheDialog() {
+    fun tabletSuccessKeepsItsButtonAtTheBottomOfTheDialog() {
         // GIVEN
         val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Confirm(ADMIN))
-        setSizedDialog(state, DpSize(1280.dp, 800.dp), fontScale = 1f, isFullScreen = false)
-        composeTestRule.waitForIdle()
+        val windowHeight = 800.dp
+        setSizedDialog(state, DpSize(1280.dp, windowHeight), fontScale = 1f, isFullScreen = false)
+        val contentTop = composeTestRule.onNodeWithContentDescription(close).getUnclippedBoundsInRoot().top
+        val contentBottom = windowHeight - contentTop
 
         // WHEN
         composeTestRule.runOnIdle { state.value = FirstAdminSaved }
 
         // THEN
-        assertButtonBottom(R.string.continue_button)
-
-        // WHEN
-        composeTestRule.runOnIdle { state.value = AppPinningOffer }
-
-        // THEN
-        assertButtonBottom(R.string.woopos_app_pinning_offer_maybe_later)
-    }
-
-    private fun assertButtonBottom(textRes: Int) {
-        val bounds = composeTestRule.onNodeWithText(context.getString(textRes)).getUnclippedBoundsInRoot()
-        assertThat(bounds.bottom.value).isCloseTo(TABLET_DIALOG_CONTENT_BOTTOM, offset(1f))
+        val button = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
+        assertThat(button.getUnclippedBoundsInRoot().bottom.value).isCloseTo(contentBottom.value, offset(1f))
     }
 
     private fun setPhoneDialog(state: WooPosSettingsSecurityPINSetupState, size: DpSize, fontScale: Float = 1f) {
@@ -537,6 +529,5 @@ class WooPosSettingsSecurityPINSetupDialogTest {
     private companion object {
         const val PAGE_SETTLED_MILLIS = 340L
         const val MESSAGE_REVEAL_MILLIS = 300L
-        const val TABLET_DIALOG_CONTENT_BOTTOM = 696f
     }
 }

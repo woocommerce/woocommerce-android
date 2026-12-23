@@ -226,7 +226,7 @@ private fun WooPosCenterDialog(
 }
 
 @Composable
-internal fun HeaderWithFillingBody(
+private fun HeaderWithFillingBody(
     modifier: Modifier,
     header: @Composable () -> Unit,
     body: @Composable () -> Unit,
