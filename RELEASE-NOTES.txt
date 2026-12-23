@@ -4,6 +4,7 @@
 
 26.4
 -----
+- [Internal] Products: updated the wordpress-utils library to 3.16.0, which uses a plain file name when copying images and files from other apps [https://github.com/woocommerce/woocommerce-android/pull/17152]
 - [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
