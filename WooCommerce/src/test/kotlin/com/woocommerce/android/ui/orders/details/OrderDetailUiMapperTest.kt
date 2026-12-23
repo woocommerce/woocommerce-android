@@ -101,6 +101,37 @@ class OrderDetailUiMapperTest {
     }
 
     @Test
+    fun `when the skeleton is shown while an order is already loaded, then screen state is Loading`() {
+        val state = map(viewState = loadedViewState().copy(isOrderDetailSkeletonShown = true))
+
+        assertThat(state.screenState).isEqualTo(OrderDetailScreenState.Loading)
+    }
+
+    @Test
+    fun `when only a previous order exists, then the toolbar enables only the previous arrow`() {
+        val state = map(
+            viewState = loadedViewState(),
+            raw = OrderDetailRawUiInput(isOrderNavigationVisible = true, isPreviousOrderEnabled = true),
+        )
+
+        assertThat(state.toolbar.isOrderNavigationVisible).isTrue()
+        assertThat(state.toolbar.isPreviousOrderEnabled).isTrue()
+        assertThat(state.toolbar.isNextOrderEnabled).isFalse()
+    }
+
+    @Test
+    fun `when only a next order exists, then the toolbar enables only the next arrow`() {
+        val state = map(
+            viewState = loadedViewState(),
+            raw = OrderDetailRawUiInput(isOrderNavigationVisible = true, isNextOrderEnabled = true),
+        )
+
+        assertThat(state.toolbar.isOrderNavigationVisible).isTrue()
+        assertThat(state.toolbar.isPreviousOrderEnabled).isFalse()
+        assertThat(state.toolbar.isNextOrderEnabled).isTrue()
+    }
+
+    @Test
     fun `when no order is available and no skeleton is shown, then screen state is None`() {
         val state = map(viewState = OrderDetailViewState(isOrderDetailSkeletonShown = false))
 
@@ -152,6 +183,53 @@ class OrderDetailUiMapperTest {
         assertThat(requireNotNull(content(raw).products).sectionTitle).isEqualTo(
             text(R.string.orderdetail_product_multiple_uppercase, 2)
         )
+    }
+
+    @Test
+    fun `when the order is paid and not completed, then only mark order complete is visible in the products card`() {
+        val raw = productsRaw(orderStatus = Order.OrderStatus(statusKey = "processing", label = "Processing"))
+
+        val products = requireNotNull(content(raw).products)
+
+        assertThat(products.isMarkOrderCompleteVisible).isTrue()
+        assertThat(products.isCreateShippingLabelVisible).isFalse()
+        assertThat(products.isProductMenuVisible).isFalse()
+    }
+
+    @Test
+    fun `when shipping labels can be created, then only create shipping label is visible in the products card`() {
+        val raw = productsRaw(isCreateShippingLabelButtonVisible = true)
+
+        val products = requireNotNull(content(raw).products)
+
+        assertThat(products.isCreateShippingLabelVisible).isTrue()
+        assertThat(products.isMarkOrderCompleteVisible).isFalse()
+        assertThat(products.isProductMenuVisible).isFalse()
+    }
+
+    @Test
+    fun `when the product list menu is enabled, then only the menu is visible in the products card`() {
+        val raw = productsRaw(isProductListMenuVisible = true)
+
+        val products = requireNotNull(content(raw).products)
+
+        assertThat(products.isProductMenuVisible).isTrue()
+        assertThat(products.isMarkOrderCompleteVisible).isFalse()
+        assertThat(products.isCreateShippingLabelVisible).isFalse()
+    }
+
+    @Test
+    fun `when the AI thank-you note button is shown, then the AI thank-you card is visible`() {
+        val raw = rawInput(viewState = loadedViewState().copy(isAIThankYouNoteButtonShown = true))
+
+        assertThat(content(raw).isAiThankYouNoteVisible).isTrue()
+    }
+
+    @Test
+    fun `when the AI thank-you note button is hidden, then the AI thank-you card is hidden`() {
+        val raw = rawInput(viewState = loadedViewState().copy(isAIThankYouNoteButtonShown = false))
+
+        assertThat(content(raw).isAiThankYouNoteVisible).isFalse()
     }
 
     @Test
@@ -240,6 +318,89 @@ class OrderDetailUiMapperTest {
 
         assertThat(refundSection.formattedNewTotal).isEqualTo("\$90")
         assertThat(refundSection.refunds).isEqualTo(OrderDetailPaymentRefundsUi.TotalOnly("\$10"))
+    }
+
+    @Test
+    fun `when refunds have line items, then each refund row shows its products, amount, date and method`() {
+        val order = testOrder.copy(refundTotal = BigDecimal("10"))
+        val refund = refund(items = listOf(Refund.Item(productId = 10L, quantity = 2, orderItemId = 1L)))
+
+        val payment = content(rawInput(order = order, refunds = listOf(refund))).payment
+
+        val refundedProducts = "2 ${text(R.string.orderdetail_product_multiple, 2)}".lowercase()
+        assertThat(requireNotNull(payment.refundSection).refunds).isEqualTo(
+            OrderDetailPaymentRefundsUi.Items(
+                rows = listOf(
+                    OrderDetailPaymentRefundRowUi(
+                        id = 1L,
+                        title = text(R.string.orderdetail_refunded_line_with_info, refundedProducts),
+                        formattedAmount = text(R.string.orderdetail_refund_amount, "\$10"),
+                        subtitle = text(
+                            R.string.orderdetail_refund_detail,
+                            "MEDIUM",
+                            "${text(R.string.order_refunds_manual_refund)} - Card",
+                        ),
+                    ),
+                ),
+            )
+        )
+    }
+
+    @Test
+    fun `when the order is paid and has no refunds, then issue refund is visible`() {
+        val order = testOrder.copy(items = listOf(simpleItem(itemId = 1)))
+
+        assertThat(content(rawInput(order = order)).payment.isIssueRefundVisible).isTrue()
+    }
+
+    @Test
+    fun `when the order is not paid, then issue refund is hidden`() {
+        val order = testOrder.copy(items = listOf(simpleItem(itemId = 1)), datePaid = null)
+
+        assertThat(content(rawInput(order = order)).payment.isIssueRefundVisible).isFalse()
+    }
+
+    @Test
+    fun `when only part of the quantity is refunded, then issue refund stays visible`() {
+        val item = simpleItem(itemId = 1, quantity = 2f)
+        val order = testOrder.copy(items = listOf(item), refundTotal = BigDecimal("10"))
+        val refund = refund(items = listOf(Refund.Item(productId = 10L, quantity = 1, orderItemId = 1L)))
+
+        val payment = content(rawInput(order = order, refunds = listOf(refund))).payment
+
+        assertThat(payment.isIssueRefundVisible).isTrue()
+    }
+
+    @Test
+    fun `when the order has fees, then the payment card shows the fees total`() {
+        val order = testOrder.copy(feesLines = listOf(Order.FeeLine.EMPTY.copy(id = 1, total = BigDecimal("5"))))
+
+        assertThat(content(rawInput(order = order)).payment.formattedFeesTotal).isEqualTo("\$5")
+    }
+
+    @Test
+    fun `when the order has no fees, then the payment card hides the fees row`() {
+        assertThat(content(rawInput()).payment.formattedFeesTotal).isNull()
+    }
+
+    @Test
+    fun `when gift cards are used, then the payment card sums their amounts and lists their codes`() {
+        val order = testOrder.copy(
+            giftCards = listOf(
+                GiftCardSummary(id = 1, code = "ABC", used = BigDecimal("3")),
+                GiftCardSummary(id = 2, code = "XYZ", used = BigDecimal("2")),
+            ),
+        )
+
+        val giftCardSummary = requireNotNull(content(rawInput(order = order)).payment.giftCardSummary)
+
+        assertThat(giftCardSummary.formattedTotal).isEqualTo(text(R.string.negative_currency, "\$5"))
+        assertThat(giftCardSummary.itemsText).isEqualTo(text(R.string.orderdetail_discount_items, "ABC,\nXYZ"))
+    }
+
+    @Test
+    fun `when no gift card is used, then the payment card hides the gift card row`() {
+        assertThat(content(rawInput()).payment.giftCardSummary).isNull()
     }
 
     @Test
@@ -639,6 +800,20 @@ class OrderDetailUiMapperTest {
         orderNotes = orderNotes,
         orderAttributionInfo = attribution,
         wooShippingShipments = wooShippingShipments,
+    )
+
+    private fun productsRaw(
+        orderStatus: Order.OrderStatus? = null,
+        isCreateShippingLabelButtonVisible: Boolean = false,
+        isProductListMenuVisible: Boolean = false,
+    ) = rawInput(
+        viewState = loadedViewState().copy(
+            orderStatus = orderStatus,
+            isProductListVisible = true,
+            isCreateShippingLabelButtonVisible = isCreateShippingLabelButtonVisible,
+            isProductListMenuVisible = isProductListMenuVisible,
+        ),
+        productList = listOf(OrderProduct.ProductItem(simpleItem(itemId = 1))),
     )
 
     private fun simpleItem(
