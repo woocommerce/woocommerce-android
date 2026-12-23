@@ -1,6 +1,7 @@
 package com.woocommerce.android.ui.login.sitecredentials.applicationpassword
 
 import androidx.lifecycle.SavedStateHandle
+import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.util.getOrAwaitValue
@@ -458,6 +459,8 @@ class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
         assertThat(viewModel.currentState.authorizationStarted).isTrue()
         assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isFalse()
         verify(clearWebViewData).invoke()
+        verify(analyticsTracker)
+            .track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
     }
 
     private fun setup(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
