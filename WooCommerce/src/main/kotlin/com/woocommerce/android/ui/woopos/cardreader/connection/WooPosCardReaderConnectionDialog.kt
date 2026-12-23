@@ -81,6 +81,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIco
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.verticalScrollFade
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
@@ -631,10 +632,12 @@ private fun MultipleReadersFoundContent(
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
+        val listScrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
+                .verticalScrollFade(listScrollState, fadeHeight = WooPosSpacing.Huge.value)
+                .verticalScroll(listScrollState),
         ) {
             readers.forEach { reader ->
                 FoundReaderRow(
