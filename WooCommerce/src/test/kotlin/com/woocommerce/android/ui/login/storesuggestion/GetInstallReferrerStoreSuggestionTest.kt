@@ -27,7 +27,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.wordpress.android.fluxc.store.SiteStore.ConnectSiteInfoPayload
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import java.util.Date
 import java.util.concurrent.TimeUnit
@@ -63,7 +62,7 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         whenever(storeSuggestionRollout.isInRollout()).thenReturn(true)
         whenever(appPrefsWrapper.isInstallReferrerChecked).thenReturn(false)
         givenReferrer(referrer())
-        givenSiteInfo(Result.success(siteInfo(isJetpackConnected = true)))
+        givenIsJetpackConnected(Result.success(true))
     }
 
     @Test
@@ -77,7 +76,7 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
 
             // THEN
             assertThat(result).isNull()
-            verify(sitePickerRepository).fetchSiteInfo(SITE_URL)
+            verify(sitePickerRepository).fetchIsJetpackConnected(SITE_URL)
             verifyTracked(
                 result = "valid",
                 hasSiteHost = true,
@@ -231,23 +230,10 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given store is hosted on WPCom, when invoked, then returns suggestion and tracks qualified`() = testBlocking {
-        // GIVEN
-        givenSiteInfo(Result.success(siteInfo(isWPCom = true)))
-
-        // WHEN
-        val result = sut()
-
-        // THEN
-        assertThat(result?.siteUrl).isEqualTo(SITE_URL)
-        verifyTracked(result = "valid", hasSiteHost = true, campaign = CAMPAIGN, wpComLoginCheck = "qualified")
-    }
-
-    @Test
-    fun `given store has Jetpack but no connection, when invoked, then returns null and tracks not qualified`() =
+    fun `given store not connected, when invoked, then returns null and tracks not qualified`() =
         testBlocking {
             // GIVEN
-            givenSiteInfo(Result.success(siteInfo(hasJetpack = true)))
+            givenIsJetpackConnected(Result.success(false))
 
             // WHEN
             val result = sut()
@@ -258,9 +244,9 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given site info request fails, when invoked, then returns null and tracks failed`() = testBlocking {
+    fun `given connection request fails, when invoked, then returns null and tracks failed`() = testBlocking {
         // GIVEN
-        givenSiteInfo(Result.failure(Exception()))
+        givenIsJetpackConnected(Result.failure(Exception()))
 
         // WHEN
         val result = sut()
@@ -271,10 +257,10 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given site info never returns, when invoked and the limit passes, then returns null and tracks timed out`() =
+    fun `given connection check never returns, when invoked and the limit passes, then returns null and tracks timed out`() =
         testBlocking {
             // GIVEN
-            whenever(sitePickerRepository.fetchSiteInfo(SITE_URL)).doSuspendableAnswer { awaitCancellation() }
+            whenever(sitePickerRepository.fetchIsJetpackConnected(SITE_URL)).doSuspendableAnswer { awaitCancellation() }
 
             // WHEN
             val result = async { sut() }
@@ -286,10 +272,10 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given site info never returns, when invoked and the limit has not passed, then nothing is tracked yet`() =
+    fun `given connection check never returns, when invoked and the limit has not passed, then nothing is tracked yet`() =
         testBlocking {
             // GIVEN
-            whenever(sitePickerRepository.fetchSiteInfo(SITE_URL)).doSuspendableAnswer { awaitCancellation() }
+            whenever(sitePickerRepository.fetchIsJetpackConnected(SITE_URL)).doSuspendableAnswer { awaitCancellation() }
 
             // WHEN
             val result = async { sut() }
@@ -350,8 +336,8 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         whenever(installReferrerSource.fetch()).thenReturn(available(referrer))
     }
 
-    private suspend fun givenSiteInfo(result: Result<ConnectSiteInfoPayload>) {
-        whenever(sitePickerRepository.fetchSiteInfo(SITE_URL)).thenReturn(result)
+    private suspend fun givenIsJetpackConnected(result: Result<Boolean>) {
+        whenever(sitePickerRepository.fetchIsJetpackConnected(SITE_URL)).thenReturn(result)
     }
 
     private fun trackedValues(): List<String> = trackedProperties().values.map { it.toString() }
@@ -405,17 +391,6 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
                 referrer = referrer,
                 clickTimestampSeconds = click,
                 installBeginTimestampSeconds = installBegin,
-            )
-
-        fun siteInfo(isWPCom: Boolean = false, hasJetpack: Boolean = false, isJetpackConnected: Boolean = false) =
-            ConnectSiteInfoPayload(
-                url = SITE_URL,
-                exists = true,
-                isWordPress = true,
-                hasJetpack = hasJetpack || isJetpackConnected,
-                isJetpackActive = hasJetpack || isJetpackConnected,
-                isJetpackConnected = isJetpackConnected,
-                isWPCom = isWPCom,
             )
 
         val NON_VALID_REFERRERS = listOf(
