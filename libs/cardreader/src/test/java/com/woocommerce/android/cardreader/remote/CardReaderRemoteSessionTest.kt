@@ -6,6 +6,7 @@ import com.woocommerce.android.cardreader.CardReaderManager
 import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
+import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.internal.CardReaderBaseUnitTest
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
@@ -26,6 +28,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -46,20 +49,15 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             ).thenReturn(flowOf(CardReaderDiscoveryEvents.ReadersFound(listOf(reader))))
 
             val connection: CardReaderRemoteConnection = mock()
-            val session = CardReaderRemoteSession(
-                context = mock(),
-                cardReaderManager = cardReaderManager,
-                logWrapper = logWrapper,
-                tlsServerFactory = mock(),
-                nsdFactory = mock(),
-            )
+            val session = aSession()
+            stubReaderStatus(CardReaderStatus.Connected(reader))
 
             // WHEN
             session.handleMessage(
                 message = ConnectRequest(
                     requestId = "req-1",
                     connectionToken = "tok",
-                    locationId = "loc-xyz",
+                    locationId = STORE_LOCATION_ID,
                 ),
                 accepted = connection,
                 collectQueue = CardReaderRemoteCollectQueue(this, logWrapper),
@@ -68,7 +66,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             // THEN
             assertThat(session.state.value)
                 .isInstanceOf(CardReaderRemoteSessionState.WaitingForPayment::class.java)
-            verify(cardReaderManager).startConnectionToReader(reader, "loc-xyz")
+            verify(cardReaderManager).startConnectionToReader(reader, STORE_LOCATION_ID)
         }
 
     @Test
@@ -77,6 +75,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
         val collectWasCancelled = stubCollectThatWaitsForCard()
         val loop = launch { aSession().runProtocolLoop(aConnection(messages)) }
+        messages.send(aConnectRequest(STORE_LOCATION_ID))
         messages.send(aCollectRequest("collect-1"))
 
         // WHEN
@@ -95,6 +94,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
             val collectWasCancelled = stubCollectThatWaitsForCard()
             val loop = launch { aSession().runProtocolLoop(aConnection(messages)) }
+            messages.send(aConnectRequest(STORE_LOCATION_ID))
             messages.send(aCollectRequest("collect-1"))
 
             // WHEN
@@ -113,6 +113,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
             val collectWasCancelled = stubCollectThatWaitsForCard()
             val loop = launch { aSession().runProtocolLoop(aConnection(messages)) }
+            messages.send(aConnectRequest(STORE_LOCATION_ID))
             messages.send(aCollectRequest("collect-1"))
 
             // WHEN
@@ -136,6 +137,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             val loop = launch { session.runProtocolLoop(connection) }
 
             // WHEN
+            messages.send(aConnectRequest(STORE_LOCATION_ID))
             messages.send(aCollectRequest("collect-1"))
 
             // THEN
@@ -160,6 +162,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             val loop = launch { aSession().runProtocolLoop(connection) }
 
             // WHEN
+            messages.send(aConnectRequest(STORE_LOCATION_ID))
             messages.send(aCollectRequest("collect-1"))
 
             // THEN
@@ -170,6 +173,53 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             loop.join()
         }
 
+    @Test
+    fun `given the tablet sends another location, when it connects, then it is rejected before the reader is used`() =
+        testBlocking {
+            // GIVEN
+            val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+            val connection = aConnection(messages)
+            stubConnectedReader()
+            val loop = launch { aSession().runProtocolLoop(connection) }
+
+            // WHEN
+            messages.send(aConnectRequest("another-location"))
+
+            // THEN
+            assertThat(sentErrorMessage(connection).code).isEqualTo("connect_failed")
+            verify(cardReaderManager, never()).startConnectionToReader(any(), any())
+            messages.close()
+            loop.join()
+        }
+
+    @Test
+    fun `given the tablet did not connect, when it asks for a payment, then no payment is created`() = testBlocking {
+        // GIVEN
+        val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+        val connection = aConnection(messages)
+        val loop = launch { aSession().runProtocolLoop(connection) }
+
+        // WHEN
+        messages.send(aCollectRequest("collect-1"))
+
+        // THEN
+        assertThat(sentErrorMessage(connection).code).isEqualTo("collect_failed")
+        verify(cardReaderManager, never()).createPaymentIntent(any())
+        messages.close()
+        loop.join()
+    }
+
+    private suspend fun stubConnectedReader() {
+        val reader: CardReader = mock { on { id } doReturn "reader-serial" }
+        whenever(cardReaderManager.discoverReaders(any(), any()))
+            .thenReturn(flowOf(CardReaderDiscoveryEvents.ReadersFound(listOf(reader))))
+        stubReaderStatus(CardReaderStatus.Connected(reader))
+    }
+
+    private fun stubReaderStatus(status: CardReaderStatus) {
+        whenever(cardReaderManager.readerStatus).thenReturn(MutableStateFlow(status))
+    }
+
     private suspend fun sentErrorMessage(connection: CardReaderRemoteConnection): CardReaderRemoteMessage.ErrorMessage {
         val sent = argumentCaptor<CardReaderRemoteMessage>()
         verify(connection, atLeastOnce()).send(sent.capture())
@@ -177,6 +227,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
     }
 
     private suspend fun stubCollectThatFails(code: TerminalErrorCode) {
+        stubConnectedReader()
         val exception: TerminalException = mock { on { errorCode } doReturn code }
         whenever(cardReaderManager.createPaymentIntent(any()))
             .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
@@ -185,6 +236,7 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
     }
 
     private suspend fun stubCollectThatWaitsForCard(): CompletableDeferred<Unit> {
+        stubConnectedReader()
         val cancelled = CompletableDeferred<Unit>()
         whenever(cardReaderManager.createPaymentIntent(any()))
             .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
@@ -206,8 +258,15 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         context = mock(),
         cardReaderManager = cardReaderManager,
         logWrapper = logWrapper,
+        storeLocationProvider = { STORE_LOCATION_ID },
         tlsServerFactory = mock(),
         nsdFactory = mock(),
+    )
+
+    private fun aConnectRequest(locationId: String) = ConnectRequest(
+        requestId = "connect-1",
+        connectionToken = "tok",
+        locationId = locationId,
     )
 
     private fun aCollectRequest(requestId: String) = CardReaderRemoteMessage.CollectPaymentRequest(
@@ -228,4 +287,8 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         cardPresentCaptureMethod = null,
         terminalPaymentPreparation = null,
     )
+
+    private companion object {
+        const val STORE_LOCATION_ID = "loc-xyz"
+    }
 }
