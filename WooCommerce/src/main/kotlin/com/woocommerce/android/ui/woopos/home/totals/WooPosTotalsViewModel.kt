@@ -234,7 +234,6 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun trackTapToPayUnavailableReasonIfNeeded() {
-        if (!isTapToPayAvailable.isFeatureFlagEnabled()) return
         viewModelScope.launch {
             when (val result = tapToPayAvailabilityStatus()) {
                 is TapToPayAvailabilityStatus.Result.NotAvailable ->
@@ -284,7 +283,14 @@ class WooPosTotalsViewModel @Inject constructor(
         if (state.readerStatus !is WooPosTotalsViewState.ReaderStatus.ReadyForPayment) {
             uiState.value = state.copy(readerStatus = buildPreparingReaderStatusState())
         }
-        if (data.orderId != EMPTY_ORDER_ID) collectPayment()
+        if (data.orderId != EMPTY_ORDER_ID && !isBluetoothReaderCollecting()) collectPayment()
+    }
+
+    private fun isBluetoothReaderCollecting(): Boolean {
+        if (activePaymentMode != PaymentMode.BLUETOOTH) return false
+        val paymentState = cardReaderPaymentController?.paymentState?.value
+        return paymentState is CardReaderPaymentState.LoadingData ||
+            paymentState is CardReaderPaymentState.ProcessingPayment
     }
 
     private fun handleReaderDisconnected(state: WooPosTotalsViewState.Checkout) {
@@ -444,7 +450,11 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun handleScreenResumed() {
         isOtherPaymentMethodOpen = false
         if (activePaymentMode != null) return
-        viewModelScope.launch { handleReaderStatus(effectiveReaderStatusProvider.current(), dataState.value) }
+        viewModelScope.launch { resumeReaderPayment() }
+    }
+
+    private suspend fun resumeReaderPayment() {
+        handleReaderStatus(effectiveReaderStatusProvider.current(), dataState.value)
     }
 
     private fun handleAllPaymentMethodsVisibilityChanged(isVisible: Boolean) {
@@ -464,20 +474,22 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun launchTapToPayConnect(orderId: Long) {
         if (cardPaymentEnabledForCountry == false) return
-        if (isTapToPayPayment) return
+        if (isTapToPayPayment || isCaptureStarting || uiState.value !is WooPosTotalsViewState.Checkout) return
+        if (!networkStatus.isConnected()) {
+            viewModelScope.launch {
+                childrenToParentEventSender.sendToParent(
+                    ToastMessageDisplayed(resourceProvider.getString(R.string.woopos_no_internet_message))
+                )
+            }
+            return
+        }
+        stopPaymentCollection()
         updateTapToPayActivity(true)
-        setTapToPayInProgress(true)
+        showTapToPayStarting()
         viewModelScope.launch { attemptTapToPayConnect(orderId) }
     }
 
     private suspend fun attemptTapToPayConnect(orderId: Long) {
-        if (!networkStatus.isConnected()) {
-            childrenToParentEventSender.sendToParent(
-                ToastMessageDisplayed(resourceProvider.getString(R.string.woopos_no_internet_message))
-            )
-            resetTapToPayProgress()
-            return
-        }
         val connection = viewModelScope.async { builtInReaderConnector.connect() }
         tapToPayConnectJob = connection
         val result = connection.await()
@@ -493,6 +505,7 @@ class WooPosTotalsViewModel @Inject constructor(
             onFailure = { error ->
                 wooPosLogWrapper.e("Tap to Pay connection failed", error)
                 resetTapToPayProgress()
+                resumeReaderPayment()
                 when (error) {
                     is MissingFineLocationPermissionException ->
                         viewModelScope.launch {
@@ -524,11 +537,15 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun resetTapToPayProgress() {
         updateTapToPayActivity(false)
-        setTapToPayInProgress(false)
+        setTapToPayProgress(null)
     }
 
-    private fun setTapToPayInProgress(inProgress: Boolean) {
-        setTapToPayProgress(if (inProgress) WooPosTotalsViewState.TapToPayProgress.Preparing else null)
+    private fun showTapToPayStarting() {
+        val checkout = uiState.value as? WooPosTotalsViewState.Checkout ?: return
+        uiState.value = checkout.copy(
+            readerStatus = buildTotalsReaderNotConnectedError(),
+            tapToPayProgress = WooPosTotalsViewState.TapToPayProgress.Preparing,
+        )
     }
 
     private fun setTapToPayProgress(progress: WooPosTotalsViewState.TapToPayProgress?) {
@@ -627,6 +644,8 @@ class WooPosTotalsViewModel @Inject constructor(
         val order = totalsRepository.getOrderById(dataState.value.orderId)
         checkNotNull(order)
         uiState.value = buildWooPosTotalsViewState(order)
+        activePaymentMode = null
+        resumeReaderPayment()
     }
 
     private fun handleRetryFailedTransactionClicked() {

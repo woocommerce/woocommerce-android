@@ -15,6 +15,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalS
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
+import com.woocommerce.android.ui.woopos.common.composeui.rememberVisibleAfterAppearing
 
 @Composable
 fun WooPosPrintReceiptFailureDialog(
@@ -25,7 +26,7 @@ fun WooPosPrintReceiptFailureDialog(
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
         height = WooPosModalHeight.Hug,
-        isVisible = true,
+        isVisible = rememberVisibleAfterAppearing(),
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_print_receipt_failure_dialog_background_content_description
         ),

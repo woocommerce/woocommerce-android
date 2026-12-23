@@ -18,7 +18,6 @@ import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.prefs.developer.DeveloperOptionsRepository
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CardReaderTransport
-import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,9 +39,9 @@ class WooPosBuiltInReaderConnector @Inject constructor(
 ) {
     @Suppress("ReturnCount")
     suspend fun connect(): Result<Unit> {
-        val connectedReader = cardReaderManager.readerStatus.value as? CardReaderStatus.Connected
-        if (connectedReader != null) {
-            updateReaderTrackingInfo(connectedReader.cardReader)
+        val connectedReader = connectedReader()
+        if (connectedReader != null && ReaderType.isBuiltInReaderType(connectedReader.type)) {
+            updateReaderTrackingInfo(connectedReader)
             return Result.success(Unit)
         }
 
@@ -63,6 +62,8 @@ class WooPosBuiltInReaderConnector @Inject constructor(
                 return Result.failure(IllegalStateException("Could not fetch store location"))
             }
         }
+
+        disconnectExternalReaderIfConnected()
 
         val reader = when (val discovery = discoverFirstBuiltInReader()) {
             is BuiltInDiscoveryResult.Found -> discovery.reader
@@ -90,12 +91,7 @@ class WooPosBuiltInReaderConnector @Inject constructor(
 
     private fun updateReaderTrackingInfo(reader: CardReader) {
         trackingInfoKeeper.setCardReaderModel(reader.type)
-        trackingInfoKeeper.setTransport(
-            when (reader.type) {
-                TAP_TO_PAY_READER_MODEL -> CardReaderTransport.BUILT_IN.value
-                else -> CardReaderTransport.BLUETOOTH.value
-            }
-        )
+        trackingInfoKeeper.setTransport(CardReaderTransport.BUILT_IN.value)
         trackingInfoKeeper.setCardReaderBatteryLevel(reader.currentBatteryLevel)
     }
 
@@ -136,11 +132,20 @@ class WooPosBuiltInReaderConnector @Inject constructor(
     suspend fun disconnectIfConnected() {
         runCatching {
             withContext(Dispatchers.Main.immediate) {
-                val reader = (cardReaderManager.readerStatus.value as? CardReaderStatus.Connected)?.cardReader
-                if (ReaderType.isBuiltInReaderType(reader?.type)) cardReaderManager.disconnectReader()
+                if (ReaderType.isBuiltInReaderType(connectedReader()?.type)) cardReaderManager.disconnectReader()
             }
         }.onFailure { logger.e("Failed to disconnect built-in reader", it) }
     }
+
+    private suspend fun disconnectExternalReaderIfConnected() {
+        withContext(Dispatchers.Main.immediate) {
+            val reader = connectedReader() ?: return@withContext
+            if (!ReaderType.isBuiltInReaderType(reader.type)) cardReaderManager.disconnectReader()
+        }
+    }
+
+    private fun connectedReader(): CardReader? =
+        (cardReaderManager.readerStatus.value as? CardReaderStatus.Connected)?.cardReader
 
     fun disconnectInBackground() {
         appCoroutineScope.launch { disconnectIfConnected() }

@@ -30,6 +30,7 @@ import com.woocommerce.android.ui.products.ProductTestUtils
 import com.woocommerce.android.ui.products.ProductType
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.models.ProductProperty
 import com.woocommerce.android.ui.products.models.ProductPropertyCard
 import com.woocommerce.android.ui.products.models.SiteParameters
@@ -692,9 +693,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         )
             .whenever(productRepository).updateProduct(any<ProductAggregate>())
 
-        var showUpdateProductError: ProductDetailViewModel.ShowUpdateProductError? = null
+        var showUpdateProductError: ProductDetailViewModel.ShowSaveProductError? = null
         viewModel.event.observeForever {
-            if (it is ProductDetailViewModel.ShowUpdateProductError) showUpdateProductError = it
+            if (it is ProductDetailViewModel.ShowSaveProductError) showUpdateProductError = it
         }
 
         var productData: ProductDetailViewModel.ProductDetailViewState? = null
@@ -706,9 +707,32 @@ class ProductDetailViewModelTest : BaseUnitTest() {
 
         verify(productRepository, times(1)).updateProduct(any<ProductAggregate>())
         Assertions.assertThat(showUpdateProductError)
-            .isEqualTo(ProductDetailViewModel.ShowUpdateProductError(displayErrorMessage))
+            .isEqualTo(
+                ProductDetailViewModel.ShowSaveProductError(
+                    R.string.product_detail_update_product_error,
+                    UiStringText(displayErrorMessage)
+                )
+            )
         Assertions.assertThat(productData?.isProgressDialogShown).isFalse()
     }
+
+    @Test
+    fun `given the store returns an unmapped error with a message, when updating, then show the generic error only`() =
+        testBlocking {
+            doReturn(productAggregate).whenever(productRepository).getProductAggregate(any())
+            doReturn(Pair(false, WCProductStore.ProductError(message = "Raw server text")))
+                .whenever(productRepository).updateProduct(any<ProductAggregate>())
+
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+
+            viewModel.start()
+            viewModel.onSaveButtonClicked()
+
+            Assertions.assertThat(events)
+                .contains(MultiLiveEvent.Event.ShowSnackbar(R.string.product_detail_update_product_error))
+            Assertions.assertThat(events.filterIsInstance<ProductDetailViewModel.ShowSaveProductError>()).isEmpty()
+        }
 
     @Test
     fun `Display success message on update product success`() = testBlocking {
@@ -2486,7 +2510,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
             // Simulate successful creation on server returning a new remote id
             val newRemoteId = 1234L
             val storedAggregate = ProductAggregate(ProductTestUtils.generateProduct(newRemoteId))
-            given(productRepository.addProduct(any<ProductAggregate>())).willReturn(Pair(true, newRemoteId))
+            given(
+                productRepository.addProduct(any<ProductAggregate>())
+            ).willReturn(AddProductResult.Success(newRemoteId))
             whenever(productRepository.getProductAggregate(eq(newRemoteId))).thenReturn(storedAggregate)
             whenever(productRepository.fetchAndGetProductAggregate(eq(newRemoteId))).thenReturn(storedAggregate)
 

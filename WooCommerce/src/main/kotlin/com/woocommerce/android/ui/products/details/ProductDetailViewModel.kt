@@ -42,6 +42,7 @@ import com.woocommerce.android.model.ProductTag
 import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.model.SubscriptionDetails
 import com.woocommerce.android.model.SubscriptionPeriod
+import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.UiString.UiStringText
 import com.woocommerce.android.model.addTags
 import com.woocommerce.android.model.sortCategories
@@ -69,10 +70,10 @@ import com.woocommerce.android.ui.products.ProductStockStatus
 import com.woocommerce.android.ui.products.ProductTaxStatus
 import com.woocommerce.android.ui.products.ProductType
 import com.woocommerce.android.ui.products.addons.AddonRepository
-import com.woocommerce.android.ui.products.canDisplayMessage
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
 import com.woocommerce.android.ui.products.categories.ProductCategoryItemUiModel
 import com.woocommerce.android.ui.products.details.ProductDetailBottomSheetBuilder.ProductDetailBottomSheetUiItem
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.details.ProductDetailViewModel.Companion.DEFAULT_ADD_NEW_PRODUCT_ID
 import com.woocommerce.android.ui.products.list.ProductListRepository
 import com.woocommerce.android.ui.products.models.ProductPropertyCard
@@ -82,6 +83,7 @@ import com.woocommerce.android.ui.products.settings.ProductVisibility
 import com.woocommerce.android.ui.products.settings.ProductVisibility.PUBLIC
 import com.woocommerce.android.ui.products.subscriptions.resetSubscriptionLengthIfThePeriodOrIntervalChanged
 import com.woocommerce.android.ui.products.tags.ProductTagsRepository
+import com.woocommerce.android.ui.products.userFacingMessage
 import com.woocommerce.android.ui.products.variations.VariationListViewModel
 import com.woocommerce.android.ui.products.variations.VariationListViewModel.ProgressDialogState
 import com.woocommerce.android.ui.products.variations.VariationListViewModel.ShowGenerateVariationsError
@@ -133,6 +135,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
+import org.wordpress.android.fluxc.store.WCProductStore.ProductError
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType
 import java.math.BigDecimal
 import java.util.Collections
@@ -657,15 +660,16 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     fun onAddFirstVariationClicked() {
-        val target = viewState.productDraft
-            ?.takeIf { it.variationEnabledAttributes.isNotEmpty() }
-            ?.let { ProductNavigationTarget.ViewProductVariations(it.remoteId) }
-            ?: ProductNavigationTarget.AddProductAttribute(isVariationCreation = true)
-
-        onEditProductCardClicked(
-            target,
-            AnalyticsEvent.PRODUCT_DETAIL_VIEW_PRODUCT_VARIANTS_TAPPED
-        )
+        val productAggregate = viewState.productAggregateDraft ?: return
+        launch {
+            val remoteProductId = saveAsDraftIfNewVariableProduct(productAggregate) ?: return@launch
+            val target = if (productAggregate.product.variationEnabledAttributes.isNotEmpty()) {
+                ProductNavigationTarget.ViewProductVariations(remoteProductId)
+            } else {
+                ProductNavigationTarget.AddProductAttribute(isVariationCreation = true)
+            }
+            onEditProductCardClicked(target, AnalyticsEvent.PRODUCT_DETAIL_VIEW_PRODUCT_VARIANTS_TAPPED)
+        }
     }
 
     /**
@@ -1062,30 +1066,32 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     /**
-     * When creating a new Variable Product, if we're about to do changes
-     * at the Attributes and Variations section, we need the Product to be
-     * represented at the Site too since attributes/variations operations
-     * requires operations with a product remote ID.
+     * Attributes and variations can only be added to a product that exists at the Site. If [productAggregate] is a new
+     * draft of a variable product, this saves it first. If that fails, the merchant sees why.
      *
-     * To be able to achieve that, this method silently pushes the new product
-     * to the site without the user noticing given that:
-     *
-     * 1. it doesn't have a valid remote ID yet
-     * 2. is of Variable type
-     * 3. is a Draft
+     * @return the remote ID of the product, or null if it couldn't be saved
      */
-    fun saveAsDraftIfNewVariableProduct() = launch {
-        viewState.productAggregateDraft
-            ?.takeIf {
-                isProductStoredAtSite.not() &&
-                    it.product.productType.isVariableProduct() &&
-                    (it.product.status == DRAFT)
-            }
-            ?.takeIf { addProduct(it).first }
-            ?.let {
+    private suspend fun saveAsDraftIfNewVariableProduct(productAggregate: ProductAggregate): Long? {
+        val isNewVariableDraft = isProductStoredAtSite.not() &&
+            productAggregate.product.productType.isVariableProduct() &&
+            productAggregate.product.status == DRAFT
+        if (!isNewVariableDraft) return productAggregate.remoteId
+
+        viewState = viewState.copy(isProgressDialogShown = true)
+        val result = addProduct(productAggregate)
+        viewState = viewState.copy(isProgressDialogShown = false)
+
+        return when (result) {
+            is AddProductResult.Success -> {
                 tracker.track(AnalyticsEvent.ADD_PRODUCT_SUCCESS)
+                result.remoteProductId
             }
-            ?: tracker.track(AnalyticsEvent.ADD_PRODUCT_FAILED)
+
+            is AddProductResult.Failure -> {
+                onAddProductFailed(result.error, productStatus = DRAFT)
+                null
+            }
+        }
     }
 
     private fun startUpdateProduct(isPublish: Boolean) {
@@ -1110,41 +1116,59 @@ class ProductDetailViewModel @Inject constructor(
             viewState = viewState.copy(isProgressDialogShown = true)
 
             launch {
-                val (isSuccess, newProductId) = addProduct(productAggregate)
+                val result = addProduct(productAggregate)
                 viewState = viewState.copy(isProgressDialogShown = false)
-                val snackbarMessage = pickAddProductRequestSnackbarText(isSuccess, productStatus)
-                triggerEvent(ShowSnackbar(snackbarMessage))
-                if (isSuccess) {
-                    if (isPublishingFirstProduct()) {
+                when (result) {
+                    is AddProductResult.Success -> {
+                        val newProductId = result.remoteProductId
                         triggerEvent(
-                            ProductNavigationTarget.ViewFirstProductCelebration(
-                                productName = productAggregate.product.name,
-                                permalink = productAggregate.product.permalink
+                            ShowSnackbar(pickAddProductRequestSnackbarText(productWasAdded = true, productStatus))
+                        )
+                        if (isPublishingFirstProduct()) {
+                            triggerEvent(
+                                ProductNavigationTarget.ViewFirstProductCelebration(
+                                    productName = productAggregate.product.name,
+                                    permalink = productAggregate.product.permalink
+                                )
                             )
-                        )
+                        }
+                        if (navArgs.source == STORE_ONBOARDING) {
+                            tracker.track(
+                                stat = AnalyticsEvent.STORE_ONBOARDING_TASK_COMPLETED,
+                                properties = mapOf(
+                                    AnalyticsTracker.ONBOARDING_TASK_KEY to AnalyticsTracker.VALUE_PRODUCTS
+                                )
+                            )
+                        }
+                        tracker.track(AnalyticsEvent.ADD_PRODUCT_SUCCESS)
+                        if (productAggregate.remoteId != newProductId) {
+                            // Assign the current uploads to the new product id
+                            mediaFileUploadHandler.assignUploadsToCreatedProduct(newProductId)
+                        }
+                        if (exitWhenDone) {
+                            triggerEvent(ProductNavigationTarget.ExitProduct)
+                        } else if (productAggregate.remoteId != newProductId) {
+                            // Restart observing image uploads using the new product id
+                            observeImageUploadEvents()
+                        }
                     }
-                    if (navArgs.source == STORE_ONBOARDING) {
-                        tracker.track(
-                            stat = AnalyticsEvent.STORE_ONBOARDING_TASK_COMPLETED,
-                            properties = mapOf(AnalyticsTracker.ONBOARDING_TASK_KEY to AnalyticsTracker.VALUE_PRODUCTS)
-                        )
-                    }
-                    tracker.track(AnalyticsEvent.ADD_PRODUCT_SUCCESS)
-                    if (productAggregate.remoteId != newProductId) {
-                        // Assign the current uploads to the new product id
-                        mediaFileUploadHandler.assignUploadsToCreatedProduct(newProductId)
-                    }
-                    if (exitWhenDone) {
-                        triggerEvent(ProductNavigationTarget.ExitProduct)
-                    } else if (productAggregate.remoteId != newProductId) {
-                        // Restart observing image uploads using the new product id
-                        observeImageUploadEvents()
-                    }
-                } else {
-                    tracker.track(AnalyticsEvent.ADD_PRODUCT_FAILED)
+                    is AddProductResult.Failure -> onAddProductFailed(result.error, productStatus)
                 }
             }
         }
+    }
+
+    private fun onAddProductFailed(error: ProductError?, productStatus: ProductStatus) {
+        val errorTitle = pickAddProductRequestSnackbarText(productWasAdded = false, productStatus)
+        error?.userFacingMessage
+            ?.let { triggerEvent(ShowSaveProductError(title = errorTitle, message = it)) }
+            ?: triggerEvent(ShowSnackbar(errorTitle))
+        tracker.track(
+            stat = AnalyticsEvent.ADD_PRODUCT_FAILED,
+            errorContext = this::class.java.simpleName,
+            errorType = error?.type?.toString(),
+            errorDescription = error?.message
+        )
     }
 
     /**
@@ -2076,13 +2100,10 @@ class ProductDetailViewModel @Inject constructor(
             triggerEvent(ProductUpdated)
             loadRemoteProduct(productAggregate.remoteId)
         } else {
-            result.second?.let {
-                if (it.canDisplayMessage) {
-                    triggerEvent(ShowUpdateProductError(it.message))
-                } else {
-                    triggerEvent(ShowSnackbar(R.string.product_detail_update_product_error))
-                }
-            } ?: triggerEvent(ShowSnackbar(R.string.product_detail_update_product_error))
+            val errorTitle = R.string.product_detail_update_product_error
+            result.second?.userFacingMessage
+                ?.let { triggerEvent(ShowSaveProductError(title = errorTitle, message = it)) }
+                ?: triggerEvent(ShowSnackbar(errorTitle))
         }
 
         viewState = viewState.copy(isProgressDialogShown = false)
@@ -2090,20 +2111,18 @@ class ProductDetailViewModel @Inject constructor(
 
     /**
      * Add a new product to the backend only if network is connected.
-     * Otherwise, an offline snackbar is displayed. Returns true only
-     * if product successfully added
+     * Otherwise, an offline snackbar is displayed.
      */
-    private suspend fun addProduct(productAggregate: ProductAggregate): Pair<Boolean, Long> {
-        if (!checkConnection()) return Pair(false, 0L)
+    private suspend fun addProduct(productAggregate: ProductAggregate): AddProductResult {
+        if (!checkConnection()) return AddProductResult.Failure()
 
         val result = productRepository.addProduct(productAggregate)
-        val (isSuccess, newProductRemoteId) = result
-        if (isSuccess) {
+        if (result is AddProductResult.Success) {
             checkLinkedProductPromo()
             viewState = viewState.copy(
                 productDraft = null
             )
-            loadRemoteProduct(newProductRemoteId)
+            loadRemoteProduct(result.remoteProductId)
         }
 
         return result
@@ -2819,7 +2838,7 @@ class ProductDetailViewModel @Inject constructor(
 
     object ProductUpdated : Event()
 
-    data class ShowUpdateProductError(val message: String) : Event()
+    data class ShowSaveProductError(@StringRes val title: Int, val message: UiString) : Event()
 
     data class TrashProduct(val productId: Long) : Event()
 
