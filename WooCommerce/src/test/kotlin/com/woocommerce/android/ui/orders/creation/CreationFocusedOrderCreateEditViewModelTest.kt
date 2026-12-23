@@ -79,6 +79,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -2340,9 +2341,14 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
                 )
             ).thenReturn(totalsSectionsState)
 
-            sut.totalsData.observeForever { }
+            whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
+                .thenReturn(Result.success(defaultOrderValue))
+            var now = 5_000L
+            whenever(cardPaymentOrderFreshness.elapsedRealtime()).thenAnswer { now }
+            whenever(wooPosSurveysNotificationScheduler.schedulePotentialUserSurveyNotification())
+                .doSuspendableAnswer { now = 20_000L }
 
-            createSut()
+            sut.totalsData.observeForever { }
 
             onMainButtonClickedCaptor.firstValue.invoke()
 
@@ -2358,35 +2364,10 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
                     KEY_FLOW to VALUE_FLOW_CREATION
                 )
             )
+            assertThat(sut.event.value).isEqualTo(
+                ShowCreatedOrder(defaultOrderValue.id, startPaymentFlow = true, orderReceivedAt = 5_000L)
+            )
         }
-    }
-
-    @Test
-    fun `when collect payment clicked, then created order is shown with its received time`() = testBlocking {
-        val onMainButtonClicked = argumentCaptor<() -> Unit>()
-        whenever(
-            totalsHelper.mapToPaymentTotalsState(
-                any(), any(), any(), any(), any(), onMainButtonClicked.capture(), any(), any(), any()
-            )
-        ).thenReturn(
-            TotalsSectionsState.Minimised(
-                orderTotal = TotalsSectionsState.OrderTotal(label = "", value = ""),
-                onExpandCollapseClicked = {},
-                onHeightChanged = {},
-            )
-        )
-        whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
-            .thenReturn(Result.success(defaultOrderValue))
-        whenever(cardPaymentOrderFreshness.elapsedRealtime()).thenReturn(5_000L)
-        var lastEvent: Event? = null
-        sut.event.observeForever { lastEvent = it }
-        sut.totalsData.observeForever { }
-
-        onMainButtonClicked.lastValue.invoke()
-
-        assertThat(lastEvent).isEqualTo(
-            ShowCreatedOrder(defaultOrderValue.id, startPaymentFlow = true, orderReceivedAt = 5_000L)
-        )
     }
 
     @Test

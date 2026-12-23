@@ -1297,10 +1297,10 @@ class OrderCreateEditViewModel @Inject constructor(
         when (mode) {
             is Mode.Creation -> {
                 trackCreateOrderButtonClick(isTablet)
-                createOrder(order) {
+                createOrder(order) { createdOrder, _ ->
                     triggerEvent(ShowSnackbar(string.order_creation_success_snackbar))
                     triggerEvent(
-                        ShowCreatedOrder(it.id, startPaymentFlow = false, isTablet = isTablet)
+                        ShowCreatedOrder(createdOrder.id, startPaymentFlow = false, isTablet = isTablet)
                     )
                 }
             }
@@ -1374,14 +1374,8 @@ class OrderCreateEditViewModel @Inject constructor(
                             }
                     )
                 }
-                createOrder(currentDraft) {
-                    triggerEvent(
-                        ShowCreatedOrder(
-                            it.id,
-                            startPaymentFlow = true,
-                            orderReceivedAt = cardPaymentOrderFreshness.elapsedRealtime()
-                        )
-                    )
+                createOrder(currentDraft) { order, receivedAt ->
+                    triggerEvent(ShowCreatedOrder(order.id, startPaymentFlow = true, orderReceivedAt = receivedAt))
                 }
             }
 
@@ -1417,7 +1411,7 @@ class OrderCreateEditViewModel @Inject constructor(
         )
     }
 
-    private fun createOrder(order: Order, onSuccess: (Order) -> Unit) {
+    private fun createOrder(order: Order, onSuccess: (order: Order, receivedAt: Long) -> Unit) {
         launch {
             viewState = viewState.copy(isProgressDialogShown = true)
             val giftCardToApply = _giftCardToApply.value
@@ -1427,9 +1421,10 @@ class OrderCreateEditViewModel @Inject constructor(
                 giftCardToApply
             ).fold(
                 onSuccess = {
+                    val receivedAt = cardPaymentOrderFreshness.elapsedRealtime()
                     trackOrderCreationSuccess()
                     wooPosSurveysNotificationScheduler.schedulePotentialUserSurveyNotification()
-                    onSuccess(it)
+                    onSuccess(it, receivedAt)
                 },
                 onFailure = {
                     trackOrderCreationFailure(it)

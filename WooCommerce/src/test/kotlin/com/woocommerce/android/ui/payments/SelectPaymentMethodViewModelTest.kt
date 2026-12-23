@@ -648,23 +648,9 @@ class SelectPaymentMethodViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given order just saved, when card reader is the first method, then its received time is passed`() =
+    fun `given order just saved, when card payment is the first method, then its received time is passed`() =
         testBlocking {
-            val viewModel = initViewModel(justSavedOrderParam)
-
-            viewModel.onBtReaderClicked()
-
-            assertCardPaymentParam(viewModel, justSavedOrderParam)
-        }
-
-    @Test
-    fun `given order just saved, when tap to pay is the first method, then its received time is passed`() =
-        testBlocking {
-            val viewModel = initViewModel(justSavedOrderParam)
-
-            viewModel.onTapToPayClicked()
-
-            assertCardPaymentParam(viewModel, justSavedOrderParam)
+            assertCardPaymentParam(justSavedOrderParam)
         }
 
     @Test
@@ -676,22 +662,20 @@ class SelectPaymentMethodViewModelTest : BaseUnitTest() {
                 { onScanToPayClicked() },
                 { onBtReaderClicked() },
                 { onTapToPayClicked() },
-            ).forEach { selectFirstMethod ->
-                val viewModel = initViewModel(justSavedOrderParam)
-                viewModel.selectFirstMethod()
-
-                viewModel.onBtReaderClicked()
-                assertCardPaymentParam(viewModel, justSavedOrderParam.copy(orderReceivedAt = null))
-
-                viewModel.onTapToPayClicked()
-                assertCardPaymentParam(viewModel, justSavedOrderParam.copy(orderReceivedAt = null))
-            }
+            ).forEach { assertCardPaymentParam(justSavedOrderParam.copy(orderReceivedAt = null), selectFirst = it) }
         }
 
     private val justSavedOrderParam = Payment(1L, Payment.PaymentType.ORDER_CREATION, orderReceivedAt = 5_000L)
 
-    private fun assertCardPaymentParam(viewModel: SelectPaymentMethodViewModel, expected: Payment) {
-        assertThat((viewModel.event.value as NavigateToCardReaderPaymentFlow).cardReaderFlowParam).isEqualTo(expected)
+    private suspend fun assertCardPaymentParam(
+        expected: Payment,
+        selectFirst: SelectPaymentMethodViewModel.() -> Unit = {},
+    ) {
+        val cardReader = initViewModel(justSavedOrderParam).apply(selectFirst).apply { onBtReaderClicked() }
+        val tapToPay = initViewModel(justSavedOrderParam).apply(selectFirst).apply { onTapToPayClicked() }
+
+        assertThat(cardReader.event.value).isEqualTo(NavigateToCardReaderPaymentFlow(expected, CardReaderType.EXTERNAL))
+        assertThat(tapToPay.event.value).isEqualTo(NavigateToCardReaderPaymentFlow(expected, CardReaderType.BUILT_IN))
     }
 
     @Test

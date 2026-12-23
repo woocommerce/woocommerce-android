@@ -114,7 +114,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
     private lateinit var getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue
     protected lateinit var feedbackRepository: FeedbackRepository
     protected lateinit var fetchProductByIdentifier: FetchProductByIdentifier
-    private lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
+    protected lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
     protected lateinit var isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported
     protected lateinit var isStoreCurrencyMatch: IsStoreCurrencyMatch
     protected lateinit var getDeletedOrderItems: GetDeletedOrderItems
