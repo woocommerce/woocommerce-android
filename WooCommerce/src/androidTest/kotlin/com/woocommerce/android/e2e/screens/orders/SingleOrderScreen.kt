@@ -53,7 +53,7 @@ class SingleOrderScreen : Screen(R.id.orderDetail_root) {
     }
 
     fun assertCustomerNote(customerNote: String): SingleOrderScreen {
-        composeUi.scrollTextIntoView(OrderDetailTestTags.ORDER_DETAIL_CONTAINER, customerNote)
+        composeUi.scrollTagIntoView(OrderDetailTestTags.ORDER_DETAIL_CONTAINER, OrderDetailTestTags.CUSTOMER_NOTE)
         check(customerNote in composeUi.waitForTag(OrderDetailTestTags.CUSTOMER_NOTE).allText().joinToString("\n")) {
             "Expected customer note '$customerNote' in the customer section"
         }
@@ -66,12 +66,12 @@ class SingleOrderScreen : Screen(R.id.orderDetail_root) {
                 assertPaymentRow(OrderDetailTestTags.PAYMENT_PRODUCTS_TOTAL, productsTotalAmount)
             }
 
-            if (shippingRaw.isNotBlank()) {
-                assertPaymentRow(OrderDetailTestTags.PAYMENT_SHIPPING_TOTAL, shippingAmount)
-            }
-
             if (feeRaw.isNotBlank()) {
                 assertPaymentRow(OrderDetailTestTags.PAYMENT_FEES_TOTAL, feeAmount)
+            }
+
+            if (shippingRaw.isNotBlank()) {
+                assertPaymentRow(OrderDetailTestTags.PAYMENT_SHIPPING_TOTAL, shippingAmount)
             }
 
             if (taxesRaw.isNotBlank()) {
@@ -100,9 +100,9 @@ class SingleOrderScreen : Screen(R.id.orderDetail_root) {
     }
 
     fun tapOnCollectPayment(): PaymentSelectionScreen {
-        composeUi.scrollTextIntoView(
+        composeUi.scrollTagIntoView(
             OrderDetailTestTags.ORDER_DETAIL_CONTAINER,
-            getTranslatedString(R.string.orderdetail_collect_payment_button),
+            OrderDetailTestTags.PAYMENT_COLLECT_PAYMENT,
         )
         composeUi.waitForTag(OrderDetailTestTags.PAYMENT_COLLECT_PAYMENT).click()
         return PaymentSelectionScreen()
