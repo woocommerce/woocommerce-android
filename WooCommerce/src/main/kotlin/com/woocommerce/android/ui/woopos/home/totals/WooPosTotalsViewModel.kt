@@ -234,7 +234,6 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun trackTapToPayUnavailableReasonIfNeeded() {
-        if (!isTapToPayAvailable.isFeatureFlagEnabled()) return
         viewModelScope.launch {
             when (val result = tapToPayAvailabilityStatus()) {
                 is TapToPayAvailabilityStatus.Result.NotAvailable ->

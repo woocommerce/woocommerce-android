@@ -5,6 +5,7 @@ import com.woocommerce.android.WooException
 import com.woocommerce.android.model.Product
 import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.variations.VariationRepository
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -50,21 +51,19 @@ class DuplicateProduct @Inject constructor(
             )
         )
 
-        val (duplicateProductSuccess, duplicatedProductRemoteId) = productDetailRepository.addProduct(newProduct)
-
-        return if (duplicateProductSuccess) {
-            if (productAggregate.product.numVariations > 0) {
-                duplicateVariations(productAggregate.product, duplicatedProductRemoteId)
+        return when (val result = productDetailRepository.addProduct(newProduct)) {
+            is AddProductResult.Success -> if (productAggregate.product.numVariations > 0) {
+                duplicateVariations(productAggregate.product, result.remoteProductId)
             } else {
-                Result.success(duplicatedProductRemoteId)
+                Result.success(result.remoteProductId)
             }
-        } else {
-            Result.failure(
+
+            is AddProductResult.Failure -> Result.failure(
                 WooException(
                     WooError(
                         GENERIC_ERROR,
                         NETWORK_ERROR,
-                        "Couldn't publish product $duplicatedProductRemoteId"
+                        "Couldn't publish product"
                     )
                 )
             )

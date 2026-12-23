@@ -8,6 +8,7 @@ sealed class WooPosParkedCartsState {
         val rows: List<Row>,
         val isRefreshing: Boolean,
         val resumingCartId: Long?,
+        val deletingCartIds: Set<Long> = emptySet(),
     ) : WooPosParkedCartsState()
 
     data class Row(

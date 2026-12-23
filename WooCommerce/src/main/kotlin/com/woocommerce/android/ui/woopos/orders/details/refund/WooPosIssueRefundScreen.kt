@@ -95,7 +95,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
@@ -929,6 +928,29 @@ private fun ContentStateHandler(
 }
 
 @Composable
+private fun ShimmerHeaderRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = WooPosSpacing.Medium.value),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerCheckbox()
+        Spacer(modifier = Modifier.width(WooPosSpacing.Large.value))
+        WooPosShimmerText(text = "Select all items", style = WooPosTypography.Caption.style)
+    }
+}
+
+@Composable
+private fun ShimmerCheckbox() {
+    WooPosShimmerBox(
+        modifier = Modifier
+            .size(WooPosIconSize.Medium.value)
+            .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
+    )
+}
+
+@Composable
 private fun ShimmerItemRow(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
@@ -936,15 +958,11 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
             .padding(vertical = WooPosSpacing.XSmall.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WooPosShimmerBox(
-            modifier = Modifier
-                .size(24.dp.toAdaptiveIconSize())
-                .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
-        )
+        ShimmerCheckbox()
         Spacer(modifier = Modifier.size(WooPosSpacing.Large.value))
         WooPosShimmerBox(
             modifier = Modifier
-                .size(56.dp.toAdaptiveIconSize())
+                .size(WooPosComponentSize.XSmall.value)
                 .clip(RoundedCornerShape(WooPosCornerRadius.Small.value))
         )
         Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
@@ -959,7 +977,7 @@ private fun ShimmerItemRow(modifier: Modifier = Modifier) {
             )
             WooPosShimmerText(
                 text = "$18.00",
-                style = WooPosTypography.BodyMedium.style,
+                style = WooPosTypography.BodySmall.style,
             )
         }
     }
@@ -1090,15 +1108,17 @@ private fun SelectItemsContent(
     val isLoading = state is WooPosRefundState.Loading
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (!isLoading) {
+        if (isLoading) {
+            ShimmerHeaderRow()
+        } else {
             ItemsHeaderRow(
                 allItemsSelected = contentState?.allItemsSelected ?: false,
                 selectedCount = contentState?.selectedItemIds?.size ?: 0,
                 onSelectAllToggled = { onEvent(WooPosRefundUIEvent.SelectAllToggled) },
                 enabled = !disableItemSelection,
             )
-            Divider()
         }
+        Divider()
 
         if (isLoading) {
             Column(
@@ -1108,9 +1128,11 @@ private fun SelectItemsContent(
                 verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
             ) {
                 repeat(4) { index ->
-                    ShimmerItemRow()
-                    if (index < 3) {
-                        Divider()
+                    Column {
+                        ShimmerItemRow()
+                        if (index < 3) {
+                            Divider()
+                        }
                     }
                 }
             }

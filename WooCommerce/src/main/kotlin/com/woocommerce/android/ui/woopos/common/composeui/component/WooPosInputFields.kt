@@ -29,9 +29,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.ui.compose.component.NullableCurrencyTextFieldValueMapper
 import com.woocommerce.android.ui.payments.changeduecalculator.CurrencyVisualTransformation
@@ -45,6 +47,7 @@ import com.woocommerce.android.util.WooLog.T
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition.LEFT
 import java.math.BigDecimal
+import kotlin.math.ceil
 
 @Composable
 fun WooPosMoneyInputField(
@@ -235,9 +238,8 @@ fun WooPosInputField(
                 maxLines = labelMaxLines,
                 softWrap = labelMaxLines > 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    labelWidth = coordinates.size.width
-                }
+                textAlign = if (contentAlignment == Alignment.Center) TextAlign.Center else null,
+                onTextLayout = { layout -> labelWidth = layout.widestLineWidth() },
             )
         }
 
@@ -265,6 +267,9 @@ fun WooPosInputField(
         )
     }
 }
+
+private fun TextLayoutResult.widestLineWidth(): Int =
+    ceil((0 until lineCount).maxOf { line -> getLineRight(line) - getLineLeft(line) }).toInt()
 
 @WooPosPreview
 @Composable

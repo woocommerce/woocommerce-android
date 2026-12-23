@@ -9,8 +9,6 @@ import com.woocommerce.android.ui.woopos.tab.WooPosLaunchabilityRefreshPolicy.Fo
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchabilityRefreshPolicy.UseCache
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchabilityRefreshPolicy.UseCacheAndRefresh
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -41,7 +39,6 @@ class WooPosCanBeLaunchedInTabTest {
     private val wooCommerceStore: WooCommerceStore = mock()
     private val getWooCorePluginStatus: WooPosGetWooCorePluginStatus = mock()
     private val isFeatureSwitchEnabled: WooPosIsFeatureSwitchEnabled = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
 
     @Rule
     @JvmField
@@ -69,7 +66,6 @@ class WooPosCanBeLaunchedInTabTest {
             wooCommerceStore = wooCommerceStore,
             getWooCorePluginStatus = getWooCorePluginStatus,
             isFeatureSwitchEnabled = isFeatureSwitchEnabled,
-            featureFlagRepository = featureFlagRepository,
             wooPosLog = mock()
         )
     }
@@ -208,19 +204,8 @@ class WooPosCanBeLaunchedInTabTest {
     }
 
     @Test
-    fun `given country outside the POS table and the all-countries flag on, when invoked, then Launchable`() =
+    fun `given country outside the POS table, when invoked, then UnsupportedCountry`() =
         runTest {
-            // There is no country to enforce and no currency to validate against.
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ALL_COUNTRIES)).thenReturn(true)
-            whenever(wooCommerceStore.getSiteSettings(siteModel)).thenReturn(settings("DE", "EUR"))
-
-            assertEquals(Launchable, sut(UseCache))
-        }
-
-    @Test
-    fun `given country outside the POS table and the flag off, when invoked, then UnsupportedCountry`() =
-        runTest {
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ALL_COUNTRIES)).thenReturn(false)
             whenever(wooCommerceStore.getSiteSettings(siteModel)).thenReturn(settings("DE", "EUR"))
 
             val result = sut(UseCache)
@@ -233,7 +218,6 @@ class WooPosCanBeLaunchedInTabTest {
     @Test
     fun `given an unsupported country read from a fresh fetch, when invoked, then the positive cache is cleared`() =
         runTest {
-            whenever(featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ALL_COUNTRIES)).thenReturn(false)
             whenever(wooCommerceStore.fetchSiteGeneralSettings(siteModel))
                 .thenReturn(WooResult(settings("DE", "EUR")))
 
