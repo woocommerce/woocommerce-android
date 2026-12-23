@@ -140,7 +140,7 @@ fun WooPosSettingsSecurityPINSetupDialog(
     } else {
         WooPosDialogWrapper(
             size = WooPosModalSize.Medium,
-            height = WooPosModalHeight.Fixed,
+            height = WooPosModalHeight.Hug,
             isVisible = isVisible,
             dialogBackgroundContentDescription = stringResource(R.string.woopos_security_setup),
             header = WooPosModalHeader.InContent,
