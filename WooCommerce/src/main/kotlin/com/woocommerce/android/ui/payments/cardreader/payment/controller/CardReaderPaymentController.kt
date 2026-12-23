@@ -50,11 +50,11 @@ import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
-import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundErrorMapper
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
@@ -125,7 +125,7 @@ class CardReaderPaymentController(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val crashLogging: CrashLogging,
     private val allowCancelledStatus: Boolean = false,
-    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness = CardPaymentOrderFreshness(),
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = CardReaderPaymentOrderFetchChecker(),
 ) {
     @OptIn(InternalCoroutinesApi::class)
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -556,7 +556,7 @@ class CardReaderPaymentController(
         val receivedAt = (paymentOrRefund as? CardReaderFlowParam.PaymentOrRefund.Payment)?.orderReceivedAt
             ?: return null
         return orderRepository.getOrderById(paymentOrRefund.orderId)
-            ?.takeIf { cardPaymentOrderFreshness.canSkipFetch(it, receivedAt) }
+            ?.takeIf { orderFetchChecker.canSkipFetch(it, receivedAt) }
     }
 
     private suspend fun fetchOrder(): Order? {

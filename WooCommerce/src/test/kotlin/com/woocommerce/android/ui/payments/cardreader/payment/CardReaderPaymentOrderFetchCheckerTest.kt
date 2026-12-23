@@ -6,8 +6,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import java.util.Date
 
-class CardPaymentOrderFreshnessTest {
-    private val sut = CardPaymentOrderFreshness()
+class CardReaderPaymentOrderFetchCheckerTest {
+    private val sut = CardReaderPaymentOrderFetchChecker()
     private val unpaidOrder = OrderTestUtils.generateTestOrder().copy(chargeId = null)
 
     @Test

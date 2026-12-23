@@ -2344,7 +2344,7 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
             whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
                 .thenReturn(Result.success(defaultOrderValue))
             var now = 5_000L
-            whenever(cardPaymentOrderFreshness.elapsedRealtime()).thenAnswer { now }
+            whenever(orderFetchChecker.elapsedRealtime()).thenAnswer { now }
             whenever(wooPosSurveysNotificationScheduler.schedulePotentialUserSurveyNotification())
                 .doSuspendableAnswer { now = 20_000L }
 

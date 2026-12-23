@@ -50,11 +50,11 @@ import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboa
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType.BUILT_IN
 import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
-import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundErrorMapper
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
@@ -140,7 +140,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     private val paymentReceiptShare: PaymentReceiptShare = mock()
     private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache = mock()
     private val crashLogging: CrashLogging = mock()
-    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness = mock()
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock()
 
     private var isTTPinProgress = false
     private val isTTPinProgressProp: KMutableProperty0<Boolean> = ::isTTPinProgress
@@ -240,7 +240,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             isTTPPaymentInProgress = isTTPinProgressProp,
             refreshProductsSignal = refreshProductsSignal,
             crashLogging = crashLogging,
-            cardPaymentOrderFreshness = cardPaymentOrderFreshness,
+            orderFetchChecker = orderFetchChecker,
         )
     }
 
@@ -455,7 +455,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     private fun givenJustSavedOrder(canSkipFetch: Boolean) {
-        whenever(cardPaymentOrderFreshness.canSkipFetch(eq(mockedOrder), eq(ORDER_RECEIVED_AT), any()))
+        whenever(orderFetchChecker.canSkipFetch(eq(mockedOrder), eq(ORDER_RECEIVED_AT), any()))
             .thenReturn(canSkipFetch)
         createController(cardReaderFlowParam = paymentParam.copy(orderReceivedAt = ORDER_RECEIVED_AT))
     }

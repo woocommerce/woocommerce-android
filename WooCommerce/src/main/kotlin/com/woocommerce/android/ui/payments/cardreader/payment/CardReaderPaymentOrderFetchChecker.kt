@@ -5,7 +5,7 @@ import com.woocommerce.android.model.Order
 import javax.inject.Inject
 
 // Only for the first payment attempt: an earlier one may have charged the order even if it appeared to fail.
-class CardPaymentOrderFreshness @Inject constructor() {
+class CardReaderPaymentOrderFetchChecker @Inject constructor() {
     fun elapsedRealtime(): Long = SystemClock.elapsedRealtime()
 
     fun canSkipFetch(order: Order, receivedAt: Long, now: Long = elapsedRealtime()): Boolean =

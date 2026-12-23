@@ -14,7 +14,7 @@ import com.woocommerce.android.model.Coupon
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam.PaymentOrRefund
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
-import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentController
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentOrRefundState
@@ -112,7 +112,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
     private val autoLock: WooPosAutoLock,
     private val accessSession: WooPosAccessSession,
-    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness,
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker,
     printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -1161,7 +1161,7 @@ class WooPosTotalsViewModel @Inject constructor(
             totalsRepository.createOrderFromCartItems(itemClickedDataList = itemClickedDataList)
                 .fold(
                     onSuccess = { order ->
-                        orderReceivedAt = cardPaymentOrderFreshness.elapsedRealtime()
+                        orderReceivedAt = orderFetchChecker.elapsedRealtime()
                         totalsAnalyticsTracker.orderSyncCompleted(timingGeneration)
                         handleCreatedOrder(order)
                     },

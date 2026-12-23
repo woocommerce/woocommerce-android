@@ -22,11 +22,11 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderType
-import com.woocommerce.android.ui.payments.cardreader.payment.CardPaymentOrderFreshness
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundErrorMapper
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentController
@@ -219,7 +219,7 @@ class WooPosTotalsViewModelTest {
 
     private val cardReaderFacade: WooPosCardReaderFacade = mock()
     private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
-    private val cardPaymentOrderFreshness: CardPaymentOrderFreshness = mock {
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock {
         on { elapsedRealtime() }.thenReturn(ORDER_RECEIVED_AT)
     }
     private val accessSession: WooPosAccessSession = mock {
@@ -4406,7 +4406,7 @@ class WooPosTotalsViewModelTest {
         effectiveReaderStatusProvider = WooPosEffectiveReaderStatusProvider(cardReaderFacade, remoteReaderSession),
         autoLock = autoLock,
         accessSession = accessSession,
-        cardPaymentOrderFreshness = cardPaymentOrderFreshness,
+        orderFetchChecker = orderFetchChecker,
         printReceiptCoordinatorFactory = printReceiptCoordinatorFactory,
     )
 }
