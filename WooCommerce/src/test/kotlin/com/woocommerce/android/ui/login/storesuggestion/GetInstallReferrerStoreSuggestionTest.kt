@@ -230,6 +230,21 @@ class GetInstallReferrerStoreSuggestionTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given store connected, when invoked, then returns suggestion and tracks qualified`() = testBlocking {
+        // GIVEN
+        givenIsJetpackConnected(Result.success(true))
+
+        // WHEN
+        val result = sut()
+
+        // THEN
+        assertThat(result).isEqualTo(
+            StoreSuggestion(siteUrl = SITE_URL, host = HOST, registrableDomain = REGISTRABLE_DOMAIN)
+        )
+        verifyTracked(result = "valid", hasSiteHost = true, campaign = CAMPAIGN, wpComLoginCheck = "qualified")
+    }
+
+    @Test
     fun `given store not connected, when invoked, then returns null and tracks not qualified`() =
         testBlocking {
             // GIVEN
