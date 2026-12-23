@@ -195,11 +195,8 @@ class LoginActivity :
         const val SITE_ADDRESS_PARAMETER = "siteAddress"
         const val EMAIL_PARAMETER = "email"
 
-        const val SITE_URL_PARAMETER = "siteUrl"
-        const val WP_COM_EMAIL_PARAMETER = "wpcomEmail"
         const val APP_LOGIN_AUTHORITY = "app-login"
         const val QR_LOGIN_AUTHORITY = "qr-login"
-        const val USERNAME_PARAMETER = "username"
     }
 
     @Inject
@@ -1309,21 +1306,18 @@ class LoginActivity :
             return
         }
         unifiedLoginTracker.setFlow(Flow.LOGIN_QR.value)
-        val siteUrl = uri.getQueryParameter(SITE_URL_PARAMETER) ?: ""
-        val wpComEmail = uri.getQueryParameter(WP_COM_EMAIL_PARAMETER) ?: ""
-        val username = uri.getQueryParameter(USERNAME_PARAMETER) ?: ""
-        when {
-            siteUrl.isNotEmpty() && wpComEmail.isNotEmpty() -> {
+        when (val payload = qrLoginPayloadParser.parse(uri.toString()) as? QrLoginPayload.AppLogin) {
+            is QrLoginPayload.AppLogin.WpComEmail -> {
                 trackAppLoginSuccess(flow = VALUE_WP_COM)
-                showAppLoginWpComEmail(siteUrl = siteUrl, wpComEmail = wpComEmail)
+                showAppLoginWpComEmail(siteUrl = payload.siteUrl, wpComEmail = payload.wpComEmail)
             }
 
-            siteUrl.isNotEmpty() && username.isNotEmpty() -> {
+            is QrLoginPayload.AppLogin.Credentials -> {
                 trackAppLoginSuccess(flow = VALUE_NO_WP_COM)
-                showAppLoginSiteCredentials(siteUrl = siteUrl, username = username)
+                showAppLoginSiteCredentials(siteUrl = payload.siteUrl, username = payload.username)
             }
 
-            else -> {
+            null -> {
                 AnalyticsTracker.track(
                     stat = AnalyticsEvent.LOGIN_MALFORMED_APP_LOGIN_LINK,
                     properties = mapOf(KEY_URL to uri.toString())
