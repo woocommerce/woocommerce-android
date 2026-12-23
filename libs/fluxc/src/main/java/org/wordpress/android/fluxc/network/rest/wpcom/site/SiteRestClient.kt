@@ -34,6 +34,7 @@ import org.wordpress.android.fluxc.network.rest.wpcom.auth.AccessToken
 import org.wordpress.android.fluxc.network.rest.wpcom.jetpacktunnel.JetpackTunnelGsonRequestBuilder
 import org.wordpress.android.fluxc.network.rest.wpcom.jetpacktunnel.JetpackTunnelGsonRequestBuilder.JetpackResponse
 import org.wordpress.android.fluxc.network.rest.wpcom.site.SiteWPComRestResponse.SitesResponse
+import org.wordpress.android.fluxc.store.SiteStore.ConnectSiteConnectionPayload
 import org.wordpress.android.fluxc.store.SiteStore.ConnectSiteInfoPayload
 import org.wordpress.android.fluxc.store.SiteStore.DesignatePrimaryDomainError
 import org.wordpress.android.fluxc.store.SiteStore.DesignatePrimaryDomainErrorType
@@ -455,6 +456,30 @@ class SiteRestClient @Inject constructor(
                     normalizedSiteUrl.wasUpgraded,
                 )
             }
+        }
+    }
+
+    @Suppress("SwallowedException")
+    suspend fun fetchConnectSiteConnectionSync(siteUrl: String): ConnectSiteConnectionPayload {
+        val normalizedSiteUrl = try {
+            httpsUrlNormalizer.normalize(siteUrl, addHttpsSchemeIfMissing = true).normalizedUrl
+        } catch (e: IllegalArgumentException) {
+            return ConnectSiteConnectionPayload(siteUrl, SiteError(INVALID_SITE))
+        }
+
+        val response = wpComGsonRequestBuilder.syncGetRequest(
+            restClient = this,
+            url = WPCOMREST.connect.site_info.connection.urlV1_1,
+            params = mapOf("url" to normalizedSiteUrl),
+            clazz = ConnectSiteConnectionResponse::class.java
+        )
+
+        return when (response) {
+            is Error -> ConnectSiteConnectionPayload(
+                normalizedSiteUrl,
+                SiteError(INVALID_SITE, response.error.getCombinedErrorMessage())
+            )
+            is Success -> ConnectSiteConnectionPayload(normalizedSiteUrl, response.data.isJetpackConnected)
         }
     }
 

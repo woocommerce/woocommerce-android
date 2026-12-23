@@ -159,6 +159,15 @@ open class SiteStore @Inject constructor(
         }
     }
 
+    data class ConnectSiteConnectionPayload(
+        val url: String,
+        val isJetpackConnected: Boolean = false
+    ) : Payload<SiteError>() {
+        constructor(url: String, error: SiteError) : this(url) {
+            this.error = error
+        }
+    }
+
     data class WPAPIDiscoveryResult @JvmOverloads constructor(
         @JvmField val connectSiteInfoApiError: String? = null,
         @JvmField val wpApiBaseUrl: String? = null
@@ -601,6 +610,12 @@ open class SiteStore @Inject constructor(
     ): ConnectSiteInfoPayload {
         return coroutineEngine.withDefaultContext(T.API, this, "Fetch Connect Site Info") {
             siteRestClient.fetchConnectSiteInfoSync(siteUrl, discoverWPAPIOnFailure)
+        }
+    }
+
+    suspend fun fetchConnectSiteConnectionSync(siteUrl: String): ConnectSiteConnectionPayload {
+        return coroutineEngine.withDefaultContext(T.API, this, "Fetch Connect Site Connection") {
+            siteRestClient.fetchConnectSiteConnectionSync(siteUrl)
         }
     }
 
