@@ -5,12 +5,6 @@ import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -54,6 +48,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundD
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.resolveFor
@@ -64,6 +59,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSta
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
+import com.woocommerce.android.ui.woopos.common.composeui.rememberVisibleAfterAppearing
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.BluetoothOff
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosReceiptPrinterConnectionState.Connected
@@ -159,7 +155,7 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
         height = WooPosModalHeight.Hug,
-        isVisible = true,
+        isVisible = rememberVisibleAfterAppearing(),
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_receipt_printer_setup_dialog_background_content_description
         ),
@@ -168,14 +164,9 @@ internal fun WooPosReceiptPrinterSetupDialogContent(
         onDismissRequest = onDismiss,
         keepBehindLock = keepBehindLock,
     ) {
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                    fadeOut(animationSpec = tween(300)) using
-                    SizeTransform(clip = false)
-            },
-            contentKey = { it::class },
+        WooPosModalStepTransition(
+            step = state,
+            stepKey = { it::class },
             label = "ReceiptPrinterSetupStateTransition",
             modifier = if (isFullScreen) {
                 Modifier.fillMaxSize()

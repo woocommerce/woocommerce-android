@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.woopos.tab
 
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
 import com.woocommerce.android.ui.woopos.common.util.WooPosCouldNotDetermineValueException
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +11,6 @@ import javax.inject.Inject
 class WooPosTabShouldBeVisible @Inject constructor(
     private val appPrefs: AppPrefs,
     private val selectedSite: SelectedSite,
-    private val isScreenSizeAllowed: WooPosIsScreenSizeAllowed,
     private val isCountryAllowed: WooPosIsCountryAllowed,
     private val wooPosLog: WooPosLogWrapper,
 ) {
@@ -22,13 +20,6 @@ class WooPosTabShouldBeVisible @Inject constructor(
 
         if (!forceRefresh && appPrefs.isPOSTabVisibleForSite(site.id)) {
             return@withContext Result.success(true)
-        }
-
-        if (!isScreenSizeAllowed()) {
-            appPrefs.clearPOSTabVisibilityForSite(site.id)
-            return@withContext Result.success(false).also {
-                wooPosLog.i("POS Tab Not visible reason: Screen size is not allowed")
-            }
         }
 
         if (!isCountryAllowed()) {

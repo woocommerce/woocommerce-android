@@ -450,7 +450,7 @@ class ProductDetailFragment :
                     ProductsCommunicationViewModel.CommunicationEvent.ProductUpdated
                 )
 
-                is ProductDetailViewModel.ShowUpdateProductError -> showUpdateProductError(event.message)
+                is ProductDetailViewModel.ShowSaveProductError -> showSaveProductError(event.title, event.message)
                 else -> event.isHandled = false
             }
         }
@@ -483,10 +483,10 @@ class ProductDetailFragment :
             .show()
     }
 
-    private fun showUpdateProductError(message: String) {
+    private fun showSaveProductError(@StringRes title: Int, message: UiString) {
         MaterialAlertDialogBuilder(requireActivity())
-            .setTitle(R.string.product_detail_update_product_error)
-            .setMessage(message)
+            .setTitle(title)
+            .setMessage(getTextOfUiString(requireContext(), message))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

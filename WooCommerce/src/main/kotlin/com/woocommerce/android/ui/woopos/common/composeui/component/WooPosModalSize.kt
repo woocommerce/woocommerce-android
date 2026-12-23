@@ -20,16 +20,15 @@ enum class WooPosModalHeight {
 
 internal val WOO_POS_MODAL_FIXED_HEIGHT = 656.dp
 
-internal object WooPosModalFixedHeightArrangement : Arrangement.Vertical {
+internal object WooPosModalActionsAtBottomArrangement : Arrangement.Vertical {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        var top = 0
-        sizes.forEachIndexed { index, size ->
-            outPositions[index] = if (index == sizes.lastIndex) {
-                top + ((totalSize - top - size) / 2).coerceAtLeast(0)
-            } else {
-                top
-            }
-            top += size
+        if (sizes.isEmpty()) return
+        val actionsIndex = sizes.lastIndex
+        var position = ((totalSize - sizes.sum()) / 2).coerceAtLeast(0)
+        for (index in 0 until actionsIndex) {
+            outPositions[index] = position
+            position += sizes[index]
         }
+        outPositions[actionsIndex] = maxOf(position, totalSize - sizes[actionsIndex])
     }
 }

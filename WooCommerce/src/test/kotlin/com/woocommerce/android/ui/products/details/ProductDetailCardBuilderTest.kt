@@ -29,6 +29,7 @@ import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 import com.woocommerce.android.ui.compose.designsystem.R as DesignSystemR
@@ -88,6 +89,22 @@ class ProductDetailCardBuilderTest : BaseUnitTest() {
             customFieldsRepository = customFieldsRepository
         )
     }
+
+    @Test
+    fun `given a variable product without variations, when tapping add variations, then start adding the first one`() =
+        testBlocking {
+            val cards = sut.buildPropertyCards(
+                ProductAggregate(ProductTestUtils.generateProduct(isVariable = true, variationIds = "[]")),
+                ""
+            )
+
+            cards.flatMap { it.properties }
+                .filterIsInstance<ProductProperty.ComplexProperty>()
+                .single { it.value == R.string.product_detail_add_variations.toString() }
+                .onClick?.invoke()
+
+            verify(viewModel).onAddFirstVariationClicked()
+        }
 
     @Test
     fun `given a product with at least one attribute, then create Attributes card`() = testBlocking {

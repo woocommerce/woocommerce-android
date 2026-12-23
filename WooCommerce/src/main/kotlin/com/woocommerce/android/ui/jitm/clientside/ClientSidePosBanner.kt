@@ -4,7 +4,7 @@ import android.content.Context
 import com.woocommerce.android.R
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.jitm.JitmMessagePathsProvider
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
+import com.woocommerce.android.ui.woopos.WooPosIsTabletScreen
 import com.woocommerce.android.util.FeatureFlag
 import com.woocommerce.android.util.FeatureFlagRepository
 import dagger.Reusable
@@ -21,7 +21,7 @@ class ClientSidePosBanner @Inject constructor(
     private val selectedSite: SelectedSite,
     private val wooStore: WooCommerceStore,
     private val featureFlagRepository: FeatureFlagRepository,
-    private val wooPosIsScreenSizeAllowed: WooPosIsScreenSizeAllowed,
+    private val wooPosIsTabletScreen: WooPosIsTabletScreen,
     private val dismissalStorage: ClientSideBannerDismissalStorage,
 ) {
     val messagePath: String = JitmMessagePathsProvider.MY_STORE
@@ -33,7 +33,7 @@ class ClientSidePosBanner @Inject constructor(
 
         val site = selectedSite.getIfExists() ?: return false
 
-        if (wooPosIsScreenSizeAllowed()) return false
+        if (wooPosIsTabletScreen()) return false
 
         if (dismissalStorage.isBannerHidden(bannerId, site)) return false
 

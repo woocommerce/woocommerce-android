@@ -27,6 +27,7 @@ import com.woocommerce.android.extensions.show
 import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.model.Product.Image
 import com.woocommerce.android.model.ProductVariation
+import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.VariantOption
 import com.woocommerce.android.ui.aztec.AztecEditorFragment
 import com.woocommerce.android.ui.base.BaseFragment
@@ -48,6 +49,7 @@ import com.woocommerce.android.ui.products.subscriptions.ProductSubscriptionFree
 import com.woocommerce.android.ui.products.variations.VariationDetailViewModel.HideImageUploadErrorSnackbar
 import com.woocommerce.android.ui.products.variations.attributes.edit.EditVariationAttributesFragment.Companion.KEY_VARIATION_ATTRIBUTES_RESULT
 import com.woocommerce.android.util.Optional
+import com.woocommerce.android.util.UiHelpers.getTextOfUiString
 import com.woocommerce.android.util.setupTabletSecondPaneToolbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
@@ -353,10 +355,10 @@ class VariationDetailFragment :
         }
     }
 
-    private fun showUpdateVariationError(message: String) {
+    private fun showUpdateVariationError(message: UiString) {
         MaterialAlertDialogBuilder(requireActivity())
             .setTitle(R.string.variation_detail_update_variation_error)
-            .setMessage(message)
+            .setMessage(getTextOfUiString(requireContext(), message))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
