@@ -37,6 +37,7 @@
 - [*] [POS] On phones, order details no longer scroll under the title, Back closes the open menu, and the buttons on Cash payment and Email receipt keep a space from the bottom edge. The list of found card readers stays in place while more readers appear [https://github.com/woocommerce/woocommerce-android/pull/17146]
 - [*] [POS] Modals with several steps change without a blank screen and fit their content on tablets, and scanner setup no longer closes when you scan after going back from the keyboard step [https://github.com/woocommerce/woocommerce-android/pull/17151]
 - [*] Orders: you can now search for coupons when adding a coupon to a new or existing order [https://github.com/woocommerce/woocommerce-android/pull/17117]
+- [*] Login: store login links with a malformed store address are now refused, and Jetpack setup always shows the address the password is sent to [https://github.com/woocommerce/woocommerce-android/pull/17165]
 
 
 26.3
