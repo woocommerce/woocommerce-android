@@ -193,6 +193,25 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         }
 
     @Test
+    fun `given stripe refuses the reader, when the tablet connects, then the tablet gets connect failed`() =
+        testBlocking {
+            // GIVEN
+            val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+            val connection = aConnection(messages)
+            stubConnectedReader()
+            stubReaderStatus(CardReaderStatus.NotConnected(errorMessage = "invalid token"))
+            val loop = launch { aSession().runProtocolLoop(connection) }
+
+            // WHEN
+            messages.send(aConnectRequest(STORE_LOCATION_ID))
+
+            // THEN
+            assertThat(sentErrorMessage(connection).code).isEqualTo("connect_failed")
+            messages.close()
+            loop.join()
+        }
+
+    @Test
     fun `given the tablet did not connect, when it asks for a payment, then no payment is created`() = testBlocking {
         // GIVEN
         val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)

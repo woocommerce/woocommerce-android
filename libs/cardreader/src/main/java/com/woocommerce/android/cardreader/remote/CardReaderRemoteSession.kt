@@ -6,6 +6,7 @@ import com.woocommerce.android.cardreader.CardReaderManager
 import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
+import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover
 import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.describeWithCauses
@@ -241,6 +242,7 @@ class CardReaderRemoteSession internal constructor(
             val reader = discoverFirstTapToPayReader()
             logWrapper.d(LOG_TAG, "Discovered ${reader.id}, connecting...")
             cardReaderManager.startConnectionToReader(reader, request.locationId)
+            requireReaderConnected()
             logWrapper.d(LOG_TAG, "Connected to reader ${reader.id}")
             reader
         }.onSuccess { reader ->
@@ -275,6 +277,21 @@ class CardReaderRemoteSession internal constructor(
             ?: throw CardReaderRemoteFailure(CardReaderRemoteError.ConnectFailed, "store location is unavailable")
         if (locationId != storeLocationId) {
             throw CardReaderRemoteFailure(CardReaderRemoteError.ConnectFailed, "location does not match the store")
+        }
+    }
+
+    private fun requireReaderConnected() {
+        when (val status = cardReaderManager.readerStatus.value) {
+            is CardReaderStatus.Connected -> Unit
+            is CardReaderStatus.NotConnected -> throw CardReaderRemoteFailure(
+                CardReaderRemoteError.ConnectFailed,
+                "reader is not connected: ${status.stripeErrorCode} ${status.errorMessage}",
+            )
+            CardReaderStatus.Connecting,
+            CardReaderStatus.Reconnecting -> throw CardReaderRemoteFailure(
+                CardReaderRemoteError.ConnectFailed,
+                "reader is not connected: $status",
+            )
         }
     }
 
