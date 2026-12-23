@@ -218,7 +218,7 @@ class OrderDetailFragment :
                 navigateBackWithResult(KEY_ORDER_ID, navArgs.orderId)
                 return
             } else if (isOrderListFragmentNotVisible() && isScreenLargerThanCompact && navArgs.startPaymentFlow) {
-                navigateBackWithResult(KEY_START_PAYMENT_FLOW, navArgs.orderId)
+                navigateBackWithResult(KEY_START_PAYMENT_FLOW, navArgs.orderId to navArgs.orderReceivedAt)
                 return
             }
         }

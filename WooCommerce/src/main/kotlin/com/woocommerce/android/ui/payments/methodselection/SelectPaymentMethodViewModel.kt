@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +97,9 @@ class SelectPaymentMethodViewModel @Inject constructor(
     private val order = _order.filterNotNull()
     private val cardReaderPaymentFlowParam
         get() = navArgs.cardReaderFlowParam as Payment
+
+    // Saved because the merchant can leave the app to share the payment link.
+    private val isAnyMethodSelected = savedState.getMutableStateFlow(KEY_IS_ANY_METHOD_SELECTED, false)
 
     init {
         checkStatus()
@@ -298,6 +302,7 @@ class SelectPaymentMethodViewModel @Inject constructor(
     }
 
     private fun handleCashPaymentClick() {
+        isAnyMethodSelected.value = true
         launch {
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_CASH)
             triggerEvent(NavigateToChangeDueCalculatorScreen(order.first()))
@@ -329,6 +334,7 @@ class SelectPaymentMethodViewModel @Inject constructor(
     }
 
     fun onSharePaymentUrlClicked() {
+        isAnyMethodSelected.value = true
         launch {
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_LINK)
             triggerEvent(SharePaymentUrl(selectedSite.get().name, order.first().paymentUrl))
@@ -343,17 +349,19 @@ class SelectPaymentMethodViewModel @Inject constructor(
     }
 
     fun onBtReaderClicked() {
+        val payment = selectCardPayment()
         launch {
             OrderDurationRecorder.recordCardPaymentStarted()
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_CARD, VALUE_CARD_READER_TYPE_EXTERNAL)
-            triggerEvent(NavigateToCardReaderPaymentFlow(cardReaderPaymentFlowParam, EXTERNAL))
+            triggerEvent(NavigateToCardReaderPaymentFlow(payment, EXTERNAL))
         }
     }
 
     fun onTapToPayClicked() {
+        val payment = selectCardPayment()
         launch {
             trackPaymentMethodSelection(VALUE_SIMPLE_PAYMENTS_COLLECT_CARD, VALUE_CARD_READER_TYPE_BUILT_IN)
-            triggerEvent(NavigateToCardReaderPaymentFlow(cardReaderPaymentFlowParam, BUILT_IN))
+            triggerEvent(NavigateToCardReaderPaymentFlow(payment, BUILT_IN))
         }
     }
 
@@ -386,6 +394,7 @@ class SelectPaymentMethodViewModel @Inject constructor(
     }
 
     fun onScanToPayClicked() {
+        isAnyMethodSelected.value = true
         launch {
             trackPaymentMethodSelection(AnalyticsTracker.VALUE_SCAN_TO_PAY_PAYMENT_FLOW)
             updateOrderStatus(Order.Status.Pending.value).collect { result ->
@@ -422,6 +431,11 @@ class SelectPaymentMethodViewModel @Inject constructor(
             delay(DELAY_MS)
             exitFlow()
         }
+    }
+
+    private fun selectCardPayment(): Payment {
+        val isFirstMethod = !isAnyMethodSelected.getAndUpdate { true }
+        return cardReaderPaymentFlowParam.run { if (isFirstMethod) this else copy(orderReceivedAt = null) }
     }
 
     private suspend fun trackPaymentMethodSelection(paymentMethodType: String, cardReaderType: String? = null) {
@@ -563,6 +577,7 @@ class SelectPaymentMethodViewModel @Inject constructor(
 
     companion object {
         private const val DELAY_MS = 1L
+        private const val KEY_IS_ANY_METHOD_SELECTED = "is_any_method_selected"
         const val UTM_CAMPAIGN = "feature_announcement_card"
         const val UTM_SOURCE = "payment_method"
         const val UTM_CONTENT = "upsell_card_readers"

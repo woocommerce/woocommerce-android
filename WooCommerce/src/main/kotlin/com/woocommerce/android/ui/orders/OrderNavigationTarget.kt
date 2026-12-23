@@ -66,6 +66,7 @@ sealed class OrderNavigationTarget : Event() {
     data class StartPaymentFlow(
         val orderId: Long,
         val paymentTypeFlow: CardReaderFlowParam.PaymentOrRefund.Payment.PaymentType,
+        val orderReceivedAt: Long? = null,
     ) : OrderNavigationTarget()
     object ViewPrintingInstructions : OrderNavigationTarget()
     data class PreviewReceipt(val billingEmail: String, val receiptUrl: String, val orderId: Long) :

@@ -54,6 +54,7 @@ import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracR
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
@@ -139,6 +140,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     private val paymentReceiptShare: PaymentReceiptShare = mock()
     private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache = mock()
     private val crashLogging: CrashLogging = mock()
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock()
 
     private var isTTPinProgress = false
     private val isTTPinProgressProp: KMutableProperty0<Boolean> = ::isTTPinProgress
@@ -238,6 +240,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             isTTPPaymentInProgress = isTTPinProgressProp,
             refreshProductsSignal = refreshProductsSignal,
             crashLogging = crashLogging,
+            orderFetchChecker = orderFetchChecker,
         )
     }
 
@@ -431,10 +434,38 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given order just saved but not collectable, when payment starts, then payment is not collected`() =
+        testBlocking {
+            givenJustSavedOrder(canSkipFetch = true)
+            whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(false)
+
+            controller.start()
+
+            verify(cardReaderManager, never()).collectPayment(any())
+        }
+
+    @Test
+    fun `given saved order is no longer fresh, when payment starts, then order is fetched`() =
+        testBlocking {
+            givenJustSavedOrder(canSkipFetch = false)
+
+            controller.start()
+
+            verify(orderRepository).fetchOrderById(ORDER_ID)
+        }
+
+    private fun givenJustSavedOrder(canSkipFetch: Boolean) {
+        whenever(orderFetchChecker.canSkipFetch(eq(mockedOrder), eq(ORDER_RECEIVED_AT), any()))
+            .thenReturn(canSkipFetch)
+        createController(cardReaderFlowParam = paymentParam.copy(orderReceivedAt = ORDER_RECEIVED_AT))
+    }
+
+    @Test
     fun `given fetching order succeeds, when payment screen shown, then order currency stored `() =
         testBlocking {
             controller.start()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderTrackingInfoKeeper).setCurrency(("GBP"))
         }
 
@@ -1313,17 +1344,21 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     @Test
     fun `given user clicks on retry and external, when payment fails and retryData are null, then flow restarted from scratch`() =
         testBlocking {
+            givenJustSavedOrder(canSkipFetch = true)
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false))
                 .thenReturn(PaymentFlowError.Generic)
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
                 flow { emit(paymentFailedWithEmptyDataForRetry) }
             }
             controller.start()
+            verify(cardReaderManager).collectPayment(any())
+            verify(orderRepository, never()).fetchOrderById(any())
             clearInvocations(cardReaderManager)
 
             (controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry!!()
             advanceUntilIdle()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderManager).collectPayment(any())
         }
 
@@ -4183,6 +4218,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
     companion object {
         private const val ORDER_ID = 1L
+        private const val ORDER_RECEIVED_AT = 5_000L
         private val siteModel = SiteModel().apply { name = "testName" }.apply { url = "testUrl.com" }
         private val DUMMY_TOTAL = BigDecimal(10.72)
         private const val DUMMY_CURRENCY_SYMBOL = "£"

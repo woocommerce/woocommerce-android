@@ -2684,6 +2684,18 @@ class CardReaderPaymentViewModelTest : BaseUnitTest() {
             verify(cardReaderManager, never()).collectPayment(any())
         }
 
+    @Test
+    fun `given order just saved, when payment screen is recreated, then order is fetched`() = testBlocking {
+        val payment = CardReaderFlowParam.PaymentOrRefund.Payment(ORDER_ID, ORDER, orderReceivedAt = 5_000L)
+        val savedState = CardReaderPaymentDialogFragmentArgs(payment, EXTERNAL).toSavedStateHandle()
+        initViewModel(EXTERNAL, savedState = savedState)
+
+        initViewModel(EXTERNAL, savedState = savedState)
+        viewModel.start()
+
+        verify(orderRepository).fetchOrderById(ORDER_ID)
+    }
+
     private fun setupViewModelForInteracRefund() {
         viewModel = CardReaderPaymentViewModel(
             interacRefundSavedState,
@@ -2720,12 +2732,11 @@ class CardReaderPaymentViewModelTest : BaseUnitTest() {
         savedStateValue: Pair<String, Any>? = null,
         cardReaderFlowParam: CardReaderFlowParam.PaymentOrRefund =
             CardReaderFlowParam.PaymentOrRefund.Payment(ORDER_ID, ORDER),
+        savedState: SavedStateHandle =
+            CardReaderPaymentDialogFragmentArgs(cardReaderFlowParam, readerType).toSavedStateHandle(),
     ) {
         viewModel = CardReaderPaymentViewModel(
-            CardReaderPaymentDialogFragmentArgs(
-                cardReaderFlowParam,
-                readerType,
-            ).toSavedStateHandle().also {
+            savedState.also {
                 if (savedStateValue != null) it[savedStateValue.first] = savedStateValue.second
             },
             cardReaderManager = cardReaderManager,

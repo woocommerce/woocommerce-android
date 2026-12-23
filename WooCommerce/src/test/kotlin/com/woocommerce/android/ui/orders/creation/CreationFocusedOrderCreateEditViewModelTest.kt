@@ -75,9 +75,11 @@ import org.junit.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -2339,9 +2341,14 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
                 )
             ).thenReturn(totalsSectionsState)
 
-            sut.totalsData.observeForever { }
+            whenever(orderCreateEditRepository.createOrUpdateOrder(any(), any(), anyOrNull()))
+                .thenReturn(Result.success(defaultOrderValue))
+            var now = 5_000L
+            whenever(orderFetchChecker.elapsedRealtime()).thenAnswer { now }
+            whenever(wooPosSurveysNotificationScheduler.schedulePotentialUserSurveyNotification())
+                .doSuspendableAnswer { now = 20_000L }
 
-            createSut()
+            sut.totalsData.observeForever { }
 
             onMainButtonClickedCaptor.firstValue.invoke()
 
@@ -2356,6 +2363,9 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
                     KEY_HAS_SHIPPING_METHOD to false,
                     KEY_FLOW to VALUE_FLOW_CREATION
                 )
+            )
+            assertThat(sut.event.value).isEqualTo(
+                ShowCreatedOrder(defaultOrderValue.id, startPaymentFlow = true, orderReceivedAt = 5_000L)
             )
         }
     }

@@ -60,6 +60,7 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
         paymentType: PaymentType,
         isTTPPaymentInProgress: KMutableProperty0<Boolean>,
         cardReaderType: CardReaderType = CardReaderType.EXTERNAL,
+        orderReceivedAt: Long? = null,
     ): CardReaderPaymentController = CardReaderPaymentController(
         cardReaderManager = cardReaderManager,
         orderRepository = orderRepository,
@@ -83,7 +84,8 @@ class WooPosCardReaderPaymentControllerFactory @Inject constructor(
         newOrderNotificationSuppressionCache = newOrderNotificationSuppressionCache,
         paymentOrRefund = PaymentOrRefund.Payment(
             orderId = orderId,
-            paymentType = paymentType
+            paymentType = paymentType,
+            orderReceivedAt = orderReceivedAt,
         ),
         cardReaderType = cardReaderType,
         isTTPPaymentInProgress = isTTPPaymentInProgress,
