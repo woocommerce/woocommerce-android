@@ -20,6 +20,7 @@ import com.woocommerce.android.cardreader.internal.payments.PaymentManager
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalApplicationDelegateWrapper
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus
+import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.cardreader.payments.RefundConfig
 import com.woocommerce.android.cardreader.payments.RefundParams
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +59,7 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
     private val softwareUpdateManager: SoftwareUpdateManager = mock()
     private val terminalListener: TerminalListenerImpl = mock {
         on { readerStatus }.thenReturn(MutableStateFlow(CardReaderStatus.NotConnected()))
+        on { cardCollectedEvents }.thenReturn(MutableSharedFlow())
     }
 
     private val supportedReaders =
@@ -340,6 +342,84 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
             assertThat(statuses).contains(CardPaymentStatus.WaitingForInput)
             assertThat(statuses.last()).isEqualTo(CardPaymentStatus.PaymentCompleted("receiptUrl"))
         }
+
+    @Test
+    fun `given Stripe reports the card more than once, when collecting payment, then CardCollected is emitted once`() =
+        testBlocking {
+            // GIVEN
+            givenStripeReportsCollectedCardTwice()
+
+            // WHEN
+            val statuses = cardReaderManager.collectPayment(
+                paymentInfo(PaymentInfo.TerminalPaymentPreparation.NONE)
+            ).toList()
+
+            // THEN
+            assertThat(statuses).containsExactly(
+                CardPaymentStatus.ProcessingPayment,
+                CardPaymentStatus.CardCollected,
+                CardPaymentStatus.CapturingPayment,
+            )
+        }
+
+    @Test
+    fun `given Stripe reports the card more than once, when retrying payment, then CardCollected is emitted once`() =
+        testBlocking {
+            // GIVEN
+            givenStripeReportsCollectedCardTwice()
+
+            // WHEN
+            val statuses = cardReaderManager.retryCollectPayment(1L, mock()).toList()
+
+            // THEN
+            assertThat(statuses).containsExactly(
+                CardPaymentStatus.ProcessingPayment,
+                CardPaymentStatus.CardCollected,
+                CardPaymentStatus.CapturingPayment,
+            )
+        }
+
+    @Test
+    fun `given terminal payment preparation, when Stripe reports the card, then CardCollected is not emitted again`() =
+        testBlocking {
+            listOf(
+                PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC,
+                PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT,
+            ).forEach { preparation ->
+                // GIVEN
+                givenStripeReportsCollectedCardTwice()
+
+                // WHEN
+                val statuses = cardReaderManager.collectPayment(paymentInfo(preparation)).toList()
+
+                // THEN
+                assertThat(statuses).describedAs(preparation.name).containsExactly(
+                    CardPaymentStatus.ProcessingPayment,
+                    CardPaymentStatus.CapturingPayment,
+                )
+            }
+        }
+
+    private fun paymentInfo(preparation: PaymentInfo.TerminalPaymentPreparation): PaymentInfo = mock {
+        on { terminalPaymentPreparation }.thenReturn(preparation)
+    }
+
+    private fun givenStripeReportsCollectedCardTwice() {
+        val cardCollectedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val payment = flow {
+            emit(CardPaymentStatus.ProcessingPayment)
+            repeat(2) {
+                cardCollectedEvents.emit(Unit)
+                // Lets the forwarded event reach the collector before the payment moves on
+                delay(1)
+            }
+            emit(CardPaymentStatus.CapturingPayment)
+        }
+        whenever(connectionManager.readerInputRequests).thenReturn(MutableSharedFlow())
+        whenever(terminalListener.cardCollectedEvents).thenReturn(cardCollectedEvents)
+        whenever(paymentManager.acceptPayment(any())).thenReturn(payment)
+        whenever(paymentManager.retryPayment(any(), any())).thenReturn(payment)
+    }
 
     // Interac Refund tests
 

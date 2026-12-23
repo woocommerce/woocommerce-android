@@ -23,6 +23,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
@@ -786,6 +787,22 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             controller.start()
 
             verify(cardReaderTrackingInfoKeeper).setPaymentMethodType("unknown")
+        }
+
+    @Test
+    fun `when card is collected, then it is tracked and payment state stays the same`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            verify(tracker).onCardCollected()
+            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
         }
 
     @Test
@@ -2723,6 +2740,23 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
                     emit(ProcessingPayment)
                     emit(paymentFailedWithValidDataForRetry)
                     emit(WaitingForInput)
+                }
+            }
+            controller.start()
+
+            controller.stop()
+
+            verify(cardReaderManager).cancelPayment(any())
+        }
+
+    @Test
+    fun `given payment failed with retry data, when a card collected event arrives afterwards, then retry data is kept`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                    emit(CardCollected)
                 }
             }
             controller.start()
