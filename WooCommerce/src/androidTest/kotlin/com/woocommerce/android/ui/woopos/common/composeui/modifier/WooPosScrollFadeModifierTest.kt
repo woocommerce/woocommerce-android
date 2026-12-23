@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -32,9 +33,9 @@ class WooPosScrollFadeModifierTest {
         // GIVEN
         val scrollState = ScrollState(initial = 0)
         composeTestRule.setContent {
-            Box(Modifier.testTag(TAG).size(100.dp).background(Color.White)) {
+            Box(Modifier.testTag(TAG).size(WooPosComponentSize.Medium.value).background(Color.White)) {
                 Box(Modifier.verticalScrollFade(scrollState, fadeHeight = 40.dp).verticalScroll(scrollState)) {
-                    Box(Modifier.fillMaxWidth().height(300.dp).background(Color.Black))
+                    Box(Modifier.fillMaxWidth().height(WooPosComponentSize.XXLarge.value).background(Color.Black))
                 }
             }
         }
