@@ -20,6 +20,7 @@ data class WooColors(
     val iconContainer: WooIconContainerToneColors,
     val overlay: WooOverlayColors,
     val alert: WooAlertColors,
+    val chart: WooChartColors,
     val palette: WooPaletteColors,
     val stateLayers: WooStateLayerColors,
     val error: Color,
@@ -116,6 +117,12 @@ data class WooAlertColors(
     val onGreen: Color,
     val blue: Color,
     val onBlue: Color,
+)
+
+@Immutable
+data class WooChartColors(
+    val series1: Color,
+    val series2: Color,
 )
 
 @Immutable

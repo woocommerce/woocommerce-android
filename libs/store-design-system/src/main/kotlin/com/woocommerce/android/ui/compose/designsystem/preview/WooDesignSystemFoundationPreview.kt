@@ -108,6 +108,8 @@ private fun ColorFoundationSection() {
         )
         ColorSwatch("alert.red", colors.alert.red, colors.alert.onRed)
         ColorSwatch("alert.orange", colors.alert.orange, colors.alert.onOrange)
+        ColorSwatch("chart.series1", colors.chart.series1, colors.palette.white)
+        ColorSwatch("chart.series2", colors.chart.series2, colors.palette.white)
         ColorSwatch("overlay.overlay20", colors.overlay.overlay20, colors.surface.default)
         ColorSwatch(
             "stateLayers.onSurface.opacity08",

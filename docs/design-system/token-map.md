@@ -97,6 +97,7 @@ Group the public API shallowly by source intent; do not collapse the source into
 | Status | Error, warning, caution, success, info, and neutral containers plus their on-container colors. |
 | Icon container | Sandstone icon box background. |
 | Alert | Red, orange, green, and blue alert ramp colors plus their on-colors. |
+| Chart | Series 1 and series 2 line colors for comparison charts. Same value in light and dark mode. |
 | Background | Stable Android compatibility group backed by the export's three `Add-Ons` roles. `onSectionVariant` aliases `onSection`; there is no fourth source token. |
 | Overlay | Export-backed overlay roles; not validated by the Color roles frame. |
 | State layer | Export-backed, mode-aware On Surface `Opacity-08`, `Opacity-10`, `Opacity-16`, and `Opacity-24` colors under `WooTheme.colors.stateLayers.onSurface`. |
@@ -168,8 +169,9 @@ When defining tokens:
 ## Public Color Source Reconciliation
 
 Every production `WooTheme.colors` field below is backed by normal `Light` / `Dark` values from
-`figma-export.json` according to the Figma export parsing rules. There are no remaining Android
-overrides. WOOMOB-3552 flagged the dark Primary Container tint ramp as inconsistent, with 08/10/16
+`figma-export.json` according to the Figma export parsing rules, except `chart.series1` and
+`chart.series2`. Those two are the only Android overrides: they come from the design file
+(WOOMOB-4791) and are not in `figma-export.json` yet. WOOMOB-3552 flagged the dark Primary Container tint ramp as inconsistent, with 08/10/16
 holding white while 24 held the container colour of the day; the refreshed export resolves that by
 aliasing all four to `Purple 90`.
 
@@ -238,6 +240,8 @@ runtime mapping.
 | `WooTheme.colors.alert.onGreen` | `Woo Theme/Alerts/On-Green` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `green`. |
 | `WooTheme.colors.alert.blue` | `Woo Theme/Alerts/Blue` | `figma-export.json` | `#1E94D0` / 100% | `#1E94D0` / 100% | No direct M3 role | production | Alert ramp color. |
 | `WooTheme.colors.alert.onBlue` | `Woo Theme/Alerts/On-Blue` | `figma-export.json` | `#FFFFFF` / 100% | `#FFFFFF` / 100% | No direct M3 role | production | Foreground for `blue`. |
+| `WooTheme.colors.chart.series1` | `Chart/Series 1` | Not in `figma-export.json` yet (design file, WOOMOB-4791) | `#0270AE` / 100% | `#0270AE` / 100% | No direct M3 role | production | First chart series line and matching checkbox. |
+| `WooTheme.colors.chart.series2` | `Chart/Series 2` | Not in `figma-export.json` yet (design file, WOOMOB-4791) | `#058D5E` / 100% | `#058D5E` / 100% | No direct M3 role | production | Second chart series line and matching checkbox. |
 | `WooTheme.colors.palette.sandstone.shade5` | `Colors/Sandstone/Sandstone-5` | `figma-export.json` | `#FBF9F6` / 100% | `#FBF9F6` / 100% | No direct M3 role | production | Public palette ramp token. |
 | `WooTheme.colors.palette.sandstone.shade10` | `Colors/Sandstone/Sandstone-10` | `figma-export.json` | `#F1EEEB` / 100% | `#F1EEEB` / 100% | No direct M3 role | production | Public palette ramp token. |
 | `WooTheme.colors.palette.sandstone.shade20` | `Colors/Sandstone/Sandstone-20` | `figma-export.json` | `#E6E2DE` / 100% | `#E6E2DE` / 100% | No direct M3 role | production | Public palette ramp token. |
