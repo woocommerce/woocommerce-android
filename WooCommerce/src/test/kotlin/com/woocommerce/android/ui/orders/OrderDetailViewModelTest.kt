@@ -46,7 +46,6 @@ import com.woocommerce.android.ui.orders.details.OrderDetailViewState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState.OrderInfo
 import com.woocommerce.android.ui.orders.details.OrderProduct
 import com.woocommerce.android.ui.orders.details.OrderProductMapper
-import com.woocommerce.android.ui.orders.details.ShippingLabelOnboardingRepository
 import com.woocommerce.android.ui.orders.details.ShippingLabelSupport
 import com.woocommerce.android.ui.orders.wooshippinglabels.GetShipments
 import com.woocommerce.android.ui.orders.wooshippinglabels.ShippingLabelSampleData
@@ -59,7 +58,6 @@ import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.util.ContinuationWrapper
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.captureValues
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
@@ -139,9 +137,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         on { getString(any()) } doAnswer { invocationOnMock -> invocationOnMock.arguments[0].toString() }
         on { getString(any(), any()) } doAnswer { invocationOnMock -> invocationOnMock.arguments[0].toString() }
     }
-    private val shippingLabelOnboardingRepository: ShippingLabelOnboardingRepository = mock {
-        on { shouldShowWcShippingBanner(any()) } doReturn false
-    }
     private val getShippingLabelSupport: GetShippingLabelSupport = mock {
         on { invoke() } doReturn ShippingLabelSupport.WCS_SUPPORTED
     }
@@ -156,7 +151,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
     private val orderProductMapper = OrderProductMapper()
     private val productDetailRepository: ProductDetailRepository = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val paymentReceiptHelper: PaymentReceiptHelper = mock {
         on { isReceiptAvailable(any()) }.thenReturn(false)
         on { getReceiptUrl(any()) }.thenReturn(Result.success("https://www.testname.com"))
@@ -188,7 +182,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         isCreateShippingLabelButtonVisible = false,
         isProductListVisible = true,
         isProductListMenuVisible = false,
-        wcShippingBannerVisible = false,
         isRefreshing = false,
         isOrderDetailSkeletonShown = false,
     )
@@ -216,7 +209,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 selectedSite,
                 paymentsFlowTracker,
                 orderDetailTracker,
-                shippingLabelOnboardingRepository,
                 getShippingLabelSupport,
                 shippingLabelRepository,
                 shippingEligibilityDataStore,
@@ -224,7 +216,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 getOrderSubscriptions,
                 orderProductMapper,
                 productDetailRepository,
-                featureFlagRepository,
                 paymentReceiptHelper,
                 analyticsTracker,
                 refreshShippingMethods,
@@ -238,7 +229,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     @Before
     fun setup() {
         doReturn(true).whenever(networkStatus).isConnected()
-        doReturn(false).whenever(featureFlagRepository).isEnabled(any())
 
         val site = SiteModel().let {
             it.id = 1
