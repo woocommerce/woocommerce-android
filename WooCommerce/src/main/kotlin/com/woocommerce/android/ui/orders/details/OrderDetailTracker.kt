@@ -101,6 +101,10 @@ class OrderDetailTracker @Inject constructor(
         trackerWrapper.track(AnalyticsEvent.PRODUCT_ADDONS_ORDER_DETAIL_VIEW_PRODUCT_ADDONS_TAPPED)
     }
 
+    fun trackAddOrderNoteTapped() {
+        trackerWrapper.track(AnalyticsEvent.ORDER_DETAIL_ADD_NOTE_BUTTON_TAPPED)
+    }
+
     fun trackProductsLoaded(orderId: Long, productTypes: String, hasAddons: Boolean) {
         trackerWrapper.track(
             stat = AnalyticsEvent.ORDER_PRODUCTS_LOADED,
