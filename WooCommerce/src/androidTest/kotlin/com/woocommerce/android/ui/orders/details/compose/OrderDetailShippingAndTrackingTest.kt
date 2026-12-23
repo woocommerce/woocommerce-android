@@ -185,10 +185,12 @@ class OrderDetailShippingAndTrackingTest {
         setLegacyLabels(listOf(unpackagedLabel()))
 
         composeTestRule.onNodeWithTag(OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE, useUnmergedTree = true)
-            .assertTextEquals(UNPACKAGED_HEADER)
-        composeTestRule.onAllNodesWithTag(OrderDetailTestTags.legacyShippingLabelPrintButton(LABEL_ID))
+            .assertTextEquals(UNPACKAGED_HEADER.uppercase())
+        composeTestRule.onNodeWithTag(OrderDetailTestTags.unpackagedProductRow(PRODUCT_ID), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(context.getString(R.string.orderdetail_shipping_label_print))
             .assertCountEquals(0)
-        composeTestRule.onAllNodesWithTag(OrderDetailTestTags.legacyShippingLabelItemsToggle(LABEL_ID))
+        composeTestRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand))
             .assertCountEquals(0)
     }
 
@@ -352,10 +354,10 @@ class OrderDetailShippingAndTrackingTest {
     }
 
     @Test
-    fun givenShipmentTrackingRow_whenDeleteSelected_thenDeleteCallbackReceivesNumber() {
+    fun givenShipmentTrackingMenu_whenDeleteSelected_thenDeleteCallbackReceivesNumber() {
         setShipmentTracking(listOf(trackingItem(trackingLink = TRACKING_LINK)))
 
-        composeTestRule.onNodeWithTag(OrderDetailTestTags.shipmentTrackingRow(TRACKING_ID), useUnmergedTree = true)
+        composeTestRule.onNodeWithTag(OrderDetailTestTags.shipmentTrackingMenu(TRACKING_ID), useUnmergedTree = true)
             .performClick()
         composeTestRule.onNodeWithText(context.getString(R.string.orderdetail_delete_tracking)).performClick()
 
@@ -363,12 +365,14 @@ class OrderDetailShippingAndTrackingTest {
     }
 
     @Test
-    fun givenShipmentTrackingWithoutLink_whenRowOpened_thenTrackShipmentOmitted() {
+    fun givenShipmentTrackingWithoutLink_whenMenuOpened_thenTrackShipmentOmitted() {
         setShipmentTracking(listOf(trackingItem(trackingLink = "")))
 
-        composeTestRule.onNodeWithTag(OrderDetailTestTags.shipmentTrackingRow(TRACKING_ID), useUnmergedTree = true)
+        composeTestRule.onNodeWithTag(OrderDetailTestTags.shipmentTrackingMenu(TRACKING_ID), useUnmergedTree = true)
             .performClick()
 
+        composeTestRule.onNodeWithText(context.getString(R.string.orderdetail_copy_tracking_number))
+            .assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.orderdetail_track_shipment))
             .assertCountEquals(0)
     }

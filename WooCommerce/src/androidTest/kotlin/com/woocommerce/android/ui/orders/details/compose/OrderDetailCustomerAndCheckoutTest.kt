@@ -163,6 +163,16 @@ class OrderDetailCustomerAndCheckoutTest {
                 hasAnyAncestor(hasTestTag(OrderDetailTestTags.CUSTOMER_SHIPPING_CHECKOUT_FIELDS)),
             useUnmergedTree = true,
         ).assertIsDisplayed()
+        composeTestRule.onAllNodes(
+            hasText("FR123", substring = true) and
+                hasAnyAncestor(hasTestTag(OrderDetailTestTags.CUSTOMER_BILLING_ADDRESS)),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
+        composeTestRule.onAllNodes(
+            hasText("4321", substring = true) and
+                hasAnyAncestor(hasTestTag(OrderDetailTestTags.CUSTOMER_SHIPPING_ADDRESS)),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
     }
 
     @Test
@@ -252,6 +262,8 @@ class OrderDetailCustomerAndCheckoutTest {
             .assertTextEquals("Dec 24")
         composeTestRule.onNodeWithTag(OrderDetailTestTags.additionalCheckoutRow(1), useUnmergedTree = true)
             .assertTextEquals("Happy holidays")
+        composeTestRule.onNodeWithText("Delivery date").assert(hasText("Dec 24"))
+        composeTestRule.onNodeWithText("Gift message").assert(hasText("Happy holidays"))
     }
 
     private fun setCustomer(

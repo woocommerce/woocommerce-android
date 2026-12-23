@@ -92,6 +92,10 @@ class OrderDetailSecondaryAndNotesTest {
         composeTestRule.onNodeWithTag(OrderDetailTestTags.shippingLineRow(2L), useUnmergedTree = true)
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(FLAT_RATE, useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText(TOTAL) and hasAnyAncestor(hasTestTag(OrderDetailTestTags.shippingLineRow(2L))),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -128,7 +132,14 @@ class OrderDetailSecondaryAndNotesTest {
 
         composeTestRule.onNodeWithTag(OrderDetailTestTags.giftCardRow(GIFT_CODE), useUnmergedTree = true)
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(GIFT_CODE, useUnmergedTree = true).assertTextEquals(GIFT_CODE)
+        composeTestRule.onNode(
+            hasText(GIFT_CODE) and hasAnyAncestor(hasTestTag(OrderDetailTestTags.giftCardRow(GIFT_CODE))),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText(TOTAL) and hasAnyAncestor(hasTestTag(OrderDetailTestTags.giftCardRow(GIFT_CODE))),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     @Test

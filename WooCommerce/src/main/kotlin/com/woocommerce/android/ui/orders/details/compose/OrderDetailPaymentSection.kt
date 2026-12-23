@@ -52,7 +52,7 @@ internal fun OrderDetailPaymentSection(
             label = stringResource(R.string.order_total),
             value = state.formattedTotal,
             valueTag = OrderDetailTestTags.PAYMENT_TOTAL,
-            emphasized = true,
+            textStyle = WooTheme.text.bodyLarge.emphasized,
         )
         WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
         OrderDetailPaidSummary(paidSummary = state.paidSummary)
@@ -108,12 +108,14 @@ private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
     if (!hasBreakdown) return
 
     val rowPadding = WooTheme.spacing.space1
+    val rowTextStyle = WooTheme.text.bodyMedium.regular
     Column(modifier = Modifier.padding(top = WooTheme.spacing.space3)) {
         if (state.showCoreBreakdown) {
             OrderDetailKeyValueRow(
                 label = stringResource(R.string.products_total),
                 value = state.formattedProductsTotal,
                 valueTag = OrderDetailTestTags.PAYMENT_PRODUCTS_TOTAL,
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
         }
@@ -123,6 +125,7 @@ private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
                 value = discount.formattedTotal,
                 valueTag = OrderDetailTestTags.PAYMENT_DISCOUNT_TOTAL,
                 supportingText = discount.itemsText.ifEmpty { null },
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
         }
@@ -132,6 +135,7 @@ private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
                 value = giftCards.formattedTotal,
                 valueTag = OrderDetailTestTags.PAYMENT_GIFT_CARD_TOTAL,
                 supportingText = giftCards.itemsText.ifEmpty { null },
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
         }
@@ -140,6 +144,7 @@ private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
                 label = stringResource(R.string.custom_amounts),
                 value = fees,
                 valueTag = OrderDetailTestTags.PAYMENT_FEES_TOTAL,
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
         }
@@ -148,12 +153,14 @@ private fun OrderDetailPaymentBreakdown(state: OrderDetailPaymentUiState) {
                 label = stringResource(R.string.shipping),
                 value = state.formattedShippingTotal,
                 valueTag = OrderDetailTestTags.PAYMENT_SHIPPING_TOTAL,
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
             OrderDetailKeyValueRow(
                 label = stringResource(R.string.taxes),
                 value = state.formattedTaxesTotal,
                 valueTag = OrderDetailTestTags.PAYMENT_TAXES_TOTAL,
+                textStyle = rowTextStyle,
                 verticalPadding = rowPadding,
             )
         }
@@ -170,7 +177,7 @@ private fun OrderDetailPaidSummary(paidSummary: OrderDetailPaidSummaryUi) {
                 label = stringResource(R.string.orderdetail_payment_paid_by_customer),
                 value = paidSummary.formattedPaidAmount,
                 valueTag = OrderDetailTestTags.PAYMENT_PAID,
-                emphasized = true,
+                textStyle = WooTheme.text.bodyLarge.emphasized,
                 verticalPadding = WooTheme.spacing.space0,
             )
             OrderDetailPaymentCaption(
@@ -200,7 +207,7 @@ private fun OrderDetailPaymentRefundSection(refundSection: OrderDetailPaymentRef
             label = stringResource(R.string.orderdetail_refunded),
             value = refunds.formattedRefundTotal,
             valueTag = OrderDetailTestTags.PAYMENT_REFUND_TOTAL,
-            emphasized = true,
+            textStyle = WooTheme.text.bodyLarge.emphasized,
         )
     }
     WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -208,7 +215,7 @@ private fun OrderDetailPaymentRefundSection(refundSection: OrderDetailPaymentRef
         label = stringResource(R.string.orderdetail_net),
         value = refundSection.formattedNewTotal,
         valueTag = OrderDetailTestTags.PAYMENT_NEW_TOTAL,
-        emphasized = true,
+        textStyle = WooTheme.text.bodyLarge.emphasized,
     )
 }
 
@@ -264,12 +271,11 @@ private fun OrderDetailPaymentRefundRow(refund: OrderDetailPaymentRefundRowUi) {
                 style = WooTheme.text.bodyLarge.emphasized,
                 color = WooTheme.colors.surface.onDefault,
                 textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
             )
         }
         Text(
             text = refund.subtitle,
-            style = WooTheme.text.bodySmall.regular,
+            style = WooTheme.text.bodyMedium.regular,
             color = WooTheme.colors.surface.onVariant,
         )
     }
@@ -283,7 +289,7 @@ private fun OrderDetailPaymentCaption(
 ) {
     Text(
         text = text,
-        style = WooTheme.text.bodySmall.regular,
+        style = WooTheme.text.bodyMedium.regular,
         color = WooTheme.colors.surface.onVariant,
         modifier = Modifier
             .fillMaxWidth()

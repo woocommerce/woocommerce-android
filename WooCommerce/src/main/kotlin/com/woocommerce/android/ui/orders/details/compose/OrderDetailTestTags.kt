@@ -131,6 +131,8 @@ object OrderDetailTestTags {
 
     fun shipmentTrackingRow(remoteTrackingId: String): String = "shipmentTrackingRow_$remoteTrackingId"
 
+    fun shipmentTrackingMenu(remoteTrackingId: String): String = "shipmentTrackingMenu_$remoteTrackingId"
+
     const val CUSTOM_AMOUNTS_CARD = "orderDetail_customAmount"
     const val CUSTOM_AMOUNTS_TITLE = "customAmounts_title"
 

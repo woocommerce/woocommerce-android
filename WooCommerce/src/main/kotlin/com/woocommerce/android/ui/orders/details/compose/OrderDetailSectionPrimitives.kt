@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.orders.details.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,14 +28,15 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.component.WooBadge
 import com.woocommerce.android.ui.compose.designsystem.component.WooBadgeDefaults
-import com.woocommerce.android.ui.compose.designsystem.component.WooDivider
 import com.woocommerce.android.ui.compose.designsystem.component.WooIconButton
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenu
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuItem
@@ -67,46 +70,35 @@ internal fun OrderDetailSectionHeader(
     title: String,
     titleTag: String,
     modifier: Modifier = Modifier,
-    inCard: Boolean = false,
     trailingIconButton: (@Composable () -> Unit)? = null,
 ) {
-    Column(
-        modifier = if (inCard) {
-            modifier.fillMaxWidth()
-        } else {
-            modifier.fillMaxWidth().background(WooTheme.colors.background.section)
-        },
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(WooTheme.colors.surface.default)
+            .heightIn(min = 48.dp)
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (trailingIconButton != null) {
+                    trailingIconButtonEndPadding
+                } else {
+                    WooTheme.padding.padding7
+                },
+                top = WooTheme.spacing.space2,
+                bottom = WooTheme.spacing.space2,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        Text(
+            text = title,
+            style = WooTheme.text.titleMedium.emphasized,
+            color = WooTheme.colors.background.onSectionVariant,
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(
-                    start = WooTheme.padding.padding7,
-                    end = if (trailingIconButton != null) {
-                        trailingIconButtonEndPadding
-                    } else {
-                        WooTheme.padding.padding7
-                    },
-                    top = WooTheme.spacing.space2,
-                    bottom = WooTheme.spacing.space2,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = WooTheme.text.titleMedium.emphasized,
-                color = if (inCard) WooTheme.colors.surface.onDefault else WooTheme.colors.background.onSectionVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag(titleTag)
-                    .semantics { heading() },
-            )
-            trailingIconButton?.invoke()
-        }
-        if (inCard) {
-            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-        }
+                .weight(1f)
+                .testTag(titleTag)
+                .semantics { heading() },
+        )
+        trailingIconButton?.invoke()
     }
 }
 
@@ -117,11 +109,10 @@ internal fun OrderDetailKeyValueRow(
     valueTag: String,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
-    emphasized: Boolean = false,
+    textStyle: TextStyle = WooTheme.text.bodyLarge.regular,
     valueColor: Color = WooTheme.colors.surface.onDefault,
     verticalPadding: Dp = WooTheme.spacing.space3,
 ) {
-    val textStyle = if (emphasized) WooTheme.text.bodyLarge.emphasized else WooTheme.text.bodyLarge.regular
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -160,6 +151,36 @@ internal fun OrderDetailKeyValueRow(
 }
 
 @Composable
+internal fun OrderDetailLabelValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    labelTag: String? = null,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space2),
+    ) {
+        Text(
+            text = label,
+            style = WooTheme.text.bodyLarge.emphasized,
+            color = WooTheme.colors.surface.onDefault,
+            modifier = if (labelTag != null) Modifier.testTag(labelTag) else Modifier,
+        )
+        SelectionContainer {
+            Text(
+                text = value,
+                style = WooTheme.text.bodyMedium.regular,
+                color = WooTheme.colors.surface.onVariant,
+                maxLines = maxLines,
+                overflow = if (maxLines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun OrderDetailExpandToggleRow(
     label: String,
     isExpanded: Boolean,
@@ -190,13 +211,13 @@ internal fun OrderDetailExpandToggleRow(
         Text(
             text = label,
             style = WooTheme.text.labelLarge.emphasized,
-            color = WooTheme.colors.primary,
+            color = WooTheme.colors.container.onSecondaryContainer,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = if (isExpanded) WooIcons.Regular.AngleUp else WooIcons.Regular.AngleDown,
             contentDescription = null,
-            tint = WooTheme.colors.primary,
+            tint = WooTheme.colors.container.onSecondaryContainer,
             modifier = Modifier.size(WooTheme.iconSize.size18),
         )
     }

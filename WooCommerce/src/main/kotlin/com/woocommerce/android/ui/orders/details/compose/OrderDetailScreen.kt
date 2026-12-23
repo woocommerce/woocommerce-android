@@ -56,7 +56,7 @@ internal fun OrderDetailScreen(
     val screenState = state.screenState
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = WooTheme.colors.background.section,
+        color = WooTheme.colors.surface.default,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             OrderDetailTopAppBar(
@@ -177,24 +177,13 @@ private fun LazyListScope.orderSummarySections(
             OrderDetailCustomAmountsSection(items = content.customAmounts)
         }
     }
+    item(key = "custom_fields") {
+        OrderDetailCustomFieldsCard(onCustomFieldsClicked = callbacks.onCustomFieldsClicked)
+    }
     if (content.shippingLines.isNotEmpty()) {
         item(key = "shipping_lines") {
             OrderDetailShippingLinesSection(items = content.shippingLines)
         }
-    }
-    val hasNoProductsOrAmounts = content.products == null &&
-        content.customAmounts.isEmpty() &&
-        content.shippingLines.isEmpty()
-    item(key = "custom_fields") {
-        OrderDetailCustomFieldsCard(
-            onCustomFieldsClicked = callbacks.onCustomFieldsClicked,
-            isStandalone = hasNoProductsOrAmounts,
-            modifier = if (hasNoProductsOrAmounts) {
-                Modifier.padding(top = WooTheme.spacing.space3)
-            } else {
-                Modifier
-            },
-        )
     }
 }
 

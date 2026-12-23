@@ -25,6 +25,7 @@ import com.woocommerce.android.ui.orders.details.OrderDetailNotesUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailPaidSummaryUi
 import com.woocommerce.android.ui.orders.details.OrderDetailPaymentUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailScreenState
+import com.woocommerce.android.ui.orders.details.OrderDetailShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailStatusUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailToolbarUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailUiState
@@ -166,6 +167,14 @@ class OrderDetailScreenTest {
                 customAmounts = listOf(
                     OrderDetailCustomAmountUi(id = 1L, name = "Gift wrap", formattedTotal = "$3.00")
                 ),
+                shippingLines = listOf(
+                    OrderDetailShippingLineUi(
+                        id = 1L,
+                        name = "Flat rate",
+                        methodName = "Flat rate",
+                        formattedTotal = "$5.00",
+                    )
+                ),
             ),
         )
 
@@ -174,6 +183,7 @@ class OrderDetailScreenTest {
             OrderDetailTestTags.ORDER_STATUS_CARD,
             OrderDetailTestTags.CUSTOM_AMOUNTS_CARD,
             OrderDetailTestTags.CUSTOM_FIELDS_CARD,
+            OrderDetailTestTags.SHIPPING_LINES_CARD,
             OrderDetailTestTags.PAYMENT_CARD,
             OrderDetailTestTags.CUSTOMER_CARD,
             OrderDetailTestTags.ATTRIBUTION_CARD,
@@ -231,7 +241,10 @@ class OrderDetailScreenTest {
         screenState = screenState,
     )
 
-    private fun contentState(customAmounts: List<OrderDetailCustomAmountUi> = emptyList()) = stateWith(
+    private fun contentState(
+        customAmounts: List<OrderDetailCustomAmountUi> = emptyList(),
+        shippingLines: List<OrderDetailShippingLineUi> = emptyList(),
+    ) = stateWith(
         OrderDetailScreenState.Content(
             sections = OrderDetailContentUiState(
                 header = OrderDetailHeaderUiState(
@@ -243,7 +256,7 @@ class OrderDetailScreenTest {
                 isAiThankYouNoteVisible = false,
                 products = null,
                 customAmounts = customAmounts,
-                shippingLines = emptyList(),
+                shippingLines = shippingLines,
                 refundedItems = null,
                 wooShippingShipments = emptyList(),
                 legacyShippingLabels = emptyList(),

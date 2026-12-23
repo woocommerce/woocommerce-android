@@ -68,7 +68,7 @@ private fun OrderDetailUnpackagedProductsCard(
         modifier = Modifier.testTag(OrderDetailTestTags.LEGACY_UNPACKAGED_CARD),
         header = {
             OrderDetailSectionHeader(
-                title = label.headerTitle,
+                title = label.headerTitle.uppercase(),
                 titleTag = OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE,
             )
         },
@@ -98,7 +98,7 @@ private fun OrderDetailPurchasedLabelCard(
         modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelCard(label.labelId)),
         header = {
             OrderDetailSectionHeader(
-                title = label.packageTitle,
+                title = label.packageTitle.uppercase(),
                 titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
                 trailingIconButton = if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
                     { LegacyShippingLabelMenu(label = label, callbacks = callbacks) }
@@ -226,25 +226,16 @@ private fun LegacyShippingLabelActiveBody(
             modifier = Modifier.size(WooTheme.iconSize.size24),
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.order_shipment_tracking_number_label),
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
-            SelectionContainer {
-                Text(
-                    text = trackingState.trackingNumber,
-                    style = WooTheme.text.bodyLarge.regular,
-                    color = WooTheme.colors.surface.onDefault,
-                )
-            }
-        }
+        OrderDetailLabelValue(
+            label = stringResource(R.string.order_shipment_tracking_number_label),
+            value = trackingState.trackingNumber,
+            modifier = Modifier.weight(1f),
+        )
         if (trackingState.trackingNumber.isNotEmpty()) {
             OrderDetailTrackingOverflowMenu(
                 trackingNumber = trackingState.trackingNumber,
                 trackingLink = trackingState.trackingLink,
-                contentDescription = stringResource(R.string.order_detail_shipment_tracking_button_contentdesc),
+                contentDescription = stringResource(R.string.more_options),
                 onCopyTrackingNumber = callbacks.onCopyTrackingNumber,
                 onTrackShipment = callbacks.onTrackShipment,
                 modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelTrackingMenu(label.labelId)),
@@ -278,11 +269,13 @@ private fun LegacyShippingLabelRefundedBody(
                 style = WooTheme.text.bodyLarge.regular,
                 color = WooTheme.colors.surface.onDefault,
             )
-            Text(
-                text = trackingState.subtitle,
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
+            SelectionContainer {
+                Text(
+                    text = trackingState.subtitle,
+                    style = WooTheme.text.bodyMedium.regular,
+                    color = WooTheme.colors.surface.onVariant,
+                )
+            }
         }
     }
 }
@@ -306,31 +299,14 @@ private fun LegacyShippingLabelDetailsPanel(label: OrderDetailShippingLabelUi.Pu
     ) {
         details.forEach { (title, value) ->
             WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-            LegacyShippingLabelDetailRow(title = title, value = value)
+            OrderDetailLabelValue(
+                label = title,
+                value = value,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
+                    .semantics(mergeDescendants = true) {},
+            )
         }
-    }
-}
-
-@Composable
-private fun LegacyShippingLabelDetailRow(
-    title: String,
-    value: String,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Text(
-            text = title,
-            style = WooTheme.text.bodySmall.regular,
-            color = WooTheme.colors.surface.onVariant,
-        )
-        Text(
-            text = value,
-            style = WooTheme.text.bodyLarge.regular,
-            color = WooTheme.colors.surface.onDefault,
-        )
     }
 }
