@@ -8,7 +8,6 @@ import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover
 import com.woocommerce.android.cardreader.connection.ReaderType
-import com.woocommerce.android.cardreader.connection.RemoteTokenChannelProvider
 import com.woocommerce.android.cardreader.describeWithCauses
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.PaymentInfo
@@ -48,7 +47,6 @@ class CardReaderRemoteSession internal constructor(
     private val logWrapper: LogWrapper,
     private val tlsServerFactory: TlsServerFactory,
     private val nsdFactory: NsdFactory,
-    private val remoteTokenProviderFactory: RemoteTokenProviderFactory,
     private val disconnectScope: CoroutineScope = defaultDisconnectScope(),
 ) {
     constructor(
@@ -61,7 +59,6 @@ class CardReaderRemoteSession internal constructor(
         logWrapper = logWrapper,
         tlsServerFactory = TlsServerFactory { CardReaderRemoteTlsServer(logWrapper) },
         nsdFactory = NsdFactory { ctx -> CardReaderRemoteNsd(ctx) },
-        remoteTokenProviderFactory = RemoteTokenProviderFactory { RemoteTokenChannelProvider() },
     )
 
     private val _state = MutableStateFlow<CardReaderRemoteSessionState>(CardReaderRemoteSessionState.Idle)
@@ -76,7 +73,6 @@ class CardReaderRemoteSession internal constructor(
     private var sessionScope: CoroutineScope? = null
     private var tlsServer: CardReaderRemoteTlsServer? = null
     private var nsdRegistration: CardReaderRemoteNsdRegistration? = null
-    private var remoteTokenProvider: RemoteTokenChannelProvider? = null
     private var connection: CardReaderRemoteConnection? = null
     private var readerWasConnected: Boolean = false
     private var useSimulatedReader: Boolean = false
@@ -196,23 +192,16 @@ class CardReaderRemoteSession internal constructor(
         logWrapper.d(LOG_TAG, "TLS accepted, starting protocol loop")
         connection = accepted
 
-        val tokenProvider = remoteTokenProviderFactory.create()
-        remoteTokenProvider = tokenProvider
-        cardReaderManager.connectionTokenProvider.useRemote(tokenProvider)
-
-        runProtocolLoop(accepted, tokenProvider)
+        runProtocolLoop(accepted)
     }
 
-    internal suspend fun runProtocolLoop(
-        accepted: CardReaderRemoteConnection,
-        tokenProvider: RemoteTokenChannelProvider,
-    ) = coroutineScope {
+    internal suspend fun runProtocolLoop(accepted: CardReaderRemoteConnection) = coroutineScope {
         val pingJob = launchHeartbeat(accepted, logWrapper)
         val collectQueue = CardReaderRemoteCollectQueue(this, logWrapper)
         try {
             accepted.receive().collect { message ->
                 logWrapper.d(LOG_TAG, "Received message: ${message::class.java.simpleName}")
-                handleMessage(message, accepted, tokenProvider, collectQueue)
+                handleMessage(message, accepted, collectQueue)
             }
         } finally {
             pingJob.cancel()
@@ -223,11 +212,10 @@ class CardReaderRemoteSession internal constructor(
     internal suspend fun handleMessage(
         message: CardReaderRemoteMessage,
         accepted: CardReaderRemoteConnection,
-        tokenProvider: RemoteTokenChannelProvider,
         collectQueue: CardReaderRemoteCollectQueue,
     ) {
         when (message) {
-            is ConnectRequest -> handleConnectRequest(message, accepted, tokenProvider)
+            is ConnectRequest -> handleConnectRequest(message, accepted)
             is CollectPaymentRequest -> collectQueue.enqueue(message.requestId) {
                 handleCollectPaymentRequest(message, accepted)
             }
@@ -242,44 +230,38 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun handleConnectRequest(
         request: ConnectRequest,
         accepted: CardReaderRemoteConnection,
-        tokenProvider: RemoteTokenChannelProvider,
-    ) = coroutineScope {
+    ) {
         logWrapper.d(LOG_TAG, "handleConnectRequest started")
-        val supplyJob = launch { tokenProvider.supply(request.connectionToken) }
-        try {
-            runCatching {
-                runCatching { cardReaderManager.disconnectReader() }
-                val reader = discoverFirstTapToPayReader()
-                logWrapper.d(LOG_TAG, "Discovered ${reader.id}, connecting...")
-                cardReaderManager.startConnectionToReader(reader, request.locationId)
-                logWrapper.d(LOG_TAG, "Connected to reader ${reader.id}")
-                reader
-            }.onSuccess { reader ->
-                readerWasConnected = true
-                logWrapper.d(LOG_TAG, "Sending ConnectAck...")
-                accepted.send(
-                    ConnectAck(
-                        requestId = request.requestId,
-                        readerSerial = reader.id,
-                        supportsCancelPayment = true,
-                    )
+        runCatching {
+            runCatching { cardReaderManager.disconnectReader() }
+            val reader = discoverFirstTapToPayReader()
+            logWrapper.d(LOG_TAG, "Discovered ${reader.id}, connecting...")
+            cardReaderManager.startConnectionToReader(reader, request.locationId)
+            logWrapper.d(LOG_TAG, "Connected to reader ${reader.id}")
+            reader
+        }.onSuccess { reader ->
+            readerWasConnected = true
+            logWrapper.d(LOG_TAG, "Sending ConnectAck...")
+            accepted.send(
+                ConnectAck(
+                    requestId = request.requestId,
+                    readerSerial = reader.id,
+                    supportsCancelPayment = true,
                 )
-                logWrapper.d(LOG_TAG, "ConnectAck sent, transitioning to WaitingForPayment")
-                _state.value = CardReaderRemoteSessionState.WaitingForPayment(tabletName = null)
-            }.onFailure { err ->
-                logWrapper.e(LOG_TAG, "Connect failed: ${err.describeWithCauses()}")
-                runCatching { cardReaderManager.disconnectReader() }
-                accepted.send(
-                    ErrorMessage(
-                        requestId = request.requestId,
-                        code = err.toCardReaderRemoteError(CardReaderRemoteError.ConnectFailed).code,
-                        description = err.describeWithCauses(),
-                    )
+            )
+            logWrapper.d(LOG_TAG, "ConnectAck sent, transitioning to WaitingForPayment")
+            _state.value = CardReaderRemoteSessionState.WaitingForPayment(tabletName = null)
+        }.onFailure { err ->
+            logWrapper.e(LOG_TAG, "Connect failed: ${err.describeWithCauses()}")
+            runCatching { cardReaderManager.disconnectReader() }
+            accepted.send(
+                ErrorMessage(
+                    requestId = request.requestId,
+                    code = err.toCardReaderRemoteError(CardReaderRemoteError.ConnectFailed).code,
+                    description = err.describeWithCauses(),
                 )
-                tlsServer?.let { _state.value = readyToPairState(it) }
-            }
-        } finally {
-            supplyJob.cancel()
+            )
+            tlsServer?.let { _state.value = readyToPairState(it) }
         }
     }
 
@@ -410,9 +392,6 @@ class CardReaderRemoteSession internal constructor(
     private suspend fun cleanupConnectionOnly() {
         runCatching { connection?.close() }
         connection = null
-        runCatching { cardReaderManager.connectionTokenProvider.useDefault() }
-        runCatching { remoteTokenProvider?.close() }
-        remoteTokenProvider = null
         if (readerWasConnected) {
             readerWasConnected = false
             runCatching { cardReaderManager.disconnectReader() }
@@ -423,17 +402,13 @@ class CardReaderRemoteSession internal constructor(
         // Capture locals first: a racing start() may have already overwritten the fields with
         // new resources, and we must close only what this session owned.
         val conn = connection
-        val tokenProv = remoteTokenProvider
         val nsd = nsdRegistration
         val tls = tlsServer
         connection = null
-        remoteTokenProvider = null
         nsdRegistration = null
         tlsServer = null
 
         runCatching { conn?.close() }
-        runCatching { cardReaderManager.connectionTokenProvider.useDefault() }
-        runCatching { tokenProv?.close() }
         runCatching { nsd?.close() }
         runCatching { tls?.close() }
         if (readerWasConnected) {
@@ -450,10 +425,6 @@ class CardReaderRemoteSession internal constructor(
 
     internal fun interface NsdFactory {
         fun create(context: Context): CardReaderRemoteNsd
-    }
-
-    internal fun interface RemoteTokenProviderFactory {
-        fun create(): RemoteTokenChannelProvider
     }
 
     data class PaymentRejection(
