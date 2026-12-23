@@ -404,6 +404,7 @@ class WooPosCardReaderConnectionController(
             logger.d("disconnect(): clearing prefs")
             appPrefsWrapper.removeLastConnectedCardReaderId()
             appPrefsWrapper.removeLastConnectedPhoneDeviceId()
+            appPrefsWrapper.removeLastConnectedPhoneFingerprint()
             clearReaderTrackingInfo()
 
             logger.d("disconnect(): stopping remote session")
@@ -573,8 +574,8 @@ class WooPosCardReaderConnectionController(
     }
 
     private fun findLastKnownPhone(phones: List<WooPosDiscoveredReader.Phone>): WooPosDiscoveredReader.Phone? {
-        val lastDeviceId = appPrefsWrapper.getLastConnectedPhoneDeviceId() ?: return null
-        return phones.find { it.deviceId == lastDeviceId }
+        val lastFingerprint = appPrefsWrapper.getLastConnectedPhoneFingerprint() ?: return null
+        return phones.find { it.fingerprintBase64 == lastFingerprint }
     }
 
     private fun continueSearching() {
@@ -650,6 +651,10 @@ class WooPosCardReaderConnectionController(
 
     private fun onPhoneRetryConnectClicked(phone: WooPosDiscoveredReader.Phone) {
         val refreshed = latestDiscoveredPhones.refreshAddressOf(phone)
+        if (refreshed.fingerprintBase64 != phone.fingerprintBase64) {
+            handleReadersFound(latestDiscoveredPhones)
+            return
+        }
         if (refreshed.port != phone.port || refreshed.host != phone.host) {
             logger.d("Retrying phone connection with a re-advertised address")
         }
@@ -666,6 +671,7 @@ class WooPosCardReaderConnectionController(
                 discoveryJob?.cancel()
                 tracker.trackConnectionSucceeded()
                 appPrefsWrapper.setLastConnectedPhoneDeviceId(phone.deviceId)
+                appPrefsWrapper.setLastConnectedPhoneFingerprint(phone.fingerprintBase64)
                 _state.value = Connected(readerName = phone.name)
             }
             is WooPosRemoteReaderSession.State.Failed -> {
@@ -675,6 +681,7 @@ class WooPosCardReaderConnectionController(
                     errorDescription = result.errorDescription,
                 )
                 appPrefsWrapper.removeLastConnectedPhoneDeviceId()
+                appPrefsWrapper.removeLastConnectedPhoneFingerprint()
                 _state.value = WooPosCardReaderConnectionState.ConnectingFailed(
                     errorMessage = result.message,
                     onRetryClicked = { onPhoneRetryConnectClicked(phone) },
