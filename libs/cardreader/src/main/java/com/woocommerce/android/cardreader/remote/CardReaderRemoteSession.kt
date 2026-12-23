@@ -61,7 +61,15 @@ class CardReaderRemoteSession internal constructor(
         cardReaderManager = cardReaderManager,
         logWrapper = logWrapper,
         storeLocationProvider = storeLocationProvider,
-        tlsServerFactory = TlsServerFactory { CardReaderRemoteTlsServer(logWrapper) },
+        tlsServerFactory = TlsServerFactory {
+            CardReaderRemoteTlsServer(
+                logWrapper = logWrapper,
+                heldCertificateFactory = CardReaderRemoteStoredCertificateFactory(
+                    directory = context.noBackupFilesDir,
+                    newCertificateFactory = CardReaderRemoteTlsServer.NEW_CERTIFICATE_FACTORY,
+                ),
+            )
+        },
         nsdFactory = NsdFactory { ctx -> CardReaderRemoteNsd(ctx) },
     )
 
