@@ -106,8 +106,10 @@ class AccountRepository @Inject constructor(
 
     suspend fun logout(): Boolean {
         if (!isUserLoggedIn()) {
-            clearLocalPINData()
-            clearWebViewData()
+            withContext(NonCancellable) {
+                clearLocalPINData()
+                clearWebViewData()
+            }
             return true
         }
 

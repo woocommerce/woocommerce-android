@@ -284,6 +284,27 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given no session, when caller is cancelled while web view data is cleared, then clearing completes`() = testBlocking {
+        // GIVEN
+        val gate = CompletableDeferred<Unit>()
+        var cleared = false
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer {
+            gate.await()
+            cleared = true
+        }
+
+        // WHEN
+        val logout = launch { repository.logout() }
+        runCurrent()
+        logout.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(cleared).isTrue()
+    }
+
+    @Test
     fun `given PIN erasure fails after sign out, when logging out, then containment is preserved`() = testBlocking {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
