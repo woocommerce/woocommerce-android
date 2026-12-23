@@ -139,7 +139,7 @@ object FileUploadUtils {
      */
     private fun fetchMedia(context: Context, mediaUri: Uri): Uri? {
         return try {
-            MediaUtils.downloadExternalMedia(context.applicationContext, mediaUri)
+            ExternalMediaCopier.copyToCache(context.applicationContext, mediaUri)
         } catch (e: IllegalStateException) {
             WooLog.e(T.MEDIA, "Can't download the file at: $mediaUri", e)
             null
