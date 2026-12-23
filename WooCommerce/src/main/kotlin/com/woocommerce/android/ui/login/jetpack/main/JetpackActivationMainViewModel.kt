@@ -29,6 +29,7 @@ import com.woocommerce.android.ui.login.jetpack.connection.JetpackActivationWebV
 import com.woocommerce.android.ui.login.jetpack.connection.JetpackActivationWebViewViewModel.ConnectionResult.Cancel
 import com.woocommerce.android.ui.login.jetpack.connection.JetpackActivationWebViewViewModel.ConnectionResult.Failure
 import com.woocommerce.android.ui.login.jetpack.connection.JetpackActivationWebViewViewModel.ConnectionResult.Success
+import com.woocommerce.android.ui.login.jetpack.toSiteDisplayAddress
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
@@ -56,7 +57,6 @@ import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.JetpackStore
 import org.wordpress.android.fluxc.utils.extensions.slashJoin
-import org.wordpress.android.util.UrlUtils
 import javax.inject.Inject
 
 @HiltViewModel
@@ -124,7 +124,7 @@ class JetpackActivationMainViewModel @Inject constructor(
     ) { currentStep, connectionStep, stepTypes, isShowingErrorState ->
         when (isShowingErrorState) {
             false -> ViewState.ProgressViewState(
-                siteUrl = UrlUtils.removeScheme(navArgs.siteUrl),
+                siteUrl = navArgs.siteUrl.toSiteDisplayAddress(),
                 isJetpackInstalled = navArgs.jetpackStatus.isJetpackInstalled,
                 steps = stepTypes.map { stepType ->
                     Step(

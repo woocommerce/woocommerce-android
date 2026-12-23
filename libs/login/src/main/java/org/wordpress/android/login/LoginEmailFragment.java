@@ -137,7 +137,7 @@ public class LoginEmailFragment extends LoginBaseFormFragment<LoginListener> imp
             case SELFHOSTED_ONLY:
                 if (!TextUtils.isEmpty(mLoginSiteUrl)) {
                     label.setText(Html.fromHtml(
-                            getString(R.string.enter_email_for_site, mLoginSiteUrl)));
+                            getString(R.string.enter_email_for_site, TextUtils.htmlEncode(mLoginSiteUrl))));
                 } else {
                     label.setText(R.string.enter_email_to_continue_wordpress_com);
                 }
@@ -146,7 +146,7 @@ public class LoginEmailFragment extends LoginBaseFormFragment<LoginListener> imp
                 if (mOptionalSiteCredsLayout) {
                     String siteAddressClean = mLoginSiteUrl.replaceFirst("^(http[s]?://)", "");
                     label.setText(Html.fromHtml(
-                            getString(R.string.enter_email_for_site, siteAddressClean)));
+                            getString(R.string.enter_email_for_site, TextUtils.htmlEncode(siteAddressClean))));
                 } else {
                     label.setText(getString(R.string.enter_email_wordpress_com));
                 }

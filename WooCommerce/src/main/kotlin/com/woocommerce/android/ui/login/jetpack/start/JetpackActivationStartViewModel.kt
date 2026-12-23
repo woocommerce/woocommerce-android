@@ -11,6 +11,7 @@ import com.woocommerce.android.model.JetpackStatus
 import com.woocommerce.android.support.help.HelpOrigin.JETPACK_INSTALLATION
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
 import com.woocommerce.android.ui.login.jetpack.main.JetpackActivationMainViewModel
+import com.woocommerce.android.ui.login.jetpack.toSiteDisplayAddress
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.NavigateToHelpScreen
@@ -42,7 +43,7 @@ class JetpackActivationStartViewModel @Inject constructor(
 
     val viewState: LiveData<JetpackActivationState> = isConnectionDismissed.map { isConnectionDismissed ->
         JetpackActivationState(
-            url = UrlUtils.removeScheme(navArgs.siteUrl),
+            url = navArgs.siteUrl.toSiteDisplayAddress(),
             faviconUrl = "${navArgs.siteUrl.trimEnd('/')}/favicon.ico",
             isJetpackInstalled = navArgs.jetpackStatus.isJetpackInstalled,
             isConnectionDismissed = isConnectionDismissed

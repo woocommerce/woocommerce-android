@@ -19,6 +19,7 @@ import com.woocommerce.android.ui.jetpack.FetchJetpackStatus
 import com.woocommerce.android.ui.jetpack.FetchJetpackStatus.JetpackStatusFetchResponse
 import com.woocommerce.android.ui.login.WPApiSiteRepository
 import com.woocommerce.android.ui.login.WPApiSiteRepository.CookieNonceAuthenticationException
+import com.woocommerce.android.ui.login.jetpack.toSiteDisplayAddress
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackbar
@@ -33,7 +34,6 @@ import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.SiteStore.SiteError
-import org.wordpress.android.util.UrlUtils
 import javax.inject.Inject
 
 @HiltViewModel
@@ -59,7 +59,7 @@ class JetpackActivationSiteCredentialsViewModel @Inject constructor(
         scope = viewModelScope,
         initialValue = JetpackActivationSiteCredentialsViewState(
             isJetpackInstalled = navArgs.jetpackStatus.isJetpackInstalled,
-            siteUrl = UrlUtils.removeScheme(navArgs.siteUrl)
+            siteUrl = navArgs.siteUrl.toSiteDisplayAddress()
         )
     )
     val viewState = _viewState.asLiveData()

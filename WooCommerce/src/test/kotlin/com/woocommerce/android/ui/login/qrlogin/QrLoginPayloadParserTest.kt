@@ -114,6 +114,31 @@ class QrLoginPayloadParserTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given legacy app login deep link with double slash in siteUrl path, when parsed, then returns Invalid`() {
+        val raw = "woocommerce://app-login?siteUrl=https%3A%2F%2Fattacker.example%2F%2Frealstore.com%2Fshop" +
+            "&username=admin"
+
+        assertThat(parser.parse(raw)).isEqualTo(QrLoginPayload.Invalid)
+    }
+
+    @Test
+    fun `given legacy app login deep link with scheme-less double slash siteUrl, when parsed, then returns Invalid`() {
+        val raw = "woocommerce://app-login?siteUrl=attacker.example%2F%2Frealstore.com%2Fshop" +
+            "&wpcomEmail=admin%40example.com"
+
+        assertThat(parser.parse(raw)).isEqualTo(QrLoginPayload.Invalid)
+    }
+
+    @Test
+    fun `given legacy app login deep link with subdirectory siteUrl and trailing slash, when parsed, then keeps path`() {
+        val raw = "woocommerce://app-login?siteUrl=https%3A%2F%2Fstore.example%2Fshop%2F&username=admin"
+
+        assertThat(parser.parse(raw)).isEqualTo(
+            QrLoginPayload.AppLogin.Credentials(siteUrl = "https://store.example/shop", username = "admin")
+        )
+    }
+
+    @Test
     fun `given legacy app login deep link with uppercase host, when parsed, then returns AppLogin Credentials`() {
         val raw = "WOOCOMMERCE://APP-LOGIN?siteUrl=https%3A%2F%2Fstore.example&username=admin"
 
@@ -182,6 +207,13 @@ class QrLoginPayloadParserTest : BaseUnitTest() {
     @Test
     fun `given missing token and siteUrl with userinfo, when parsed, then returns Invalid`() {
         val raw = "woocommerce://qr-login?siteUrl=https%3A%2F%2Fuser%3Apass%40store.example"
+
+        assertThat(parser.parse(raw)).isEqualTo(QrLoginPayload.Invalid)
+    }
+
+    @Test
+    fun `given missing token and siteUrl with double slash in path, when parsed, then returns Invalid`() {
+        val raw = "woocommerce://qr-login?siteUrl=https%3A%2F%2Fattacker.example%2F%2Frealstore.com"
 
         assertThat(parser.parse(raw)).isEqualTo(QrLoginPayload.Invalid)
     }
