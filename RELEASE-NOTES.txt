@@ -37,6 +37,7 @@
 - [*] [POS] On phones, order details no longer scroll under the title, Back closes the open menu, and the buttons on Cash payment and Email receipt keep a space from the bottom edge. The list of found card readers stays in place while more readers appear [https://github.com/woocommerce/woocommerce-android/pull/17146]
 - [*] [POS] Modals with several steps change without a blank screen and fit their content on tablets, and scanner setup no longer closes when you scan after going back from the keyboard step [https://github.com/woocommerce/woocommerce-android/pull/17151]
 - [*] Orders: you can now search for coupons when adding a coupon to a new or existing order [https://github.com/woocommerce/woocommerce-android/pull/17117]
+- [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
 
 
 26.3
