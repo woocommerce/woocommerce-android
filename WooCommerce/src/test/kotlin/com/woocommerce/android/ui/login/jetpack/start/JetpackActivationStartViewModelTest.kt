@@ -8,8 +8,10 @@ import com.woocommerce.android.model.JetpackConnectionStatus
 import com.woocommerce.android.model.JetpackSiteRegistrationStatus
 import com.woocommerce.android.model.JetpackStatus
 import com.woocommerce.android.ui.login.UnifiedLoginTracker
+import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -27,11 +29,12 @@ class JetpackActivationStartViewModelTest : BaseUnitTest() {
 
     private fun whenViewModelIsCreated(
         isJetpackInstalled: Boolean,
-        openedFromLogin: Boolean = true
+        openedFromLogin: Boolean = true,
+        siteUrl: String = SITE_URL
     ) = JetpackActivationStartViewModel(
         savedStateHandle = JetpackActivationStartFragmentArgs(
             openedFromLogin = openedFromLogin,
-            siteUrl = SITE_URL,
+            siteUrl = siteUrl,
             jetpackStatus = JetpackStatus(
                 isJetpackInstalled = isJetpackInstalled,
                 jetpackConnectionStatus = JetpackConnectionStatus.AccountNotConnected(
@@ -142,6 +145,18 @@ class JetpackActivationStartViewModelTest : BaseUnitTest() {
             step = any(),
             properties = any()
         )
+    }
+
+    @Test
+    fun `given an address with a double slash, when the screen is shown, then the real host comes first`() {
+        // WHEN
+        val viewModel = whenViewModelIsCreated(
+            isJetpackInstalled = true,
+            siteUrl = "attacker.example//realstore.com/shop"
+        )
+
+        // THEN
+        assertThat(viewModel.viewState.getOrAwaitValue().url).startsWith("attacker.example/")
     }
 
     companion object {

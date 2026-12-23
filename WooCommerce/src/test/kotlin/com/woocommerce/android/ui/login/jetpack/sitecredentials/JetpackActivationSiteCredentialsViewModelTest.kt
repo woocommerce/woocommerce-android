@@ -14,13 +14,16 @@ import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.given
 import org.mockito.kotlin.verify
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JetpackActivationSiteCredentialsViewModelTest : BaseUnitTest() {
@@ -32,7 +35,11 @@ class JetpackActivationSiteCredentialsViewModelTest : BaseUnitTest() {
 
     private lateinit var viewModel: JetpackActivationSiteCredentialsViewModel
 
-    suspend fun setUp(isJetpackInstalled: Boolean, prepareMocks: suspend () -> Unit = {}) {
+    suspend fun setUp(
+        isJetpackInstalled: Boolean,
+        siteUrl: String = this.siteUrl,
+        prepareMocks: suspend () -> Unit = {}
+    ) {
         prepareMocks()
 
         viewModel = JetpackActivationSiteCredentialsViewModel(
@@ -236,6 +243,30 @@ class JetpackActivationSiteCredentialsViewModelTest : BaseUnitTest() {
             assertThat(viewState.username).isEmpty()
             assertThat(viewState.password).isEmpty()
             assertThat(viewModel.dialogState.getOrAwaitValue()).isNull()
+        }
+
+    @Test
+    fun `given an address with a double slash, when the user continues, then the shown host is the host the login goes to`() =
+        testBlocking {
+            setUp(isJetpackInstalled = true, siteUrl = "attacker.example//realstore.com/shop") {
+                givenLoginResult(Result.failure(Exception()))
+            }
+
+            viewModel.onUsernameChanged("username")
+            viewModel.onPasswordChanged("password")
+            viewModel.onContinueClick()
+
+            val requestUrl = argumentCaptor<String>().apply {
+                verify(wpApiSiteRepository).loginAndFetchSite(capture(), any(), any())
+            }.firstValue
+            val requestHost = HttpsUrlNormalizer()
+                .normalize(requestUrl, addHttpsSchemeIfMissing = true)
+                .normalizedUrl
+                .toHttpUrl()
+                .host
+            val shownAddress = viewModel.viewState.getOrAwaitValue().siteUrl
+            assertThat(requestHost).isEqualTo("attacker.example")
+            assertThat(shownAddress).startsWith("$requestHost/")
         }
 
     private suspend fun givenLoginResult(result: Result<SiteModel>) {

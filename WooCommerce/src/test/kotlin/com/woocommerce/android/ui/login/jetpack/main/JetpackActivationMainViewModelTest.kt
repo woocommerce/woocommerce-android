@@ -70,6 +70,7 @@ class JetpackActivationMainViewModelTest : BaseUnitTest() {
 
     suspend fun setup(
         jetpackStatus: JetpackStatus,
+        siteUrl: String = this.siteUrl,
         prepareMocks: suspend () -> Unit = { }
     ) {
         prepareMocks()
@@ -385,6 +386,22 @@ class JetpackActivationMainViewModelTest : BaseUnitTest() {
 
             verify(registerDevice).kickoff(RegisterDevice.Trigger.LOGIN_SUCCESS)
             assertThat(event).isEqualTo(GoToStore)
+        }
+
+    @Test
+    fun `given an address with a double slash, when showing progress, then the real host comes first`() =
+        testBlocking {
+            val doubleSlashUrl = "attacker.example//realstore.com/shop"
+            setup(
+                jetpackStatus = createJetpackStatus(isJetpackInstalled = true, supportsConnectionApi = true),
+                siteUrl = doubleSlashUrl
+            ) {
+                whenever(jetpackActivationRepository.getSiteByUrl(doubleSlashUrl)).thenReturn(site)
+            }
+
+            val state = viewModel.viewState.getOrAwaitValue()
+
+            assertThat((state as ProgressViewState).siteUrl).isEqualTo("attacker.example//realstore.com/shop")
         }
 
     private fun createJetpackStatus(
