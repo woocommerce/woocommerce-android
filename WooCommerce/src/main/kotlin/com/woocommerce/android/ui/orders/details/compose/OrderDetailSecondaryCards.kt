@@ -1,5 +1,8 @@
 package com.woocommerce.android.ui.orders.details.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,7 +96,7 @@ internal fun OrderDetailCustomAmountsSection(
                     )
                     Text(
                         text = stringResource(R.string.custom_amounts),
-                        style = WooTheme.text.bodySmall.regular,
+                        style = WooTheme.text.bodyMedium.regular,
                         color = WooTheme.colors.surface.onVariant,
                     )
                 }
@@ -146,7 +149,7 @@ internal fun OrderDetailShippingLinesSection(
                     item.methodName?.let { methodName ->
                         Text(
                             text = methodName,
-                            style = WooTheme.text.bodySmall.regular,
+                            style = WooTheme.text.bodyMedium.regular,
                             color = WooTheme.colors.surface.onVariant,
                         )
                     }
@@ -172,7 +175,7 @@ internal fun OrderDetailSubscriptionsSection(
         modifier = modifier.testTag(OrderDetailTestTags.SUBSCRIPTIONS_CARD),
         header = {
             OrderDetailSectionHeader(
-                title = stringResource(R.string.order_subscription),
+                title = stringResource(R.string.order_subscription).uppercase(),
                 titleTag = OrderDetailTestTags.SUBSCRIPTIONS_TITLE,
             )
         },
@@ -204,7 +207,7 @@ private fun OrderDetailSubscriptionRow(item: OrderDetailSubscriptionUi) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = item.title,
-                style = WooTheme.text.bodyLarge.emphasized,
+                style = WooTheme.text.bodyLarge.regular,
                 color = WooTheme.colors.surface.onDefault,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -213,7 +216,7 @@ private fun OrderDetailSubscriptionRow(item: OrderDetailSubscriptionUi) {
             Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
             Text(
                 text = item.formattedTotalWithPeriod,
-                style = WooTheme.text.bodyLarge.regular,
+                style = WooTheme.text.bodyLarge.emphasized,
                 color = WooTheme.colors.surface.onDefault,
                 textAlign = TextAlign.End,
             )
@@ -252,7 +255,7 @@ internal fun OrderDetailGiftCardsSection(
         modifier = modifier.testTag(OrderDetailTestTags.GIFT_CARDS_CARD),
         header = {
             OrderDetailSectionHeader(
-                title = stringResource(R.string.order_gift_card),
+                title = stringResource(R.string.order_gift_card).uppercase(),
                 titleTag = OrderDetailTestTags.GIFT_CARDS_TITLE,
             )
         },
@@ -308,8 +311,12 @@ internal fun OrderDetailAttributionSection(
         )
         if (state.hasAdditionalDetails) {
             var isDetailsExpanded by rememberSaveable { mutableStateOf(false) }
-            if (isDetailsExpanded) {
-                OrderDetailAttributionDetailRows(state = state)
+            AnimatedVisibility(
+                visible = isDetailsExpanded,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+            ) {
+                Column { OrderDetailAttributionDetailRows(state = state) }
             }
             WooDivider()
             OrderDetailExpandToggleRow(

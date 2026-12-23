@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -286,25 +285,16 @@ private fun WooShippingPurchasedFooter(
             modifier = Modifier.size(WooTheme.iconSize.size24),
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.order_shipment_tracking_number),
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
-            SelectionContainer {
-                Text(
-                    text = shipment.trackingNumber,
-                    style = WooTheme.text.bodyLarge.regular,
-                    color = WooTheme.colors.surface.onDefault,
-                )
-            }
-        }
+        OrderDetailLabelValue(
+            label = stringResource(R.string.order_shipment_tracking_number_label),
+            value = shipment.trackingNumber,
+            modifier = Modifier.weight(1f),
+        )
         if (shipment.trackingNumber.isNotEmpty()) {
             OrderDetailTrackingOverflowMenu(
                 trackingNumber = shipment.trackingNumber,
                 trackingLink = shipment.trackingLink,
-                contentDescription = stringResource(R.string.order_detail_shipment_tracking_button_contentdesc),
+                contentDescription = stringResource(R.string.more_options),
                 onCopyTrackingNumber = callbacks.onCopyTrackingNumber,
                 onTrackShipment = callbacks.onTrackShipment,
                 modifier = Modifier.testTag(OrderDetailTestTags.wooShippingTrackingMenu(shipment.localId)),

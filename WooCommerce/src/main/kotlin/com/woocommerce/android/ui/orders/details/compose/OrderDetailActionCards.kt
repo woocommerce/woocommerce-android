@@ -24,20 +24,18 @@ import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 internal fun OrderDetailCustomFieldsCard(
     onCustomFieldsClicked: () -> Unit,
     modifier: Modifier = Modifier,
-    isStandalone: Boolean = false,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_FIELDS_CARD)) {
+    OrderDetailSectionCard(
+        modifier = modifier
+            .padding(top = WooTheme.spacing.space3)
+            .testTag(OrderDetailTestTags.CUSTOM_FIELDS_CARD),
+    ) {
         WooOutlinedButton(
             text = stringResource(R.string.orderdetail_custom_fields),
             onClick = onCustomFieldsClicked,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = WooTheme.padding.padding7,
-                    end = WooTheme.padding.padding7,
-                    top = if (isStandalone) WooTheme.spacing.space4 else WooTheme.spacing.space2,
-                    bottom = WooTheme.spacing.space4,
-                )
+                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4)
                 .testTag(OrderDetailTestTags.CUSTOM_FIELDS_BUTTON),
             leadingIcon = {
                 Icon(imageVector = WooIcons.Regular.Pen, contentDescription = null)

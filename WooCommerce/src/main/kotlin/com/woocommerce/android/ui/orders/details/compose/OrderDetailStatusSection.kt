@@ -59,6 +59,7 @@ internal fun OrderDetailStatusSection(
                         .testTag(OrderDetailTestTags.ORDER_STATUS_SUBTITLE),
                 )
                 if (header.isPosOrder) {
+                    Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
                     OrderDetailPosBadge(modifier = Modifier.testTag(OrderDetailTestTags.ORDER_STATUS_POS_TAG))
                 }
             }

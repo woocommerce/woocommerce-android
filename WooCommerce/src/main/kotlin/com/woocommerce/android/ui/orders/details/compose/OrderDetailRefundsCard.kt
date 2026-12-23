@@ -31,7 +31,7 @@ internal fun OrderDetailRefundsCard(
         modifier = modifier.testTag(OrderDetailTestTags.REFUNDS_CARD),
         header = {
             OrderDetailSectionHeader(
-                title = state.title,
+                title = state.title.uppercase(),
                 titleTag = OrderDetailTestTags.REFUNDS_TITLE,
             )
         },
@@ -74,7 +74,6 @@ internal fun OrderDetailRefundsCard(
                     style = WooTheme.text.bodyLarge.emphasized,
                     color = WooTheme.colors.surface.onDefault,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
                 )
             }
         }
