@@ -183,12 +183,12 @@ class CardReaderRemoteSession internal constructor(
 
         while (currentCoroutineContext().isActive) {
             try {
-                acceptAndRunProtocolLoop(server)
+                val accepted = acceptOrNullOnTimeout(server) ?: continue
+                connection = accepted
+                runProtocolLoopUntilDisconnected(accepted)
                 logWrapper.d(LOG_TAG, "Tablet disconnected, resetting to ready-to-pair")
                 cleanupConnectionOnly()
                 _state.value = readyToPairState(server)
-            } catch (e: SocketTimeoutException) {
-                logWrapper.d(LOG_TAG, "Waiting for tablet to connect: ${e.message}")
             } catch (e: SocketException) {
                 // Server socket was closed externally (typically stop() during shutdown).
                 // Exit the loop gracefully so cleanup runs without an Error state.
@@ -198,13 +198,23 @@ class CardReaderRemoteSession internal constructor(
         }
     }
 
-    private suspend fun acceptAndRunProtocolLoop(server: CardReaderRemoteTlsServer) {
+    private suspend fun acceptOrNullOnTimeout(server: CardReaderRemoteTlsServer): CardReaderRemoteConnection? {
         logWrapper.d(LOG_TAG, "Waiting for TLS accept...")
-        val accepted = server.acceptOne()
-        logWrapper.d(LOG_TAG, "TLS accepted, starting protocol loop")
-        connection = accepted
+        return try {
+            server.acceptOne()
+        } catch (e: SocketTimeoutException) {
+            logWrapper.d(LOG_TAG, "Waiting for tablet to connect: ${e.message}")
+            null
+        }
+    }
 
-        runProtocolLoop(accepted)
+    private suspend fun runProtocolLoopUntilDisconnected(accepted: CardReaderRemoteConnection) {
+        logWrapper.d(LOG_TAG, "TLS accepted, starting protocol loop")
+        try {
+            runProtocolLoop(accepted)
+        } catch (e: SocketTimeoutException) {
+            logWrapper.d(LOG_TAG, "Tablet connection timed out: ${e.message}")
+        }
     }
 
     internal suspend fun runProtocolLoop(accepted: CardReaderRemoteConnection) = coroutineScope {

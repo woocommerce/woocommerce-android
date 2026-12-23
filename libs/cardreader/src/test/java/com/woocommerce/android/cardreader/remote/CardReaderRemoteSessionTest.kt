@@ -20,9 +20,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
@@ -32,6 +34,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
+import java.net.SocketTimeoutException
 
 @ExperimentalCoroutinesApi
 class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
@@ -228,6 +231,40 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         loop.join()
     }
 
+    @Test
+    fun `given a connected tablet timed out, when the next one asks for a payment, then it is rejected`() =
+        testBlocking {
+            // GIVEN
+            stubConnectedReader()
+            val timedOutMessages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+            timedOutMessages.send(aConnectRequest(STORE_LOCATION_ID))
+            timedOutMessages.close(SocketTimeoutException("Read timed out"))
+            val nextMessages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+            nextMessages.send(aCollectRequest("collect-1"))
+            val nextConnection = aConnection(nextMessages)
+            val connections = ArrayDeque(listOf(aConnection(timedOutMessages), nextConnection))
+            val server: CardReaderRemoteTlsServer = mock {
+                on { fingerprint } doReturn "AB4F"
+                on { acceptOne() } doSuspendableAnswer {
+                    connections.removeFirstOrNull() ?: awaitCancellation()
+                }
+            }
+            val nsd: CardReaderRemoteNsd = mock {
+                on { advertise(any(), any(), any(), any(), anyOrNull(), any()) } doReturn
+                    CardReaderRemoteNsdRegistration("service") {}
+            }
+            val session = aSession(tlsServerFactory = { server }, nsdFactory = { nsd })
+
+            // WHEN
+            session.start(this, siteHash = "site", siteUrlHash = null, deviceId = "device")
+            runCurrent()
+
+            // THEN
+            assertThat(sentErrorMessage(nextConnection).code).isEqualTo("collect_failed")
+            verify(cardReaderManager, never()).createPaymentIntent(any())
+            session.stop()
+        }
+
     private suspend fun stubConnectedReader() {
         val reader: CardReader = mock { on { id } doReturn "reader-serial" }
         whenever(cardReaderManager.discoverReaders(any(), any()))
@@ -273,13 +310,16 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         on { receive() } doReturn messages.receiveAsFlow()
     }
 
-    private fun aSession() = CardReaderRemoteSession(
+    private fun aSession(
+        tlsServerFactory: CardReaderRemoteSession.TlsServerFactory = mock(),
+        nsdFactory: CardReaderRemoteSession.NsdFactory = mock(),
+    ) = CardReaderRemoteSession(
         context = mock(),
         cardReaderManager = cardReaderManager,
         logWrapper = logWrapper,
         storeLocationProvider = { STORE_LOCATION_ID },
-        tlsServerFactory = mock(),
-        nsdFactory = mock(),
+        tlsServerFactory = tlsServerFactory,
+        nsdFactory = nsdFactory,
     )
 
     private fun aConnectRequest(locationId: String) = ConnectRequest(
