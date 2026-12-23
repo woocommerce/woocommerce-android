@@ -641,7 +641,11 @@ class PaymentsHubViewModelTest : BaseUnitTest() {
         testBlocking {
             // GIVEN
             whenever(cardReaderChecker.getOnboardingState()).thenReturn(
-                mock<CardReaderOnboardingState.OnboardingCompleted>()
+                CardReaderOnboardingState.OnboardingCompleted(
+                    preferredPlugin = PluginType.WOOCOMMERCE_PAYMENTS,
+                    version = "1.0",
+                    countryCode = "US",
+                )
             )
 
             // WHEN
