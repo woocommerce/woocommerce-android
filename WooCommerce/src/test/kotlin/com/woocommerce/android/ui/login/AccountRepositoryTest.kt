@@ -16,6 +16,7 @@ import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
@@ -88,6 +89,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         on { clearAll(any()) } doReturn Result.success(Unit)
     }
     private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
+    private val clearWebViewData: ClearWebViewData = mock()
     private val rateLimiter: WooPosLocalRateLimiter = mock {
         on { clearAllAttempts(any()) } doReturn Result.success(Unit)
     }
@@ -123,6 +125,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         loggedOutFeatureFlagsFetcher = loggedOutFeatureFlagsFetcher,
         notificationMessageHandler = notificationMessageHandler,
         applicationPasswordsStore = applicationPasswordsStore,
+        clearWebViewData = clearWebViewData,
     )
 
     @Test
@@ -206,6 +209,59 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
+    fun `when logging out without a session, then web view data is cleared`() = testBlocking {
+        // WHEN
+        assertThat(repository.logout()).isTrue()
+
+        // THEN
+        verify(clearWebViewData).invoke()
+    }
+
+    @Test
+    fun `given wp-com session, when logging out, then logout waits for web view data to be cleared`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        val gate = CompletableDeferred<Unit>()
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer { gate.await() }
+
+        // WHEN
+        val result = async { repository.logout() }
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(result.isCompleted).isFalse()
+        verify(selectedSite, never()).reset()
+        gate.complete(Unit)
+        assertThat(result.await()).isTrue()
+        verify(selectedSite).reset()
+    }
+
+    @Test
+    fun `given application passwords session, when logging out, then web view data is cleared`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+
+        // WHEN
+        assertThat(repository.logout()).isTrue()
+
+        // THEN
+        verify(clearWebViewData).invoke()
+    }
+
+    @Test
+    fun `when account is closed, then web view data is cleared`() = testBlocking {
+        // GIVEN
+        whenever(closeAccountStore.closeAccount()).thenReturn(CloseAccountStore.CloseAccountResult())
+
+        // WHEN
+        assertThat(repository.closeAccount()).isEqualTo(AccountRepository.CloseAccountResult.Success)
+
+        // THEN
+        verify(clearWebViewData).invoke()
+    }
+
+    @Test
     fun `given no session, when caller is cancelled during PIN erasure, then erasure completes`() = testBlocking {
         // GIVEN
         val gate = CompletableDeferred<Unit>()
@@ -271,6 +327,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         verify(localPINStore, never()).clearAll(any())
+        verify(clearWebViewData, never()).invoke()
         verify(selectedSite, never()).reset()
     }
 

@@ -19,6 +19,7 @@ import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
@@ -66,6 +67,7 @@ class AccountRepository @Inject constructor(
     private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
     private val notificationMessageHandler: NotificationMessageHandler,
     private val applicationPasswordsStore: ApplicationPasswordsStore,
+    private val clearWebViewData: ClearWebViewData,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
 
@@ -105,6 +107,7 @@ class AccountRepository @Inject constructor(
     suspend fun logout(): Boolean {
         if (!isUserLoggedIn()) {
             clearLocalPINData()
+            clearWebViewData()
             return true
         }
 
@@ -154,6 +157,7 @@ class AccountRepository @Inject constructor(
 
     private suspend fun cleanup() {
         val pinsCleared = clearLocalPINData()
+        clearWebViewData()
 
         // Reset analytics
         AnalyticsTracker.flush()

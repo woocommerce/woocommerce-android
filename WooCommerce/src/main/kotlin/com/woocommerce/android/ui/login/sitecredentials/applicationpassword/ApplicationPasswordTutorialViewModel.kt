@@ -6,13 +6,16 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.login.sitecredentials.ApplicationPasswordSiteMatcher
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -23,6 +26,7 @@ import javax.inject.Inject
 class ApplicationPasswordTutorialViewModel @Inject constructor(
     private val analyticsTracker: AnalyticsTrackerWrapper,
     val userAgent: UserAgent,
+    private val clearWebViewData: ClearWebViewData,
     savedState: SavedStateHandle
 ) : ScopedViewModel(savedState) {
     private val _viewState = savedState.getStateFlow(
@@ -31,9 +35,15 @@ class ApplicationPasswordTutorialViewModel @Inject constructor(
     )
     val viewState = _viewState.asLiveData()
 
+    private var startAuthorizationJob: Job? = null
+
     fun onContinueClicked() {
+        if (startAuthorizationJob?.isActive == true) return
         analyticsTracker.track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
-        _viewState.update { it.copy(authorizationStarted = true) }
+        startAuthorizationJob = launch {
+            clearWebViewData()
+            _viewState.update { it.copy(authorizationStarted = true) }
+        }
     }
 
     fun onContactSupportClicked() {
