@@ -13,7 +13,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -35,14 +35,18 @@ class ApplicationPasswordTutorialViewModel @Inject constructor(
     )
     val viewState = _viewState.asLiveData()
 
-    private var startAuthorizationJob: Job? = null
+    // Kept out of ViewState, which survives process death and would leave the button loading forever.
+    private val _isStartingAuthorization = MutableStateFlow(false)
+    val isStartingAuthorization = _isStartingAuthorization.asLiveData()
 
     fun onContinueClicked() {
-        if (startAuthorizationJob?.isActive == true) return
+        if (_isStartingAuthorization.value) return
         analyticsTracker.track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
-        startAuthorizationJob = launch {
+        _isStartingAuthorization.value = true
+        launch {
             clearWebViewData()
             _viewState.update { it.copy(authorizationStarted = true) }
+            _isStartingAuthorization.value = false
         }
     }
 

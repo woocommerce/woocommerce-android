@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Button
 import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.Toolbar
+import com.woocommerce.android.ui.compose.component.WCColoredButton
+import com.woocommerce.android.ui.compose.component.WCOutlinedButton
 import com.woocommerce.android.ui.compose.component.web.WCWebView
 import com.woocommerce.android.ui.compose.component.web.WCWebViewClient
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
@@ -44,11 +44,13 @@ fun ApplicationPasswordTutorialScreen(viewModel: ApplicationPasswordTutorialView
     BackHandler { viewModel.onNavigationButtonClicked() }
 
     val viewState = viewModel.viewState.observeAsState()
+    val isStartingAuthorization = viewModel.isStartingAuthorization.observeAsState(false)
     val webViewClient = remember(viewModel) {
         ApplicationPasswordWebViewClient(viewModel::onWebNavigationRequested)
     }
     ApplicationPasswordTutorialScreen(
         authorizationStarted = viewState.value?.authorizationStarted ?: false,
+        isStartingAuthorization = isStartingAuthorization.value,
         errorMessage = viewState.value?.errorMessage,
         webViewUrl = viewState.value?.webViewUrl.orEmpty(),
         webViewUserAgent = viewModel.userAgent,
@@ -64,6 +66,7 @@ fun ApplicationPasswordTutorialScreen(viewModel: ApplicationPasswordTutorialView
 fun ApplicationPasswordTutorialScreen(
     modifier: Modifier = Modifier,
     authorizationStarted: Boolean,
+    isStartingAuthorization: Boolean,
     webViewUrl: String,
     webViewUserAgent: UserAgent?,
     webViewClient: WCWebViewClient = remember { WCWebViewClient() },
@@ -97,6 +100,7 @@ fun ApplicationPasswordTutorialScreen(
             TutorialContentScreen(
                 modifier = modifier,
                 paddingValues = paddingValues,
+                isStartingAuthorization = isStartingAuthorization,
                 errorMessage = errorMessage,
                 onContinueClicked = onContinueClicked,
                 onContactSupportClicked = onContactSupportClicked,
@@ -110,6 +114,7 @@ fun ApplicationPasswordTutorialScreen(
 private fun TutorialContentScreen(
     modifier: Modifier,
     paddingValues: PaddingValues,
+    isStartingAuthorization: Boolean,
     errorMessage: String?,
     onContinueClicked: () -> Unit,
     onContactSupportClicked: () -> Unit,
@@ -175,19 +180,18 @@ private fun TutorialContentScreen(
                 .heightIn(min = dimensionResource(id = R.dimen.major_300))
         ) {
             Divider()
-            Button(
+            WCColoredButton(
                 onClick = onContinueClicked,
+                text = stringResource(id = R.string.login_app_password_continue_button),
+                loading = isStartingAuthorization,
                 modifier = modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(id = R.string.login_app_password_continue_button))
-            }
+            )
 
-            OutlinedButton(
+            WCOutlinedButton(
                 onClick = onContactSupportClicked,
+                text = stringResource(id = R.string.login_app_password_support_button),
                 modifier = modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(id = R.string.login_app_password_support_button))
-            }
+            )
         }
     }
 }
@@ -198,6 +202,7 @@ fun ApplicationPasswordTutorialScreenPreview() {
     LegacyWooThemeWithBackground {
         ApplicationPasswordTutorialScreen(
             authorizationStarted = false,
+            isStartingAuthorization = false,
             errorMessage = stringResource(id = R.string.login_app_password_subtitle),
             webViewUrl = "",
             webViewUserAgent = null,

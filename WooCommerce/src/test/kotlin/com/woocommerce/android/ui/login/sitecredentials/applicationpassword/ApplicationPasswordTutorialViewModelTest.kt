@@ -452,9 +452,11 @@ class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
 
         // THEN
         assertThat(viewModel.currentState.authorizationStarted).isFalse()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isTrue()
         gate.complete(Unit)
         advanceUntilIdle()
         assertThat(viewModel.currentState.authorizationStarted).isTrue()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isFalse()
         verify(clearWebViewData).invoke()
     }
 
