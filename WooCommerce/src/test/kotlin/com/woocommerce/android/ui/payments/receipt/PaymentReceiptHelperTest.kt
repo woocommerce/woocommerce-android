@@ -60,14 +60,14 @@ class PaymentReceiptHelperTest : BaseUnitTest() {
     fun `given version 3_9_9 site and saved url, when getReceiptUrl, then url returned`() = testBlocking {
         // GIVEN
         val site = selectedSite.get()
-        whenever(appPrefsWrapper.getReceiptUrl(site.id, site.siteId, site.selfHostedSiteId, 1)).thenReturn("url")
+        whenever(appPrefsWrapper.getReceiptUrl(site.id, site.siteId, site.selfHostedSiteId, 1)).thenReturn(RECEIPT_URL)
         whenever(getWooVersion()).thenReturn("3.9.9")
 
         // WHEN
         val result = helper.getReceiptUrl(1)
 
         // THEN
-        assertThat(result.getOrThrow()).isEqualTo("url")
+        assertThat(result.getOrThrow()).isEqualTo(RECEIPT_URL)
     }
 
     @Test
@@ -77,14 +77,14 @@ class PaymentReceiptHelperTest : BaseUnitTest() {
         whenever(getWooVersion()).thenReturn("8.7.0")
 
         whenever(orderStore.fetchOrdersReceipt(site, 1, expirationDays = 2)).thenReturn(
-            WooPayload(OrderReceiptResponse("url", "date"))
+            WooPayload(OrderReceiptResponse(RECEIPT_URL, "date"))
         )
 
         // WHEN
         val result = helper.getReceiptUrl(1)
 
         // THEN
-        assertThat(result.getOrThrow()).isEqualTo("url")
+        assertThat(result.getOrThrow()).isEqualTo(RECEIPT_URL)
     }
 
     @Test
@@ -93,14 +93,61 @@ class PaymentReceiptHelperTest : BaseUnitTest() {
         val site = selectedSite.get()
         whenever(getWooVersion()).thenReturn("8.7.0.10")
         whenever(orderStore.fetchOrdersReceipt(site, 1, expirationDays = 2)).thenReturn(
-            WooPayload(OrderReceiptResponse("url", "date"))
+            WooPayload(OrderReceiptResponse(RECEIPT_URL, "date"))
         )
 
         // WHEN
         val result = helper.getReceiptUrl(1)
 
         // THEN
-        assertThat(result.getOrThrow()).isEqualTo("url")
+        assertThat(result.getOrThrow()).isEqualTo(RECEIPT_URL)
+    }
+
+    @Test
+    fun `given remote url with unsupported scheme, when getReceiptUrl, then failure returned`() = testBlocking {
+        // GIVEN
+        val site = selectedSite.get()
+        whenever(getWooVersion()).thenReturn("8.7.0")
+        whenever(orderStore.fetchOrdersReceipt(site, 1, expirationDays = 2)).thenReturn(
+            WooPayload(OrderReceiptResponse("file:///receipt.html", "date"))
+        )
+
+        // WHEN
+        val result = helper.getReceiptUrl(1)
+
+        // THEN
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `given saved url with unsupported scheme, when getReceiptUrl, then failure returned`() = testBlocking {
+        // GIVEN
+        val site = selectedSite.get()
+        whenever(appPrefsWrapper.getReceiptUrl(site.id, site.siteId, site.selfHostedSiteId, 1))
+            .thenReturn("file:///receipt.html")
+        whenever(getWooVersion()).thenReturn("3.9.9")
+
+        // WHEN
+        val result = helper.getReceiptUrl(1)
+
+        // THEN
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `given http url, when getReceiptUrl, then url returned`() = testBlocking {
+        // GIVEN
+        val site = selectedSite.get()
+        whenever(getWooVersion()).thenReturn("8.7.0")
+        whenever(orderStore.fetchOrdersReceipt(site, 1, expirationDays = 2)).thenReturn(
+            WooPayload(OrderReceiptResponse("http://store.example/receipt", "date"))
+        )
+
+        // WHEN
+        val result = helper.getReceiptUrl(1)
+
+        // THEN
+        assertThat(result.getOrThrow()).isEqualTo("http://store.example/receipt")
     }
 
     @Test
@@ -234,5 +281,9 @@ class PaymentReceiptHelperTest : BaseUnitTest() {
 
         // THEN
         assertThat(result).isTrue()
+    }
+
+    private companion object {
+        const val RECEIPT_URL = "https://store.example/receipt"
     }
 }
