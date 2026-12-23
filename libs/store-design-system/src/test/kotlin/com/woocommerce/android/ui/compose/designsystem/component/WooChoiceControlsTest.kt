@@ -271,6 +271,140 @@ class WooChoiceControlsTest {
     }
 
     @Test
+    fun `given custom colours checked checkbox style, when resolved, then it uses the accent colours`() {
+        lateinit var style: WooCheckboxStyle
+        lateinit var colors: WooColors
+        lateinit var stroke: WooStroke
+
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                colors = WooTheme.colors
+                stroke = WooTheme.stroke
+                style = wooCheckboxStyle(
+                    state = ToggleableState.On,
+                    enabled = true,
+                    isError = false,
+                    colors = colors,
+                    stroke = stroke,
+                    checkboxColors = CUSTOM_CHECKBOX_COLORS,
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            assertThat(style.containerColor).isEqualTo(CUSTOM_ACCENT)
+            assertThat(style.borderColor).isEqualTo(Color.Transparent)
+            assertThat(style.markColor).isEqualTo(CUSTOM_ON_ACCENT)
+            assertThat(style.borderWidth).isEqualTo(stroke.none)
+            assertThat(style.mark).isEqualTo(WooCheckboxMark.Check)
+        }
+    }
+
+    @Test
+    fun `given custom colours unchecked checkbox style, when resolved, then the border uses the accent`() {
+        lateinit var style: WooCheckboxStyle
+        lateinit var colors: WooColors
+        lateinit var stroke: WooStroke
+
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                colors = WooTheme.colors
+                stroke = WooTheme.stroke
+                style = wooCheckboxStyle(
+                    state = ToggleableState.Off,
+                    enabled = true,
+                    isError = false,
+                    colors = colors,
+                    stroke = stroke,
+                    checkboxColors = CUSTOM_CHECKBOX_COLORS,
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            assertThat(style.containerColor).isEqualTo(Color.Transparent)
+            assertThat(style.borderColor).isEqualTo(CUSTOM_ACCENT)
+            assertThat(style.markColor).isEqualTo(Color.Transparent)
+            assertThat(style.borderWidth).isEqualTo(stroke.medium)
+            assertThat(style.mark).isEqualTo(WooCheckboxMark.None)
+        }
+    }
+
+    @Test
+    fun `given custom colours disabled checked checkbox style, when resolved, then disabled state wins`() {
+        lateinit var style: WooCheckboxStyle
+        lateinit var colors: WooColors
+        lateinit var stroke: WooStroke
+
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                colors = WooTheme.colors
+                stroke = WooTheme.stroke
+                style = wooCheckboxStyle(
+                    state = ToggleableState.On,
+                    enabled = false,
+                    isError = false,
+                    colors = colors,
+                    stroke = stroke,
+                    checkboxColors = CUSTOM_CHECKBOX_COLORS,
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            assertThat(style.containerColor).isEqualTo(colors.stateLayers.onSurface.opacity16)
+            assertThat(style.borderColor).isEqualTo(Color.Transparent)
+            assertThat(style.markColor).isEqualTo(colors.stateLayers.onSurface.opacity24)
+            assertThat(style.borderWidth).isEqualTo(stroke.none)
+            assertThat(style.mark).isEqualTo(WooCheckboxMark.Check)
+        }
+    }
+
+    @Test
+    fun `given custom colours error checked checkbox style, when resolved, then error colours win`() {
+        lateinit var style: WooCheckboxStyle
+        lateinit var colors: WooColors
+        lateinit var stroke: WooStroke
+
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                colors = WooTheme.colors
+                stroke = WooTheme.stroke
+                style = wooCheckboxStyle(
+                    state = ToggleableState.On,
+                    enabled = true,
+                    isError = true,
+                    colors = colors,
+                    stroke = stroke,
+                    checkboxColors = CUSTOM_CHECKBOX_COLORS,
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            assertThat(style.containerColor).isEqualTo(colors.error)
+            assertThat(style.borderColor).isEqualTo(Color.Transparent)
+            assertThat(style.markColor).isEqualTo(colors.onError)
+            assertThat(style.borderWidth).isEqualTo(stroke.none)
+            assertThat(style.mark).isEqualTo(WooCheckboxMark.Check)
+        }
+    }
+
+    @Test
+    fun `given choice controls demo, when chart series 1 checkbox is clicked, then checked state updates`() {
+        composeTestRule.setContent {
+            WooDesignSystemTheme {
+                WooChoiceControlsDemo()
+            }
+        }
+
+        composeTestRule.onNodeWithTag(WooChoiceControlsDemoTags.CHART_SERIES1_CHECKBOX)
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+    }
+
+    @Test
     fun `given selected radio style, when resolved, then it matches Figma tokens`() {
         lateinit var style: WooRadioButtonStyle
         lateinit var colors: WooColors
@@ -415,5 +549,11 @@ class WooChoiceControlsTest {
         val CHIP_ICON_SIZE = 14.dp
         val CONSTRAINED_CHIP_WIDTH = 96.dp
         val MIN_TOUCH_TARGET_SIZE = 48.dp
+        val CUSTOM_ACCENT = Color(0xFF0270AE)
+        val CUSTOM_ON_ACCENT = Color.White
+        val CUSTOM_CHECKBOX_COLORS = WooCheckboxDefaults.colors(
+            accent = CUSTOM_ACCENT,
+            onAccent = CUSTOM_ON_ACCENT,
+        )
     }
 }

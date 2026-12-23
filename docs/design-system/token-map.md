@@ -345,6 +345,7 @@ overrides stale resolved values in the published library.
 | Table | Explicit `surface.bright` shell with thin outer stroke and global divider tint | Preview-only data/API boundary is unchanged. |
 | Divider | `tintLayers.onSurface.opacity16` | Applies to standalone, vertical, navigation, page-header, tab, and table dividers. |
 | Disabled selected checkbox/radio | `stateLayers.onSurface.opacity16` root and `stateLayers.onSurface.opacity24` mark/dot | Enabled selection still uses matching On Primary/On Error semantics. |
+| Chart series checkbox | `chart.series1` or `chart.series2` root and border; `palette.white` mark | Passed through `WooCheckboxDefaults.colors(...)`. Error and disabled states still win. |
 
 ## Public Text Tokens
 
