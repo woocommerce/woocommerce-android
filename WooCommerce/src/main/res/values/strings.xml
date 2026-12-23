@@ -1469,6 +1469,7 @@
     <string name="order_refunds_amount_refund_confirmation_message">Waiting for refund confirmation…</string>
     <string name="order_refunds_amount_refund_successful">The refund was successfully submitted.</string>
     <string name="order_refunds_amount_refund_error">Something went wrong with the refund. Please try again.</string>
+    <string name="order_refunds_check_failed">Couldn\'t check this order\'s refunds. Please try again.</string>
     <string name="order_refunds_refund_sent_order_update_failed_title">Refund sent but order update failed</string>
     <string name="order_refunds_refund_sent_order_update_failed_message">The refund was sent to the customer. Don\'t refund this order again. Check the order details. The customer might not get a refund email.</string>
     <string name="order_refunds_back_to_order">Back to order</string>
@@ -1681,7 +1682,7 @@
     <string name="card_reader_payment_subscription_check_failed">Couldn\'t check if this order can be paid in person. Please try again.</string>
     <string name="card_reader_interac_refund_refund_payment_hint">Tap or insert to refund</string>
     <string name="card_reader_interac_refund_notifying_backend_about_successful_refund">Applying refund to order</string>
-    <string name="card_reader_interac_refund_notifying_backend_about_successful_refund_failed">Something went wrong while applying the refund</string>
+    <string name="card_reader_interac_refund_store_not_updated">The card was refunded, but your store wasn\'t updated. Tap Refund to update it.</string>
     <!--
         Card Reader Payments
     -->

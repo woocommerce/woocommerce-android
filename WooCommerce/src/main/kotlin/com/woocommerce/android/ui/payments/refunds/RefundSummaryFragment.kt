@@ -180,7 +180,7 @@ class RefundSummaryFragment : BaseFragment(R.layout.fragment_refund_summary), Ba
             KEY_INTERAC_SUCCESS,
             entryId = R.id.refundSummaryFragment
         ) {
-            viewModel.refund()
+            viewModel.onInteracCardRefunded()
         }
     }
 
