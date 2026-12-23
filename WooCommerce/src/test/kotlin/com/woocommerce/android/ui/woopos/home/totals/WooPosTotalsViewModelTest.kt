@@ -824,6 +824,7 @@ class WooPosTotalsViewModelTest {
         // THEN
         val state = viewModel.state.value as WooPosTotalsViewState.Checkout
         assertThat(state.readerStatus).isInstanceOf(WooPosTotalsViewState.ReaderStatus.Preparing::class.java)
+        assertThat(factory.orderReceivedTimes().first()).isEqualTo(ORDER_RECEIVED_AT)
     }
 
     @Test
@@ -1120,6 +1121,7 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         verify(mockCardReaderPaymentController).start()
+        assertThat(factory.orderReceivedTimes()).containsExactly(null)
     }
 
     @Test
@@ -1286,13 +1288,14 @@ class WooPosTotalsViewModelTest {
         whenever(factory.create(any(), any(), any(), any(), anyOrNull())).thenReturn(mockCardReaderPaymentController)
         val viewModel = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
         viewModel.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
-        clearInvocations(mockCardReaderPaymentController)
+        clearInvocations(mockCardReaderPaymentController, factory)
 
         // WHEN
         viewModel.onUIEvent(WooPosTotalsUIEvent.OnScreenResumed)
 
         // THEN
         verify(mockCardReaderPaymentController).start()
+        assertThat(factory.orderReceivedTimes()).containsOnlyNulls()
     }
 
     @Test
@@ -1321,8 +1324,7 @@ class WooPosTotalsViewModelTest {
             whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
                 CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
             )
@@ -1348,8 +1350,7 @@ class WooPosTotalsViewModelTest {
                 .thenReturn(MutableStateFlow<CardReaderStatus>(CardReaderStatus.Connected(mock())))
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
                 CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
             )
@@ -1388,8 +1389,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1422,8 +1422,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1458,8 +1457,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1487,8 +1485,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1531,8 +1528,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1571,8 +1567,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
                 CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
             )
@@ -1610,8 +1605,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -1629,12 +1623,13 @@ class WooPosTotalsViewModelTest {
             )
 
             // WHEN
-            clearInvocations(mockCardReaderPaymentController)
+            clearInvocations(mockCardReaderPaymentController, factory)
             vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
 
             // THEN
             verify(mockCardReaderPaymentController).stop()
             verify(mockCardReaderPaymentController).start()
+            assertThat(factory.orderReceivedTimes()).containsOnlyNulls()
         }
 
     @Test
@@ -1692,8 +1687,7 @@ class WooPosTotalsViewModelTest {
             givenCardReaderConnectedAndNetworkAvailable()
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
             val paymentState =
                 MutableStateFlow<CardReaderPaymentOrRefundState>(
                     CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment("", {})
@@ -2410,38 +2404,6 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
-    fun `given reader connected, when order created, then first payment attempt has the order received time`() = runTest {
-        // GIVEN
-        givenCardReaderConnectedAndNetworkAvailable()
-        val factory = givenControllerFactory()
-
-        // WHEN
-        createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
-        advanceUntilIdle()
-
-        // THEN
-        assertThat(factory.orderReceivedTimes().first()).isEqualTo(ORDER_RECEIVED_AT)
-    }
-
-    @Test
-    fun `given order created, when reader connects later, then payment starts without the order received time`() =
-        runTest {
-            // GIVEN
-            val readerStatus = givenCardReaderConnectedAndNetworkAvailable()
-            readerStatus.value = CardReaderStatus.NotConnected()
-            val factory = givenControllerFactory()
-            createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
-            advanceUntilIdle()
-
-            // WHEN
-            readerStatus.value = CardReaderStatus.Connected(mock())
-            advanceUntilIdle()
-
-            // THEN
-            assertThat(factory.orderReceivedTimes()).containsExactly(null)
-        }
-
-    @Test
     fun `given cash opened first, when Tap to Pay clicked after returning, then the order received time is not passed`() =
         runTest {
             // GIVEN
@@ -2481,52 +2443,10 @@ class WooPosTotalsViewModelTest {
             assertThat(factory.orderReceivedTimes()).containsExactly(ORDER_RECEIVED_AT, null)
         }
 
-    @Test
-    fun `given card collection stopped by cash, when payment restarts, then the order received time is not passed`() =
-        runTest {
-            // GIVEN
-            givenCardReaderConnectedAndNetworkAvailable()
-            val factory = givenControllerFactory()
-            val vm = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
-            vm.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
-
-            // WHEN
-            vm.onUIEvent(WooPosTotalsUIEvent.OnScreenResumed)
-            advanceUntilIdle()
-
-            // THEN
-            assertThat(factory.orderReceivedTimes().drop(1)).isNotEmpty.containsOnlyNulls()
+    private fun givenControllerFactory(): WooPosCardReaderPaymentControllerFactory {
+        val controller: CardReaderPaymentController = mock {
+            on { paymentState }.thenReturn(MutableStateFlow(CardReaderPaymentState.LoadingData {}))
         }
-
-    @Test
-    fun `given payment failed, when retried from scratch, then the order received time is not passed`() = runTest {
-        // GIVEN
-        mockPaymentFailedTexts()
-        givenCardReaderConnectedAndNetworkAvailable()
-        val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(CardReaderPaymentState.LoadingData {})
-        val factory = givenControllerFactory(paymentState)
-        val vm = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
-        paymentState.value = CardReaderPaymentState.PaymentFailed.ExternalReaderFailedPayment.Cancelable(
-            errorType = PaymentFlowError.NoNetwork,
-            amountWithCurrencyLabel = "5.00$",
-            onRetry = null,
-            onCancel = {},
-        )
-        advanceUntilIdle()
-
-        // WHEN
-        vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
-        advanceUntilIdle()
-
-        // THEN
-        assertThat(factory.orderReceivedTimes().drop(1)).isNotEmpty.containsOnlyNulls()
-    }
-
-    private fun givenControllerFactory(
-        paymentState: MutableStateFlow<CardReaderPaymentOrRefundState> =
-            MutableStateFlow(CardReaderPaymentState.LoadingData {}),
-    ): WooPosCardReaderPaymentControllerFactory {
-        val controller: CardReaderPaymentController = mock { on { this.paymentState }.thenReturn(paymentState) }
         return mock { on { create(any(), any(), any(), any(), anyOrNull()) }.thenReturn(controller) }
     }
 
@@ -3830,8 +3750,7 @@ class WooPosTotalsViewModelTest {
             )
             val mockCardReaderPaymentController: CardReaderPaymentController = mock()
             val factory: WooPosCardReaderPaymentControllerFactory = mock()
-            whenever(factory.create(any(), any(), any(), any(), anyOrNull()))
-                .thenReturn(mockCardReaderPaymentController)
+            whenever(factory.create(any(), any(), any(), any(), anyOrNull())) doReturn mockCardReaderPaymentController
 
             // WHEN
             createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)

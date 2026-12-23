@@ -434,17 +434,6 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given order just saved, when payment starts, then payment is collected without fetching the order`() =
-        testBlocking {
-            givenJustSavedOrder(canSkipFetch = true)
-
-            controller.start()
-
-            verify(orderRepository, never()).fetchOrderById(any())
-            verify(cardReaderManager).collectPayment(any())
-        }
-
-    @Test
     fun `given order just saved but not collectable, when payment starts, then payment is not collected`() =
         testBlocking {
             givenJustSavedOrder(canSkipFetch = true)
@@ -465,32 +454,6 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             verify(orderRepository).fetchOrderById(ORDER_ID)
         }
 
-    @Test
-    fun `given no received time, when payment starts, then order is fetched`() =
-        testBlocking {
-            controller.start()
-
-            verifyNoInteractions(cardPaymentOrderFreshness)
-            verify(orderRepository).fetchOrderById(ORDER_ID)
-        }
-
-    @Test
-    fun `given order just saved and payment failed, when payment is retried from scratch, then order is fetched`() =
-        testBlocking {
-            givenJustSavedOrder(canSkipFetch = true)
-            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
-            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
-                flow { emit(paymentFailedWithEmptyDataForRetry) }
-            }
-            controller.start()
-            verify(orderRepository, never()).fetchOrderById(any())
-
-            checkNotNull((controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry).invoke()
-            advanceUntilIdle()
-
-            verify(orderRepository).fetchOrderById(ORDER_ID)
-        }
-
     private fun givenJustSavedOrder(canSkipFetch: Boolean) {
         whenever(cardPaymentOrderFreshness.canSkipFetch(eq(mockedOrder), eq(ORDER_RECEIVED_AT), any()))
             .thenReturn(canSkipFetch)
@@ -502,6 +465,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         testBlocking {
             controller.start()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderTrackingInfoKeeper).setCurrency(("GBP"))
         }
 
@@ -1380,17 +1344,21 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     @Test
     fun `given user clicks on retry and external, when payment fails and retryData are null, then flow restarted from scratch`() =
         testBlocking {
+            givenJustSavedOrder(canSkipFetch = true)
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false))
                 .thenReturn(PaymentFlowError.Generic)
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
                 flow { emit(paymentFailedWithEmptyDataForRetry) }
             }
             controller.start()
+            verify(cardReaderManager).collectPayment(any())
+            verify(orderRepository, never()).fetchOrderById(any())
             clearInvocations(cardReaderManager)
 
             (controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry!!()
             advanceUntilIdle()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderManager).collectPayment(any())
         }
 

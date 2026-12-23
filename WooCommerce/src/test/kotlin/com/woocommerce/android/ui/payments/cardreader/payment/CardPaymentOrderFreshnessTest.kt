@@ -8,26 +8,14 @@ import java.util.Date
 
 class CardPaymentOrderFreshnessTest {
     private val sut = CardPaymentOrderFreshness()
-    private val unpaidOrder = OrderTestUtils.generateTestOrder().copy(
-        status = Order.Status.Pending,
-        datePaid = null,
-        chargeId = null,
-    )
+    private val unpaidOrder = OrderTestUtils.generateTestOrder().copy(chargeId = null)
 
     @Test
-    fun `given unpaid order, when payment starts within 10 seconds, then fetch can be skipped`() {
+    fun `given unpaid order, when payment starts, then fetch can be skipped only within 10 seconds`() {
+        assertThat(canSkipFetch(elapsed = -1)).isFalse()
         assertThat(canSkipFetch(elapsed = 0)).isTrue()
         assertThat(canSkipFetch(elapsed = 10_000)).isTrue()
-    }
-
-    @Test
-    fun `given unpaid order, when payment starts after 10 seconds, then fetch cannot be skipped`() {
         assertThat(canSkipFetch(elapsed = 10_001)).isFalse()
-    }
-
-    @Test
-    fun `given the device restarted, when payment starts, then fetch cannot be skipped`() {
-        assertThat(canSkipFetch(elapsed = -1)).isFalse()
     }
 
     @Test
