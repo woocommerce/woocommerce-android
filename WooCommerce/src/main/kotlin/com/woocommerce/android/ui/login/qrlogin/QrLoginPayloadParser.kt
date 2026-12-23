@@ -161,8 +161,9 @@ class QrLoginPayloadParser @Inject constructor() {
     }
 
     /**
-     * Single normalizer for every site-URL we accept. The userinfo/query/fragment rejection is
-     * security-load-bearing (those are classic spoofing surfaces in the confirmation prompt), so
+     * Single normalizer for every site-URL we accept. The userinfo/query/fragment and empty path
+     * segment (`//`) rejection is security-load-bearing (those are classic spoofing surfaces in the
+     * confirmation prompt and in screens that strip the scheme up to the first `//`), so
      * we keep it in one place. [allowHttp] is opt-in for legacy app-login QRs, which hand off to
      * the existing login flows and don't hit the QR-exchange endpoint; everything else stays
      * https-only.
@@ -174,7 +175,8 @@ class QrLoginPayloadParser @Inject constructor() {
             ?: return null
         val hasUserInfo = parsed.username.isNotEmpty() || parsed.password.isNotEmpty()
         val hasQueryOrFragment = parsed.querySize > 0 || parsed.fragment != null
-        if (hasUserInfo || hasQueryOrFragment) return null
+        val hasEmptyPathSegment = parsed.encodedPathSegments.dropLast(1).any { it.isEmpty() }
+        if (hasUserInfo || hasQueryOrFragment || hasEmptyPathSegment) return null
         // Rebuild from the parsed URL so any normalization OkHttp applies (e.g. lowercased host)
         // is reflected in the value we hand to the exchange client and the confirmation dialog.
         return parsed.newBuilder().build().toString().trimEnd('/')
