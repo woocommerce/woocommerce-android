@@ -30,6 +30,7 @@
 - [*] [POS] On phones, the Back arrow no longer moves when you open a search or variations, open menus dim the whole screen, and the main buttons at the bottom have the same margins [https://github.com/woocommerce/woocommerce-android/pull/17121]
 - [Internal] [POS] The local catalog and its sync request only the product and variation fields POS reads [https://github.com/woocommerce/woocommerce-android/pull/17111]
 - [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
+- [**] [POS] The menu is now disabled while a card payment is processing. Opening Orders from it used to leave the paid items in the cart, so the shopper could be charged twice [https://github.com/woocommerce/woocommerce-android/pull/17119]
 - [**] Point of Sale: Save Cart allows serving other customers and resuming the current cart later. [https://github.com/woocommerce/woocommerce-android/pull/17082]
 - [*] [POS] On phones, the error for loading the next page now shows its full message, and error, empty and card reader states use the same icons, sizes and wording [https://github.com/woocommerce/woocommerce-android/pull/17123]
 - [*] [POS] On phones, refund steps keep the bottom button in the same place and show product photos, change due is easier to read, and long labels in custom amount details no longer break inside a word [https://github.com/woocommerce/woocommerce-android/pull/17122]
