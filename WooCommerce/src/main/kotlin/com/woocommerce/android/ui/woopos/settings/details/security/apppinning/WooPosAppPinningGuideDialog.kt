@@ -76,7 +76,7 @@ fun WooPosAppPinningGuideDialog(
     if (slide != null) shownSlide = slide
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Fixed,
+        height = WooPosModalHeight.Hug,
         isVisible = slide != null,
         dialogBackgroundContentDescription = title,
         phoneStyle = WooPosPhoneModalStyle.FullScreen,
