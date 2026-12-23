@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
+import com.woocommerce.android.ui.woopos.common.composeui.component.HeaderWithFillingBody
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
@@ -224,35 +225,39 @@ private fun PINSetupDialogContent(
     val density = LocalDensity.current
     // Loading and success keep the height the entry had, so the dialog does not resize between steps.
     var entryHeight by rememberSaveable { mutableFloatStateOf(0f) }
-    Box(contentAlignment = Alignment.Center) {
-        Column(
+    Box(propagateMinConstraints = true) {
+        HeaderWithFillingBody(
             modifier = Modifier.fillMaxWidth().then(
                 if (state is Entry) Modifier else Modifier.verticalScroll(rememberScrollState()),
             ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            PINSetupHeader(state, chooseTitle, confirmTitle, onUIEvent, onClose)
-            when (state) {
-                is Entry -> PINSetupEntryLayout(
-                    entry = state,
-                    preferredKeySize = PIN_PAD_TABLET_KEY_SIZE,
-                    minimumStatusHeight = STATUS_MIN_HEIGHT,
-                    onUIEvent = onUIEvent,
-                    modifier = Modifier.weight(1f, fill = false).onSizeChanged {
-                        entryHeight = with(density) { it.height.toDp().value }
-                    },
-                )
-                is Saving, AccessUnavailable -> Spacer(Modifier.height(entryHeight.dp))
-                is Completion -> PINSetupCompletion(
-                    state,
-                    onUIEvent,
-                    onClose,
-                    onSetUpAppPinning,
-                    minHeight = entryHeight.dp,
-                )
-            }
+            header = { PINSetupHeader(state, chooseTitle, confirmTitle, onUIEvent, onClose) },
+            body = {
+                when (state) {
+                    is Entry -> Column {
+                        PINSetupEntryLayout(
+                            entry = state,
+                            preferredKeySize = PIN_PAD_TABLET_KEY_SIZE,
+                            minimumStatusHeight = STATUS_MIN_HEIGHT,
+                            onUIEvent = onUIEvent,
+                            modifier = Modifier.onSizeChanged {
+                                entryHeight = with(density) { it.height.toDp().value }
+                            },
+                        )
+                    }
+                    is Saving, AccessUnavailable -> Spacer(Modifier.height(entryHeight.dp))
+                    is Completion -> PINSetupCompletion(
+                        state,
+                        onUIEvent,
+                        onClose,
+                        onSetUpAppPinning,
+                        minHeight = entryHeight.dp,
+                    )
+                }
+            },
+        )
+        if (state is Saving || state == AccessUnavailable) {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { PINSetupProgress() }
         }
-        if (state is Saving || state == AccessUnavailable) PINSetupProgress()
     }
 }
 

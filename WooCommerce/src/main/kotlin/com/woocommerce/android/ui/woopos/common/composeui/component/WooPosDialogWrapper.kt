@@ -214,9 +214,9 @@ private fun WooPosCenterDialog(
                     modifier = minHeight.padding(WooPosSpacing.XLarge.value),
                     header = { CenterDialogHeader(header) },
                     body = {
-                        when (height == WooPosModalHeight.Hug || header == WooPosModalHeader.InContent) {
-                            true -> Column { content() }
-                            false -> Box(propagateMinConstraints = true) { content() }
+                        when (height) {
+                            WooPosModalHeight.Hug -> Column { content() }
+                            WooPosModalHeight.Fixed -> Box(propagateMinConstraints = true) { content() }
                         }
                     },
                 )
@@ -226,7 +226,7 @@ private fun WooPosCenterDialog(
 }
 
 @Composable
-private fun HeaderWithFillingBody(
+internal fun HeaderWithFillingBody(
     modifier: Modifier,
     header: @Composable () -> Unit,
     body: @Composable () -> Unit,
