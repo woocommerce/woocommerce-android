@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.ActivityOptionsCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -61,7 +60,6 @@ import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderExp
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderHintStrip
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosModalStyle
-import com.woocommerce.android.ui.woopos.common.composeui.component.WOO_POS_MODAL_FIXED_HEIGHT
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosConnectionDialogContent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogAction
@@ -315,7 +313,7 @@ fun WooPosCardReaderConnectionDialogContent(
 ) {
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Fixed,
+        height = WooPosModalHeight.Hug,
         keepBehindLock = true,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
@@ -617,8 +615,8 @@ private fun MultipleReadersFoundContent(
 ) {
     val sizeModifier = when (LocalWooPosModalStyle.current) {
         WooPosPhoneModalStyle.FullScreen -> Modifier.fillMaxSize()
-        WooPosPhoneModalStyle.BottomSheet -> Modifier.fillMaxWidth()
-        WooPosPhoneModalStyle.Dialog -> Modifier.fillMaxWidth().height(fixedModalContentHeight())
+        WooPosPhoneModalStyle.BottomSheet,
+        WooPosPhoneModalStyle.Dialog -> Modifier.fillMaxWidth()
     }
     Column(
         modifier = sizeModifier,
@@ -660,12 +658,6 @@ private fun MultipleReadersFoundContent(
 
         BluetoothUnavailableStrip(bluetoothUnavailable)
     }
-}
-
-@Composable
-private fun fixedModalContentHeight(): Dp {
-    val headerHeight = WooPosIconSize.XLarge.value + WooPosSpacing.Large.value
-    return WOO_POS_MODAL_FIXED_HEIGHT - WooPosSpacing.XLarge.value * 2 - headerHeight
 }
 
 @Composable
