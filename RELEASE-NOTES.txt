@@ -4,7 +4,7 @@
 
 26.4
 -----
-- [*] Login: the one-tap "Log in to this store?" offer for merchants who install from the New Order email now shows more often, because the store check is faster [https://github.com/woocommerce/woocommerce-android/pull/TBD]
+- [*] Login: the one-tap "Log in to this store?" offer for merchants who install from the New Order email now shows more often, because the store check is faster [https://github.com/woocommerce/woocommerce-android/pull/17162]
 - [***] [POS] Point of Sale is now available on phones, and Tap to Pay can be used in POS [https://github.com/woocommerce/woocommerce-android/pull/17097]
 - [**] In-Person Payments: Tap to Pay on Android is now available for stores in the Netherlands, Ireland, Finland, Luxembourg, New Zealand and Singapore [https://github.com/woocommerce/woocommerce-android/pull/17098]
 - [*] Products: when the store rejects a new product, an edited product or a variation because of a duplicate GTIN, UPC, EAN or ISBN, a duplicate SKU, or invalid minimum/maximum quantities, the app now says why. Other store errors still show the generic error [https://github.com/woocommerce/woocommerce-android/pull/17096]
