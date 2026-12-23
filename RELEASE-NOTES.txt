@@ -41,6 +41,7 @@
 - [*] In-Person Payments: Card Reader Mode is available only after the payments setup is finished [https://github.com/woocommerce/woocommerce-android/pull/17166]
 - [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
+- [Internal] Orders: receipt and customs form links are now validated before opening [https://github.com/woocommerce/woocommerce-android/pull/17168]
 
 
 26.3
