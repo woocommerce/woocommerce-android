@@ -61,6 +61,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(accessState) }
     private val isPaymentInProgress = MutableStateFlow(false)
     private val autoLock: WooPosAutoLock = mock { on { isPaymentInProgress }.thenReturn(isPaymentInProgress) }
+    private val menuAvailability = WooPosMenuAvailability()
     private val controller: WooPosCardReaderConnectionController = mock()
     private val controllerFactory: WooPosCardReaderConnectionControllerFactory = mock {
         on { create(any()) }.thenReturn(controller)
@@ -277,6 +278,57 @@ class WooPosHomeFloatingToolbarViewModelTest {
         // THEN
         verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when menu button clicked, then menu stays closed until capture ends`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        assertThat(viewModel.state.value.isMenuEnabled).isFalse()
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+
+        // WHEN
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = false)
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        assertThat(viewModel.state.value.isMenuEnabled).isTrue()
+        assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+    }
+
+    @Test
+    fun `given menu is open, when card payment capture starts, then menu closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when Orders clicked in a menu still on screen, then Orders does not open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // WHEN
+        viewModel.onUiEvent(
+            WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders)
+        )
+
+        // THEN
+        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
     }
 
     @Test
@@ -857,6 +909,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         controllerFactory,
         accessSession,
         autoLock,
+        menuAvailability,
         couponCreationAvailability,
         parkedCartsEnabled,
         parkedCartsRepository,

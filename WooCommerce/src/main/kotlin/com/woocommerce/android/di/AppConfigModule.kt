@@ -2,6 +2,7 @@ package com.woocommerce.android.di
 
 import android.content.Context
 import android.webkit.CookieManager
+import android.webkit.WebStorage
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.BuildConfig
 import com.woocommerce.android.FeedbackPrefs
@@ -51,6 +52,9 @@ class AppConfigModule {
 
     @Provides
     fun provideWebViewCookieManager() = CookieManager.getInstance()
+
+    @Provides
+    fun provideWebStorage() = WebStorage.getInstance()
 
     @Provides
     @Singleton
