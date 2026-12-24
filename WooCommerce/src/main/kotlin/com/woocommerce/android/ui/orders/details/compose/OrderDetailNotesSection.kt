@@ -22,10 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
@@ -36,6 +38,8 @@ import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 import com.woocommerce.android.ui.orders.details.OrderDetailNoteType
 import com.woocommerce.android.ui.orders.details.OrderDetailNoteUi
 import com.woocommerce.android.ui.orders.details.OrderDetailNotesUiState
+
+private val NOTE_LINK_SCHEMES = setOf("http", "https", "mailto", "tel")
 
 @Composable
 internal fun OrderDetailNotesSection(
@@ -124,7 +128,11 @@ private fun rememberParsedNoteHtml(html: String): AnnotatedString {
 
 private fun parseNoteHtml(html: String, linkColor: Color): AnnotatedString = try {
     val linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-    AnnotatedString.fromHtml(html, linkStyles = linkStyles)
+    // Notes can include text from plugins or customers, so only keep links that open a browser, email or dialer
+    AnnotatedString.fromHtml(html, linkStyles = linkStyles).flatMapAnnotations { range ->
+        val link = range.item as? LinkAnnotation.Url
+        if (link == null || link.url.toUri().scheme in NOTE_LINK_SCHEMES) listOf(range) else emptyList()
+    }
 } catch (_: IllegalArgumentException) {
     // Compose rejects some HTML structures, such as overlapping paragraph styles; fall back to plain text
     AnnotatedString(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString())

@@ -63,7 +63,7 @@ class OrderDetailSecondaryAndNotesTest {
 
     @Test
     fun `given a note with an HTML link, when rendered, then the markup becomes text with a working link`() {
-        setSection { OrderDetailNotesSection(state = noteWithLink(), onAddOrderNoteClicked = {}) }
+        setSection { OrderDetailNotesSection(state = noteWithLink(LINK_URL), onAddOrderNoteClicked = {}) }
 
         val text = composeTestRule.onNode(
             hasText(LINK_TEXT, substring = true) and hasAnyAncestor(hasTestTag(OrderDetailTestTags.ORDER_NOTES_LIST)),
@@ -73,6 +73,18 @@ class OrderDetailSecondaryAndNotesTest {
         assertThat(text.text.trim()).isEqualTo("$NOTE_BODY $LINK_TEXT")
         assertThat(text.getLinkAnnotations(0, text.length).map { (it.item as LinkAnnotation.Url).url })
             .containsExactly(LINK_URL)
+    }
+
+    @Test
+    fun `given a note linking to an app or a file, when rendered, then the link is plain text`() {
+        val links = listOf("woocommerce://magic-login?token=1", "file:///sdcard/file.txt")
+        setSection { links.forEach { OrderDetailNotesSection(state = noteWithLink(it), onAddOrderNoteClicked = {}) } }
+
+        val texts = composeTestRule.onAllNodes(hasText(LINK_TEXT, substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single() }
+
+        assertThat(texts).hasSize(links.size)
+        assertThat(texts).allMatch { it.getLinkAnnotations(0, it.length).isEmpty() }
     }
 
     private fun setSection(content: @Composable () -> Unit) {
@@ -85,7 +97,7 @@ class OrderDetailSecondaryAndNotesTest {
         }
     }
 
-    private fun noteWithLink() = OrderDetailNotesUiState(
+    private fun noteWithLink(url: String) = OrderDetailNotesUiState(
         groups = listOf(
             OrderDetailNoteGroupUi(
                 dateHeader = "Dec 18, 2026",
@@ -93,7 +105,7 @@ class OrderDetailSecondaryAndNotesTest {
                     OrderDetailNoteUi(
                         id = 1L,
                         header = "10:42 AM",
-                        noteHtml = "<p>$NOTE_BODY <a href=\"$LINK_URL\">$LINK_TEXT</a></p>",
+                        noteHtml = "<p>$NOTE_BODY <a href=\"$url\">$LINK_TEXT</a></p>",
                         type = OrderDetailNoteType.Customer,
                     ),
                 ),
