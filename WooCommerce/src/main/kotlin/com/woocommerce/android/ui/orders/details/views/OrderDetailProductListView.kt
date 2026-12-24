@@ -15,8 +15,6 @@ import com.woocommerce.android.databinding.OrderDetailProductListBinding
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.OrderProductActionListener
 import com.woocommerce.android.ui.orders.ViewAddonClickListener
-import com.woocommerce.android.ui.orders.details.OrderProduct
-import com.woocommerce.android.ui.orders.details.adapter.OrderDetailProductItemListAdapter
 import com.woocommerce.android.ui.orders.details.adapter.OrderDetailProductListAdapter
 import com.woocommerce.android.ui.products.ProductImageLoader
 import com.woocommerce.android.util.StringUtils
@@ -29,29 +27,6 @@ class OrderDetailProductListView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : MaterialCardView(ctx, attrs, defStyleAttr) {
     private val binding = OrderDetailProductListBinding.inflate(LayoutInflater.from(ctx), this)
-
-    @Suppress("LongParameterList")
-    fun updateProductItemsList(
-        orderProductItems: List<OrderProduct>,
-        productImageLoaderFactory: ProductImageLoader.Factory,
-        formatCurrencyForDisplay: (BigDecimal) -> String,
-        productClickListener: OrderProductActionListener,
-        onProductMenuItemClicked: () -> Unit,
-        onViewAddonsClick: ViewAddonClickListener? = null
-    ) {
-        val adapter = OrderDetailProductItemListAdapter(
-            orderProductItems,
-            productImageLoaderFactory,
-            formatCurrencyForDisplay,
-            productClickListener,
-            onViewAddonsClick
-        )
-        updateList(
-            adapter,
-            orderProductItems.size,
-            onProductMenuItemClicked
-        )
-    }
 
     fun updateProductList(
         orderItems: List<Order.Item>,
@@ -127,18 +102,6 @@ class OrderDetailProductListView @JvmOverloads constructor(
     ) {
         binding.productListBtnMarkOrderComplete.isVisible = isVisible
         binding.productListBtnMarkOrderComplete.setOnClickListener { onMarkOrderCompleteButtonTapped() }
-    }
-
-    fun showCreateShippingLabelButton(
-        isVisible: Boolean,
-        onCreateShippingLabelButtonTapped: () -> Unit,
-        onShippingLabelNoticeTapped: () -> Unit
-    ) {
-        binding.productListBtnCreateShippingLabel.isVisible = isVisible
-        binding.productListBtnCreateShippingLabel.setOnClickListener { onCreateShippingLabelButtonTapped() }
-
-        binding.productListShippingLabelsNotice.isVisible = isVisible
-        binding.productListShippingLabelsNotice.setOnClickListener { onShippingLabelNoticeTapped() }
     }
 
     fun showProductListMenuButton(isVisible: Boolean) {
