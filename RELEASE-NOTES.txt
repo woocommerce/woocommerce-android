@@ -40,6 +40,7 @@
 - [*] Orders: you can now search for coupons when adding a coupon to a new or existing order [https://github.com/woocommerce/woocommerce-android/pull/17117]
 - [*] In-Person Payments: Card Reader Mode is available only after the payments setup is finished [https://github.com/woocommerce/woocommerce-android/pull/17166]
 - [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
+- [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
 
 
 26.3
