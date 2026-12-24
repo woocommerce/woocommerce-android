@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.payments.receipt
 
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.extensions.semverCompareTo
+import com.woocommerce.android.extensions.toWebUrlOrNull
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
@@ -33,15 +34,22 @@ class PaymentReceiptHelper @Inject constructor(
             if (fetchingResult.isError || result == null) {
                 Result.failure(Exception(fetchingResult.error.message))
             } else {
-                Result.success(result.receiptUrl)
+                validateReceiptUrl(result.receiptUrl)
             }
         } else {
             val urlFromAppPrefs = getReceiptUrlFromAppPrefs(orderId)
             if (urlFromAppPrefs.isEmpty()) {
                 Result.failure(Exception("Receipt url not found"))
             } else {
-                Result.success(urlFromAppPrefs)
+                validateReceiptUrl(urlFromAppPrefs)
             }
+        }
+
+    private fun validateReceiptUrl(receiptUrl: String): Result<String> =
+        if (receiptUrl.toWebUrlOrNull() != null) {
+            Result.success(receiptUrl)
+        } else {
+            Result.failure(Exception("Unsupported receipt url"))
         }
 
     fun isReceiptAvailable(orderId: Long) =
