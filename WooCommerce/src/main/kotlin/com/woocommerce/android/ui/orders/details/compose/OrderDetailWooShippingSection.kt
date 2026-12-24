@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -55,11 +54,15 @@ internal fun OrderDetailWooShippingSection(
     modifier: Modifier = Modifier,
 ) {
     if (shipments.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.WOO_SHIPPING_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.shipping_labels).uppercase(),
-            titleTag = OrderDetailTestTags.WOO_SHIPPING_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.WOO_SHIPPING_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.shipping_labels).uppercase(),
+                titleTag = OrderDetailTestTags.WOO_SHIPPING_TITLE,
+            )
+        },
+    ) {
         shipments.forEachIndexed { index, shipment ->
             if (index > 0) {
                 WooDivider()
@@ -108,11 +111,15 @@ private fun WooShippingHeaderRow(
     shipment: OrderDetailWooShippingShipmentUi,
     onRequestRefundClicked: (labelId: Long) -> Unit,
 ) {
+    val hasRefundMenu = shipment.purchased && shipment.labelId != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(horizontal = WooTheme.padding.padding7),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (hasRefundMenu) trailingIconButtonEndPadding else WooTheme.padding.padding7,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -259,7 +266,16 @@ private fun WooShippingPurchasedFooter(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (shipment.trackingNumber.isNotEmpty()) {
+                    trailingIconButtonEndPadding
+                } else {
+                    WooTheme.padding.padding7
+                },
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -269,25 +285,16 @@ private fun WooShippingPurchasedFooter(
             modifier = Modifier.size(WooTheme.iconSize.size24),
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.order_shipment_tracking_number),
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
-            SelectionContainer {
-                Text(
-                    text = shipment.trackingNumber,
-                    style = WooTheme.text.bodyLarge.regular,
-                    color = WooTheme.colors.surface.onDefault,
-                )
-            }
-        }
+        OrderDetailLabelValue(
+            label = stringResource(R.string.order_shipment_tracking_number_label),
+            value = shipment.trackingNumber,
+            modifier = Modifier.weight(1f),
+        )
         if (shipment.trackingNumber.isNotEmpty()) {
             OrderDetailTrackingOverflowMenu(
                 trackingNumber = shipment.trackingNumber,
                 trackingLink = shipment.trackingLink,
-                contentDescription = stringResource(R.string.order_detail_shipment_tracking_button_contentdesc),
+                contentDescription = stringResource(R.string.more_options),
                 onCopyTrackingNumber = callbacks.onCopyTrackingNumber,
                 onTrackShipment = callbacks.onTrackShipment,
                 modifier = Modifier.testTag(OrderDetailTestTags.wooShippingTrackingMenu(shipment.localId)),

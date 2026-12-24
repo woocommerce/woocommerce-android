@@ -63,6 +63,10 @@ The smoking gun: `findFirstCompletelyVisibleItemPosition()` returns `0` on the s
 The control screen (order detail) is a `NestedScrollView`, which does not override `computeVerticalScrollOffset()`
 — `View`'s implementation returns the real `scrollY`, with no estimation layer. Hence the asymmetry.
 
+Order detail has since moved to a Compose `LazyColumn` (`OrderDetailScreen.kt`), which drives the divider from its own
+list state, and `fragment_order_detail.xml` is gone. Its `NestedScrollView` mentions in this document describe the
+screen as it was during this investigation.
+
 **This is a defect in the standard predicate, not in our code.** `AppBarLayout.shouldLift()` in Material 1.14.0
 decompiles to `canScrollVertically(-1) || getScrollY() > 0`, so option A would reproduce the same false positive.
 

@@ -1,5 +1,8 @@
 package com.woocommerce.android.ui.orders.details.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,14 +33,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.component.WooDivider
 import com.woocommerce.android.ui.compose.designsystem.component.WooIconButton
+import com.woocommerce.android.ui.compose.designsystem.component.WooIconButtonEmphasis
 import com.woocommerce.android.ui.compose.designsystem.component.WooOutlinedButton
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenu
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuItem
@@ -62,11 +64,15 @@ internal fun OrderDetailCustomerSection(
     callbacks: OrderDetailCustomerCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOMER_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.orderdetail_customer_header),
-            titleTag = OrderDetailTestTags.CUSTOMER_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.CUSTOMER_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.orderdetail_customer_header),
+                titleTag = OrderDetailTestTags.CUSTOMER_TITLE,
+            )
+        },
+    ) {
         OrderDetailCustomerNoteBlock(
             note = state.formattedCustomerNote,
             onEditClicked = callbacks.onEditCustomerNoteClicked,
@@ -100,14 +106,10 @@ private fun OrderDetailCustomerNoteBlock(
     note: String?,
     onEditClicked: () -> Unit,
 ) {
-    if (note != null) {
-        OrderDetailFieldLabel(
-            text = stringResource(R.string.orderdetail_customer_provided_note),
-            tag = OrderDetailTestTags.CUSTOMER_NOTE_TITLE,
-        )
-    }
     Box(modifier = Modifier.fillMaxWidth().testTag(OrderDetailTestTags.CUSTOMER_NOTE)) {
         OrderDetailActionableFieldRow(
+            title = stringResource(R.string.orderdetail_customer_provided_note),
+            titleTag = OrderDetailTestTags.CUSTOMER_NOTE_TITLE,
             text = note,
             emptyPrompt = stringResource(R.string.order_detail_add_customer_note),
             onClick = onEditClicked,
@@ -122,16 +124,15 @@ private fun OrderDetailCustomerShippingBlock(
     state: OrderDetailCustomerUiState,
     onEditShippingAddressClicked: () -> Unit,
 ) {
-    val hasShippingDetails = state.shippingAddress.isNotEmpty() || state.shippingCheckoutFields.isNotEmpty()
+    val title = stringResource(R.string.orderdetail_shipping_details)
     Column(modifier = Modifier.fillMaxWidth().testTag(OrderDetailTestTags.CUSTOMER_SHIPPING_SECTION)) {
         WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-        if (hasShippingDetails) {
-            OrderDetailFieldLabel(
-                text = stringResource(R.string.orderdetail_shipping_details),
-                tag = OrderDetailTestTags.CUSTOMER_SHIPPING_LABEL,
-            )
+        if (state.shippingAddress.isEmpty() && state.shippingCheckoutFields.isNotEmpty()) {
+            OrderDetailFieldLabel(text = title, tag = OrderDetailTestTags.CUSTOMER_SHIPPING_LABEL)
         }
         OrderDetailActionableFieldRow(
+            title = title,
+            titleTag = OrderDetailTestTags.CUSTOMER_SHIPPING_LABEL,
             text = state.shippingAddress.takeIf { it.isNotEmpty() },
             emptyPrompt = stringResource(R.string.order_detail_add_shipping_address),
             onClick = onEditShippingAddressClicked,
@@ -143,24 +144,15 @@ private fun OrderDetailCustomerShippingBlock(
         )
         state.shippingMethodTitle?.let { methodTitle ->
             WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-            Column(
+            OrderDetailLabelValue(
+                label = stringResource(R.string.orderdetail_shipping_method),
+                value = methodTitle,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
+                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4)
                     .testTag(OrderDetailTestTags.CUSTOMER_SHIPPING_METHOD)
                     .semantics(mergeDescendants = true) {},
-            ) {
-                Text(
-                    text = stringResource(R.string.orderdetail_shipping_method),
-                    style = WooTheme.text.bodySmall.regular,
-                    color = WooTheme.colors.surface.onVariant,
-                )
-                Text(
-                    text = methodTitle,
-                    style = WooTheme.text.bodyLarge.regular,
-                    color = WooTheme.colors.surface.onDefault,
-                )
-            }
+            )
         }
     }
 }
@@ -180,7 +172,11 @@ private fun OrderDetailCustomerBillingBlock(
     }
     val isBillingPanelVisible = isBillingExpanded || !showBillingToggle
 
-    if (isBillingPanelVisible) {
+    AnimatedVisibility(
+        visible = isBillingPanelVisible,
+        enter = expandVertically(),
+        exit = shrinkVertically(),
+    ) {
         OrderDetailCustomerBillingPanel(
             state = state,
             availablePhoneContactOptions = availablePhoneContactOptions,
@@ -210,16 +206,15 @@ private fun OrderDetailCustomerBillingPanel(
     availablePhoneContactOptions: List<PhoneContactOption>,
     callbacks: OrderDetailCustomerCallbacks,
 ) {
-    val hasBillingDetails = state.billingAddress.isNotEmpty() || state.billingCheckoutFields.isNotEmpty()
+    val title = stringResource(R.string.orderdetail_billing_details)
     Column(modifier = Modifier.fillMaxWidth().testTag(OrderDetailTestTags.CUSTOMER_BILLING_PANEL)) {
         WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-        if (hasBillingDetails) {
-            OrderDetailFieldLabel(
-                text = stringResource(R.string.orderdetail_billing_details),
-                tag = OrderDetailTestTags.CUSTOMER_BILLING_LABEL,
-            )
+        if (state.billingAddress.isEmpty() && state.billingCheckoutFields.isNotEmpty()) {
+            OrderDetailFieldLabel(text = title, tag = OrderDetailTestTags.CUSTOMER_BILLING_LABEL)
         }
         OrderDetailActionableFieldRow(
+            title = title,
+            titleTag = OrderDetailTestTags.CUSTOMER_BILLING_LABEL,
             text = state.billingAddress.takeIf { it.isNotEmpty() },
             emptyPrompt = stringResource(R.string.order_detail_add_billing_address),
             onClick = callbacks.onEditBillingAddressClicked,
@@ -230,6 +225,7 @@ private fun OrderDetailCustomerBillingPanel(
             modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_BILLING_CHECKOUT_FIELDS),
         )
         state.phone?.let { phone ->
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             OrderDetailCustomerPhoneRow(
                 phone = phone,
                 options = availablePhoneContactOptions,
@@ -237,6 +233,7 @@ private fun OrderDetailCustomerBillingPanel(
             )
         }
         if (state.email.isNotEmpty()) {
+            WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             OrderDetailCustomerEmailRow(
                 email = state.email,
                 onEmailClicked = callbacks.onEmailClicked,
@@ -254,14 +251,19 @@ private fun OrderDetailCustomerPhoneRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (options.isNotEmpty()) trailingIconButtonEndPadding else WooTheme.padding.padding7,
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionContainer(modifier = Modifier.weight(1f)) {
             Text(
                 text = phone,
-                style = WooTheme.text.bodyLarge.regular,
-                color = WooTheme.colors.surface.onDefault,
+                style = WooTheme.text.bodyMedium.regular,
+                color = WooTheme.colors.surface.onVariant,
                 modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_PHONE),
             )
         }
@@ -273,6 +275,7 @@ private fun OrderDetailCustomerPhoneRow(
                         contentDescription = stringResource(R.string.orderdetail_call_or_message_contentdesc),
                         onClick = onOpen,
                         modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_PHONE_MENU),
+                        emphasis = WooIconButtonEmphasis.Primary,
                     )
                 },
             ) { dismiss ->
@@ -299,14 +302,19 @@ private fun OrderDetailCustomerEmailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = trailingIconButtonEndPadding,
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionContainer(modifier = Modifier.weight(1f)) {
             Text(
                 text = email,
-                style = WooTheme.text.bodyLarge.regular,
-                color = WooTheme.colors.surface.onDefault,
+                style = WooTheme.text.bodyMedium.regular,
+                color = WooTheme.colors.surface.onVariant,
                 modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_EMAIL),
             )
         }
@@ -315,6 +323,7 @@ private fun OrderDetailCustomerEmailRow(
             contentDescription = stringResource(R.string.orderdetail_email_contentdesc),
             onClick = onEmailClicked,
             modifier = Modifier.testTag(OrderDetailTestTags.CUSTOMER_EMAIL_BUTTON),
+            emphasis = WooIconButtonEmphasis.Primary,
         )
     }
 }
@@ -325,11 +334,15 @@ internal fun OrderDetailAdditionalCheckoutInfoSection(
     modifier: Modifier = Modifier,
 ) {
     if (fields.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ADDITIONAL_CHECKOUT_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_additional_checkout_info_header).uppercase(),
-            titleTag = OrderDetailTestTags.ADDITIONAL_CHECKOUT_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ADDITIONAL_CHECKOUT_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_additional_checkout_info_header).uppercase(),
+                titleTag = OrderDetailTestTags.ADDITIONAL_CHECKOUT_TITLE,
+            )
+        },
+    ) {
         fields.forEachIndexed { index, field ->
             OrderDetailKeyValueRow(
                 label = field.label,
@@ -348,17 +361,23 @@ private fun OrderDetailFieldLabel(
 ) {
     Text(
         text = text,
-        style = WooTheme.text.bodySmall.regular,
-        color = WooTheme.colors.surface.onVariant,
+        style = WooTheme.text.bodyLarge.emphasized,
+        color = WooTheme.colors.surface.onDefault,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space2)
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = WooTheme.padding.padding7,
+                top = WooTheme.spacing.space4,
+            )
             .testTag(tag),
     )
 }
 
 @Composable
 private fun OrderDetailActionableFieldRow(
+    title: String,
+    titleTag: String,
     text: String?,
     emptyPrompt: String,
     onClick: () -> Unit,
@@ -375,22 +394,21 @@ private fun OrderDetailActionableFieldRow(
                     onClickLabel = stringResource(R.string.edit),
                     onClick = onClick,
                 )
-                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
-            verticalAlignment = Alignment.Top,
+                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                style = WooTheme.text.bodyLarge.regular,
-                color = WooTheme.colors.surface.onDefault,
+            OrderDetailLabelValue(
+                label = title,
+                value = text,
+                labelTag = titleTag,
                 maxLines = maxLines,
-                overflow = if (maxLines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(WooTheme.spacing.space4))
             Icon(
                 imageVector = WooIcons.Regular.Pen,
                 contentDescription = null,
-                tint = WooTheme.colors.surface.onVariant,
+                tint = WooTheme.colors.primary,
                 modifier = Modifier.size(WooTheme.iconSize.size18),
             )
         }
@@ -406,14 +424,14 @@ private fun OrderDetailActionableFieldRow(
             Icon(
                 imageVector = WooIcons.Regular.Plus,
                 contentDescription = null,
-                tint = WooTheme.colors.primary,
+                tint = WooTheme.colors.container.onSecondaryContainer,
                 modifier = Modifier.size(WooTheme.iconSize.size18),
             )
             Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
             Text(
                 text = emptyPrompt,
                 style = WooTheme.text.labelLarge.emphasized,
-                color = WooTheme.colors.primary,
+                color = WooTheme.colors.container.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -428,22 +446,22 @@ private fun OrderDetailCheckoutFieldsBlock(
     if (fields.isEmpty()) return
     val template = stringResource(R.string.order_detail_additional_checkout_field)
     val slots = checkoutFieldTemplateSlots(template)
+    val labelStyle = SpanStyle(fontWeight = WooTheme.text.bodyMedium.strong.fontWeight)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(
                 start = WooTheme.padding.padding7,
                 end = WooTheme.padding.padding7,
-                top = WooTheme.spacing.space2,
-                bottom = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space4,
             ),
         verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space1),
     ) {
         fields.forEach { field ->
             Text(
-                text = field.toFormattedLine(template, slots),
+                text = field.toFormattedLine(template, slots, labelStyle),
                 style = WooTheme.text.bodyMedium.regular,
-                color = WooTheme.colors.surface.onDefault,
+                color = WooTheme.colors.surface.onVariant,
             )
         }
     }
@@ -452,9 +470,10 @@ private fun OrderDetailCheckoutFieldsBlock(
 private fun AdditionalCheckoutField.toFormattedLine(
     template: String,
     slots: List<CheckoutFieldTemplateSlot>?,
+    labelStyle: SpanStyle,
 ): AnnotatedString = buildAnnotatedString {
     if (slots == null) {
-        appendBoldLabel(label)
+        withStyle(labelStyle) { append(label) }
         append(" ")
         append(value)
     } else {
@@ -462,17 +481,13 @@ private fun AdditionalCheckoutField.toFormattedLine(
         slots.sortedBy { it.start }.forEach { slot ->
             append(template.substring(cursor, slot.start))
             when (slot.part) {
-                CheckoutFieldTemplatePart.LABEL -> appendBoldLabel(label)
+                CheckoutFieldTemplatePart.LABEL -> withStyle(labelStyle) { append(label) }
                 CheckoutFieldTemplatePart.VALUE -> append(value)
             }
             cursor = slot.end
         }
         append(template.substring(cursor))
     }
-}
-
-private fun AnnotatedString.Builder.appendBoldLabel(text: String) {
-    withStyle(BOLD_LABEL_STYLE) { append(text) }
 }
 
 private fun contactOptionClick(
@@ -484,5 +499,3 @@ private fun contactOptionClick(
     PhoneContactOption.WHATSAPP -> callbacks.onWhatsAppClicked
     PhoneContactOption.TELEGRAM -> callbacks.onTelegramClicked
 }
-
-private val BOLD_LABEL_STYLE = SpanStyle(fontWeight = FontWeight.Bold)

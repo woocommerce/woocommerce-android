@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,38 +55,50 @@ internal fun OrderDetailProductListSection(
     callbacks: OrderDetailProductListCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.PRODUCT_LIST_CARD)) {
-        OrderDetailSectionHeader(
-            title = state.sectionTitle,
-            titleTag = OrderDetailTestTags.PRODUCT_LIST_TITLE,
-            trailingContent = {
-                if (state.isProductMenuVisible) {
-                    OrderDetailProductMenu(
-                        onCreateShippingLabelClicked = callbacks.onProductMenuCreateShippingLabelClicked,
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.PRODUCT_LIST_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = state.sectionTitle,
+                titleTag = OrderDetailTestTags.PRODUCT_LIST_TITLE,
+                trailingIconButton = if (state.isProductMenuVisible) {
+                    {
+                        OrderDetailProductMenu(
+                            onCreateShippingLabelClicked = callbacks.onProductMenuCreateShippingLabelClicked,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
+        },
+    ) {
+        state.items.forEachIndexed { index, row ->
+            val itemId = when (row) {
+                is OrderDetailProductRowUi.Simple -> row.item.itemId
+                is OrderDetailProductRowUi.Grouped -> row.parent.itemId
+            }
+            key(itemId) {
+                if (index > 0) {
+                    WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
+                }
+                when (row) {
+                    is OrderDetailProductRowUi.Simple -> OrderDetailSimpleProductRow(
+                        item = row.item,
+                        callbacks = callbacks,
+                    )
+                    is OrderDetailProductRowUi.Grouped -> OrderDetailGroupedProductRow(
+                        row = row,
+                        callbacks = callbacks,
                     )
                 }
-            },
-        )
-        state.items.forEachIndexed { index, row ->
-            if (index > 0) {
-                WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-            }
-            when (row) {
-                is OrderDetailProductRowUi.Simple -> OrderDetailSimpleProductRow(
-                    item = row.item,
-                    callbacks = callbacks,
-                )
-                is OrderDetailProductRowUi.Grouped -> OrderDetailGroupedProductRow(
-                    row = row,
-                    callbacks = callbacks,
-                )
             }
         }
         if (state.isCreateShippingLabelVisible || state.isMarkOrderCompleteVisible) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space5),
+                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4),
                 verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space4),
             ) {
                 if (state.isCreateShippingLabelVisible) {
@@ -264,6 +278,7 @@ private fun OrderDetailGroupedProductRow(
                     imageVector = if (isExpanded) WooIcons.Regular.AngleUp else WooIcons.Regular.AngleDown,
                     contentDescription = toggleDescription,
                     tint = WooTheme.colors.surface.onVariant,
+                    modifier = Modifier.size(WooTheme.iconSize.size18),
                 )
             }
         }
@@ -345,21 +360,21 @@ private fun RowScope.OrderDetailProductInfo(
         if (item.attributesText.isNotEmpty()) {
             Text(
                 text = item.attributesText,
-                style = WooTheme.text.bodySmall.regular,
+                style = WooTheme.text.bodyMedium.regular,
                 color = WooTheme.colors.surface.onVariant,
                 modifier = Modifier.testTag(OrderDetailTestTags.PRODUCT_ITEM_ATTRIBUTES),
             )
         }
         Text(
             text = item.quantityAndPriceText,
-            style = WooTheme.text.bodySmall.regular,
+            style = WooTheme.text.bodyMedium.regular,
             color = WooTheme.colors.surface.onVariant,
             modifier = Modifier.testTag(OrderDetailTestTags.PRODUCT_ITEM_QUANTITY_AND_PRICE),
         )
         item.skuText?.let { sku ->
             Text(
                 text = sku,
-                style = WooTheme.text.bodySmall.regular,
+                style = WooTheme.text.bodyMedium.regular,
                 color = WooTheme.colors.surface.onVariant,
                 modifier = Modifier.testTag(OrderDetailTestTags.PRODUCT_ITEM_SKU),
             )
@@ -376,7 +391,10 @@ private fun OrderDetailAddonsRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = WooTheme.padding.padding7)
+            .padding(
+                start = WooTheme.padding.padding7 + PRODUCT_THUMBNAIL_SIZE + WooTheme.spacing.space5,
+                end = WooTheme.padding.padding7,
+            )
             .testTag(OrderDetailTestTags.PRODUCT_ITEM_ADDONS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -390,6 +408,7 @@ private fun OrderDetailAddonsRow(
             imageVector = WooIcons.Regular.AngleRight,
             contentDescription = null,
             tint = WooTheme.colors.surface.onVariant,
+            modifier = Modifier.size(WooTheme.iconSize.size18),
         )
     }
 }

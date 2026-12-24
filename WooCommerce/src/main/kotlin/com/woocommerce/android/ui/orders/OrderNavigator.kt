@@ -9,7 +9,10 @@ import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.AIThankYouNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderShipmentTracking
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditBillingAddress
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditCustomerNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditOrder
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditShippingAddress
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.IssueOrderRefund
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.OpenTrackingBarcodeScanning
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.PreviewReceipt
@@ -237,6 +240,21 @@ class OrderNavigator @Inject constructor() {
                     target.shipmentId ?: 0
                 )
                 fragment.findNavController().navigateSafely(action)
+            }
+            is EditCustomerNote -> {
+                OrderDetailFragmentDirections
+                    .actionOrderDetailFragmentToEditCustomerOrderNoteFragment(target.orderId)
+                    .let { fragment.findNavController().navigateSafely(it) }
+            }
+            is EditShippingAddress -> {
+                OrderDetailFragmentDirections
+                    .actionOrderDetailFragmentToShippingAddressEditingFragment(storedAddress = target.storedAddress)
+                    .let { fragment.findNavController().navigateSafely(it) }
+            }
+            is EditBillingAddress -> {
+                OrderDetailFragmentDirections
+                    .actionOrderDetailFragmentToBillingAddressEditingFragment(storedAddress = target.storedAddress)
+                    .let { fragment.findNavController().navigateSafely(it) }
             }
         }
     }

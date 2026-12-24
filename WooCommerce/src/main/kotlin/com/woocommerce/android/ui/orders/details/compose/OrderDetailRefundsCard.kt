@@ -27,11 +27,15 @@ internal fun OrderDetailRefundsCard(
     onViewRefundedProductsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.REFUNDS_CARD)) {
-        OrderDetailSectionHeader(
-            title = state.title,
-            titleTag = OrderDetailTestTags.REFUNDS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.REFUNDS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = state.title.uppercase(),
+                titleTag = OrderDetailTestTags.REFUNDS_TITLE,
+            )
+        },
+    ) {
         state.refundedProductsText?.let { refundedProductsText ->
             WooCell(
                 title = refundedProductsText,
@@ -42,7 +46,7 @@ internal fun OrderDetailRefundsCard(
         }
         state.refundedShippingLines.forEachIndexed { index, line ->
             if (index > 0 || state.refundedProductsText != null) {
-                WooDivider()
+                WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
             }
             Row(
                 modifier = Modifier
@@ -70,7 +74,6 @@ internal fun OrderDetailRefundsCard(
                     style = WooTheme.text.bodyLarge.emphasized,
                     color = WooTheme.colors.surface.onDefault,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
                 )
             }
         }

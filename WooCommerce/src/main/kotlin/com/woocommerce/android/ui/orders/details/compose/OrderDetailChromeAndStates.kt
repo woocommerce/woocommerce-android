@@ -4,13 +4,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,9 +37,9 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.animations.SkeletonView
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBar
-import com.woocommerce.android.ui.compose.designsystem.icons.ArrowDown
+import com.woocommerce.android.ui.compose.designsystem.icons.AngleDown
+import com.woocommerce.android.ui.compose.designsystem.icons.AngleUp
 import com.woocommerce.android.ui.compose.designsystem.icons.ArrowLeft
-import com.woocommerce.android.ui.compose.designsystem.icons.ArrowUp
 import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 import com.woocommerce.android.ui.orders.details.OrderDetailToolbarUiState
 import kotlinx.coroutines.delay
@@ -62,14 +63,14 @@ internal fun OrderDetailTopAppBar(
         actions = {
             if (state.isOrderNavigationVisible) {
                 IconAction(
-                    imageVector = WooIcons.Regular.ArrowUp,
+                    imageVector = WooIcons.Regular.AngleUp,
                     contentDescription = stringResource(R.string.previous_order),
                     onClick = callbacks.onPreviousOrderClicked,
                     modifier = Modifier.testTag(OrderDetailTestTags.TOOLBAR_PREVIOUS_ORDER),
                     enabled = state.isPreviousOrderEnabled,
                 )
                 IconAction(
-                    imageVector = WooIcons.Regular.ArrowDown,
+                    imageVector = WooIcons.Regular.AngleDown,
                     contentDescription = stringResource(R.string.next_order),
                     onClick = callbacks.onNextOrderClicked,
                     modifier = Modifier.testTag(OrderDetailTestTags.TOOLBAR_NEXT_ORDER),
@@ -140,29 +141,30 @@ internal fun OrderDetailEmptyState(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(WooTheme.padding.padding7)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.padding.padding8)
             .testTag(OrderDetailTestTags.EMPTY),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(
-            painter = painterResource(R.drawable.img_empty_orders_no_orders),
-            contentDescription = null,
-        )
-        Spacer(modifier = Modifier.height(WooTheme.spacing.space5))
         Text(
             text = stringResource(R.string.empty_order_detail_title),
             style = WooTheme.text.titleLarge.emphasized,
-            color = WooTheme.colors.surface.onDefault,
+            color = WooTheme.colors.background.onSection,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(modifier = Modifier.height(WooTheme.spacing.space3))
+        Image(
+            painter = painterResource(R.drawable.img_empty_orders_no_orders),
+            contentDescription = null,
+            modifier = Modifier.padding(top = WooTheme.padding.padding8),
+        )
         Text(
             text = stringResource(R.string.empty_order_detail_message),
-            style = WooTheme.text.bodyMedium.regular,
-            color = WooTheme.colors.surface.onVariant,
+            style = WooTheme.text.bodyLarge.regular,
+            color = WooTheme.colors.background.onSectionVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = WooTheme.padding.padding8),
         )
     }
 }
@@ -172,6 +174,7 @@ internal fun OrderDetailNoOrderState(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .testTag(OrderDetailTestTags.NO_ORDER),
     )
 }

@@ -25,7 +25,11 @@ internal fun OrderDetailCustomFieldsCard(
     onCustomFieldsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_FIELDS_CARD)) {
+    OrderDetailSectionCard(
+        modifier = modifier
+            .padding(top = WooTheme.spacing.space3)
+            .testTag(OrderDetailTestTags.CUSTOM_FIELDS_CARD),
+    ) {
         WooOutlinedButton(
             text = stringResource(R.string.orderdetail_custom_fields),
             onClick = onCustomFieldsClicked,
@@ -51,7 +55,12 @@ internal fun OrderDetailAiThankYouCard(
             onClick = onAiThankYouNoteClicked,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space4)
+                .padding(
+                    start = WooTheme.padding.padding7,
+                    end = WooTheme.padding.padding7,
+                    top = 0.dp,
+                    bottom = WooTheme.spacing.space4,
+                )
                 .testTag(OrderDetailTestTags.AI_THANK_YOU_BUTTON),
         )
     }
@@ -62,7 +71,11 @@ internal fun OrderDetailTrashCard(
     onTrashClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.TRASH_CARD)) {
+    OrderDetailSectionCard(
+        modifier = modifier
+            .padding(top = WooTheme.spacing.space3)
+            .testTag(OrderDetailTestTags.TRASH_CARD),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.orders.details.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,7 +43,6 @@ internal fun OrderDetailLegacyShippingLabelsSection(
     if (labels.isEmpty()) return
     Column(
         modifier = modifier.fillMaxWidth().testTag(OrderDetailTestTags.LEGACY_SHIPPING_LABELS_SECTION),
-        verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space3),
     ) {
         labels.forEach { label ->
             when (label) {
@@ -66,11 +64,15 @@ private fun OrderDetailUnpackagedProductsCard(
     label: OrderDetailShippingLabelUi.UnpackagedProducts,
     onProductClicked: (OrderDetailProductItemUi) -> Unit,
 ) {
-    OrderDetailSectionCard(modifier = Modifier.testTag(OrderDetailTestTags.LEGACY_UNPACKAGED_CARD)) {
-        OrderDetailSectionHeader(
-            title = label.headerTitle,
-            titleTag = OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = Modifier.testTag(OrderDetailTestTags.LEGACY_UNPACKAGED_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = label.headerTitle.uppercase(),
+                titleTag = OrderDetailTestTags.LEGACY_UNPACKAGED_TITLE,
+            )
+        },
+    ) {
         label.products.forEachIndexed { index, product ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -92,16 +94,20 @@ private fun OrderDetailPurchasedLabelCard(
     var isItemsExpanded by rememberSaveable(label.labelId) { mutableStateOf(false) }
     var isDetailsExpanded by rememberSaveable(label.labelId) { mutableStateOf(false) }
     val trackingState = label.trackingState
-    OrderDetailSectionCard(modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelCard(label.labelId))) {
-        OrderDetailSectionHeader(
-            title = label.packageTitle,
-            titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
-            trailingContent = {
-                if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
-                    LegacyShippingLabelMenu(label = label, callbacks = callbacks)
-                }
-            },
-        )
+    OrderDetailSectionCard(
+        modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelCard(label.labelId)),
+        header = {
+            OrderDetailSectionHeader(
+                title = label.packageTitle.uppercase(),
+                titleTag = OrderDetailTestTags.legacyShippingLabelTitle(label.labelId),
+                trailingIconButton = if (trackingState is OrderDetailShippingLabelTrackingUi.Active) {
+                    { LegacyShippingLabelMenu(label = label, callbacks = callbacks) }
+                } else {
+                    null
+                },
+            )
+        },
+    ) {
         OrderDetailExpandToggleRow(
             label = label.itemsCountText,
             isExpanded = isItemsExpanded,
@@ -201,7 +207,16 @@ private fun LegacyShippingLabelActiveBody(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3),
+            .padding(
+                start = WooTheme.padding.padding7,
+                end = if (trackingState.trackingNumber.isNotEmpty()) {
+                    trailingIconButtonEndPadding
+                } else {
+                    WooTheme.padding.padding7
+                },
+                top = WooTheme.spacing.space3,
+                bottom = WooTheme.spacing.space3,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -211,25 +226,16 @@ private fun LegacyShippingLabelActiveBody(
             modifier = Modifier.size(WooTheme.iconSize.size24),
         )
         Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.order_shipment_tracking_number_label),
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
-            SelectionContainer {
-                Text(
-                    text = trackingState.trackingNumber,
-                    style = WooTheme.text.bodyLarge.regular,
-                    color = WooTheme.colors.surface.onDefault,
-                )
-            }
-        }
+        OrderDetailLabelValue(
+            label = stringResource(R.string.order_shipment_tracking_number_label),
+            value = trackingState.trackingNumber,
+            modifier = Modifier.weight(1f),
+        )
         if (trackingState.trackingNumber.isNotEmpty()) {
             OrderDetailTrackingOverflowMenu(
                 trackingNumber = trackingState.trackingNumber,
                 trackingLink = trackingState.trackingLink,
-                contentDescription = stringResource(R.string.order_detail_shipment_tracking_button_contentdesc),
+                contentDescription = stringResource(R.string.more_options),
                 onCopyTrackingNumber = callbacks.onCopyTrackingNumber,
                 onTrackShipment = callbacks.onTrackShipment,
                 modifier = Modifier.testTag(OrderDetailTestTags.legacyShippingLabelTrackingMenu(label.labelId)),
@@ -263,11 +269,13 @@ private fun LegacyShippingLabelRefundedBody(
                 style = WooTheme.text.bodyLarge.regular,
                 color = WooTheme.colors.surface.onDefault,
             )
-            Text(
-                text = trackingState.subtitle,
-                style = WooTheme.text.bodySmall.regular,
-                color = WooTheme.colors.surface.onVariant,
-            )
+            SelectionContainer {
+                Text(
+                    text = trackingState.subtitle,
+                    style = WooTheme.text.bodyMedium.regular,
+                    color = WooTheme.colors.surface.onVariant,
+                )
+            }
         }
     }
 }
@@ -291,31 +299,14 @@ private fun LegacyShippingLabelDetailsPanel(label: OrderDetailShippingLabelUi.Pu
     ) {
         details.forEach { (title, value) ->
             WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
-            LegacyShippingLabelDetailRow(title = title, value = value)
+            OrderDetailLabelValue(
+                label = title,
+                value = value,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
+                    .semantics(mergeDescendants = true) {},
+            )
         }
-    }
-}
-
-@Composable
-private fun LegacyShippingLabelDetailRow(
-    title: String,
-    value: String,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Text(
-            text = title,
-            style = WooTheme.text.bodySmall.regular,
-            color = WooTheme.colors.surface.onVariant,
-        )
-        Text(
-            text = value,
-            style = WooTheme.text.bodyLarge.regular,
-            color = WooTheme.colors.surface.onDefault,
-        )
     }
 }

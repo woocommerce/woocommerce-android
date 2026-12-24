@@ -1,5 +1,8 @@
 package com.woocommerce.android.ui.orders.details.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,11 +48,15 @@ internal fun OrderDetailCustomAmountsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_AMOUNTS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_custom_amounts_header),
-            titleTag = OrderDetailTestTags.CUSTOM_AMOUNTS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.CUSTOM_AMOUNTS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_custom_amounts_header),
+                titleTag = OrderDetailTestTags.CUSTOM_AMOUNTS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -89,7 +96,7 @@ internal fun OrderDetailCustomAmountsSection(
                     )
                     Text(
                         text = stringResource(R.string.custom_amounts),
-                        style = WooTheme.text.bodySmall.regular,
+                        style = WooTheme.text.bodyMedium.regular,
                         color = WooTheme.colors.surface.onVariant,
                     )
                 }
@@ -110,11 +117,15 @@ internal fun OrderDetailShippingLinesSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.SHIPPING_LINES_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_shipping_header),
-            titleTag = OrderDetailTestTags.SHIPPING_LINES_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.SHIPPING_LINES_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_shipping_header),
+                titleTag = OrderDetailTestTags.SHIPPING_LINES_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -138,7 +149,7 @@ internal fun OrderDetailShippingLinesSection(
                     item.methodName?.let { methodName ->
                         Text(
                             text = methodName,
-                            style = WooTheme.text.bodySmall.regular,
+                            style = WooTheme.text.bodyMedium.regular,
                             color = WooTheme.colors.surface.onVariant,
                         )
                     }
@@ -160,11 +171,15 @@ internal fun OrderDetailSubscriptionsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.SUBSCRIPTIONS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_subscription),
-            titleTag = OrderDetailTestTags.SUBSCRIPTIONS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.SUBSCRIPTIONS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_subscription).uppercase(),
+                titleTag = OrderDetailTestTags.SUBSCRIPTIONS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -192,7 +207,7 @@ private fun OrderDetailSubscriptionRow(item: OrderDetailSubscriptionUi) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = item.title,
-                style = WooTheme.text.bodyLarge.emphasized,
+                style = WooTheme.text.bodyLarge.regular,
                 color = WooTheme.colors.surface.onDefault,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -201,7 +216,7 @@ private fun OrderDetailSubscriptionRow(item: OrderDetailSubscriptionUi) {
             Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
             Text(
                 text = item.formattedTotalWithPeriod,
-                style = WooTheme.text.bodyLarge.regular,
+                style = WooTheme.text.bodyLarge.emphasized,
                 color = WooTheme.colors.surface.onDefault,
                 textAlign = TextAlign.End,
             )
@@ -236,11 +251,15 @@ internal fun OrderDetailGiftCardsSection(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.GIFT_CARDS_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_gift_card),
-            titleTag = OrderDetailTestTags.GIFT_CARDS_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.GIFT_CARDS_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_gift_card).uppercase(),
+                titleTag = OrderDetailTestTags.GIFT_CARDS_TITLE,
+            )
+        },
+    ) {
         items.forEachIndexed { index, item ->
             if (index > 0) {
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
@@ -275,11 +294,15 @@ internal fun OrderDetailAttributionSection(
     state: OrderDetailAttributionUiState,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ATTRIBUTION_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.order_detail_attribution_header).uppercase(),
-            titleTag = OrderDetailTestTags.ATTRIBUTION_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ATTRIBUTION_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.order_detail_attribution_header).uppercase(),
+                titleTag = OrderDetailTestTags.ATTRIBUTION_TITLE,
+            )
+        },
+    ) {
         OrderDetailKeyValueRow(
             label = stringResource(R.string.order_detail_attribution_origin),
             value = state.originLabel,
@@ -288,8 +311,12 @@ internal fun OrderDetailAttributionSection(
         )
         if (state.hasAdditionalDetails) {
             var isDetailsExpanded by rememberSaveable { mutableStateOf(false) }
-            if (isDetailsExpanded) {
-                OrderDetailAttributionDetailRows(state = state)
+            AnimatedVisibility(
+                visible = isDetailsExpanded,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+            ) {
+                Column { OrderDetailAttributionDetailRows(state = state) }
             }
             WooDivider()
             OrderDetailExpandToggleRow(

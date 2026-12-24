@@ -8,6 +8,7 @@ object OrderDetailTestTags {
     const val LOADING = "skeleton_view"
     const val EMPTY = "empty_view"
     const val NO_ORDER = "orderDetail_noOrder"
+    const val ORDER_DETAIL_CONTAINER = "orderDetail_container"
 
     const val ORDER_STATUS_CARD = "orderDetail_orderStatus"
     const val ORDER_STATUS_SUBTITLE = "orderStatus_subtitle"
@@ -129,6 +130,8 @@ object OrderDetailTestTags {
     const val SHIPMENT_TRACKING_ADD = "shipmentTrack_btnAddTracking"
 
     fun shipmentTrackingRow(remoteTrackingId: String): String = "shipmentTrackingRow_$remoteTrackingId"
+
+    fun shipmentTrackingMenu(remoteTrackingId: String): String = "shipmentTrackingMenu_$remoteTrackingId"
 
     const val CUSTOM_AMOUNTS_CARD = "orderDetail_customAmount"
     const val CUSTOM_AMOUNTS_TITLE = "customAmounts_title"

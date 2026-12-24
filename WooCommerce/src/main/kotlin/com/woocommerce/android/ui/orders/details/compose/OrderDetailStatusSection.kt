@@ -1,11 +1,12 @@
 package com.woocommerce.android.ui.orders.details.compose
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +45,6 @@ internal fun OrderDetailStatusSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space5),
-            verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space4),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -59,9 +59,11 @@ internal fun OrderDetailStatusSection(
                         .testTag(OrderDetailTestTags.ORDER_STATUS_SUBTITLE),
                 )
                 if (header.isPosOrder) {
+                    Spacer(modifier = Modifier.width(WooTheme.spacing.space3))
                     OrderDetailPosBadge(modifier = Modifier.testTag(OrderDetailTestTags.ORDER_STATUS_POS_TAG))
                 }
             }
+            Spacer(modifier = Modifier.height(WooTheme.spacing.space4))
             Text(
                 text = header.billingName,
                 style = WooTheme.text.titleLarge.emphasized,
@@ -70,6 +72,7 @@ internal fun OrderDetailStatusSection(
                     .testTag(OrderDetailTestTags.ORDER_STATUS_HEADER)
                     .semantics { heading() },
             )
+            // No spacer here: the status row's 48dp touch target already leaves the same gap above the badge.
             if (status != null) {
                 OrderDetailStatusRow(
                     status = status,
@@ -98,21 +101,22 @@ private fun OrderDetailStatusRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrderDetailStatusBadge(
-            status = status,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .testTag(OrderDetailTestTags.ORDER_STATUS_TAGS)
-                .clearAndSetSemantics {
-                    text = AnnotatedString(status.statusLabel)
-                    contentDescription = statusDescription
-                },
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            OrderDetailStatusBadge(
+                status = status,
+                modifier = Modifier
+                    .testTag(OrderDetailTestTags.ORDER_STATUS_TAGS)
+                    .clearAndSetSemantics {
+                        text = AnnotatedString(status.statusLabel)
+                        contentDescription = statusDescription
+                    },
+            )
+        }
         Spacer(modifier = Modifier.width(WooTheme.spacing.space4))
         Icon(
             imageVector = WooIcons.Regular.Pen,
             contentDescription = null,
-            tint = WooTheme.colors.surface.onVariant,
+            tint = WooTheme.colors.primary,
             modifier = Modifier.size(WooTheme.iconSize.size18),
         )
     }

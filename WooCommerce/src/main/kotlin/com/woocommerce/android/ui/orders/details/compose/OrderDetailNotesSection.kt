@@ -43,11 +43,15 @@ internal fun OrderDetailNotesSection(
     onAddOrderNoteClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OrderDetailSectionCard(modifier = modifier.testTag(OrderDetailTestTags.ORDER_NOTES_CARD)) {
-        OrderDetailSectionHeader(
-            title = stringResource(R.string.orderdetail_order_notes_uppercase),
-            titleTag = OrderDetailTestTags.ORDER_NOTES_TITLE,
-        )
+    OrderDetailSectionCard(
+        modifier = modifier.testTag(OrderDetailTestTags.ORDER_NOTES_CARD),
+        header = {
+            OrderDetailSectionHeader(
+                title = stringResource(R.string.orderdetail_order_notes_uppercase),
+                titleTag = OrderDetailTestTags.ORDER_NOTES_TITLE,
+            )
+        },
+    ) {
         WooCell(
             title = stringResource(R.string.orderdetail_add_note),
             leadingContent = {
@@ -65,8 +69,8 @@ internal fun OrderDetailNotesSection(
                 WooDivider(modifier = Modifier.padding(start = WooTheme.padding.padding7))
                 Text(
                     text = group.dateHeader,
-                    style = WooTheme.text.bodySmall.regular,
-                    color = WooTheme.colors.surface.onVariant,
+                    style = WooTheme.text.titleSmall.emphasized,
+                    color = WooTheme.colors.surface.onDefault,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = WooTheme.padding.padding7, vertical = WooTheme.spacing.space3)
