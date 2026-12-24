@@ -15,6 +15,8 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.jitm.JITMApiResponse
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.jitm.JITMContent
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.jitm.JITMCta
 
 @ExperimentalCoroutinesApi
 class JitmBannerMessageRepositoryTest : BaseUnitTest() {
@@ -26,7 +28,7 @@ class JitmBannerMessageRepositoryTest : BaseUnitTest() {
 
     @Test
     fun `given jetpack connected site, when getMessagesForPath, then returns cached messages`() = testBlocking {
-        val messages = listOf(mock<JITMApiResponse>())
+        val messages = listOf(createJitmMessage())
         whenever(selectedSite.getIfExists()).thenReturn(createJetpackSite())
         whenever(jitmStoreInMemoryCache.getMessagesForPath(MESSAGE_PATH)).thenReturn(messages)
 
@@ -110,6 +112,27 @@ class JitmBannerMessageRepositoryTest : BaseUnitTest() {
 
         verifyNoInteractions(jitmStoreInMemoryCache)
     }
+
+    private fun createJitmMessage() = JITMApiResponse(
+        template = "banner",
+        content = JITMContent(
+            message = "message",
+            description = "description",
+            icon = "",
+            iconPath = null,
+            title = ""
+        ),
+        cta = JITMCta(message = "Learn more", link = "https://woocommerce.com"),
+        timeToLive = 0,
+        id = JITM_ID,
+        featureClass = FEATURE_CLASS,
+        expires = 0L,
+        maxDismissal = 1,
+        isDismissible = true,
+        url = "",
+        jitmStatsUrl = "",
+        assets = null
+    )
 
     private fun createJetpackSite() = SiteModel().apply {
         origin = SiteModel.ORIGIN_WPCOM_REST
