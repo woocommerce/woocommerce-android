@@ -95,6 +95,7 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     }
 
     private fun clearSelection() {
+        loadOrderJob?.cancel()
         sideLoadJob?.cancel()
         refreshOrderJob?.cancel()
         cachedRefundData = null
