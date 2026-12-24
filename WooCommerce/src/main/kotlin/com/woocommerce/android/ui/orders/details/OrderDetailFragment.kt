@@ -17,7 +17,6 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.hilt.navigation.fragment.hiltNavGraphViewModels
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
@@ -148,10 +147,9 @@ class OrderDetailFragment : BaseFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View = composeView {
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val availablePhoneContactOptions = remember { requireContext().getAvailablePhoneContactOptions() }
         OrderDetailScreen(
-            state = uiState,
+            viewModel = viewModel,
             showNavigationIcon = !(requireContext().isTwoPanesShouldBeUsed && !navArgs.ignoreTwoPaneLayoutLogic),
             isViewCustomerOrdersVisible = isViewCustomerOrdersVisible,
             availablePhoneContactOptions = availablePhoneContactOptions,
