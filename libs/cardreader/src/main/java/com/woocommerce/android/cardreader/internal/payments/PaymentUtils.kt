@@ -19,7 +19,8 @@ class PaymentUtils(private val logWrapper: LogWrapper) {
     fun convertToSmallestCurrencyUnit(value: BigDecimal, currencyCode: String): Long {
         return try {
             val currencyObj = Currency.getInstance(currencyCode)
-            val smallestCurrencyUnit = BigDecimal.TEN.pow(currencyObj.defaultFractionDigits)
+            val fractionDigits = currencyObj.defaultFractionDigits.coerceAtLeast(0)
+            val smallestCurrencyUnit = BigDecimal.TEN.pow(fractionDigits)
             value.multiply(smallestCurrencyUnit).setScale(0, RoundingMode.HALF_UP).toLong()
         } catch (e: IllegalArgumentException) {
             logWrapper.e(

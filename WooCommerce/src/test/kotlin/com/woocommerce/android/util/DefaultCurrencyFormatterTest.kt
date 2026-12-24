@@ -285,6 +285,37 @@ class DefaultCurrencyFormatterTest : BaseUnitTest() {
             assertThat(result).contains("NZ$")
         }
 
+    @Test
+    fun `given currency with negative default fraction digits, when formatting smallest unit, then do not throw`() =
+        runTest {
+            // GIVEN
+            setupSitesFlow()
+            whenever(wcStore.formatCurrencyForDisplay(any<String>(), anyOrNull(), any<String>(), eq(true)))
+                .thenAnswer { "${it.getArgument<String>(2)} ${it.getArgument<String>(0)}" }
+
+            // WHEN (ISO-4217 currencies like XTS and XAU return defaultFractionDigits == -1)
+            val xtsResult = formatter.formatCurrencyGivenInTheSmallestCurrencyUnit(1250L, "XTS")
+            val xauResult = formatter.formatCurrencyGivenInTheSmallestCurrencyUnit(42L, "XAU")
+
+            // THEN
+            assertThat(xtsResult).isEqualTo("XTS 1250")
+            assertThat(xauResult).isEqualTo("XAU 42")
+        }
+
+    @Test
+    fun `given standard currencies, when formatting smallest unit, then divide by default fraction digits`() =
+        runTest {
+            // GIVEN
+            setupSitesFlow()
+            whenever(wcStore.formatCurrencyForDisplay(any<String>(), anyOrNull(), any<String>(), eq(true)))
+                .thenAnswer { "${it.getArgument<String>(2)} ${it.getArgument<String>(0)}" }
+
+            // WHEN / THEN
+            assertThat(formatter.formatCurrencyGivenInTheSmallestCurrencyUnit(1250L, "USD")).isEqualTo("USD 12.5")
+            assertThat(formatter.formatCurrencyGivenInTheSmallestCurrencyUnit(1250L, "JPY")).isEqualTo("JPY 1250")
+            assertThat(formatter.formatCurrencyGivenInTheSmallestCurrencyUnit(1250L, "KWD")).isEqualTo("KWD 1.25")
+        }
+
     private fun setupSitesFlow() {
         val firstSite = SiteModel().also { it.id = 1 }
         val secondSite = SiteModel().also { it.id = 2 }

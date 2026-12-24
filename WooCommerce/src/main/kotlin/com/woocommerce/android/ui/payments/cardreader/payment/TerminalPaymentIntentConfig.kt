@@ -49,7 +49,7 @@ object TerminalPaymentIntentConfig {
         currencyCode: String,
         percentage: BigDecimal,
     ): Long {
-        val fractionDigits = Currency.getInstance(currencyCode).defaultFractionDigits
+        val fractionDigits = Currency.getInstance(currencyCode).defaultFractionDigits.coerceAtLeast(0)
         return orderTotal
             .multiply(percentage)
             .movePointRight(fractionDigits)
