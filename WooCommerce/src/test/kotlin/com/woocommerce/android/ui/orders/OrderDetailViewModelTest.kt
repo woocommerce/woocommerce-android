@@ -40,7 +40,6 @@ import com.woocommerce.android.ui.orders.OrderNavigationTarget.ViewOrderedAddons
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.ViewPrintCustomsForm
 import com.woocommerce.android.ui.orders.creation.shipping.GetShippingMethodsWithOtherValue
 import com.woocommerce.android.ui.orders.creation.shipping.RefreshShippingMethods
-import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutFields
 import com.woocommerce.android.ui.orders.details.FetchMissingStateNames
@@ -49,6 +48,7 @@ import com.woocommerce.android.ui.orders.details.GetShippingLabelSupport
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentArgs
 import com.woocommerce.android.ui.orders.details.OrderDetailPaymentUiMapper
 import com.woocommerce.android.ui.orders.details.OrderDetailProductRowUi
+import com.woocommerce.android.ui.orders.details.OrderDetailRefundedShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.orders.details.OrderDetailScreenState
 import com.woocommerce.android.ui.orders.details.OrderDetailShippingLabelUi
@@ -76,7 +76,6 @@ import com.woocommerce.android.util.CurrencyFormatter
 import com.woocommerce.android.util.DateFormatter
 import com.woocommerce.android.util.PhoneContactOption
 import com.woocommerce.android.util.captureValues
-import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -234,7 +233,8 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         Mockito.lenient().`when`(getString(anyInt())).thenAnswer { it.arguments[0].toString() }
         Mockito.lenient().`when`(getString(anyInt(), any())).thenAnswer { it.arguments[0].toString() }
         Mockito.lenient().`when`(getString(anyInt(), any(), any())).thenAnswer { it.arguments[0].toString() }
-        Mockito.lenient().`when`(getQuantityString(anyInt(), anyInt(), anyOrNull(), anyOrNull())).thenReturn("quantity")
+        Mockito.lenient().`when`(getQuantityString(anyInt(), anyInt(), anyOrNull(), anyOrNull()))
+            .thenAnswer { it.arguments[0].toString() }
     }
     private val mapperCurrencyFormatter: CurrencyFormatter = mock<CurrencyFormatter>().apply {
         Mockito.lenient().`when`(buildBigDecimalFormatter(any())).thenReturn { amount: BigDecimal ->
@@ -340,16 +340,18 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(refunds).whenever(orderDetailRepository).getOrderRefunds(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        val state = states.last()
-        assertThat(state.refunds).isEqualTo(refunds)
-        assertThat(state.refundedProductsCount).isEqualTo(2)
-        assertThat(state.shippingLines).containsExactly(
-            refund.shippingLines.single().copy(total = BigDecimal("26.0"), totalTax = BigDecimal("6.0"))
+        val refundedItems = requireNotNull(requireNotNull(orderDetailContent()).refundedItems)
+        assertThat(refundedItems.refundedProductsText).isEqualTo("2")
+        assertThat(refundedItems.refundedShippingLines).containsExactly(
+            OrderDetailRefundedShippingLineUi(
+                methodTitle = refund.shippingLines.single().methodTitle,
+                formattedAmount = "-26.0",
+            )
         )
-        assertThat(state.isVisible).isTrue()
     }
 
     @Test
@@ -360,12 +362,18 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(listOf(refund)).whenever(orderDetailRepository).getOrderRefunds(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        assertThat(states.last().refundedProductsCount).isZero()
-        assertThat(states.last().shippingLines).isEqualTo(refund.shippingLines)
-        assertThat(states.last().isVisible).isTrue()
+        val refundedItems = requireNotNull(requireNotNull(orderDetailContent()).refundedItems)
+        assertThat(refundedItems.refundedProductsText).isNull()
+        assertThat(refundedItems.refundedShippingLines).containsExactly(
+            OrderDetailRefundedShippingLineUi(
+                methodTitle = refund.shippingLines.single().methodTitle,
+                formattedAmount = "-${refund.shippingLines.single().total.toPlainString()}",
+            )
+        )
     }
 
     @Test
@@ -374,12 +382,11 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(order).whenever(orderDetailRepository).getOrderById(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        assertThat(states.last().refundedProductsCount).isZero()
-        assertThat(states.last().shippingLines).isEmpty()
-        assertThat(states.last().isVisible).isFalse()
+        assertThat(requireNotNull(orderDetailContent()).refundedItems).isNull()
     }
 
     @Test
@@ -405,29 +412,23 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         var orderData: OrderDetailViewState? = null
         viewModel.viewStateData.observeForever { _, new -> orderData = new }
 
-        // refunds
-        val refunds = ArrayList<Refund>()
-        viewModel.orderRefunds.observeForever {
-            it?.let { refunds.addAll(it.refunds) }
-        }
-
         backgroundScope.launch { viewModel.uiState.collect {} }
 
         viewModel.start()
 
         assertThat(orderData).isEqualTo(expectedViewState)
 
-        val content = orderDetailContent()
-        assertThat(content?.orderNotes?.groups?.flatMap { it.notes }?.map { it.id })
+        val content = requireNotNull(orderDetailContent())
+        assertThat(content.orderNotes.groups.flatMap { it.notes }.map { it.id })
             .containsExactlyElementsOf(testOrderNotes.map { it.remoteNoteId })
 
-        assertThat(content?.shipmentTrackings?.items?.map { it.remoteTrackingId })
+        assertThat(content.shipmentTrackings?.items?.map { it.remoteTrackingId })
             .containsExactlyElementsOf(testOrderShipmentTrackings.map { it.remoteTrackingId })
 
         // product list should not be empty when shipping labels are not available and products are not refunded
-        assertThat(content?.products?.items).isNotEmpty
-        assertThat(refunds).isEmpty()
-        assertThat(content?.legacyShippingLabels).isNullOrEmpty()
+        assertThat(content.products?.items).isNotEmpty
+        assertThat(content.refundedItems).isNull()
+        assertThat(content.legacyShippingLabels).isEmpty()
     }
 
     @Test
@@ -669,20 +670,16 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).getOrderShippingLabels(any())
             doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).fetchOrderShippingLabels(any(), any())
 
-            val refunds = ArrayList<Refund>()
-            viewModel.orderRefunds.observeForever {
-                it?.let { refunds.addAll(it.refunds) }
-            }
-
             var areProductsVisible: Boolean? = null
             viewModel.viewStateData.observeForever { _, new ->
                 areProductsVisible = new.isProductListVisible
             }
 
+            backgroundScope.launch { viewModel.uiState.collect {} }
             viewModel.start()
 
             assertThat(areProductsVisible).isFalse
-            assertThat(refunds).isNotEmpty
+            assertThat(requireNotNull(orderDetailContent()).refundedItems).isNotNull
         }
 
     @Test
@@ -1015,12 +1012,12 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.viewStateData.observeForever { _, new ->
             isCreateShippingLabelButtonVisible = new.isCreateShippingLabelButtonVisible
         }
-        val shipments = viewModel.wooShippingShipments.runAndCaptureValues {
-            viewModel.start()
-        }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         assertThat(isCreateShippingLabelButtonVisible).isFalse()
-        assertThat(shipments.last()).containsExactly(shipment)
+        assertThat(requireNotNull(orderDetailContent()).wooShippingShipments.map { it.localId })
+            .containsExactly(shipment.localId)
         verify(shippingLabelRepository).fetchShippingEligibility(selectedSite.get(), ORDER_ID)
         verify(getWooShippingShipments, times(2)).invoke(unpaidCashOrder)
         verify(getShippingLabelSupport).invoke()
@@ -1039,11 +1036,10 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             whenever(orderDetailRepository.fetchOrderById(any())).doReturn(order)
             whenever(orderDetailRepository.fetchOrderNotes(ORDER_ID)).doReturn(true)
 
-            val shipments = viewModel.wooShippingShipments.runAndCaptureValues {
-                viewModel.start()
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
 
-            assertThat(shipments.last()).isEmpty()
+            assertThat(requireNotNull(orderDetailContent()).wooShippingShipments).isEmpty()
             verify(shippingEligibilityDataStore, times(2)).observeEligibility(ORDER_ID)
             verify(orderDetailTracker, never()).trackOrderEligibleForShippingLabelCreation(any(), any())
         }
@@ -2130,11 +2126,13 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.getOrderAttributionInfo(ORDER_ID)).thenReturn(attribution)
 
         createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
 
-        val attributionState = viewModel.orderAttributionInfo.getOrAwaitValue()
+        val attributionState = requireNotNull(requireNotNull(orderDetailContent()).attribution)
 
-        assertThat(attributionState).isEqualTo(attribution)
+        assertThat(attributionState.sourceType).isEqualTo(attribution.sourceType)
+        assertThat(attributionState.source).isEqualTo(attribution.source)
     }
 
     @Test
@@ -2150,15 +2148,15 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
 
         createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
 
-        val fieldsState = viewModel.additionalCheckoutFields.value
-
-        assertThat(fieldsState).isEqualTo(fields)
+        assertThat(requireNotNull(orderDetailContent()).otherAdditionalCheckoutFields)
+            .containsExactlyElementsOf(fields.other)
     }
 
     @Test
-    fun `given fields were loaded, when refresh returns no fields, then state becomes null`() = testBlocking {
+    fun `given fields were loaded, when refresh returns no fields, then billing fields are cleared`() = testBlocking {
         val fields = AdditionalCheckoutFields(
             billing = listOf(AdditionalCheckoutField("VAT number", "PL123")),
             shipping = emptyList(),
@@ -2168,13 +2166,15 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.fetchOrderById(any())).thenReturn(order)
         whenever(orderDetailRepository.fetchOrderNotes(any())).thenReturn(true)
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
-        assertThat(viewModel.additionalCheckoutFields.value).isEqualTo(fields)
+        assertThat(requireNotNull(orderDetailContent()).customer.billingCheckoutFields)
+            .containsExactlyElementsOf(fields.billing)
 
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(null)
         viewModel.onRefreshRequested()
 
-        assertThat(viewModel.additionalCheckoutFields.value).isNull()
+        assertThat(requireNotNull(orderDetailContent()).customer.billingCheckoutFields).isEmpty()
     }
 
     @Test
@@ -2276,23 +2276,16 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
-            val details = shippingLineDetails?.firstOrNull { it.shippingMethod?.title == shippingMethod.title }
-            assertThat(details).isNotNull
+            assertThat(shippingLines.map { it.methodName }).contains(shippingMethod.title)
             verify(refreshShippingMethods, never()).invoke()
         }
 
@@ -2327,20 +2320,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
             verify(refreshShippingMethods).invoke()
         }
@@ -2376,20 +2363,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods, shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
             verify(refreshShippingMethods).invoke()
         }
@@ -2589,7 +2570,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
         createViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
-        viewModel.shippingLineList.observeForever {}
 
         viewModel.start()
 

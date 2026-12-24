@@ -435,6 +435,20 @@ class OrderDetailUiMapperTest {
     }
 
     @Test
+    fun `when products are refunded, then the refunded products text uses the plural quantity string`() {
+        val itemRefund = Refund.Item(productId = 10L, quantity = 2, orderItemId = 1L)
+
+        val card = requireNotNull(
+            content(rawInput(refunds = listOf(refund(items = listOf(itemRefund))))).refundedItems
+        )
+
+        assertThat(card.title).isEqualTo(text(R.string.order_refunds_refund_info_title))
+        assertThat(card.refundedProductsText)
+            .isEqualTo(text(R.string.order_refunds_refund_info_description_many, 2))
+        assertThat(card.refundedShippingLines).isEmpty()
+    }
+
+    @Test
     fun `when a shipping label has no id, then it maps to unpackaged products`() {
         val label = legacyLabel(labelId = 0L, refund = null)
 

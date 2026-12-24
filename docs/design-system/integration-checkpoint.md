@@ -31,8 +31,7 @@ Do not expand these shorthands into raw P2 or Figma URLs in public repo docs.
 - The rollout strategy is decided. First-wave scope is Dashboard, Products, Orders, More, and top
   Product Detail.
 - Product Detail launched child flows are out of scope for the first wave.
-- Order Detail top surface is migrated to one design-system Compose screen (WOOMOB-5124). Legacy XML
-  views used only by Order Detail are deleted in a follow-up cleanup PR.
+- Order Detail top surface is migrated to one design-system Compose screen (WOOMOB-5124).
 - Each migrated first-wave screen should have one design-system UI implementation.
 - Migrated Fragment hosts use `composeView {}`; embedded migrated content uses
   `setDesignSystemContent {}`.
