@@ -28,3 +28,44 @@ data class OrderDetailPaymentCallbacks(
     val onIssueRefundClicked: () -> Unit,
     val onPrintingInstructionsClicked: () -> Unit,
 )
+
+@Immutable
+data class OrderDetailCustomerCallbacks(
+    val onEditCustomerNoteClicked: () -> Unit,
+    val onEditShippingAddressClicked: () -> Unit,
+    val onEditBillingAddressClicked: () -> Unit,
+    val onEmailClicked: () -> Unit,
+    val onCallClicked: () -> Unit,
+    val onMessageClicked: () -> Unit,
+    val onWhatsAppClicked: () -> Unit,
+    val onTelegramClicked: () -> Unit,
+    val onBillingExpandedChanged: (isExpanded: Boolean) -> Unit,
+    val onViewCustomerOrdersClicked: () -> Unit,
+)
+
+@Immutable
+data class OrderDetailWooShippingCallbacks(
+    val onCreateShippingLabelClicked: (shipmentLocalId: String) -> Unit,
+    val onViewShippingLabelClicked: (shipmentLocalId: String) -> Unit,
+    val onRequestRefundClicked: (labelId: Long) -> Unit,
+    val onCopyTrackingNumber: (trackingNumber: String) -> Unit,
+    val onTrackShipment: (trackingLink: String) -> Unit,
+)
+
+@Immutable
+data class OrderDetailLegacyShippingLabelsCallbacks(
+    val onProductClicked: (OrderDetailProductItemUi) -> Unit,
+    val onPrintShippingLabelClicked: (labelId: Long) -> Unit,
+    val onRefundShippingLabelClicked: (labelId: Long) -> Unit,
+    val onPrintCustomsFormClicked: (labelId: Long) -> Unit,
+    val onCopyTrackingNumber: (trackingNumber: String) -> Unit,
+    val onTrackShipment: (trackingLink: String) -> Unit,
+)
+
+@Immutable
+data class OrderDetailShipmentTrackingCallbacks(
+    val onAddTrackingClicked: () -> Unit,
+    val onCopyTrackingNumber: (trackingNumber: String) -> Unit,
+    val onTrackShipment: (trackingLink: String) -> Unit,
+    val onDeleteTrackingClicked: (trackingNumber: String) -> Unit,
+)
