@@ -379,7 +379,7 @@ class WooPosPINViewportTest {
     private fun assertApprovalHeadingIsReadable(scenario: Scenario) {
         if (scenario.flow == Flow.LOCK || scenario.flow == Flow.SETUP) return
         val layouts = mutableListOf<TextLayoutResult>()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_approval_required))
+        composeTestRule.onNodeWithText(context.getString(scenario.approvalAction.title))
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertThat(layouts).isNotEmpty
         assertThat(layouts.maxOf { it.lineCount })

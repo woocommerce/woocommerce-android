@@ -88,7 +88,7 @@ internal fun WooPosApprovalPhoneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
-        val title = stringResource(R.string.woopos_approval_required)
+        val title = stringResource(state.action.title)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (maxHeight < PIN_PHONE_COMPACT_BODY_HEIGHT) {
                 true -> Box(Modifier.fillMaxSize()) {
@@ -141,7 +141,7 @@ internal fun WooPosApprovalTabletContent(
             ApprovalHeader(
                 { if (isVisible) onDismiss() },
                 isVisible && shownState.canDismiss,
-                stringResource(R.string.woopos_approval_required),
+                stringResource(shownState.action.title),
             )
             ApprovalBody(
                 shownState,

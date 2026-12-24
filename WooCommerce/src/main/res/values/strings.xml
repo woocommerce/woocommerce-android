@@ -4232,8 +4232,9 @@
     <string name="woopos_security_cashier_pin">Cashier PIN</string>
     <string name="woopos_security_cashier_pin_detail">Unlock POS without access to protected settings.</string>
     <string name="woopos_security_enable_pin_protection_detail">Require a PIN to unlock POS and access protected settings.</string>
-    <string name="woopos_security_approve_admin_change">Enter the current Admin PIN to change it.</string>
-    <string name="woopos_security_approve_disable">Enter the Admin PIN to turn off PIN protection. Both Admin and Cashier PINs will be removed. POS will no longer ask for a PIN.</string>
+    <string name="woopos_security_approve_title">Enter the Admin PIN</string>
+    <string name="woopos_security_approve_admin_change">Enter your current Admin PIN.</string>
+    <string name="woopos_security_approve_disable">Turning off PIN protection removes the PINs for this store on this device.</string>
     <string name="woopos_security_change">Change</string>
     <string name="woopos_security_delete">Delete</string>
     <string name="woopos_security_change_admin_pin">Change Admin PIN</string>
@@ -4311,7 +4312,7 @@
     <string name="woopos_approval_required">Approval required</string>
     <string name="woopos_approval_create_coupon">Enter the Admin PIN to create a coupon.</string>
     <string name="woopos_approval_issue_refund">Enter the Admin PIN to issue a refund for order %1$s.</string>
-    <string name="woopos_approval_exit_pos">Enter the Admin PIN to exit POS.</string>
+    <string name="woopos_approval_exit_pos">Enter the Admin PIN to exit Point of Sale.</string>
     <string name="woopos_web_admin_required_title">Admin access required</string>
     <string name="woopos_web_admin_required_message">Store pages open only when POS is unlocked with the Admin PIN.</string>
     <string name="woopos_orders_title">Orders</string>
