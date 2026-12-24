@@ -39,6 +39,7 @@ import com.woocommerce.android.ui.woopos.home.wooPosHomeRootContainer
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalDialog
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalState
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalUIEvent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockScreenState
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import org.assertj.core.api.Assertions.assertThat
@@ -195,6 +196,33 @@ class WooPosRootScreenLockTest {
         }
         scan(Key.Three)
         composeTestRule.runOnIdle { assertThat(scans.map { it.successfulBarcode() }).containsExactly("333333") }
+    }
+
+    @Test
+    fun backDismissesOnlyApprovalAboveAnotherWindow() {
+        val approval = mutableStateOf<WooPosApprovalState?>(null)
+        var underlyingBack = false
+        composeTestRule.setContent {
+            WooPosTheme {
+                Dialog(onDismissRequest = { underlyingBack = true }) {
+                    Box(Modifier.fillMaxSize())
+                }
+                BackHandler { underlyingBack = true }
+                WooPosApprovalDialog(approval.value) {
+                    if (it == WooPosApprovalUIEvent.DismissRequested) approval.value = null
+                }
+            }
+        }
+        composeTestRule.runOnIdle {
+            approval.value = WooPosApprovalState(WooPosApprovalAction.Exit, WooPosPINEntryStatus.Idle)
+        }
+        composeTestRule.onNodeWithText("1").assertExists()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeTestRule.runOnIdle {
+            assertThat(approval.value).isNull()
+            assertThat(underlyingBack).isFalse()
+        }
+        composeTestRule.onNodeWithText("1").assertDoesNotExist()
     }
 
     @Test

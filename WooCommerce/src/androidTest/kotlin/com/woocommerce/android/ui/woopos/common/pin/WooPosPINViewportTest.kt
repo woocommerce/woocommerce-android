@@ -1,7 +1,10 @@
 package com.woocommerce.android.ui.woopos.common.pin
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +13,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -61,6 +65,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWo
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalPhoneContent
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalSheetContent
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalState
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalTabletContent
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosForgotPINState
@@ -90,6 +95,29 @@ class WooPosPINViewportTest {
 
     @Test
     fun phoneKeypadsFitAcrossTextSizes() = assertViewport(SIZES[1])
+
+    @Test
+    fun shortestSheetKeypadsFitAcrossTextSizes() = assertViewport(SHORTEST_SHEET_SIZE)
+
+    @Test
+    fun shortestSheetKeepsTheReasonReachable() {
+        val scenario = Scenario(SHORTEST_SHEET_SIZE, 2f, Flow.APPROVAL_OFF, phase = 2)
+        setScenarioContent(mutableStateOf(scenario))
+
+        val reason = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_approve_disable))
+        reason.performScrollTo()
+
+        val lineHeight = with(composeTestRule.density) { 24.dp.toPx() }
+        assertThat(reason.fetchSemanticsNode().boundsInRoot.height).isGreaterThan(lineHeight * scenario.fontScale)
+    }
+
+    @Test
+    fun compactLandscapeApprovalKeepsCloseAtTheTop() {
+        setScenarioContent(mutableStateOf(Scenario(SIZES[2], 1f, Flow.APPROVAL_EXIT)))
+
+        val close = composeTestRule.onNodeWithContentDescription(context.getString(R.string.close))
+        assertThat(close.getUnclippedBoundsInRoot().bottom.value).isLessThan(SIZES[2].height.value / 4)
+    }
 
     @Test
     fun compactLandscapeKeypadsFitAcrossTextSizes() = assertViewport(SIZES[2])
@@ -251,7 +279,7 @@ class WooPosPINViewportTest {
         if (current.fontScale == 1f) {
             val width = assertThat(originalBounds.width.value).describedAs("Key size for %s", current)
             when (current.size) {
-                SIZES[1] -> width.isCloseTo(72f, offset(1f))
+                SIZES[1] -> width.isCloseTo(if (current.usesApprovalSheet) 84f else 72f, offset(1f))
                 SIZES[4] -> width.isCloseTo(90f, offset(1f))
             }
         }
@@ -336,7 +364,14 @@ class WooPosPINViewportTest {
             }
             else -> {
                 val state = WooPosApprovalState(current.approvalAction, current.status)
-                if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
+                if (current.usesApprovalSheet) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(top = SHEET_DRAG_HANDLE_HEIGHT),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        WooPosApprovalSheetContent(state, onUIEvent = {}, onDismiss = {})
+                    }
+                } else if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) {
                     WooPosApprovalPhoneContent(state, onUIEvent = {}, onDismiss = {})
                 } else {
                     WooPosApprovalTabletContent(state, onUIEvent = {}, onDismiss = {})
@@ -379,7 +414,7 @@ class WooPosPINViewportTest {
     private fun assertApprovalHeadingIsReadable(scenario: Scenario) {
         if (scenario.flow == Flow.LOCK || scenario.flow == Flow.SETUP) return
         val layouts = mutableListOf<TextLayoutResult>()
-        composeTestRule.onNodeWithText(context.getString(R.string.woopos_approval_required))
+        composeTestRule.onNodeWithText(context.getString(scenario.approvalAction.title))
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertThat(layouts).isNotEmpty
         assertThat(layouts.maxOf { it.lineCount })
@@ -425,6 +460,9 @@ class WooPosPINViewportTest {
                 else -> error("Expected an approval flow")
             }
 
+        val usesApprovalSheet: Boolean
+            get() = flow != Flow.LOCK && flow != Flow.SETUP && size.width < 600.dp && size.height >= 480.dp
+
         val status: WooPosPINEntryStatus
             get() = when (phase) {
                 1 -> WooPosPINEntryStatus.Incorrect
@@ -446,6 +484,8 @@ class WooPosPINViewportTest {
             DpSize(1280.dp, 800.dp),
             DpSize(800.dp, 1280.dp),
         )
+        val SHORTEST_SHEET_SIZE = DpSize(320.dp, 480.dp)
+        val SHEET_DRAG_HANDLE_HEIGHT = 48.dp
         val FONT_SCALES = listOf(1f, 1.15f, 1.5f, 2f)
     }
 }

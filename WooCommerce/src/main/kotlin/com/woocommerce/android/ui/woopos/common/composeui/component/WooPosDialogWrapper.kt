@@ -112,6 +112,7 @@ fun WooPosDialogWrapper(
             WooPosPhoneModalStyle.BottomSheet -> WooPosBottomSheet(
                 modifier = modifier,
                 isVisible = isVisible,
+                canDismiss = true,
                 onDismissRequest = onDismissRequest,
             ) {
                 Column(
