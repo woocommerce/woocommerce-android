@@ -56,19 +56,7 @@ class OrderDetailShippingAndTrackingTest {
 
     @Test
     fun `given trackings with and without a link, when menus open, then only the link one can be tracked`() {
-        setSection {
-            OrderDetailShipmentTrackingSection(
-                state = OrderDetailShipmentTrackingUiState(
-                    items = listOf(trackingItem(id = "a", trackingLink = TRACKING_LINK), trackingItem(id = "b")),
-                ),
-                callbacks = OrderDetailShipmentTrackingCallbacks(
-                    onAddTrackingClicked = {},
-                    onCopyTrackingNumber = {},
-                    onTrackShipment = { trackedLinks.add(it) },
-                    onDeleteTrackingClicked = {},
-                ),
-            )
-        }
+        setTrackings(trackingItem(id = "a", trackingLink = TRACKING_LINK), trackingItem(id = "b"))
 
         openMenu(OrderDetailTestTags.shipmentTrackingMenu("a"))
         menuItem(R.string.orderdetail_track_shipment).performClick()
@@ -77,6 +65,15 @@ class OrderDetailShippingAndTrackingTest {
         openMenu(OrderDetailTestTags.shipmentTrackingMenu("b"))
         menuItem(R.string.orderdetail_copy_tracking_number).assertIsDisplayed()
         assertMenuItemAbsent(R.string.orderdetail_track_shipment)
+    }
+
+    @Test
+    fun `given a tracking, when its row is clicked, then its menu opens`() {
+        setTrackings(trackingItem(id = "a"))
+
+        composeTestRule.onNodeWithTag(OrderDetailTestTags.shipmentTrackingRow("a")).performClick()
+
+        menuItem(R.string.orderdetail_delete_tracking).assertIsDisplayed()
     }
 
     @Test
@@ -186,6 +183,20 @@ class OrderDetailShippingAndTrackingTest {
                     content()
                 }
             }
+        }
+    }
+
+    private fun setTrackings(vararg items: OrderDetailShipmentTrackingItemUi) {
+        setSection {
+            OrderDetailShipmentTrackingSection(
+                state = OrderDetailShipmentTrackingUiState(items = items.toList()),
+                callbacks = OrderDetailShipmentTrackingCallbacks(
+                    onAddTrackingClicked = {},
+                    onCopyTrackingNumber = {},
+                    onTrackShipment = { trackedLinks.add(it) },
+                    onDeleteTrackingClicked = {},
+                ),
+            )
         }
     }
 
