@@ -22,7 +22,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment.Companion.CenterVertically
@@ -42,6 +41,7 @@ import com.woocommerce.android.ui.compose.component.WCColoredButton
 import com.woocommerce.android.ui.compose.component.WCModalBottomSheet
 import com.woocommerce.android.ui.compose.component.WCOutlinedTextField
 import com.woocommerce.android.ui.compose.component.WCTextButton
+import com.woocommerce.android.ui.compose.component.rememberWCModalBottomSheetState
 import com.woocommerce.android.ui.compose.preview.LightDarkThemePreviews
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 
@@ -75,7 +75,7 @@ fun AdDestinationParametersScreen(
     onParameterSaved: (String, String) -> Unit,
     onParameterBottomSheetDismissed: () -> Unit
 ) {
-    val modalSheetState = rememberModalBottomSheetState()
+    val modalSheetState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
 
     Scaffold(

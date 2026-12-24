@@ -85,6 +85,7 @@ import com.woocommerce.android.ui.compose.component.WCColoredButton
 import com.woocommerce.android.ui.compose.component.WCModalBottomSheet
 import com.woocommerce.android.ui.compose.component.WCOutlinedButton
 import com.woocommerce.android.ui.compose.component.dismissWCModalBottomSheet
+import com.woocommerce.android.ui.compose.component.rememberWCModalBottomSheetState
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.orders.wooshippinglabels.RoundedCornerBoxWithBorder
 import com.woocommerce.android.ui.orders.wooshippinglabels.ShipmentDetailsSectionTitle
@@ -372,7 +373,7 @@ fun WooShippingEditAddressScreen(
             }
         }
 
-        val modalSheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        val modalSheetState = rememberWCModalBottomSheetState(
             skipPartiallyExpanded = true
         )
         val coroutineScope = rememberCoroutineScope()

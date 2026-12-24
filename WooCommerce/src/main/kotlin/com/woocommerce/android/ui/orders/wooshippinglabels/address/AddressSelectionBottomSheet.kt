@@ -12,6 +12,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.WCModalBottomSheet
+import com.woocommerce.android.ui.compose.component.rememberWCModalBottomSheetState
 import com.woocommerce.android.ui.orders.wooshippinglabels.ShipmentDetailsSectionTitle
 import com.woocommerce.android.ui.orders.wooshippinglabels.models.OriginShippingAddress
 
@@ -27,7 +28,7 @@ fun AddressSelectionBottomSheet(
 ) {
     WCModalBottomSheet(
         modifier = modifier,
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(
+        sheetState = rememberWCModalBottomSheetState(
             skipPartiallyExpanded = true
         ),
         onDismissRequest = onDismiss,
