@@ -116,6 +116,20 @@ class WPAPIResponseExtTests {
     }
 
     @Test
+    fun `given an application password rejection, when converting, then keep the rejection flag`() {
+        val error = WPAPINetworkError(
+            BaseNetworkError(BaseRequest.GenericErrorType.UNKNOWN),
+            "custom_plugin_code",
+            isApplicationPasswordRejected = true
+        )
+
+        val wooError = error.toWooError()
+
+        assertThat(wooError.isApplicationPasswordRejected).isTrue
+        assertThat(wooError.apiErrorCode).isEqualTo("custom_plugin_code")
+    }
+
+    @Test
     fun `given a WP API error with unexpected response details, when converting, then keep the details`() {
         val error = WPAPINetworkError(
             BaseNetworkError(BaseRequest.GenericErrorType.PARSE_ERROR).apply {

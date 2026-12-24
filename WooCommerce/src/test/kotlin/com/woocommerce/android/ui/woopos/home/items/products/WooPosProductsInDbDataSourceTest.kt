@@ -17,6 +17,9 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.LocalOrRemoteId
 import org.wordpress.android.fluxc.model.SiteModel
@@ -80,6 +83,54 @@ class WooPosProductsInDbDataSourceTest {
             syncWithFts = mock<WooPosLocalCatalogSyncWithFts>(),
         )
     }
+
+    @Test
+    fun `given only product ids, when looking up by ids, then queries products once and not variations`() =
+        runTest {
+            // Given
+            val productEntity = createProductEntity(remoteId = 1L, name = "Mug")
+            val productModel = createProductModel(remoteId = 1L, name = "Mug")
+            whenever(posLocalCatalogStore.getProductsByIds(any(), any()))
+                .thenReturn(Result.success(listOf(productEntity)))
+            whenever(mapper.fromEntity(productEntity)).thenReturn(productModel)
+
+            // When
+            val result = sut.getProductsAndVariationsByIds(setOf(1L, 2L), emptySet())
+
+            // Then
+            assertThat(result.getOrThrow()).isEqualTo(WooPosCatalogItems(listOf(productModel), emptyList()))
+            verify(posLocalCatalogStore, times(1)).getProductsByIds(
+                LocalOrRemoteId.LocalId(1),
+                listOf(LocalOrRemoteId.RemoteId(1L), LocalOrRemoteId.RemoteId(2L)),
+            )
+            verify(posLocalCatalogStore, never()).getVariationsByIds(any(), any())
+        }
+
+    @Test
+    fun `given the products query fails, when getProductsAndVariationsByIds called, then returns failure`() = runTest {
+        // Given
+        whenever(posLocalCatalogStore.getProductsByIds(any(), any())).thenReturn(Result.failure(Exception("boom")))
+
+        // When
+        val result = sut.getProductsAndVariationsByIds(setOf(1L), emptySet())
+
+        // Then
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `given no site selected, when getProductsAndVariationsByIds called, then returns failure without querying`() =
+        runTest {
+            // Given
+            whenever(selectedSite.getOrNull()).thenReturn(null)
+
+            // When
+            val result = sut.getProductsAndVariationsByIds(setOf(1L), setOf(2L))
+
+            // Then
+            assertThat(result.isFailure).isTrue()
+            verify(posLocalCatalogStore, never()).getProductsByIds(any(), any())
+        }
 
     @Test
     fun `given products in database, when fetchFirstProductsPage called, then emits products from db`() = runTest {

@@ -62,6 +62,8 @@ import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUi
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUiModel.NewWidgetsCard
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUiModel.ShareStoreWidget
 import com.woocommerce.android.ui.dashboard.aiassistant.DashboardAIAssistantCard
+import com.woocommerce.android.ui.dashboard.analytics.DashboardPerformanceSkeletonCard
+import com.woocommerce.android.ui.dashboard.analytics.DashboardTopPerformersSkeletonCard
 import com.woocommerce.android.ui.dashboard.blaze.DashboardBlazeCard
 import com.woocommerce.android.ui.dashboard.coupons.DashboardCouponsCard
 import com.woocommerce.android.ui.dashboard.google.DashboardGoogleAdsCard
@@ -398,18 +400,13 @@ private fun ConfigurableWidgetCard(
             modifier = modifier
         )
 
-        DashboardWidget.Type.STATS -> {
-            DashboardStatsCard(
-                openDatePicker = { start, end, callback ->
-                    dashboardViewModel.onDashboardWidgetEvent(OpenRangePicker(start, end, callback))
-                },
-                parentViewModel = dashboardViewModel,
-                modifier = modifier
-            )
-        }
+        DashboardWidget.Type.STATS -> PerformanceWidgetCard(
+            dashboardViewModel = dashboardViewModel,
+            modifier = modifier
+        )
 
-        DashboardWidget.Type.POPULAR_PRODUCTS -> DashboardTopPerformersWidgetCard(
-            parentViewModel = dashboardViewModel,
+        DashboardWidget.Type.POPULAR_PRODUCTS -> TopPerformersWidgetCard(
+            dashboardViewModel = dashboardViewModel,
             modifier = modifier
         )
 
@@ -456,6 +453,45 @@ private fun ConfigurableWidgetCard(
                 modifier = modifier
             )
         }
+    }
+}
+
+@Composable
+private fun PerformanceWidgetCard(
+    dashboardViewModel: DashboardViewModel,
+    modifier: Modifier
+) {
+    if (dashboardViewModel.isAnalyticsCardsRedesignEnabled) {
+        DashboardPerformanceSkeletonCard(
+            onHideClicked = { dashboardViewModel.onHideWidgetClicked(DashboardWidget.Type.STATS) },
+            modifier = modifier
+        )
+    } else {
+        DashboardStatsCard(
+            openDatePicker = { start, end, callback ->
+                dashboardViewModel.onDashboardWidgetEvent(OpenRangePicker(start, end, callback))
+            },
+            parentViewModel = dashboardViewModel,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun TopPerformersWidgetCard(
+    dashboardViewModel: DashboardViewModel,
+    modifier: Modifier
+) {
+    if (dashboardViewModel.isAnalyticsCardsRedesignEnabled) {
+        DashboardTopPerformersSkeletonCard(
+            onHideClicked = { dashboardViewModel.onHideWidgetClicked(DashboardWidget.Type.POPULAR_PRODUCTS) },
+            modifier = modifier
+        )
+    } else {
+        DashboardTopPerformersWidgetCard(
+            parentViewModel = dashboardViewModel,
+            modifier = modifier
+        )
     }
 }
 
@@ -591,6 +627,8 @@ private fun DashboardPreviewContent(widgets: List<DashboardWidgetUiModel>) {
                 storeName = "Example Store",
                 showShareStoreButton = true,
                 onShareStoreClicked = {},
+                showAnalyticsHubButton = false,
+                onAnalyticsHubClicked = {},
                 scrollBehavior = scrollBehavior,
             )
             DashboardLayout(

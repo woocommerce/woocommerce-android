@@ -18,17 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
-import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -48,29 +48,18 @@ fun WooPosRefundDetailsDialog(
     modifier: Modifier = Modifier,
 ) {
     WooPosDialogWrapper(
+        size = WooPosModalSize.Large,
+        height = WooPosModalHeight.Hug,
         modifier = modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             R.string.woopos_orders_details_refund_details_background
         ),
-        phoneStyle = WooPosPhoneModalStyle.FullScreen(title = dialogState.label),
-        onCloseClick = onDismissRequest,
+        phoneStyle = WooPosPhoneModalStyle.FullScreen,
+        header = WooPosModalHeader.Close(WooPosModalHeader.Action(onDismissRequest), title = dialogState.label),
         onDismissRequest = onDismissRequest,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (LocalWooPosModalStyle.current !is WooPosPhoneModalStyle.FullScreen) {
-                WooPosText(
-                    text = dialogState.label,
-                    style = WooPosTypography.Heading,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = WooPosSpacing.XLarge.value),
-                )
-            }
-
             WooPosLazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(WooPosSpacing.None.value),
@@ -138,7 +127,7 @@ private fun RefundDetailItem(
             modifier = Modifier
                 .size(56.dp.toAdaptiveIconSize())
                 .clip(RoundedCornerShape(WooPosCornerRadius.Small.value)),
-            placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+            placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
             placeholderIconSize = WooPosIconSize.Small.value,
         )
 

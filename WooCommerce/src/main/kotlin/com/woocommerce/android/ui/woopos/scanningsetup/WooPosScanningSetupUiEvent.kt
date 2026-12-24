@@ -6,7 +6,7 @@ import com.woocommerce.android.ui.woopos.scanningsetup.WooPosScanningSetupState.
 sealed class WooPosScanningSetupUiEvent {
     data object OnDialogShown : WooPosScanningSetupUiEvent()
     data object OnPrimaryButtonClicked : WooPosScanningSetupUiEvent()
-    data object OnSecondaryButtonClicked : WooPosScanningSetupUiEvent()
+    data object OnBackClicked : WooPosScanningSetupUiEvent()
     data object OnOpenBluetoothSettings : WooPosScanningSetupUiEvent()
     data object OnOpenSettings : WooPosScanningSetupUiEvent()
     data object OnDismissed : WooPosScanningSetupUiEvent()

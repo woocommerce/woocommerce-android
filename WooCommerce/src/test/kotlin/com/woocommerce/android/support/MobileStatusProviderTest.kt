@@ -390,7 +390,7 @@ class MobileStatusProviderTest : BaseUnitTest() {
                     "no fetch has succeeded on this install, none has completed since launch, " +
                     "or the ones that did returned no key listed here)"
             )
-            assertThat(report).contains("woo_pos_phone: false (compiled-in default)")
+            assertThat(report).contains("woo_pos_scan_to_pay: false (compiled-in default)")
         }
 
     @Test
@@ -732,16 +732,15 @@ class MobileStatusProviderTest : BaseUnitTest() {
             better_customer_search_m2: true (remote)
             logged_out_ff_panel: true (remote)
             order_creation_auto_tax_rate: true (remote)
+            woo_analytics_cards_redesign: true (remote)
             woo_mobile_ai_assistant: true (remote)
-            woo_pos_all_countries: true (remote)
+            woo_order_shipping_zone_methods: true (remote)
             woo_pos_local_catalog_m1: true (remote)
             woo_pos_mark_order_as_complete: true (remote)
-            woo_pos_phone: true (remote)
+            woo_pos_parked_carts: true (remote)
             woo_pos_receipt_printing: true (remote)
             woo_pos_roles: true (remote)
             woo_pos_scan_to_pay: true (remote)
-            woo_pos_tablet_promo_banner: true (remote)
-            woo_pos_tap_to_pay: true (remote)
             woo_qr_code_login: true (remote)
             woo_self_driven_push_notifications_m1: true (remote)
 

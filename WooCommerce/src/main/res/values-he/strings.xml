@@ -4456,4 +4456,14 @@ Language: he_IL
         <item quantity="many">⁦%1$d⁩ דקות</item>
         <item quantity="other">⁦%1$d⁩ דקות</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">הגדרות</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">הצמדת אפליקציה</string>
+    <string name="woopos_app_pinning_illustration_search_results">תוצאות חיפוש</string>
+    <string name="woopos_app_pinning_illustration_more_security">עוד אבטחה ופרטיות</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">שימוש בהצמדת אפליקציה</string>
+    <string name="woopos_app_pinning_illustration_on">מופעל</string>
+    <string name="woopos_app_pinning_illustration_off">כבוי</string>
+    <string name="woopos_app_pinning_illustration_app_info">פרטי האפליקציה</string>
+    <string name="woopos_app_pinning_illustration_split_screen">מסך מפוצל</string>
+    <string name="woopos_app_pinning_illustration_pin">הצמדה</string>
 </resources>

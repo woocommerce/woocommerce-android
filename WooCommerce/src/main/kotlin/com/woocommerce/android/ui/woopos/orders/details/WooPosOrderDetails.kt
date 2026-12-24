@@ -22,9 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -42,7 +41,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverfl
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -51,6 +49,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
 import com.woocommerce.android.ui.woopos.orders.OrderStatusColorKey
 import com.woocommerce.android.ui.woopos.orders.PosOrderStatus
+import com.woocommerce.android.ui.woopos.orders.WOO_POS_ORDERS_TOOLBAR_HEIGHT
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersStatusBadge
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
@@ -59,51 +58,67 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 fun WooPosOrderDetails(
     modifier: Modifier = Modifier,
     details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
-    showOrderNumber: Boolean = true,
-    foldPrimaryAction: Boolean = false,
+    presentation: WooPosOrderDetailsPresentation,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = WooPosSpacing.Medium.value,
-                end = WooPosSpacing.Medium.value,
-                bottom = WooPosSpacing.XLarge.value
-            )
+            .padding(horizontal = WooPosSpacing.Medium.value)
     ) {
-        Row(
-            modifier = Modifier.heightIn(min = WooPosComponentSize.XSmall.value),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (showOrderNumber) {
-                WooPosText(
-                    text = details.number,
-                    style = WooPosTypography.Heading,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            OrderActions(details, onUIEvent, foldPrimaryAction)
+        if (presentation == WooPosOrderDetailsPresentation.SingleOrder) {
+            OrderTitleRow(details, presentation, onUIEvent)
         }
 
-        Spacer(Modifier.height(WooPosSpacing.Small.value))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = WooPosSpacing.XLarge.value)
+        ) {
+            if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
+                OrderTitleRow(details, presentation, onUIEvent)
+            }
 
-        OrdersHeader(details = details)
+            Spacer(Modifier.height(WooPosSpacing.Small.value))
 
-        Spacer(Modifier.height(WooPosSpacing.Large.value))
+            OrdersHeader(details = details)
 
-        ProductsSection(lineItems = details.lineItems)
+            Spacer(Modifier.height(WooPosSpacing.Large.value))
 
-        RefundedProductsSection(refundedLineItems = details.refundedLineItems)
+            ProductsSection(lineItems = details.lineItems)
 
-        Spacer(Modifier.height(WooPosSpacing.Medium.value))
+            RefundedProductsSection(refundedLineItems = details.refundedLineItems)
 
-        OrdersTotals(details = details, onUIEvent = onUIEvent)
+            Spacer(Modifier.height(WooPosSpacing.Medium.value))
+
+            OrdersTotals(details = details, onUIEvent = onUIEvent)
+        }
+    }
+}
+
+@Composable
+private fun OrderTitleRow(
+    details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
+    presentation: WooPosOrderDetailsPresentation,
+    onUIEvent: (WooPosOrdersUIEvent) -> Unit,
+) {
+    Row(
+        modifier = Modifier.heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (presentation == WooPosOrderDetailsPresentation.ListDetail) {
+            WooPosText(
+                text = details.number,
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        OrderActions(details, onUIEvent, presentation)
     }
 }
 
@@ -111,11 +126,14 @@ fun WooPosOrderDetails(
 private fun OrderActions(
     details: WooPosOrdersState.OrderDetailsViewState.Computed.Details,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
-    foldPrimaryAction: Boolean = false,
+    presentation: WooPosOrderDetailsPresentation,
 ) {
     val actions = details.actions
-    val primaryAction = if (foldPrimaryAction) null else actions.firstOrNull()
-    val overflowActions = if (foldPrimaryAction) actions else actions.drop(1)
+    val primaryAction = when (presentation) {
+        WooPosOrderDetailsPresentation.ListDetail -> actions.firstOrNull()
+        WooPosOrderDetailsPresentation.SingleOrder -> null
+    }
+    val overflowActions = if (primaryAction == null) actions else actions.drop(1)
 
     WooPosOverflowMenu(
         primaryAction = primaryAction?.let { action ->
@@ -617,7 +635,7 @@ private fun OrderLineItemImage(
         modifier = modifier
             .size(56.dp.toAdaptiveIconSize())
             .clip(RoundedCornerShape(WooPosCornerRadius.Small.value)),
-        placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+        placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
         placeholderIconSize = WooPosIconSize.Small.value
     )
 }
@@ -757,6 +775,7 @@ fun WooPosOrderDetailsPreview() {
     WooPosTheme {
         WooPosOrderDetails(
             details = orderDetails,
+            presentation = WooPosOrderDetailsPresentation.ListDetail,
             onUIEvent = {}
         )
     }

@@ -19,9 +19,12 @@ gem install bundler
 ### Install Fastlane and Dependencies
 
 ```sh
-# Install project dependencies including Fastlane and screenshot generation gems
-bundle install --with screenshots
+# Include the optional screenshot generation gems, then install project dependencies including Fastlane
+export BUNDLE_WITH=screenshots
+bundle install
 ```
+
+The screenshot gems are opt-in because they're rarely needed. `BUNDLE_WITH` must also be set when running `bundle exec fastlane`, otherwise Bundler doesn't load them: export it again in any new Terminal session before running the screenshot lanes.
 
 ### Install ImageMagick
 
@@ -30,22 +33,21 @@ bundle install --with screenshots
 brew install imagemagick
 ```
 
-ImageMagick is required to apply masks, composite device frames, and render text during promo screenshot generation.
+ImageMagick is required to apply masks and composite device frames during promo screenshot generation. The text is rendered by `fastlane/draw_caption.swift`, which needs Xcode or its command line tools.
 
 ### Install Proxima Nova Font
 
-The Proxima Nova Bold font is required for screenshot text. The font file must be named `ProximaNova-Bold.otf` and installed in `~/Library/Fonts/`.
+The Proxima Nova Bold font is required for screenshot text. macOS includes it as an optional font: search for Proxima Nova in Font Book and download it. If Font Book doesn't offer it, install the team's Proxima Nova Bold font file instead (Automatticians can find it in the Design shared drive). The promo screenshot lanes stop with an error if the font is missing.
 
-To verify installation:
-```sh
-ls ~/Library/Fonts/ProximaNova-Bold.otf
-```
-
-For international locales with non-Latin text (Arabic, Hebrew, Japanese, Korean, Chinese), Arial is automatically used instead to ensure proper character rendering.
+Characters missing from the font (Arabic, Hebrew, Japanese, Korean, Chinese) automatically use a system font instead.
 
 ### Configure Device for Screenshots
 
-To remove unwanted icons from the status bar and keep the time set to "12:30," enable demo mode and turn on the "Show demo mode" switch.
+Use an emulator with a "Google APIs" system image. The lanes need root access, which "Google Play" images don't allow.
+
+Keep the device date current: with an older date, the product photos fail to load and the screenshots show placeholders.
+
+The phone screenshots set the status bar up themselves. For the tablet (POS) screenshots, enable demo mode and turn on the "Show demo mode" switch to remove unwanted icons from the status bar and keep the time set to "12:30".
 
 When generating screenshots, unwanted notifications from other apps may appear. To prevent this:
 
@@ -64,7 +66,7 @@ When generating screenshots, unwanted notifications from other apps may appear. 
 ### Setup
 
 1. Connect the appropriate device or start an emulator:
-   - **Phone**: Pixel 9 XL device or emulator
+   - **Phone**: Pixel 9 Pro XL emulator (API 37)
    - **Tablet (POS)**: Pixel Tablet device or emulator (API 35)
    - Emulators can be started from Android Studio UI (Device Manager) or command line
 
@@ -77,7 +79,10 @@ When generating screenshots, unwanted notifications from other apps may appear. 
    ```sh
    adb devices
    ```
-   You should see only one device listed. If multiple devices are connected, disconnect the others to avoid conflicts
+   You should see only one device listed. If multiple devices are connected, disconnect the others to avoid conflicts, or set the device to use:
+   ```sh
+   export ANDROID_SERIAL=emulator-5554 FL_ANDROID_SERIAL=emulator-5554 SCREENGRAB_SPECIFIC_DEVICE=emulator-5554
+   ```
 
 ### Generate Raw Screenshots
 
@@ -172,16 +177,6 @@ Promotional text: `fastlane/metadata/android/{locale}/promo_screenshot_pos_*.txt
 
 ### Text Styling Configuration
 
-Text styling for promotional screenshots is controlled via `fastlane/playstoreres/assets/style.css`:
+The font of the promotional text is the `font-family` in `fastlane/playstoreres/assets/style.css`, written as the font's PostScript name. The font must be installed on your Mac.
 
-```css
-*{
-    font-family: 'ProximaNova-Bold';  /* Font file name (without extension) */
-    font-style: normal;               /* normal or italic */
-    font-weight: normal;              /* normal or bold */
-    line-height: 120px;               /* Line spacing for multi-line text */
-    text-align: center;
-}
-```
-
-The font file must be installed in `~/Library/Fonts/` with a matching filename (e.g., `ProximaNova-Bold.otf` or `ProximaNova-Bold.ttf`).
+The text size and position are set in the configuration files above. Text that is too long for its area gets a smaller font or wraps.

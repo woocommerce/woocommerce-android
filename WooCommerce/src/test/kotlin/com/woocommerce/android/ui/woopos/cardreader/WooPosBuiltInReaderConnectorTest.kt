@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -105,15 +106,57 @@ class WooPosBuiltInReaderConnectorTest {
     }
 
     @Test
-    fun `given reader already connected, when connect, then returns success without discovering`() = runTest {
-        readerStatus.value = CardReaderStatus.Connected(mock { on { type } doReturn "STRIPE_M2" })
+    fun `given built-in reader connected, when connect, then returns success without discovering`() = runTest {
+        readerStatus.value = CardReaderStatus.Connected(mock { on { type } doReturn "TAP_TO_PAY_DEVICE" })
 
         val result = sut.connect()
 
         assertThat(result.isSuccess).isTrue()
         verify(cardReaderManager, never()).discoverReaders(any(), any())
-        verify(trackingInfoKeeper).setCardReaderModel("STRIPE_M2")
-        verify(trackingInfoKeeper).setTransport("bluetooth")
+        verify(trackingInfoKeeper).setCardReaderModel("TAP_TO_PAY_DEVICE")
+        verify(trackingInfoKeeper).setTransport("built_in")
+    }
+
+    @Test
+    fun `given bluetooth reader connected, when connect, then it is disconnected before built-in discovery`() = runTest {
+        // GIVEN
+        readerStatus.value = CardReaderStatus.Connected(mock { on { type } doReturn "STRIPE_M2" })
+        val builtInReader: CardReader = mock { on { type } doReturn "TAP_TO_PAY_DEVICE" }
+        whenever(locationRepository.getDefaultLocationId(any())).thenReturn(LocationIdFetchingResult.Success("loc"))
+        whenever(cardReaderManager.disconnectReader()).then {
+            readerStatus.value = CardReaderStatus.NotConnected()
+            true
+        }
+        whenever(cardReaderManager.discoverReaders(any(), any()))
+            .thenReturn(flowOf(CardReaderDiscoveryEvents.ReadersFound(listOf(builtInReader))))
+        whenever(cardReaderManager.startConnectionToReader(builtInReader, "loc")).then {
+            readerStatus.value = CardReaderStatus.Connected(builtInReader)
+        }
+
+        // WHEN
+        val result = sut.connect()
+
+        // THEN
+        assertThat(result.isSuccess).isTrue()
+        inOrder(cardReaderManager) {
+            verify(cardReaderManager).disconnectReader()
+            verify(cardReaderManager).discoverReaders(any(), any())
+            verify(cardReaderManager).startConnectionToReader(builtInReader, "loc")
+        }
+    }
+
+    @Test
+    fun `given bluetooth reader and no location permission, when connect, then the reader stays connected`() = runTest {
+        // GIVEN
+        readerStatus.value = CardReaderStatus.Connected(mock { on { type } doReturn "STRIPE_M2" })
+        whenever(fineLocationPermissionCheck.isGranted()).thenReturn(false)
+
+        // WHEN
+        val result = sut.connect()
+
+        // THEN
+        assertThat(result.isFailure).isTrue()
+        verify(cardReaderManager, never()).disconnectReader()
     }
 
     @Test

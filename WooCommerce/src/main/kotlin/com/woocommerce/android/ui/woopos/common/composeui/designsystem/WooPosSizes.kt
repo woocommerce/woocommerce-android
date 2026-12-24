@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
+import com.woocommerce.android.ui.woopos.util.WooPosScreenSizeUtils
 
 enum class WooPosCornerRadius(
     private val tabletValue: Dp,
@@ -89,6 +89,25 @@ enum class WooPosIconSize(private val baseValue: Dp) {
     }
 }
 
+enum class WooPosStatusIconSize(
+    private val tabletValue: Dp,
+    private val smallTabletValue: Dp,
+    private val phoneValue: Dp,
+) {
+    Dialog(80.dp, 80.dp, 60.dp),
+    Pane(80.dp, 80.dp, 120.dp),
+    FullScreen(160.dp, 160.dp, 120.dp);
+
+    val value: Dp
+        @Composable get() = resolveFor(currentWooPosBreakpoint())
+
+    internal fun resolveFor(breakpoint: WooPosBreakpoint): Dp = when (breakpoint) {
+        WooPosBreakpoint.Phone -> phoneValue
+        WooPosBreakpoint.SmallTablet -> smallTabletValue
+        WooPosBreakpoint.Tablet -> tabletValue
+    }
+}
+
 enum class WooPosComponentSize(private val baseValue: Dp) {
     XXSmall(40.dp),
     XSmall(56.dp),
@@ -139,7 +158,7 @@ internal fun currentWooPosBreakpoint(): WooPosBreakpoint {
     val shortSize = with(density) { minOf(containerSize.width, containerSize.height).toDp() }
     val longSize = with(density) { maxOf(containerSize.width, containerSize.height).toDp() }
     return when {
-        !WooPosIsScreenSizeAllowed.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
+        !WooPosScreenSizeUtils.isTabletSize(shortSize, longSize) -> WooPosBreakpoint.Phone
         shortSize < BIG_TABLET_SHORT_SIZE_DP.dp -> WooPosBreakpoint.SmallTablet
         else -> WooPosBreakpoint.Tablet
     }

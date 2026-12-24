@@ -16,8 +16,11 @@ import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLocalRateLimiter
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosLocalPINStore
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINError
@@ -29,6 +32,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -50,7 +54,9 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.action.SiteAction
+import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.AccountError
 import org.wordpress.android.fluxc.store.AccountStore.AccountErrorType
@@ -80,10 +86,12 @@ class AccountRepositoryTest : BaseUnitTest() {
     private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher = mock()
     private val notificationMessageHandler: NotificationMessageHandler = mock()
     private val localPINStore: WooPosLocalPINStore = mock {
-        on { clearAll() } doReturn Result.success(Unit)
+        on { clearAll(any()) } doReturn Result.success(Unit)
     }
+    private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
+    private val clearWebViewData: ClearWebViewData = mock()
     private val rateLimiter: WooPosLocalRateLimiter = mock {
-        on { clearAllAttempts() } doReturn Result.success(Unit)
+        on { clearAllAttempts(any()) } doReturn Result.success(Unit)
     }
     private val appCoroutineScope = CoroutineScope(coroutinesTestRule.testDispatcher)
     private val dispatcher = FakeDispatcher().apply {
@@ -112,11 +120,84 @@ class AccountRepositoryTest : BaseUnitTest() {
         registerDevice = registerDevice,
         posDataStore = posDataStore,
         analyticsTracker = analyticsTracker,
-        clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter),
+        clearLocalPINData = WooPosClearLocalPINData(localPINStore, rateLimiter, mock()),
         remoteFeatureFlagRepository = remoteFeatureFlagRepository,
         loggedOutFeatureFlagsFetcher = loggedOutFeatureFlagsFetcher,
         notificationMessageHandler = notificationMessageHandler,
+        applicationPasswordsStore = applicationPasswordsStore,
+        clearWebViewData = clearWebViewData,
     )
+
+    @Test
+    fun `given wp-com session with an email, when session label is read, then email is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(AccountModel().apply { userId = 1L; email = "me@example.com" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("me@example.com")
+    }
+
+    @Test
+    fun `given wp-com session with a blank email, when session label is read, then username is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(
+            AccountModel().apply { userId = 1L; email = ""; userName = "shop-manager" }
+        )
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("@shop-manager")
+    }
+
+    @Test
+    fun `given application passwords session, when session label is read, then site host is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        lenient().doReturn(AccountModel().apply { userId = 1L; email = "stale@example.com" })
+            .whenever(accountStore).getAccount()
+        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+        given(selectedSite.getOrNull()).willReturn(SiteModel().apply { url = "https://store.example.com/shop" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("store.example.com")
+    }
+
+    @Test
+    fun `given logged out, when session label is read, then null is returned`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        given(selectedSite.connectionType).willReturn(null)
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isNull()
+    }
+
+    @Test
+    fun `given wp-com session with null email and username, when session label is read, then site fallback is used`() {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        given(accountStore.account).willReturn(AccountModel().apply { userId = 1L; email = null; userName = null })
+        given(selectedSite.getOrNull()).willReturn(SiteModel().apply { name = "My Store" })
+
+        // WHEN
+        val label = repository.getCurrentSessionLabel()
+
+        // THEN
+        assertThat(label).isEqualTo("My Store")
+    }
 
     @Test
     fun `when logging out without a session, then stale local PINs are cleared`() = testBlocking {
@@ -124,8 +205,60 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(repository.logout()).isTrue()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
+    }
+
+    @Test
+    fun `when logging out without a session, then web view data is cleared`() = testBlocking {
+        // WHEN
+        assertThat(repository.logout()).isTrue()
+
+        // THEN
+        verify(clearWebViewData).invoke()
+    }
+
+    @Test
+    fun `given wp-com session, when logging out, then logout waits for web view data to be cleared`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        val gate = CompletableDeferred<Unit>()
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer { gate.await() }
+
+        // WHEN
+        val result = async { repository.logout() }
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(result.isCompleted).isFalse()
+        verify(selectedSite, never()).reset()
+        gate.complete(Unit)
+        assertThat(result.await()).isTrue()
+        verify(selectedSite).reset()
+    }
+
+    @Test
+    fun `given application passwords session, when logging out, then web view data is cleared`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(false)
+        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+
+        // WHEN
+        assertThat(repository.logout()).isTrue()
+
+        // THEN
+        verify(clearWebViewData).invoke()
+    }
+
+    @Test
+    fun `when account is closed, then web view data is cleared`() = testBlocking {
+        // GIVEN
+        whenever(closeAccountStore.closeAccount()).thenReturn(CloseAccountStore.CloseAccountResult())
+
+        // WHEN
+        assertThat(repository.closeAccount()).isEqualTo(AccountRepository.CloseAccountResult.Success)
+
+        // THEN
+        verify(clearWebViewData).invoke()
     }
 
     @Test
@@ -133,7 +266,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         // GIVEN
         val gate = CompletableDeferred<Unit>()
         var erased = false
-        whenever(localPINStore.clearAll()).doSuspendableAnswer {
+        whenever(localPINStore.clearAll(any())).doSuspendableAnswer {
             gate.await()
             erased = true
             Result.success(Unit)
@@ -151,18 +284,49 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given PIN erasure fails after sign out, when logging out, then logout still succeeds`() = testBlocking {
+    fun `given no session, when caller is cancelled while web view data is cleared, then clearing completes`() = testBlocking {
         // GIVEN
-        given(accountStore.hasAccessToken()).willReturn(true)
-        whenever(localPINStore.clearAll()).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        val gate = CompletableDeferred<Unit>()
+        var cleared = false
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer {
+            gate.await()
+            cleared = true
+        }
 
         // WHEN
-        assertThat(repository.logout()).isTrue()
+        val logout = launch { repository.logout() }
+        runCurrent()
+        logout.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        assertThat(cleared).isTrue()
+    }
+
+    @Test
+    fun `given PIN erasure fails after sign out, when logging out, then containment is preserved`() = testBlocking {
+        // GIVEN
+        given(accountStore.hasAccessToken()).willReturn(true)
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { id = 1 })
+        whenever(localPINStore.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        val dataStore = PreferenceDataStoreFactory.create(scope = appCoroutineScope) {
+            temporaryFolder.newFolder().resolve("pos.preferences_pb")
+        }
+        val settings = WooPosLockSettings(dataStore, appCoroutineScope)
+        settings.setPOSActive(1, true) { true }
+        val posPreferences = WooPosPreferencesRepository(selectedSite, dataStore)
+        posPreferences.markOnboardingGuideCompleted()
+
+        // WHEN
+        assertThat(createRepository(dataStore).logout()).isTrue()
+        advanceUntilIdle()
+
+        // THEN
+        verify(localPINStore).clearAll(any())
         verify(selectedSite).reset()
+        assertThat(settings.shouldReopenPOS(1)).isTrue()
+        assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
     }
 
     @Test
@@ -183,7 +347,8 @@ class AccountRepositoryTest : BaseUnitTest() {
         assertThat(repository.logout()).isFalse()
 
         // THEN
-        verify(localPINStore, never()).clearAll()
+        verify(localPINStore, never()).clearAll(any())
+        verify(clearWebViewData, never()).invoke()
         verify(selectedSite, never()).reset()
     }
 
@@ -191,14 +356,13 @@ class AccountRepositoryTest : BaseUnitTest() {
     fun `given account closes but PIN erasure fails, when closing account, then closure remains successful`() = testBlocking {
         // GIVEN
         whenever(closeAccountStore.closeAccount()).thenReturn(CloseAccountStore.CloseAccountResult())
-        whenever(localPINStore.clearAll()).thenReturn(Result.failure(WooPosPINError.StorageFailure))
+        whenever(localPINStore.clearAll(any())).thenReturn(Result.failure(WooPosPINError.StorageFailure))
 
         // WHEN
         assertThat(repository.closeAccount()).isEqualTo(AccountRepository.CloseAccountResult.Success)
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
         verify(selectedSite).reset()
     }
 
@@ -219,8 +383,7 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         assertThat(logout.isCancelled).isTrue()
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
         verify(selectedSite).reset()
     }
 
@@ -244,8 +407,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         advanceUntilIdle()
 
         // THEN
-        verify(localPINStore).clearAll()
-        verify(rateLimiter).clearAllAttempts()
+        verify(localPINStore).clearAll(any())
         verify(selectedSite).reset()
     }
 
@@ -254,7 +416,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
         val gate = CompletableDeferred<Unit>()
-        whenever(localPINStore.clearAll()).doSuspendableAnswer {
+        whenever(localPINStore.clearAll(any())).doSuspendableAnswer {
             gate.await()
             Result.success(Unit)
         }
@@ -269,8 +431,8 @@ class AccountRepositoryTest : BaseUnitTest() {
         gate.complete(Unit)
         assertThat(result.await()).isTrue()
         inOrder(localPINStore, rateLimiter, selectedSite) {
-            verify(localPINStore).clearAll()
-            verify(rateLimiter).clearAllAttempts()
+            verify(localPINStore).clearAll(any())
+            verify(rateLimiter).clearAllAttempts(any())
             verify(selectedSite).reset()
         }
     }
@@ -477,6 +639,30 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given app password login, when the password deletion times out, then the local credentials are still deleted`() =
+        testBlocking {
+            // GIVEN
+            given(accountStore.hasAccessToken()).willReturn(false)
+            given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+            val selectedSiteModel = SiteModel()
+            given(selectedSite.getOrNull()).willReturn(selectedSiteModel)
+            val deletionGate = CompletableDeferred<Unit>()
+            whenever(siteStore.deleteApplicationPassword(selectedSiteModel)).doSuspendableAnswer {
+                deletionGate.await()
+                OnApplicationPasswordDeleted(selectedSiteModel)
+            }
+
+            // WHEN
+            val result = async { repository.logout() }
+            advanceTimeBy(5_001L)
+            result.await()
+
+            // THEN
+            verify(applicationPasswordsStore).deleteCredentials(selectedSiteModel)
+            deletionGate.complete(Unit)
+        }
+
+    @Test
     fun `given app password login and no selected site, when logout is called, then no password is deleted`() =
         testBlocking {
             // GIVEN
@@ -495,7 +681,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given the POS onboarding guide was completed, when logging out, then it is cleared`() = testBlocking {
+    fun `given POS protection and onboarding were saved, when logging out, then both are cleared`() = testBlocking {
         // GIVEN
         given(accountStore.hasAccessToken()).willReturn(true)
         given(selectedSite.getOrNull()).willReturn(SiteModel().apply { id = 1 })
@@ -504,6 +690,9 @@ class AccountRepositoryTest : BaseUnitTest() {
         }
         val posPreferences = WooPosPreferencesRepository(selectedSite, realPosDataStore)
         posPreferences.markOnboardingGuideCompleted()
+        val settings = WooPosLockSettings(realPosDataStore, appCoroutineScope)
+        settings.setPOSActive(1, true) { true }
+        settings.update(1) { it.copy(locksInBackground = false, locksAfterSale = true) }
 
         // WHEN
         assertThat(createRepository(realPosDataStore).logout()).isTrue()
@@ -511,6 +700,8 @@ class AccountRepositoryTest : BaseUnitTest() {
 
         // THEN
         assertThat(posPreferences.hasCompletedOnboardingGuide()).isFalse()
+        assertThat(settings.shouldReopenPOS(1)).isFalse()
+        assertThat(settings.preferences(1).first()).isEqualTo(WooPosLockPreferences())
     }
 
     @Test

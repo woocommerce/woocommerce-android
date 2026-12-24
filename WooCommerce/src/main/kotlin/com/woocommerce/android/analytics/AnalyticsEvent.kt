@@ -88,6 +88,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     LOGIN_DISCOVERY_ERROR_MENU_HELP_TAPPED(siteless = true),
     LOGIN_MAGIC_LINK_INTERCEPT_SCREEN_VIEWED(siteless = true),
     LOGIN_MAGIC_LINK_INTERCEPT_RETRY_TAPPED(siteless = true),
+    LOGIN_MAGIC_LINK_ACCOUNT_CONFIRMATION_SHOWN(siteless = true),
     LOGIN_MAGIC_LINK_UPDATE_TOKEN_FAILED(siteless = true),
     LOGIN_MAGIC_LINK_FETCH_ACCOUNT_FAILED(siteless = true),
     LOGIN_MAGIC_LINK_FETCH_ACCOUNT_SETTINGS_FAILED(siteless = true),
@@ -100,7 +101,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     UNIFIED_LOGIN_INTERACTION(siteless = true),
     LOGIN_JETPACK_SETUP_BUTTON_TAPPED(siteless = true),
     LOGIN_JETPACK_SETUP_DISMISSED(siteless = true),
-    LOGIN_JETPACK_SETUP_COMPLETED(siteless = true),
     LOGIN_JETPACK_CONNECTION_ERROR_SHOWN(siteless = true),
     LOGIN_JETPACK_CONNECT_BUTTON_TAPPED(siteless = true),
     LOGIN_JETPACK_CONNECT_DISMISSED(siteless = true),
@@ -161,6 +161,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     DASHBOARD_MAIN_STATS_LOADED,
     DASHBOARD_TOP_PERFORMERS_LOADED,
     DASHBOARD_SEE_MORE_ANALYTICS_TAPPED,
+    DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED,
     DASHBOARD_STORE_TIMEZONE_DIFFER_FROM_DEVICE,
     USED_ANALYTICS,
     STATS_UNEXPECTED_FORMAT,
@@ -935,6 +936,7 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     HUB_MENU_SWITCH_STORE_TAPPED,
     HUB_MENU_OPTION_TAPPED,
     HUB_MENU_SETTINGS_TAPPED,
+    VIEW_STORE_SHARE_BUTTON_TAPPED,
 
     // Shortcuts
     SHORTCUT_PAYMENTS_TAPPED,

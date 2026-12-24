@@ -18,22 +18,20 @@ data class WooPosDialogAction(
 @Composable
 fun WooPosDialogActions(
     modifier: Modifier = Modifier,
-    primaryAction: WooPosDialogAction? = null,
-    secondaryActions: List<WooPosDialogAction> = emptyList(),
+    primaryAction: WooPosDialogAction,
+    secondaryAction: WooPosDialogAction? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
     ) {
-        if (primaryAction != null) {
-            WooPosButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = primaryAction.text,
-                contentDescription = primaryAction.contentDescription,
-                onClick = primaryAction.onClick,
-            )
-        }
-        secondaryActions.forEach { action ->
+        WooPosButton(
+            modifier = Modifier.fillMaxWidth(),
+            text = primaryAction.text,
+            contentDescription = primaryAction.contentDescription,
+            onClick = primaryAction.onClick,
+        )
+        secondaryAction?.let { action ->
             WooPosOutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = action.text,
@@ -50,7 +48,7 @@ fun WooPosDialogActionsPreview() {
     WooPosTheme {
         WooPosDialogActions(
             primaryAction = WooPosDialogAction(text = "Try again", onClick = {}),
-            secondaryActions = listOf(WooPosDialogAction(text = "Cancel", onClick = {})),
+            secondaryAction = WooPosDialogAction(text = "Cancel", onClick = {}),
         )
     }
 }

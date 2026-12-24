@@ -9,7 +9,6 @@ import com.stripe.stripeterminal.external.models.TerminalException
 import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover
-import com.woocommerce.android.cardreader.connection.CompositeConnectionTokenProvider
 import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.connection.TapToPaySupportResult
 import com.woocommerce.android.cardreader.internal.connection.ConnectionManager
@@ -49,7 +48,7 @@ class CardReaderManagerImplTest : CardReaderBaseUnitTest() {
     private val terminalWrapper: TerminalWrapper = mock {
         on { getLifecycleObserver() }.thenReturn(terminalApplicationDelegateWrapper)
     }
-    private val tokenProvider: CompositeConnectionTokenProvider = mock()
+    private val tokenProvider: TokenProvider = mock()
     private val application: Application = mock()
     private val logWrapper: LogWrapper = mock()
     private val paymentManager: PaymentManager = mock()

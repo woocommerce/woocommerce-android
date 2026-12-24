@@ -7,6 +7,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.cardreader.internal.payments.PaymentUtils
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.CashCollectPaymentSuccess
@@ -55,6 +56,7 @@ class WooPosCashPaymentViewModelTest {
     private val selectedSite: SelectedSite = mock { on { get() }.thenReturn(SiteModel()) }
     private val wooStore: WooCommerceStore = mock { on { getStoreCountryCode(any()) }.thenReturn("US") }
     private val paymentSuccessProperties = WooPosPaymentSuccessProperties(PaymentUtils(mock()), selectedSite, wooStore)
+    private val autoLock = WooPosAutoLock(mock(), mock(), mock(), mock())
     private val repository: WooPosCashPaymentRepository = mock()
     private val priceFormat: WooPosFormatPrice = mock()
     private val resourceProvider: ResourceProvider = mock()
@@ -91,6 +93,7 @@ class WooPosCashPaymentViewModelTest {
 
         viewModel = WooPosCashPaymentViewModel(
             repository = repository,
+            autoLock = autoLock,
             priceFormat = priceFormat,
             paymentSuccessProperties = paymentSuccessProperties,
             resourceProvider = resourceProvider,
@@ -98,6 +101,20 @@ class WooPosCashPaymentViewModelTest {
             analyticsData = trackerData,
             savedState = savedStateHandle,
         )
+    }
+
+    @Test
+    fun `given cash payment is pending, when it succeeds, then exit is blocked until the response`() = runTest {
+        val result = CompletableDeferred<Result<Unit>>()
+        whenever(repository.completeOrder(any(), any())).doSuspendableAnswer { result.await() }
+
+        viewModel.onUIEvent(WooPosCashPaymentUIEvent.CompleteOrderClicked)
+        runCurrent()
+        assertThat(autoLock.blocksExit.value).isTrue()
+
+        result.complete(Result.success(Unit))
+        advanceUntilIdle()
+        assertThat(autoLock.blocksExit.value).isFalse()
     }
 
     @Test

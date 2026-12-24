@@ -55,6 +55,18 @@ class WooPosAutoLockTest {
     private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
+    fun `given capture is unconfirmed, when collection stops, then links stay blocked but locking and manual exit are allowed`() {
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Collecting)
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Unconfirmed)
+
+        assertThat(autoLock.blocksExit.value).isTrue()
+        assertThat(autoLock.isPaymentInProgress.value).isFalse()
+
+        autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
+        assertThat(autoLock.blocksExit.value).isFalse()
+    }
+
+    @Test
     fun `given two payment screens, when the old screen clears, then the active payment still pauses inactivity`() = runTest {
         val oldScreen = PaymentOwner()
         val currentScreen = PaymentOwner()

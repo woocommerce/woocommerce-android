@@ -4445,4 +4445,14 @@ Language: pt_BR
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+    <string name="woopos_app_pinning_illustration_settings">Configurações</string>
+    <string name="woopos_app_pinning_illustration_app_pinning">Fixação de app</string>
+    <string name="woopos_app_pinning_illustration_search_results">Resultados da pesquisa</string>
+    <string name="woopos_app_pinning_illustration_more_security">Mais segurança e privacidade</string>
+    <string name="woopos_app_pinning_illustration_use_app_pinning">Usar a fixação de app</string>
+    <string name="woopos_app_pinning_illustration_on">Ativado</string>
+    <string name="woopos_app_pinning_illustration_off">Desativado</string>
+    <string name="woopos_app_pinning_illustration_app_info">Informações do app</string>
+    <string name="woopos_app_pinning_illustration_split_screen">Tela dividida</string>
+    <string name="woopos_app_pinning_illustration_pin">Fixar</string>
 </resources>

@@ -219,7 +219,7 @@ class PaymentsHubViewModel @Inject constructor(
         )
     ).apply {
         addTapToPay()
-        addCardReaderMode()
+        addCardReaderMode(isOnboardingComplete)
         addCardReaderManuals()
         addLearnMoreAboutIPP()
     }
@@ -283,12 +283,13 @@ class PaymentsHubViewModel @Inject constructor(
         ) { actionType -> handlePositiveButtonClickTTPUnavailable(actionType) }
     }
 
-    private suspend fun MutableList<ListItem>.addCardReaderMode() {
+    private suspend fun MutableList<ListItem>.addCardReaderMode(isOnboardingComplete: Boolean) {
         if (!tapToPayAvailabilityStatus().isAvailable) return
         add(
             NonToggleableListItem(
                 icon = R.drawable.ic_smartphone_24dp,
                 label = UiStringRes(R.string.card_reader_mode_settings_row_label),
+                isEnabled = isOnboardingComplete,
                 index = 10,
                 onClick = ::onCardReaderModeClicked,
             )

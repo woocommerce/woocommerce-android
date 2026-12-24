@@ -20,7 +20,6 @@ import com.woocommerce.android.AppPrefs.DeletablePrefKey.CARD_READER_PREFERRED_P
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.CARD_READER_STATEMENT_DESCRIPTOR
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_FOREVER
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_REMIND_ME_LATER
-import com.woocommerce.android.AppPrefs.DeletablePrefKey.CLIENT_SIDE_BANNER_HIDDEN
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.DATABASE_DOWNGRADED
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.IMAGE_OPTIMIZE_ENABLED
 import com.woocommerce.android.AppPrefs.DeletablePrefKey.ORDER_FILTER_CUSTOM_DATE_RANGE_END_DAY
@@ -83,6 +82,9 @@ object AppPrefs {
         SELECTED_SHIPMENT_TRACKING_PROVIDER_IS_CUSTOM,
         LOGIN_SITE_ADDRESS,
         JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT,
+        JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT,
+        LOGIN_MAGIC_LINK_REQUESTED_AT,
+        LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT,
         SITE_PICKER_ERROR_MESSAGE,
         DATABASE_DOWNGRADED,
         ORDER_SUMMARY_MIGRATED,
@@ -118,6 +120,7 @@ object AppPrefs {
         CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_REMIND_ME_LATER,
         CARD_READER_DO_NOT_SHOW_CASH_ON_DELIVERY_DISABLED_ONBOARDING_STATE,
         ACTIVE_STATS_GRANULARITY,
+        ACTIVE_DASHBOARD_ANALYTICS_RANGE,
         DASHBOARD_REVENUE_STATS_TYPE,
         ACTIVE_TOP_PERFORMERS_GRANULARITY,
         DASHBOARD_COUPONS_CARD_TAB,
@@ -145,7 +148,6 @@ object AppPrefs {
         IS_SITE_WPCOM_SUSPENDED,
         JETPACK_APP_PASSWORDS_ENABLED,
         WOO_POS_LOCAL_CATALOG_ENABLED,
-        CLIENT_SIDE_BANNER_HIDDEN,
         WOO_CORE_PUSH_DEVICE_UUID
     }
 
@@ -182,6 +184,8 @@ object AppPrefs {
 
         // last connected phone reader's stable device id (for Woo POS remote tap-to-pay)
         LAST_CONNECTED_PHONE_DEVICE_ID,
+
+        LAST_CONNECTED_PHONE_FINGERPRINT,
 
         // this phone's stable device id when it advertises itself as a Woo POS remote tap-to-pay reader
         WOO_POS_REMOTE_READER_DEVICE_UUID,
@@ -475,6 +479,22 @@ object AppPrefs {
             value?.let { setInt(UndeletablePrefKey.STORE_SUGGESTION_ROLLOUT_BUCKET, it) }
         }
 
+    var jetpackSetupMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
+
+    var jetpackSetupMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
+    var loginMagicLinkRequestedAt: Long
+        get() = getLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, 0L)
+        set(value) = setLong(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT, value)
+
+    var loginMagicLinkRequestedAccount: String
+        get() = getString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
+        set(value) = setString(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT, value)
+
     private const val FEATURE_FLAG_OVERRIDE_PREFIX = "feature_flag_override"
 
     fun getFeatureFlagOverride(flag: FeatureFlag): Boolean? {
@@ -640,48 +660,6 @@ object AppPrefs {
         "$CARD_READER_UPSELL_BANNER_DIALOG_DISMISSED_REMIND_ME_LATER:$localSiteId:$remoteSiteId:$selfHostedSiteId"
     )
 
-    fun setClientSideBannerHidden(
-        bannerId: String,
-        isHidden: Boolean,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) {
-        setBoolean(
-            getClientSideBannerHiddenKey(
-                bannerId,
-                localSiteId,
-                remoteSiteId,
-                selfHostedSiteId
-            ),
-            isHidden
-        )
-    }
-
-    fun isClientSideBannerHidden(
-        bannerId: String,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = getBoolean(
-        getClientSideBannerHiddenKey(
-            bannerId,
-            localSiteId,
-            remoteSiteId,
-            selfHostedSiteId
-        ),
-        false
-    )
-
-    private fun getClientSideBannerHiddenKey(
-        bannerId: String,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = PrefKeyString(
-        "$CLIENT_SIDE_BANNER_HIDDEN:$bannerId:$localSiteId:$remoteSiteId:$selfHostedSiteId"
-    )
-
     /**
      * Method to check if the v4 stats UI is supported.
      */
@@ -735,6 +713,14 @@ object AppPrefs {
         getString(UndeletablePrefKey.LAST_CONNECTED_PHONE_DEVICE_ID).orNullIfEmpty()
 
     fun removeLastConnectedPhoneDeviceId() = remove(UndeletablePrefKey.LAST_CONNECTED_PHONE_DEVICE_ID)
+
+    fun setLastConnectedPhoneFingerprint(fingerprint: String) =
+        setString(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT, fingerprint)
+
+    fun getLastConnectedPhoneFingerprint() =
+        getString(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT).orNullIfEmpty()
+
+    fun removeLastConnectedPhoneFingerprint() = remove(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT)
 
     var wooPosRemoteReaderDeviceUUID: String
         get() = getString(UndeletablePrefKey.WOO_POS_REMOTE_READER_DEVICE_UUID, "")
@@ -795,12 +781,14 @@ object AppPrefs {
         remove(DeletablePrefKey.LOGIN_SITE_ADDRESS)
     }
 
-    var jetpackSetupMagicLinkRequestedAt: Long
-        get() = getLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, 0L)
-        set(value) = setLong(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT, value)
-
-    fun removeJetpackSetupMagicLinkRequestedAt() {
+    fun clearJetpackSetupMagicLinkRequest() {
         remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.JETPACK_SETUP_MAGIC_LINK_REQUESTED_ACCOUNT)
+    }
+
+    fun clearLoginMagicLinkRequest() {
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_AT)
+        remove(DeletablePrefKey.LOGIN_MAGIC_LINK_REQUESTED_ACCOUNT)
     }
 
     fun setLoginUserBypassedJetpackRequired(bypassedLogin: Boolean = true) {
@@ -1156,6 +1144,12 @@ object AppPrefs {
     }
 
     fun getActiveStatsTab() = getString(DeletablePrefKey.ACTIVE_STATS_GRANULARITY)
+
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        setString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE, selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = getString(DeletablePrefKey.ACTIVE_DASHBOARD_ANALYTICS_RANGE)
 
     fun setDashboardRevenueStatsType(typeName: String) {
         setString(DeletablePrefKey.DASHBOARD_REVENUE_STATS_TYPE, typeName)

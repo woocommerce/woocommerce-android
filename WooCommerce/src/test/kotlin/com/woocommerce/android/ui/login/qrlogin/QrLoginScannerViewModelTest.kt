@@ -19,6 +19,7 @@ import com.woocommerce.android.ui.login.qrlogin.flow.FlowCompletion
 import com.woocommerce.android.ui.login.qrlogin.flow.FlowState
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
+import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.ui.orders.creation.CodeScanningErrorType
 import com.woocommerce.android.ui.orders.creation.GoogleBarcodeFormatMapper.BarcodeFormat
@@ -441,7 +442,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given session-replace shown, when user confirms and logout fails, then state is Network error and failure tracked`() =
+    fun `given session-replace shown, when user confirms and logout fails, then state is LogoutFailed and failure tracked`() =
         testBlocking {
             whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
             whenever(accountRepository.logout()).thenReturn(false)
@@ -451,29 +452,85 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
             viewModel.onConfirmSessionReplace()
             advanceUntilIdle()
 
-            val state = viewModel.uiState.value as UiState.Error
-            assertThat(state.reason).isEqualTo(ErrorReason.Network)
+            assertThat(viewModel.uiState.value).isInstanceOf(UiState.SessionReplaceLogoutFailed::class.java)
             verify(flowFactory, never()).create(any(), any())
             verify(unifiedLoginTracker).trackFailure("Network:session_replace_logout_failed")
         }
 
     @Test
-    fun `given logged in and app-login deep link, when user confirms and logout succeeds, then restart is dispatched`() =
+    fun `given logout failed, when user retries and logout succeeds, then flow is created and retry is tracked`() =
         testBlocking {
-            val link = "woocommerce://app-login?siteUrl=https://store.example&username=user"
             whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
-            whenever(parser.parse(link))
-                .thenReturn(QrLoginPayload.AppLogin.Credentials(siteUrl = SITE_URL, username = USERNAME))
-            val events = viewModel.event.captureValues()
-
-            viewModel.onDeepLinkPayload(link)
+            whenever(accountRepository.logout()).thenReturn(false, true)
+            viewModel.onScanResult(successScan())
             advanceUntilIdle()
             viewModel.onConfirmSessionReplace()
             advanceUntilIdle()
 
-            assertThat(events.last()).isEqualTo(Dispatch.RestartWithAppLoginLink(link))
-            verify(accountRepository).logout()
-            verify(analyticsTracker, never()).track(eq(AnalyticsEvent.LOGIN_APP_LOGIN_LINK_SUCCESS), any())
+            viewModel.onConfirmSessionReplace()
+            advanceUntilIdle()
+
+            verify(unifiedLoginTracker).trackClick(Click.QR_RETRY)
+            verify(flowFactory).create(eq(ticket), any())
+            assertThat(fakeFlow.startCount).isEqualTo(1)
+        }
+
+    @Test
+    fun `given logout failed, when user cancels, then state returns to Idle and dismiss tracked`() =
+        testBlocking {
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            whenever(accountRepository.logout()).thenReturn(false)
+            viewModel.onScanResult(successScan())
+            advanceUntilIdle()
+            viewModel.onConfirmSessionReplace()
+            advanceUntilIdle()
+
+            viewModel.onCancelSessionReplace()
+
+            assertThat(viewModel.uiState.value).isEqualTo(UiState.Idle)
+            verify(unifiedLoginTracker).trackClick(Click.DISMISS)
+        }
+
+    @Test
+    fun `given logged in, when app-login credentials deep link arrives, then warning carries the incoming target`() =
+        testBlocking {
+            val link = "woocommerce://app-login?siteUrl=https://store.example&username=user"
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            whenever(accountRepository.getCurrentSessionLabel()).thenReturn("@owner")
+            whenever(parser.parse(link))
+                .thenReturn(QrLoginPayload.AppLogin.Credentials(siteUrl = SITE_URL, username = USERNAME))
+
+            viewModel.onDeepLinkPayload(link)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value).isEqualTo(
+                UiState.WarningSessionReplace(
+                    pending = QrLoginScannerViewModel.PendingHandoff.AppLoginCredentials(
+                        siteUrl = SITE_URL,
+                        username = USERNAME,
+                    ),
+                    accountDetails = SessionReplaceAccountDetails(
+                        currentSession = "@owner",
+                        incomingTarget = "admin (store.example.com)",
+                    ),
+                )
+            )
+        }
+
+    @Test
+    fun `given each session-replace state, when analytics step is read, then it matches the screen`() =
+        testBlocking {
+            assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_SCAN)
+
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+            viewModel.onScanResult(successScan())
+            advanceUntilIdle()
+            assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_SESSION_REPLACE_WARNING)
+
+            whenever(accountRepository.logout()).thenReturn(false)
+            viewModel.onConfirmSessionReplace()
+            advanceUntilIdle()
+            assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_ERROR)
         }
 
     @Test
@@ -485,7 +542,12 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
             advanceUntilIdle()
 
             assertThat(viewModel.uiState.value)
-                .isEqualTo(UiState.WarningSessionReplace(QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket)))
+                .isEqualTo(
+                    UiState.WarningSessionReplace(
+                        pending = QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket),
+                        accountDetails = SessionReplaceAccountDetails(),
+                    )
+                )
             verify(flowFactory, never()).create(any(), any())
         }
 

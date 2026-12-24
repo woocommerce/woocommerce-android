@@ -133,6 +133,20 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given analytics cards redesign has no remote value and no override, when isEnabled called, then it is false`() =
+        testBlocking {
+            // GIVEN
+            remoteFlags.value = emptyList()
+            advanceUntilIdle()
+
+            // WHEN
+            val isEnabled = sut.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
+
+            // THEN
+            assertThat(isEnabled).isFalse()
+        }
+
+    @Test
     fun `given self driven push notifications feature flag, when inspected, then local value follows debug build`() {
         // WHEN
         val localValue = FeatureFlag.WOO_SELF_DRIVEN_PUSH_NOTIFICATIONS_M1.localValue

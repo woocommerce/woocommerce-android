@@ -25,13 +25,18 @@ import com.woocommerce.android.notifications.push.ShouldShowEnablePushNotificati
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.tools.connectionType
+import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
+import com.woocommerce.android.ui.analytics.ranges.toDashBoardTrackingGranularityString
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardEvent.OpenEditWidgets
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardEvent.RefreshJitm
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUiModel.NewWidgetsCard
+import com.woocommerce.android.ui.dashboard.analytics.GetSelectedRangeForDashboardAnalytics
 import com.woocommerce.android.ui.dashboard.data.AnalyticsScheduledImportRepository
 import com.woocommerce.android.ui.dashboard.data.DashboardRepository
 import com.woocommerce.android.ui.prefs.privacy.banner.domain.ShouldShowPrivacyBanner
+import com.woocommerce.android.util.FeatureFlag
+import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.PackageUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -45,6 +50,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -74,6 +80,8 @@ class DashboardViewModel @Inject constructor(
     private val pushNotificationRegistrationStatus: PushNotificationRegistrationStatus,
     private val shouldShowEnablePushNotificationsUi: ShouldShowEnablePushNotificationsUi,
     private val feedbackPrefs: FeedbackPrefs,
+    featureFlagRepository: FeatureFlagRepository,
+    private val getSelectedRangeForDashboardAnalytics: GetSelectedRangeForDashboardAnalytics,
 ) : ScopedViewModel(savedState) {
     companion object {
         private const val DAYS_TO_REDISPLAY_JP_BENEFITS_BANNER = 5
@@ -101,6 +109,9 @@ class DashboardViewModel @Inject constructor(
     fun onToolbarOffsetChanged(verticalOffset: Int) {
         isToolbarExpanded = verticalOffset == 0
     }
+
+    val isAnalyticsCardsRedesignEnabled: Boolean =
+        featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
 
     private var _appbarState = MutableLiveData<AppbarState>()
     val appbarState: LiveData<AppbarState> = _appbarState
@@ -173,7 +184,7 @@ class DashboardViewModel @Inject constructor(
             }
         }
 
-        updateShareStoreButtonVisibility()
+        updateAppbarState()
         insertAIAssistantWidgetByDefault()
         observeScheduledImportState()
     }
@@ -200,12 +211,16 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private fun updateShareStoreButtonVisibility() {
-        _appbarState.value = AppbarState(
-            showShareStoreButton = selectedSite.get().let {
-                it.isSitePublic && it.url != null
-            }
-        )
+    private fun updateAppbarState() {
+        _appbarState.value = if (isAnalyticsCardsRedesignEnabled) {
+            AppbarState(showShareStoreButton = false, showAnalyticsHubButton = true)
+        } else {
+            AppbarState(
+                showShareStoreButton = selectedSite.get().let {
+                    it.isSitePublic && it.url != null
+                }
+            )
+        }
     }
 
     override fun onCleared() {
@@ -256,6 +271,19 @@ class DashboardViewModel @Inject constructor(
         triggerEvent(
             DashboardEvent.ShareStore(storeUrl = selectedSite.get().url)
         )
+    }
+
+    fun onAnalyticsHubClicked() {
+        launch {
+            val range = getSelectedRangeForDashboardAnalytics().first()
+            val properties = if (range.selectionType in SUPPORTED_RANGES_ON_MY_STORE_TAB) {
+                mapOf(AnalyticsTracker.KEY_RANGE to range.selectionType.toDashBoardTrackingGranularityString())
+            } else {
+                emptyMap()
+            }
+            analyticsTrackerWrapper.track(AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED, properties)
+            triggerEvent(DashboardEvent.OpenAnalyticsHub(range))
+        }
     }
 
     fun onEditWidgetsClicked() {
@@ -427,6 +455,7 @@ class DashboardViewModel @Inject constructor(
 
     data class AppbarState(
         val showShareStoreButton: Boolean = false,
+        val showAnalyticsHubButton: Boolean = false,
     )
 
     sealed class DashboardEvent : Event() {
@@ -436,6 +465,8 @@ class DashboardViewModel @Inject constructor(
         data class ShareStore(val storeUrl: String) : DashboardEvent()
 
         data object OpenEditWidgets : DashboardEvent()
+
+        data class OpenAnalyticsHub(val rangeSelection: StatsTimeRangeSelection) : DashboardEvent()
 
         data object OpenAiAssistant : DashboardEvent()
 
