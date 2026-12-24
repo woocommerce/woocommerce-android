@@ -187,6 +187,8 @@ object AppPrefs {
         // last connected phone reader's stable device id (for Woo POS remote tap-to-pay)
         LAST_CONNECTED_PHONE_DEVICE_ID,
 
+        LAST_CONNECTED_PHONE_FINGERPRINT,
+
         // this phone's stable device id when it advertises itself as a Woo POS remote tap-to-pay reader
         WOO_POS_REMOTE_READER_DEVICE_UUID,
 
@@ -758,6 +760,14 @@ object AppPrefs {
         getString(UndeletablePrefKey.LAST_CONNECTED_PHONE_DEVICE_ID).orNullIfEmpty()
 
     fun removeLastConnectedPhoneDeviceId() = remove(UndeletablePrefKey.LAST_CONNECTED_PHONE_DEVICE_ID)
+
+    fun setLastConnectedPhoneFingerprint(fingerprint: String) =
+        setString(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT, fingerprint)
+
+    fun getLastConnectedPhoneFingerprint() =
+        getString(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT).orNullIfEmpty()
+
+    fun removeLastConnectedPhoneFingerprint() = remove(UndeletablePrefKey.LAST_CONNECTED_PHONE_FINGERPRINT)
 
     var wooPosRemoteReaderDeviceUUID: String
         get() = getString(UndeletablePrefKey.WOO_POS_REMOTE_READER_DEVICE_UUID, "")

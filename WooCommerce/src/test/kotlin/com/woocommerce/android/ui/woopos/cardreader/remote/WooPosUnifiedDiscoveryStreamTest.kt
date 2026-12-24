@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -352,6 +353,44 @@ class WooPosUnifiedDiscoveryStreamTest {
                     .containsExactly(newSession)
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `given phone restarts with the same fingerprint, when the old service is lost, then the phone stays`() =
+        runTest {
+            // GIVEN
+            whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(
+                flowOf(CardReaderDiscoveryEvents.Started)
+            )
+            val previousSession = phone(name = "Pixel 7", serviceName = "woopos-remote-2416", port = 35579)
+            val newSession = phone(name = "Pixel 7", serviceName = "woopos-remote-9c31", port = 35401)
+            val anotherPhone = phone(name = "Pixel 8", fingerprintBase64 = "CD8E")
+            whenever(remoteDiscovery.discover()).thenReturn(
+                flowOf(
+                    WooPosPhoneDiscoveryEvent.Added(previousSession),
+                    WooPosPhoneDiscoveryEvent.Added(newSession),
+                    WooPosPhoneDiscoveryEvent.Removed(previousSession.serviceName),
+                    WooPosPhoneDiscoveryEvent.Added(anotherPhone),
+                )
+            )
+            val sut = WooPosUnifiedDiscoveryStream(
+                cardReaderManager,
+                remoteDiscovery,
+                simulatedRemoteDiscovery,
+                selectedSite,
+                logger,
+            )
+
+            // WHEN
+            val events = sut.discover(
+                isSimulated = false,
+                cardReaderTypesToDiscover = types,
+                transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+            ).toList()
+
+            // THEN
+            assertThat((events.last() as WooPosUnifiedDiscoveryEvent.ReadersFound).readers)
+                .containsExactly(newSession, anotherPhone)
         }
 
     @Test
