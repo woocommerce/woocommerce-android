@@ -2577,6 +2577,25 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given shipping methods are cached, when the fetched order adds an uncached one, then refresh runs once`() =
+        testBlocking {
+            val fetchedOrder = orderWithUncachedShippingLine()
+            val cachedLine = fetchedOrder.shippingLines.first().copy(itemId = 100L, methodId = "cached_method")
+            val cachedOrder = fetchedOrder.copy(shippingLines = listOf(cachedLine))
+            doReturn(cachedOrder).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(fetchedOrder).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            doReturn(flowOf(listOf(ShippingMethod(id = "cached_method", title = "Cached"))))
+                .whenever(getShippingMethodsWithOtherValue).invoke()
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            verify(refreshShippingMethods, times(1)).invoke()
+        }
+
+    @Test
     fun `given a shipping methods refresh is running, when the order is shown, then details still display`() =
         testBlocking {
             doReturn(orderWithUncachedShippingLine()).whenever(orderDetailRepository).getOrderById(any())

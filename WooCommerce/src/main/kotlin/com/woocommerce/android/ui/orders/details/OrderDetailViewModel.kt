@@ -130,7 +130,7 @@ class OrderDetailViewModel @Inject constructor(
     private val refreshShippingMethods: RefreshShippingMethods,
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
     private val fetchMissingStateNames: FetchMissingStateNames,
-    getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue,
+    private val getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue,
     private val uiMapper: OrderDetailUiMapper,
     private val productImageMap: ProductImageMap,
 ) : ScopedViewModel(savedState) {
@@ -284,18 +284,20 @@ class OrderDetailViewModel @Inject constructor(
         }
 
         launch {
-            val shippingLines = _shippingLineList.filter { it.isNotEmpty() }.first()
-            val cachedMethodIds = getShippingMethodsWithOtherValue().firstOrNull()?.map { it.id }?.toSet()
-                ?: return@launch
-            val hasUncachedMethod = shippingLines.mapNotNull { it.methodId }
-                .filter { it.isNotEmpty() }
-                .any { methodId ->
-                    (if (methodId == " ") ShippingMethodsRepository.NA_ID else methodId) !in cachedMethodIds
-                }
-            if (hasUncachedMethod) refreshShippingMethods()
+            _shippingLineList.filter { it.isNotEmpty() }.first { hasUncachedShippingMethod(it) }
+            refreshShippingMethods()
         }
 
         updateViewStateOnOrderChange()
+    }
+
+    private suspend fun hasUncachedShippingMethod(shippingLines: List<Order.ShippingLine>): Boolean {
+        val cachedMethodIds = getShippingMethodsWithOtherValue().firstOrNull()?.map { it.id }?.toSet() ?: return false
+        return shippingLines.mapNotNull { it.methodId }
+            .filter { it.isNotEmpty() }
+            .any { methodId ->
+                (if (methodId == " ") ShippingMethodsRepository.NA_ID else methodId) !in cachedMethodIds
+            }
     }
 
     fun start() {
