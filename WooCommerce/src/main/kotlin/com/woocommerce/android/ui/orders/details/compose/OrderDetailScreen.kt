@@ -11,12 +11,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woocommerce.android.ui.compose.component.WCPullToRefreshBox
 import com.woocommerce.android.ui.compose.designsystem.WooTheme
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
@@ -39,8 +41,29 @@ import com.woocommerce.android.ui.orders.details.OrderDetailShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailStatusUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailToolbarUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailUiState
+import com.woocommerce.android.ui.orders.details.OrderDetailViewModel
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState
 import com.woocommerce.android.util.PhoneContactOption
+
+@Composable
+internal fun OrderDetailScreen(
+    viewModel: OrderDetailViewModel,
+    showNavigationIcon: Boolean,
+    isViewCustomerOrdersVisible: Boolean,
+    availablePhoneContactOptions: List<PhoneContactOption>,
+    horizontalContentPadding: Dp,
+    callbacks: OrderDetailScreenCallbacks,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    OrderDetailScreen(
+        state = uiState,
+        showNavigationIcon = showNavigationIcon,
+        isViewCustomerOrdersVisible = isViewCustomerOrdersVisible,
+        availablePhoneContactOptions = availablePhoneContactOptions,
+        horizontalContentPadding = horizontalContentPadding,
+        callbacks = callbacks,
+    )
+}
 
 @Composable
 internal fun OrderDetailScreen(
