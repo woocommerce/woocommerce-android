@@ -36,6 +36,7 @@ sealed class WooPosNavigationEvent {
     data class OpenCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : Presentation()
     data object CloseCustomAmount : WooPosNavigationEvent()
     data class OpenParkCart(val request: WooPosParkCartRequest) : Presentation()
+    data object OpenParkedCarts : Presentation()
     data object OpenOrders : Presentation()
     data class OpenOrderDetails(val orderId: Long) : Presentation()
     data class NavigateToCashPayment(val orderId: Long) : WooPosNavigationEvent()

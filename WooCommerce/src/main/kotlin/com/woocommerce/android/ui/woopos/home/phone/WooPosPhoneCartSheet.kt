@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.woopos.home.phone
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -46,10 +45,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.woocommerce.android.ui.woopos.common.composeui.component.LocalWooPosFloatingControlsHeight
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartPresentation
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartScreen
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartState
@@ -175,13 +172,6 @@ private fun CartSheetContent(
     if (cartState.body.amountOfItems > 0) shownCartState = cartState
     val statusBars = WindowInsets.statusBars
     val density = LocalDensity.current
-    val fullScreenTopMargin = animateDpAsState(
-        targetValue = when (isFullScreen) {
-            true -> WooPosSpacing.Large.value
-            false -> 0.dp
-        },
-        label = "cart_sheet_top_margin",
-    )
 
     WooPosCartScreen(
         modifier = Modifier
@@ -191,8 +181,7 @@ private fun CartSheetContent(
                     .getOrDefault(constraints.maxHeight.toFloat())
                     .roundToInt()
                     .coerceAtMost(halfHeightOffset)
-                val topInset = fullScreenTopMargin.value.roundToPx() +
-                    (statusBars.getTop(density) - sheetOffset).coerceAtLeast(0)
+                val topInset = (statusBars.getTop(density) - sheetOffset).coerceAtLeast(0)
                 val visibleHeight = (constraints.maxHeight - sheetOffset - footerHeight() - topInset)
                     .coerceIn(0, constraints.maxHeight)
                 val placeable = measurable.measure(

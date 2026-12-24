@@ -8,10 +8,12 @@ import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentMethodType
+import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteError
 import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoImpl
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
@@ -146,6 +148,27 @@ class WooPosRemoteReaderPaymentFlowTest {
         // THEN
         verify(tracker).trackPaymentSucceeded(order)
         verify(tracker, never()).trackInteracPaymentSucceeded()
+    }
+
+    @Test
+    fun `given Canadian store with supported WooPayments, when collecting, then phone gets Interac preparation`() = runTest {
+        // GIVEN
+        whenever(wooStore.getStoreCountryCode(site)).thenReturn("CA")
+        whenever(appPrefs.getCardReaderPreferredPlugin(any(), any(), any()))
+            .thenReturn(PluginType.WOOCOMMERCE_PAYMENTS)
+        whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any())).thenReturn("10.8.0")
+        whenever(session.sendCollectPayment(any(), any()))
+            .thenReturn(CollectPaymentOutcome.Success("pi_123", "succeeded", PaymentMethodType.INTERAC_PRESENT))
+        whenever(store.capturePaymentIntent(order.id, "pi_123")).thenReturn(CapturePaymentResponse.Successful.Success)
+        val captor = argumentCaptor<PaymentInfo>()
+
+        // WHEN
+        flow.collect(order)
+
+        // THEN
+        verify(session).sendCollectPayment(captor.capture(), any())
+        assertThat(captor.firstValue.terminalPaymentPreparation)
+            .isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
     }
 
     @Test

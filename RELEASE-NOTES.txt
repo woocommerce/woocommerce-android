@@ -4,6 +4,10 @@
 
 26.4
 -----
+- [***] [POS] Point of Sale is now available on phones, and Tap to Pay can be used in POS [https://github.com/woocommerce/woocommerce-android/pull/17097]
+- [**] In-Person Payments: Tap to Pay on Android is now available for stores in the Netherlands, Ireland, Finland, Luxembourg, New Zealand and Singapore [https://github.com/woocommerce/woocommerce-android/pull/17098]
+- [*] Products: when the store rejects a new product, an edited product or a variation because of a duplicate GTIN, UPC, EAN or ISBN, a duplicate SKU, or invalid minimum/maximum quantities, the app now says why. Other store errors still show the generic error [https://github.com/woocommerce/woocommerce-android/pull/17096]
+- [*] View Store in the Menu tab now has a Share button that sends your store's address [https://github.com/woocommerce/woocommerce-android/pull/17103]
 - [Internal] [POS] Less work per frame when sliding tablet panes and adding products to the cart [https://github.com/woocommerce/woocommerce-android/pull/17020]
 - [*] When a self-hosted store rejects the app's application password, the app now shows a clear error with the store's message instead of generic retry errors, and keeps signed-in users logged in so the connection recovers once the store allows access [https://github.com/woocommerce/woocommerce-android/pull/16983]
 - [*] [POS] Barcode scanner setup now shows Back in the header when available. Step titles without an illustration above them move to the header, and so do the titles of the exit confirmation, refund details and app pinning guide [https://github.com/woocommerce/woocommerce-android/pull/17059]
@@ -21,13 +25,22 @@
 - [**] Orders: when adding shipping to an order, you can now pick the shipping methods set up in your store's shipping zones, with their name and amount filled in [https://github.com/woocommerce/woocommerce-android/pull/17046]
 - [*] [POS] Opening a link, notification, widget or shortcut now asks you to confirm before leaving a sale [https://github.com/woocommerce/woocommerce-android/pull/17092]
 - [Internal] Login: the "already signed in" prompt now shows the current session and incoming sign-in details, login deep links route through a dedicated entry activity instead of exposing LoginActivity directly, and App Link and WebView host checks now require exact domain matches without userinfo [https://github.com/woocommerce/woocommerce-android/pull/17074]
+- [**] Card payments on Canadian WooPayments stores: the card reader is now ready faster, because the app no longer makes an extra request to the store before every payment [https://github.com/woocommerce/woocommerce-android/pull/17105]
 - [Internal] Login: magic login links now verify the WordPress.com account before storing the token, ask for confirmation when signed out and not requested from the app, and require Jetpack setup links to match the requested account [https://github.com/woocommerce/woocommerce-android/pull/17084]
 - [*] [POS] On phones, the Back arrow no longer moves when you open a search or variations, open menus dim the whole screen, and the main buttons at the bottom have the same margins [https://github.com/woocommerce/woocommerce-android/pull/17121]
 - [Internal] [POS] The local catalog and its sync request only the product and variation fields POS reads [https://github.com/woocommerce/woocommerce-android/pull/17111]
 - [*] Card payments: when the app can't reach Stripe during a card payment, it now shows "No internet connection" instead of a generic error [https://github.com/woocommerce/woocommerce-android/pull/17104]
+- [**] [POS] The menu is now disabled while a card payment is processing. Opening Orders from it used to leave the paid items in the cart, so the shopper could be charged twice [https://github.com/woocommerce/woocommerce-android/pull/17119]
+- [**] Point of Sale: Save Cart allows serving other customers and resuming the current cart later. [https://github.com/woocommerce/woocommerce-android/pull/17082]
 - [*] [POS] On phones, the error for loading the next page now shows its full message, and error, empty and card reader states use the same icons, sizes and wording [https://github.com/woocommerce/woocommerce-android/pull/17123]
 - [*] [POS] On phones, refund steps keep the bottom button in the same place and show product photos, change due is easier to read, and long labels in custom amount details no longer break inside a word [https://github.com/woocommerce/woocommerce-android/pull/17122]
 - [*****] [Internal] Updated Compose Material 3 from 1.4.0 to 1.5.0 [https://github.com/woocommerce/woocommerce-android/pull/17150]
+- [**] [POS] Choosing Tap to Pay while the card reader waits for a card now cancels the payment on the reader. Before, a card could be authorized twice for one order [https://github.com/woocommerce/woocommerce-android/pull/17149]
+- [*] [POS] On phones, order details no longer scroll under the title, Back closes the open menu, and the buttons on Cash payment and Email receipt keep a space from the bottom edge. The list of found card readers stays in place while more readers appear [https://github.com/woocommerce/woocommerce-android/pull/17146]
+- [*] [POS] Modals with several steps change without a blank screen and fit their content on tablets, and scanner setup no longer closes when you scan after going back from the keyboard step [https://github.com/woocommerce/woocommerce-android/pull/17151]
+- [*] Orders: you can now search for coupons when adding a coupon to a new or existing order [https://github.com/woocommerce/woocommerce-android/pull/17117]
+- [*] In-Person Payments: Card Reader Mode is available only after the payments setup is finished [https://github.com/woocommerce/woocommerce-android/pull/17166]
+- [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
 
 
 26.3

@@ -8,16 +8,11 @@ import android.util.Patterns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +70,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosFoundD
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeight
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -83,6 +81,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIco
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.verticalScrollFade
 import com.woocommerce.android.ui.woopos.common.composeui.rememberWooPosBluetoothPermissionRequest
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.WooPermissionUtils
@@ -315,7 +314,7 @@ fun WooPosCardReaderConnectionDialogContent(
 ) {
     WooPosDialogWrapper(
         size = WooPosModalSize.Medium,
-        height = WooPosModalHeight.Fixed,
+        height = WooPosModalHeight.Hug,
         keepBehindLock = true,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
@@ -336,14 +335,9 @@ fun WooPosCardReaderConnectionDialogContent(
             onDispose { if (!currentIsVisible) currentOnExitFinished() }
         }
         val isFullScreen = LocalWooPosModalStyle.current is WooPosPhoneModalStyle.FullScreen
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                    fadeOut(animationSpec = tween(300)) using
-                    SizeTransform(clip = false)
-            },
-            contentKey = { it::class },
+        WooPosModalStepTransition(
+            step = state,
+            stepKey = { it::class },
             label = "CardReaderConnectionStateTransition",
             modifier = if (isFullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
         ) { currentState ->
@@ -620,8 +614,14 @@ private fun MultipleReadersFoundContent(
     readers: List<WooPosCardReaderConnectionState.FoundReader>,
     bluetoothUnavailable: WooPosCardReaderConnectionState.BluetoothUnavailable?,
 ) {
-    WooPosConnectionDialogContent(
-        hint = { BluetoothUnavailableStrip(bluetoothUnavailable) },
+    val sizeModifier = when (LocalWooPosModalStyle.current) {
+        WooPosPhoneModalStyle.FullScreen -> Modifier.fillMaxSize()
+        WooPosPhoneModalStyle.BottomSheet,
+        WooPosPhoneModalStyle.Dialog -> Modifier.fillMaxWidth()
+    }
+    Column(
+        modifier = sizeModifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         WooPosText(
             text = stringResource(R.string.woopos_card_reader_multiple_found_description),
@@ -632,12 +632,20 @@ private fun MultipleReadersFoundContent(
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
-        readers.forEach { reader ->
-            FoundReaderRow(
-                reader = reader,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+        val listScrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScrollFade(listScrollState, fadeHeight = WooPosSpacing.Huge.value)
+                .verticalScroll(listScrollState),
+        ) {
+            readers.forEach { reader ->
+                FoundReaderRow(
+                    reader = reader,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+            }
         }
 
         Row(
@@ -650,6 +658,8 @@ private fun MultipleReadersFoundContent(
                 modifier = Modifier.size(WooPosIconSize.Small.value)
             )
         }
+
+        BluetoothUnavailableStrip(bluetoothUnavailable)
     }
 }
 

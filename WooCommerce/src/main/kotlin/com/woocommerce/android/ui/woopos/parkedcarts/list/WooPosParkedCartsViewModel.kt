@@ -49,7 +49,7 @@ class WooPosParkedCartsViewModel @Inject constructor(
 ) : ViewModel() {
     private var isStarted = false
     private var carts: List<WooPosParkedCart> = emptyList()
-    private val pendingDeleteIds = mutableSetOf<Long>()
+    private var deletingCartIds: Set<Long> = emptySet()
     private var thumbnailUrls: Map<Long, List<String?>> = emptyMap()
     private var thumbnailsJob: Job? = null
 
@@ -124,6 +124,7 @@ class WooPosParkedCartsViewModel @Inject constructor(
             rows = carts.map { rowFormatter.format(it, now).copy(imageUrls = imageUrls(it.id)) },
             isRefreshing = false,
             resumingCartId = resumingCartId,
+            deletingCartIds = deletingCartIds,
         )
     }
 
@@ -148,7 +149,7 @@ class WooPosParkedCartsViewModel @Inject constructor(
 
     private fun onRowClicked(cartId: Long) {
         // A second tap can arrive before the rows redraw as disabled.
-        if (resumingCartId != null) return
+        if (resumingCartId != null || cartId in deletingCartIds) return
         val cart = carts.firstOrNull { it.id == cartId } ?: return
         // Read when tapped, so a cart that left checkout as the list opened is already editable. Null means its
         // contents are unknown, so resuming asks before replacing it.
@@ -216,9 +217,12 @@ class WooPosParkedCartsViewModel @Inject constructor(
 
     private fun delete(cartId: Long) {
         // A row can be swiped again before its first delete ends, and that second delete would fail.
-        if (resumingCartId != null || !pendingDeleteIds.add(cartId)) return
+        if (resumingCartId != null || cartId in deletingCartIds) return
+        setDeletingCartIds(deletingCartIds + cartId)
         viewModelScope.launch {
-            repository.deleteIfStillParked(cartId).also { pendingDeleteIds.remove(cartId) }.fold(
+            val result = repository.deleteIfStillParked(cartId)
+            setDeletingCartIds(deletingCartIds - cartId)
+            result.fold(
                 onSuccess = { outcome ->
                     // A cart resumed or paid elsewhere is already gone, so its row just goes without a message
                     carts = carts.filterNot { it.id == cartId }
@@ -232,6 +236,11 @@ class WooPosParkedCartsViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    private fun setDeletingCartIds(cartIds: Set<Long>) {
+        deletingCartIds = cartIds
+        _state.update { if (it is WooPosParkedCartsState.Content) it.copy(deletingCartIds = cartIds) else it }
     }
 
     private fun setResumingCartId(cartId: Long?) {

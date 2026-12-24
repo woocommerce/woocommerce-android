@@ -3,26 +3,13 @@ package com.woocommerce.android.ui.payments.cardreader.payment
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
-import org.wordpress.android.fluxc.store.WooCommerceStore
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class TerminalPaymentPreparationResolverTest {
-    private val wooStore: WooCommerceStore = mock()
     private val appPrefs: AppPrefs = mock()
     private val site = SiteModel().apply {
         id = 1
@@ -30,102 +17,94 @@ class TerminalPaymentPreparationResolverTest {
         selfHostedSiteId = 3L
     }
 
-    private lateinit var sut: TerminalPaymentPreparationResolver
+    private val sut = TerminalPaymentPreparationResolver(appPrefs)
 
-    @Before
-    fun setUp() {
-        sut = TerminalPaymentPreparationResolver(wooStore, appPrefs)
+    @Test
+    fun `given AU site with unknown WooPayments version, when resolving, then AU preparation is returned`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = null)
+
+        val result = sut.resolve(countryCode = "AU", site = site)
+
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT)
     }
 
     @Test
-    fun `given AU WooPayments site, when resolving, then AU preparation is returned without checking routes`() =
-        runTest {
-            givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS)
+    fun `given CA site with minimum WooPayments version, when resolving, then Canada preparation is returned`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "10.8.0")
 
-            val result = sut.resolve(
-                countryCode = "AU",
-                site = site,
-                onRouteCheckFailed = {}
-            )
+        val result = sut.resolve(countryCode = "CA", site = site)
 
-            assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT)
-            verify(wooStore, never()).fetchSiteRootApiRoutes(any())
-        }
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
+    }
 
     @Test
-    fun `given CA WooPayments site with prepare route, when resolving, then Canada preparation is returned`() =
-        runTest {
-            var routeCheckFailed = false
-            givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS)
-            whenever(wooStore.fetchSiteRootApiRoutes(site)).thenReturn(WooResult(listOf(PREPARE_ROUTE)))
+    fun `given CA site with newer WooPayments version, when resolving, then Canada preparation is returned`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "11.0.1")
 
-            val result = sut.resolve(
-                countryCode = "CA",
-                site = site,
-                onRouteCheckFailed = { routeCheckFailed = true }
-            )
+        val result = sut.resolve(countryCode = "CA", site = site)
 
-            assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
-            assertThat(routeCheckFailed).isFalse()
-        }
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
+    }
 
     @Test
-    fun `given CA WooPayments site without prepare route, when resolving, then preparation is not needed`() =
-        runTest {
-            var routeCheckFailed = false
-            givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS)
-            whenever(wooStore.fetchSiteRootApiRoutes(site)).thenReturn(WooResult(emptyList()))
+    fun `given CA site with 10_8_0 test build of WooPayments, when resolving, then Canada preparation is returned`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "10.8.0-test-1")
 
-            val result = sut.resolve(
-                countryCode = "CA",
-                site = site,
-                onRouteCheckFailed = { routeCheckFailed = true }
-            )
+        val result = sut.resolve(countryCode = "CA", site = site)
 
-            assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
-            assertThat(routeCheckFailed).isFalse()
-        }
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
+    }
 
     @Test
-    fun `given CA WooPayments site route check fails, when resolving, then preparation is not needed and failure is reported`() =
-        runTest {
-            var routeCheckFailed = false
-            givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS)
-            whenever(wooStore.fetchSiteRootApiRoutes(site)).thenReturn(
-                WooResult(WooError(WooErrorType.API_ERROR, GenericErrorType.UNKNOWN))
-            )
+    fun `given CA site with older WooPayments version, when resolving, then preparation is not needed`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "10.7.1")
 
-            val result = sut.resolve(
-                countryCode = "CA",
-                site = site,
-                onRouteCheckFailed = { routeCheckFailed = true }
-            )
+        val result = sut.resolve(countryCode = "CA", site = site)
 
-            assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
-            assertThat(routeCheckFailed).isTrue()
-        }
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
+    }
 
     @Test
-    fun `given non-WooPayments site, when resolving, then preparation is not needed and routes are not checked`() =
-        runTest {
-            givenPreferredPlugin(PluginType.STRIPE_EXTENSION_GATEWAY)
+    fun `given CA site with unknown WooPayments version, when resolving, then preparation is not needed`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = null)
 
-            val result = sut.resolve(
-                countryCode = "CA",
-                site = site,
-                onRouteCheckFailed = {}
-            )
+        val result = sut.resolve(countryCode = "CA", site = site)
 
-            assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
-            verify(wooStore, never()).fetchSiteRootApiRoutes(any())
-        }
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
+    }
 
-    private fun givenPreferredPlugin(pluginType: PluginType) {
+    @Test
+    fun `given CA site with malformed WooPayments version, when resolving, then preparation is not needed`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "trunk")
+
+        val result = sut.resolve(countryCode = "CA", site = site)
+
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
+    }
+
+    @Test
+    fun `given CA site with Stripe extension, when resolving, then preparation is not needed`() {
+        givenPreferredPlugin(PluginType.STRIPE_EXTENSION_GATEWAY, version = "10.8.0")
+
+        val result = sut.resolve(countryCode = "CA", site = site)
+
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
+    }
+
+    @Test
+    fun `given US WooPayments site, when resolving, then preparation is not needed`() {
+        givenPreferredPlugin(PluginType.WOOCOMMERCE_PAYMENTS, version = "10.8.0")
+
+        val result = sut.resolve(countryCode = "US", site = site)
+
+        assertThat(result).isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
+    }
+
+    private fun givenPreferredPlugin(pluginType: PluginType, version: String?) {
         whenever(appPrefs.getCardReaderPreferredPlugin(site.id, site.siteId, site.selfHostedSiteId))
             .thenReturn(pluginType)
-    }
-
-    private companion object {
-        const val PREPARE_ROUTE = "/wc/v3/payments/orders/(?P<order_id>\\w+)/prepare_terminal_payment"
+        whenever(
+            appPrefs.getCardReaderPreferredPluginVersion(site.id, site.siteId, site.selfHostedSiteId, pluginType)
+        ).thenReturn(version)
     }
 }

@@ -207,6 +207,12 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun removeLastConnectedPhoneDeviceId() = AppPrefs.removeLastConnectedPhoneDeviceId()
 
+    fun setLastConnectedPhoneFingerprint(fingerprint: String) = AppPrefs.setLastConnectedPhoneFingerprint(fingerprint)
+
+    fun getLastConnectedPhoneFingerprint() = AppPrefs.getLastConnectedPhoneFingerprint()
+
+    fun removeLastConnectedPhoneFingerprint() = AppPrefs.removeLastConnectedPhoneFingerprint()
+
     var wooPosRemoteReaderDeviceUUID by AppPrefs::wooPosRemoteReaderDeviceUUID
 
     var wooPosRemoteReaderPairedOnce by AppPrefs::wooPosRemoteReaderPairedOnce
