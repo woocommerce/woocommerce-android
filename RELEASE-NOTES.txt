@@ -15,6 +15,7 @@
 - [*] [POS] Refund complete and refund error screens now show Close on the right, and the refund review step shows its summary at the top [https://github.com/woocommerce/woocommerce-android/pull/17095]
 - [*] Notifications: when turning on the new-order sound does not stick because of device settings, the app now offers a button to open notification settings instead of reporting that sound is back on [https://github.com/woocommerce/woocommerce-android/pull/16991]
 - [*] [POS] Buttons in the card reader connection dialog now have the same spacing as the other POS dialogs [https://github.com/woocommerce/woocommerce-android/pull/17015]
+- [*] [POS] Card reader, receipt printer and barcode scanner setup steps now have the same padding on all sides of the modal on tablets [https://github.com/woocommerce/woocommerce-android/pull/17172]
 - [*] [POS] Card reader connection errors and receipt printer setup now close with the X in the header instead of a Cancel button [https://github.com/woocommerce/woocommerce-android/pull/17033]
 - [**] Refunds in Orders and POS: when the payment was refunded but the store failed to update the order, the app now says so and offers only Back to order instead of Retry [https://github.com/woocommerce/woocommerce-android/pull/17025]
 - [*] Order details now shows additional checkout fields: address fields under the billing and shipping addresses, and contact and order fields in a new "Additional checkout information" card [https://github.com/woocommerce/woocommerce-android/pull/16963]
