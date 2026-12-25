@@ -47,17 +47,20 @@ fun <S> WooPosModalStepTransition(
     ) { animatedStep ->
         val isLeaving = transition.targetState == EnterExitState.PostExit
         Box(
-            modifier = Modifier
-                .blockInput(isLeaving)
-                .focusProperties { if (isLeaving) onEnter = { cancelFocusChange() } }
-                .focusGroup()
-                .then(if (isLeaving) Modifier.clearAndSetSemantics {} else Modifier),
+            modifier = Modifier.blockInteraction(isLeaving),
             propagateMinConstraints = true,
         ) {
             content(animatedStep)
         }
     }
 }
+
+@Composable
+internal fun Modifier.blockInteraction(isBlocked: Boolean): Modifier = this
+    .blockInput(isBlocked)
+    .focusProperties { if (isBlocked) onEnter = { cancelFocusChange() } }
+    .focusGroup()
+    .then(if (isBlocked) Modifier.clearAndSetSemantics {} else Modifier)
 
 @Composable
 private fun Modifier.blockInput(isBlocked: Boolean): Modifier {
