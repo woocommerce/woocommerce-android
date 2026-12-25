@@ -22,6 +22,7 @@ import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -34,6 +35,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -162,6 +164,49 @@ class WooPosOrderDetailsViewModelTest {
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(WooPosOrderDetailsState.Idle)
+    }
+
+    @Test
+    fun `given order load in flight, when coordinator emits null before load fails, then state stays Idle`() = runTest {
+        // GIVEN
+        val pendingOrder = CompletableDeferred<Result<Order>>()
+        whenever(dataSource.getOrderById(1L)).doSuspendableAnswer { pendingOrder.await() }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        coordinator.selectOrder(1L)
+        runCurrent()
+        assertThat(viewModel.state.value).isEqualTo(WooPosOrderDetailsState.Loading)
+
+        // WHEN
+        coordinator.selectOrder(null)
+        runCurrent()
+        pendingOrder.complete(Result.failure(RuntimeException("network error")))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(WooPosOrderDetailsState.Idle)
+    }
+
+    @Test
+    fun `given order load in flight, when coordinator emits null before load succeeds, then state stays Idle`() = runTest {
+        // GIVEN
+        val pendingOrder = CompletableDeferred<Result<Order>>()
+        whenever(dataSource.getOrderById(1L)).doSuspendableAnswer { pendingOrder.await() }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        coordinator.selectOrder(1L)
+        runCurrent()
+        assertThat(viewModel.state.value).isEqualTo(WooPosOrderDetailsState.Loading)
+
+        // WHEN
+        coordinator.selectOrder(null)
+        runCurrent()
+        pendingOrder.complete(Result.success(order(1L)))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(WooPosOrderDetailsState.Idle)
+        verify(ordersAnalyticsTracker, never()).trackOrderDetailsLoaded(any(), any(), any())
     }
 
     // endregion
