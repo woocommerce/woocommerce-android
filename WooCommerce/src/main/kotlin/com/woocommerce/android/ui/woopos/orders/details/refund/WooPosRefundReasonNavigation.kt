@@ -11,6 +11,7 @@ import androidx.navigation.navArgument
 import com.woocommerce.android.ui.woopos.orders.ORDERS_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.root.navigation.navigateOnce
+import com.woocommerce.android.ui.woopos.root.navigation.whenResumed
 import java.net.URLEncoder
 
 const val REFUND_REASON_RESULT_KEY = "refund_reason_result"
@@ -69,7 +70,7 @@ fun NavGraphBuilder.refundReasonScreen(
         WooPosRefundReasonScreen(
             orderId = orderId,
             initialReason = initialReason,
-            onNavigationEvent = onNavigationEvent,
+            onNavigationEvent = backStackEntry.whenResumed(onNavigationEvent),
         )
     }
 }

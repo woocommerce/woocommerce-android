@@ -13,7 +13,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,18 +40,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,12 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionDialog
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -76,14 +68,17 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailTransitions
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalStepTransition
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSuccessCheckmark
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.blockInteraction
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
@@ -96,12 +91,11 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.gesturesOrButtonsNavigationPadding
-import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState
 import com.woocommerce.android.ui.woopos.home.totals.payment.inprogress.WooPosPaymentInProgressScreen
 import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
-import kotlinx.coroutines.delay
+import com.woocommerce.android.ui.woopos.root.navigation.whenResumed
 import java.math.BigDecimal
 
 private const val REFUND_FADE_IN_DELAY_MS = 200
@@ -121,137 +115,57 @@ private fun <S> AnimatedContentTransitionScope<S>.refundFadeTransition(): Conten
         )
     ) using null
 
-@Composable
-private fun rememberTapGuardedButtonState(): State<WooPosButtonState> {
-    val buttonState = remember { mutableStateOf<WooPosButtonState>(WooPosButtonState.DISABLED) }
-    LaunchedEffect(Unit) {
-        delay((REFUND_FADE_IN_DELAY_MS + REFUND_FADE_IN_DURATION_MS).toLong())
-        buttonState.value = WooPosButtonState.ENABLED
-    }
-    return buttonState
-}
+private fun AnimatedContentTransitionScope<RefundScreenFrame>.refundSlideTransition(): ContentTransform =
+    when (refundSlide(from = initialState.state.screenStep(), to = targetState.state.screenStep())) {
+        WooPosRefundSlide.Forward ->
+            WooPosListDetailTransitions.forwardEnter togetherWith WooPosListDetailTransitions.forwardExit
+        WooPosRefundSlide.Back ->
+            WooPosListDetailTransitions.backEnter togetherWith WooPosListDetailTransitions.backExit
+    } using null
 
-private fun WooPosRefundState.toModalState(): WooPosRefundState? {
-    return when (this) {
-        is WooPosRefundState.Content -> takeIf {
-            step != WooPosRefundState.Content.RefundStep.SelectItems
-        }
-        is WooPosRefundState.Error -> takeIf {
-            errorType == WooPosRefundState.Error.ErrorType.Processing
-        }
-        is WooPosRefundState.RefundSuccess -> this
-        is WooPosRefundState.Loading,
-        is WooPosRefundState.NoRefundableItems -> null
-    }
-}
-
-private fun WooPosRefundState.toSelectionLayerState(
-    lastSelectionContent: WooPosRefundState.Content?
-): WooPosRefundState {
-    return when (this) {
-        is WooPosRefundState.Content -> asSelectionStep()
-        is WooPosRefundState.Error -> if (errorType == WooPosRefundState.Error.ErrorType.Loading) {
-            this
-        } else {
-            lastSelectionContent ?: WooPosRefundState.Loading
-        }
-        is WooPosRefundState.RefundSuccess -> lastSelectionContent ?: WooPosRefundState.Loading
-        is WooPosRefundState.Loading,
-        is WooPosRefundState.NoRefundableItems -> this
-    }
-}
-
-private fun WooPosRefundState.Content.asSelectionStep(): WooPosRefundState.Content {
-    return copy(step = WooPosRefundState.Content.RefundStep.SelectItems)
-}
-
-private fun WooPosRefundState.hasPendingChanges(): Boolean {
-    val content = this as? WooPosRefundState.Content ?: return false
-    val allItemIds = content.refundableItems.map { it.uniqueId }.toSet()
-    return content.refundReason.isNotBlank() || content.selectedItemIds != allItemIds
-}
+private data class RefundScreenFrame(val state: WooPosRefundState, val canDismiss: Boolean)
 
 @Composable
 @Suppress("CyclomaticComplexMethod")
 fun WooPosIssueRefundScreen(
     orderId: Long,
-    itemImageUrls: Map<Long, String>,
+    backStackEntry: NavBackStackEntry,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    modifier: Modifier = Modifier,
-    refundReasonUpdate: String? = null,
-    disablePartialRefund: Boolean = false,
-    onDismissed: () -> Unit,
-    viewModelKey: String = "WooPosRefundViewModel:$orderId",
-    dismissRequestToken: Int = 0,
-    onPendingChangesChanged: (Boolean) -> Unit = {},
-    onDismissRequestRejected: () -> Unit = {},
 ) {
     val viewModel: WooPosRefundViewModel =
-        hiltViewModel<WooPosRefundViewModel, WooPosRefundViewModel.Factory>(
-            key = viewModelKey
-        ) { factory ->
-            factory.create(orderId)
-        }
+        hiltViewModel<WooPosRefundViewModel, WooPosRefundViewModel.Factory> { factory -> factory.create(orderId) }
 
     LaunchedEffect(viewModel) {
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
     }
 
-    refundReasonUpdate?.let { reason ->
-        LaunchedEffect(reason) {
+    LaunchedEffect(viewModel) {
+        viewModel.awaitRetirement()
+        onNavigationEvent(WooPosNavigationEvent.CloseIssueRefund(orderId))
+    }
+
+    val refundReasonResult by backStackEntry.savedStateHandle
+        .getStateFlow<String?>(REFUND_REASON_RESULT_KEY, null)
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(refundReasonResult) {
+        refundReasonResult?.let { reason ->
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged(reason))
+            backStackEntry.savedStateHandle.remove<String>(REFUND_REASON_RESULT_KEY)
         }
     }
 
     val handleDismiss = {
-        val dismissed = viewModel.onDismissRequest()
-        if (dismissed) {
+        if (viewModel.onDismissRequest()) {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
-            onDismissed()
-        }
-        dismissed
-    }
-
-    var lastDismissRequestToken by rememberSaveable(viewModelKey) { mutableIntStateOf(0) }
-    LaunchedEffect(dismissRequestToken) {
-        if (dismissRequestToken != lastDismissRequestToken && dismissRequestToken > 0) {
-            if (handleDismiss()) {
-                lastDismissRequestToken = dismissRequestToken
-            } else {
-                onDismissRequestRejected()
-            }
+            onNavigationEvent(WooPosNavigationEvent.CloseIssueRefund(orderId))
         }
     }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
-
-    val hasPendingChanges = state.hasPendingChanges()
-    LaunchedEffect(hasPendingChanges) {
-        onPendingChangesChanged(hasPendingChanges)
-    }
-
-    var lastSelectionContent by remember { mutableStateOf<WooPosRefundState.Content?>(null) }
-
-    LaunchedEffect(state) {
-        val contentState = state as? WooPosRefundState.Content
-        if (contentState != null) {
-            lastSelectionContent = contentState.asSelectionStep()
-        }
-    }
-
-    val selectionState = state.toSelectionLayerState(lastSelectionContent)
     val locked = LocalWooPosLocked.current
-    val modalState = when (val modal = state.toModalState()) {
-        is WooPosRefundState.Error -> if (viewModel.canSubmitRefund()) {
-            modal
-        } else {
-            modal.copy(recovery = WooPosRefundState.Recovery.None)
-        }
-        else -> modal
-    }
-    val modalDismissBlocked = !viewModel.onDismissRequest()
+    val onChildNavigationEvent = backStackEntry.whenResumed(onNavigationEvent)
 
-    val handleModalBack: () -> Unit = back@{
+    val handleBack: () -> Unit = back@{
         when (val currentState = state) {
             is WooPosRefundState.Content -> when (currentState.step) {
                 WooPosRefundState.Content.RefundStep.SelectItems ->
@@ -259,7 +173,7 @@ fun WooPosIssueRefundScreen(
                 WooPosRefundState.Content.RefundStep.ReviewRefund ->
                     viewModel.onUIEvent(WooPosRefundUIEvent.BackToSelectItemsClicked)
                 WooPosRefundState.Content.RefundStep.ConfirmRefund ->
-                    viewModel.onUIEvent(WooPosRefundUIEvent.BackToReviewClicked)
+                    viewModel.onUIEvent(WooPosRefundUIEvent.ConfirmationDismissed)
                 WooPosRefundState.Content.RefundStep.PreparingReader,
                 WooPosRefundState.Content.RefundStep.ReaderDisconnected,
                 is WooPosRefundState.Content.RefundStep.ReadyForRefund -> {
@@ -268,8 +182,7 @@ fun WooPosIssueRefundScreen(
                         handleDismiss()
                         return@back
                     }
-                    viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-                    viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+                    viewModel.onUIEvent(WooPosRefundUIEvent.BackFromReaderClicked)
                 }
                 WooPosRefundState.Content.RefundStep.Processing,
                 WooPosRefundState.Content.RefundStep.ProcessingRefund,
@@ -284,96 +197,90 @@ fun WooPosIssueRefundScreen(
         }
     }
 
-    BackHandler(enabled = !locked) {
-        if (modalState != null) {
-            handleModalBack()
-        } else {
-            handleDismiss()
-        }
+    BackHandler(enabled = !locked) { handleBack() }
+
+    val isReaderProcessing = state.screenStep() == WooPosRefundScreenStep.ReaderProcessing
+    var showCardReaderConnectionDialog by remember(locked, isReaderProcessing) { mutableStateOf(false) }
+    val handleConnectReader = {
+        showCardReaderConnectionDialog = true
+        viewModel.onUIEvent(WooPosRefundUIEvent.ConnectReaderClicked)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-    ) {
-        RefundSelectionLayer(
-            state = selectionState,
-            itemImageUrls = itemImageUrls,
-            onDismiss = { handleDismiss() },
-            onEvent = viewModel::onUIEvent,
-            onNavigationEvent = onNavigationEvent,
-            disablePartialRefund = disablePartialRefund,
+    val stepStateHolder = rememberSaveableStateHolder()
+    Box(modifier = Modifier.fillMaxSize()) {
+        WooPosModalStepTransition(
+            step = RefundScreenFrame(
+                state = state.withAllowedRecovery(viewModel.canSubmitRefund()),
+                canDismiss = viewModel.onDismissRequest(),
+            ),
+            stepKey = { it.state.screenStep() },
+            transitionSpec = { refundSlideTransition() },
+            label = "refund_step_transition",
             modifier = Modifier
-                .statusBarsPadding()
-                .refundStepNavigationPadding(),
-        )
-    }
-
-    if (!locked && modalState != null) {
-        Dialog(
-            onDismissRequest = {
-                if (!modalDismissBlocked) {
-                    handleModalBack()
+                .fillMaxSize()
+                .blockInteraction(state.isConfirmationVisible())
+                .background(MaterialTheme.colorScheme.surface),
+        ) { frame ->
+            val screenStep = frame.state.screenStep()
+            val onStepEvent: (WooPosRefundUIEvent) -> Unit = { event ->
+                if (screenStep == state.screenStep()) viewModel.onUIEvent(event)
+            }
+            stepStateHolder.SaveableStateProvider(screenStep) {
+                if (screenStep == WooPosRefundScreenStep.SelectItems) {
+                    RefundSelectItemsStep(
+                        state = frame.state,
+                        onDismiss = handleDismiss,
+                        onEvent = onStepEvent,
+                        onNavigationEvent = onChildNavigationEvent,
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .refundStepNavigationPadding(),
+                    )
+                } else {
+                    RefundStep(
+                        state = frame.state,
+                        orderId = orderId,
+                        onDismiss = handleDismiss,
+                        onBack = handleBack,
+                        onCancelRefundFlow = handleDismiss,
+                        closeButtonEnabled = frame.canDismiss,
+                        onEvent = onStepEvent,
+                        onConnectReaderClicked = handleConnectReader,
+                        onNavigationEvent = onChildNavigationEvent,
+                    )
                 }
-            },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnBackPress = !modalDismissBlocked,
-                dismissOnClickOutside = false,
-                decorFitsSystemWindows = false,
-            )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .reportWooPosUserActivity()
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                MatchDialogSystemBarsAppearanceToTheme()
-                RefundModalLayer(
-                    state = modalState,
-                    orderId = orderId,
-                    onDismiss = { handleDismiss() },
-                    onModalBack = handleModalBack,
-                    onCancelRefundFlow = { handleDismiss() },
-                    closeButtonEnabled = !modalDismissBlocked,
-                    onEvent = viewModel::onUIEvent,
-                    onNavigationEvent = onNavigationEvent,
-                    contentInsetsModifier = Modifier
-                        .statusBarsPadding()
-                        .refundStepNavigationPadding(),
-                )
             }
         }
+
+        RefundCardReaderConnectionDialog(
+            isVisible = showCardReaderConnectionDialog,
+            onDismiss = { showCardReaderConnectionDialog = false },
+            onConnectionSuccess = {
+                showCardReaderConnectionDialog = false
+                viewModel.onUIEvent(WooPosRefundUIEvent.ConnectReaderClicked)
+            }
+        )
+
+        WooPosRefundConfirmationDialog(
+            state = state,
+            onConfirm = { viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed) },
+            onDismissRequest = { viewModel.onUIEvent(WooPosRefundUIEvent.ConfirmationDismissed) },
+        )
     }
 }
+
+private fun WooPosRefundState.withAllowedRecovery(canSubmitRefund: Boolean): WooPosRefundState =
+    if (this is WooPosRefundState.Error && !canSubmitRefund) {
+        copy(recovery = WooPosRefundState.Recovery.None)
+    } else {
+        this
+    }
 
 @Composable
 private fun Modifier.refundStepNavigationPadding(): Modifier = when (currentWooPosBreakpoint()) {
     WooPosBreakpoint.Phone -> navigationBarsPadding()
     WooPosBreakpoint.SmallTablet,
     WooPosBreakpoint.Tablet -> gesturesOrButtonsNavigationPadding()
-}
-
-/**
- * The refund modal steps render in a separate [Dialog] window, which does not inherit the host
- * Activity's system-bar appearance. Without this the status and navigation bar icons keep their
- * default light-content color and become hard to read against the light surface. Match them to the
- * current theme so they look identical to the "Select items" step rendered in the Activity window.
- */
-@Composable
-private fun MatchDialogSystemBarsAppearanceToTheme() {
-    val view = LocalView.current
-    val useLightAppearance = !isSystemInDarkTheme()
-    val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-    if (dialogWindow != null) {
-        SideEffect {
-            val controller = WindowCompat.getInsetsController(dialogWindow, view)
-            controller.isAppearanceLightStatusBars = useLightAppearance
-            controller.isAppearanceLightNavigationBars = useLightAppearance
-        }
-    }
 }
 
 @Composable
@@ -390,9 +297,8 @@ private fun RefundCardReaderConnectionDialog(
 }
 
 @Composable
-private fun RefundSelectionLayer(
+private fun RefundSelectItemsStep(
     state: WooPosRefundState,
-    itemImageUrls: Map<Long, String>,
     onDismiss: () -> Unit,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -431,12 +337,10 @@ private fun RefundSelectionLayer(
                 when (animatedState) {
                     is WooPosRefundState.Loading -> SelectItemsContent(
                         state = animatedState,
-                        itemImageUrls = itemImageUrls,
                         onEvent = {},
                     )
                     is WooPosRefundState.Content -> SelectItemsContent(
                         state = animatedState,
-                        itemImageUrls = itemImageUrls,
                         onEvent = onEvent,
                         disableItemSelection = disablePartialRefund,
                     )
@@ -450,6 +354,7 @@ private fun RefundSelectionLayer(
                 state = state,
                 onDismiss = onDismiss,
                 onCancelRefundFlow = onDismiss,
+                cancelButtonEnabled = true,
                 onEvent = onEvent,
                 onConnectReaderClicked = {},
                 onNavigationEvent = onNavigationEvent,
@@ -459,106 +364,74 @@ private fun RefundSelectionLayer(
 }
 
 @Composable
-private fun RefundModalLayer(
+private fun RefundStep(
     state: WooPosRefundState,
     orderId: Long,
     onDismiss: () -> Unit,
-    onModalBack: () -> Unit,
+    onBack: () -> Unit,
     onCancelRefundFlow: () -> Unit,
     closeButtonEnabled: Boolean,
     onEvent: (WooPosRefundUIEvent) -> Unit,
+    onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    modifier: Modifier = Modifier,
-    contentInsetsModifier: Modifier = Modifier,
 ) {
-    val readerRefundProcessingState = (state as? WooPosRefundState.Content)
-        ?.takeIf {
-            it.step == WooPosRefundState.Content.RefundStep.ProcessingRefund ||
-                it.step == WooPosRefundState.Content.RefundStep.NotifyingStore
-        }
-
-    if (readerRefundProcessingState != null) {
-        RefundPaymentInProgressContent(
-            state = readerRefundProcessingState,
-            modifier = modifier,
-        )
+    if (state is WooPosRefundState.Content && state.screenStep() == WooPosRefundScreenStep.ReaderProcessing) {
+        RefundPaymentInProgressContent(state = state)
         return
     }
 
-    var showCardReaderConnectionDialog by remember { mutableStateOf(false) }
-    val handleConnectReaderClicked = {
-        showCardReaderConnectionDialog = true
-        onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
-    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .statusBarsPadding()
+            .refundStepNavigationPadding()
+    ) {
+        WooPosModalHeaderRow(
+            header = state.refundModalHeader(
+                reviewTitle = stringResource(R.string.woopos_orders_review_refund),
+                back = WooPosModalHeader.Action(onClick = onBack),
+                close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
+            ),
+            modifier = Modifier.padding(WooPosSpacing.Small.value),
+        )
 
-    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .then(contentInsetsModifier)
+                .weight(1f)
+                .padding(bottom = WooPosSpacing.XLarge.value),
         ) {
-            WooPosModalHeaderRow(
-                header = state.refundModalHeader(
-                    reviewTitle = stringResource(R.string.woopos_orders_review_refund),
-                    back = WooPosModalHeader.Action(onClick = onModalBack),
-                    close = WooPosModalHeader.Action(onClick = onCancelRefundFlow, enabled = closeButtonEnabled),
-                ),
-                modifier = Modifier.padding(WooPosSpacing.Small.value),
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(bottom = WooPosSpacing.XLarge.value),
-            ) {
-                AnimatedContent(
-                    targetState = state,
-                    contentKey = { it::class },
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = { refundFadeTransition() },
-                    label = "refund_modal_state_transition",
-                ) { animatedState ->
-                    when (animatedState) {
-                        is WooPosRefundState.Content -> ContentStateHandler(
-                            state = animatedState,
-                            orderId = orderId,
-                            onNavigationEvent = onNavigationEvent,
-                        )
-                        is WooPosRefundState.Error -> ErrorContent(
-                            errorState = animatedState,
-                            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                        )
-                        is WooPosRefundState.RefundSuccess -> RefundSuccessContent(
-                            state = animatedState,
-                            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                        )
-                        is WooPosRefundState.Loading,
-                        is WooPosRefundState.NoRefundableItems -> Unit
-                    }
+            Box(modifier = Modifier.weight(1f)) {
+                when (state) {
+                    is WooPosRefundState.Content -> RefundStepContent(
+                        state = state,
+                        orderId = orderId,
+                        onNavigationEvent = onNavigationEvent,
+                    )
+                    is WooPosRefundState.Error -> ErrorContent(
+                        errorState = state,
+                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                    )
+                    is WooPosRefundState.RefundSuccess -> RefundSuccessContent(
+                        state = state,
+                        modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+                    )
+                    is WooPosRefundState.Loading,
+                    is WooPosRefundState.NoRefundableItems -> Unit
                 }
-
-                RefundScreenButtons(
-                    state = state,
-                    onDismiss = onDismiss,
-                    onCancelRefundFlow = onCancelRefundFlow,
-                    cancelButtonEnabled = closeButtonEnabled,
-                    onEvent = onEvent,
-                    onConnectReaderClicked = handleConnectReaderClicked,
-                    onNavigationEvent = onNavigationEvent,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                )
             }
+
+            RefundScreenButtons(
+                state = state,
+                onDismiss = onDismiss,
+                onCancelRefundFlow = onCancelRefundFlow,
+                cancelButtonEnabled = closeButtonEnabled,
+                onEvent = onEvent,
+                onConnectReaderClicked = onConnectReaderClicked,
+                onNavigationEvent = onNavigationEvent,
+                modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+            )
         }
-
-        RefundCardReaderConnectionDialog(
-            isVisible = showCardReaderConnectionDialog,
-            onDismiss = { showCardReaderConnectionDialog = false },
-            onConnectionSuccess = {
-                showCardReaderConnectionDialog = false
-                onEvent(WooPosRefundUIEvent.ConnectReaderClicked)
-            }
-        )
     }
 }
 
@@ -594,7 +467,7 @@ private fun RefundScreenButtons(
     state: WooPosRefundState,
     onDismiss: () -> Unit,
     onCancelRefundFlow: () -> Unit,
-    cancelButtonEnabled: Boolean = true,
+    cancelButtonEnabled: Boolean,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
@@ -648,42 +521,15 @@ private fun RefundContentStepButtons(
 ) {
     when (state.step) {
         WooPosRefundState.Content.RefundStep.SelectItems -> SelectItemsStepButtons(state = state, onEvent = onEvent)
-        WooPosRefundState.Content.RefundStep.ReviewRefund -> {
+        WooPosRefundState.Content.RefundStep.ReviewRefund,
+        WooPosRefundState.Content.RefundStep.ConfirmRefund,
+        WooPosRefundState.Content.RefundStep.Processing -> {
             // Back navigation is provided by the toolbar up button (see modalNavigationIcon).
             WooPosButton(
                 text = stringResource(R.string.continue_button),
                 onClick = {
                     onEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
                 },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        WooPosRefundState.Content.RefundStep.ConfirmRefund -> {
-            val buttonState by rememberTapGuardedButtonState()
-            WooPosButton(
-                text = stringResource(R.string.woopos_orders_yes_proceed),
-                onClick = { onEvent(WooPosRefundUIEvent.OnRefundConfirmed) },
-                state = buttonState,
-                modifier = Modifier.fillMaxWidth()
-            )
-            WooPosOutlinedButton(
-                text = stringResource(R.string.cancel),
-                onClick = onCancelRefundFlow,
-                state = buttonState,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        WooPosRefundState.Content.RefundStep.Processing -> {
-            WooPosButton(
-                text = stringResource(R.string.woopos_orders_yes_proceed),
-                onClick = {},
-                state = WooPosButtonState.LOADING,
-                modifier = Modifier.fillMaxWidth()
-            )
-            WooPosOutlinedButton(
-                text = stringResource(R.string.cancel),
-                onClick = {},
-                state = WooPosButtonState.DISABLED,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -860,70 +706,39 @@ private fun continueToReviewButtonState(state: WooPosRefundState.Content): WooPo
 }
 
 @Composable
-private fun ContentStateHandler(
+private fun RefundStepContent(
     state: WooPosRefundState.Content,
     orderId: Long,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(
-        modifier = modifier,
-        targetState = state.step,
-        contentKey = { step ->
-            when (step) {
-                WooPosRefundState.Content.RefundStep.ConfirmRefund,
-                WooPosRefundState.Content.RefundStep.Processing -> "confirm"
-                WooPosRefundState.Content.RefundStep.PreparingReader -> "reader_preparing"
-                WooPosRefundState.Content.RefundStep.ReaderDisconnected -> "reader_disconnected"
-                is WooPosRefundState.Content.RefundStep.ReadyForRefund -> "reader_ready"
-                WooPosRefundState.Content.RefundStep.ProcessingRefund -> "reader_processing"
-                WooPosRefundState.Content.RefundStep.NotifyingStore -> "notifying_store"
-                else -> step
-            }
-        },
-        transitionSpec = { refundFadeTransition() },
-        label = "refund_step_transition",
-    ) { step ->
-        when (step) {
-            WooPosRefundState.Content.RefundStep.SelectItems -> Unit
+    when (val step = state.step) {
+        WooPosRefundState.Content.RefundStep.SelectItems -> Unit
 
-            WooPosRefundState.Content.RefundStep.ReviewRefund -> {
-                ReviewRefundContent(
-                    state = state,
-                    onEditReason = {
-                        onNavigationEvent(
-                            WooPosNavigationEvent.OpenRefundReason(
-                                orderId = orderId,
-                                initialReason = state.refundReason
-                            )
-                        )
-                    }
+        WooPosRefundState.Content.RefundStep.ReviewRefund,
+        WooPosRefundState.Content.RefundStep.ConfirmRefund,
+        WooPosRefundState.Content.RefundStep.Processing -> ReviewRefundContent(
+            state = state,
+            onEditReason = {
+                onNavigationEvent(
+                    WooPosNavigationEvent.OpenRefundReason(
+                        orderId = orderId,
+                        initialReason = state.refundReason
+                    )
                 )
             }
+        )
 
-            WooPosRefundState.Content.RefundStep.ConfirmRefund,
-            WooPosRefundState.Content.RefundStep.Processing -> {
-                ConfirmRefundContent(
-                    state = state,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                )
-            }
+        WooPosRefundState.Content.RefundStep.ReaderDisconnected ->
+            RefundReaderDisconnectedContent(modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
 
-            WooPosRefundState.Content.RefundStep.ReaderDisconnected -> {
-                RefundReaderDisconnectedContent(modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value))
-            }
-
-            WooPosRefundState.Content.RefundStep.PreparingReader,
-            is WooPosRefundState.Content.RefundStep.ReadyForRefund,
-            WooPosRefundState.Content.RefundStep.ProcessingRefund,
-            WooPosRefundState.Content.RefundStep.NotifyingStore -> {
-                RefundReaderContent(
-                    step = step,
-                    formattedTotal = state.formattedTotal,
-                    modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
-                )
-            }
-        }
+        WooPosRefundState.Content.RefundStep.PreparingReader,
+        is WooPosRefundState.Content.RefundStep.ReadyForRefund,
+        WooPosRefundState.Content.RefundStep.ProcessingRefund,
+        WooPosRefundState.Content.RefundStep.NotifyingStore -> RefundReaderContent(
+            step = step,
+            formattedTotal = state.formattedTotal,
+            modifier = Modifier.padding(horizontal = WooPosSpacing.Medium.value),
+        )
     }
 }
 
@@ -1099,7 +914,6 @@ private fun RefundSuccessContent(
 @Composable
 private fun SelectItemsContent(
     state: WooPosRefundState,
-    itemImageUrls: Map<Long, String>,
     onEvent: (WooPosRefundUIEvent) -> Unit,
     modifier: Modifier = Modifier,
     disableItemSelection: Boolean = false,
@@ -1147,7 +961,7 @@ private fun SelectItemsContent(
                 itemsIndexed(contentState?.refundableItems ?: emptyList()) { index, item ->
                     RefundableItemRow(
                         item = item,
-                        imageUrl = itemImageUrls[item.orderItemId],
+                        imageUrl = contentState?.itemImageUrls?.get(item.orderItemId),
                         isSelected = item.uniqueId in (contentState?.selectedItemIds ?: emptySet()),
                         onItemClick = { onEvent(WooPosRefundUIEvent.ItemSelectionToggled(item.uniqueId)) },
                         enabled = !disableItemSelection,
@@ -1356,7 +1170,7 @@ private fun ReviewRefundContent(
                 )
                 WooPosText(
                     text = stringResource(R.string.woopos_orders_via_payment_method, state.paymentMethod),
-                    style = WooPosTypography.BodyMedium,
+                    style = WooPosTypography.BodySmall,
                     fontWeight = FontWeight.Normal,
                     color = WooPosTheme.colors.onSurfaceVariantHighest
                 )
@@ -1442,40 +1256,6 @@ private fun Divider(modifier: Modifier = Modifier) {
         color = WooPosTheme.colors.outlineVariant,
         thickness = 0.25.dp
     )
-}
-
-@Composable
-private fun ConfirmRefundContent(
-    state: WooPosRefundState.Content,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        WooPosText(
-            text = stringResource(R.string.woopos_orders_confirm_refund_title, state.formattedTotal),
-            style = WooPosTypography.Heading,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
-            text = stringResource(
-                R.string.woopos_orders_confirm_refund_message,
-                state.formattedTotal,
-                state.paymentMethod
-            ),
-            style = WooPosTypography.BodyLarge,
-            fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-    }
 }
 
 @Composable
@@ -1623,6 +1403,7 @@ fun SelectItemsContentPreview() {
         orderNumber = "#123",
         currency = "USD",
         refundableItems = sampleItems,
+        itemImageUrls = emptyMap(),
         selectedItemIds = sampleItems.map { it.uniqueId }.toSet(),
         allItemsSelected = true,
         itemsCount = 3,
@@ -1638,7 +1419,6 @@ fun SelectItemsContentPreview() {
 
     WooPosTheme {
         SelectItemsContent(
-            itemImageUrls = emptyMap(),
             state = state,
             onEvent = {},
         )
@@ -1689,6 +1469,7 @@ fun ReviewRefundContentPreview() {
         orderNumber = "#123",
         currency = "USD",
         refundableItems = sampleItems,
+        itemImageUrls = emptyMap(),
         selectedItemIds = sampleItems.map { it.uniqueId }.toSet(),
         allItemsSelected = true,
         itemsCount = 3,
@@ -1706,70 +1487,6 @@ fun ReviewRefundContentPreview() {
         ReviewRefundContent(
             state = state,
             onEditReason = {}
-        )
-    }
-}
-
-@WooPosPreview
-@Composable
-fun ConfirmRefundContentPreview() {
-    val sampleItems = listOf(
-        WooPosRefundableItem(
-            orderItemId = 1,
-            productId = 100,
-            variationId = 0,
-            name = "Cup",
-            unitPrice = BigDecimal("18.00"),
-            unitTax = BigDecimal("1.80"),
-            formattedUnitPrice = "$18.00",
-            formattedUnitTax = "$1.80",
-            rowIndex = 0
-        ),
-        WooPosRefundableItem(
-            orderItemId = 2,
-            productId = 200,
-            variationId = 0,
-            name = "Coffee Storage Container",
-            unitPrice = BigDecimal("30.00"),
-            unitTax = BigDecimal("3.00"),
-            formattedUnitPrice = "$30.00",
-            formattedUnitTax = "$3.00",
-            rowIndex = 0
-        ),
-        WooPosRefundableItem(
-            orderItemId = 3,
-            productId = 300,
-            variationId = 0,
-            name = "Enamel Mug",
-            unitPrice = BigDecimal("8.50"),
-            unitTax = BigDecimal("0.85"),
-            formattedUnitPrice = "$8.50",
-            formattedUnitTax = "$0.85",
-            rowIndex = 0
-        )
-    )
-
-    val state = WooPosRefundState.Content(
-        orderId = 123,
-        orderNumber = "#123",
-        currency = "USD",
-        refundableItems = sampleItems,
-        selectedItemIds = sampleItems.map { it.uniqueId }.toSet(),
-        allItemsSelected = true,
-        itemsCount = 3,
-        subtotal = BigDecimal("57.00"),
-        taxes = BigDecimal("5.65"),
-        total = BigDecimal("62.65"),
-        formattedSubtotal = "$57.00",
-        formattedTaxes = "$5.65",
-        formattedTotal = "$62.65",
-        paymentMethod = "payment card ••••1456",
-        step = WooPosRefundState.Content.RefundStep.ConfirmRefund
-    )
-
-    WooPosTheme {
-        ConfirmRefundContent(
-            state = state,
         )
     }
 }

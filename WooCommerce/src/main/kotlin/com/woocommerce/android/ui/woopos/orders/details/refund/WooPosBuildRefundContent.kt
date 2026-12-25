@@ -12,6 +12,7 @@ class WooPosBuildRefundContent @Inject constructor(
     operator fun invoke(
         order: Order,
         refundableItems: List<WooPosRefundableItem>,
+        itemImageUrls: Map<Long, String>,
         paymentMethod: String,
         selectAllItems: Boolean = true,
     ): WooPosRefundState.Content {
@@ -24,6 +25,7 @@ class WooPosBuildRefundContent @Inject constructor(
             orderNumber = "#${order.number}",
             currency = order.currency,
             refundableItems = refundableItems,
+            itemImageUrls = itemImageUrls,
             selectedItemIds = selectedItemIds,
             allItemsSelected = selectedItemIds.containsAll(allItemIds),
             itemsCount = refundableItems.count { it.uniqueId in selectedItemIds },

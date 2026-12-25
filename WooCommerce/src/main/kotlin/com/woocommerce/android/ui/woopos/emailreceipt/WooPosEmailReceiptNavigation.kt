@@ -10,6 +10,7 @@ import androidx.navigation.navArgument
 import com.woocommerce.android.ui.woopos.home.HOME_ROUTE
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.root.navigation.navigateOnce
+import com.woocommerce.android.ui.woopos.root.navigation.whenResumed
 
 const val EMAIL_RECEIPT_SENT = "email_receipt_sent"
 const val EMAIL_RECEIPT_ROUTE_ORDER_ID_KEY = "orderId"
@@ -49,7 +50,8 @@ fun NavGraphBuilder.emailReceiptScreen(
         },
     ) { backStackEntry ->
         WooPosEmailReceiptScreen(
-            onNavigationEvent = onNavigationEvent,
+            backStackEntry = backStackEntry,
+            onNavigationEvent = backStackEntry.whenResumed(onNavigationEvent),
         )
     }
 }

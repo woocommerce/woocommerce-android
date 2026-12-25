@@ -1,6 +1,8 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -31,33 +33,38 @@ fun <S> WooPosModalStepTransition(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopCenter,
     stepKey: (S) -> Any? = { it },
+    transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { modalStepFade() },
     content: @Composable (S) -> Unit,
 ) {
     AnimatedContent(
         targetState = step,
         modifier = modifier,
-        transitionSpec = {
-            fadeIn(tween(WOO_POS_MODAL_STEP_DURATION_MS)) togetherWith
-                fadeOut(tween(WOO_POS_MODAL_STEP_DURATION_MS)) using
-                SizeTransform(clip = false) { _, _ -> tween(WOO_POS_MODAL_STEP_DURATION_MS) }
-        },
+        transitionSpec = transitionSpec,
         contentAlignment = contentAlignment,
         label = label,
         contentKey = stepKey,
     ) { animatedStep ->
         val isLeaving = transition.targetState == EnterExitState.PostExit
         Box(
-            modifier = Modifier
-                .blockInput(isLeaving)
-                .focusProperties { if (isLeaving) onEnter = { cancelFocusChange() } }
-                .focusGroup()
-                .then(if (isLeaving) Modifier.clearAndSetSemantics {} else Modifier),
+            modifier = Modifier.blockInteraction(isLeaving),
             propagateMinConstraints = true,
         ) {
             content(animatedStep)
         }
     }
 }
+
+private fun <S> AnimatedContentTransitionScope<S>.modalStepFade(): ContentTransform =
+    fadeIn(tween(WOO_POS_MODAL_STEP_DURATION_MS)) togetherWith
+        fadeOut(tween(WOO_POS_MODAL_STEP_DURATION_MS)) using
+        SizeTransform(clip = false) { _, _ -> tween(WOO_POS_MODAL_STEP_DURATION_MS) }
+
+@Composable
+internal fun Modifier.blockInteraction(isBlocked: Boolean): Modifier = this
+    .blockInput(isBlocked)
+    .focusProperties { if (isBlocked) onEnter = { cancelFocusChange() } }
+    .focusGroup()
+    .then(if (isBlocked) Modifier.clearAndSetSemantics {} else Modifier)
 
 @Composable
 private fun Modifier.blockInput(isBlocked: Boolean): Modifier {

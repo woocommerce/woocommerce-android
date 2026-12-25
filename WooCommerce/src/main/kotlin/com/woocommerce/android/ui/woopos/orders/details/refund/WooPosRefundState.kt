@@ -7,6 +7,9 @@ import java.math.BigDecimal
 @Immutable
 sealed class WooPosRefundState {
 
+    fun isConfirmationVisible(): Boolean = this is Content &&
+        (step == Content.RefundStep.ConfirmRefund || step == Content.RefundStep.Processing)
+
     enum class Recovery {
         Retry,
         RefreshItems,
@@ -22,6 +25,7 @@ sealed class WooPosRefundState {
         val orderNumber: String,
         val currency: String,
         val refundableItems: List<WooPosRefundableItem>,
+        val itemImageUrls: Map<Long, String>,
         val selectedItemIds: Set<String>,
         val allItemsSelected: Boolean,
         val itemsCount: Int,

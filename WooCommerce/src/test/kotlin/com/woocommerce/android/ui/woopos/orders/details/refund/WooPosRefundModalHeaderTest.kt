@@ -13,18 +13,23 @@ class WooPosRefundModalHeaderTest {
     private val close = WooPosModalHeader.Action(onClick = {}, enabled = false)
 
     @Test
-    fun `given review step, when mapping header, then shows back with the review title`() {
-        // When
-        val header = content(RefundStep.ReviewRefund).header()
+    fun `given review step with or without its dialog, when mapping header, then shows back with the review title`() {
+        listOf(
+            RefundStep.ReviewRefund,
+            RefundStep.ConfirmRefund,
+            RefundStep.Processing,
+        ).forEach { step ->
+            // When
+            val header = content(step).header()
 
-        // Then
-        assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = REVIEW_TITLE))
+            // Then
+            assertThat(header).isEqualTo(WooPosModalHeader.Back(back, title = REVIEW_TITLE))
+        }
     }
 
     @Test
     fun `given cancelable steps after review, when mapping header, then shows back without a title`() {
         listOf(
-            RefundStep.ConfirmRefund,
             RefundStep.PreparingReader,
             RefundStep.ReaderDisconnected,
             RefundStep.ReadyForRefund(),
@@ -50,7 +55,6 @@ class WooPosRefundModalHeaderTest {
     fun `given steps without navigation, when mapping header, then shows no header`() {
         listOf(
             RefundStep.SelectItems,
-            RefundStep.Processing,
             RefundStep.ProcessingRefund,
             RefundStep.NotifyingStore,
         ).forEach { step ->
@@ -111,6 +115,7 @@ class WooPosRefundModalHeaderTest {
         orderNumber = "1",
         currency = "USD",
         refundableItems = emptyList(),
+        itemImageUrls = emptyMap(),
         selectedItemIds = emptySet(),
         allItemsSelected = true,
         itemsCount = 1,

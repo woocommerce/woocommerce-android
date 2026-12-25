@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.withResumed
+import androidx.navigation.NavBackStackEntry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
@@ -36,7 +39,10 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 
 @Composable
-fun WooPosEmailReceiptScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit) {
+fun WooPosEmailReceiptScreen(
+    backStackEntry: NavBackStackEntry,
+    onNavigationEvent: (WooPosNavigationEvent) -> Unit,
+) {
     val viewModel = hiltViewModel<WooPosEmailReceiptViewModel>()
     val state = viewModel.state.collectAsState().value
 
@@ -45,7 +51,11 @@ fun WooPosEmailReceiptScreen(onNavigationEvent: (WooPosNavigationEvent) -> Unit)
         onEmailAddressChanged = { viewModel.onUIEvent(WooPosEmailReceiptUIEvent.EmailChanged(it)) },
         onSendReceiptClicked = { viewModel.onUIEvent(WooPosEmailReceiptUIEvent.SendEmailClicked) },
         onBackClicked = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
-        onEmailSent = { onNavigationEvent(WooPosNavigationEvent.GoBackWithResult(key = EMAIL_RECEIPT_SENT, true)) }
+        onEmailSent = {
+            backStackEntry.lifecycle.withResumed {
+                onNavigationEvent(WooPosNavigationEvent.GoBackWithResult(key = EMAIL_RECEIPT_SENT, true))
+            }
+        }
     )
 }
 
@@ -54,7 +64,7 @@ private fun WooPosEmailReceiptScreen(
     state: WooPosEmailReceiptState,
     onEmailAddressChanged: (String) -> Unit,
     onSendReceiptClicked: () -> Unit,
-    onEmailSent: () -> Unit,
+    onEmailSent: suspend () -> Unit,
     onBackClicked: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -71,7 +81,7 @@ private fun WooPosEmailReceiptScreen(
                     onSendReceiptClicked = onSendReceiptClicked
                 )
 
-            is WooPosEmailReceiptState.Sent -> onEmailSent()
+            is WooPosEmailReceiptState.Sent -> LaunchedEffect(Unit) { onEmailSent() }
         }
     }
 }
