@@ -1149,7 +1149,7 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
-    fun `given content state at ConfirmRefund step, when BackToReviewClicked event, then step changes to ReviewRefund`() =
+    fun `given content state at ConfirmRefund step, when ConfirmationDismissed event, then step changes to ReviewRefund`() =
         runTest {
             // GIVEN
             val refundableItems = listOf(testRefundableItem)
@@ -1167,7 +1167,7 @@ class WooPosRefundViewModelTest {
             assertThat(confirmState.step).isEqualTo(WooPosRefundState.Content.RefundStep.ConfirmRefund)
 
             // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.BackToReviewClicked)
+            viewModel.onUIEvent(WooPosRefundUIEvent.ConfirmationDismissed)
 
             // THEN
             val updatedState = viewModel.state.value as WooPosRefundState.Content
@@ -1270,7 +1270,7 @@ class WooPosRefundViewModelTest {
             whenever(accessSession.approvalScope()).thenReturn(WooPosAccessSession.ApprovalScope(1, 1))
             whenever(accessSession.allows(WooPosCapability.ISSUE_REFUNDS)).thenReturn(false)
             assertThat(viewModel.onDismissRequest()).isFalse()
-            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
+            viewModel.onUIEvent(WooPosRefundUIEvent.BackFromReaderClicked)
 
             completion.complete(WooPosRefundSubmissionState.Success)
             advanceUntilIdle()
@@ -1460,7 +1460,7 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
-    fun `given interac refund requires reader connection, when returning to confirm, then pending refund is cleared`() =
+    fun `given interac refund requires reader connection, when going back, then pending refund is cleared`() =
         runTest {
             val refundableItems = listOf(testRefundableItem)
             val groupedItems = listOf(
@@ -1491,13 +1491,12 @@ class WooPosRefundViewModelTest {
             val disconnectedState = viewModel.state.value as WooPosRefundState.Content
             assertThat(disconnectedState.step).isEqualTo(WooPosRefundState.Content.RefundStep.ReaderDisconnected)
 
-            viewModel.onUIEvent(WooPosRefundUIEvent.CancelRefund)
-            viewModel.onUIEvent(WooPosRefundUIEvent.BackToConfirmRefundClicked)
+            viewModel.onUIEvent(WooPosRefundUIEvent.BackFromReaderClicked)
             readerStatus.value = CardReaderStatus.Connected(mock())
             advanceUntilIdle()
 
-            val confirmState = viewModel.state.value as WooPosRefundState.Content
-            assertThat(confirmState.step).isEqualTo(WooPosRefundState.Content.RefundStep.ConfirmRefund)
+            val reviewState = viewModel.state.value as WooPosRefundState.Content
+            assertThat(reviewState.step).isEqualTo(WooPosRefundState.Content.RefundStep.ReviewRefund)
             verify(refundSubmissionProcessor, times(1)).submit(any())
         }
 
@@ -3584,7 +3583,31 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
-    fun `given a refund is processing, when a late Back arrives, then it still can not be dismissed`() = runTest {
+    fun `given a reader is required, when the closing dialog is dismissed, then the reader step stays`() = runTest {
+        // GIVEN
+        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+        whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+        whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+            flowOf(WooPosRefundSubmissionState.ReaderConnectionRequired)
+        )
+        viewModel = createViewModel()
+        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+        advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
+        viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+        advanceUntilIdle()
+
+        // WHEN
+        viewModel.onUIEvent(WooPosRefundUIEvent.ConfirmationDismissed)
+
+        // THEN
+        assertThat((viewModel.state.value as WooPosRefundState.Content).step)
+            .isEqualTo(WooPosRefundState.Content.RefundStep.ReaderDisconnected)
+    }
+
+    @Test
+    fun `given a refund is processing, when the dialog is dismissed, then it still can not be dismissed`() = runTest {
         // GIVEN
         whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
         whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
@@ -3603,7 +3626,7 @@ class WooPosRefundViewModelTest {
         advanceUntilIdle()
 
         // WHEN
-        viewModel.onUIEvent(WooPosRefundUIEvent.BackToReviewClicked)
+        viewModel.onUIEvent(WooPosRefundUIEvent.ConfirmationDismissed)
 
         // THEN
         assertThat((viewModel.state.value as WooPosRefundState.Content).step)

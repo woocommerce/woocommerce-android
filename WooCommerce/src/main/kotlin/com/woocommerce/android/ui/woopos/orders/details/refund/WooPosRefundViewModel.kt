@@ -259,7 +259,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
                         it.recovery == WooPosRefundState.Recovery.Retry
                 }
                 ?.let(::processRefund)
-            WooPosRefundUIEvent.CancelRefund -> if (onDismissRequest()) cancelRefundSubmission()
             else -> {
                 if (!canSubmitRefund()) return
                 val currentState = (_state.value as? WooPosRefundState.Content)?.takeIf { it.accepts(event) } ?: return
@@ -301,10 +300,15 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 _state.value = currentState.copy(refundReason = event.reason)
             WooPosRefundUIEvent.ContinueToConfirmRefundClicked ->
                 _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ConfirmRefund)
-            WooPosRefundUIEvent.BackToConfirmRefundClicked ->
-                _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ConfirmRefund)
-            WooPosRefundUIEvent.BackToReviewClicked ->
+            WooPosRefundUIEvent.ConfirmationDismissed -> {
+                if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
                 _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
+            }
+            WooPosRefundUIEvent.BackFromReaderClicked -> {
+                if (!onDismissRequest()) return
+                cancelRefundSubmission()
+                _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
+            }
             WooPosRefundUIEvent.ConnectReaderClicked -> resumePendingRefundIfReaderConnected()
             WooPosRefundUIEvent.OnRefundConfirmed -> {
                 if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
@@ -315,8 +319,7 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RefundFlowOpened,
             WooPosRefundUIEvent.RetryLoadRefundableItems,
             WooPosRefundUIEvent.RefreshRefundableItems,
-            WooPosRefundUIEvent.RetryCreateRefund,
-            WooPosRefundUIEvent.CancelRefund -> Unit
+            WooPosRefundUIEvent.RetryCreateRefund -> Unit
         }
     }
 

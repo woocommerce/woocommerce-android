@@ -7,6 +7,9 @@ import java.math.BigDecimal
 @Immutable
 sealed class WooPosRefundState {
 
+    fun isConfirmationVisible(): Boolean = this is Content &&
+        (step == Content.RefundStep.ConfirmRefund || step == Content.RefundStep.Processing)
+
     enum class Recovery {
         Retry,
         RefreshItems,
