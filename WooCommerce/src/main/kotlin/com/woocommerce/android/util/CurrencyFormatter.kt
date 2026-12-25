@@ -113,7 +113,8 @@ class CurrencyFormatter @Inject constructor(
         applyDecimalFormatting: Boolean = true
     ): String {
         val currencyObj = Currency.getInstance(currencyCode)
-        val smallestCurrencyUnit = BigDecimal.TEN.pow(currencyObj.defaultFractionDigits)
+        val fractionDigits = currencyObj.defaultFractionDigits.coerceAtLeast(0)
+        val smallestCurrencyUnit = BigDecimal.TEN.pow(fractionDigits)
         val value = BigDecimal.valueOf(amount).divide(smallestCurrencyUnit)
         return formatCurrency(value, currencyCode, applyDecimalFormatting)
     }

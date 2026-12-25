@@ -29,6 +29,17 @@ class TerminalPaymentIntentConfigTest {
     }
 
     @Test
+    fun `given negative fraction digits currency, when calculating application fee, then zero fraction digits used`() {
+        val fee = TerminalPaymentIntentConfig.calculateApplicationFeeInCents(
+            countryCode = "AU",
+            orderTotal = BigDecimal("100.00"),
+            currencyCode = "XTS",
+        )
+
+        assertThat(fee).isEqualTo(12L)
+    }
+
+    @Test
     fun `given unsupported country, when calculating application fee, then null returned`() {
         val fee = TerminalPaymentIntentConfig.calculateApplicationFeeInCents(
             countryCode = "US",
