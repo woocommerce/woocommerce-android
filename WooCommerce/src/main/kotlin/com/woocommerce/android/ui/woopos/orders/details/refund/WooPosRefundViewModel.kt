@@ -300,15 +300,8 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 _state.value = currentState.copy(refundReason = event.reason)
             WooPosRefundUIEvent.ContinueToConfirmRefundClicked ->
                 _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ConfirmRefund)
-            WooPosRefundUIEvent.ConfirmationDismissed -> {
-                if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
-                _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
-            }
-            WooPosRefundUIEvent.BackFromReaderClicked -> {
-                if (!onDismissRequest()) return
-                cancelRefundSubmission()
-                _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
-            }
+            WooPosRefundUIEvent.ConfirmationDismissed -> dismissConfirmation(currentState)
+            WooPosRefundUIEvent.BackFromReaderClicked -> returnFromReader(currentState)
             WooPosRefundUIEvent.ConnectReaderClicked -> resumePendingRefundIfReaderConnected()
             WooPosRefundUIEvent.OnRefundConfirmed -> {
                 if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
@@ -321,6 +314,17 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RefreshRefundableItems,
             WooPosRefundUIEvent.RetryCreateRefund -> Unit
         }
+    }
+
+    private fun dismissConfirmation(currentState: WooPosRefundState.Content) {
+        if (currentState.step != WooPosRefundState.Content.RefundStep.ConfirmRefund) return
+        _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
+    }
+
+    private fun returnFromReader(currentState: WooPosRefundState.Content) {
+        if (!onDismissRequest()) return
+        cancelRefundSubmission()
+        _state.value = currentState.copy(step = WooPosRefundState.Content.RefundStep.ReviewRefund)
     }
 
     private fun cancelPreview() {
