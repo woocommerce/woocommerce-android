@@ -64,4 +64,7 @@
     <color name="woo_ds_color_alert_on_green">@color/woo_ds_color_palette_white</color>
     <color name="woo_ds_color_alert_blue">#1E94D0</color>
     <color name="woo_ds_color_alert_on_blue">@color/woo_ds_color_palette_white</color>
+
+    <color name="woo_ds_color_chart_series1">#0270AE</color>
+    <color name="woo_ds_color_chart_series2">#058D5E</color>
 </resources>
