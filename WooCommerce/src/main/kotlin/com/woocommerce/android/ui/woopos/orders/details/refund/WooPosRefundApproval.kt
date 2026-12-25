@@ -5,7 +5,6 @@ import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
-/** The approval that opened one refund screen. A later approval, even for the same order, belongs to another screen. */
 internal class WooPosRefundApproval(
     private val orderId: Long,
     private val coordinator: WooPosOrdersCoordinator,

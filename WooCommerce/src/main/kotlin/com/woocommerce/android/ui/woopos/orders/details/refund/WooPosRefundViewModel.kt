@@ -236,7 +236,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
 
     internal fun canSubmitRefund(): Boolean = approval.canSubmit()
 
-    /** Returns once this refund lost its approval, for example when POS locked before the refund was submitted. */
     internal suspend fun awaitRetirement() = approval.awaitRetirement()
 
     fun onDismissRequest(): Boolean {
@@ -283,7 +282,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
             }
         }
 
-        // Must come before the cancellation: a waiting Retry resumes as soon as the old job is cancelled.
         flowPhase = FlowPhase.Dismissed
         cancelRefundSubmission()
         cancelPreview()
@@ -770,7 +768,6 @@ private data class PendingReaderConnectionRefund(
 private sealed interface FlowPhase {
     data object Opening : FlowPhase
 
-    /** Carries the draft that must survive a reload of the refundable items. */
     data class Open(val refundReason: String) : FlowPhase
 
     data object Dismissed : FlowPhase
