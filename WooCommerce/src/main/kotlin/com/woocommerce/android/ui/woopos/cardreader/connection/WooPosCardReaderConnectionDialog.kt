@@ -869,11 +869,19 @@ private fun MissingPermissionContent(
 }
 
 @Composable
+private fun Modifier.scrollInCenteredDialog(): Modifier = when (LocalWooPosModalStyle.current) {
+    WooPosPhoneModalStyle.FullScreen -> this
+    WooPosPhoneModalStyle.Dialog,
+    WooPosPhoneModalStyle.BottomSheet -> verticalScroll(rememberScrollState())
+}
+
+@Composable
 private fun UpdateRequiredContent(
     progress: Float,
     onCancelClicked: () -> Unit,
 ) {
     WooPosConnectionDialogContent(
+        modifier = Modifier.scrollInCenteredDialog(),
         title = stringResource(R.string.woopos_card_reader_updating_title),
         visual = {
             WooPosUpdateProgressIndicator(
@@ -915,6 +923,7 @@ private fun UpdateOptionalContent(
     onCancelClicked: () -> Unit,
 ) {
     WooPosConnectionDialogContent(
+        modifier = Modifier.scrollInCenteredDialog(),
         title = stringResource(R.string.woopos_card_reader_updating_optional_title),
         visual = {
             WooPosUpdateProgressIndicator(

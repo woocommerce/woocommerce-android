@@ -4,11 +4,13 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -17,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveryTransport
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -81,9 +84,31 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
             .assertDoesNotExist()
     }
 
+    @Test
+    fun shortPhone_updateRunningInCenteredDialog_cancelIsReachable() {
+        var cancelCount = 0
+        showState(
+            DpSize(400.dp, 420.dp),
+            state = WooPosCardReaderConnectionState.UpdateRequired(
+                progress = 0.5f,
+                onCancelClicked = { cancelCount++ },
+            ),
+            phoneStyle = WooPosPhoneModalStyle.Dialog,
+        )
+
+        composeTestRule.onNodeWithText(context.getString(R.string.woopos_card_reader_cancel_anyway_button))
+            .performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
+            .assertIsDisplayed()
+            .performClick()
+
+        assertThat(cancelCount).isEqualTo(1)
+    }
+
     private fun showState(
         size: DpSize,
         state: WooPosCardReaderConnectionState = WooPosCardReaderConnectionState.Scanning,
+        phoneStyle: WooPosPhoneModalStyle = cardReaderConnectionPhoneStyle,
         onDismiss: () -> Unit = {},
     ) {
         composeTestRule.setContent {
@@ -95,7 +120,7 @@ class WooPosCardReaderConnectionDialogPhoneStyleTest {
                     WooPosCardReaderConnectionDialogContent(
                         isVisible = true,
                         state = state,
-                        phoneStyle = cardReaderConnectionPhoneStyle,
+                        phoneStyle = phoneStyle,
                         onBackPressed = {},
                         onDismiss = onDismiss,
                     )
