@@ -9,6 +9,7 @@ import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.media.MediaFilesRepository
 import com.woocommerce.android.media.ProductImagesServiceWrapper
+import com.woocommerce.android.media.ProductUploadTarget
 import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.model.ProductAttribute
 import com.woocommerce.android.model.ProductVariation
@@ -1668,7 +1669,7 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
         val errors = listOf(
             MediaFileUploadHandler.ProductImageUploadData(
-                PRODUCT_REMOTE_ID,
+                ProductUploadTarget(localSiteId = 0, productId = PRODUCT_REMOTE_ID),
                 "uri",
                 MediaFileUploadHandler.UploadStatus.Failed(
                     mediaErrorType = MediaStore.MediaErrorType.GENERIC_ERROR,
@@ -1696,7 +1697,7 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
         val errors = listOf(
             MediaFileUploadHandler.ProductImageUploadData(
-                PRODUCT_REMOTE_ID,
+                ProductUploadTarget(localSiteId = 0, productId = PRODUCT_REMOTE_ID),
                 "uri",
                 MediaFileUploadHandler.UploadStatus.Failed(
                     mediaErrorType = MediaStore.MediaErrorType.GENERIC_ERROR,

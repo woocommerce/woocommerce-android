@@ -6,10 +6,13 @@ import com.woocommerce.android.media.ProductImagesNotificationHandler
 import com.woocommerce.android.media.ProductImagesUploadWorker
 import com.woocommerce.android.media.ProductImagesUploadWorker.Event
 import com.woocommerce.android.media.ProductImagesUploadWorker.Work
+import com.woocommerce.android.media.ProductUploadTarget
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.ui.products.details.ProductDetailViewModel
+import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.TestScope
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
@@ -28,10 +32,14 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.media.MediaTestUtils
+import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.MediaStore.MediaErrorType
 import org.wordpress.android.fluxc.store.MediaStore.MediaErrorType.NULL_MEDIA_ARG
+import org.wordpress.android.fluxc.store.SiteStore
 import org.wordpress.android.util.DateTimeUtils
 import java.util.Date
 
@@ -39,6 +47,9 @@ import java.util.Date
 class MediaFileUploadHandlerTest : BaseUnitTest() {
     companion object {
         private const val REMOTE_PRODUCT_ID = 1L
+        private const val LOCAL_SITE_ID = 1
+        private const val OTHER_LOCAL_SITE_ID = 2
+        private val TARGET = ProductUploadTarget(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
         private const val TEST_URI = "test"
     }
 
@@ -52,6 +63,10 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         on { getString(any()) } doAnswer { it.arguments.first().toString() }
     }
     private val productDetailRepository: ProductDetailRepository = mock()
+    private val selectedSite: SelectedSite = mock {
+        on { getSelectedSiteId() } doReturn LOCAL_SITE_ID
+    }
+    private val siteStore: SiteStore = mock()
     private lateinit var mediaFileUploadHandler: MediaFileUploadHandler
 
     @Before
@@ -61,6 +76,8 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             worker = productImagesUploadWorker,
             resourceProvider = resourceProvider,
             productDetailRepository = productDetailRepository,
+            selectedSite = selectedSite,
+            siteStore = siteStore,
             appCoroutineScope = TestScope(coroutinesTestRule.testDispatcher)
         )
     }
@@ -81,7 +98,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         val fetchedMedia = MediaTestUtils.createRemoteTestMedia().build()
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.FetchSucceeded(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI,
                 fetchedMedia
             )
@@ -89,7 +106,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
 
         verify(productImagesUploadWorker).enqueueWork(
             Work.UploadMedia(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI,
                 fetchedMedia
             )
@@ -102,13 +119,13 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
 
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.FetchFailed(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI
             )
         )
 
         val error = ProductImageUploadData(
-            remoteProductId = REMOTE_PRODUCT_ID,
+            target = TARGET,
             localUri = TEST_URI,
             uploadStatus = UploadStatus.Failed(
                 mediaErrorMessage = resourceProvider.getString(string.product_image_service_error_media_null),
@@ -122,21 +139,76 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
     fun `given there is external observer, when upload finishes, then notify it`() = testBlocking {
         mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
 
-        launch {
-            mediaFileUploadHandler.observeSuccessfulUploads(REMOTE_PRODUCT_ID).first()
-        }
-
         val mediaModel = MediaTestUtils.createRemoteTestMedia()
             .postId(REMOTE_PRODUCT_ID)
             .build()
-        eventsFlow.tryEmit(
-            Event.MediaUploadEvent.UploadSucceeded(
-                REMOTE_PRODUCT_ID,
-                TEST_URI,
-                mediaModel
-            )
-        )
+
+        val delivered = mediaFileUploadHandler.observeSuccessfulUploads(REMOTE_PRODUCT_ID).runAndCaptureValues {
+            eventsFlow.tryEmit(Event.MediaUploadEvent.UploadSucceeded(TARGET, TEST_URI, mediaModel))
+        }
+
+        assertThat(delivered).containsExactly(mediaModel)
     }
+
+    @Test
+    fun `given an upload is queued in one store, when the merchant switches stores, then keep it in that store`() =
+        testBlocking {
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+            val fetchedMedia = MediaTestUtils.createRemoteTestMedia().build()
+
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchSucceeded(TARGET, TEST_URI, fetchedMedia))
+
+            verify(productImagesUploadWorker).enqueueWork(Work.UploadMedia(TARGET, TEST_URI, fetchedMedia))
+            val uploadsInNewStore = mediaFileUploadHandler.observeCurrentUploads(REMOTE_PRODUCT_ID).first()
+            assertThat(uploadsInNewStore).isEmpty()
+            assertThat(mediaFileUploadHandler.activeUploadProductIds.first()).isEmpty()
+        }
+
+    @Test
+    fun `given an upload succeeded in another store, when observing the same product ID, then do not deliver it`() =
+        testBlocking {
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+
+            val mediaModel = MediaTestUtils.createRemoteTestMedia()
+                .postId(REMOTE_PRODUCT_ID)
+                .build()
+
+            val delivered = mediaFileUploadHandler.observeSuccessfulUploads(REMOTE_PRODUCT_ID).runAndCaptureValues {
+                eventsFlow.tryEmit(Event.MediaUploadEvent.UploadSucceeded(TARGET, TEST_URI, mediaModel))
+            }
+
+            assertThat(delivered).isEmpty()
+        }
+
+    @Test
+    fun `given the merchant switched stores, when a failed upload is retried, then upload it to its own store`() =
+        testBlocking {
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, TEST_URI))
+            lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+
+            mediaFileUploadHandler.retryUpload(LOCAL_SITE_ID, REMOTE_PRODUCT_ID, TEST_URI)
+
+            // The original attempt and the retry
+            verify(productImagesUploadWorker, times(2)).enqueueWork(Work.FetchMedia(TARGET, TEST_URI))
+            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID).first()
+            assertThat(errors).isEmpty()
+        }
+
+    @Test
+    fun `given the merchant switched stores, when an upload fails, then read the product from its own store`() =
+        testBlocking {
+            val site = SiteModel().apply { id = LOCAL_SITE_ID }
+            whenever(siteStore.getSiteByLocalId(LOCAL_SITE_ID)).thenReturn(site)
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, TEST_URI))
+
+            verify(productDetailRepository).getProduct(site, REMOTE_PRODUCT_ID)
+        }
 
     @Test
     fun `given there is no external observer, when uploads finish, then start product update`() = testBlocking {
@@ -150,13 +222,13 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             .build()
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.UploadSucceeded(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI,
                 mediaModel
             )
         )
-        eventsFlow.tryEmit(Event.ProductUploadsCompleted(REMOTE_PRODUCT_ID))
-        verify(productImagesUploadWorker).enqueueWork(Work.UpdateProduct(REMOTE_PRODUCT_ID, listOf(mediaModel)))
+        eventsFlow.tryEmit(Event.ProductUploadsCompleted(TARGET))
+        verify(productImagesUploadWorker).enqueueWork(Work.UpdateProduct(TARGET, listOf(mediaModel)))
     }
 
     @Test
@@ -173,22 +245,22 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
                 .build()
             eventsFlow.tryEmit(
                 Event.MediaUploadEvent.UploadSucceeded(
-                    REMOTE_PRODUCT_ID,
+                    TARGET,
                     TEST_URI,
                     mediaModel
                 )
             )
             eventsFlow.tryEmit(
                 Event.MediaUploadEvent.UploadSucceeded(
-                    REMOTE_PRODUCT_ID,
+                    TARGET,
                     testUri2,
                     mediaModel
                 )
             )
-            eventsFlow.tryEmit(Event.ProductUploadsCompleted(REMOTE_PRODUCT_ID))
+            eventsFlow.tryEmit(Event.ProductUploadsCompleted(TARGET))
 
             verify(productImagesUploadWorker)
-                .enqueueWork(Work.UpdateProduct(REMOTE_PRODUCT_ID, listOf(mediaModel, mediaModel)))
+                .enqueueWork(Work.UpdateProduct(TARGET, listOf(mediaModel, mediaModel)))
         }
 
     @Test
@@ -203,7 +275,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
 
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.UploadFailed(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI,
                 MediaFilesRepository.MediaUploadException(
                     media = mediaModel,
@@ -227,7 +299,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             .build()
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.UploadFailed(
-                REMOTE_PRODUCT_ID,
+                TARGET,
                 TEST_URI,
                 MediaFilesRepository.MediaUploadException(
                     media = mediaModel,
@@ -238,7 +310,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         )
 
         val errorData = ProductImageUploadData(
-            remoteProductId = REMOTE_PRODUCT_ID,
+            target = TARGET,
             localUri = TEST_URI,
             uploadStatus = UploadStatus.Failed(
                 media = mediaModel,
@@ -260,7 +332,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             .build()
         eventsFlow.tryEmit(
             Event.MediaUploadEvent.UploadSucceeded(
-                ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID,
+                ProductUploadTarget(LOCAL_SITE_ID, ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID),
                 TEST_URI,
                 mediaModel
             )
@@ -278,8 +350,9 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
 
         mediaFileUploadHandler.assignUploadsToCreatedProduct(REMOTE_PRODUCT_ID)
 
-        verify(productImagesUploadWorker).cancelUpload(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
-        verify(productImagesUploadWorker).enqueueWork(Work.FetchMedia(REMOTE_PRODUCT_ID, TEST_URI))
+        verify(productImagesUploadWorker)
+            .cancelUpload(ProductUploadTarget(LOCAL_SITE_ID, ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID))
+        verify(productImagesUploadWorker).enqueueWork(Work.FetchMedia(TARGET, TEST_URI))
         val currentUploads = mediaFileUploadHandler.observeCurrentUploads(REMOTE_PRODUCT_ID).first()
         assertThat(currentUploads).isEqualTo(listOf(TEST_URI))
     }

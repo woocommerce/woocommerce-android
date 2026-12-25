@@ -148,7 +148,7 @@ class ProductImagesNotificationHandler @Inject constructor(
     }
 
     fun postUploadFailureNotification(product: Product?, errors: List<ProductImageUploadData>) {
-        val productId = product?.remoteId ?: errors.first().remoteProductId
+        val productId = product?.remoteId ?: errors.first().target.productId
 
         val productDetailFragmentArgs = ProductDetailFragmentArgs(
             mode = ProductDetailFragment.Mode.ShowProduct(productId)

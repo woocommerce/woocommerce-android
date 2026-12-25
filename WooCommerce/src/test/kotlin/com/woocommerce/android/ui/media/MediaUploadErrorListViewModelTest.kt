@@ -2,6 +2,8 @@ package com.woocommerce.android.ui.media
 
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.media.ProductUploadTarget
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
 import com.woocommerce.android.ui.media.MediaUploadErrorListViewModel.ErrorUiModel
@@ -10,6 +12,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.assertj.core.api.Assertions.assertThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.wordpress.android.fluxc.store.MediaStore.MediaErrorType
@@ -19,10 +22,12 @@ import kotlin.test.Test
 class MediaUploadErrorListViewModelTest : BaseUnitTest() {
     companion object {
         private const val REMOTE_PRODUCT_ID = 1L
+        private const val LOCAL_SITE_ID = 7
+        private const val SELECTED_LOCAL_SITE_ID = 8
         private val SOME_UPLOAD_ERRORS = arrayOf(
             ProductImageUploadData(
                 localUri = "file://test1.jpg",
-                remoteProductId = REMOTE_PRODUCT_ID,
+                target = ProductUploadTarget(LOCAL_SITE_ID, REMOTE_PRODUCT_ID),
                 uploadStatus = UploadStatus.Failed(
                     media = null,
                     mediaErrorType = MediaErrorType.GENERIC_ERROR,
@@ -31,7 +36,7 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
             ),
             ProductImageUploadData(
                 localUri = "file://test2.jpg",
-                remoteProductId = REMOTE_PRODUCT_ID,
+                target = ProductUploadTarget(LOCAL_SITE_ID, REMOTE_PRODUCT_ID),
                 uploadStatus = UploadStatus.Failed(
                     media = null,
                     mediaErrorType = MediaErrorType.GENERIC_ERROR,
@@ -47,6 +52,9 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
     private val resourceProvider: ResourceProvider = mock()
     private val mediaFileUploadHandler: MediaFileUploadHandler = mock()
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
+    private val selectedSite: SelectedSite = mock {
+        on { getSelectedSiteId() } doReturn SELECTED_LOCAL_SITE_ID
+    }
 
     private lateinit var viewModel: MediaUploadErrorListViewModel
 
@@ -55,25 +63,33 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
         testBlocking {
             createViewModel(SOME_UPLOAD_ERRORS)
 
-            verify(mediaFileUploadHandler).clearImageErrors(REMOTE_PRODUCT_ID)
+            verify(mediaFileUploadHandler).clearImageErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
         }
 
     @Test
-    fun `when viewmodel is created, then observe error updates for product`() =
+    fun `given errors from another store, when viewmodel is created, then observe error updates in that store`() =
         testBlocking {
             createViewModel(SOME_UPLOAD_ERRORS)
 
-            verify(mediaFileUploadHandler).observeCurrentUploadErrors(REMOTE_PRODUCT_ID)
+            verify(mediaFileUploadHandler).observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
         }
 
     @Test
-    fun `given several upload errors, when onRetryUploadClicked is called, then enqueue upload`() =
+    fun `given no errors passed, when viewmodel is created, then observe error updates in the selected store`() =
+        testBlocking {
+            createViewModel(errors = null)
+
+            verify(mediaFileUploadHandler).observeCurrentUploadErrors(SELECTED_LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
+        }
+
+    @Test
+    fun `given an error from a store, when onRetryUploadClicked is called, then retry it in that store`() =
         testBlocking {
             createViewModel(SOME_UPLOAD_ERRORS)
 
             viewModel.onRetryUploadClicked(SOME_UI_MODEL_ERRORS.last())
 
-            verify(mediaFileUploadHandler).enqueueUpload(REMOTE_PRODUCT_ID, listOf("file://test2.jpg"))
+            verify(mediaFileUploadHandler).retryUpload(LOCAL_SITE_ID, REMOTE_PRODUCT_ID, "file://test2.jpg")
         }
 
     @Test
@@ -104,16 +120,6 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given some upload errors, when onRetryUploadClicked is called, then clear that upload error`() =
-        testBlocking {
-            createViewModel(SOME_UPLOAD_ERRORS)
-
-            viewModel.onRetryUploadClicked(SOME_UI_MODEL_ERRORS.last())
-
-            verify(mediaFileUploadHandler).clearImageErrors(REMOTE_PRODUCT_ID, listOf("file://test2.jpg"))
-        }
-
-    @Test
     fun `given some upload errors, when onRetryUploadClicked is called, then track retry button tapped`() =
         testBlocking {
             createViewModel(SOME_UPLOAD_ERRORS)
@@ -128,6 +134,7 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
             resourceProvider,
             mediaFileUploadHandler,
             analyticsTrackerWrapper,
+            selectedSite,
             savedStateHandle = MediaUploadErrorListFragmentArgs(
                 errorList = errors,
                 remoteProductId = REMOTE_PRODUCT_ID

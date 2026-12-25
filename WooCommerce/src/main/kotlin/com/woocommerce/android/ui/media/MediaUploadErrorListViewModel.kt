@@ -6,6 +6,7 @@ import androidx.lifecycle.asLiveData
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
@@ -26,9 +27,13 @@ class MediaUploadErrorListViewModel @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val mediaFileUploadHandler: MediaFileUploadHandler,
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
+    selectedSite: SelectedSite,
     savedStateHandle: SavedStateHandle
 ) : ScopedViewModel(savedStateHandle) {
     private val navArgs: MediaUploadErrorListFragmentArgs by savedStateHandle.navArgs()
+
+    // The errors come from a notification, which can be opened after the merchant switched stores
+    private val localSiteId = navArgs.errorList?.firstOrNull()?.target?.localSiteId ?: selectedSite.getSelectedSiteId()
 
     private var _viewState = savedStateHandle.getStateFlow(
         scope = this,
@@ -45,9 +50,9 @@ class MediaUploadErrorListViewModel @Inject constructor(
     init {
         if (navArgs.errorList?.isNotEmpty() == true) {
             // Clear errors to avoid duplicated error items and notifications
-            mediaFileUploadHandler.clearImageErrors(navArgs.remoteProductId)
+            mediaFileUploadHandler.clearImageErrors(localSiteId, navArgs.remoteProductId)
         }
-        mediaFileUploadHandler.observeCurrentUploadErrors(navArgs.remoteProductId)
+        mediaFileUploadHandler.observeCurrentUploadErrors(localSiteId, navArgs.remoteProductId)
             .filter { it.isNotEmpty() }
             .onEach { newErrors ->
                 val currentErrors = _viewState.value.uploadErrorList +
@@ -73,15 +78,14 @@ class MediaUploadErrorListViewModel @Inject constructor(
 
     fun onRetryUploadClicked(error: ErrorUiModel) {
         analyticsTrackerWrapper.track(AnalyticsEvent.PRODUCT_IMAGE_UPLOAD_RETRY_BUTTON_TAPPED)
-        mediaFileUploadHandler.enqueueUpload(navArgs.remoteProductId, listOf(error.localUri))
-        mediaFileUploadHandler.clearImageErrors(navArgs.remoteProductId, listOf(error.localUri))
+        mediaFileUploadHandler.retryUpload(localSiteId, navArgs.remoteProductId, error.localUri)
         _viewState.update {
             _viewState.value.copy(
                 uploadErrorList = _viewState.value.uploadErrorList - error
             )
         }
         if (viewState.value?.uploadErrorList?.isEmpty() == true) {
-            mediaFileUploadHandler.clearImageErrors(navArgs.remoteProductId)
+            mediaFileUploadHandler.clearImageErrors(localSiteId, navArgs.remoteProductId)
             triggerEvent(Exit)
         }
     }

@@ -196,6 +196,9 @@ class ProductDetailViewModel @Inject constructor(
 
     private val isTrashActionPossibleFlow: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
+    // Captured at creation: onCleared can run after the merchant switched stores
+    private val localSiteId = selectedSite.getSelectedSiteId()
+
     /**
      * Saving more data than necessary into the SavedState has associated risks which were not known at the time this
      * field was implemented - after we ensure we don't save unnecessary data, we can replace @Suppress("OPT_IN_USAGE")
@@ -990,8 +993,8 @@ class ProductDetailViewModel @Inject constructor(
         ) {
             val positiveAction = DialogInterface.OnClickListener { _, _ ->
                 // Make sure to cancel any remaining image uploads
-                mediaFileUploadHandler.cancelUpload(getRemoteProductId())
-                mediaFileUploadHandler.clearImageErrors(getRemoteProductId())
+                mediaFileUploadHandler.cancelUpload(localSiteId, getRemoteProductId())
+                mediaFileUploadHandler.clearImageErrors(localSiteId, getRemoteProductId())
                 triggerEvent(ProductNavigationTarget.ExitProduct)
             }
 
@@ -1496,7 +1499,7 @@ class ProductDetailViewModel @Inject constructor(
         productCategoriesRepository.onCleanup()
         if (isProductUnderCreation) {
             // cancel uploads for the default ID, since we can't assign the uploads to it
-            mediaFileUploadHandler.cancelUpload(DEFAULT_ADD_NEW_PRODUCT_ID)
+            mediaFileUploadHandler.cancelUpload(localSiteId, DEFAULT_ADD_NEW_PRODUCT_ID)
         }
     }
 

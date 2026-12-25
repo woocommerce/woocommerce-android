@@ -30,6 +30,7 @@ import org.greenrobot.eventbus.ThreadMode
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.generated.MediaActionBuilder
 import org.wordpress.android.fluxc.model.MediaModel
+import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.MediaStore
 import org.wordpress.android.fluxc.store.MediaStore.OnMediaUploaded
 import org.wordpress.android.mediapicker.MediaPickerUtils
@@ -48,11 +49,11 @@ class MediaFilesRepository @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val mediaPickerUtils: MediaPickerUtils
 ) {
-    suspend fun getLocalMedia(localUri: String): MediaModel? {
+    suspend fun getLocalMedia(localUri: String, site: SiteModel): MediaModel? {
         return withContext(dispatchers.io) {
             val mediaModel = FileUploadUtils.mediaModelFromLocalUri(
                 context,
-                selectedSite.get().id,
+                site.id,
                 Uri.parse(localUri),
                 mediaStore,
                 mediaPickerUtils
@@ -95,13 +96,13 @@ class MediaFilesRepository @Inject constructor(
     }
 
     @OptIn(DelicateCoroutinesApi::class)
-    fun uploadMedia(localMediaModel: MediaModel, stripLocation: Boolean = true): Flow<UploadResult> {
+    fun uploadMedia(localMediaModel: MediaModel, site: SiteModel, stripLocation: Boolean = true): Flow<UploadResult> {
         return callbackFlow {
             WooLog.d(T.MEDIA, "MediaFilesRepository > Dispatching request to upload ${localMediaModel.filePath}")
             val listener = OnMediaUploadListener(this)
             dispatcher.register(listener)
             val uploadPayload = MediaStore.UploadMediaPayload(
-                selectedSite.get(),
+                site,
                 localMediaModel,
                 if (MediaUtils.isValidImage(localMediaModel.filePath)) stripLocation else false
             )
@@ -111,7 +112,7 @@ class MediaFilesRepository @Inject constructor(
                 dispatcher.unregister(listener)
                 // Cancel upload if the collection was cancelled before completion
                 if (!isClosedForSend) {
-                    val cancelPayload = MediaStore.CancelMediaPayload(selectedSite.get(), localMediaModel, true)
+                    val cancelPayload = MediaStore.CancelMediaPayload(site, localMediaModel, true)
                     dispatcher.dispatch(MediaActionBuilder.newCancelMediaUploadAction(cancelPayload))
                 }
             }
@@ -128,7 +129,8 @@ class MediaFilesRepository @Inject constructor(
 
     fun uploadFile(localUri: String): Flow<UploadResult> {
         return flow {
-            val mediaModel = getLocalMedia(localUri)
+            val site = selectedSite.get()
+            val mediaModel = getLocalMedia(localUri, site)
 
             if (mediaModel == null) {
                 WooLog.w(T.MEDIA, "MediaFilesRepository > null media")
@@ -143,7 +145,7 @@ class MediaFilesRepository @Inject constructor(
                 return@flow
             }
 
-            emitAll(uploadMedia(mediaModel))
+            emitAll(uploadMedia(mediaModel, site))
         }
     }
 
