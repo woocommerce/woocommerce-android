@@ -6,6 +6,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker.Companion.KEY_IS_REVAM
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
+import com.woocommerce.android.util.PhoneContactOption
 import org.wordpress.android.fluxc.store.WCOrderStore
 import javax.inject.Inject
 
@@ -101,6 +102,10 @@ class OrderDetailTracker @Inject constructor(
         trackerWrapper.track(AnalyticsEvent.PRODUCT_ADDONS_ORDER_DETAIL_VIEW_PRODUCT_ADDONS_TAPPED)
     }
 
+    fun trackAddOrderNoteTapped() {
+        trackerWrapper.track(AnalyticsEvent.ORDER_DETAIL_ADD_NOTE_BUTTON_TAPPED)
+    }
+
     fun trackProductsLoaded(orderId: Long, productTypes: String, hasAddons: Boolean) {
         trackerWrapper.track(
             stat = AnalyticsEvent.ORDER_PRODUCTS_LOADED,
@@ -125,6 +130,47 @@ class OrderDetailTracker @Inject constructor(
             stat = AnalyticsEvent.SHIPPING_LABEL_ORDER_IS_ELIGIBLE,
             properties = mapOf("order_status" to orderStatus, KEY_IS_REVAMPED_FLOW to isRevampWooShippingEnabled)
         )
+    }
+
+    fun trackCustomerBillingExpanded(isExpanded: Boolean) {
+        val event = if (isExpanded) {
+            AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_SHOW_BILLING_TAPPED
+        } else {
+            AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_HIDE_BILLING_TAPPED
+        }
+        trackerWrapper.track(event)
+    }
+
+    fun trackCustomerEmailTapped() {
+        trackerWrapper.track(AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_EMAIL_MENU_EMAIL_TAPPED)
+    }
+
+    fun trackCustomerPhoneOptionTapped(option: PhoneContactOption) {
+        val event = when (option) {
+            PhoneContactOption.CALL -> AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_PHONE_MENU_PHONE_TAPPED
+            PhoneContactOption.SMS -> AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_PHONE_MENU_SMS_TAPPED
+            PhoneContactOption.WHATSAPP -> AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_PHONE_MENU_WHATSAPP_TAPPED
+            PhoneContactOption.TELEGRAM -> AnalyticsEvent.ORDER_DETAIL_CUSTOMER_INFO_PHONE_MENU_TELEGRAM_TAPPED
+        }
+        trackerWrapper.track(event)
+    }
+
+    fun trackShipmentTrackingCopy() {
+        trackerWrapper.track(
+            AnalyticsEvent.SHIPMENT_TRACKING_MENU_ACTION,
+            mapOf(AnalyticsTracker.KEY_FEEDBACK_ACTION to AnalyticsTracker.VALUE_SHIPMENT_COPY)
+        )
+    }
+
+    fun trackShipmentTrackingTrack() {
+        trackerWrapper.track(
+            AnalyticsEvent.SHIPMENT_TRACKING_MENU_ACTION,
+            mapOf(AnalyticsTracker.KEY_FEEDBACK_ACTION to AnalyticsTracker.VALUE_SHIPMENT_TRACK)
+        )
+    }
+
+    fun trackOrderProductTapped() {
+        trackerWrapper.track(AnalyticsEvent.ORDER_DETAIL_PRODUCT_TAPPED)
     }
 
     private fun prepareErrorEventDetails(error: WCOrderStore.OrderError) = mapOf(

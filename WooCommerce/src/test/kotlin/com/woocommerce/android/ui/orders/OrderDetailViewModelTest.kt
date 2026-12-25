@@ -23,35 +23,48 @@ import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.model.ShippingLabel
 import com.woocommerce.android.model.ShippingMethod
 import com.woocommerce.android.model.Subscription
+import com.woocommerce.android.model.SubscriptionPeriod
 import com.woocommerce.android.model.WooPlugin
 import com.woocommerce.android.tools.NetworkStatus
+import com.woocommerce.android.tools.ProductImageMap
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.AddOrderNote
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditBillingAddress
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditCustomerNote
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditOrder
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.EditShippingAddress
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.IssueOrderRefund
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.PreviewReceipt
 import com.woocommerce.android.ui.orders.OrderNavigationTarget.StartWooShippingLabelCreationFlow
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.ViewOrderedAddons
+import com.woocommerce.android.ui.orders.OrderNavigationTarget.ViewPrintCustomsForm
 import com.woocommerce.android.ui.orders.creation.shipping.GetShippingMethodsWithOtherValue
 import com.woocommerce.android.ui.orders.creation.shipping.RefreshShippingMethods
-import com.woocommerce.android.ui.orders.creation.shipping.ShippingLineDetails
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutFields
 import com.woocommerce.android.ui.orders.details.FetchMissingStateNames
 import com.woocommerce.android.ui.orders.details.GetOrderSubscriptions
 import com.woocommerce.android.ui.orders.details.GetShippingLabelSupport
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentArgs
+import com.woocommerce.android.ui.orders.details.OrderDetailPaymentUiMapper
+import com.woocommerce.android.ui.orders.details.OrderDetailProductRowUi
+import com.woocommerce.android.ui.orders.details.OrderDetailRefundedShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.orders.details.OrderDetailScreenState
+import com.woocommerce.android.ui.orders.details.OrderDetailShippingLabelUi
 import com.woocommerce.android.ui.orders.details.OrderDetailTracker
+import com.woocommerce.android.ui.orders.details.OrderDetailUiMapper
+import com.woocommerce.android.ui.orders.details.OrderDetailUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewModel
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewState.OrderInfo
-import com.woocommerce.android.ui.orders.details.OrderProduct
 import com.woocommerce.android.ui.orders.details.OrderProductMapper
-import com.woocommerce.android.ui.orders.details.ShippingLabelOnboardingRepository
 import com.woocommerce.android.ui.orders.details.ShippingLabelSupport
+import com.woocommerce.android.ui.orders.details.adapter.OrderDetailRefundsLineBuilder
 import com.woocommerce.android.ui.orders.wooshippinglabels.GetShipments
 import com.woocommerce.android.ui.orders.wooshippinglabels.ShippingLabelSampleData
 import com.woocommerce.android.ui.orders.wooshippinglabels.datasource.WooShippingEligibilityDataStore
-import com.woocommerce.android.ui.orders.wooshippinglabels.models.ShippingLabelModel
+import com.woocommerce.android.ui.orders.wooshippinglabels.models.ShipmentUIModel
 import com.woocommerce.android.ui.orders.wooshippinglabels.networking.EligibilityResponse
 import com.woocommerce.android.ui.orders.wooshippinglabels.networking.WooShippingLabelRepository
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
@@ -59,9 +72,10 @@ import com.woocommerce.android.ui.payments.tracking.PaymentsFlowTracker
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.util.ContinuationWrapper
-import com.woocommerce.android.util.FeatureFlagRepository
+import com.woocommerce.android.util.CurrencyFormatter
+import com.woocommerce.android.util.DateFormatter
+import com.woocommerce.android.util.PhoneContactOption
 import com.woocommerce.android.util.captureValues
-import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -70,14 +84,21 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUndoSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.Mockito
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
@@ -102,14 +123,24 @@ import org.wordpress.android.fluxc.store.WCOrderStore.UpdateOrderResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import org.wordpress.android.fluxc.utils.DateUtils
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.util.Date
 import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 
 @ExperimentalCoroutinesApi
 class OrderDetailViewModelTest : BaseUnitTest() {
     companion object {
         private const val ORDER_ID = 1L
+        private const val CUSTOMER_ID = 42L
+        private const val CUSTOMER_EMAIL = "carissa@example.com"
+        private const val CUSTOMER_PHONE = "+15550102030"
+        private const val INVOICE_URL = "https://example.com/commercial-invoice.pdf"
+        private const val UNKNOWN_LABEL_ID = 999L
+        private const val WOO_SHIPMENT_ID = 7
         private const val ORDER_SITE_ID = 1
+        private const val MAX_CONCURRENT_LOOKUPS = 4
+        private const val SHARING_TIMEOUT_MS = 5_000L
     }
 
     private val analyticsTracker: AnalyticsTrackerWrapper = mock()
@@ -139,9 +170,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         on { getString(any()) } doAnswer { invocationOnMock -> invocationOnMock.arguments[0].toString() }
         on { getString(any(), any()) } doAnswer { invocationOnMock -> invocationOnMock.arguments[0].toString() }
     }
-    private val shippingLabelOnboardingRepository: ShippingLabelOnboardingRepository = mock {
-        on { shouldShowWcShippingBanner(any()) } doReturn false
-    }
     private val getShippingLabelSupport: GetShippingLabelSupport = mock {
         on { invoke() } doReturn ShippingLabelSupport.WCS_SUPPORTED
     }
@@ -156,13 +184,19 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
     private val orderProductMapper = OrderProductMapper()
     private val productDetailRepository: ProductDetailRepository = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val paymentReceiptHelper: PaymentReceiptHelper = mock {
         on { isReceiptAvailable(any()) }.thenReturn(false)
         on { getReceiptUrl(any()) }.thenReturn(Result.success("https://www.testname.com"))
     }
 
     private val order = OrderTestUtils.generateTestOrder(ORDER_ID)
+    private val customerOrder = order.copy(
+        customer = Order.Customer(
+            customerId = CUSTOMER_ID,
+            billingAddress = Address.EMPTY.copy(email = CUSTOMER_EMAIL, phone = CUSTOMER_PHONE),
+            shippingAddress = Address.EMPTY,
+        )
+    )
     private val orderInfo = OrderInfo(OrderTestUtils.generateTestOrder(ORDER_ID))
     private val orderStatus = OrderStatus(order.status.value, order.status.value)
     private val testOrderNotes = OrderTestUtils.generateTestOrderNotes(
@@ -188,7 +222,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         isCreateShippingLabelButtonVisible = false,
         isProductListVisible = true,
         isProductListMenuVisible = false,
-        wcShippingBannerVisible = false,
         isRefreshing = false,
         isOrderDetailSkeletonShown = false,
     )
@@ -196,6 +229,36 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     private val getOrderSubscriptions: GetOrderSubscriptions = mock()
 
     private val getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue = mock()
+    private val mapperResources: ResourceProvider = mock<ResourceProvider>().apply {
+        Mockito.lenient().`when`(getString(anyInt())).thenAnswer { it.arguments[0].toString() }
+        Mockito.lenient().`when`(getString(anyInt(), any())).thenAnswer { it.arguments[0].toString() }
+        Mockito.lenient().`when`(getString(anyInt(), any(), any())).thenAnswer { it.arguments[0].toString() }
+        Mockito.lenient().`when`(getQuantityString(anyInt(), anyInt(), anyOrNull(), anyOrNull()))
+            .thenAnswer { it.arguments[0].toString() }
+    }
+    private val mapperCurrencyFormatter: CurrencyFormatter = mock<CurrencyFormatter>().apply {
+        Mockito.lenient().`when`(buildBigDecimalFormatter(any())).thenReturn { amount: BigDecimal ->
+            amount.toPlainString()
+        }
+        Mockito.lenient().`when`(
+            formatCurrency(any<BigDecimal>(), any<String>(), any<Boolean>())
+        ).thenReturn("currency")
+    }
+    private val mapperDateFormatter: DateFormatter = mock<DateFormatter>().apply {
+        Mockito.lenient().`when`(formatMediumDate(any())).thenReturn("medium")
+        Mockito.lenient().`when`(formatTime(any<Date>())).thenReturn("time")
+    }
+    private val uiMapper = OrderDetailUiMapper(
+        resourceProvider = mapperResources,
+        currencyFormatter = mapperCurrencyFormatter,
+        dateFormatter = mapperDateFormatter,
+        paymentUiMapper = OrderDetailPaymentUiMapper(
+            resourceProvider = mapperResources,
+            dateFormatter = mapperDateFormatter,
+            refundsLineBuilder = OrderDetailRefundsLineBuilder(mapperResources),
+        ),
+    )
+    private val productImageMap: ProductImageMap = mock()
     private val refreshShippingMethods: RefreshShippingMethods = mock()
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch = mock()
     private val fetchMissingStateNames: FetchMissingStateNames = mock()
@@ -216,7 +279,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 selectedSite,
                 paymentsFlowTracker,
                 orderDetailTracker,
-                shippingLabelOnboardingRepository,
                 getShippingLabelSupport,
                 shippingLabelRepository,
                 shippingEligibilityDataStore,
@@ -224,13 +286,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
                 getOrderSubscriptions,
                 orderProductMapper,
                 productDetailRepository,
-                featureFlagRepository,
                 paymentReceiptHelper,
                 analyticsTracker,
                 refreshShippingMethods,
                 isStoreCurrencyMatch,
                 fetchMissingStateNames,
                 getShippingMethodsWithOtherValue,
+                uiMapper,
+                productImageMap,
             )
         )
     }
@@ -238,7 +301,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     @Before
     fun setup() {
         doReturn(true).whenever(networkStatus).isConnected()
-        doReturn(false).whenever(featureFlagRepository).isEnabled(any())
 
         val site = SiteModel().let {
             it.id = 1
@@ -278,16 +340,18 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(refunds).whenever(orderDetailRepository).getOrderRefunds(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        val state = states.last()
-        assertThat(state.refunds).isEqualTo(refunds)
-        assertThat(state.refundedProductsCount).isEqualTo(2)
-        assertThat(state.shippingLines).containsExactly(
-            refund.shippingLines.single().copy(total = BigDecimal("26.0"), totalTax = BigDecimal("6.0"))
+        val refundedItems = requireNotNull(requireNotNull(orderDetailContent()).refundedItems)
+        assertThat(refundedItems.refundedProductsText).isEqualTo("2")
+        assertThat(refundedItems.refundedShippingLines).containsExactly(
+            OrderDetailRefundedShippingLineUi(
+                methodTitle = refund.shippingLines.single().methodTitle,
+                formattedAmount = "-26.0",
+            )
         )
-        assertThat(state.isVisible).isTrue()
     }
 
     @Test
@@ -298,12 +362,18 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(listOf(refund)).whenever(orderDetailRepository).getOrderRefunds(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        assertThat(states.last().refundedProductsCount).isZero()
-        assertThat(states.last().shippingLines).isEqualTo(refund.shippingLines)
-        assertThat(states.last().isVisible).isTrue()
+        val refundedItems = requireNotNull(requireNotNull(orderDetailContent()).refundedItems)
+        assertThat(refundedItems.refundedProductsText).isNull()
+        assertThat(refundedItems.refundedShippingLines).containsExactly(
+            OrderDetailRefundedShippingLineUi(
+                methodTitle = refund.shippingLines.single().methodTitle,
+                formattedAmount = "-${refund.shippingLines.single().total.toPlainString()}",
+            )
+        )
     }
 
     @Test
@@ -312,12 +382,11 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(order).whenever(orderDetailRepository).getOrderById(any())
 
         // WHEN
-        val states = viewModel.orderRefunds.runAndCaptureValues { viewModel.start() }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         // THEN
-        assertThat(states.last().refundedProductsCount).isZero()
-        assertThat(states.last().shippingLines).isEmpty()
-        assertThat(states.last().isVisible).isFalse()
+        assertThat(requireNotNull(orderDetailContent()).refundedItems).isNull()
     }
 
     @Test
@@ -343,55 +412,23 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         var orderData: OrderDetailViewState? = null
         viewModel.viewStateData.observeForever { _, new -> orderData = new }
 
-        // order notes
-        val orderNotes = ArrayList<OrderNote>()
-        viewModel.orderNotes.observeForever {
-            it?.let {
-                orderNotes.clear()
-                orderNotes.addAll(it)
-            }
-        }
-
-        // order shipment Trackings
-        val shipmentTrackings = ArrayList<OrderShipmentTracking>()
-        viewModel.shipmentTrackings.observeForever {
-            it?.let {
-                shipmentTrackings.clear()
-                shipmentTrackings.addAll(it)
-            }
-        }
-
-        // product list should not be empty when shipping labels are not available and products are not refunded
-        val products = ArrayList<OrderProduct>()
-        viewModel.productList.observeForever {
-            it?.let { products.addAll(it) }
-        }
-
-        // refunds
-        val refunds = ArrayList<Refund>()
-        viewModel.orderRefunds.observeForever {
-            it?.let { refunds.addAll(it.refunds) }
-        }
-
-        // shipping Labels
-        val shippingLabels = ArrayList<ShippingLabelModel>()
-        viewModel.shippingLabels.observeForever { shippingLabelModelList ->
-            shippingLabelModelList?.let { shippingLabels.addAll(it) }
-        }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         viewModel.start()
 
         assertThat(orderData).isEqualTo(expectedViewState)
 
-        assertThat(orderNotes).isNotEmpty
-        assertThat(orderNotes).isEqualTo(testOrderNotes)
+        val content = requireNotNull(orderDetailContent())
+        assertThat(content.orderNotes.groups.flatMap { it.notes }.map { it.id })
+            .containsExactlyElementsOf(testOrderNotes.map { it.remoteNoteId })
 
-        assertThat(shipmentTrackings).isNotEmpty
-        assertThat(shipmentTrackings).isEqualTo(testOrderShipmentTrackings)
+        assertThat(content.shipmentTrackings?.items?.map { it.remoteTrackingId })
+            .containsExactlyElementsOf(testOrderShipmentTrackings.map { it.remoteTrackingId })
 
-        assertThat(products).isNotEmpty
-        assertThat(refunds).isEmpty()
-        assertThat(shippingLabels).isEmpty()
+        // product list should not be empty when shipping labels are not available and products are not refunded
+        assertThat(content.products?.items).isNotEmpty
+        assertThat(content.refundedItems).isNull()
+        assertThat(content.legacyShippingLabels).isEmpty()
     }
 
     @Test
@@ -633,20 +670,16 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).getOrderShippingLabels(any())
             doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).fetchOrderShippingLabels(any(), any())
 
-            val refunds = ArrayList<Refund>()
-            viewModel.orderRefunds.observeForever {
-                it?.let { refunds.addAll(it.refunds) }
-            }
-
             var areProductsVisible: Boolean? = null
             viewModel.viewStateData.observeForever { _, new ->
                 areProductsVisible = new.isProductListVisible
             }
 
+            backgroundScope.launch { viewModel.uiState.collect {} }
             viewModel.start()
 
             assertThat(areProductsVisible).isFalse
-            assertThat(refunds).isNotEmpty
+            assertThat(requireNotNull(orderDetailContent()).refundedItems).isNotNull
         }
 
     @Test
@@ -661,18 +694,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
 
             doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
-
-            val shippingLabels = ArrayList<ShippingLabelModel>()
-            viewModel.shippingLabels.observeForever { shippingLabelModelList ->
-                shippingLabelModelList?.let { shippingLabels.addAll(it) }
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             var isProductListMenuVisible: Boolean? = null
             viewModel.viewStateData.observeForever { _, new -> isProductListMenuVisible = new.isProductListMenuVisible }
 
             viewModel.start()
 
-            assertThat(shippingLabels).isNotEmpty
+            assertThat(orderDetailContent()?.legacyShippingLabels).isNotEmpty
             assertThat(isProductListMenuVisible).isTrue
         }
 
@@ -687,18 +716,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
 
             doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
-
-            val shippingLabels = ArrayList<ShippingLabelModel>()
-            viewModel.shippingLabels.observeForever { shippingLabelModelList ->
-                shippingLabelModelList?.let { shippingLabels.addAll(it) }
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             var isProductListMenuVisible: Boolean? = null
             viewModel.viewStateData.observeForever { _, new -> isProductListMenuVisible = new.isProductListMenuVisible }
 
             viewModel.start()
 
-            assertThat(shippingLabels).isEmpty()
+            assertThat(requireNotNull(orderDetailContent()).legacyShippingLabels).isEmpty()
             assertThat(isProductListMenuVisible).isFalse
         }
 
@@ -721,15 +746,11 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
             var orderData: OrderDetailViewState? = null
             viewModel.viewStateData.observeForever { _, new -> orderData = new }
-
-            val shippingLabels = ArrayList<ShippingLabelModel>()
-            viewModel.shippingLabels.observeForever { shippingLabelModelList ->
-                shippingLabelModelList?.let { shippingLabels.addAll(it) }
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             viewModel.start()
 
-            assertThat(shippingLabels).isNotEmpty
+            assertThat(orderDetailContent()?.legacyShippingLabels).isNotEmpty
             assertThat(orderData?.isShipmentTrackingAvailable).isFalse()
         }
 
@@ -749,11 +770,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(testOrderShipmentTrackings).whenever(orderDetailRepository).getOrderShipmentTrackings(any())
 
             doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).getOrderShippingLabels(any())
-
-            val shippingLabels = ArrayList<ShippingLabelModel>()
-            viewModel.shippingLabels.observeForever { shippingLabelModelList ->
-                shippingLabelModelList?.let { shippingLabels.addAll(it) }
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             var isCreateShippingLabelButtonVisible: Boolean? = null
             var isProductListMenuVisible: Boolean? = null
@@ -764,7 +781,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
             viewModel.start()
 
-            assertThat(shippingLabels).isEmpty()
+            assertThat(requireNotNull(orderDetailContent()).legacyShippingLabels).isEmpty()
             assertThat(isCreateShippingLabelButtonVisible).isFalse
             assertThat(isProductListMenuVisible).isFalse
         }
@@ -936,17 +953,15 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).getOrderShippingLabels(any())
         doReturn(emptyList<ShippingLabel>()).whenever(orderDetailRepository).fetchOrderShippingLabels(any(), any())
 
-        var orderShipmentTrackings = emptyList<OrderShipmentTracking>()
-        viewModel.shipmentTrackings.observeForever {
-            it?.let { orderShipmentTrackings = it }
-        }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         viewModel.start()
         viewModel.onNewShipmentTrackingAdded(shipmentTracking)
 
         // (1) when order is loaded (2) after order is fetched (3) after shipment tracking is added
         verify(orderDetailRepository, times(3)).getOrderShipmentTrackings(any())
-        assertThat(orderShipmentTrackings).isEqualTo(addedShipmentTrackings)
+        assertThat(orderDetailContent()?.shipmentTrackings?.items?.map { it.remoteTrackingId })
+            .containsExactlyElementsOf(addedShipmentTrackings.map { it.remoteTrackingId })
     }
 
     @Test
@@ -997,12 +1012,12 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         viewModel.viewStateData.observeForever { _, new ->
             isCreateShippingLabelButtonVisible = new.isCreateShippingLabelButtonVisible
         }
-        val shipments = viewModel.wooShippingShipments.runAndCaptureValues {
-            viewModel.start()
-        }
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.start()
 
         assertThat(isCreateShippingLabelButtonVisible).isFalse()
-        assertThat(shipments.last()).containsExactly(shipment)
+        assertThat(requireNotNull(orderDetailContent()).wooShippingShipments.map { it.localId })
+            .containsExactly(shipment.localId)
         verify(shippingLabelRepository).fetchShippingEligibility(selectedSite.get(), ORDER_ID)
         verify(getWooShippingShipments, times(2)).invoke(unpaidCashOrder)
         verify(getShippingLabelSupport).invoke()
@@ -1021,11 +1036,10 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             whenever(orderDetailRepository.fetchOrderById(any())).doReturn(order)
             whenever(orderDetailRepository.fetchOrderNotes(ORDER_ID)).doReturn(true)
 
-            val shipments = viewModel.wooShippingShipments.runAndCaptureValues {
-                viewModel.start()
-            }
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
 
-            assertThat(shipments.last()).isEmpty()
+            assertThat(requireNotNull(orderDetailContent()).wooShippingShipments).isEmpty()
             verify(shippingEligibilityDataStore, times(2)).observeEligibility(ORDER_ID)
             verify(orderDetailTracker, never()).trackOrderEligibleForShippingLabelCreation(any(), any())
         }
@@ -1629,10 +1643,29 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             viewModel.start()
 
             // When
-            viewModel.onViewOrderedAddonButtonTapped(order.items[0])
+            viewModel.onViewOrderedAddonButtonTapped(order.items[0].itemId)
 
             // Then
             verify(orderDetailTracker).trackViewAddonsTapped()
+        }
+
+    @Test
+    fun `when user taps add order note button, then event is tracked and add note screen opens`() =
+        testBlocking {
+            // Given
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+            viewModel.start()
+
+            // When
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onAddOrderNoteClicked()
+            }.last()
+
+            // Then
+            verify(orderDetailTracker).trackAddOrderNoteTapped()
+            assertThat(event).isEqualTo(AddOrderNote(orderId = order.id, orderNumber = order.number))
         }
 
     @Test
@@ -2093,11 +2126,13 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.getOrderAttributionInfo(ORDER_ID)).thenReturn(attribution)
 
         createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
 
-        val attributionState = viewModel.orderAttributionInfo.getOrAwaitValue()
+        val attributionState = requireNotNull(requireNotNull(orderDetailContent()).attribution)
 
-        assertThat(attributionState).isEqualTo(attribution)
+        assertThat(attributionState.sourceType).isEqualTo(attribution.sourceType)
+        assertThat(attributionState.source).isEqualTo(attribution.source)
     }
 
     @Test
@@ -2113,15 +2148,15 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
 
         createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
 
-        val fieldsState = viewModel.additionalCheckoutFields.value
-
-        assertThat(fieldsState).isEqualTo(fields)
+        assertThat(requireNotNull(orderDetailContent()).otherAdditionalCheckoutFields)
+            .containsExactlyElementsOf(fields.other)
     }
 
     @Test
-    fun `given fields were loaded, when refresh returns no fields, then state becomes null`() = testBlocking {
+    fun `given fields were loaded, when refresh returns no fields, then billing fields are cleared`() = testBlocking {
         val fields = AdditionalCheckoutFields(
             billing = listOf(AdditionalCheckoutField("VAT number", "PL123")),
             shipping = emptyList(),
@@ -2131,13 +2166,15 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         whenever(orderDetailRepository.fetchOrderById(any())).thenReturn(order)
         whenever(orderDetailRepository.fetchOrderNotes(any())).thenReturn(true)
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(fields)
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.start()
-        assertThat(viewModel.additionalCheckoutFields.value).isEqualTo(fields)
+        assertThat(requireNotNull(orderDetailContent()).customer.billingCheckoutFields)
+            .containsExactlyElementsOf(fields.billing)
 
         whenever(orderDetailRepository.getAdditionalCheckoutFields(ORDER_ID)).thenReturn(null)
         viewModel.onRefreshRequested()
 
-        assertThat(viewModel.additionalCheckoutFields.value).isNull()
+        assertThat(requireNotNull(orderDetailContent()).customer.billingCheckoutFields).isEmpty()
     }
 
     @Test
@@ -2239,23 +2276,16 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
-            val details = shippingLineDetails?.firstOrNull { it.shippingMethod?.title == shippingMethod.title }
-            assertThat(details).isNotNull
+            assertThat(shippingLines.map { it.methodName }).contains(shippingMethod.title)
             verify(refreshShippingMethods, never()).invoke()
         }
 
@@ -2290,20 +2320,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
             verify(refreshShippingMethods).invoke()
         }
@@ -2339,20 +2363,14 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             doReturn(flowOf(shippingMethods, shippingMethods)).whenever(getShippingMethodsWithOtherValue).invoke()
 
             createViewModel()
-
-            viewModel.start()
-
-            var shippingLineDetails: List<ShippingLineDetails>? = null
+            backgroundScope.launch { viewModel.uiState.collect {} }
 
             // When
-            viewModel.viewStateData.observeForever { _, _ -> }
-            viewModel.shippingLineList.observeForever { shippingLines ->
-                shippingLineDetails = shippingLines
-            }
+            viewModel.start()
 
             // Then
-            assertThat(shippingLineDetails).isNotNull
-            assertThat(shippingLineDetails?.size).isEqualTo(testOrder.shippingLines.size)
+            val shippingLines = requireNotNull(orderDetailContent()).shippingLines
+            assertThat(shippingLines).hasSize(testOrder.shippingLines.size)
 
             verify(refreshShippingMethods).invoke()
         }
@@ -2397,7 +2415,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         val order = order.copy(shippingLines = shippingLines)
 
         doReturn(order).whenever(orderDetailRepository).getOrderById(any())
-        doReturn(flowOf(emptyList<ShippingMethod>())).whenever(getShippingMethodsWithOtherValue).invoke()
 
         doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
         doReturn(testOrderNotes).whenever(orderDetailRepository).getOrderNotes(any())
@@ -2520,4 +2537,621 @@ class OrderDetailViewModelTest : BaseUnitTest() {
 
         verify(shippingLabelRepository, never()).fetchConfig(selectedSite.get(), ORDER_ID)
     }
+
+    @Test
+    fun `given the order is loaded, when uiState is collected, then screen state is Content`() = testBlocking {
+        doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+        createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.start()
+
+        assertThat(viewModel.uiState.value.screenState).isInstanceOf(OrderDetailScreenState.Content::class.java)
+    }
+
+    @Test
+    fun `given the order is not cached and offline, when uiState is collected, then screen state is None`() =
+        testBlocking {
+            doReturn(false).whenever(networkStatus).isConnected()
+            doReturn(null).whenever(orderDetailRepository).getOrderById(any())
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            assertThat(viewModel.uiState.value.screenState).isEqualTo(OrderDetailScreenState.None)
+        }
+
+    @Test
+    fun `given shipping methods are not cached, when the order is shown, then refresh runs once`() = testBlocking {
+        doReturn(orderWithUncachedShippingLine()).whenever(orderDetailRepository).getOrderById(any())
+        doReturn(flowOf(emptyList<ShippingMethod>())).whenever(getShippingMethodsWithOtherValue).invoke()
+        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+        createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.start()
+
+        verify(refreshShippingMethods, times(1)).invoke()
+    }
+
+    @Test
+    fun `given shipping methods are cached, when the fetched order adds an uncached one, then refresh runs once`() =
+        testBlocking {
+            val fetchedOrder = orderWithUncachedShippingLine()
+            val cachedLine = fetchedOrder.shippingLines.first().copy(itemId = 100L, methodId = "cached_method")
+            val cachedOrder = fetchedOrder.copy(shippingLines = listOf(cachedLine))
+            doReturn(cachedOrder).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(fetchedOrder).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            doReturn(flowOf(listOf(ShippingMethod(id = "cached_method", title = "Cached"))))
+                .whenever(getShippingMethodsWithOtherValue).invoke()
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            verify(refreshShippingMethods, times(1)).invoke()
+        }
+
+    @Test
+    fun `given a shipping methods refresh is running, when the order is shown, then details still display`() =
+        testBlocking {
+            doReturn(orderWithUncachedShippingLine()).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(flowOf(emptyList<ShippingMethod>())).whenever(getShippingMethodsWithOtherValue).invoke()
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            whenever(refreshShippingMethods.invoke()).doSuspendableAnswer { awaitCancellation() }
+            createViewModel()
+
+            viewModel.start()
+
+            assertThat(currentViewStateValue?.orderInfo?.order).isNotNull
+            assertThat(currentViewStateValue?.isProductListVisible).isTrue()
+        }
+
+    @Test
+    fun `given addons are enabled and the item gains addons on refresh, when uiState is collected, then hasAddons flips`() =
+        testBlocking {
+            val item = simpleItem(itemId = 1, productId = 10)
+            doReturn(order.copy(items = listOf(item))).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            whenever(appPrefsWrapper.isProductAddonsEnabled).thenReturn(true)
+            doReturn(false, true).whenever(addonsRepository).containsAddonsFrom(any())
+            createViewModel()
+            val addonFlags = mutableListOf<Boolean>()
+            backgroundScope.launch {
+                viewModel.uiState.collect { state -> firstProductHasAddons(state)?.let { addonFlags.add(it) } }
+            }
+
+            viewModel.start()
+            viewModel.onRefreshRequested()
+
+            assertThat(addonFlags).containsSubsequence(false, true)
+            assertThat(addonFlags.last()).isTrue()
+        }
+
+    @Test
+    fun `given addons are disabled, when the item reports addons, then hasAddons stays false`() = testBlocking {
+        val item = simpleItem(itemId = 1, productId = 10)
+        doReturn(order.copy(items = listOf(item))).whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+        whenever(appPrefsWrapper.isProductAddonsEnabled).thenReturn(false)
+        doReturn(true).whenever(addonsRepository).containsAddonsFrom(any())
+        createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.start()
+
+        assertThat(productRows().single().hasAddons).isFalse()
+    }
+
+    @Test
+    fun `given product images resolve at different times, when uiState is collected, then they emit as they arrive`() =
+        testBlocking {
+            val gate = CompletableDeferred<Unit>()
+            val first = simpleItem(itemId = 1, productId = 10)
+            val second = simpleItem(itemId = 2, productId = 20)
+            doReturn(order.copy(items = listOf(first, second))).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            whenever(productImageMap.get(10L)).doReturn("https://img/10")
+            whenever(productImageMap.get(20L)).doSuspendableAnswer {
+                gate.await()
+                "https://img/20"
+            }
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            assertThat(productRows().map { it.imageUrl }).containsExactly("https://img/10", null)
+
+            gate.complete(Unit)
+
+            assertThat(productRows().map { it.imageUrl }).containsExactly("https://img/10", "https://img/20")
+        }
+
+    @Test
+    fun `given six uncached product images, when uiState is collected, then at most four lookups run at once`() =
+        testBlocking {
+            val gates = (1L..6L).associateWith { CompletableDeferred<Unit>() }
+            val inFlight = AtomicInteger(0)
+            val maxInFlight = AtomicInteger(0)
+            doReturn(order.copy(items = (1L..6L).map { simpleItem(itemId = it, productId = it * 10) }))
+                .whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            gates.forEach { (id, gate) ->
+                whenever(productImageMap.get(id * 10)).doSuspendableAnswer {
+                    maxInFlight.accumulateAndGet(inFlight.incrementAndGet()) { a, b -> maxOf(a, b) }
+                    gate.await()
+                    inFlight.decrementAndGet()
+                    "https://img/$id"
+                }
+            }
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            assertThat(maxInFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+            assertThat(inFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+
+            gates.values.forEach { it.complete(Unit) }
+
+            assertThat(maxInFlight.get()).isEqualTo(MAX_CONCURRENT_LOOKUPS)
+            assertThat(productRows().map { it.imageUrl }).containsExactly(
+                "https://img/1",
+                "https://img/2",
+                "https://img/3",
+                "https://img/4",
+                "https://img/5",
+                "https://img/6",
+            )
+        }
+
+    @Test
+    fun `given lookups queued behind the limit, when uiState collection is cancelled, then they never start`() =
+        testBlocking {
+            val gate = CompletableDeferred<Unit>()
+            doReturn(order.copy(items = (1L..6L).map { simpleItem(itemId = it, productId = it * 10) }))
+                .whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            (1L..6L).forEach { id ->
+                whenever(productImageMap.get(id * 10)).doSuspendableAnswer {
+                    gate.await()
+                    "https://img/$id"
+                }
+            }
+            createViewModel()
+            val collection = backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
+            verify(productImageMap, times(MAX_CONCURRENT_LOOKUPS)).get(any())
+
+            collection.cancel()
+            advanceTimeBy(SHARING_TIMEOUT_MS + 1)
+            gate.complete(Unit)
+            runCurrent()
+
+            verify(productImageMap, never()).get(50L)
+            verify(productImageMap, never()).get(60L)
+        }
+
+    @Test
+    fun `given subscriptions are shown on start and refresh, when both run, then the shown event tracks once`() =
+        testBlocking {
+            val subscriptions = WooCommerceStore.WooPlugin.WOO_SUBSCRIPTIONS.pluginName
+            pluginsInfo[subscriptions] = WooPlugin(isInstalled = true, isActive = true, version = "1.0.0")
+            val subscription = Subscription(
+                id = 1L,
+                status = Subscription.Status.Active,
+                billingPeriod = SubscriptionPeriod.Month,
+                billingInterval = 1,
+                total = BigDecimal.TEN,
+                startDate = LocalDate.of(2026, 1, 1),
+                endDate = null,
+                currency = "USD",
+            )
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(listOf(subscription)).whenever(getOrderSubscriptions).invoke(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            createViewModel()
+
+            viewModel.start()
+            viewModel.onRefreshRequested()
+
+            verify(orderDetailTracker, times(1)).trackOrderDetailsSubscriptionsShown()
+        }
+
+    @Test
+    fun `given a full refund leaves no visible products, when the order reloads, then AI thank you note hides`() =
+        testBlocking {
+            val atomicSite = SiteModel().apply {
+                id = 1
+                siteId = 1
+                selfHostedSiteId = 1
+                name = "https://www.testname.com"
+                setIsWPComAtomic(true)
+            }
+            doReturn(atomicSite).whenever(selectedSite).getIfExists()
+            val completedOrder = order.copy(status = Order.Status.Completed, items = listOf(simpleItem(1, 10)))
+            doReturn(completedOrder).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            createViewModel()
+            viewModel.start()
+            assertThat(currentViewStateValue?.isAIThankYouNoteButtonShown).isTrue()
+
+            doReturn(listOf(fullRefundOf(productId = 10L, orderItemId = 1L)))
+                .whenever(orderDetailRepository).getOrderRefunds(any())
+            viewModel.onOrderItemRefunded()
+
+            assertThat(currentViewStateValue?.isAIThankYouNoteButtonShown).isFalse()
+        }
+
+    @Test
+    fun `given a product image is pending, when an unrelated order note is added, then the lookup is not repeated`() =
+        testBlocking {
+            doReturn(order.copy(items = listOf(simpleItem(itemId = 1, productId = 10))))
+                .whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            whenever(productImageMap.get(10L)).thenReturn(null)
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
+            val invocationsBeforeNote = mockingDetails(productImageMap).invocations.size
+
+            viewModel.onNewOrderNoteAdded(OrderNote(remoteNoteId = 9, isCustomerNote = false, note = "note"))
+
+            assertThat(mockingDetails(productImageMap).invocations.size).isEqualTo(invocationsBeforeNote)
+        }
+
+    @Test
+    fun `given an image lookup returned null, when the order refreshes, then only that lookup is retried`() =
+        testBlocking {
+            doReturn(
+                order.copy(
+                    items = listOf(simpleItem(itemId = 1, productId = 10), simpleItem(itemId = 2, productId = 20))
+                )
+            ).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            whenever(productImageMap.get(10L)).thenReturn(null, "https://img/10")
+            whenever(productImageMap.get(20L)).thenReturn("https://img/20")
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            viewModel.start()
+            assertThat(productRows().map { it.imageUrl }).containsExactly(null, "https://img/20")
+
+            viewModel.onRefreshRequested()
+
+            assertThat(productRows().map { it.imageUrl }).containsExactly("https://img/10", "https://img/20")
+            verify(productImageMap, times(2)).get(10L)
+            verify(productImageMap, times(1)).get(20L)
+        }
+
+    @Test
+    fun `given a legacy shipping label product, when uiState is collected, then its image resolves`() = testBlocking {
+        doReturn(order.copy(items = listOf(simpleItem(itemId = 1, productId = 10))))
+            .whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+        doReturn(OrderTestUtils.generateShippingLabels(1).map { it.copy(productIds = listOf(10L)) })
+            .whenever(orderDetailRepository).getOrderShippingLabels(any())
+        whenever(productImageMap.get(10L)).thenReturn("https://img/label")
+        createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.start()
+
+        val label = viewModel.uiState.value.let { state ->
+            (state.screenState as OrderDetailScreenState.Content).sections.legacyShippingLabels.single()
+        } as OrderDetailShippingLabelUi.PurchasedLabel
+        assertThat(label.products.single().imageUrl).isEqualTo("https://img/label")
+    }
+
+    @Test
+    fun `given the order is not cached, when the fetch is pending, then screen state is Loading until it completes`() =
+        testBlocking {
+            val gate = CompletableDeferred<Unit>()
+            whenever(orderDetailRepository.fetchOrderById(any())).doSuspendableAnswer {
+                gate.await()
+                order
+            }
+            doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+            createViewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+            assertThat(viewModel.uiState.value.screenState).isEqualTo(OrderDetailScreenState.Loading)
+
+            gate.complete(Unit)
+
+            assertThat(viewModel.uiState.value.screenState)
+                .isInstanceOf(OrderDetailScreenState.Content::class.java)
+        }
+
+    @Test
+    fun `given a legacy label with a blank customs invoice, when print customs form clicked, then nothing is shown`() =
+        testBlocking {
+            stubLegacyShippingLabels(OrderTestUtils.generateShippingLabels(1))
+            val events = collectEvents()
+            viewModel.start()
+
+            viewModel.onPrintCustomsFormClicked(labelId = OrderTestUtils.generateShippingLabels(1).first().id)
+
+            assertThat(events.filterIsInstance<ViewPrintCustomsForm>()).isEmpty()
+        }
+
+    @Test
+    fun `given a legacy label with a customs invoice, when print customs form clicked, then the invoice is shown`() =
+        testBlocking {
+            val labels = OrderTestUtils.generateShippingLabels(1).map { it.copy(commercialInvoiceUrl = INVOICE_URL) }
+            stubLegacyShippingLabels(labels)
+            val events = collectEvents()
+            viewModel.start()
+
+            viewModel.onPrintCustomsFormClicked(labelId = labels.first().id)
+
+            assertThat(events.filterIsInstance<ViewPrintCustomsForm>())
+                .containsExactly(ViewPrintCustomsForm(listOf(INVOICE_URL), isReprint = true))
+        }
+
+    @Test
+    fun `given no legacy label matches, when print customs form clicked, then no customs form is shown`() =
+        testBlocking {
+            stubLegacyShippingLabels(
+                OrderTestUtils.generateShippingLabels(1).map { it.copy(commercialInvoiceUrl = INVOICE_URL) }
+            )
+            val events = collectEvents()
+            viewModel.start()
+
+            viewModel.onPrintCustomsFormClicked(labelId = UNKNOWN_LABEL_ID)
+
+            assertThat(events.filterIsInstance<ViewPrintCustomsForm>()).isEmpty()
+        }
+
+    @Test
+    fun `given a purchased woo shipping label, when view label clicked, then the label creation flow opens with its shipment id`() =
+        testBlocking {
+            val purchasedShipment = ShippingLabelSampleData.getShippingLabelUIModel(purchased = true)
+            val shipment = purchasedShipment.copy(
+                label = purchasedShipment.label?.copy(shipmentId = WOO_SHIPMENT_ID.toString())
+            )
+            stubWooShippingShipments(listOf(shipment))
+            val events = collectEvents()
+            viewModel.start()
+
+            viewModel.onViewShippingLabelClicked(shipment.localId)
+
+            assertThat(events.filterIsInstance<StartWooShippingLabelCreationFlow>()).containsExactly(
+                StartWooShippingLabelCreationFlow(orderId = ORDER_ID, shipmentId = WOO_SHIPMENT_ID)
+            )
+        }
+
+    @Test
+    fun `given a woo shipping shipment without a label, when view label clicked, then no flow opens`() = testBlocking {
+        val shipment = ShippingLabelSampleData.getShippingLabelUIModel().copy(label = null)
+        stubWooShippingShipments(listOf(shipment))
+        val events = collectEvents()
+        viewModel.start()
+
+        viewModel.onViewShippingLabelClicked(shipment.localId)
+
+        assertThat(events.filterIsInstance<StartWooShippingLabelCreationFlow>()).isEmpty()
+    }
+
+    @Test
+    fun `when view addons is tapped for an item, then addons are shown for that item and product`() = testBlocking {
+        doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+        doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+        val item = order.items.first()
+        val events = collectEvents()
+        viewModel.start()
+
+        viewModel.onViewOrderedAddonButtonTapped(item.itemId)
+
+        assertThat(events.filterIsInstance<ViewOrderedAddons>())
+            .containsExactly(ViewOrderedAddons(ORDER_ID, item.itemId, item.productId))
+        verify(orderDetailTracker).trackViewAddonsTapped()
+    }
+
+    @Test
+    fun `when edit customer note is tapped, then the note editor opens`() = testBlocking {
+        startWithCustomerOrder()
+        val events = collectEvents()
+
+        viewModel.onEditCustomerNoteClicked()
+
+        assertThat(events.filterIsInstance<EditCustomerNote>()).containsExactly(EditCustomerNote(ORDER_ID))
+    }
+
+    @Test
+    fun `when edit shipping address is tapped, then the shipping address editor opens`() = testBlocking {
+        startWithCustomerOrder()
+        val events = collectEvents()
+
+        viewModel.onEditShippingAddressClicked()
+
+        assertThat(events.filterIsInstance<EditShippingAddress>())
+            .containsExactly(EditShippingAddress(customerOrder.shippingAddress))
+    }
+
+    @Test
+    fun `when edit billing address is tapped, then the billing address editor opens`() = testBlocking {
+        startWithCustomerOrder()
+        val events = collectEvents()
+
+        viewModel.onEditBillingAddressClicked()
+
+        assertThat(events.filterIsInstance<EditBillingAddress>())
+            .containsExactly(EditBillingAddress(customerOrder.billingAddress))
+    }
+
+    @Test
+    fun `when billing expansion changes, then the expansion is tracked`() {
+        viewModel.onBillingExpandedChanged(true)
+        viewModel.onBillingExpandedChanged(false)
+
+        verify(orderDetailTracker).trackCustomerBillingExpanded(true)
+        verify(orderDetailTracker).trackCustomerBillingExpanded(false)
+    }
+
+    @Test
+    fun `when the customer email is tapped, then the email is tracked and the email action is triggered`() =
+        testBlocking {
+            startWithCustomerOrder()
+            val events = collectEvents()
+
+            viewModel.onEmailCustomerClicked()
+
+            verify(orderDetailTracker).trackCustomerEmailTapped()
+            assertThat(events.filterIsInstance<OrderDetailViewModel.CustomerAction.EmailCustomer>())
+                .containsExactly(OrderDetailViewModel.CustomerAction.EmailCustomer(customerOrder, CUSTOMER_EMAIL))
+        }
+
+    @Test
+    fun `given the customer has no email, when the email is tapped, then nothing is tracked or triggered`() =
+        testBlocking {
+            doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+            doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+            doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+            viewModel.start()
+            val events = collectEvents()
+
+            viewModel.onEmailCustomerClicked()
+
+            verify(orderDetailTracker, never()).trackCustomerEmailTapped()
+            assertThat(events.filterIsInstance<OrderDetailViewModel.CustomerAction.EmailCustomer>()).isEmpty()
+        }
+
+    @Test
+    fun `when the customer phone options are tapped, then each option is tracked and triggers its action`() =
+        testBlocking {
+            startWithCustomerOrder()
+            val events = collectEvents()
+
+            viewModel.onCallCustomerClicked()
+            viewModel.onMessageCustomerClicked()
+            viewModel.onWhatsAppCustomerClicked()
+            viewModel.onTelegramCustomerClicked()
+
+            verify(orderDetailTracker).trackCustomerPhoneOptionTapped(PhoneContactOption.CALL)
+            verify(orderDetailTracker).trackCustomerPhoneOptionTapped(PhoneContactOption.SMS)
+            verify(orderDetailTracker).trackCustomerPhoneOptionTapped(PhoneContactOption.WHATSAPP)
+            verify(orderDetailTracker).trackCustomerPhoneOptionTapped(PhoneContactOption.TELEGRAM)
+            assertThat(events.filterIsInstance<OrderDetailViewModel.CustomerAction>()).containsExactly(
+                OrderDetailViewModel.CustomerAction.CallCustomer(customerOrder, CUSTOMER_PHONE),
+                OrderDetailViewModel.CustomerAction.SmsCustomer(customerOrder, CUSTOMER_PHONE),
+                OrderDetailViewModel.CustomerAction.OpenWhatsApp(CUSTOMER_PHONE),
+                OrderDetailViewModel.CustomerAction.OpenTelegram(CUSTOMER_PHONE),
+            )
+        }
+
+    @Test
+    fun `when the customer has an account, then view customer orders triggers the filter action`() = testBlocking {
+        startWithCustomerOrder()
+        val events = collectEvents()
+
+        viewModel.onViewCustomerOrdersClicked()
+
+        assertThat(events.filterIsInstance<OrderDetailViewModel.CustomerAction.ViewCustomerOrders>())
+            .containsExactly(OrderDetailViewModel.CustomerAction.ViewCustomerOrders(CUSTOMER_ID))
+    }
+
+    @Test
+    fun `when the order product is tapped, then the product tap is tracked`() {
+        viewModel.onProductTapped()
+
+        verify(orderDetailTracker).trackOrderProductTapped()
+    }
+
+    @Test
+    fun `when the tracking number is copied, then the copy is tracked`() {
+        viewModel.onCopyTrackingNumberClicked()
+
+        verify(orderDetailTracker).trackShipmentTrackingCopy()
+    }
+
+    @Test
+    fun `when the shipment is tracked, then the track action is tracked`() {
+        viewModel.onTrackShipmentClicked()
+
+        verify(orderDetailTracker).trackShipmentTrackingTrack()
+    }
+
+    private fun collectEvents(): MutableList<MultiLiveEvent.Event> {
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        viewModel.event.observeForever { events.add(it) }
+        return events
+    }
+
+    private suspend fun stubLegacyShippingLabels(labels: List<ShippingLabel>) {
+        whenever(getShippingLabelSupport()).doReturn(ShippingLabelSupport.WCS_SUPPORTED)
+        whenever(orderDetailRepository.isOrderEligibleForSLCreation(any())).doReturn(true)
+        whenever(orderDetailRepository.getOrderShippingLabels(any())).doReturn(labels)
+        doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
+    }
+
+    private suspend fun stubWooShippingShipments(shipments: List<ShipmentUIModel>) {
+        whenever(getShippingLabelSupport()).doReturn(ShippingLabelSupport.WC_SHIPPING_SUPPORTED)
+        whenever(getWooShippingShipments.invoke(any())).doReturn(shipments)
+        whenever(shippingEligibilityDataStore.observeEligibility(any())).doReturn(flowOf(true))
+        whenever(shippingLabelRepository.fetchShippingEligibility(selectedSite.get(), ORDER_ID))
+            .doReturn(WooResult(EligibilityResponse(isEligible = true)))
+        doReturn(order).whenever(orderDetailRepository).getOrderById(any())
+        doReturn(order).whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+    }
+
+    private suspend fun startWithCustomerOrder() {
+        doReturn(customerOrder).whenever(orderDetailRepository).getOrderById(any())
+        doReturn(customerOrder).whenever(orderDetailRepository).fetchOrderById(any())
+        doReturn(false).whenever(orderDetailRepository).fetchOrderNotes(any())
+        viewModel.start()
+    }
+
+    private fun simpleItem(itemId: Long, productId: Long) = Order.Item.EMPTY.copy(
+        itemId = itemId,
+        productId = productId,
+        name = "Item $itemId",
+        price = BigDecimal.TEN,
+        total = BigDecimal.TEN,
+        quantity = 1f,
+        attributesList = emptyList(),
+    )
+
+    private fun orderWithUncachedShippingLine() = order.copy(
+        shippingLines = listOf(
+            Order.ShippingLine(
+                itemId = 1,
+                methodId = "flat_rate",
+                methodTitle = "Flat rate",
+                totalTax = BigDecimal.ZERO,
+                total = BigDecimal.TEN,
+                taxes = emptyList(),
+            )
+        )
+    )
+
+    private fun fullRefundOf(productId: Long, orderItemId: Long) = Refund(
+        id = 1L,
+        dateCreated = Date(),
+        amount = BigDecimal.TEN,
+        reason = null,
+        automaticGatewayRefund = false,
+        items = listOf(Refund.Item(productId = productId, quantity = 1, orderItemId = orderItemId)),
+        shippingLines = emptyList(),
+        feeLines = emptyList(),
+    )
+
+    private fun orderDetailContent() =
+        (viewModel.uiState.value.screenState as? OrderDetailScreenState.Content)?.sections
+
+    private fun productRows() = (viewModel.uiState.value.screenState as OrderDetailScreenState.Content)
+        .sections.products.let { requireNotNull(it) }.items.map { (it as OrderDetailProductRowUi.Simple).item }
+
+    private fun firstProductHasAddons(state: OrderDetailUiState): Boolean? =
+        (
+            (state.screenState as? OrderDetailScreenState.Content)?.sections?.products?.items?.firstOrNull()
+                as? OrderDetailProductRowUi.Simple
+            )?.item?.hasAddons
 }

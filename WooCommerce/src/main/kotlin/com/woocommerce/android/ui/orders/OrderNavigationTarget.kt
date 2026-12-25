@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.orders
 
+import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.shippinglabels.ShippingLabelPaperSizeSelectorDialog.ShippingLabelPaperSize
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam
@@ -80,4 +81,7 @@ sealed class OrderNavigationTarget : Event() {
     data class ViewCustomFields(val orderId: Long) : OrderNavigationTarget()
     data class AIThankYouNote(val customerName: String, val productName: String, val productDescription: String?) :
         OrderNavigationTarget()
+    data class EditCustomerNote(val orderId: Long) : OrderNavigationTarget()
+    data class EditShippingAddress(val storedAddress: Address) : OrderNavigationTarget()
+    data class EditBillingAddress(val storedAddress: Address) : OrderNavigationTarget()
 }

@@ -104,6 +104,15 @@ sealed class SubscriptionPeriod(val value: String) : Parcelable {
         }
     }
 
+    fun formatWithInterval(resourceProvider: ResourceProvider, interval: Int): String {
+        val periodText = getPeriodString(resourceProvider, interval)
+        return if (interval == 1) {
+            resourceProvider.getString(R.string.subscription_period_interval_single, periodText)
+        } else {
+            resourceProvider.getString(R.string.subscription_period_interval_multiple, interval, periodText)
+        }
+    }
+
     fun formatWithInterval(context: Context, interval: Int): String {
         val periodText = getPeriodString(context, interval)
         return if (interval == 1) {

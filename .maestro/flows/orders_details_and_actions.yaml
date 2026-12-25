@@ -12,7 +12,7 @@
 #   - Can add an order note via the "Add a note" row (private by default)
 #   - Returns to orders list cleanly
 #
-# Uses the exact resource IDs from order_detail_note_list.xml
+# Uses the exact test tags from OrderDetailTestTags.kt
 # (noteList_addNoteContainer, notesList_notes) and menu_add.xml
 # (menu_add) to avoid ambiguous text matches that can collide with the
 # "Add note" button in the order creation flow.
@@ -235,8 +235,8 @@ tags:
 
 # ── Add an order note ────────────────────────────────────────────────
 # Use the addNoteContainer ID directly — more robust than matching the
-# "Add a note" text which is not tagged as clickable (the outer
-# LinearLayout handles the click).
+# "Add a note" text. The tagged element is the clickable WooCell in
+# OrderDetailNotesSection, so the tap lands on the row itself.
 - scrollUntilVisible:
     element:
       id: "noteList_addNoteContainer"

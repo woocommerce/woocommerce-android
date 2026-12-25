@@ -13,7 +13,7 @@ doc defines the technical boundaries that support that rollout.
   module, not `:libs:commons`.
 - The first rollout wave migrates Dashboard, Products, Orders, More, and top Product Detail.
 - Product Detail launched child flows remain out of scope for the first wave.
-- Order Detail is postponed and remains on its existing XML and legacy Compose implementation.
+- Order Detail top surface is migrated to one design-system Compose screen (WOOMOB-5124).
 - Design-system components are adopted deliberately. Existing screens keep their current behavior and
   styling until migrated or until the legacy theme convergence phase touches safe color/chrome tokens.
 - Figma is the design-intent source of truth. Android owns the runtime API contract.

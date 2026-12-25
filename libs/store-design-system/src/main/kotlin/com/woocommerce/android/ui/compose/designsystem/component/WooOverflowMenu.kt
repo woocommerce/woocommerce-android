@@ -35,15 +35,35 @@ fun WooOverflowMenu(
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
+    WooOverflowMenu(
+        isExpanded = isExpanded,
+        onExpandedChange = { isExpanded = it },
+        trigger = trigger,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/**
+ * [WooOverflowMenu] whose caller owns the open state, for menus that something other than [trigger] can also open.
+ */
+@Composable
+fun WooOverflowMenu(
+    isExpanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    trigger: @Composable (onClick: () -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
+) {
     Box(modifier = modifier) {
-        trigger { isExpanded = true }
+        trigger { onExpandedChange(true) }
         DropdownMenu(
             expanded = isExpanded,
-            onDismissRequest = { isExpanded = false },
+            onDismissRequest = { onExpandedChange(false) },
             containerColor = WooTheme.colors.surface.default,
             border = BorderStroke(WooTheme.stroke.regular, WooTheme.colors.outlineVariant),
         ) {
-            content { isExpanded = false }
+            content { onExpandedChange(false) }
         }
     }
 }
