@@ -45,6 +45,7 @@
 - [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
 - [*] [POS] Switches that are off no longer look disabled [https://github.com/woocommerce/woocommerce-android/pull/17175]
+- [*] [POS] Loading indicators have the same size on all screens, and Mark order as paid shows one while the order loads [https://github.com/woocommerce/woocommerce-android/pull/17177]
 
 
 26.3
