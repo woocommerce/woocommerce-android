@@ -247,9 +247,6 @@ fun WooPosIssueRefundScreen(
                         onEvent = onStepEvent,
                         onConnectReaderClicked = handleConnectReader,
                         onNavigationEvent = onChildNavigationEvent,
-                        contentInsetsModifier = Modifier
-                            .statusBarsPadding()
-                            .refundStepNavigationPadding(),
                     )
                 }
             }
@@ -377,7 +374,6 @@ private fun RefundStep(
     onEvent: (WooPosRefundUIEvent) -> Unit,
     onConnectReaderClicked: () -> Unit,
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
-    contentInsetsModifier: Modifier,
 ) {
     if (state is WooPosRefundState.Content && state.screenStep() == WooPosRefundScreenStep.ReaderProcessing) {
         RefundPaymentInProgressContent(state = state)
@@ -388,7 +384,8 @@ private fun RefundStep(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            .then(contentInsetsModifier)
+            .statusBarsPadding()
+            .refundStepNavigationPadding()
     ) {
         WooPosModalHeaderRow(
             header = state.refundModalHeader(
