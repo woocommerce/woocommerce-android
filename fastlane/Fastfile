@@ -110,10 +110,12 @@ SUPPORTED_LOCALES = [
   { glotpress: 'ja', android: 'ja', google_play: 'ja-JP', promo_config: {} },
   { glotpress: 'ko', android: 'ko', google_play: 'ko-KR', promo_config: {} },
   { glotpress: 'nl', android: 'nl', google_play: 'nl-NL', promo_config: {} },
+  { glotpress: 'pl', android: 'pl', google_play: 'pl-PL', promo_config: false },
   { glotpress: 'pt-br', android: 'pt-rBR', google_play: 'pt-BR', promo_config: {} },
   { glotpress: 'ru', android: 'ru', google_play: 'ru-RU', promo_config: {} },
   { glotpress: 'sv', android: 'sv', google_play: 'sv-SE', promo_config: {} },
   { glotpress: 'tr', android: 'tr', google_play: 'tr-TR', promo_config: {} },
+  { glotpress: 'vi', android: 'vi', google_play: 'vi', promo_config: false },
   { glotpress: 'zh-cn', android: 'zh-rCN', google_play: 'zh-CN', promo_config: {} },
   { glotpress: 'zh-tw', android: 'zh-rTW', google_play: 'zh-TW', promo_config: {} }
 ].freeze
@@ -642,6 +644,7 @@ platform :android do
     UI.message('Checking app strings translation status...')
     check_translation_progress(
       glotpress_url: GLOTPRESS_APP_STRINGS_PROJECT_URL,
+      language_codes: SUPPORTED_LOCALES.map { |locale| locale[:glotpress] },
       abort_on_violations: false
     )
   end
@@ -650,6 +653,7 @@ platform :android do
     UI.message('Checking release notes strings translation status...')
     check_translation_progress(
       glotpress_url: GLOTPRESS_PLAYSTORE_METADATA_PROJECT_URL,
+      language_codes: SUPPORTED_LOCALES.map { |locale| locale[:glotpress] },
       abort_on_violations: false
     )
   end
