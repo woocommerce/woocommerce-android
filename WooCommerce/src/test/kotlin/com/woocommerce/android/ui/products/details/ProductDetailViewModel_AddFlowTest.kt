@@ -677,6 +677,29 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given an image finishes uploading while a product is added, when it is added, then keep it as an unsaved change`() =
+        testBlocking {
+            val uploads = MutableSharedFlow<MediaModel>()
+            doReturn(uploads).whenever(mediaFileUploadHandler)
+                .observeSuccessfulUploads(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
+            doReturn(ProductAggregate(product)).whenever(productRepository).getProductAggregate(any())
+            whenever(productRepository.addProduct(any<ProductAggregate>())).doSuspendableAnswer {
+                uploads.emit(remoteMedia(PERSISTED_IMAGE_URL))
+                AddProductResult.Success(PRODUCT_REMOTE_ID)
+            }
+            viewModel.productDetailViewStateData.observeForever { _, _ -> }
+            var hasChanges: Boolean? = null
+            viewModel.hasChanges.observeForever { hasChanges = it }
+            viewModel.start()
+
+            viewModel.onSaveAsDraftButtonClicked()
+
+            assertThat(viewModel.getProduct().productDraft?.images?.map { it.source })
+                .isEqualTo(product.images.map { it.source } + PERSISTED_IMAGE_URL)
+            assertThat(hasChanges).isTrue()
+        }
+
+    @Test
     fun `given a product is under creation, when displaying discard changes dialog, then stop observing uploads`() =
         testBlocking {
             var isObservingEvents: Boolean? = null

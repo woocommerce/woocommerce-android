@@ -1556,7 +1556,7 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    private fun loadRemoteProduct(remoteProductId: Long) {
+    private fun loadRemoteProduct(remoteProductId: Long, savedProduct: Product? = null) {
         // Pre-load current site's tax class list for use in the product pricing screen
         launch(dispatchers.main) {
             productRepository.loadTaxClassesForSite()
@@ -1565,9 +1565,17 @@ class ProductDetailViewModel @Inject constructor(
         launch {
             // fetch product
             val productAggregateInDb = productRepository.getProductAggregate(remoteProductId)
+            // The draft is replaced after a save, so keep the images that finished uploading while it was running
+            val newImages = savedProduct?.let { viewState.productDraft?.images.orEmpty() - it.images }.orEmpty()
+            if (savedProduct != null) {
+                viewState = viewState.copy(productDraft = null)
+            }
             if (productAggregateInDb != null) {
                 val shouldFetch = remoteProductId != getRemoteProductId()
                 updateProductState(productAggregateInDb)
+                if (newImages.isNotEmpty()) {
+                    addProductImageListToDraft(ArrayList(newImages))
+                }
 
                 val cachedVariationCount = productRepository.getCachedVariationCount(remoteProductId)
                 if (shouldFetch || cachedVariationCount != productAggregateInDb.product.numVariations) {
@@ -2097,11 +2105,8 @@ class ProductDetailViewModel @Inject constructor(
 
             checkLinkedProductPromo()
 
-            viewState = viewState.copy(
-                productDraft = null
-            )
             triggerEvent(ProductUpdated)
-            loadRemoteProduct(productAggregate.remoteId)
+            loadRemoteProduct(productAggregate.remoteId, savedProduct = productAggregate.product)
         } else {
             val errorTitle = R.string.product_detail_update_product_error
             result.second?.userFacingMessage
@@ -2122,10 +2127,7 @@ class ProductDetailViewModel @Inject constructor(
         val result = productRepository.addProduct(productAggregate)
         if (result is AddProductResult.Success) {
             checkLinkedProductPromo()
-            viewState = viewState.copy(
-                productDraft = null
-            )
-            loadRemoteProduct(result.remoteProductId)
+            loadRemoteProduct(result.remoteProductId, savedProduct = productAggregate.product)
         }
 
         return result

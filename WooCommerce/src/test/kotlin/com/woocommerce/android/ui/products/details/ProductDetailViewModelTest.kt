@@ -61,6 +61,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.given
 import org.mockito.kotlin.mock
@@ -70,6 +71,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.media.MediaTestUtils
+import org.wordpress.android.fluxc.model.MediaModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.MediaStore
 import org.wordpress.android.fluxc.store.WCProductStore
@@ -2009,6 +2011,33 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given images finish uploading during a save, when the save succeeds, then keep them as unsaved changes`() =
+        testBlocking {
+            val uploads = MutableSharedFlow<MediaModel>()
+            doReturn(uploads).whenever(mediaFileUploadHandler).observeSuccessfulUploads(PRODUCT_REMOTE_ID)
+            doReturn(productAggregate).whenever(productRepository).getProductAggregate(any())
+            doReturn(productAggregate).whenever(productRepository).fetchAndGetProductAggregate(any())
+            whenever(productRepository.updateProduct(any<ProductAggregate>())).doSuspendableAnswer {
+                uploads.emit(uploadedMedia(id = 101))
+                whenever(productRepository.getProductAggregate(any())).doSuspendableAnswer {
+                    uploads.emit(uploadedMedia(id = 102))
+                    productAggregate
+                }
+                Pair(true, null)
+            }
+            viewModel.productDetailViewStateData.observeForever { _, _ -> }
+            var hasChanges: Boolean? = null
+            viewModel.hasChanges.observeForever { hasChanges = it }
+            viewModel.start()
+
+            viewModel.onSaveButtonClicked()
+
+            assertThat(viewModel.getProduct().productDraft?.images?.map { it.id })
+                .isEqualTo(productAggregate.product.images.map { it.id } + listOf(101L, 102L))
+            assertThat(hasChanges).isTrue()
+        }
+
+    @Test
     fun `given product updated successfuly, when onPublishButtonClicked, then ProductUpdated event emitted`() =
         testBlocking {
             // GIVEN
@@ -2564,4 +2593,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
                 mapOf(AnalyticsTracker.KEY_IS_AI_CONTENT to false)
             )
         }
+
+    private fun uploadedMedia(id: Long) = MediaTestUtils.createRemoteTestMedia()
+        .mediaId(id)
+        .url("https://example.com/$id.jpg")
+        .build()
 }
