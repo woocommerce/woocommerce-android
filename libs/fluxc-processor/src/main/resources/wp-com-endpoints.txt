@@ -2,6 +2,7 @@
 /auth/send-signup-email/
 
 /connect/site-info/
+/connect/site-info/connection/
 
 /devices/new/
 /devices/$deviceId#String/delete/

@@ -53,14 +53,10 @@ class GetInstallReferrerStoreSuggestion @Inject constructor(
             }
 
     private suspend fun checkWPComLogin(siteUrl: String): WPComLoginCheck =
-        withTimeoutOrNull(WPCOM_LOGIN_CHECK_TIMEOUT_MILLIS) { sitePickerRepository.fetchSiteInfo(siteUrl) }
+        withTimeoutOrNull(WPCOM_LOGIN_CHECK_TIMEOUT_MILLIS) { sitePickerRepository.fetchIsJetpackConnected(siteUrl) }
             ?.fold(
-                onSuccess = { siteInfo ->
-                    if (siteInfo.isWPCom || siteInfo.isJetpackConnected) {
-                        WPComLoginCheck.QUALIFIED
-                    } else {
-                        WPComLoginCheck.NOT_QUALIFIED
-                    }
+                onSuccess = { isJetpackConnected ->
+                    if (isJetpackConnected) WPComLoginCheck.QUALIFIED else WPComLoginCheck.NOT_QUALIFIED
                 },
                 onFailure = { WPComLoginCheck.FAILED },
             )
