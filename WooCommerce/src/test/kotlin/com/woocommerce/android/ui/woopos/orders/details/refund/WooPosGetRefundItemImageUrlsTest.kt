@@ -1,8 +1,9 @@
 package com.woocommerce.android.ui.woopos.orders.details.refund
 
 import com.woocommerce.android.ui.woopos.common.data.WooPosGetProductById
-import com.woocommerce.android.ui.woopos.common.data.models.WooPosProductModel
+import com.woocommerce.android.ui.woopos.common.data.models.WooPosProductModel.WooPosProductImage
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.generateWooPosProduct
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -28,8 +29,13 @@ class WooPosGetRefundItemImageUrlsTest {
     fun `given several units and a product with no photo, when invoked, then photos are mapped by order item`() =
         runTest {
             // GIVEN
-            val withPhoto = mock<WooPosProductModel> { on { firstImageUrl }.thenReturn("https://example.com/belt.png") }
-            val withoutPhoto = mock<WooPosProductModel> { on { firstImageUrl }.thenReturn(null) }
+            val withPhoto = generateWooPosProduct(
+                productId = 10L,
+                images = listOf(
+                    WooPosProductImage(id = 1L, url = "https://example.com/belt.png", name = "Belt", alt = null)
+                ),
+            )
+            val withoutPhoto = generateWooPosProduct(productId = 20L)
             whenever(getProductById(10L)).thenReturn(withPhoto)
             whenever(getProductById(20L)).thenReturn(withoutPhoto)
 
