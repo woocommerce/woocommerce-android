@@ -29,6 +29,8 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType.INVALID_RE
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WCGlobalAttributeStore
 import org.wordpress.android.fluxc.store.WCProductStore
+import org.wordpress.android.fluxc.store.WCProductStore.FetchSingleProductPayload
+import org.wordpress.android.fluxc.store.WCProductStore.OnProductChanged
 import org.wordpress.android.fluxc.store.WCProductStore.OnProductCreated
 import org.wordpress.android.fluxc.store.WCProductStore.ProductError
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType
@@ -135,6 +137,18 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
             // THEN
             assertThat(result).isEqualTo(AddProductResult.Failure(error = null))
         }
+
+    @Test
+    fun `given a store is passed, when fetching product, then fetch and read it from that store`() = testBlocking {
+        val otherSite = SiteModel().apply { id = OTHER_SITE_ID }
+        val payload = argumentCaptor<FetchSingleProductPayload>()
+        whenever(productStore.fetchSingleProduct(payload.capture())).thenReturn(OnProductChanged())
+
+        sut.fetchAndGetProduct(otherSite, PRODUCT_ID)
+
+        assertThat(payload.firstValue.site).isEqualTo(otherSite)
+        verify(productStore).getProduct(otherSite, PRODUCT_ID)
+    }
 
     @Test
     fun `given a store is passed, when updating product, then read the cached product and send it to that store`() =

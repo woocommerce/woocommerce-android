@@ -155,6 +155,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
     fun `given an upload is queued in one store, when the merchant switches stores, then keep it in that store`() =
         testBlocking {
             mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            assertThat(mediaFileUploadHandler.activeUploadProductIds.first()).containsExactly(REMOTE_PRODUCT_ID)
             doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
             val fetchedMedia = MediaTestUtils.createRemoteTestMedia().build()
 
