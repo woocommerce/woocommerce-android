@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.orders.details.refund
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -61,9 +64,15 @@ internal fun WooPosRefundConfirmationDialog(
         header = WooPosModalHeader.Title(title),
         onDismissRequest = onDismissRequest,
     ) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(isVisible) {
+            if (isVisible) focusRequester.requestFocus()
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .focusable()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
