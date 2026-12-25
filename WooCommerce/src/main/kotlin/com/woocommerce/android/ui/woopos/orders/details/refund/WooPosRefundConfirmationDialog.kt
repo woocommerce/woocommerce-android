@@ -46,18 +46,19 @@ internal fun WooPosRefundConfirmationDialog(
     val content = shown.value ?: return
 
     val isSubmitting = content.step == WooPosRefundState.Content.RefundStep.Processing
+    val title = stringResource(R.string.woopos_orders_confirm_refund_title, content.formattedTotal)
     val guardedState by rememberTapGuardedButtonState(isVisible)
 
     WooPosDialogWrapper(
         isVisible = isVisible,
-        dialogBackgroundContentDescription = stringResource(
-            R.string.woopos_dialog_exit_confirmation_background_content_description
-        ),
+        dialogBackgroundContentDescription = if (isSubmitting) {
+            title
+        } else {
+            stringResource(R.string.woopos_dialog_exit_confirmation_background_content_description)
+        },
         size = WooPosModalSize.Medium,
         height = WooPosModalHeight.Hug,
-        header = WooPosModalHeader.Title(
-            stringResource(R.string.woopos_orders_confirm_refund_title, content.formattedTotal)
-        ),
+        header = WooPosModalHeader.Title(title),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
@@ -95,12 +96,10 @@ internal fun WooPosRefundConfirmationDialog(
 
 @Composable
 private fun rememberTapGuardedButtonState(isDialogVisible: Boolean): State<WooPosButtonState> {
-    val buttonState = remember(isDialogVisible) {
-        mutableStateOf<WooPosButtonState>(
-            if (isDialogVisible) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED
-        )
-    }
+    val buttonState = remember { mutableStateOf<WooPosButtonState>(WooPosButtonState.DISABLED) }
     LaunchedEffect(isDialogVisible) {
+        if (!isDialogVisible) return@LaunchedEffect
+        buttonState.value = WooPosButtonState.DISABLED
         delay(WOO_POS_DIALOG_DURATION_MS.toLong())
         buttonState.value = WooPosButtonState.ENABLED
     }
