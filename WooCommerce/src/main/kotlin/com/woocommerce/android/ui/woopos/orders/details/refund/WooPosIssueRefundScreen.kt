@@ -1248,7 +1248,7 @@ private fun ReviewRefundContent(
                 )
                 WooPosText(
                     text = stringResource(R.string.woopos_orders_via_payment_method, state.paymentMethod),
-                    style = WooPosTypography.BodyMedium,
+                    style = WooPosTypography.BodySmall,
                     fontWeight = FontWeight.Normal,
                     color = WooPosTheme.colors.onSurfaceVariantHighest
                 )
