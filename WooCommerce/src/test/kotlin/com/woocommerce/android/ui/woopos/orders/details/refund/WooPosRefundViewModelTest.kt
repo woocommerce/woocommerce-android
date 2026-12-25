@@ -613,6 +613,7 @@ class WooPosRefundViewModelTest {
             // WHEN — Continue fetches the server preview, then the refund is confirmed.
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -650,6 +651,7 @@ class WooPosRefundViewModelTest {
             // WHEN
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1124,6 +1126,29 @@ class WooPosRefundViewModelTest {
         }
 
     @Test
+    fun `given content state at ReviewRefund step, when OnRefundConfirmed event, then no refund is submitted`() =
+        runTest {
+            // GIVEN
+            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+            whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+            whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+
+            // THEN
+            verify(refundSubmissionProcessor, never()).submit(any())
+            val content = viewModel.state.value as WooPosRefundState.Content
+            assertThat(content.step).isEqualTo(WooPosRefundState.Content.RefundStep.ReviewRefund)
+        }
+
+    @Test
     fun `given content state at ConfirmRefund step, when BackToReviewClicked event, then step changes to ReviewRefund`() =
         runTest {
             // GIVEN
@@ -1198,6 +1223,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1232,6 +1258,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1279,6 +1306,7 @@ class WooPosRefundViewModelTest {
         viewModel = createViewModel()
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
 
@@ -1312,6 +1340,7 @@ class WooPosRefundViewModelTest {
         viewModel = createViewModel()
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
 
@@ -1340,6 +1369,7 @@ class WooPosRefundViewModelTest {
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
 
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
@@ -1381,6 +1411,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1411,6 +1442,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             assertThat((viewModel.state.value as WooPosRefundState.Content).step)
@@ -1452,6 +1484,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1498,6 +1531,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1536,6 +1570,7 @@ class WooPosRefundViewModelTest {
             // WHEN — Continue resolves the totals (locally, via the legacy flow) before confirming.
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1577,6 +1612,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged(testReason))
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -1614,6 +1650,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed) // duplicate request
             advanceUntilIdle()
@@ -2119,6 +2156,7 @@ class WooPosRefundViewModelTest {
             // WHEN — Continue resolves the totals (locally, via the legacy flow) before confirming.
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2211,6 +2249,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2274,6 +2313,7 @@ class WooPosRefundViewModelTest {
 
             viewModel.onUIEvent(WooPosRefundUIEvent.ItemSelectionToggled(item2.uniqueId))
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged("Customer request"))
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2306,6 +2346,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2333,6 +2374,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
 
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2369,6 +2411,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2404,6 +2447,7 @@ class WooPosRefundViewModelTest {
             // WHEN
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2444,6 +2488,7 @@ class WooPosRefundViewModelTest {
             // WHEN
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2478,6 +2523,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToReviewClicked)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2518,6 +2564,7 @@ class WooPosRefundViewModelTest {
 
             // WHEN the verdict flips, so submission falls back to a local request it cannot build
             serverRefundAvailabilityCache.markUnavailable(testSite.localId().value, MIN_VERSION)
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2566,6 +2613,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2610,6 +2658,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2653,6 +2702,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2672,6 +2722,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2691,6 +2742,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             val errorState = viewModel.state.value
@@ -2764,6 +2816,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2804,6 +2857,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2848,6 +2902,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2888,6 +2943,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2928,6 +2984,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -2991,6 +3048,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3040,6 +3098,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3085,6 +3144,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3159,6 +3219,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3210,6 +3271,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefreshRefundableItems)
@@ -3266,6 +3328,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged(testReason))
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefreshRefundableItems)
@@ -3336,6 +3399,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
             advanceUntilIdle()
@@ -3361,6 +3425,7 @@ class WooPosRefundViewModelTest {
             viewModel = createViewModel()
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
@@ -3413,6 +3478,7 @@ class WooPosRefundViewModelTest {
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
         val retirement = launch { viewModel.awaitRetirement() }
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
 
@@ -3487,6 +3553,7 @@ class WooPosRefundViewModelTest {
         coordinator.approveRefund(testOrderId, accessSession)
 
         // WHEN
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
 
@@ -3531,6 +3598,7 @@ class WooPosRefundViewModelTest {
         viewModel = createViewModel()
         viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
         advanceUntilIdle()
+        viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
         viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
         advanceUntilIdle()
 
@@ -3587,6 +3655,7 @@ class WooPosRefundViewModelTest {
             viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
             advanceUntilIdle()
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundReasonChanged(testReason))
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3599,6 +3668,7 @@ class WooPosRefundViewModelTest {
             assertThat(content.refundReason).isEqualTo(testReason)
 
             // The reason also reaches the store on the refund that follows the reload.
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
             verify(refundSubmissionProcessor, times(2)).submit(argThat { refundReason == testReason })
@@ -3739,6 +3809,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
@@ -3770,6 +3841,7 @@ class WooPosRefundViewModelTest {
             advanceUntilIdle()
 
             // WHEN
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
             viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
             advanceUntilIdle()
 
