@@ -65,9 +65,9 @@ import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderC
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountTileAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailTransitions
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeader
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalHeaderRow
@@ -1298,7 +1298,7 @@ private fun RefundReaderContent(
             if (step is WooPosRefundState.Content.RefundStep.ReadyForRefund) {
                 WooPosTapCardAnimation()
             } else {
-                WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+                WooPosLargeLoadingIndicator()
             }
 
             Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))

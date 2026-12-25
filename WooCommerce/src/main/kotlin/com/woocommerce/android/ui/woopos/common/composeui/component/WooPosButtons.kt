@@ -377,9 +377,9 @@ private fun Button(
 @Composable
 private fun ButtonsLoadingIndicator(size: Dp, isOutlined: Boolean) {
     if (isOutlined) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(size))
+        WooPosCircularLoadingIndicator(size = size)
     } else {
-        WooPosButtonLoadingIndicator(modifier = Modifier.size(size))
+        WooPosButtonLoadingIndicator(size = size)
     }
 }
 

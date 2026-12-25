@@ -654,9 +654,7 @@ private fun MultipleReadersFoundContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            WooPosCircularLoadingIndicator(
-                modifier = Modifier.size(WooPosIconSize.Small.value)
-            )
+            WooPosCircularLoadingIndicator(size = WooPosIconSize.Small.value)
         }
 
         BluetoothUnavailableStrip(bluetoothUnavailable)
@@ -887,7 +885,6 @@ private fun UpdateRequiredContent(
             WooPosUpdateProgressIndicator(
                 progress = progress,
                 isComplete = false,
-                modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
         actions = {
@@ -929,7 +926,6 @@ private fun UpdateOptionalContent(
             WooPosUpdateProgressIndicator(
                 progress = progress,
                 isComplete = false,
-                modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
         actions = {
@@ -967,7 +963,6 @@ private fun UpdateCompletedContent() {
             WooPosUpdateProgressIndicator(
                 progress = 1f,
                 isComplete = true,
-                modifier = Modifier.size(WooPosComponentSize.XLarge.value)
             )
         },
     ) {

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -38,18 +39,22 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 @Composable
 fun WooPosLoadingScreen(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        WooPosCircularLoadingIndicator(
-            modifier = Modifier.size(WooPosComponentSize.XLarge.value).progressSemantics(),
-        )
+        WooPosLargeLoadingIndicator(modifier = Modifier.progressSemantics())
     }
 }
 
 @Composable
+fun WooPosLargeLoadingIndicator(modifier: Modifier = Modifier) {
+    WooPosCircularLoadingIndicator(size = WooPosComponentSize.XLarge.value, modifier = modifier)
+}
+
+@Composable
 fun WooPosCircularLoadingIndicator(
+    size: Dp,
     modifier: Modifier = Modifier,
 ) {
     WooPosLoadingIndicatorInternal(
-        modifier = modifier,
+        modifier = modifier.size(size),
         spinnerPrimaryColor = MaterialTheme.colorScheme.primary,
         spinnerSecondaryColor = MaterialTheme.colorScheme.secondary,
     )
@@ -57,10 +62,11 @@ fun WooPosCircularLoadingIndicator(
 
 @Composable
 fun WooPosButtonLoadingIndicator(
+    size: Dp,
     modifier: Modifier = Modifier,
 ) {
     WooPosLoadingIndicatorInternal(
-        modifier = modifier,
+        modifier = modifier.size(size),
         spinnerPrimaryColor = MaterialTheme.colorScheme.onPrimary,
         spinnerSecondaryColor = MaterialTheme.colorScheme.secondary,
     )
@@ -131,9 +137,7 @@ fun PreviewWooPosCircularLoadingIndicator() {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            WooPosCircularLoadingIndicator(
-                modifier = Modifier.size(WooPosComponentSize.XLarge.value)
-            )
+            WooPosLargeLoadingIndicator()
         }
     }
 }
@@ -148,9 +152,7 @@ fun PreviewWooPosButtonLoadingIndicator() {
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center
         ) {
-            WooPosButtonLoadingIndicator(
-                modifier = Modifier.size(WooPosIconSize.Medium.value)
-            )
+            WooPosButtonLoadingIndicator(size = WooPosIconSize.Medium.value)
         }
     }
 }
@@ -180,7 +182,7 @@ fun WooPosUpdateProgressIndicator(
     val currentProgress = animatedProgress.value
 
     Box(
-        modifier = modifier,
+        modifier = modifier.size(WooPosComponentSize.XLarge.value),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
@@ -237,7 +239,6 @@ fun PreviewWooPosUpdateProgressIndicator() {
             WooPosUpdateProgressIndicator(
                 progress = 0.65f,
                 isComplete = false,
-                modifier = Modifier.size(WooPosComponentSize.Medium.value)
             )
         }
     }
@@ -254,7 +255,6 @@ fun PreviewWooPosUpdateProgressIndicatorComplete() {
             WooPosUpdateProgressIndicator(
                 progress = 1.0f,
                 isComplete = true,
-                modifier = Modifier.size(WooPosComponentSize.Medium.value)
             )
         }
     }
