@@ -34,11 +34,11 @@ class ProductImagesNotificationHandler @Inject constructor(
         private const val PRODUCT_UPDATE_NOTIFICATION_ID = 2
         private const val UPLOAD_FAILURE_NOTIFICATION_ID = 3
 
-        private fun calculateProductUpdateNotificationId(productId: Long) =
-            "$productId$PRODUCT_UPDATE_NOTIFICATION_ID".hashCode()
+        private fun calculateProductUpdateNotificationId(target: ProductUploadTarget) =
+            "${target.localSiteId}-${target.productId}-$PRODUCT_UPDATE_NOTIFICATION_ID".hashCode()
 
-        private fun calculateUploadFailureNotificationId(productId: Long) =
-            "$productId$UPLOAD_FAILURE_NOTIFICATION_ID".hashCode()
+        private fun calculateUploadFailureNotificationId(target: ProductUploadTarget) =
+            "${target.localSiteId}-${target.productId}-$UPLOAD_FAILURE_NOTIFICATION_ID".hashCode()
     }
 
     private val notificationManager =
@@ -108,7 +108,7 @@ class ProductImagesNotificationHandler @Inject constructor(
         notificationManager.notify(FOREGROUND_NOTIFICATION_ID, notificationBuilder.build())
     }
 
-    fun postUpdateSuccessNotification(productId: Long, product: Product, imagesCount: Int) {
+    fun postUpdateSuccessNotification(target: ProductUploadTarget, product: Product, imagesCount: Int) {
         val notificationBuilder = NotificationCompat.Builder(
             context,
             CHANNEL_ID
@@ -123,14 +123,14 @@ class ProductImagesNotificationHandler @Inject constructor(
                     product.name
                 )
             )
-            setContentIntent(getProductDetailsIntent(productId))
+            setContentIntent(getProductDetailsIntent(target.productId))
             setAutoCancel(true)
             setGroup(PRODUCT_UPDATE_NOTIFICATION_ID.toString())
         }
-        notificationManager.notify(calculateProductUpdateNotificationId(productId), notificationBuilder.build())
+        notificationManager.notify(calculateProductUpdateNotificationId(target), notificationBuilder.build())
     }
 
-    fun postUpdateFailureNotification(productId: Long, product: Product?) {
+    fun postUpdateFailureNotification(target: ProductUploadTarget, product: Product?) {
         val title = context.getString(R.string.product_update_failure_notification, product?.name.orEmpty())
             .replace("  ", " ")
         val notificationBuilder = NotificationCompat.Builder(
@@ -140,15 +140,16 @@ class ProductImagesNotificationHandler @Inject constructor(
             color = ContextCompat.getColor(context, R.color.woo_gray_40)
             setSmallIcon(android.R.drawable.stat_notify_error)
             setContentTitle(title)
-            setContentIntent(getProductDetailsIntent(productId))
+            setContentIntent(getProductDetailsIntent(target.productId))
             setAutoCancel(true)
             setGroup(PRODUCT_UPDATE_NOTIFICATION_ID.toString())
         }
-        notificationManager.notify(calculateProductUpdateNotificationId(productId), notificationBuilder.build())
+        notificationManager.notify(calculateProductUpdateNotificationId(target), notificationBuilder.build())
     }
 
     fun postUploadFailureNotification(product: Product?, errors: List<ProductImageUploadData>) {
-        val productId = product?.remoteId ?: errors.first().remoteProductId
+        val target = errors.first().target
+        val productId = target.productId
 
         val productDetailFragmentArgs = ProductDetailFragmentArgs(
             mode = ProductDetailFragment.Mode.ShowProduct(productId)
@@ -184,11 +185,11 @@ class ProductImagesNotificationHandler @Inject constructor(
             setContentIntent(pendingIntent)
             setGroup(UPLOAD_FAILURE_NOTIFICATION_ID.toString())
         }
-        notificationManager.notify(calculateUploadFailureNotificationId(productId), notificationBuilder.build())
+        notificationManager.notify(calculateUploadFailureNotificationId(target), notificationBuilder.build())
     }
 
-    fun removeUploadFailureNotification(productId: Long) {
-        notificationManager.cancel(productId.toInt() + UPLOAD_FAILURE_NOTIFICATION_ID)
+    fun removeUploadFailureNotification(target: ProductUploadTarget) {
+        notificationManager.cancel(calculateUploadFailureNotificationId(target))
     }
 
     private fun getProductDetailsIntent(productId: Long) =

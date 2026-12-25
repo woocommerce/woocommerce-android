@@ -46,6 +46,7 @@
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
 - [*] [POS] Switches that are off no longer look disabled [https://github.com/woocommerce/woocommerce-android/pull/17175]
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
+- [*] Products: images still uploading when you switch stores now go to the right store's product, and images that finish uploading while you save a product are no longer lost [https://github.com/woocommerce/woocommerce-android/pull/17178]
 
 
 26.3

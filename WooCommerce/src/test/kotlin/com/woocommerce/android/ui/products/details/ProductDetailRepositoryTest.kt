@@ -1,18 +1,22 @@
 package com.woocommerce.android.ui.products.details
 
 import com.woocommerce.android.WooException
+import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.products.ProductTestUtils
 import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import org.json.JSONObject
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.action.WCProductAction
@@ -25,9 +29,12 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType.INVALID_RE
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WCGlobalAttributeStore
 import org.wordpress.android.fluxc.store.WCProductStore
+import org.wordpress.android.fluxc.store.WCProductStore.FetchSingleProductPayload
+import org.wordpress.android.fluxc.store.WCProductStore.OnProductChanged
 import org.wordpress.android.fluxc.store.WCProductStore.OnProductCreated
 import org.wordpress.android.fluxc.store.WCProductStore.ProductError
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType
+import org.wordpress.android.fluxc.store.WCProductStore.UpdateProductPayload
 import org.wordpress.android.fluxc.store.WCTaxStore
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.INVALID_RESPONSE as INVALID_RESPONSE_ORIGINAL
 
@@ -131,6 +138,33 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
             assertThat(result).isEqualTo(AddProductResult.Failure(error = null))
         }
 
+    @Test
+    fun `given a store is passed, when fetching product, then fetch and read it from that store`() = testBlocking {
+        val otherSite = SiteModel().apply { id = OTHER_SITE_ID }
+        val payload = argumentCaptor<FetchSingleProductPayload>()
+        whenever(productStore.fetchSingleProduct(payload.capture())).thenReturn(OnProductChanged())
+
+        sut.fetchAndGetProduct(otherSite, PRODUCT_ID)
+
+        assertThat(payload.firstValue.site).isEqualTo(otherSite)
+        verify(productStore).getProduct(otherSite, PRODUCT_ID)
+    }
+
+    @Test
+    fun `given a store is passed, when updating product, then read the cached product and send it to that store`() =
+        testBlocking {
+            val otherSite = SiteModel().apply { id = OTHER_SITE_ID }
+            val aggregate = ProductAggregate(ProductTestUtils.generateProduct(PRODUCT_ID), null)
+
+            val job = launch { sut.updateProduct(otherSite, aggregate) }
+
+            verify(productStore).getProduct(otherSite, PRODUCT_ID)
+            val action = argumentCaptor<Action<*>>()
+            verify(dispatcher).dispatch(action.capture())
+            assertThat((action.firstValue.payload as UpdateProductPayload).site).isEqualTo(otherSite)
+            job.cancel()
+        }
+
     private fun givenStoreRespondsToAddProduct(event: OnProductCreated) {
         event.causeOfChange = WCProductAction.ADDED_PRODUCT
         doAnswer { sut.onProductCreated(event) }.whenever(dispatcher).dispatch(any<Action<*>>())
@@ -144,5 +178,7 @@ class ProductDetailRepositoryTest : BaseUnitTest() {
         const val SOURCE_PRODUCT_ID = 42L
         const val DUPLICATED_PRODUCT_ID = 84L
         const val NEW_PRODUCT_ID = 126L
+        const val PRODUCT_ID = 5L
+        const val OTHER_SITE_ID = 2
     }
 }

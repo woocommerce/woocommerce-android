@@ -10,6 +10,8 @@ import com.woocommerce.android.media.ProductImagesUploadWorker
 import com.woocommerce.android.media.ProductImagesUploadWorker.Event
 import com.woocommerce.android.media.ProductImagesUploadWorker.Work
 import com.woocommerce.android.media.ProductImagesUploadWorker.Work.UploadMedia
+import com.woocommerce.android.media.ProductUploadTarget
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.ui.products.details.ProductDetailViewModel
 import com.woocommerce.android.util.StringUtils
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.model.MediaModel
 import org.wordpress.android.fluxc.store.MediaStore
+import org.wordpress.android.fluxc.store.SiteStore
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,15 +42,18 @@ class MediaFileUploadHandler @Inject constructor(
     private val worker: ProductImagesUploadWorker,
     private val resourceProvider: ResourceProvider,
     private val productDetailRepository: ProductDetailRepository,
+    private val selectedSite: SelectedSite,
+    private val siteStore: SiteStore,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope
 ) {
     private val uploadsStatus = MutableStateFlow(emptyList<ProductImageUploadData>())
-    private val externalObservers = mutableListOf<Long>()
+    private val externalObservers = mutableListOf<ProductUploadTarget>()
 
     val activeUploadProductIds: Flow<Set<Long>> = uploadsStatus
         .map { list ->
-            list.filter { it.uploadStatus == UploadStatus.InProgress }
-                .map { it.remoteProductId }
+            val selectedSiteId = selectedSite.getSelectedSiteId()
+            list.filter { it.uploadStatus == UploadStatus.InProgress && it.target.localSiteId == selectedSiteId }
+                .map { it.target.productId }
                 .toSet()
         }
 
@@ -57,7 +63,7 @@ class MediaFileUploadHandler @Inject constructor(
                 WooLog.d(WooLog.T.MEDIA, "MediaFileUploadHandler -> handling $event")
                 when (event) {
                     is Event.MediaUploadEvent -> handleMediaUploadEvent(event)
-                    is Event.ProductUploadsCompleted -> updateProductIfNeeded(event.productId)
+                    is Event.ProductUploadsCompleted -> updateProductIfNeeded(event.target)
                     is Event.ProductUpdateEvent -> handleProductUpdateEvent(event)
                     Event.ServiceStopped -> clearPendingUploads()
                 }
@@ -68,7 +74,7 @@ class MediaFileUploadHandler @Inject constructor(
     private suspend fun handleMediaUploadEvent(event: Event.MediaUploadEvent) {
         val statusList = uploadsStatus.value.toMutableList()
         val index = statusList.indexOfFirst {
-            it.remoteProductId == event.productId && it.localUri == event.localUri
+            it.target == event.target && it.localUri == event.localUri
         }
         if (index == -1) {
             WooLog.w(WooLog.T.MEDIA, "MediaFileUploadHandler -> received event for unmatched media")
@@ -89,7 +95,7 @@ class MediaFileUploadHandler @Inject constructor(
             }
 
             is Event.MediaUploadEvent.UploadSucceeded -> {
-                if (externalObservers.contains(event.productId)) {
+                if (externalObservers.contains(event.target)) {
                     WooLog.d(WooLog.T.MEDIA, "MediaFileUploadHandler -> Upload successful, while handler is observed")
                     statusList.removeAt(index)
                 } else {
@@ -115,14 +121,14 @@ class MediaFileUploadHandler @Inject constructor(
         uploadsStatus.value = statusList
 
         if (shouldNotifyFailure) {
-            showUploadFailureNotifIfNoObserver(event.productId, statusList)
+            showUploadFailureNotifIfNoObserver(event.target, statusList)
         }
     }
 
     private fun enqueueMediaUpload(event: Event.MediaUploadEvent.FetchSucceeded) {
         worker.enqueueWork(
             UploadMedia(
-                productId = event.productId,
+                target = event.target,
                 localUri = event.localUri,
                 fetchedMedia = event.fetchedMedia
             )
@@ -132,19 +138,19 @@ class MediaFileUploadHandler @Inject constructor(
     private fun handleProductUpdateEvent(event: Event.ProductUpdateEvent) {
         when (event) {
             is Event.ProductUpdateEvent.ProductUpdateFailed ->
-                notificationHandler.postUpdateFailureNotification(event.productId, event.product)
+                notificationHandler.postUpdateFailureNotification(event.target, event.product)
 
             is Event.ProductUpdateEvent.ProductUpdateSucceeded ->
-                notificationHandler.postUpdateSuccessNotification(event.productId, event.product, event.imagesCount)
+                notificationHandler.postUpdateSuccessNotification(event.target, event.product, event.imagesCount)
         }
     }
 
-    private fun updateProductIfNeeded(productId: Long) {
+    private fun updateProductIfNeeded(target: ProductUploadTarget) {
         WooLog.d(
             tag = WooLog.T.MEDIA,
-            message = "MediaFileUploadHandler -> uploads finished for product $productId, check if we need to update it"
+            message = "MediaFileUploadHandler -> uploads finished for $target, check if we need to update it"
         )
-        uploadsStatus.value.filter { it.remoteProductId == productId && it.uploadStatus !is UploadStatus.Failed }
+        uploadsStatus.value.filter { it.target == target && it.uploadStatus !is UploadStatus.Failed }
             .takeIf { images -> images.none { it.uploadStatus == UploadStatus.InProgress } && images.isNotEmpty() }
             ?.let { productImages ->
                 val uploadedImages = productImages.map { (it.uploadStatus as UploadStatus.UploadSuccess).media }
@@ -153,17 +159,22 @@ class MediaFileUploadHandler @Inject constructor(
                     WooLog.T.MEDIA,
                     "MediaFileUploadHandler -> add ${uploadedImages.size} images to the product"
                 )
-                worker.enqueueWork(Work.UpdateProduct(productId, uploadedImages))
+                worker.enqueueWork(Work.UpdateProduct(target, uploadedImages))
 
                 uploadsStatus.update { list -> list - productImages }
             }
     }
 
-    private suspend fun showUploadFailureNotifIfNoObserver(productId: Long, state: List<ProductImageUploadData>) {
-        if (!externalObservers.contains(productId)) {
+    private suspend fun showUploadFailureNotifIfNoObserver(
+        target: ProductUploadTarget,
+        state: List<ProductImageUploadData>
+    ) {
+        if (!externalObservers.contains(target)) {
             WooLog.d(WooLog.T.MEDIA, "MediaFileUploadHandler -> post upload failure notification")
-            val errors = state.filter { it.remoteProductId == productId && it.uploadStatus is UploadStatus.Failed }
-            notificationHandler.postUploadFailureNotification(productDetailRepository.getProduct(productId), errors)
+            val errors = state.filter { it.target == target && it.uploadStatus is UploadStatus.Failed }
+            val site = siteStore.getSiteByLocalId(target.localSiteId)
+            val product = site?.let { productDetailRepository.getProduct(it, target.productId) }
+            notificationHandler.postUploadFailureNotification(product, errors)
         }
     }
 
@@ -176,69 +187,84 @@ class MediaFileUploadHandler @Inject constructor(
     }
 
     fun enqueueUpload(remoteProductId: Long, uris: List<String>) {
+        enqueueUploads(currentTarget(remoteProductId), uris)
+    }
+
+    fun retryUpload(localSiteId: Int, remoteProductId: Long, localUri: String) {
+        val target = ProductUploadTarget(localSiteId, remoteProductId)
+        uploadsStatus.update { list ->
+            list.filterNot {
+                it.target == target && it.uploadStatus is UploadStatus.Failed && it.localUri == localUri
+            }
+        }
+        enqueueUploads(target, listOf(localUri))
+    }
+
+    private fun enqueueUploads(target: ProductUploadTarget, uris: List<String>) {
         uploadsStatus.update { list ->
             list + uris.map {
                 ProductImageUploadData(
-                    remoteProductId = remoteProductId,
+                    target = target,
                     localUri = it,
                     uploadStatus = UploadStatus.InProgress
                 )
             }
         }
         uris.forEach {
-            worker.enqueueWork(Work.FetchMedia(remoteProductId, it))
+            worker.enqueueWork(Work.FetchMedia(target, it))
         }
     }
 
-    fun cancelUpload(remoteProductId: Long) {
-        uploadsStatus.update { list -> list.filterNot { it.remoteProductId == remoteProductId } }
+    fun cancelUpload(localSiteId: Int, remoteProductId: Long) {
+        val target = ProductUploadTarget(localSiteId, remoteProductId)
+        uploadsStatus.update { list -> list.filterNot { it.target == target } }
 
-        worker.cancelUpload(remoteProductId)
+        worker.cancelUpload(target)
     }
 
-    fun clearImageErrors(remoteProductId: Long) {
+    fun clearImageErrors(remoteProductId: Long) = clearImageErrors(selectedSite.getSelectedSiteId(), remoteProductId)
+
+    fun clearImageErrors(localSiteId: Int, remoteProductId: Long) {
+        val target = ProductUploadTarget(localSiteId, remoteProductId)
         uploadsStatus.update { list ->
             list.filterNot {
-                it.remoteProductId == remoteProductId && it.uploadStatus is UploadStatus.Failed
+                it.target == target && it.uploadStatus is UploadStatus.Failed
             }
         }
-        notificationHandler.removeUploadFailureNotification(remoteProductId)
-    }
-
-    fun clearImageErrors(remoteProductId: Long, uris: List<String>) {
-        uploadsStatus.update { list ->
-            list.filterNot {
-                it.remoteProductId == remoteProductId &&
-                    it.uploadStatus is UploadStatus.Failed &&
-                    uris.contains(it.localUri)
-            }
-        }
+        notificationHandler.removeUploadFailureNotification(target)
     }
 
     fun observeCurrentUploadErrors(remoteProductId: Long): Flow<List<ProductImageUploadData>> =
-        uploadsStatus.map { list ->
-            list.filter { it.remoteProductId == remoteProductId && it.uploadStatus is UploadStatus.Failed }
+        observeCurrentUploadErrors(selectedSite.getSelectedSiteId(), remoteProductId)
+
+    fun observeCurrentUploadErrors(localSiteId: Int, remoteProductId: Long): Flow<List<ProductImageUploadData>> {
+        val target = ProductUploadTarget(localSiteId, remoteProductId)
+        return uploadsStatus.map { list ->
+            list.filter { it.target == target && it.uploadStatus is UploadStatus.Failed }
         }
+    }
 
     fun observeCurrentUploads(remoteProductId: Long): Flow<List<String>> {
+        val target = currentTarget(remoteProductId)
         return uploadsStatus
             .map { list ->
-                list.filter { it.remoteProductId == remoteProductId && it.uploadStatus == UploadStatus.InProgress }
+                list.filter { it.target == target && it.uploadStatus == UploadStatus.InProgress }
                     .map { it.localUri }
             }
     }
 
     fun observeSuccessfulUploads(remoteProductId: Long): Flow<MediaModel> {
+        val target = currentTarget(remoteProductId)
         return worker.events
-            .onSubscription { externalObservers.add(remoteProductId) }
-            .onCompletion { externalObservers.remove(remoteProductId) }
+            .onSubscription { externalObservers.add(target) }
+            .onCompletion { externalObservers.remove(target) }
             .filterIsInstance<Event.MediaUploadEvent.UploadSucceeded>()
-            .filter { it.productId == remoteProductId }
+            .filter { it.target == target }
             .map { it.media }
             .onStart {
                 // Start with the pending succeeded uploads, the observer will be able to handle them
                 val pendingSuccessUploads = uploadsStatus.value.filter {
-                    it.remoteProductId == remoteProductId && it.uploadStatus is UploadStatus.UploadSuccess
+                    it.target == target && it.uploadStatus is UploadStatus.UploadSuccess
                 }
                 if (pendingSuccessUploads.isNotEmpty()) {
                     uploadsStatus.update { list -> list - pendingSuccessUploads }
@@ -252,18 +278,18 @@ class MediaFileUploadHandler @Inject constructor(
     fun observeProductImageChanges(): Flow<Long> {
         return worker.events
             .filterIsInstance<Event.ProductUploadsCompleted>()
-            .map { it.productId }
+            .map { it.target.productId }
     }
 
     fun assignUploadsToCreatedProduct(productId: Long) {
         WooLog.d(WooLog.T.MEDIA, "MediaFileUploadHandler -> assign uploads to the created product $productId")
+        val defaultTarget = currentTarget(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
+        val createdTarget = currentTarget(productId)
         // Update id for past successful uploads
         uploadsStatus.update { list ->
             list.map {
-                if (it.remoteProductId == ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID &&
-                    it.uploadStatus is UploadStatus.UploadSuccess
-                ) {
-                    it.copy(remoteProductId = productId)
+                if (it.target == defaultTarget && it.uploadStatus is UploadStatus.UploadSuccess) {
+                    it.copy(target = createdTarget)
                 } else {
                     it
                 }
@@ -271,14 +297,16 @@ class MediaFileUploadHandler @Inject constructor(
         }
         // Cancel and reschedule ongoing uploads
         val ongoingUploads = uploadsStatus.value.filter {
-            it.remoteProductId == ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID && it.uploadStatus ==
-                UploadStatus.InProgress
+            it.target == defaultTarget && it.uploadStatus == UploadStatus.InProgress
         }
         if (ongoingUploads.isNotEmpty()) {
-            cancelUpload(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
-            enqueueUpload(productId, ongoingUploads.map { it.localUri })
+            cancelUpload(defaultTarget.localSiteId, defaultTarget.productId)
+            enqueueUploads(createdTarget, ongoingUploads.map { it.localUri })
         }
     }
+
+    private fun currentTarget(remoteProductId: Long) =
+        ProductUploadTarget(selectedSite.getSelectedSiteId(), remoteProductId)
 
     private fun Event.MediaUploadEvent.toStatus(): ProductImageUploadData {
         val uploadStatus = when (this) {
@@ -297,7 +325,7 @@ class MediaFileUploadHandler @Inject constructor(
             is Event.MediaUploadEvent.UploadSucceeded -> UploadStatus.UploadSuccess(media = media)
         }
         return ProductImageUploadData(
-            remoteProductId = productId,
+            target = target,
             localUri = localUri,
             uploadStatus = uploadStatus
         )
@@ -309,7 +337,7 @@ class MediaFileUploadHandler @Inject constructor(
      */
     @Parcelize
     data class ProductImageUploadData(
-        val remoteProductId: Long,
+        val target: ProductUploadTarget,
         val localUri: String,
         val uploadStatus: UploadStatus
     ) : Parcelable
