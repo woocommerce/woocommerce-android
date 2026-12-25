@@ -51,6 +51,7 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         private const val OTHER_LOCAL_SITE_ID = 2
         private val TARGET = ProductUploadTarget(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
         private const val TEST_URI = "test"
+        private const val OTHER_TEST_URI = "test2"
     }
 
     private val eventsFlow = MutableSharedFlow<Event>(extraBufferCapacity = Int.MAX_VALUE)
@@ -166,27 +167,28 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given an upload succeeded in another store, when observing the same product ID, then do not deliver it`() =
+    fun `given uploads for the same product ID in another store, when observing the product, then do not deliver them`() =
         testBlocking {
-            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
-            doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
-
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI, OTHER_TEST_URI))
             val mediaModel = MediaTestUtils.createRemoteTestMedia()
                 .postId(REMOTE_PRODUCT_ID)
                 .build()
+            eventsFlow.tryEmit(Event.MediaUploadEvent.UploadSucceeded(TARGET, TEST_URI, mediaModel))
+            doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
 
             val delivered = mediaFileUploadHandler.observeSuccessfulUploads(REMOTE_PRODUCT_ID).runAndCaptureValues {
-                eventsFlow.tryEmit(Event.MediaUploadEvent.UploadSucceeded(TARGET, TEST_URI, mediaModel))
+                eventsFlow.tryEmit(Event.MediaUploadEvent.UploadSucceeded(TARGET, OTHER_TEST_URI, mediaModel))
             }
 
             assertThat(delivered).isEmpty()
         }
 
     @Test
-    fun `given the merchant switched stores, when a failed upload is retried, then upload it to its own store`() =
+    fun `given the merchant switched stores, when a failed upload is retried, then upload only that one to its store`() =
         testBlocking {
-            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI, OTHER_TEST_URI))
             eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, TEST_URI))
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, OTHER_TEST_URI))
             lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
 
             mediaFileUploadHandler.retryUpload(LOCAL_SITE_ID, REMOTE_PRODUCT_ID, TEST_URI)
@@ -194,7 +196,26 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             // The original attempt and the retry
             verify(productImagesUploadWorker, times(2)).enqueueWork(Work.FetchMedia(TARGET, TEST_URI))
             val errors = mediaFileUploadHandler.observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID).first()
+            assertThat(errors.map { it.localUri }).containsExactly(OTHER_TEST_URI)
+        }
+
+    @Test
+    fun `given failed uploads for the same product ID in two stores, when clearing one, then keep the other`() =
+        testBlocking {
+            val otherTarget = ProductUploadTarget(OTHER_LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+            mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI))
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, TEST_URI))
+            eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(otherTarget, TEST_URI))
+
+            mediaFileUploadHandler.clearImageErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
+
+            verify(notificationHandler).removeUploadFailureNotification(TARGET)
+            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID).first()
+            val otherErrors = mediaFileUploadHandler.observeCurrentUploadErrors(REMOTE_PRODUCT_ID).first()
             assertThat(errors).isEmpty()
+            assertThat(otherErrors.map { it.target }).containsExactly(otherTarget)
         }
 
     @Test

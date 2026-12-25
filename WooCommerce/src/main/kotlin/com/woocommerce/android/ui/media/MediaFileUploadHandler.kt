@@ -138,14 +138,10 @@ class MediaFileUploadHandler @Inject constructor(
     private fun handleProductUpdateEvent(event: Event.ProductUpdateEvent) {
         when (event) {
             is Event.ProductUpdateEvent.ProductUpdateFailed ->
-                notificationHandler.postUpdateFailureNotification(event.target.productId, event.product)
+                notificationHandler.postUpdateFailureNotification(event.target, event.product)
 
             is Event.ProductUpdateEvent.ProductUpdateSucceeded ->
-                notificationHandler.postUpdateSuccessNotification(
-                    event.target.productId,
-                    event.product,
-                    event.imagesCount
-                )
+                notificationHandler.postUpdateSuccessNotification(event.target, event.product, event.imagesCount)
         }
     }
 
@@ -235,7 +231,7 @@ class MediaFileUploadHandler @Inject constructor(
                 it.target == target && it.uploadStatus is UploadStatus.Failed
             }
         }
-        notificationHandler.removeUploadFailureNotification(remoteProductId)
+        notificationHandler.removeUploadFailureNotification(target)
     }
 
     fun observeCurrentUploadErrors(remoteProductId: Long): Flow<List<ProductImageUploadData>> =
