@@ -32,7 +32,7 @@ import kotlin.time.TimeSource.Monotonic
 
 @HiltViewModel
 class WooPosOrdersListViewModel @Inject constructor(
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     private val ordersDataSource: WooPosOrdersDataSource,
     private val resourceProvider: ResourceProvider,
     private val ordersAnalyticsTracker: WooPosOrdersAnalyticsTracker,
@@ -41,12 +41,6 @@ class WooPosOrdersListViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val singleOrderId: Long? = savedStateHandle.get<Long>(ORDERS_ROUTE_ORDER_ID_KEY)
-
-    private var isIssuingRefund: Boolean
-        get() = savedStateHandle[KEY_IS_ISSUING_REFUND] ?: false
-        set(value) {
-            savedStateHandle[KEY_IS_ISSUING_REFUND] = value
-        }
 
     private val _state = MutableStateFlow<WooPosOrdersListState>(
         WooPosOrdersListState.Loading(
@@ -72,7 +66,6 @@ class WooPosOrdersListViewModel @Inject constructor(
 
     companion object {
         private const val SEARCH_DEBOUNCE_DELAY_MS = 300L
-        private const val KEY_IS_ISSUING_REFUND = "is_issuing_refund"
     }
 
     init {
@@ -244,25 +237,8 @@ class WooPosOrdersListViewModel @Inject constructor(
         loadOrders()
     }
 
-    fun onRefundStarted() = updateIssuingRefund(issuing = true)
-
-    fun onRefundDismissed() = updateIssuingRefund(issuing = false)
-
-    private fun updateIssuingRefund(issuing: Boolean) {
-        if (isIssuingRefund == issuing) return
-        isIssuingRefund = issuing
-        _state.value = _state.value.withShowToolbar(showToolbarFor(_state.value.searchInputState))
-    }
-
     private fun showToolbarFor(searchInputState: WooPosSearchInputState): Boolean =
-        searchInputState is WooPosSearchInputState.Closed && !isIssuingRefund
-
-    private fun WooPosOrdersListState.withShowToolbar(show: Boolean): WooPosOrdersListState = when (this) {
-        is WooPosOrdersListState.Content -> copy(showToolbar = show)
-        is WooPosOrdersListState.Empty -> copy(showToolbar = show)
-        is WooPosOrdersListState.Error -> copy(showToolbar = show)
-        is WooPosOrdersListState.Loading -> copy(showToolbar = show)
-    }
+        searchInputState is WooPosSearchInputState.Closed
 
     private fun refreshOrderItem(orderId: Long) {
         viewModelScope.launch {

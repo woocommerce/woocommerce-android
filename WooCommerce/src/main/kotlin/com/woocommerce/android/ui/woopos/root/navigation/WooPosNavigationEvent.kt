@@ -24,6 +24,8 @@ sealed class WooPosNavigationEvent {
         val orderId: Long,
         val receiptAlreadySent: Boolean = false,
     ) : Presentation()
+    data class OpenIssueRefund(val orderId: Long) : Presentation()
+    data class CloseIssueRefund(val orderId: Long) : WooPosNavigationEvent()
     data class OpenRefundReason(val orderId: Long, val initialReason: String = "") : Presentation()
     data object GoBack : WooPosNavigationEvent()
     data class GoBackWithResult(val key: String, val value: Any) : WooPosNavigationEvent()

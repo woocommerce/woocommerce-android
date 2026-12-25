@@ -111,6 +111,7 @@ class WooPosRefundModalHeaderTest {
         orderNumber = "1",
         currency = "USD",
         refundableItems = emptyList(),
+        itemImageUrls = emptyMap(),
         selectedItemIds = emptySet(),
         allItemsSelected = true,
         itemsCount = 1,
