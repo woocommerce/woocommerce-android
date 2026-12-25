@@ -28,6 +28,9 @@ fun WooPosSwitch(
         colors = SwitchDefaults.colors(
             checkedThumbColor = Color.White,
             checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = WooPosTheme.colors.outline,
+            uncheckedBorderColor = WooPosTheme.colors.outline,
         ),
     )
 }
