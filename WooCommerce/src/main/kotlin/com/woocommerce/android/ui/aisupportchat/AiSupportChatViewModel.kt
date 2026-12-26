@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.aisupportchat
 import androidx.lifecycle.SavedStateHandle
 import com.google.gson.JsonObject
 import com.woocommerce.android.R
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticResult
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticStatus
@@ -202,9 +203,21 @@ class AiSupportChatViewModel @Inject constructor(
         if (source == HumanSupportContactSource.ERROR_DIALOG) {
             _viewState.update { it.copy(showSendError = false) }
         }
+        val chatId = state.chatId
+        val userId = accountRepository.getUserAccount()?.userId
+        // Both guests and application-password logins can have no WordPress.com account.
+        val wasLoggedIn = accountRepository.isUserLoggedIn()
+        val signer = AiChatHandoff.Signer(chatId) {
+            _viewState.value.takeIf {
+                it.chatId == chatId &&
+                    accountRepository.isUserLoggedIn() == wasLoggedIn &&
+                    accountRepository.getUserAccount()?.userId == userId
+            }?.sessionId
+        }
+        addCloseable(HANDOFF_SIGNER, signer)
         triggerEvent(
             createContactHumanSupportEvent(
-                chatId = state.chatId,
+                handoff = signer.handoff,
                 transcript = state.messages.toTranscript(draftUserMessage = state.input.takeIf { state.showSendError }),
                 source = source,
                 supportArea = state.latestSupportArea,
@@ -214,6 +227,7 @@ class AiSupportChatViewModel @Inject constructor(
     }
 
     fun onSupportTicketCreated() {
+        getCloseable<AiChatHandoff.Signer>(HANDOFF_SIGNER)?.close()
         val chatId = _viewState.value.chatId
         _viewState.update {
             it.copy(
@@ -970,7 +984,7 @@ class AiSupportChatViewModel @Inject constructor(
         }
 
     private fun createContactHumanSupportEvent(
-        chatId: Long?,
+        handoff: AiChatHandoff?,
         transcript: String,
         source: HumanSupportContactSource,
         supportArea: SupportChatSupportArea?,
@@ -987,7 +1001,7 @@ class AiSupportChatViewModel @Inject constructor(
             HumanSupportContactMode.OPEN_FORM
         }
         return ContactHumanSupport(
-            chatId = chatId,
+            handoff = handoff,
             transcript = transcript,
             source = source,
             mode = mode,
@@ -1083,6 +1097,7 @@ class AiSupportChatViewModel @Inject constructor(
         private const val SELECTED_ISSUE_MESSAGE_ID = "selected-issue"
         private const val RESOLVED_PROMPT_MESSAGE_ID = "resolved-prompt"
         private const val MAX_TRANSCRIPT_MESSAGES = 20
+        private const val HANDOFF_SIGNER = "support-chat-handoff"
         private const val SOURCE_TAG = "in_app_support_escalate"
         private const val AI_SKIP_TAG = "ai_skip"
         private const val STORE_CONNECTION_ERROR_DETAIL = WooError.REST_INVALID_SIGNATURE_CODE
@@ -1202,7 +1217,7 @@ enum class HumanSupportContactMode {
 }
 
 data class ContactHumanSupport(
-    val chatId: Long?,
+    val handoff: AiChatHandoff?,
     val transcript: String,
     val source: HumanSupportContactSource,
     val mode: HumanSupportContactMode,

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.support.help.HelpOrigin
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.support.zendesk.ZendeskException.IdentityNotSetException
 import com.woocommerce.android.support.zendesk.ZendeskSettings
@@ -95,7 +96,7 @@ class SupportRequestFormViewModel @Inject constructor(
                 subject = it.subject.ifBlank { prefill.subject },
                 siteAddress = it.siteAddress.ifBlank { prefill.siteAddress },
                 message = it.message.ifBlank { prefill.message },
-                aiChatId = it.aiChatId ?: prefill.aiChatId,
+                aiChatHandoff = it.aiChatHandoff ?: prefill.aiChatHandoff,
                 aiSupportChatTranscript = it.aiSupportChatTranscript ?: prefill.aiSupportChatTranscript
             )
         }
@@ -158,7 +159,7 @@ class SupportRequestFormViewModel @Inject constructor(
                 extraTags = extraTags,
                 siteAddress = viewState.value.siteAddress,
                 diagnosticLog = diagnosticLog,
-                aiChatId = viewState.value.aiChatId
+                aiChatHandoff = viewState.value.aiChatHandoff
             ).collect { it.handleCreateRequestResult(aiSupportChatTicketAnalyticsContext) }
         }
     }
@@ -230,7 +231,7 @@ class SupportRequestFormViewModel @Inject constructor(
         val subject: String = "",
         val siteAddress: String = "",
         val message: String = "",
-        val aiChatId: Long? = null,
+        val aiChatHandoff: AiChatHandoff? = null,
         val aiSupportChatTranscript: String? = null
     )
 
@@ -246,7 +247,7 @@ class SupportRequestFormViewModel @Inject constructor(
         val subject: String,
         val siteAddress: String,
         val message: String,
-        val aiChatId: Long?,
+        val aiChatHandoff: AiChatHandoff?,
         val aiSupportChatTranscript: String?,
         val isLoading: Boolean,
         val supportIdentityPrompt: SupportIdentityPrompt?
@@ -260,7 +261,7 @@ class SupportRequestFormViewModel @Inject constructor(
                 subject = "",
                 siteAddress = "",
                 message = "",
-                aiChatId = null,
+                aiChatHandoff = null,
                 aiSupportChatTranscript = null,
                 isLoading = false,
                 supportIdentityPrompt = null

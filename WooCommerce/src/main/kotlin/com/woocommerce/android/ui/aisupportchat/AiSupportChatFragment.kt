@@ -167,7 +167,7 @@ class AiSupportChatFragment : Fragment(), MenuProvider {
                 extraTags = event.extraTags,
                 siteAddress = event.siteAddress,
                 diagnosticLog = event.diagnosticLog,
-                aiChatId = event.chatId
+                aiChatHandoff = event.handoff
             ).collect { result ->
                 hideProgressDialog()
                 result
@@ -207,7 +207,7 @@ class AiSupportChatFragment : Fragment(), MenuProvider {
                 prefilledSiteAddress = event.siteAddress,
                 aiSupportChatTicketAnalyticsContext = event.ticketAnalyticsContext,
                 diagnosticLog = event.diagnosticLog,
-                aiChatId = event.chatId,
+                aiChatHandoff = event.handoff,
                 aiSupportChatTranscript = event.description.takeIf { event.transcript.isNotBlank() }
             )
         )

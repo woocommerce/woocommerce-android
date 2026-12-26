@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.aisupportchat
 import androidx.lifecycle.SavedStateHandle
 import com.google.gson.JsonObject
 import com.woocommerce.android.R
+import com.woocommerce.android.support.zendesk.AiChatHandoff
 import com.woocommerce.android.support.zendesk.TicketType
 import com.woocommerce.android.ui.aisupportchat.AiSupportChatViewModel.Companion.DEFAULT_BOT_SLUG
 import com.woocommerce.android.ui.aisupportchat.diagnostics.DiagnosticResult
@@ -1211,7 +1212,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
             )
 
             val event = events.single() as ContactHumanSupport
-            assertThat(event.chatId).isNull()
+            assertThat(event.handoff).isNull()
             assertThat(event.source).isEqualTo(HumanSupportContactSource.ERROR_DIALOG)
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
             assertThat(event.transcript).contains("User: $ISSUE_DETAILS")
@@ -1311,6 +1312,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.DIRECT_CREATE)
+            assertThat(event.handoff?.chatId).isEqualTo(CHAT_ID)
             assertThat(event.ticketType).isEqualTo(TicketType.Payments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_woo_payments)
             assertThat(event.siteAddress).isEqualTo(SITE_URL)
@@ -1356,6 +1358,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
+            assertThat(event.handoff?.chatId).isEqualTo(CHAT_ID)
             assertThat(event.ticketType).isEqualTo(TicketType.InPersonPayments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_card_reader)
             assertThat(event.siteAddress).isEqualTo(SITE_URL)
@@ -1375,6 +1378,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
             val event = events.single() as ContactHumanSupport
             assertThat(event.mode).isEqualTo(HumanSupportContactMode.OPEN_FORM)
+            assertThat(event.handoff?.chatId).isEqualTo(CHAT_ID)
             assertThat(event.ticketType).isEqualTo(TicketType.InPersonPayments)
             assertThat(event.subjectResId).isEqualTo(R.string.ai_support_chat_support_request_subject_card_reader)
         }
@@ -1459,6 +1463,39 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
         assertThat(state.shouldShowResolvedButton).isFalse
         assertThat(state.showSendError).isFalse
         assertThat(state.showHumanSupportPrompt).isFalse
+    }
+
+    @Test
+    fun `given an application password login, when logging out with the form open, then only the chat ID survives`() =
+        testBlocking {
+            // GIVEN
+            whenever(accountRepository.getUserAccount()).thenReturn(null)
+            startChatWithBotResponse()
+            val handoff = openSupportForm()
+            assertThat(handoff.proof()).isNotBlank()
+
+            // WHEN
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(false)
+
+            // THEN
+            assertThat(handoff.proof()).isNull()
+            assertThat(handoff.chatId).isEqualTo(CHAT_ID)
+        }
+
+    @Test
+    fun `given a repeated escalation, when the ticket is created, then the last active signer is cleared`() = testBlocking {
+        // GIVEN
+        startChatWithBotResponse()
+        val previous = openSupportForm()
+        val current = openSupportForm()
+        assertThat(previous.proof()).isNull()
+        assertThat(current.proof()).isNotBlank()
+
+        // WHEN
+        viewModel.onSupportTicketCreated()
+
+        // THEN
+        assertThat(current.proof()).isNull()
     }
 
     @Test
@@ -2479,6 +2516,12 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
         viewModel.onSendClicked()
     }
 
+    private fun openSupportForm(): AiChatHandoff {
+        viewModel.onContactSupportClicked(HumanSupportContactSource.TOOLBAR, canCreateTicketDirectly = false)
+        val event = viewModel.event.value as ContactHumanSupport
+        return requireNotNull(event.handoff)
+    }
+
     private suspend fun startChatWithBotResponse() {
         val result = createSuccessDiagnosticResult()
         whenever(diagnosticsService.runDiagnostics(SupportIssueType.LOADING_ORDERS)).thenReturn(flowOf(result))
@@ -2676,7 +2719,7 @@ class AiSupportChatViewModelTest : BaseUnitTest() {
 
     private companion object {
         const val CHAT_ID = 1234L
-        const val SESSION_ID = "session-id"
+        const val SESSION_ID = "12345678-1234-4567-89ab-123456789abc"
         const val ISSUE_LABEL = "I can't see my orders"
         const val ANALYTICS_ISSUE_LABEL = "My analytics aren't loading"
         const val NOTIFICATIONS_ISSUE_LABEL = "I'm not receiving notifications"
