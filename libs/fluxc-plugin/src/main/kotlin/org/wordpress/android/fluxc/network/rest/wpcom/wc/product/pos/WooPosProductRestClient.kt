@@ -24,10 +24,11 @@ class WooPosProductRestClient @Inject constructor(
 ) {
     companion object {
         // Only the fields POS reads. Every extra field makes the catalog file and sync responses bigger.
-        private const val PRODUCT_FIELDS = "id,name,sku,global_unique_id,type,price,downloadable," +
+        // Any field added here must also be in the CATALOG_* lists below, on both platforms.
+        internal const val PRODUCT_FIELDS = "id,name,sku,global_unique_id,type,price,downloadable," +
             "images,attributes,parent_id,status,description,short_description"
 
-        private const val VARIATIONS_FIELDS = "id,parent_id,description,sku,global_unique_id,status,price," +
+        internal const val VARIATIONS_FIELDS = "id,parent_id,description,sku,global_unique_id,status,price," +
             "attributes,image,downloadable,name,type"
 
         // The server keeps one catalog file per exact pair of field strings, so these must match the iOS app's

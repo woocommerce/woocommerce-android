@@ -159,4 +159,12 @@ class WooPosProductRestClientTest {
                 "sku,status,stock_quantity,stock_status,type"
         )
     }
+
+    @Test
+    fun `when requesting full catalog, then it includes every incremental sync field`() {
+        assertThat(WooPosProductRestClient.CATALOG_PRODUCT_FIELDS.split(","))
+            .containsAll(WooPosProductRestClient.PRODUCT_FIELDS.split(","))
+        assertThat(WooPosProductRestClient.CATALOG_VARIATION_FIELDS.split(","))
+            .containsAll(WooPosProductRestClient.VARIATIONS_FIELDS.split(","))
+    }
 }
