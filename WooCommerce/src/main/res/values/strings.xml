@@ -4096,7 +4096,6 @@
     <string name="woopos_parked_carts_list_load_error">Unable to load saved carts</string>
     <string name="woopos_parked_carts_list_delete">Delete</string>
     <string name="woopos_parked_carts_row_resume">Resume</string>
-    <string name="woopos_parked_carts_row_deleting_content_description">Deleting saved cart</string>
     <string name="woopos_parked_carts_replace_title">Replace the current cart?</string>
     <string name="woopos_parked_carts_replace_message">The items in the current cart will be removed.</string>
     <string name="woopos_parked_carts_replace_button">Replace</string>
@@ -4112,10 +4111,10 @@
     <string name="woopos_parked_carts_delete_failed">Couldn\'t delete this cart. Try again.</string>
     <string name="woopos_parked_carts_row_fallback_title">Saved cart</string>
     <string name="woopos_parked_carts_row_items_and_more">%1$s, %2$s +%3$d more</string>
-    <!-- %1$s is the cart total, e.g. $84.50. %2$s is the item count, e.g. 3 items. %3$s is how long ago the cart was saved, e.g. 25 min ago. -->
-    <string name="woopos_parked_carts_row_subtitle">%1$s · %2$s · %3$s</string>
-    <!-- %1$s is the cart total, e.g. $84.50. %2$s is the item count, e.g. 3 items. %3$s is how long ago the cart was saved, e.g. 25 min ago. %4$s is a short list of item names. -->
-    <string name="woopos_parked_carts_row_subtitle_with_items">%1$s · %2$s · %3$s · %4$s</string>
+    <!-- %1$s is the item count, e.g. 3 items. %2$s is how long ago the cart was saved, e.g. 25 min. ago. -->
+    <string name="woopos_parked_carts_row_count_and_age">%1$s · %2$s</string>
+    <string name="woopos_parked_carts_delete_dialog_title">Delete this saved cart?</string>
+    <string name="woopos_parked_carts_delete_dialog_message">You can\'t resume it after it\'s deleted.</string>
 
     <string name="woopos_banner_simple_products_dialog_content_description">Simple, variable and virtual products only dialog</string>
     <string name="woopos_banner_simple_products_dialog_primary_button_content_description">Double tap to dismiss the dialog</string>

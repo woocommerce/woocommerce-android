@@ -36,6 +36,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogAction
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogActions
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
@@ -69,11 +71,13 @@ fun WooPosParkedCartsScreen(
     }
     val state by viewModel.state.collectAsState()
     val dialog by viewModel.dialog.collectAsState()
+    val deleteDialog by viewModel.deleteDialog.collectAsState()
 
     BackHandler { viewModel.onUIEvent(WooPosParkedCartsUIEvent.BackClicked) }
     WooPosParkedCartsScreen(
         state = state,
         dialog = dialog,
+        deleteDialog = deleteDialog,
         snackbarHostState = snackbarHostState,
         onUIEvent = viewModel::onUIEvent,
     )
@@ -83,6 +87,7 @@ fun WooPosParkedCartsScreen(
 private fun WooPosParkedCartsScreen(
     state: WooPosParkedCartsState,
     dialog: ResumeDialog?,
+    deleteDialog: DeleteDialog?,
     snackbarHostState: SnackbarHostState,
     onUIEvent: (WooPosParkedCartsUIEvent) -> Unit,
 ) {
@@ -118,6 +123,7 @@ private fun WooPosParkedCartsScreen(
         }
 
         ResumeDialogs(dialog = dialog, onUIEvent = onUIEvent)
+        DeleteConfirmationDialog(dialog = deleteDialog, onUIEvent = onUIEvent)
 
         SnackbarHost(
             hostState = snackbarHostState,
@@ -150,11 +156,10 @@ private fun ParkedCartsList(
             verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
         ) {
             items(state.rows, key = { it.id }) { row ->
-                SwipeableParkedCartRow(
+                WooPosParkedCartRow(
                     row = row,
                     isEnabled = state.resumingCartId == null && row.id !in state.deletingCartIds,
                     isResuming = state.resumingCartId == row.id,
-                    isDeleting = row.id in state.deletingCartIds,
                     onClick = { onUIEvent(WooPosParkedCartsUIEvent.RowClicked(row.id)) },
                     onDelete = { onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(row.id)) },
                 )
@@ -246,28 +251,95 @@ private fun ResumeDialogs(
     }
 }
 
+@Composable
+private fun DeleteConfirmationDialog(
+    dialog: DeleteDialog?,
+    onUIEvent: (WooPosParkedCartsUIEvent) -> Unit,
+) {
+    val isDeleting = dialog?.isDeleting == true
+    val dismiss = { onUIEvent(WooPosParkedCartsUIEvent.DeleteDismissed) }
+    WooPosDialogWrapper(
+        isVisible = dialog != null,
+        dialogBackgroundContentDescription = stringResource(
+            R.string.woopos_dialog_exit_confirmation_background_content_description
+        ),
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
+        header = WooPosModalHeader.Close(
+            WooPosModalHeader.Action(onClick = dismiss, enabled = !isDeleting),
+            title = null,
+        ),
+        onDismissRequest = dismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WooPosText(
+                text = stringResource(R.string.woopos_parked_carts_delete_dialog_title),
+                style = WooPosTypography.Heading,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosText(
+                text = stringResource(R.string.woopos_parked_carts_delete_dialog_message),
+                style = WooPosTypography.BodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
+            WooPosDialogActions(
+                primaryAction = WooPosDialogAction(
+                    text = stringResource(R.string.woopos_parked_carts_list_delete),
+                    onClick = { onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed) },
+                ),
+                secondaryAction = WooPosDialogAction(
+                    text = stringResource(R.string.woopos_parked_carts_cancel_button),
+                    onClick = dismiss,
+                ),
+                isLoading = isDeleting,
+            )
+        }
+    }
+}
+
 private val previewRows = listOf(
     WooPosParkedCartsState.Row(
-        1L,
-        "Sam, blue jacket",
-        "$24.00 · 3 items · 5 minutes ago · Apples, Jam",
+        id = 1L,
+        title = "Sam, blue jacket",
+        total = "$24.00",
+        itemNames = "Apples, Jam",
+        countAndAge = "3 items · 5 min. ago",
         imageUrls = listOf(null, null, null),
     ),
     WooPosParkedCartsState.Row(
-        2L,
-        "Apples, Jam +2 more",
-        "$12.50 · 4 items · 1 hour ago",
+        id = 2L,
+        title = "Apples, Jam +2 more",
+        total = "$12.50",
+        itemNames = null,
+        countAndAge = "4 items · 1 hr. ago",
         imageUrls = listOf(null, null, null, null),
     ),
-    WooPosParkedCartsState.Row(3L, "Saved cart", "$0.00 · 0 items · Yesterday"),
+    WooPosParkedCartsState.Row(
+        id = 3L,
+        title = "Saved cart",
+        total = "$0.00",
+        itemNames = null,
+        countAndAge = "0 items · Yesterday",
+    ),
 )
 
 @Composable
-private fun ParkedCartsPreview(state: WooPosParkedCartsState, dialog: ResumeDialog? = null) {
+private fun ParkedCartsPreview(
+    state: WooPosParkedCartsState,
+    dialog: ResumeDialog? = null,
+    deleteDialog: DeleteDialog? = null,
+) {
     WooPosTheme {
         WooPosParkedCartsScreen(
             state = state,
             dialog = dialog,
+            deleteDialog = deleteDialog,
             snackbarHostState = remember { SnackbarHostState() },
             onUIEvent = {},
         )
@@ -288,14 +360,24 @@ fun WooPosParkedCartsResumingPreview() {
 
 @WooPosPreview
 @Composable
+fun WooPosParkedCartsDeleteDialogPreview() {
+    ParkedCartsPreview(
+        state = WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = null),
+        deleteDialog = DeleteDialog(cartId = 2L),
+    )
+}
+
+@WooPosPreview
+@Composable
 fun WooPosParkedCartsDeletingPreview() {
     ParkedCartsPreview(
-        WooPosParkedCartsState.Content(
+        state = WooPosParkedCartsState.Content(
             previewRows,
             isRefreshing = false,
             resumingCartId = null,
             deletingCartIds = setOf(2L),
-        )
+        ),
+        deleteDialog = DeleteDialog(cartId = 2L, isDeleting = true),
     )
 }
 

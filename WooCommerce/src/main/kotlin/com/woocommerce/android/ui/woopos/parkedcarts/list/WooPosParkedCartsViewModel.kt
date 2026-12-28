@@ -59,6 +59,9 @@ class WooPosParkedCartsViewModel @Inject constructor(
     private val _dialog = MutableStateFlow<ResumeDialog?>(null)
     val dialog: StateFlow<ResumeDialog?> = _dialog.asStateFlow()
 
+    private val _deleteDialog = MutableStateFlow<DeleteDialog?>(null)
+    val deleteDialog: StateFlow<DeleteDialog?> = _deleteDialog.asStateFlow()
+
     private val _message = MutableSharedFlow<String>()
     val message: SharedFlow<String> = _message.asSharedFlow()
 
@@ -78,7 +81,9 @@ class WooPosParkedCartsViewModel @Inject constructor(
     fun onUIEvent(event: WooPosParkedCartsUIEvent) {
         when (event) {
             is WooPosParkedCartsUIEvent.RowClicked -> onRowClicked(event.cartId)
-            is WooPosParkedCartsUIEvent.DeleteClicked -> delete(event.cartId)
+            is WooPosParkedCartsUIEvent.DeleteClicked -> onDeleteClicked(event.cartId)
+            WooPosParkedCartsUIEvent.DeleteConfirmed -> onDeleteConfirmed()
+            WooPosParkedCartsUIEvent.DeleteDismissed -> onDeleteDismissed()
             WooPosParkedCartsUIEvent.PullToRefresh -> load()
             WooPosParkedCartsUIEvent.RetryClicked -> {
                 _state.value = WooPosParkedCartsState.Loading
@@ -215,13 +220,28 @@ class WooPosParkedCartsViewModel @Inject constructor(
         if (resumeError == ResumeError.AlreadyResumed || parkedCurrentCart) load()
     }
 
-    private fun delete(cartId: Long) {
-        // A row can be swiped again before its first delete ends, and that second delete would fail.
-        if (resumingCartId != null || cartId in deletingCartIds) return
+    private fun onDeleteClicked(cartId: Long) {
+        if (resumingCartId != null || cartId in deletingCartIds || _deleteDialog.value != null) return
+        if (carts.none { it.id == cartId }) return
+        _deleteDialog.value = DeleteDialog(cartId)
+    }
+
+    private fun onDeleteDismissed() {
+        // The delete cannot be cancelled once it is sent, so the dialog stays until the store answers.
+        if (_deleteDialog.value?.isDeleting == true) return
+        _deleteDialog.value = null
+    }
+
+    private fun onDeleteConfirmed() {
+        val dialog = _deleteDialog.value ?: return
+        if (dialog.isDeleting) return
+        val cartId = dialog.cartId
+        _deleteDialog.value = dialog.copy(isDeleting = true)
         setDeletingCartIds(deletingCartIds + cartId)
         viewModelScope.launch {
             val result = repository.deleteIfStillParked(cartId)
             setDeletingCartIds(deletingCartIds - cartId)
+            _deleteDialog.value = null
             result.fold(
                 onSuccess = { outcome ->
                     // A cart resumed or paid elsewhere is already gone, so its row just goes without a message

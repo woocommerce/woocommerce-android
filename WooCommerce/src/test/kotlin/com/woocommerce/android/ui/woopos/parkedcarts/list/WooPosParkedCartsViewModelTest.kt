@@ -444,18 +444,100 @@ class WooPosParkedCartsViewModelTest {
         }
 
     @Test
-    fun `given still parked, when delete, then row removed and ParkedCartDeleted tracked`() = runTest {
+    fun `when delete tapped, then delete dialog shown and nothing deleted`() = runTest {
         // GIVEN
-        whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.DELETED))
         val viewModel = createStartedViewModel()
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
 
         // THEN
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
-        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = false))
+        verify(repository, never()).deleteIfStillParked(any())
     }
+
+    @Test
+    fun `given delete dialog, when dismissed, then dialog closed and nothing deleted`() = runTest {
+        // GIVEN
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteDismissed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isNull()
+        verify(repository, never()).deleteIfStillParked(any())
+        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
+    }
+
+    @Test
+    fun `given delete confirmed, when the store has not answered, then dialog loading and row disabled`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = true))
+        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+    }
+
+    @Test
+    fun `given delete loading, when dismissed, then dialog stays open`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteDismissed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = true))
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+    }
+
+    @Test
+    fun `given delete loading, when confirmed again, then delete called once`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+
+        // THEN
+        verify(repository, times(1)).deleteIfStillParked(2L)
+    }
+
+    @Test
+    fun `given still parked, when delete confirmed, then dialog closed, row removed and ParkedCartDeleted tracked`() =
+        runTest {
+            // GIVEN
+            whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.DELETED))
+            val viewModel = createStartedViewModel()
+
+            // WHEN
+            viewModel.deleteCart(2L)
+
+            // THEN
+            assertThat(viewModel.deleteDialog.value).isNull()
+            assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
+            assertThat(viewModel.deletingCartIds()).isEmpty()
+            verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
+        }
 
     @Test
     fun `when the last cart is deleted, then Empty`() = runTest {
@@ -465,83 +547,48 @@ class WooPosParkedCartsViewModelTest {
         val viewModel = createStartedViewModel()
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(WooPosParkedCartsState.Empty)
     }
 
     @Test
-    fun `when delete or its re-read fails, then row kept and delete message shown`() = runTest {
+    fun `when delete or its re-read fails, then dialog closed, row kept and delete message shown`() = runTest {
         // GIVEN
         whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.failure(Exception("boom")))
         val viewModel = createStartedViewModel()
 
         viewModel.message.test {
             // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+            viewModel.deleteCart(2L)
 
             // THEN
             assertThat(awaitItem()).isEqualTo("Delete failed")
         }
+        assertThat(viewModel.deleteDialog.value).isNull()
+        assertThat(viewModel.deletingCartIds()).isEmpty()
         assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
         verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
     }
 
     @Test
-    fun `given the order is no longer parked, when delete, then row removed silently`() = runTest {
+    fun `given the order is no longer parked, when delete confirmed, then row removed silently`() = runTest {
         // GIVEN
         whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.NO_LONGER_PARKED))
         val viewModel = createStartedViewModel()
 
         viewModel.message.test {
             // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+            viewModel.deleteCart(2L)
 
             // THEN
             expectNoEvents()
         }
+        assertThat(viewModel.deleteDialog.value).isNull()
         assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
         verify(repository, never()).delete(any())
         verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
-    }
-
-    @Test
-    fun `given delete in progress, when the same row is deleted again, then delete called once and no message`() =
-        runTest {
-            // GIVEN
-            val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
-            whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
-            val viewModel = createStartedViewModel()
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-
-            viewModel.message.test {
-                // WHEN
-                viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-                deleteResult.complete(Result.success(DeleteOutcome.DELETED))
-
-                // THEN
-                expectNoEvents()
-            }
-            verify(repository, times(1)).deleteIfStillParked(2L)
-            assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
-        }
-
-    @Test
-    fun `given delete in progress, when it fails, then the row shows as deleting only until the failure`() = runTest {
-        // GIVEN
-        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
-        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
-        val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
-
-        // WHEN
-        deleteResult.complete(Result.failure(Exception("boom")))
-
-        // THEN
-        assertThat(viewModel.deletingCartIds()).isEmpty()
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
     }
 
     @Test
@@ -550,7 +597,7 @@ class WooPosParkedCartsViewModelTest {
         val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
         whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.PullToRefresh)
@@ -558,6 +605,7 @@ class WooPosParkedCartsViewModelTest {
         // THEN
         verify(repository, times(2)).loadParkedCarts()
         assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
     }
 
     @Test
@@ -566,7 +614,7 @@ class WooPosParkedCartsViewModelTest {
         val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
         whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
@@ -574,25 +622,23 @@ class WooPosParkedCartsViewModelTest {
         // THEN
         verify(resumeParkedCart, never()).invoke(any())
         assertThat(viewModel.dialog.value).isNull()
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
     }
 
     @Test
-    fun `given two deletes in progress, when one ends, then the other row still shows as deleting`() = runTest {
+    fun `given resume in progress, when delete tapped, then no delete dialog`() = runTest {
         // GIVEN
-        val firstResult = CompletableDeferred<Result<DeleteOutcome>>()
-        val secondResult = CompletableDeferred<Result<DeleteOutcome>>()
-        whenever(repository.deleteIfStillParked(1L)).doSuspendableAnswer { firstResult.await() }
-        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { secondResult.await() }
+        val resumeResult = CompletableDeferred<Result<WooPosResolvedParkedCart>>()
+        whenever(resumeParkedCart(newerCart)).doSuspendableAnswer { resumeResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(1L))
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
 
         // WHEN
-        firstResult.complete(Result.success(DeleteOutcome.DELETED))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(1L))
 
         // THEN
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L))
-        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        assertThat(viewModel.deleteDialog.value).isNull()
+        resumeResult.complete(Result.success(resolved))
     }
 
     @Test
@@ -602,10 +648,10 @@ class WooPosParkedCartsViewModelTest {
             .thenReturn(Result.failure(Exception("boom")))
             .thenReturn(Result.success(DeleteOutcome.DELETED))
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         verify(repository, times(2)).deleteIfStillParked(2L)
@@ -649,7 +695,7 @@ class WooPosParkedCartsViewModelTest {
         val viewModel = createStartedViewModel()
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         val rows = (viewModel.state.value as WooPosParkedCartsState.Content).rows
@@ -681,13 +727,20 @@ class WooPosParkedCartsViewModelTest {
             clock = clock,
         ).apply { start() }
 
+    private fun WooPosParkedCartsViewModel.deleteCart(cartId: Long) {
+        onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(cartId))
+        onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+    }
+
     private fun WooPosParkedCartsViewModel.deletingCartIds() =
         (state.value as WooPosParkedCartsState.Content).deletingCartIds
 
     private fun row(id: Long) = WooPosParkedCartsState.Row(
         id = id,
         title = "Cart $id",
-        subtitle = "subtitle $id",
+        total = "$id.00",
+        itemNames = null,
+        countAndAge = "count and age $id",
     )
 
     private fun parkedCart(id: Long, parkedAt: Date) = WooPosParkedCart(
