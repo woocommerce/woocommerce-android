@@ -167,6 +167,22 @@ class PaymentReceiptHelperTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given url with surrounding whitespace, when getReceiptUrl, then trimmed url returned`() = testBlocking {
+        // GIVEN
+        val site = selectedSite.get()
+        whenever(getWooVersion()).thenReturn("8.7.0")
+        whenever(orderStore.fetchOrdersReceipt(site, 1, expirationDays = 2)).thenReturn(
+            WooPayload(OrderReceiptResponse(" $RECEIPT_URL\n", "date"))
+        )
+
+        // WHEN
+        val result = helper.getReceiptUrl(1)
+
+        // THEN
+        assertThat(result.getOrThrow()).isEqualTo(RECEIPT_URL)
+    }
+
+    @Test
     fun `given version 8_7_0 site and remote call fails, when getReceiptUrl, then failure returned`() = testBlocking {
         // GIVEN
         val site = selectedSite.get()

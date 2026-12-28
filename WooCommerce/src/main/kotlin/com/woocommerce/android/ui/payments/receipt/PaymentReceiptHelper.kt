@@ -46,11 +46,8 @@ class PaymentReceiptHelper @Inject constructor(
         }
 
     private fun validateReceiptUrl(receiptUrl: String): Result<String> =
-        if (receiptUrl.toWebUrlOrNull() != null) {
-            Result.success(receiptUrl)
-        } else {
-            Result.failure(Exception("Unsupported receipt url"))
-        }
+        receiptUrl.toWebUrlOrNull()?.let { webUrl -> Result.success(webUrl.toString()) }
+            ?: Result.failure(Exception("Unsupported receipt url"))
 
     fun isReceiptAvailable(orderId: Long) =
         when {
