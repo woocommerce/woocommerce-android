@@ -216,7 +216,10 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun isCapturingPayment(state: WooPosTotalsViewState): Boolean =
         activePaymentMode != null && (isCaptureStarting || state is PaymentInProgress)
 
-    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && isOutcomeUnknown
+    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && when (outcome) {
+        PaymentFailed.Outcome.NotPaid -> false
+        PaymentFailed.Outcome.Unconfirmed -> true
+    }
 
     private fun WooPosTotalsViewState.paymentActivity() = when {
         isPaymentUnconfirmed() -> PaymentActivity.Unconfirmed
@@ -889,6 +892,7 @@ class WooPosTotalsViewModel @Inject constructor(
                             R.string.woo_pos_payment_failed_try_again
                         ),
                         isReturnToCheckoutButtonVisible = true,
+                        outcome = PaymentFailed.Outcome.NotPaid,
                     )
                     childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
                 }
@@ -1161,7 +1165,10 @@ class WooPosTotalsViewModel @Inject constructor(
             subtitle = subtitle,
             retryPaymentButtonLabel = retryButtonLabel,
             isReturnToCheckoutButtonVisible = isRetryAvailable,
-            isOutcomeUnknown = isOutcomeUnknown,
+            outcome = when (isOutcomeUnknown) {
+                true -> PaymentFailed.Outcome.Unconfirmed
+                false -> PaymentFailed.Outcome.NotPaid
+            },
         )
     }
 
