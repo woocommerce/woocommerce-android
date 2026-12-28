@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import com.woocommerce.android.ui.compose.component.NullableCurrencyTextFieldValueMapper
 import com.woocommerce.android.ui.payments.changeduecalculator.CurrencyVisualTransformation
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
@@ -135,7 +137,7 @@ fun WooPosMoneyInputField(
         val textFieldModifier = when {
             fillWidth -> Modifier.fillMaxWidth()
             showLabel -> Modifier.width(with(density) { labelWidth.toDp() + WooPosSpacing.XSmall.value })
-            else -> Modifier.width(IntrinsicSize.Min)
+            else -> Modifier.textWidthWithCursor(cursorSpace = WooPosSpacing.XSmall.value)
         }
 
         val textFieldColor = if (showLabel) {
@@ -249,7 +251,7 @@ fun WooPosInputField(
         val textFieldModifier = when {
             fillWidth -> Modifier.fillMaxWidth()
             value.isEmpty() -> Modifier.width(with(density) { labelWidth.toDp() + WooPosSpacing.XSmall.value })
-            else -> Modifier.width(IntrinsicSize.Min)
+            else -> Modifier.textWidthWithCursor(cursorSpace = WooPosSpacing.XSmall.value)
         }
         BasicTextField(
             value = textFieldValue,
@@ -266,6 +268,13 @@ fun WooPosInputField(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
         )
     }
+}
+
+private fun Modifier.textWidthWithCursor(cursorSpace: Dp): Modifier = layout { measurable, constraints ->
+    val textWidth = measurable.minIntrinsicWidth(constraints.maxHeight)
+    val width = constraints.constrainWidth(textWidth + cursorSpace.roundToPx())
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
 private fun TextLayoutResult.widestLineWidth(): Int =
