@@ -12,7 +12,7 @@ import javax.inject.Inject
 /**
  * A failed refund request doesn't prove that the store has no refund: the response can get lost, or WooPayments can
  * record a card reader refund from Stripe's webhook. Compares the store's refunds before and after the attempt, so a
- * retry doesn't refund the customer again.
+ * retry doesn't record the refund again.
  */
 class RefundVerifier @Inject constructor(
     private val selectedSite: SelectedSite,

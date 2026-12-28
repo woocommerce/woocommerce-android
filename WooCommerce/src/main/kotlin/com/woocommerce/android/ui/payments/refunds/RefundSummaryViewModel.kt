@@ -236,8 +236,8 @@ class RefundSummaryViewModel @Inject constructor(
             } else {
                 enrichRefundMethodWithCardDetails(order, paymentGateway.title.ifBlank { paymentGateway.methodTitle })
             }
-        } else {
-            // The process was recreated, so the request that had disabled the form isn't running anymore.
+        } else if (refundAttempt.isCardRefunded) {
+            // The process was recreated, so the store update that had disabled the form isn't running anymore.
             refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
         }
     }
@@ -299,10 +299,11 @@ class RefundSummaryViewModel @Inject constructor(
     }
 
     /**
-     * Before the first attempt, remembers the refunds the order already has. Before a retry, checks that the previous
-     * attempt didn't reach the store after all.
+     * An Interac card is refunded by the reader before the store knows about it. Before the first attempt, remembers
+     * the refunds the order already has. Before a retry, checks that the refund didn't reach the store after all.
      */
     private suspend fun isSafeToRefund(order: Order): Boolean {
+        if (!isInteracRefund()) return true
         if (refundAttempt.knownRefundIds != null) return isRefundMissingOnStore(order)
 
         return refundVerifier.fetchRefundIds(order.id)
@@ -498,7 +499,7 @@ class RefundSummaryViewModel @Inject constructor(
     }
 
     /**
-     * @property knownRefundIds refunds the order had before the first attempt, null until they are fetched.
+     * @property knownRefundIds refunds the order had before an Interac refund, null until they are fetched.
      * @property isCardRefunded the reader refunded the Interac card, so only the store is left to update.
      */
     @Parcelize
