@@ -163,6 +163,7 @@ fun WooPosOutlinedButton(
 fun WooPosTextButton(
     modifier: Modifier = Modifier,
     text: String,
+    state: WooPosButtonState = WooPosButtonState.ENABLED,
     onClick: () -> Unit,
 ) {
     Button(
@@ -177,6 +178,7 @@ fun WooPosTextButton(
             disabledContainerColor = WooPosTheme.colors.transparent,
             disabledContentColor = WooPosTheme.colors.onDisabledContainer,
         ),
+        state = state,
         onClick = onClick,
     )
 }
