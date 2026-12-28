@@ -509,7 +509,7 @@ class MainActivity :
 
     private fun handleIncomingImages() {
         viewModel.handleIncomingImages(
-            intent?.clipData?.let {
+            intent?.takeIf { WooPosActivity.isImageShare(it) }?.clipData?.let {
                 (0 until it.itemCount).map { index -> it.getItemAt(index).uri.toString() }
             }
         )
@@ -1059,7 +1059,7 @@ class MainActivity :
             httpsConfigurationWarningRequired && httpsConfigurationWarningAllowedForDestination
     }
 
-    @Suppress("ComplexMethod")
+    @Suppress("ComplexMethod", "LongMethod")
     private fun setupObservers() {
         viewModel.event.observe(this) { event ->
             when (event) {
@@ -1110,6 +1110,7 @@ class MainActivity :
 
                 is MainActivityViewModel.CreateNewProductUsingImages -> showAddProduct(event.imageUris)
                 is MultiLiveEvent.Event.ShowDialog -> event.showIn(this)
+                is MultiLiveEvent.Event.ShowSnackbar -> uiMessageResolver.showSnack(event.message)
                 MainActivityViewModel.LaunchBlazeCampaignCreation -> {
                     // Propagate it to the DashboardBlazeCard
                     event.isHandled = false
