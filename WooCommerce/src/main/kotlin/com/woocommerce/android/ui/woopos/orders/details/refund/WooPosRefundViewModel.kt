@@ -39,7 +39,7 @@ import org.wordpress.android.fluxc.model.refunds.WCRefundPreview
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.RoundingMode
 
-@Suppress("LongParameterList", "LargeClass")
+@Suppress("LongParameterList")
 @HiltViewModel(assistedFactory = WooPosRefundViewModel.Factory::class)
 class WooPosRefundViewModel @AssistedInject constructor(
     @Assisted private val orderId: Long,
@@ -66,7 +66,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
     private val cardReaderFacade: WooPosCardReaderFacade,
     private val coordinator: WooPosOrdersCoordinator,
     private val accessSession: WooPosAccessSession,
-    private val unrecordedRefunds: WooPosUnrecordedRefunds,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -154,9 +153,8 @@ class WooPosRefundViewModel @AssistedInject constructor(
             }
 
             val refundableItems = getRefundableItems(order, refunds)
-            val unrecordedRefund = unrecordedRefunds.get(orderId)
 
-            if (refundableItems.isEmpty() && unrecordedRefund == null) {
+            if (refundableItems.isEmpty()) {
                 _state.value = WooPosRefundState.NoRefundableItems
                 return@launch
             }
@@ -164,11 +162,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
             val paymentMethod = getPaymentMethod(order).getOrElse {
                 WooLog.e(WooLog.T.POS, "${it.message}")
                 _state.value = loadingError()
-                return@launch
-            }
-
-            if (unrecordedRefund != null) {
-                showUnrecordedRefund(unrecordedRefund, order, paymentMethod)
                 return@launch
             }
 
@@ -180,36 +173,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
                 isFlowStart = isFlowStart,
             )
         }
-    }
-
-    /**
-     * The last thing the cashier saw is that the store wasn't updated. If it was updated since, say so instead of
-     * offering the items, because they could refund the same item again.
-     */
-    private suspend fun showUnrecordedRefund(refund: WooPosUnrecordedRefund, order: Order, paymentMethod: String) {
-        val content = buildRefundContent(
-            order = order,
-            refundableItems = emptyList(),
-            itemImageUrls = emptyMap(),
-            paymentMethod = paymentMethod,
-        ).copy(
-            total = refund.amount,
-            formattedTotal = PriceUtils.formatCurrency(refund.amount, order.currency, currencyFormatter),
-        )
-        contentStateBeforeRefund = content
-        if (refund.isRecordedOn(order)) {
-            finishRecordedRefund(content, refund.toStoreUpdateRequest(order))
-        } else {
-            _state.value = mapRefundFailure.storeNotUpdated()
-        }
-    }
-
-    private suspend fun finishRecordedRefund(
-        contentState: WooPosRefundState.Content,
-        request: WooPosRefundSubmissionRequest,
-    ) {
-        unrecordedRefunds.remove(orderId)
-        handleRefundSubmissionSuccess(contentState, request)
     }
 
     private fun loadingError() = WooPosRefundState.Error(
@@ -291,8 +254,11 @@ class WooPosRefundViewModel @AssistedInject constructor(
             WooPosRefundUIEvent.RetryLoadRefundableItems -> loadRefundableItems()
             WooPosRefundUIEvent.RefreshRefundableItems -> refreshRefundableItems()
             WooPosRefundUIEvent.RetryCreateRefund -> (_state.value as? WooPosRefundState.Error)
-                ?.takeIf { it.recovery == WooPosRefundState.Recovery.Retry }
-                ?.let(::retryRefund)
+                ?.takeIf {
+                    it.errorType == WooPosRefundState.Error.ErrorType.Processing &&
+                        it.recovery == WooPosRefundState.Recovery.Retry
+                }
+                ?.let(::processRefund)
             else -> {
                 if (!canSubmitRefund()) return
                 val currentState = (_state.value as? WooPosRefundState.Content)?.takeIf { it.accepts(event) } ?: return
@@ -556,39 +522,6 @@ class WooPosRefundViewModel @AssistedInject constructor(
         )
     }
 
-    private fun retryRefund(error: WooPosRefundState.Error) = when (error.errorType) {
-        WooPosRefundState.Error.ErrorType.Loading -> Unit
-        WooPosRefundState.Error.ErrorType.Processing -> processRefund(error)
-        WooPosRefundState.Error.ErrorType.StoreNotUpdated -> retryStoreUpdate(error)
-    }
-
-    /** The card is already refunded, so this must never go through [processRefund], which opens the reader. */
-    private fun retryStoreUpdate(error: WooPosRefundState.Error) {
-        viewModelScope.launch {
-            refundJob?.join()
-            val contentState = contentStateBeforeRefund ?: return@launch
-            if (_state.value !== error || flowPhase == FlowPhase.Dismissed || !canSubmitRefund()) return@launch
-            _state.value = contentState.copy(step = WooPosRefundState.Content.RefundStep.NotifyingStore)
-
-            val refund = unrecordedRefunds.get(orderId)
-            val order = ordersDataSource.refreshOrderById(orderId).getOrNull()
-            if (refund == null || order == null) {
-                _state.value = error
-                return@launch
-            }
-
-            val request = refund.toStoreUpdateRequest(order)
-            when {
-                refund.isRecordedOn(order) -> finishRecordedRefund(contentState, request)
-                canSubmitRefund() -> {
-                    analyticsTracker.track(WooPosAnalyticsEvent.Event.RefundProcessingStarted(refundFlowFor(request)))
-                    submitRefund(contentState, request)
-                }
-                else -> _state.value = error
-            }
-        }
-    }
-
     private fun processRefund(state: WooPosRefundState) {
         viewModelScope.launch {
             val currentContent = state as? WooPosRefundState.Content
@@ -773,7 +706,9 @@ class WooPosRefundViewModel @AssistedInject constructor(
         refundFlow: RefundFlow,
     ) {
         val error = mapRefundFailure(submissionState)
-        if (error is WooPosRefundState.Error && submissionState.outcomeUnconfirmed) {
+        val needsReconciliation = submissionState.outcomeUnconfirmed ||
+            submissionState.retryBackendNotificationOnly
+        if (error is WooPosRefundState.Error && needsReconciliation) {
             coordinator.blockedRefundOrders[orderId] = error.message
         }
         _state.value = error
@@ -861,7 +796,7 @@ private fun WooPosRefundUIEvent.isFromSelectItems(): Boolean = when (this) {
 private fun WooPosRefundState.isResultToKeep(): Boolean = when (this) {
     is WooPosRefundState.Content,
     is WooPosRefundState.RefundSuccess -> true
-    is WooPosRefundState.Error -> errorType != WooPosRefundState.Error.ErrorType.Loading
+    is WooPosRefundState.Error -> errorType == WooPosRefundState.Error.ErrorType.Processing
     WooPosRefundState.Loading,
     WooPosRefundState.NoRefundableItems -> false
 }

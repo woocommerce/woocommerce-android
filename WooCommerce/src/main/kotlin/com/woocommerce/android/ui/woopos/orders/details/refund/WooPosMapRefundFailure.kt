@@ -9,11 +9,12 @@ class WooPosMapRefundFailure @Inject constructor(
 ) {
     operator fun invoke(failure: WooPosRefundSubmissionState.Failure): WooPosRefundState {
         // On a backend-only notification the card is already reversed and only the store call
-        // failed, so the mapped code is ignored: every recovery it offers leads back into the flow,
-        // and walking it again would refund the card a second time. Only the store update is retried.
-        if (failure.retryBackendNotificationOnly) return storeNotUpdated()
-
-        val apiError = WooPosRefundApiError.fromCode(failure.apiErrorCode)
+        // failed, so the mapped code is read out of the way first: every recovery it offers leads
+        // back into the flow, and walking it again would refund the card a second time. Its message
+        // describes the order rather than the refund that went through, so the cashier is told to
+        // record it instead.
+        val backendOnly = failure.retryBackendNotificationOnly
+        val apiError = WooPosRefundApiError.fromCode(failure.apiErrorCode).takeIf { !backendOnly }
         if (apiError == WooPosRefundApiError.OrderNotRefundable) {
             return WooPosRefundState.NoRefundableItems
         }
@@ -24,20 +25,18 @@ class WooPosMapRefundFailure @Inject constructor(
             } else {
                 R.string.woopos_refund_creating_error_title
             },
-            message = failure.message,
+            message = if (backendOnly) {
+                resourceProvider.getString(R.string.woopos_refund_error_store_not_updated)
+            } else {
+                failure.message
+            },
             errorType = WooPosRefundState.Error.ErrorType.Processing,
             recovery = when {
+                backendOnly -> WooPosRefundState.Recovery.None
                 apiError != null -> apiError.recovery
                 failure.canRetry -> WooPosRefundState.Recovery.Retry
                 else -> WooPosRefundState.Recovery.None
             },
         )
     }
-
-    fun storeNotUpdated() = WooPosRefundState.Error(
-        title = R.string.woopos_refund_creating_error_title,
-        message = resourceProvider.getString(R.string.woopos_refund_error_store_not_updated),
-        errorType = WooPosRefundState.Error.ErrorType.StoreNotUpdated,
-        recovery = WooPosRefundState.Recovery.Retry,
-    )
 }

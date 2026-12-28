@@ -31,8 +31,7 @@ internal fun WooPosRefundState.screenStep(): WooPosRefundScreenStep = when (this
     }
     is WooPosRefundState.Error -> when (errorType) {
         WooPosRefundState.Error.ErrorType.Loading -> WooPosRefundScreenStep.SelectItems
-        WooPosRefundState.Error.ErrorType.Processing,
-        WooPosRefundState.Error.ErrorType.StoreNotUpdated -> WooPosRefundScreenStep.Error
+        WooPosRefundState.Error.ErrorType.Processing -> WooPosRefundScreenStep.Error
     }
     is WooPosRefundState.RefundSuccess -> WooPosRefundScreenStep.Success
 }

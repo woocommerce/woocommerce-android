@@ -48,7 +48,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private val uiStringParser: UiStringParser,
     private val autoLock: WooPosAutoLock,
     private val accessSession: WooPosAccessSession,
-    private val unrecordedRefunds: WooPosUnrecordedRefunds,
 ) {
     @Suppress("TooGenericExceptionCaught")
     fun submit(request: WooPosRefundSubmissionRequest): Flow<WooPosRefundSubmissionState> = channelFlow {
@@ -241,13 +240,15 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         if (serverLineItems != null) {
             // Pinning the confirmed total makes the server reject the create when its recomputed
             // total drifted above it (order edited between preview and create) instead of
-            // refunding more than the cashier confirmed. After an Interac card refund, WooPayments
-            // finds the reader's refund by its exact amount, so it has to be the refunded amount.
+            // refunding more than the cashier confirmed. Omitted on backend-only retries: the
+            // card has already been reversed, and a rejection would strand that money behind a
+            // permanently failing retry (WOOMOB-3752 covers reworking that path).
+            val amountOverride = request.refundAmount.takeUnless { retryBackendNotificationOnly }
             WooLog.i(
                 WooLog.T.POS,
                 "WooPosRefund: creating server-computed backend refund " +
                     "orderId=${request.orderId}, " +
-                    "amount=${request.refundAmount}, " +
+                    "amount=$amountOverride, " +
                     "itemCount=${serverLineItems.size}, " +
                     "autoRefund=$shouldAutoRefund, " +
                     "backendOnlyRetry=$retryBackendNotificationOnly"
@@ -258,7 +259,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 reason = request.refundReason,
                 autoRefund = shouldAutoRefund,
                 restockItems = true,
-                amount = request.refundAmount,
+                amount = amountOverride,
                 items = serverLineItems,
             )
         }
@@ -320,7 +321,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 "WooPosRefund: backend refund creation succeeded " +
                     "orderId=${request.orderId}, backendOnlyRetry=$retryBackendNotificationOnly"
             )
-            if (retryBackendNotificationOnly) unrecordedRefunds.remove(request.orderId)
             trySendState(WooPosRefundSubmissionState.Success)
         }
     }
@@ -448,7 +448,6 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             "WooPosRefund: reader refund succeeded; notifying backend orderId=${request.orderId}"
         )
         refundSessionState.terminalRefundSucceeded = true
-        unrecordedRefunds.save(request)
         notifyBackend(
             request = request.copy(cardRefundAlreadySucceeded = true),
             retryBackendNotificationOnly = true
