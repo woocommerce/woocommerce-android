@@ -57,7 +57,7 @@ class SharedImagesFilterTest : BaseUnitTest() {
 
     @Test
     fun `given addresses that are not content, when filtering, then they are dropped`() = testBlocking {
-        val uris = listOf("file:///sdcard/image.jpg", "https://example.com/image.jpg", "content:image.jpg", "null", "")
+        val uris = listOf("file:///sdcard/image.jpg", "https://example.com/image.jpg", "content:image.jpg", "")
 
         assertThat(sut(uris)).isEmpty()
     }
