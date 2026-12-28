@@ -20,6 +20,7 @@ import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,23 +42,27 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
         savedState.getStateFlow(this, ViewState.QuickInventoryBottomSheetHidden, "viewState")
     val viewState: StateFlow<ViewState> = _viewState
 
-    private val scanToUpdateInventoryState: MutableStateFlow<ScanToUpdateInventoryState> =
-        savedState.getStateFlow(this, ScanToUpdateInventoryState.Idle, "productSearchState")
+    private var cameraCooldown: Job? = null
 
     init {
         if (_viewState.value !is ViewState.QuickInventoryBottomSheetVisible) {
             _viewState.value = ViewState.QuickInventoryBottomSheetHidden
-            scanToUpdateInventoryState.value = ScanToUpdateInventoryState.Idle
         }
     }
 
     fun onBarcodeScanningResult(status: CodeScannerStatus) {
-        if (scanToUpdateInventoryState.value != ScanToUpdateInventoryState.Idle) return
+        if (viewState.value !is ViewState.QuickInventoryBottomSheetHidden || cameraCooldown?.isActive == true) return
 
         if (status is CodeScannerStatus.Success) {
-            scanToUpdateInventoryState.value = ScanToUpdateInventoryState.FetchingProduct
             handleBarcodeScanningSuccess(status)
         }
+    }
+
+    fun onHardwareBarcodeScanned(status: CodeScannerStatus.Success) {
+        val state = viewState.value
+        if (state is ViewState.Loading) return
+        if (state is ViewState.QuickInventoryBottomSheetVisible && state.isPendingUpdate) return
+        handleBarcodeScanningSuccess(status)
     }
 
     fun onBottomSheetDismissed() {
@@ -68,8 +73,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
     fun onProductDetailsOpened() = hideBottomSheet()
 
     private fun hideBottomSheet() {
-        if (scanToUpdateInventoryState.value == ScanToUpdateInventoryState.UpdatingProduct) return
-        scanToUpdateInventoryState.value = ScanToUpdateInventoryState.Idle
+        if (viewState.value is ViewState.Loading) return
         _viewState.value = ViewState.QuickInventoryBottomSheetHidden
     }
 
@@ -137,7 +141,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
         )
     }
 
-    private suspend fun handleProductNotFound(barcode: String) {
+    private fun handleProductNotFound(barcode: String) {
         tracker.track(
             AnalyticsEvent.PRODUCT_SEARCH_VIA_SKU_FAILURE,
             mapOf(
@@ -145,9 +149,13 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
             )
         )
         triggerProductNotFoundSnackBar(barcode)
+        hideSheetAndPauseCamera()
+    }
+
+    private fun hideSheetAndPauseCamera() {
         _viewState.value = ViewState.QuickInventoryBottomSheetHidden
-        delay(SCANNER_RESTART_DEBOUNCE_MS)
-        scanToUpdateInventoryState.value = ScanToUpdateInventoryState.Idle
+        cameraCooldown?.cancel()
+        cameraCooldown = launch { delay(CAMERA_RESTART_DELAY_MS) }
     }
 
     private fun triggerProductNotFoundSnackBar(barcode: String) {
@@ -179,12 +187,10 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
         onUndoSuccess: () -> Unit = {}
     ) = launch {
         _viewState.value = ViewState.Loading
-        scanToUpdateInventoryState.value = ScanToUpdateInventoryState.UpdatingProduct
         val product = productRepository.getProduct(updatedProductInfo.id)
         if (product == null) {
             handleQuantityUpdateError()
             _viewState.value = ViewState.QuickInventoryBottomSheetHidden
-            scanToUpdateInventoryState.value = ScanToUpdateInventoryState.Idle
         } else {
             val result = if (product.isVariation()) {
                 product.updateVariation(updatedProductInfo)
@@ -205,9 +211,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
                 handleQuantityUpdateError()
                 onError()
             }
-            _viewState.value = ViewState.QuickInventoryBottomSheetHidden
-            delay(SCANNER_RESTART_DEBOUNCE_MS)
-            scanToUpdateInventoryState.value = ScanToUpdateInventoryState.Idle
+            hideSheetAndPauseCamera()
         }
     }
 
@@ -270,6 +274,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
     }
 
     private fun onUpdateQuantityUndo(oldQuantity: String, productInfo: ProductInfo) {
+        if (viewState.value !is ViewState.QuickInventoryBottomSheetHidden) return
         updateQuantity(
             productInfo.copy(quantity = oldQuantity.toInt()),
             isUndoUpdate = true,
@@ -304,7 +309,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
             } else {
                 newQuantity
             }
-            _viewState.value = state.copy(newQuantity = quantity, isPendingUpdate = true)
+            _viewState.value = state.copy(newQuantity = quantity)
         } catch (_: NumberFormatException) {}
     }
 
@@ -328,6 +333,7 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
         val state = viewState.value
         if (state !is ViewState.QuickInventoryBottomSheetVisible) return@launch
 
+        _viewState.value = ViewState.Loading
         val productInfo = state.product
         val updatedProductInfo = productInfo.copy(isStockManaged = true)
         val product = productRepository.getProduct(updatedProductInfo.id)
@@ -340,16 +346,11 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
 
             if (result.isSuccess) {
                 _viewState.value = ViewState.QuickInventoryBottomSheetVisible(product = updatedProductInfo)
-            } else {
-                triggerEvent(
-                    ShowUiStringSnackbar(
-                        UiString.UiStringRes(
-                            R.string.scan_to_update_inventory_failure_snackbar
-                        )
-                    )
-                )
+                return@launch
             }
         }
+        _viewState.value = state
+        triggerEvent(ShowUiStringSnackbar(UiString.UiStringRes(R.string.scan_to_update_inventory_failure_snackbar)))
     }
 
     @Parcelize
@@ -366,21 +367,19 @@ class ScanToUpdateInventoryViewModel @Inject constructor(
     sealed class ViewState : Parcelable {
         data class QuickInventoryBottomSheetVisible(
             val product: ProductInfo,
-            val isPendingUpdate: Boolean = false,
             val originalQuantity: String = product.quantity.toString(),
             val newQuantity: String = product.quantity.toString(),
-        ) : ViewState()
+        ) : ViewState() {
+            val isPendingUpdate: Boolean get() = newQuantity != originalQuantity
+        }
+
         object QuickInventoryBottomSheetHidden : ViewState()
         object Loading : ViewState()
-    }
-
-    enum class ScanToUpdateInventoryState {
-        Idle, FetchingProduct, UpdatingProduct
     }
 
     data class NavigateToProductDetailsEvent(val productId: Long) : MultiLiveEvent.Event()
 
     companion object {
-        private const val SCANNER_RESTART_DEBOUNCE_MS = 3500L
+        private const val CAMERA_RESTART_DELAY_MS = 3500L
     }
 }

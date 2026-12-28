@@ -391,6 +391,25 @@ private fun PaymentButtons(
                     CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
                     OtherPaymentMethodsButton(WooPosButtonState.DISABLED, onUIEvent)
                 }
+                WooPosCheckoutButtons.TapToPayCardReaderAndCash -> {
+                    PayWithTapToPayButton(WooPosButtonState.ENABLED, onUIEvent)
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.ENABLED, onUIEvent)
+                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                }
+                WooPosCheckoutButtons.TapToPayCardReaderAndCashStarting -> {
+                    PayWithTapToPayButton(WooPosButtonState.LOADING, onUIEvent)
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.DISABLED, onUIEvent)
+                    CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                }
+                WooPosCheckoutButtons.TapToPayActive -> {
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.DISABLED, onUIEvent)
+                    CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                }
+                is WooPosCheckoutButtons.TapToPayAndCash -> {
+                    val state = buttons.buttonsState.toButtonState()
+                    OtherCardOptionButton(WooPosPaymentMethod.TAP_TO_PAY, state, onUIEvent)
+                    CashButton(state, PaymentButtonStyle.Outlined, onUIEvent)
+                }
                 is WooPosCheckoutButtons.CashAndOther -> {
                     val state = buttons.buttonsState.toButtonState()
                     CashButton(state, PaymentButtonStyle.Outlined, onUIEvent)
@@ -405,8 +424,8 @@ private fun PaymentButtons(
                     CardReaderButton(onUIEvent)
                     CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
                 }
-                WooPosCheckoutButtons.CashOnly ->
-                    CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Filled, onUIEvent)
+                is WooPosCheckoutButtons.CashOnly ->
+                    CashButton(buttons.buttonsState.toButtonState(), PaymentButtonStyle.Filled, onUIEvent)
                 WooPosCheckoutButtons.CardPaymentsUnavailable,
                 WooPosCheckoutButtons.Hidden -> Unit
             }
@@ -441,6 +460,22 @@ private fun CardReaderButton(onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
             .testTag(WooPosTestTags.CARD_READER_PAYMENT_BUTTON),
         text = stringResource(R.string.woopos_totals_connect_card_reader_button_label),
         onClick = { onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked) },
+    )
+}
+
+@Composable
+private fun OtherCardOptionButton(
+    method: WooPosPaymentMethod,
+    state: WooPosButtonState,
+    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
+) {
+    WooPosOutlinedButton(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(method.testTag()),
+        text = stringResource(method.labelRes()),
+        state = state,
+        onClick = { onUIEvent(method.toUIEvent()) },
     )
 }
 

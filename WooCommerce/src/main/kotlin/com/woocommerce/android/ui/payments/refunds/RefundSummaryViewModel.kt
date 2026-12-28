@@ -74,6 +74,7 @@ class RefundSummaryViewModel @Inject constructor(
     companion object {
         private const val REFUND_METHOD_MANUAL = "manual"
         private const val REFUND_POST_PAYMENT_ERROR_CODE = "woocommerce_refund_post_payment_error"
+        private const val KEY_INTERAC_CARD_REFUNDED = "interac_card_refunded"
     }
 
     private val navArgs: RefundSummaryFragmentArgs by savedStateHandle.navArgs()
@@ -114,6 +115,11 @@ class RefundSummaryViewModel @Inject constructor(
         }
 
     private var cardType = PaymentMethodType.CARD_PRESENT
+    private var isInteracCardRefunded: Boolean
+        get() = savedState[KEY_INTERAC_CARD_REFUNDED] ?: false
+        set(value) {
+            savedState[KEY_INTERAC_CARD_REFUNDED] = value
+        }
     private var refundJob: Job? = null
     val isRefundInProgress: Boolean
         get() = refundJob?.isActive ?: false
@@ -172,7 +178,9 @@ class RefundSummaryViewModel @Inject constructor(
                             AnalyticsTracker.KEY_REFUND_FLOW to refundFlowAnalyticsValue
                         )
                     )
-                    if (isInteracRefund()) {
+                    if (isInteracCardRefunded) {
+                        submitRefund()
+                    } else if (isInteracRefund()) {
                         triggerEvent(NavigateToCardReaderScreen(order.id, refundSummaryState.refundAmount!!))
                         refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
                     } else {
@@ -226,6 +234,9 @@ class RefundSummaryViewModel @Inject constructor(
             } else {
                 enrichRefundMethodWithCardDetails(order, paymentGateway.title.ifBlank { paymentGateway.methodTitle })
             }
+        } else if (isInteracCardRefunded) {
+            // The process was recreated, so the store update that had disabled the form isn't running anymore.
+            refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
         }
     }
 
@@ -286,7 +297,9 @@ class RefundSummaryViewModel @Inject constructor(
    For non-Interac refund -> Process the refund (Entire refund logic lives in the backend)
    For Interac refund -> Update the backend of the successful refund. The actual refund happens on the client-side */
     fun refund() {
-        launch { submitRefund() }
+        isInteracCardRefunded = true
+        refundSummaryState = refundSummaryState.copy(isFormEnabled = false)
+        refundJob = launch { submitRefund() }
     }
 
     private suspend fun submitRefund() {
@@ -371,11 +384,7 @@ class RefundSummaryViewModel @Inject constructor(
     private fun triggerUIMessage(result: WooResult<WCRefundModel>) {
         val storeRejectionMessage = result.error.message.storeMessageFor(result.error.apiErrorCode)
         when {
-            isInteracRefund() -> triggerEvent(
-                ShowSnackbar(
-                    R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed
-                )
-            )
+            isInteracRefund() -> triggerEvent(ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated))
             isRefundSentOrderUpdateFailed(result) -> triggerEvent(ShowRefundSentOrderUpdateFailed)
             storeRejectionMessage != null -> triggerEvent(ShowUiStringSnackbar(UiStringText(storeRejectionMessage)))
             else -> triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_error))
@@ -429,7 +438,7 @@ class RefundSummaryViewModel @Inject constructor(
         AnalyticsTracker.KEY_ERROR_DESC to exception.error.message
     )
 
-    private fun isInteracRefund() = cardType == PaymentMethodType.INTERAC_PRESENT
+    private fun isInteracRefund() = isInteracCardRefunded || cardType == PaymentMethodType.INTERAC_PRESENT
 
     @Parcelize
     data class RefundSummaryViewState(
