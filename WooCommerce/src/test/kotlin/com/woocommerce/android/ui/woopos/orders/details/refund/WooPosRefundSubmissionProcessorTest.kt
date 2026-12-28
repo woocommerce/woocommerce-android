@@ -39,7 +39,6 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -397,11 +396,11 @@ class WooPosRefundSubmissionProcessorTest {
         verify(loadPaymentGateway, never()).invoke(any())
         verify(refundStore).createItemsRefund(
             site = eq(site),
-            orderId = eq(order.id),
+            orderId = eq(request.orderId),
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }
@@ -430,7 +429,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -447,17 +446,15 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN — the computed create is used, the gateway is not asked to refund again
-            // because the reader already did (autoRefund false), and no amount override is sent:
-            // a rejected override here would strand the already-reversed card refund behind a
-            // permanently failing retry.
+            // THEN — the store links the reader's refund to the order, which WooPayments finds by
+            // its exact amount.
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
-                amount = isNull(),
+                amount = eq(refundAmount),
                 items = eq(serverLineItems),
             )
             verify(refundStore, never()).createItemsRefund(
@@ -472,7 +469,7 @@ class WooPosRefundSubmissionProcessorTest {
         }
 
     @Test
-    fun `given backend-only retry with server line items, when submitted, then amount override is omitted`() =
+    fun `given backend-only retry with server line items, when submitted, then the refunded amount is sent`() =
         runTest {
             // GIVEN — the card was already reversed in a previous attempt; only the backend
             // record is being retried.
@@ -482,7 +479,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -498,15 +495,14 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN — a rejected override would strand the already-reversed card refund behind a
-            // permanently failing retry, so the retry pins nothing and lets the server compute.
+            // THEN
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
-                amount = isNull(),
+                amount = eq(refundAmount),
                 items = eq(serverLineItems),
             )
         }
@@ -659,7 +655,7 @@ class WooPosRefundSubmissionProcessorTest {
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }
