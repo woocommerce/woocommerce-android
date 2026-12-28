@@ -1471,10 +1471,10 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given response is lost but store has the refund, when refund confirmed, then refund succeeds`() =
+    fun `given card refunded and response is lost but store has the refund, when store updated, then refund succeeds`() =
         testBlocking {
             // GIVEN
-            givenOrder(cardType = "card_present")
+            givenOrder(cardType = "interac_present")
             val oldRefund = createRefundModel(id = 1L, amount = BigDecimal("10.00"))
             val newRefund = createRefundModel(id = 2L, amount = BigDecimal("10.00"))
             whenever(refundStore.fetchAllRefunds(any(), any(), any(), any()))
@@ -1482,12 +1482,13 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             givenRefundResult(refundTimeoutResult())
             initViewModel()
             val events = collectEvents()
-
-            // WHEN
             viewModel.onRefundConfirmed(true)
 
+            // WHEN
+            viewModel.onInteracCardRefunded()
+
             // THEN
-            assertThat(events).doesNotContain(ShowSnackbar(R.string.order_refunds_amount_refund_error))
+            assertThat(events).doesNotContain(ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated))
             assertThat(events.last()).isEqualTo(MultiLiveEvent.Event.Exit)
             verify(analyticsTrackerWrapper).track(
                 eq(AnalyticsEvent.REFUND_CREATE_SUCCESS),
@@ -1496,44 +1497,61 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given older refund with the same amount, when refund fails, then it doesn't count as success`() =
+    fun `given older refund with the same amount, when store update fails, then it doesn't count as success`() =
         testBlocking {
             // GIVEN
-            givenOrder(cardType = "card_present")
+            givenOrder(cardType = "interac_present")
             givenStoreRefunds(WooResult(listOf(createRefundModel(amount = BigDecimal("10.00")))))
             givenRefundResult(refundTimeoutResult())
             initViewModel()
             val events = collectEvents()
+            viewModel.onRefundConfirmed(true)
+            viewModel.onInteracCardRefunded()
 
             // WHEN
             viewModel.onRefundConfirmed(true)
-            viewModel.onRefundConfirmed(true)
 
             // THEN
-            assertThat(events.last()).isEqualTo(ShowSnackbar(R.string.order_refunds_amount_refund_error))
+            assertThat(events.last()).isEqualTo(ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated))
             assertThat(isSubmitButtonEnabled()).isTrue()
             verifyStoreRefundRequests(2)
         }
 
     @Test
-    fun `given refund failed and refunds can't be checked, when refund confirmed again, then refund is not repeated`() =
+    fun `given regular card, when refund fails and is retried, then store's refunds are never fetched`() =
         testBlocking {
             // GIVEN
             givenOrder(cardType = "card_present")
-            whenever(refundStore.fetchAllRefunds(any(), any(), any(), any()))
-                .thenReturn(WooResult(emptyList()), refundsErrorResult())
             givenRefundResult(refundTimeoutResult())
             initViewModel()
             val events = collectEvents()
-            viewModel.onRefundConfirmed(true)
 
             // WHEN
             viewModel.onRefundConfirmed(true)
+            viewModel.onRefundConfirmed(true)
 
             // THEN
-            verifyStoreRefundRequests(1)
-            assertThat(events.last()).isEqualTo(ShowSnackbar(R.string.order_refunds_check_failed))
+            verify(refundStore, never()).fetchAllRefunds(any(), any(), any(), any())
+            verifyStoreRefundRequests(2)
+            assertThat(events.last()).isEqualTo(ShowSnackbar(R.string.order_refunds_amount_refund_error))
             assertThat(isSubmitButtonEnabled()).isTrue()
+        }
+
+    @Test
+    fun `given regular card, when process recreated while refund was running, then submit stays disabled`() =
+        testBlocking {
+            // GIVEN
+            givenOrder(cardType = "card_present")
+            whenever(refundStore.createItemsRefund(any(), any(), anyOrNull(), any(), any(), any(), any()))
+                .doSuspendableAnswer { awaitCancellation() }
+            initViewModel()
+            viewModel.onRefundConfirmed(true)
+
+            // WHEN
+            initViewModel(savedStateHandle = savedStateHandle)
+
+            // THEN
+            assertThat(isSubmitButtonEnabled()).isFalse()
         }
 
     @Test
