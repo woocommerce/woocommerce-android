@@ -146,6 +146,15 @@ class WooPosCheckoutButtonsTest {
     }
 
     @Test
+    fun `given TTP preparing and reader connected, when building card switch, then Tap to Pay is disabled`() {
+        val cardSwitch = buildCardSwitch(cardOptionsOnly(readyForPayment, TapToPayProgress.Preparing))
+
+        assertThat(cardSwitch).isEqualTo(
+            WooPosCardSwitch.Visible(WooPosPaymentMethod.TAP_TO_PAY, PaymentButtonsState.Disabled)
+        )
+    }
+
+    @Test
     fun `given TTP available and no other methods, when building card switch, then it offers the other card option`() {
         val preparing = ReaderStatus.Preparing("title", "subtitle")
 
