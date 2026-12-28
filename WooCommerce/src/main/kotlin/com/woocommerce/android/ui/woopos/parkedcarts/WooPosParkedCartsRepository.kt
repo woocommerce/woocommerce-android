@@ -38,6 +38,19 @@ class WooPosParkedCartsRepository @Inject constructor(
     private val _parkedCount = MutableStateFlow<Int?>(null)
     val parkedCount: StateFlow<Int?> = _parkedCount.asStateFlow()
 
+    private val _removingCartIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Carts whose resume is being finished on the store: they can't be resumed or deleted again until it ends. */
+    val removingCartIds: StateFlow<Set<Long>> = _removingCartIds.asStateFlow()
+
+    fun markRemoving(orderId: Long) {
+        _removingCartIds.update { it + orderId }
+    }
+
+    fun unmarkRemoving(orderId: Long) {
+        _removingCartIds.update { it - orderId }
+    }
+
     suspend fun park(request: WooPosParkCartRequest, name: String?): Result<Unit> {
         val site = selectedSite.getOrNull() ?: return Result.failure(SelectedSite.SelectedSiteResetException())
 
@@ -108,7 +121,7 @@ class WooPosParkedCartsRepository @Inject constructor(
     suspend fun deleteIfStillParked(orderId: Long): Result<DeleteOutcome> {
         val stillParked = checkStillParked(orderId).getOrElse { return Result.failure(it) }
         if (!stillParked) {
-            decrementCount()
+            onNoLongerParked()
             return Result.success(DeleteOutcome.NO_LONGER_PARKED)
         }
         return delete(orderId).map { DeleteOutcome.DELETED }
@@ -123,6 +136,9 @@ class WooPosParkedCartsRepository @Inject constructor(
         decrementCount()
         return Result.success(Unit)
     }
+
+    /** The order left the parked carts elsewhere, so the count drops as if it was deleted here. */
+    fun onNoLongerParked() = decrementCount()
 
     private fun decrementCount() {
         _parkedCount.update { count -> count?.let { (it - 1).coerceAtLeast(0) } }

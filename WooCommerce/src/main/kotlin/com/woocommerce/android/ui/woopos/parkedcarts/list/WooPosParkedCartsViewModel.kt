@@ -69,13 +69,30 @@ class WooPosParkedCartsViewModel @Inject constructor(
     private val _navigationEvent = Channel<WooPosNavigationEvent>(Channel.BUFFERED)
     val navigationEvent: Flow<WooPosNavigationEvent> = _navigationEvent.receiveAsFlow()
 
-    private val resumingCartId: Long?
-        get() = (_state.value as? WooPosParkedCartsState.Content)?.resumingCartId
+    // Set until the list closes once a resume is handed to the home screen, so a second tap can't start another.
+    private var isResuming = false
+
+    private val disabledCartIds: Set<Long>
+        get() = deletingCartIds + repository.removingCartIds.value
 
     fun start() {
         if (isStarted) return
         isStarted = true
         load()
+        observeRemovingCarts()
+    }
+
+    // A cart whose resume finishes while the list is open is gone from the store, or still there after a failure.
+    private fun observeRemovingCarts() {
+        viewModelScope.launch {
+            var previous = repository.removingCartIds.value
+            repository.removingCartIds.collect { removing ->
+                val finished = previous - removing
+                previous = removing
+                setDeletingCartIds(deletingCartIds)
+                if (finished.isNotEmpty()) load()
+            }
+        }
     }
 
     fun onUIEvent(event: WooPosParkedCartsUIEvent) {
@@ -89,8 +106,8 @@ class WooPosParkedCartsViewModel @Inject constructor(
                 _state.value = WooPosParkedCartsState.Loading
                 load()
             }
-            WooPosParkedCartsUIEvent.ParkAndResumeClicked -> onDialogAction(parkCurrentCart = true)
-            WooPosParkedCartsUIEvent.ReplaceClicked -> onDialogAction(parkCurrentCart = false)
+            WooPosParkedCartsUIEvent.ParkAndResumeClicked -> onDialogAction(saveCurrentCartFirst = true)
+            WooPosParkedCartsUIEvent.ReplaceClicked -> onDialogAction(saveCurrentCartFirst = false)
             WooPosParkedCartsUIEvent.DialogDismissed -> _dialog.value = null
             WooPosParkedCartsUIEvent.BackClicked -> goBack()
         }
@@ -128,8 +145,7 @@ class WooPosParkedCartsViewModel @Inject constructor(
         _state.value = WooPosParkedCartsState.Content(
             rows = carts.map { rowFormatter.format(it, now).copy(imageUrls = imageUrls(it.id)) },
             isRefreshing = false,
-            resumingCartId = resumingCartId,
-            deletingCartIds = deletingCartIds,
+            deletingCartIds = disabledCartIds,
         )
     }
 
@@ -154,74 +170,59 @@ class WooPosParkedCartsViewModel @Inject constructor(
 
     private fun onRowClicked(cartId: Long) {
         // A second tap can arrive before the rows redraw as disabled.
-        if (resumingCartId != null || cartId in deletingCartIds) return
+        if (isResuming || cartId in disabledCartIds) return
         val cart = carts.firstOrNull { it.id == cartId } ?: return
         // Read when tapped, so a cart that left checkout as the list opened is already editable. Null means its
         // contents are unknown, so resuming asks before replacing it.
         val request = currentCart.request.value
         when {
             request == null -> _dialog.value = ResumeDialog.Replace(cartId)
-            request.isCartEmpty -> resume(cart, parkCurrentCart = false)
+            request.isCartEmpty -> resume(cart, saveCurrentCartFirst = false)
             request.canPark -> _dialog.value = ResumeDialog.ParkFirst(cartId)
             else -> _dialog.value = ResumeDialog.Replace(cartId)
         }
     }
 
-    private fun onDialogAction(parkCurrentCart: Boolean) {
+    private fun onDialogAction(saveCurrentCartFirst: Boolean) {
         val dialog = _dialog.value ?: return
         _dialog.value = null
         val cart = carts.firstOrNull { it.id == dialog.cartId } ?: return
-        resume(cart, parkCurrentCart)
+        resume(cart, saveCurrentCartFirst)
     }
 
-    private fun resume(cart: WooPosParkedCart, parkCurrentCart: Boolean) {
-        if (resumingCartId != null) return
-        setResumingCartId(cart.id)
+    // Only the local work happens here. The home screen saves the current cart if asked and finishes the resume on
+    // the store, as this screen closes at once.
+    private fun resume(cart: WooPosParkedCart, saveCurrentCartFirst: Boolean) {
+        if (isResuming) return
+        isResuming = true
         viewModelScope.launch {
-            if (parkCurrentCart && !parkCurrentCart()) {
-                setResumingCartId(null)
-                return@launch
-            }
-            resumeParkedCart(cart).fold(
+            resumeParkedCart.prepare(cart).fold(
                 onSuccess = { resolved ->
-                    childrenToParentEventSender.sendToParent(ChildToParentEvent.ParkedCartResumed(resolved))
-                    analyticsTracker.track(WooPosAnalyticsEvent.Event.ParkedCartResumed)
+                    childrenToParentEventSender.sendToParent(
+                        ChildToParentEvent.ParkedCartResumed(
+                            cart = resolved,
+                            cartId = cart.id,
+                            saveCurrentCartFirst = saveCurrentCartFirst,
+                        )
+                    )
                     _navigationEvent.send(WooPosNavigationEvent.GoBack)
                 },
-                onFailure = { error -> onResumeFailed(error, parkedCurrentCart = parkCurrentCart) }
+                onFailure = { error ->
+                    isResuming = false
+                    val isUnsupported = (error as? ResumeParkedCartException)?.error == ResumeError.UnsupportedSnapshot
+                    val message = if (isUnsupported) {
+                        R.string.woopos_parked_carts_resume_unsupported
+                    } else {
+                        R.string.woopos_parked_carts_resume_failed
+                    }
+                    _message.emit(resourceProvider.getString(message))
+                }
             )
-            setResumingCartId(null)
         }
-    }
-
-    private suspend fun parkCurrentCart(): Boolean {
-        val request = currentCart.request.value ?: return true
-        if (repository.park(request, null).isFailure) {
-            _message.emit(resourceProvider.getString(R.string.woopos_parked_carts_resume_park_current_failed))
-            return false
-        }
-        // The home screen clears the cart once it is parked, which empties the current cart, so a later resume needs no
-        // dialog.
-        childrenToParentEventSender.sendToParent(ChildToParentEvent.CartParked)
-        analyticsTracker.track(WooPosAnalyticsEvent.Event.CartParked)
-        return true
-    }
-
-    private suspend fun onResumeFailed(error: Throwable, parkedCurrentCart: Boolean) {
-        val resumeError = (error as? ResumeParkedCartException)?.error
-        val message = when {
-            resumeError == ResumeError.AlreadyResumed -> R.string.woopos_parked_carts_resume_already_resumed
-            resumeError == ResumeError.UnsupportedSnapshot -> R.string.woopos_parked_carts_resume_unsupported
-            parkedCurrentCart -> R.string.woopos_parked_carts_resume_failed_after_parking
-            else -> R.string.woopos_parked_carts_resume_failed
-        }
-        _message.emit(resourceProvider.getString(message))
-        // The list is out of date when the cart was resumed elsewhere, or when the current cart was just parked.
-        if (resumeError == ResumeError.AlreadyResumed || parkedCurrentCart) load()
     }
 
     private fun onDeleteClicked(cartId: Long) {
-        if (resumingCartId != null || cartId in deletingCartIds || _deleteDialog.value != null) return
+        if (isResuming || cartId in disabledCartIds || _deleteDialog.value != null) return
         if (carts.none { it.id == cartId }) return
         _deleteDialog.value = DeleteDialog(cartId)
     }
@@ -260,16 +261,10 @@ class WooPosParkedCartsViewModel @Inject constructor(
 
     private fun setDeletingCartIds(cartIds: Set<Long>) {
         deletingCartIds = cartIds
-        _state.update { if (it is WooPosParkedCartsState.Content) it.copy(deletingCartIds = cartIds) else it }
+        _state.update { if (it is WooPosParkedCartsState.Content) it.copy(deletingCartIds = disabledCartIds) else it }
     }
 
-    private fun setResumingCartId(cartId: Long?) {
-        _state.update { if (it is WooPosParkedCartsState.Content) it.copy(resumingCartId = cartId) else it }
-    }
-
-    // Leaving while resuming would cancel the resume half way, after the parked order may already be deleted.
     private fun goBack() {
-        if (resumingCartId != null) return
         viewModelScope.launch { _navigationEvent.send(WooPosNavigationEvent.GoBack) }
     }
 }

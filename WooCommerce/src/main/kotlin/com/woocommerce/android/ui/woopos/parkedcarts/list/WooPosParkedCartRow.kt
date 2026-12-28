@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.woopos.parkedcarts.list
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -38,7 +36,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTyp
 internal fun WooPosParkedCartRow(
     row: WooPosParkedCartsState.Row,
     isEnabled: Boolean,
-    isResuming: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -75,7 +72,7 @@ internal fun WooPosParkedCartRow(
                 )
                 ParkedCartDetails(row = row, modifier = Modifier.weight(1f))
             }
-            TrailingAction(isEnabled = isEnabled, isResuming = isResuming, onDelete = onDelete)
+            DeleteButton(isEnabled = isEnabled, onDelete = onDelete)
         }
     }
 }
@@ -128,21 +125,14 @@ private fun ParkedCartDetails(
 
 // The button is larger than its icon, so the icon keeps its place and the tap area grows around it.
 @Composable
-private fun TrailingAction(isEnabled: Boolean, isResuming: Boolean, onDelete: () -> Unit) {
-    val size = WooPosIconSize.Medium.value + WooPosSpacing.Small.value * 2
-    if (isResuming) {
-        Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-            WooPosCircularLoadingIndicator(size = WooPosIconSize.Medium.value)
-        }
-    } else {
-        WooPosIconButton(
-            icon = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
-            contentDescription = stringResource(R.string.woopos_parked_carts_list_delete),
-            enabled = isEnabled,
-            onClick = onDelete,
-            modifier = Modifier.size(size),
-        )
-    }
+private fun DeleteButton(isEnabled: Boolean, onDelete: () -> Unit) {
+    WooPosIconButton(
+        icon = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
+        contentDescription = stringResource(R.string.woopos_parked_carts_list_delete),
+        enabled = isEnabled,
+        onClick = onDelete,
+        modifier = Modifier.size(WooPosIconSize.Medium.value + WooPosSpacing.Small.value * 2),
+    )
 }
 
 @WooPosPreview
@@ -160,7 +150,6 @@ fun WooPosParkedCartRowPreview() {
                     imageUrls = listOf(null, null, null),
                 ),
                 isEnabled = true,
-                isResuming = false,
                 onClick = {},
                 onDelete = {},
             )
@@ -173,7 +162,6 @@ fun WooPosParkedCartRowPreview() {
                     countAndAge = "2 items · 1 hr. ago",
                 ),
                 isEnabled = false,
-                isResuming = true,
                 onClick = {},
                 onDelete = {},
             )

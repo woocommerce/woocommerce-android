@@ -17,4 +17,5 @@ sealed class WooPosCartUIEvent {
         val result: BarcodeInputDetector.BarcodeResult
     ) : WooPosCartUIEvent()
     data object BarcodeSetupClicked : WooPosCartUIEvent()
+    data object ParkedCartWarningDismissed : WooPosCartUIEvent()
 }

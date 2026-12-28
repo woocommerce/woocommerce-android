@@ -148,7 +148,7 @@ private fun ParkedCartsList(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pullRefresh(state = pullRefreshState, enabled = state.resumingCartId == null)
+            .pullRefresh(state = pullRefreshState)
     ) {
         WooPosLazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -158,8 +158,7 @@ private fun ParkedCartsList(
             items(state.rows, key = { it.id }) { row ->
                 WooPosParkedCartRow(
                     row = row,
-                    isEnabled = state.resumingCartId == null && row.id !in state.deletingCartIds,
-                    isResuming = state.resumingCartId == row.id,
+                    isEnabled = row.id !in state.deletingCartIds,
                     onClick = { onUIEvent(WooPosParkedCartsUIEvent.RowClicked(row.id)) },
                     onDelete = { onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(row.id)) },
                 )
@@ -349,20 +348,14 @@ private fun ParkedCartsPreview(
 @WooPosPreview
 @Composable
 fun WooPosParkedCartsContentPreview() {
-    ParkedCartsPreview(WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = null))
-}
-
-@WooPosPreview
-@Composable
-fun WooPosParkedCartsResumingPreview() {
-    ParkedCartsPreview(WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = 2L))
+    ParkedCartsPreview(WooPosParkedCartsState.Content(previewRows, isRefreshing = false))
 }
 
 @WooPosPreview
 @Composable
 fun WooPosParkedCartsDeleteDialogPreview() {
     ParkedCartsPreview(
-        state = WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = null),
+        state = WooPosParkedCartsState.Content(previewRows, isRefreshing = false),
         deleteDialog = DeleteDialog(cartId = 2L),
     )
 }
@@ -374,7 +367,6 @@ fun WooPosParkedCartsDeletingPreview() {
         state = WooPosParkedCartsState.Content(
             previewRows,
             isRefreshing = false,
-            resumingCartId = null,
             deletingCartIds = setOf(2L),
         ),
         deleteDialog = DeleteDialog(cartId = 2L, isDeleting = true),
@@ -397,7 +389,7 @@ fun WooPosParkedCartsErrorPreview() {
 @Composable
 fun WooPosParkedCartsParkFirstDialogPreview() {
     ParkedCartsPreview(
-        state = WooPosParkedCartsState.Content(previewRows, isRefreshing = false, resumingCartId = null),
+        state = WooPosParkedCartsState.Content(previewRows, isRefreshing = false),
         dialog = ResumeDialog.ParkFirst(cartId = 1L),
     )
 }

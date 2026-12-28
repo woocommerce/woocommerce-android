@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.home
 
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -80,6 +81,8 @@ sealed class ParentToChildrenEvent {
 
     data object CartParked : ParentToChildrenEvent()
     data class ParkedCartResumed(val cart: WooPosResolvedParkedCart) : ParentToChildrenEvent()
+    data class SavingCartBeforeResume(val isSaving: Boolean) : ParentToChildrenEvent()
+    data class ParkedCartWarningShown(val warning: WooPosParkedCartWarning) : ParentToChildrenEvent()
 
     data class PrintReceiptFailureActionSelected(
         val action: WooPosPrintReceiptFailureAction

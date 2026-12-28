@@ -7,7 +7,7 @@ sealed class WooPosParkedCartsState {
     data class Content(
         val rows: List<Row>,
         val isRefreshing: Boolean,
-        val resumingCartId: Long?,
+        /** Rows being deleted here, or whose resume is still being finished on the store. */
         val deletingCartIds: Set<Long> = emptySet(),
     ) : WooPosParkedCartsState()
 

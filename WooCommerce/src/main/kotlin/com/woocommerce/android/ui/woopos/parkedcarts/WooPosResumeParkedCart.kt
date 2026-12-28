@@ -11,11 +11,16 @@ sealed class ResumeError {
 
 class ResumeParkedCartException(val error: ResumeError) : Exception(error.toString())
 
+/**
+ * Resumes a saved cart in two steps, so the cart fills at once. [prepare] works only on this device. [finish] then
+ * removes the cart from the store in the background, so it can't be resumed again.
+ */
 class WooPosResumeParkedCart @Inject constructor(
     private val repository: WooPosParkedCartsRepository,
     private val resolver: WooPosParkedCartResolver,
 ) {
-    suspend operator fun invoke(cart: WooPosParkedCart): Result<WooPosResolvedParkedCart> {
+    suspend fun prepare(cart: WooPosParkedCart): Result<WooPosResolvedParkedCart> {
+        if (cart.id in repository.removingCartIds.value) return failure(ResumeError.Failed)
         val snapshot = (cart.snapshot as? SnapshotResult.Success)?.snapshot
         if (snapshot == null) return failure(ResumeError.UnsupportedSnapshot)
         val resolved = try {
@@ -26,16 +31,25 @@ class WooPosResumeParkedCart @Inject constructor(
             // The products data source throws when no catalog source is active, and the resolver when a lookup fails
             return failure(ResumeError.Failed)
         }
-        if (resolved == null) return failure(ResumeError.UnsupportedSnapshot)
-
-        val error = removeFromParkedCarts(cart.id)
-        return if (error == null) Result.success(resolved) else failure(error)
+        return if (resolved == null) failure(ResumeError.UnsupportedSnapshot) else Result.success(resolved)
     }
 
-    private suspend fun removeFromParkedCarts(orderId: Long): ResumeError? {
-        val stillParked = repository.checkStillParked(orderId).getOrNull() ?: return ResumeError.Failed
-        if (!stillParked) return ResumeError.AlreadyResumed
-        return if (repository.delete(orderId).isSuccess) null else ResumeError.Failed
+    suspend fun finish(cartId: Long): Result<Unit> {
+        repository.markRemoving(cartId)
+        try {
+            val stillParked = repository.checkStillParked(cartId).getOrNull()
+                ?: return Result.failure(ResumeParkedCartException(ResumeError.Failed))
+            if (!stillParked) {
+                repository.onNoLongerParked()
+                return Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed))
+            }
+            return repository.delete(cartId).fold(
+                onSuccess = { Result.success(Unit) },
+                onFailure = { Result.failure(ResumeParkedCartException(ResumeError.Failed)) },
+            )
+        } finally {
+            repository.unmarkRemoving(cartId)
+        }
     }
 
     private fun failure(error: ResumeError) = Result.failure<WooPosResolvedParkedCart>(ResumeParkedCartException(error))
