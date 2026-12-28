@@ -18,7 +18,7 @@ import javax.net.ssl.SSLServerSocket
 internal class CardReaderRemoteTlsServer(
     private val logWrapper: LogWrapper,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val heldCertificateFactory: HeldCertificateFactory = DEFAULT_CERTIFICATE_FACTORY,
+    private val heldCertificateFactory: HeldCertificateFactory,
 ) : AutoCloseable {
     private var serverSocket: SSLServerSocket? = null
     private var certificate: X509Certificate? = null
@@ -116,12 +116,12 @@ internal class CardReaderRemoteTlsServer(
         private const val KEY_ALIAS = "woopos-remote"
         private val KEYSTORE_PASSWORD = CharArray(0)
         private const val CERT_COMMON_NAME = "woopos-remote-reader"
-        private const val VALIDITY_DURATION_SECONDS = 24L * 60 * 60
+        private const val VALIDITY_DURATION_DAYS = 3650L
         private const val ACCEPT_TIMEOUT_MILLIS = 30_000
         private const val SESSION_READ_TIMEOUT_MILLIS = 90_000
         private const val CAUSE_CHAIN_LIMIT = 5
 
-        private val DEFAULT_CERTIFICATE_FACTORY = HeldCertificateFactory { keyType ->
+        val NEW_CERTIFICATE_FACTORY = HeldCertificateFactory { keyType ->
             HeldCertificate.Builder()
                 .commonName(CERT_COMMON_NAME)
                 .apply {
@@ -130,7 +130,7 @@ internal class CardReaderRemoteTlsServer(
                         RSA_2048 -> rsa2048()
                     }
                 }
-                .duration(VALIDITY_DURATION_SECONDS, TimeUnit.SECONDS)
+                .duration(VALIDITY_DURATION_DAYS, TimeUnit.DAYS)
                 .build()
         }
 

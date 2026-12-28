@@ -85,7 +85,8 @@ private fun WooPosFloatingToolbar(
 
     val labels = getToolbarAccessibilityLabels(
         cardReaderStatus = cardReaderStatus,
-        menuCardDisabled = menu is Menu.Visible
+        menuCardDisabled = menu is Menu.Visible,
+        isMenuEnabled = state.value.isMenuEnabled,
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -112,6 +113,7 @@ private fun WooPosFloatingToolbar(
                             },
                         cardReaderStatus = cardReaderStatus,
                         menuCardDisabled = false,
+                        isMenuEnabled = state.value.isMenuEnabled,
                         onUIEvent = onUIEvent
                     )
                 }
@@ -125,6 +127,7 @@ private fun WooPosFloatingToolbar(
                             },
                         cardReaderStatus = cardReaderStatus,
                         menuCardDisabled = true,
+                        isMenuEnabled = state.value.isMenuEnabled,
                         onUIEvent = onUIEvent
                     )
 
@@ -142,7 +145,8 @@ private fun WooPosFloatingToolbar(
                         activeRole = menu.activeRole,
                         onClick = { menuItem ->
                             onUIEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(menuItem))
-                        }
+                        },
+                        onDismiss = { onUIEvent(WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked) },
                     )
                 }
             }
@@ -154,10 +158,11 @@ private fun WooPosFloatingToolbar(
 private fun Toolbar(
     modifier: Modifier,
     menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
     cardReaderStatus: WooPosCardReaderStatus,
     onUIEvent: (WooPosHomeFloatingToolbarUIEvent) -> Unit
 ) {
-    val labels = getToolbarAccessibilityLabels(cardReaderStatus, menuCardDisabled)
+    val labels = getToolbarAccessibilityLabels(cardReaderStatus, menuCardDisabled, isMenuEnabled)
 
     ConstraintLayout(modifier = modifier) {
         val (menuCard, cardReaderStatusCard) = createRefs()
@@ -195,6 +200,7 @@ private fun Toolbar(
                     stateDescription = labels.floatingToolbarPopUpMenuStateDescription
                 },
             menuCardDisabled = menuCardDisabled,
+            isMenuEnabled = isMenuEnabled,
         ) { onUIEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked) }
     }
 }
@@ -203,9 +209,11 @@ private fun Toolbar(
 private fun MenuButtonWithPopUpMenu(
     modifier: Modifier,
     menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val menuContentDescription = stringResource(id = R.string.woopos_menu_toolbar_content_description)
+    val dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isMenuEnabled) 1f else 0.38f)
     WooPosCard(
         modifier = modifier,
         backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -216,6 +224,7 @@ private fun MenuButtonWithPopUpMenu(
             modifier = Modifier
                 .semantics { contentDescription = menuContentDescription }
                 .size(WooPosComponentSize.Small.value),
+            enabled = isMenuEnabled,
             onClick = onClick,
             contentPadding = PaddingValues(WooPosSpacing.None.value),
             colors = ButtonDefaults.textButtonColors(
@@ -231,7 +240,7 @@ private fun MenuButtonWithPopUpMenu(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 repeat(3) {
-                    WooPosReaderIndicatorDot(size = 6.dp, color = MaterialTheme.colorScheme.onSurface)
+                    WooPosReaderIndicatorDot(size = 6.dp, color = dotColor)
                     if (it < 2) {
                         Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
                     }
@@ -347,7 +356,8 @@ private fun BatteryWarningIcon(batteryState: WooPosHomeFloatingToolbarState.Batt
 @Composable
 private fun getToolbarAccessibilityLabels(
     cardReaderStatus: WooPosCardReaderStatus,
-    menuCardDisabled: Boolean
+    menuCardDisabled: Boolean,
+    isMenuEnabled: Boolean,
 ): WooPosHomeFloatingToolbarAccessibilityLabels {
     val floatingToolbarPopUpMenuOpenContentDescription = stringResource(
         id = R.string.woopos_floating_toolbar_pop_up_menu_open_content_description
@@ -389,7 +399,7 @@ private fun getToolbarAccessibilityLabels(
         }
     }
 
-    val floatingToolbarPopUpMenuStateDescription = when (menuCardDisabled) {
+    val floatingToolbarPopUpMenuStateDescription = when (menuCardDisabled || !isMenuEnabled) {
         true -> {
             stringResource(
                 id = R.string.woopos_floating_toolbar_menu_disabled_content_description

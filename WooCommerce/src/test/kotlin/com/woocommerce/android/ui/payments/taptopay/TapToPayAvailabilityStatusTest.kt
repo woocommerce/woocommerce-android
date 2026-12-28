@@ -1,6 +1,13 @@
 package com.woocommerce.android.ui.payments.taptopay
 
+import com.woocommerce.android.cardreader.config.CardReaderConfigForAustralia
 import com.woocommerce.android.cardreader.config.CardReaderConfigForCanada
+import com.woocommerce.android.cardreader.config.CardReaderConfigForFI
+import com.woocommerce.android.cardreader.config.CardReaderConfigForIE
+import com.woocommerce.android.cardreader.config.CardReaderConfigForLU
+import com.woocommerce.android.cardreader.config.CardReaderConfigForNL
+import com.woocommerce.android.cardreader.config.CardReaderConfigForNZ
+import com.woocommerce.android.cardreader.config.CardReaderConfigForSG
 import com.woocommerce.android.cardreader.config.CardReaderConfigForUSA
 import com.woocommerce.android.cardreader.config.CardReaderConfigForUnsupportedCountry
 import com.woocommerce.android.tools.SelectedSite
@@ -99,6 +106,39 @@ class TapToPayAvailabilityStatusTest {
         val result = availabilityStatus.invoke()
 
         assertThat(result).isEqualTo(TapToPayAvailabilityStatus.Result.Available)
+    }
+
+    @Test
+    fun `given store in a new Tap to Pay country, when invoking, then tpp available returned`() = runTest {
+        whenever(deviceFeatures.isNFCAvailable()).thenReturn(true)
+        whenever(deviceFeatures.isGooglePlayServicesAvailable()).thenReturn(true)
+        mapOf(
+            "NL" to CardReaderConfigForNL,
+            "IE" to CardReaderConfigForIE,
+            "FI" to CardReaderConfigForFI,
+            "LU" to CardReaderConfigForLU,
+            "NZ" to CardReaderConfigForNZ,
+            "SG" to CardReaderConfigForSG,
+        ).forEach { (countryCode, config) ->
+            whenever(cardReaderCountryConfigProvider.provideCountryConfigFor(countryCode)).thenReturn(config)
+            whenever(wooStore.getStoreCountryCode(siteModel)).thenReturn(countryCode)
+
+            val result = availabilityStatus.invoke()
+
+            assertThat(result).describedAs(countryCode).isEqualTo(TapToPayAvailabilityStatus.Result.Available)
+        }
+    }
+
+    @Test
+    fun `given store in Australia, when invoking, then country is not supported returned`() = runTest {
+        whenever(deviceFeatures.isNFCAvailable()).thenReturn(true)
+        whenever(deviceFeatures.isGooglePlayServicesAvailable()).thenReturn(true)
+        whenever(cardReaderCountryConfigProvider.provideCountryConfigFor("AU")).thenReturn(CardReaderConfigForAustralia)
+        whenever(wooStore.getStoreCountryCode(siteModel)).thenReturn("AU")
+
+        val result = availabilityStatus.invoke()
+
+        assertThat(result).isEqualTo(TapToPayAvailabilityStatus.Result.NotAvailable.CountryNotSupported)
     }
 
     @Test

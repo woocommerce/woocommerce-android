@@ -277,7 +277,10 @@ class WooPosActivity : AppCompatActivity(), WooPosEntryRules.Owner {
 
     internal fun finishAuthorizedExit(target: WooPosEntryRules.PendingEntry.Request? = null) {
         lifecycleScope.launch {
-            val exited = !isPaymentInProgress && exitPOS(returnToMain = target == null)
+            // A link can't close POS while a payment is unconfirmed, but the cashier can choose to leave.
+            val autoLock = autoLockProvider.get()
+            val isBlocked = if (target == null) autoLock.isPaymentInProgress.value else autoLock.blocksExit.value
+            val exited = !isBlocked && exitPOS(returnToMain = target == null)
             if (target?.resumeReceiver != null) {
                 target.resumeReceiver.invoke(exited)
             } else if (exited && target != null) {

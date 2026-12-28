@@ -9,8 +9,9 @@ internal fun WooPosRefundState.refundModalHeader(
     close: WooPosModalHeader.Action,
 ): WooPosModalHeader = when (this) {
     is WooPosRefundState.Content -> when (step) {
-        RefundStep.ReviewRefund -> WooPosModalHeader.Back(back, title = reviewTitle)
+        RefundStep.ReviewRefund,
         RefundStep.ConfirmRefund,
+        RefundStep.Processing -> WooPosModalHeader.Back(back, title = reviewTitle)
         RefundStep.PreparingReader,
         RefundStep.ReaderDisconnected,
         is RefundStep.ReadyForRefund ->
@@ -20,7 +21,6 @@ internal fun WooPosRefundState.refundModalHeader(
                 WooPosModalHeader.Back(back, title = null)
             }
         RefundStep.SelectItems,
-        RefundStep.Processing,
         RefundStep.ProcessingRefund,
         RefundStep.NotifyingStore -> WooPosModalHeader.None
     }

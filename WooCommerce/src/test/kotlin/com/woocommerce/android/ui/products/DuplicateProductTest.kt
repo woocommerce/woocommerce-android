@@ -4,6 +4,7 @@ import com.woocommerce.android.WooException
 import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.model.ProductVariation
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.variations.VariationRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -60,7 +61,7 @@ class DuplicateProductTest : BaseUnitTest() {
                 )
             )
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, 123)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(123)
             }
 
             // WHEN
@@ -115,7 +116,7 @@ class DuplicateProductTest : BaseUnitTest() {
             // GIVEN
             val productToDuplicate = ProductAggregate(ProductTestUtils.generateProduct())
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(false, 0L)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Failure()
             }
 
             // WHEN
@@ -192,7 +193,7 @@ class DuplicateProductTest : BaseUnitTest() {
                 )
             )
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, 123L)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(123L)
             }
 
             // WHEN
@@ -210,7 +211,7 @@ class DuplicateProductTest : BaseUnitTest() {
             val productToDuplicate = ProductAggregate(ProductTestUtils.generateProduct().copy(numVariations = 15))
             val duplicatedProductId = 456L
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, duplicatedProductId)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(duplicatedProductId)
             }
 
             val variationsOfProductToDuplicate =
@@ -253,7 +254,7 @@ class DuplicateProductTest : BaseUnitTest() {
                 ProductTestUtils.generateProductVariation(productToDuplicate.remoteId, it)
             }
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, DUPLICATED_PRODUCT_ID)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(DUPLICATED_PRODUCT_ID)
             }
             variationRepository.stub {
                 on { getAllVariations(productToDuplicate.remoteId) } doReturn Result.success(sourceVariations)
@@ -279,7 +280,7 @@ class DuplicateProductTest : BaseUnitTest() {
                 ProductTestUtils.generateProductVariation(productToDuplicate.remoteId, it)
             }
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, DUPLICATED_PRODUCT_ID)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(DUPLICATED_PRODUCT_ID)
             }
             variationRepository.stub {
                 on { getAllVariations(productToDuplicate.remoteId) } doReturn Result.success(sourceVariations)
@@ -302,7 +303,7 @@ class DuplicateProductTest : BaseUnitTest() {
             val productToDuplicate = ProductAggregate(ProductTestUtils.generateProduct().copy(numVariations = 15))
             val fetchError = WooException(ROUTE_MISSING_ERROR)
             productDetailRepository.stub {
-                on { addProduct(any<ProductAggregate>()) } doReturn Pair(true, DUPLICATED_PRODUCT_ID)
+                on { addProduct(any<ProductAggregate>()) } doReturn AddProductResult.Success(DUPLICATED_PRODUCT_ID)
             }
             variationRepository.stub {
                 on { getAllVariations(productToDuplicate.remoteId) } doReturn Result.failure(fetchError)

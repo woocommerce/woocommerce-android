@@ -14,7 +14,7 @@ internal class TokenProvider(private val storeWrapper: CardReaderStore) : Connec
         try {
             val token = runBlocking { storeWrapper.fetchConnectionToken() }
             callback.onSuccess(token)
-        } catch (e: RuntimeException) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             callback.onFailure(ConnectionTokenException(e.message.orEmpty(), e))
         }
     }

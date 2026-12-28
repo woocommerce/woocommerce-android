@@ -69,7 +69,7 @@ class ProductDetailRepository @Inject constructor(
     private var continuationFetchProductShippingClass = ContinuationWrapper<Boolean>(PRODUCTS)
     private var continuationVerifySku = ContinuationWrapper<Boolean>(PRODUCTS)
 
-    private var continuationAddProduct: Continuation<Pair<Boolean, Long>>? = null
+    private var continuationAddProduct: Continuation<AddProductResult>? = null
 
     private var isFetchingTaxClassList = false
     private var remoteProductId: Long = 0L
@@ -161,12 +161,10 @@ class ProductDetailRepository @Inject constructor(
 
     /**
      * Fires the request to add a product
-     *
-     * @return the result of the action as a [Boolean]
      */
-    suspend fun addProduct(productAggregate: ProductAggregate): Pair<Boolean, Long> {
+    suspend fun addProduct(productAggregate: ProductAggregate): AddProductResult {
         return try {
-            suspendCoroutineWithTimeout<Pair<Boolean, Long>>(AppConstants.REQUEST_TIMEOUT) {
+            suspendCoroutineWithTimeout<AddProductResult>(AppConstants.REQUEST_TIMEOUT) {
                 continuationAddProduct = it
                 val model = productAggregate.product.toDataModel(null)
                 val payload = WCProductStore.AddProductPayload(
@@ -175,19 +173,17 @@ class ProductDetailRepository @Inject constructor(
                     metadata = productAggregate.subscription?.toMetaData()
                 )
                 dispatcher.dispatch(WCProductActionBuilder.newAddProductAction(payload))
-            } ?: Pair(false, 0L) // request timed out
+            } ?: AddProductResult.Failure() // request timed out
         } catch (e: CancellationException) {
             WooLog.e(PRODUCTS, "Exception encountered while publishing a product", e)
-            Pair(false, 0L)
+            AddProductResult.Failure()
         }
     }
 
     /**
      * Fires the request to add a product
-     *
-     * @return the result of the action as a [Boolean]
      */
-    suspend fun addProduct(product: Product): Pair<Boolean, Long> = addProduct(ProductAggregate(product, null))
+    suspend fun addProduct(product: Product): AddProductResult = addProduct(ProductAggregate(product, null))
 
     suspend fun duplicateProduct(remoteProductId: Long): Result<Long> {
         val result = productStore.duplicateProduct(selectedSite.get(), remoteProductId)
@@ -441,14 +437,18 @@ class ProductDetailRepository @Inject constructor(
     @Subscribe(threadMode = MAIN)
     fun onProductCreated(event: OnProductCreated) {
         if (event.causeOfChange == ADDED_PRODUCT) {
-            if (event.isError) {
-                val pair = Pair(false, 0L)
-                continuationAddProduct?.resume(pair)
+            val result = if (event.isError) {
+                AddProductResult.Failure(event.error)
             } else {
-                val pair = Pair(true, event.remoteProductId)
-                continuationAddProduct?.resume(pair)
+                AddProductResult.Success(event.remoteProductId)
             }
+            continuationAddProduct?.resume(result)
             continuationAddProduct = null
         }
+    }
+
+    sealed interface AddProductResult {
+        data class Success(val remoteProductId: Long) : AddProductResult
+        data class Failure(val error: WCProductStore.ProductError? = null) : AddProductResult
     }
 }

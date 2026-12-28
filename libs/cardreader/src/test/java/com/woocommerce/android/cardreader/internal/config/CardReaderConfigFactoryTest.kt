@@ -10,13 +10,16 @@ import com.woocommerce.android.cardreader.config.CardReaderConfigForLU
 import com.woocommerce.android.cardreader.config.CardReaderConfigForNL
 import com.woocommerce.android.cardreader.config.CardReaderConfigForNZ
 import com.woocommerce.android.cardreader.config.CardReaderConfigForSG
+import com.woocommerce.android.cardreader.config.CardReaderConfigForSupportedCountry
 import com.woocommerce.android.cardreader.config.CardReaderConfigForUSA
 import com.woocommerce.android.cardreader.config.CardReaderConfigForUnsupportedCountry
+import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.internal.CardReaderBaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import java.math.BigDecimal
 
 @ExperimentalCoroutinesApi
 class CardReaderConfigFactoryTest : CardReaderBaseUnitTest() {
@@ -134,5 +137,43 @@ class CardReaderConfigFactoryTest : CardReaderBaseUnitTest() {
     fun `given country code AU, when getCardReaderConfigFor is called, then Australia card reader config returned`() {
         assertThat(cardReaderConfigFactory.getCardReaderConfigFor("AU"))
             .isInstanceOf(CardReaderConfigForAustralia::class.java)
+    }
+
+    @Test
+    fun `given Tap to Pay country codes, when getCardReaderConfigFor is called, then config supports Tap to Pay`() {
+        listOf("US", "CA", "GB", "NL", "IE", "FI", "LU", "NZ", "SG").forEach { countryCode ->
+            val config = cardReaderConfigFactory.getCardReaderConfigFor(countryCode)
+                as CardReaderConfigForSupportedCountry
+
+            assertThat(config.supportedReaders)
+                .describedAs(countryCode)
+                .contains(ReaderType.BuildInReader.TapToPayDevice)
+        }
+    }
+
+    @Test
+    fun `given country code AU, when getCardReaderConfigFor is called, then config does not support Tap to Pay`() {
+        val config = cardReaderConfigFactory.getCardReaderConfigFor("AU") as CardReaderConfigForSupportedCountry
+
+        assertThat(config.supportedReaders).doesNotContain(ReaderType.BuildInReader.TapToPayDevice)
+    }
+
+    @Test
+    fun `given new Tap to Pay country codes, when getCardReaderConfigFor is called, then PIN limit matches the country`() {
+        mapOf(
+            "NL" to BigDecimal("50.00"),
+            "IE" to BigDecimal("50.00"),
+            "FI" to BigDecimal("50.00"),
+            "LU" to BigDecimal("50.00"),
+            "NZ" to BigDecimal("200.00"),
+            "SG" to null,
+        ).forEach { (countryCode, expectedLimit) ->
+            val config = cardReaderConfigFactory.getCardReaderConfigFor(countryCode)
+                as CardReaderConfigForSupportedCountry
+
+            assertThat(config.maximumTTPAllowedChargeAmountWithoutPin)
+                .describedAs(countryCode)
+                .isEqualTo(expectedLimit)
+        }
     }
 }

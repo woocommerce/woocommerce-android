@@ -61,7 +61,8 @@ POS paths start in [ui/woopos](../WooCommerce/src/main/kotlin/com/woocommerce/an
   background lock. Unconfirmed capture blocks exit but allows locking. Follow `home/totals/WooPosTotalsViewModel`
   for owner updates and release, or use `duringPayment` around a bounded submission. Keep after-sale lock.
 - Request `IssueRefund` in `orders/WooPosOrdersScreen`. Preserve the order and scope checks in
-  `WooPosOrdersCoordinator` and `orders/details/refund/WooPosRefundViewModel.canSubmitRefund`.
+  `WooPosOrdersCoordinator` and `orders/details/refund/WooPosRefundApproval`, which ties one approval to one refund
+  screen. A refund that was not submitted yet closes its screen on lock.
   `WooPosRefundSubmissionProcessor` tracks the Interac reader step separately from backend submission.
   A lock does not cancel a refund. After card success retry only the backend notification.
   See `WooPosRefundViewModelTest` and `WooPosRefundSubmissionProcessorTest`.

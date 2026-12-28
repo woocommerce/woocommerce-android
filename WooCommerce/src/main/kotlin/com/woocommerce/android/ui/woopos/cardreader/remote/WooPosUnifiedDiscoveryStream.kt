@@ -163,6 +163,7 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
     ) {
         mutex.withLock {
             val fingerprint = state.fingerprintByServiceName.remove(serviceName) ?: return@withLock
+            if (state.phonesByFingerprint[fingerprint]?.serviceName != serviceName) return@withLock
             state.phonesByFingerprint.remove(fingerprint)
             send(WooPosUnifiedDiscoveryEvent.ReadersFound(state.snapshot()))
         }
@@ -173,9 +174,22 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
         val phonesByFingerprint: LinkedHashMap<String, WooPosDiscoveredReader.Phone> = linkedMapOf()
         val fingerprintByServiceName: MutableMap<String, String> = mutableMapOf()
 
-        fun snapshot(): List<WooPosDiscoveredReader> =
-            bluetoothReaders.map(WooPosDiscoveredReader::Bluetooth) + phonesByFingerprint.values
+        private var shownKeys: List<ReaderKey> = emptyList()
+
+        fun snapshot(): List<WooPosDiscoveredReader> {
+            val readers = bluetoothReaders.map(WooPosDiscoveredReader::Bluetooth) + phonesByFingerprint.values
+            val keys = readers.map { it.key() }
+            shownKeys = shownKeys.filter { it in keys } + keys.filterNot { it in shownKeys }
+            return readers.sortedBy { shownKeys.indexOf(it.key()) }
+        }
+
+        private fun WooPosDiscoveredReader.key(): ReaderKey = when (this) {
+            is WooPosDiscoveredReader.Bluetooth -> ReaderKey(WooPosDiscoveryTransport.Bluetooth, cardReader.id)
+            is WooPosDiscoveredReader.Phone -> ReaderKey(WooPosDiscoveryTransport.WifiLan, deviceId)
+        }
     }
+
+    private data class ReaderKey(val transport: WooPosDiscoveryTransport, val id: String?)
 
     private companion object {
         const val MAX_DISCOVERED_PHONES = 8

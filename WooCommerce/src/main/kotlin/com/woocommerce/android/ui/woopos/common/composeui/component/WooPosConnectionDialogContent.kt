@@ -53,18 +53,24 @@ fun WooPosConnectionDialogContent(
             actions()
         }
     } else {
-        Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (title != null) {
-                ConnectionStepHeading(title, maxLines = 2)
-                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = WooPosModalActionsAtBottomArrangement,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (title != null) {
+                    ConnectionStepHeading(title, maxLines = 2)
+                    Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+                }
+                if (visual != null) {
+                    visual()
+                    Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+                }
+                content()
+                hint()
             }
-            if (visual != null) {
-                visual()
-                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
-            }
-            content()
-            actions()
-            hint()
+            Column(modifier = Modifier.fillMaxWidth()) { actions() }
         }
     }
 }
