@@ -14,11 +14,12 @@ class WooPosCardPaymentRepository @Inject constructor(
     private val orderMapper: OrderMapper,
 ) {
     suspend fun fetchOrGetOrder(orderId: Long): Order? = withContext(Dispatchers.IO) {
-        getOrderById(orderId) ?: run {
-            val result = orderStore.fetchSingleOrder(selectedSite.get(), orderId)
-            if (result.isError) return@withContext null
-            getOrderById(orderId)
-        }
+        getOrderById(orderId) ?: fetchOrder(orderId)
+    }
+
+    suspend fun fetchOrder(orderId: Long): Order? = withContext(Dispatchers.IO) {
+        val result = orderStore.fetchSingleOrder(selectedSite.get(), orderId)
+        if (result.isError) null else getOrderById(orderId)
     }
 
     private suspend fun getOrderById(orderId: Long): Order? {
