@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     private var backClicks = 0
     private var closeClicks = 0
     private var dismissRequests = 0
+    private var contentClicks = 0
 
     @Test
     fun fullScreen_tapDuringSlideIn_doesNotReachContentBehind() {
@@ -157,7 +159,7 @@ class WooPosDialogWrapperPhoneStyleTest {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalWooPosUserActivity provides { activityReports++ }) {
                 WooPosTheme {
-                    WooPosBottomSheet(isVisible = true, onDismissRequest = {}) {
+                    WooPosBottomSheet(isVisible = true, canDismiss = true, onDismissRequest = {}) {
                         WooPosButton(text = CONTENT, onClick = { buttonClicks++ })
                     }
                 }
@@ -182,6 +184,79 @@ class WooPosDialogWrapperPhoneStyleTest {
         composeTestRule.waitForIdle()
 
         assertThat(dismissRequests).isEqualTo(1)
+    }
+
+    @Test
+    fun bottomSheet_dismissNotAllowed_staysUntilTheCallerHidesIt() {
+        val isVisible = mutableStateOf(true)
+        val canDismiss = mutableStateOf(true)
+        setBottomSheet(isVisible, canDismiss)
+        composeTestRule.runOnIdle { canDismiss.value = false }
+
+        Espresso.pressBack()
+        composeTestRule.onNodeWithText(CONTENT).performTouchInput { swipeDown(endY = bottom + SWIPE_DISTANCE) }
+        composeTestRule.waitForIdle()
+
+        assertThat(dismissRequests).isZero()
+        composeTestRule.onNodeWithText(CONTENT).assertIsDisplayed()
+
+        composeTestRule.runOnIdle { isVisible.value = false }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(CONTENT).assertDoesNotExist()
+        assertThat(dismissRequests).isZero()
+    }
+
+    @Test
+    fun bottomSheet_reopenedWhileHiding_isShownAgain() {
+        val isVisible = mutableStateOf(true)
+        setBottomSheet(isVisible)
+        composeTestRule.waitForIdle()
+        val openBounds = composeTestRule.onNodeWithText(CONTENT).getUnclippedBoundsInRoot()
+
+        composeTestRule.mainClock.autoAdvance = false
+        isVisible.value = false
+        composeTestRule.mainClock.advanceTimeBy(MID_TRANSITION_MS)
+        isVisible.value = true
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(CONTENT).assertIsDisplayed()
+        assertThat(composeTestRule.onNodeWithText(CONTENT).getUnclippedBoundsInRoot()).isEqualTo(openBounds)
+    }
+
+    @Test
+    fun bottomSheet_tapWhileHiding_isIgnored() {
+        val isVisible = mutableStateOf(true)
+        setBottomSheet(isVisible)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.mainClock.autoAdvance = false
+        isVisible.value = false
+        composeTestRule.mainClock.advanceTimeBy(HIDE_STARTED_MS)
+        composeTestRule.onNodeWithText(CONTENT).performTouchInput { click() }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertThat(contentClicks).isZero()
+        composeTestRule.onNodeWithText(CONTENT).assertDoesNotExist()
+    }
+
+    private fun setBottomSheet(
+        isVisible: MutableState<Boolean>,
+        canDismiss: MutableState<Boolean> = mutableStateOf(true),
+    ) {
+        composeTestRule.setContent {
+            WooPosTheme {
+                WooPosBottomSheet(
+                    isVisible = isVisible.value,
+                    canDismiss = canDismiss.value,
+                    onDismissRequest = { dismissRequests++ },
+                ) {
+                    WooPosButton(text = CONTENT, onClick = { contentClicks++ })
+                }
+            }
+        }
     }
 
     @Test
@@ -343,6 +418,8 @@ class WooPosDialogWrapperPhoneStyleTest {
         const val BEHIND_TAG = "behind"
         const val SCRIM_DESCRIPTION = "Scrim"
         const val MID_TRANSITION_MS = 100L
+        const val HIDE_STARTED_MS = 32L
+        const val SWIPE_DISTANCE = 600f
         const val AFTER_TRANSITION_MS = 1_000L
         val PHONE_SIZE = DpSize(400.dp, 800.dp)
         val TABLET_SIZE = DpSize(1280.dp, 800.dp)

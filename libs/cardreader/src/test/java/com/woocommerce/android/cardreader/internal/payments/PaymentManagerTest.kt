@@ -415,6 +415,27 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         }
 
     @Test
+    fun `given terminal payment preparation, when payment method is collected, then CardCollected is emitted before prepare`() =
+        testBlocking {
+            // GIVEN
+            val eftposDetails = StripeCard(availableNetworks = listOf("eftpos_au"))
+            val collectedIntent = createPaymentIntent(REQUIRES_CONFIRMATION, cardPresentDetails = eftposDetails)
+            whenever(processPaymentIntentAction.collectPaymentMethod(anyOrNull()))
+                .thenReturn(ProcessPaymentIntentStatus.Success(collectedIntent))
+
+            // WHEN
+            val lastStatus = manager.acceptPayment(
+                createPaymentInfo(
+                    terminalPaymentPreparation = PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT
+                )
+            ).first { it is CardPaymentStatus.CardCollected }
+
+            // THEN
+            assertThat(lastStatus).isEqualTo(CardPaymentStatus.CardCollected)
+            verify(cardReaderStore, never()).preparePaymentIntent(any(), anyString())
+        }
+
+    @Test
     fun `given AU terminal payment preparation, when selected card network is eftpos, then payment is prepared`() =
         testBlocking {
             val eftposDetails = StripeCard(brand = "visa", network = "eftpos_au")

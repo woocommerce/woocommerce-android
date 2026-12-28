@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -28,7 +29,7 @@ class WooPosOnboardingGuideScreenTest {
 
     private var startSellingClicks = 0
     private var exitPosClicks = 0
-    private var learnMoreClicks = 0
+    private var videoClicks = 0
     private var activityReports = 0
     private val viewedSteps = mutableListOf<WooPosOnboardingGuideStep>()
 
@@ -40,7 +41,7 @@ class WooPosOnboardingGuideScreenTest {
                         initialPage = initialPage,
                         onStartSellingClicked = { startSellingClicks++ },
                         onExitPosClicked = { exitPosClicks++ },
-                        onLearnMoreClicked = { learnMoreClicks++ },
+                        onVideoClicked = { videoClicks++ },
                         onStepViewed = { viewedSteps += it },
                     )
                 }
@@ -69,26 +70,37 @@ class WooPosOnboardingGuideScreenTest {
     }
 
     @Test
-    fun learnMoreIsNotShownOnTheFirstStep() {
+    fun theVideoIsNotShownOnTheLastStep() {
+        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+
+        composeTestRule.onNodeWithContentDescription(SEE_HOW_IT_WORKS).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(VIDEO_THUMBNAIL_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun seeHowItWorksCallsTheVideoCallback() {
         setContent()
 
-        composeTestRule.onNodeWithContentDescription(LEARN_MORE).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(SEE_HOW_IT_WORKS).performClick()
+
+        assertThat(videoClicks).isEqualTo(1)
     }
 
     @Test
-    fun learnMoreOnTheLastStepCallsItsCallback() {
-        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+    fun theThumbnailCallsTheVideoCallbackAndOpensTheVideo() {
+        setContent()
 
-        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+        composeTestRule.onNodeWithTag(VIDEO_THUMBNAIL_TEST_TAG).performTouchInput { click() }
 
-        assertThat(learnMoreClicks).isEqualTo(1)
+        composeTestRule.onNodeWithContentDescription(CLOSE).assertExists()
+        assertThat(videoClicks).isEqualTo(1)
     }
 
     @Test
-    fun learnMoreOpensTheVideoAndCloseReportsActivityAndClosesIt() {
-        setContent(initialPage = WooPosOnboardingGuideStep.entries.lastIndex)
+    fun seeHowItWorksOpensTheVideoAndCloseReportsActivityAndClosesIt() {
+        setContent()
 
-        composeTestRule.onNodeWithContentDescription(LEARN_MORE).performClick()
+        composeTestRule.onNodeWithContentDescription(SEE_HOW_IT_WORKS).performClick()
         composeTestRule.onNodeWithContentDescription(CLOSE).performTouchInput { click() }
 
         composeTestRule.runOnIdle { assertThat(activityReports).isEqualTo(1) }
@@ -148,7 +160,7 @@ class WooPosOnboardingGuideScreenTest {
     }
 
     private companion object {
-        const val LEARN_MORE = "Learn more: watch a video of a sale"
+        const val SEE_HOW_IT_WORKS = "See how it works: watch a video of a sale"
         const val CLOSE = "Close"
     }
 }
