@@ -69,6 +69,7 @@ import com.woocommerce.android.ui.compose.designsystem.component.WooTooltipDemo
 import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBar
 import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBarSize
 import com.woocommerce.android.ui.compose.designsystem.component.rememberWooModalBottomSheetState
+import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemTheme
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
 import com.woocommerce.android.ui.compose.designsystem.icons.ArrowLeft
 import com.woocommerce.android.ui.compose.designsystem.icons.ArrowUpRight
@@ -398,7 +399,14 @@ private val CatalogRoot = CatalogNode.Group(
                     path = STRESS_RTL_PATH,
                     title = "RTL",
                     description = "Layout direction behavior.",
-                    content = { RtlPreviewContent() },
+                    content = {
+                        // The theme reads the layout direction, which this page overrides
+                        WooDesignSystemTheme {
+                            Column(verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space6)) {
+                                RtlPreviewContent()
+                            }
+                        }
+                    },
                 ),
             ),
         ),

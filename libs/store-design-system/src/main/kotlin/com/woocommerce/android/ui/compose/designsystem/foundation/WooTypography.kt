@@ -1,10 +1,16 @@
 package com.woocommerce.android.ui.compose.designsystem.foundation
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
 @Immutable
@@ -50,6 +56,46 @@ internal val DefaultWooTypography = WooTypography(
     labelLarge = textRole(size = 16, lineHeight = 24),
     labelMedium = textRole(size = 14, lineHeight = 20),
     labelSmall = textRole(size = 10, lineHeight = 14),
+)
+
+// Store content can be in another language than the app, so each text gets its direction from its content. TextAlign
+// Start and End would follow that direction too, so the default alignment is set from the layout direction instead.
+@Composable
+internal fun wooTypography(): WooTypography {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    return remember(isRtl) {
+        DefaultWooTypography.merge(
+            TextStyle(
+                textDirection = TextDirection.Content,
+                textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
+            )
+        )
+    }
+}
+
+private fun WooTypography.merge(style: TextStyle) = WooTypography(
+    displayLarge = displayLarge.merge(style),
+    displayMedium = displayMedium.merge(style),
+    displaySmall = displaySmall.merge(style),
+    headlineLarge = headlineLarge.merge(style),
+    headlineMedium = headlineMedium.merge(style),
+    headlineSmall = headlineSmall.merge(style),
+    titleLarge = titleLarge.merge(style),
+    titleMedium = titleMedium.merge(style),
+    titleSmall = titleSmall.merge(style),
+    bodyLarge = bodyLarge.merge(style),
+    bodyMedium = bodyMedium.merge(style),
+    bodySmall = bodySmall.merge(style),
+    labelLarge = labelLarge.merge(style),
+    labelMedium = labelMedium.merge(style),
+    labelSmall = labelSmall.merge(style),
+)
+
+private fun WooTextRole.merge(style: TextStyle) = WooTextRole(
+    regular = regular.merge(style),
+    emphasized = emphasized.merge(style),
+    strong = strong.merge(style),
 )
 
 internal fun WooTypography.toMaterialTypography(): Typography = Typography(
