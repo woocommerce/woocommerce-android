@@ -43,10 +43,13 @@ class WooPosResumeParkedCart @Inject constructor(
                 repository.onNoLongerParked()
                 return Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed))
             }
-            return repository.delete(cartId).fold(
-                onSuccess = { Result.success(Unit) },
-                onFailure = { Result.failure(ResumeParkedCartException(ResumeError.Failed)) },
-            )
+            // Another device may resume or delete it between the check and the delete.
+            return when (repository.delete(cartId).getOrNull()) {
+                WooPosParkedCartsRepository.DeleteOutcome.DELETED -> Result.success(Unit)
+                WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED ->
+                    Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed))
+                null -> Result.failure(ResumeParkedCartException(ResumeError.Failed))
+            }
         } finally {
             repository.unmarkRemoving(cartId)
         }

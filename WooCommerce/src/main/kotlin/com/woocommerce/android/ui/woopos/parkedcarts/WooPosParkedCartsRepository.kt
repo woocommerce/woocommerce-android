@@ -107,7 +107,7 @@ class WooPosParkedCartsRepository @Inject constructor(
         if (payload.isError) {
             val error = payload.error
             val isGone = error.type == OrderErrorType.INVALID_ID ||
-                error.networkError?.type == GenericErrorType.NOT_FOUND
+                isOrderNotFound(error.networkError?.type, error.networkError?.errorCode)
             return if (isGone) Result.success(false) else Result.failure(Exception("[${error.type}] ${error.message}"))
         }
         val (order, meta) = payload.orderWithMeta
@@ -124,21 +124,28 @@ class WooPosParkedCartsRepository @Inject constructor(
             onNoLongerParked()
             return Result.success(DeleteOutcome.NO_LONGER_PARKED)
         }
-        return delete(orderId).map { DeleteOutcome.DELETED }
+        return delete(orderId)
     }
 
-    suspend fun delete(orderId: Long): Result<Unit> {
+    /** An order that is already gone counts as removed, as another device resumed or deleted it first. */
+    suspend fun delete(orderId: Long): Result<DeleteOutcome> {
         val site = selectedSite.getOrNull() ?: return Result.failure(SelectedSite.SelectedSiteResetException())
         val result = orderUpdateStore.deleteOrder(site, orderId, trash = false)
-        if (result.isError) {
-            return Result.failure(Exception(result.error.message))
+        val error = result.error
+        if (error != null && !isOrderNotFound(error.original, error.apiErrorCode)) {
+            return Result.failure(Exception("[${error.type}] ${error.message}"))
         }
         decrementCount()
-        return Result.success(Unit)
+        return Result.success(if (error == null) DeleteOutcome.DELETED else DeleteOutcome.NO_LONGER_PARKED)
     }
 
     /** The order left the parked carts elsewhere, so the count drops as if it was deleted here. */
     fun onNoLongerParked() = decrementCount()
+
+    // Direct REST reports a missing order as HTTP 404. The Jetpack tunnel may wrap it in another status, so only
+    // WooCommerce's error code says the order is gone.
+    private fun isOrderNotFound(type: GenericErrorType?, apiErrorCode: String?) =
+        type == GenericErrorType.NOT_FOUND || apiErrorCode == ORDER_INVALID_ID_CODE
 
     private fun decrementCount() {
         _parkedCount.update { count -> count?.let { (it - 1).coerceAtLeast(0) } }
@@ -173,5 +180,6 @@ class WooPosParkedCartsRepository @Inject constructor(
     private companion object {
         const val PAGE_SIZE = 100
         const val POS_CREATED_VIA = "pos-rest-api"
+        const val ORDER_INVALID_ID_CODE = "woocommerce_rest_shop_order_invalid_id"
     }
 }

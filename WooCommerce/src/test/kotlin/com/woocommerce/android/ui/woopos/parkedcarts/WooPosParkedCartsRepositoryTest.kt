@@ -25,7 +25,9 @@ import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
+import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
+import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
@@ -342,9 +344,41 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
+    fun `given a direct REST 404, when checkStillParked, then false`() = runTest {
+        // GIVEN
+        givenSingleOrderError(
+            OrderError(networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.NOT_FOUND)))
+        )
+
+        // WHEN
+        val result = repository.checkStillParked(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isFalse()
+    }
+
+    @Test
+    fun `given a Jetpack tunnel invalid order id code, when checkStillParked, then false`() = runTest {
+        // GIVEN
+        givenSingleOrderError(OrderError(networkError = jetpackInvalidOrderIdError()))
+
+        // WHEN
+        val result = repository.checkStillParked(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isFalse()
+    }
+
+    @Test
     fun `given fetchSingleOrder generic error, when checkStillParked, then failure`() = runTest {
         // GIVEN
-        givenSingleOrderError(OrderError(type = OrderErrorType.GENERIC_ERROR, message = "offline"))
+        givenSingleOrderError(
+            OrderError(
+                type = OrderErrorType.GENERIC_ERROR,
+                message = "offline",
+                networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.NO_CONNECTION)),
+            )
+        )
 
         // WHEN
         val result = repository.checkStillParked(ORDER_ID)
@@ -398,6 +432,51 @@ class WooPosParkedCartsRepositoryTest {
 
         // THEN
         assertThat(repository.parkedCount.value).isEqualTo(1)
+    }
+
+    @Test
+    fun `given a direct REST 404, when delete, then no longer parked and count decremented`() = runTest {
+        // GIVEN
+        givenOrdersList(listOf(parkedOrder(1L) to parkedMeta(), parkedOrder(2L) to parkedMeta()))
+        repository.loadParkedCarts()
+        whenever(orderUpdateStore.deleteOrder(any(), any(), any())).thenReturn(
+            WooResult(
+                WooError(
+                    WooErrorType.INVALID_ID,
+                    GenericErrorType.NOT_FOUND,
+                    "Invalid ID.",
+                    apiErrorCode = INVALID_ORDER_ID_CODE,
+                )
+            )
+        )
+
+        // WHEN
+        val result = repository.delete(1L)
+
+        // THEN
+        assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED)
+        assertThat(repository.parkedCount.value).isEqualTo(1)
+    }
+
+    @Test
+    fun `given a Jetpack tunnel invalid order id code, when delete, then no longer parked`() = runTest {
+        // GIVEN
+        whenever(orderUpdateStore.deleteOrder(any(), any(), any())).thenReturn(
+            WooResult(
+                WooError(
+                    WooErrorType.GENERIC_ERROR,
+                    GenericErrorType.UNKNOWN,
+                    "Invalid ID.",
+                    apiErrorCode = INVALID_ORDER_ID_CODE,
+                )
+            )
+        )
+
+        // WHEN
+        val result = repository.delete(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED)
     }
 
     @Test
@@ -553,11 +632,17 @@ class WooPosParkedCartsRepositoryTest {
     private fun stringMeta(key: String, value: String) =
         WCMetaData(id = 0L, key = key, value = WCMetaDataValue.StringValue(value))
 
+    private fun jetpackInvalidOrderIdError() = WPAPINetworkError(
+        BaseNetworkError(GenericErrorType.UNKNOWN),
+        errorCode = INVALID_ORDER_ID_CODE,
+    )
+
     private fun wooError() = WooError(WooErrorType.API_ERROR, GenericErrorType.NETWORK_ERROR, "boom")
 
     private fun emptyOrder() = Order.getEmptyOrder(Date(), Date())
 
     private companion object {
+        const val INVALID_ORDER_ID_CODE = "woocommerce_rest_shop_order_invalid_id"
         const val NEW_ORDER_ID = 42L
         const val HELD_ORDER_ID = 7L
         const val ORDER_ID = 99L

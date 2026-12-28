@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.woopos.parkedcarts
 
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository.DeleteOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -116,7 +117,7 @@ class WooPosResumeParkedCartTest {
     fun `given still parked, when finish, then deleted and the cart is marked removing only while it runs`() =
         runTest {
             whenever(repository.checkStillParked(CART_ID)).thenReturn(Result.success(true))
-            whenever(repository.delete(CART_ID)).thenReturn(Result.success(Unit))
+            whenever(repository.delete(CART_ID)).thenReturn(Result.success(DeleteOutcome.DELETED))
 
             val result = useCase.finish(CART_ID)
 
@@ -161,6 +162,17 @@ class WooPosResumeParkedCartTest {
         val result = useCase.finish(CART_ID)
 
         assertThat(errorOf(result)).isEqualTo(ResumeError.Failed)
+        assertThat(removingCartIds.value).isEmpty()
+    }
+
+    @Test
+    fun `given the order goes between the check and the delete, when finish, then AlreadyResumed`() = runTest {
+        whenever(repository.checkStillParked(CART_ID)).thenReturn(Result.success(true))
+        whenever(repository.delete(CART_ID)).thenReturn(Result.success(DeleteOutcome.NO_LONGER_PARKED))
+
+        val result = useCase.finish(CART_ID)
+
+        assertThat(errorOf(result)).isEqualTo(ResumeError.AlreadyResumed)
         assertThat(removingCartIds.value).isEmpty()
     }
 
