@@ -48,6 +48,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
     private val uiStringParser: UiStringParser,
     private val autoLock: WooPosAutoLock,
     private val accessSession: WooPosAccessSession,
+    private val unrecordedRefunds: WooPosUnrecordedRefunds,
 ) {
     @Suppress("TooGenericExceptionCaught")
     fun submit(request: WooPosRefundSubmissionRequest): Flow<WooPosRefundSubmissionState> = channelFlow {
@@ -319,6 +320,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 "WooPosRefund: backend refund creation succeeded " +
                     "orderId=${request.orderId}, backendOnlyRetry=$retryBackendNotificationOnly"
             )
+            if (retryBackendNotificationOnly) unrecordedRefunds.remove(request.orderId)
             trySendState(WooPosRefundSubmissionState.Success)
         }
     }
@@ -446,6 +448,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
             "WooPosRefund: reader refund succeeded; notifying backend orderId=${request.orderId}"
         )
         refundSessionState.terminalRefundSucceeded = true
+        unrecordedRefunds.save(request)
         notifyBackend(
             request = request.copy(cardRefundAlreadySucceeded = true),
             retryBackendNotificationOnly = true

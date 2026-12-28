@@ -107,7 +107,8 @@ sealed class WooPosRefundState {
         @Immutable
         enum class ErrorType {
             Loading,
-            Processing
+            Processing,
+            StoreNotUpdated,
         }
     }
 

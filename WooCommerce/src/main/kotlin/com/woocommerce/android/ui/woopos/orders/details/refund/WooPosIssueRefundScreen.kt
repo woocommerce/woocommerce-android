@@ -624,7 +624,8 @@ private fun RefundErrorButtons(
                         when (state.errorType) {
                             WooPosRefundState.Error.ErrorType.Loading ->
                                 WooPosRefundUIEvent.RetryLoadRefundableItems
-                            WooPosRefundState.Error.ErrorType.Processing ->
+                            WooPosRefundState.Error.ErrorType.Processing,
+                            WooPosRefundState.Error.ErrorType.StoreNotUpdated ->
                                 WooPosRefundUIEvent.RetryCreateRefund
                         }
                     )
