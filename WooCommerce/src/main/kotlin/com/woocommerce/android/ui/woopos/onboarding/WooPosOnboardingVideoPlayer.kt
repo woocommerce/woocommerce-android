@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
@@ -178,7 +177,8 @@ internal fun WooPosOnboardingVideoDialog(
                     // Behind the web view, which is transparent until YouTube draws its player over the spinner.
                     if (player.isLoading) {
                         WooPosCircularLoadingIndicator(
-                            modifier = Modifier.size(WooPosComponentSize.Large.value).progressSemantics(),
+                            size = WooPosComponentSize.Large.value,
+                            modifier = Modifier.progressSemantics(),
                         )
                     }
                     AndroidView(
