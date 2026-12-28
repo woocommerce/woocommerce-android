@@ -44,7 +44,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
@@ -181,7 +181,7 @@ private fun CardPaymentInitiating() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+        WooPosLargeLoadingIndicator()
     }
 }
 
@@ -199,7 +199,7 @@ private fun CardPaymentPreparingReader(
                     modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
                     contentAlignment = Alignment.Center,
                 ) {
-                    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+                    WooPosLargeLoadingIndicator()
                 }
                 Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
                 WooPosText(

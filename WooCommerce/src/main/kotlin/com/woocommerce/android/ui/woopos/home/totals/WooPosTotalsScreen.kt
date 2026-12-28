@@ -62,9 +62,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
@@ -634,16 +634,17 @@ private fun WooPosPaymentMethod.toUIEvent(): WooPosTotalsUIEvent = when (this) {
 
 @Composable
 private fun TapToPayConnecting() {
-    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+    WooPosLargeLoadingIndicator()
 }
 
 @Composable
 private fun PreparingReader(title: String, subtitle: String) {
-    WooPosCircularLoadingIndicator(
-        modifier = Modifier
-            .size(WooPosComponentSize.XXLarge.value)
-            .padding(WooPosSpacing.XXLarge.value)
-    )
+    Box(
+        modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
+        contentAlignment = Alignment.Center,
+    ) {
+        WooPosLargeLoadingIndicator()
+    }
     Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
     WooPosText(
         text = title,
