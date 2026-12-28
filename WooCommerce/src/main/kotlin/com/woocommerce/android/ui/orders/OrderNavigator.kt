@@ -174,7 +174,11 @@ class OrderNavigator @Inject constructor() {
             }
             is StartPaymentFlow -> {
                 val action = OrderDetailFragmentDirections.actionOrderDetailFragmentToCardReaderFlow(
-                    CardReaderFlowParam.PaymentOrRefund.Payment(target.orderId, target.paymentTypeFlow)
+                    CardReaderFlowParam.PaymentOrRefund.Payment(
+                        target.orderId,
+                        target.paymentTypeFlow,
+                        target.orderReceivedAt
+                    )
                 )
                 fragment.findNavController().navigateSafely(directions = action)
             }

@@ -21,6 +21,7 @@ interface MainNavigationRouter {
         navHostFragment: NavHostFragment? = null,
         launchedFromNotification: Boolean = false,
         startPaymentsFlow: Boolean = false,
+        orderReceivedAt: Long = -1L,
     )
 
     fun showOrderDetailWithSharedTransition(
