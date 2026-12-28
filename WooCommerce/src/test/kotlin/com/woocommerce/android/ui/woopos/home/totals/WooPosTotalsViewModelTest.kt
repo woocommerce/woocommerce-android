@@ -256,6 +256,14 @@ class WooPosTotalsViewModelTest {
         private const val NEXT_CREATED_ORDER_ID = 24L
         private const val PREVIOUS_ORDER_ID = 22L
         private const val COUPON_ID = 10L
+        private val REMOTE_PAYMENT_UNCONFIRMED =
+            WooPosRemoteReaderPaymentFlow.Result.Unconfirmed(
+                payment = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment(
+                    paymentIntentId = "pi_123",
+                    charge = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment.Charge.AUTHORIZED,
+                ),
+                errorDescription = "capture_failed: NetworkError - offline",
+            )
     }
 
     @Before
@@ -4022,6 +4030,88 @@ class WooPosTotalsViewModelTest {
             // THEN
             verify(remoteReaderPaymentFlow, org.mockito.kotlin.times(2)).collect(any(), any())
         }
+
+    @Test
+    fun `given remote payment not confirmed, when check payment status clicked, then same payment is confirmed`() =
+        runTest {
+            // GIVEN
+            val vm = givenRemotePaymentNotConfirmed(WooPosRemoteReaderPaymentFlow.Result.Completed)
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).confirmPayment(any(), eq(REMOTE_PAYMENT_UNCONFIRMED.payment))
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+            verify(childrenToParentEventSender)
+                .sendToParent(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD))
+        }
+
+    @Test
+    fun `given remote payment still not confirmed, when go back to checkout clicked, then checkout is not offered`() =
+        runTest {
+            // GIVEN
+            whenever(resourceProvider.getString(R.string.woopos_payment_status_check_failed_message))
+                .thenReturn("Check failed")
+            val vm = givenRemotePaymentNotConfirmed(REMOTE_PAYMENT_UNCONFIRMED)
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.GoBackToCheckoutAfterFailedPayment)
+            advanceUntilIdle()
+
+            // THEN
+            val payment = REMOTE_PAYMENT_UNCONFIRMED.payment
+            assertThat((vm.state.value as WooPosTotalsViewState.PaymentFailed).outcome)
+                .isEqualTo(WooPosTotalsViewState.PaymentFailed.Outcome.UnconfirmedRemote(payment))
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ToastMessageDisplayed("Check failed"))
+            verify(childrenToParentEventSender, never())
+                .sendToParent(ChildToParentEvent.GoBackToCheckoutAfterFailedPayment)
+        }
+
+    @Test
+    fun `given remote payment is being confirmed, when check payment status clicked again, then no new payment starts`() =
+        runTest {
+            // GIVEN
+            val vm = givenRemotePaymentNotConfirmed(REMOTE_PAYMENT_UNCONFIRMED)
+            whenever(remoteReaderPaymentFlow.confirmPayment(any(), any())).doSuspendableAnswer { awaitCancellation() }
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+            advanceUntilIdle()
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+            assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentInProgress::class.java)
+        }
+
+    private fun mockPaymentNotConfirmedTexts() {
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_title))
+            .thenReturn("Payment not confirmed")
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_message))
+            .thenReturn("Check the payment status")
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_check_status))
+            .thenReturn("Check payment status")
+    }
+
+    private suspend fun TestScope.givenRemotePaymentNotConfirmed(
+        confirmationResult: WooPosRemoteReaderPaymentFlow.Result,
+    ): WooPosTotalsViewModel {
+        mockPaymentFailedTexts()
+        mockPaymentNotConfirmedTexts()
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        givenNoReaderConnected()
+        whenever(remoteReaderSession.state).thenReturn(
+            MutableStateFlow(WooPosRemoteReaderSession.State.Connected(simulatedRemoteReader(), "SIM-1"))
+        )
+        whenever(remoteReaderPaymentFlow.collect(any(), any())).thenReturn(REMOTE_PAYMENT_UNCONFIRMED)
+        whenever(remoteReaderPaymentFlow.confirmPayment(any(), any())).thenReturn(confirmationResult)
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation()
+        advanceUntilIdle()
+        return vm
+    }
 
     @Test
     fun `given canceled confirmed remote collection, when reconnect fails before confirmation, then timing is omitted`() =
