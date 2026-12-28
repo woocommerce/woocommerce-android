@@ -73,21 +73,9 @@ class ApplicationPasswordsStore @Inject internal constructor(
             .apply()
     }
 
-    /**
-     * The file can't be decrypted after being restored from a backup, because the master key isn't part of the backup.
-     * The documentation recommends excluding the file from auto backup, but since the file is defined in an internal
-     * library, adding to the backup rules and maintaining them won't be straightforward. So we delete it and create a
-     * new one, but only when the device's Keystore works, otherwise we would lose credentials that are still valid.
-     */
     @Suppress("TooGenericExceptionCaught")
     private fun initEncryptedPrefs(): SharedPreferences = try {
-        try {
-            preferences.open()
-        } catch (e: Exception) {
-            AppLog.w(AppLog.T.MAIN, "Can't open the encrypted preferences: $e")
-            preferences.checkKeystoreWorks()
-            openOrRecreatePrefs()
-        }
+        openOrRecoverPrefs()
     } catch (e: GeneralSecurityException) {
         throw e
     } catch (e: Exception) {
@@ -95,13 +83,28 @@ class ApplicationPasswordsStore @Inject internal constructor(
         throw GeneralSecurityException(e)
     }
 
+    /**
+     * The file can't be decrypted after being restored from a backup, because the master key isn't part of the backup.
+     * The documentation recommends excluding the file from auto backup, but since the file is defined in an internal
+     * library, adding to the backup rules and maintaining them won't be straightforward. So we delete it and create a
+     * new one, but only when the device's Keystore works, otherwise we would lose credentials that are still valid.
+     */
+    private fun openOrRecoverPrefs(): SharedPreferences {
+        tryOpenPrefs()?.let { return it }
+        preferences.checkKeystoreWorks()
+        tryOpenPrefs()?.let { return it }
+
+        AppLog.w(AppLog.T.MAIN, "Can't decrypt the encrypted preferences, delete them and create new ones")
+        preferences.deleteFileAndMasterKey()
+        return preferences.open()
+    }
+
     @Suppress("TooGenericExceptionCaught")
-    private fun openOrRecreatePrefs(): SharedPreferences = try {
+    private fun tryOpenPrefs(): SharedPreferences? = try {
         preferences.open()
     } catch (e: Exception) {
-        AppLog.w(AppLog.T.MAIN, "Can't decrypt the encrypted preferences, delete them and create new ones: $e")
-        preferences.deleteFileAndMasterKey()
-        preferences.open()
+        AppLog.w(AppLog.T.MAIN, "Can't open the encrypted preferences: $e")
+        null
     }
 
     private val SiteModel.domainName
