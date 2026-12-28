@@ -13,7 +13,6 @@ import com.woocommerce.android.cardreader.remote.CardReaderRemoteError
 import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoImpl
@@ -60,7 +59,6 @@ class WooPosRemoteReaderPaymentFlowTest {
     private val orderHelper: CardReaderPaymentOrderHelper = mock {
         on { getPaymentDescription(any()) }.thenReturn("Order")
     }
-    private val orderRepository: OrderDetailRepository = mock()
     private val tracker: PaymentsFlowTracker = mock()
     private val errorMapper: WooPosRemoteReaderErrorMapper = mock {
         on { toUserMessage(any(), any()) }.thenReturn("failed")
@@ -86,7 +84,6 @@ class WooPosRemoteReaderPaymentFlowTest {
         cardReaderPaymentOrderHelper = orderHelper,
         paymentReceiptHelper = mock(),
         wooStore = wooStore,
-        orderRepository = orderRepository,
         resourceProvider = mock(),
         logger = mock(),
         errorMapper = errorMapper,
@@ -346,46 +343,18 @@ class WooPosRemoteReaderPaymentFlowTest {
     }
 
     @Test
-    fun `given payment was already captured, when confirming, then completes without collecting a card again`() = runTest {
+    fun `given payment was already captured, when capture is retried, then completes without collecting a card again`() = runTest {
         // GIVEN
         whenever(store.capturePaymentIntent(order.id, "pi_123"))
             .thenReturn(CapturePaymentResponse.Successful.PaymentAlreadyCaptured)
 
         // WHEN
-        val result = flow.confirmPayment(order, authorizedPayment)
+        val result = flow.retryCapture(order, authorizedPayment)
 
         // THEN
         assertThat(result).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
         verify(session, never()).sendCollectPayment(any(), any())
         verify(tracker).trackPaymentSucceeded(order)
-    }
-
-    @Test
-    fun `given capture errors and order is paid on server, when confirming, then completes`() = runTest {
-        // GIVEN
-        whenever(store.capturePaymentIntent(order.id, "pi_123"))
-            .thenReturn(CapturePaymentResponse.Error.GenericError("uncapturable"))
-        whenever(orderRepository.fetchOrderById(order.id)).thenReturn(order.copy(datePaid = Date()))
-
-        // WHEN
-        val result = flow.confirmPayment(order, authorizedPayment)
-
-        // THEN
-        assertThat(result).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
-    }
-
-    @Test
-    fun `given store is unreachable, when confirming, then payment stays unconfirmed`() = runTest {
-        // GIVEN
-        whenever(store.capturePaymentIntent(order.id, "pi_123"))
-            .thenReturn(CapturePaymentResponse.Error.NetworkError("offline"))
-        whenever(orderRepository.fetchOrderById(order.id)).thenReturn(null)
-
-        // WHEN
-        val result = flow.confirmPayment(order, authorizedPayment)
-
-        // THEN
-        assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Unconfirmed::class.java)
     }
 
     @Test
@@ -404,16 +373,21 @@ class WooPosRemoteReaderPaymentFlowTest {
     }
 
     @Test
-    fun `given store rejects capture and order lookup fails, when confirming, then payment stays unconfirmed`() = runTest {
-        // GIVEN
-        whenever(store.capturePaymentIntent(order.id, "pi_123"))
-            .thenReturn(CapturePaymentResponse.Error.CaptureError.Generic("rejected"))
-        whenever(orderRepository.fetchOrderById(order.id)).thenReturn(null)
+    fun `given card already charged and store rejects capture again, when capture is retried, then stays unconfirmed`() =
+        runTest {
+            // GIVEN
+            val chargedPayment = authorizedPayment.copy(
+                charge = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment.Charge.CHARGED
+            )
+            whenever(store.capturePaymentIntent(order.id, "pi_123"))
+                .thenReturn(CapturePaymentResponse.Error.CaptureError.Generic("rejected"))
 
-        // WHEN
-        val result = flow.confirmPayment(order, authorizedPayment)
+            // WHEN
+            val result = flow.retryCapture(order, chargedPayment)
 
-        // THEN
-        assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Unconfirmed::class.java)
-    }
+            // THEN
+            assertThat(result).isEqualTo(
+                WooPosRemoteReaderPaymentFlow.Result.Unconfirmed(chargedPayment, "capture_failed: Generic - rejected")
+            )
+        }
 }

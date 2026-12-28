@@ -16,7 +16,6 @@ import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.di.PointOfSaleMode
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.TerminalPaymentIntentConfig
 import com.woocommerce.android.ui.payments.cardreader.payment.TerminalPaymentPreparationResolver
@@ -39,7 +38,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private val cardReaderPaymentOrderHelper: CardReaderPaymentOrderHelper,
     private val paymentReceiptHelper: PaymentReceiptHelper,
     private val wooStore: WooCommerceStore,
-    private val orderRepository: OrderDetailRepository,
     private val resourceProvider: ResourceProvider,
     private val logger: WooPosLogWrapper,
     private val errorMapper: WooPosRemoteReaderErrorMapper,
@@ -57,28 +55,10 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         return collectInternal(order, onCaptureStarting).also { track(order, it) }
     }
 
-    suspend fun confirmPayment(order: Order, payment: UnconfirmedPayment): Result {
-        val result = when (val captureResult = capture(order.id, payment)) {
-            Result.Completed -> captureResult
-            is Result.Unconfirmed -> checkOrder(order.id, unpaid = captureResult, unreachable = captureResult)
-            is Result.Failed -> checkOrder(
-                orderId = order.id,
-                unpaid = captureResult,
-                unreachable = Result.Unconfirmed(payment, captureResult.errorDescription),
-            )
-        }
-        track(order, result)
-        return result
-    }
+    suspend fun retryCapture(order: Order, payment: UnconfirmedPayment): Result =
+        capture(order.id, payment).also { track(order, it) }
 
-    private suspend fun checkOrder(orderId: Long, unpaid: Result, unreachable: Result): Result {
-        val order = orderRepository.fetchOrderById(orderId)
-        return when {
-            order == null -> unreachable
-            order.isOrderPaid -> Result.Completed
-            else -> unpaid
-        }
-    }
+    suspend fun trackPaidOnServer(order: Order) = track(order, Result.Completed)
 
     private suspend fun track(order: Order, result: Result) {
         when (result) {
