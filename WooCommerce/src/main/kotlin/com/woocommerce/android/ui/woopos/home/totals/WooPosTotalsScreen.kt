@@ -69,7 +69,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlin
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTextButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosPhoneBottomButtonPadding
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
@@ -283,7 +282,7 @@ private fun TotalsLoaded(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    ReaderStatusContent(state = state, onUIEvent = onUIEvent)
+                    ReaderStatusContent(state = state)
 
                     AnimatedContent(
                         modifier = Modifier.fillMaxWidth(),
@@ -392,13 +391,24 @@ private fun PaymentButtons(
                     CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
                     OtherPaymentMethodsButton(WooPosButtonState.DISABLED, onUIEvent)
                 }
-                WooPosCheckoutButtons.TapToPayAndCash -> {
+                WooPosCheckoutButtons.TapToPayCardReaderAndCash -> {
                     PayWithTapToPayButton(WooPosButtonState.ENABLED, onUIEvent)
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.ENABLED, onUIEvent)
                     CashButton(WooPosButtonState.ENABLED, PaymentButtonStyle.Outlined, onUIEvent)
                 }
-                WooPosCheckoutButtons.TapToPayAndCashStarting -> {
+                WooPosCheckoutButtons.TapToPayCardReaderAndCashStarting -> {
                     PayWithTapToPayButton(WooPosButtonState.LOADING, onUIEvent)
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.DISABLED, onUIEvent)
                     CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                }
+                WooPosCheckoutButtons.TapToPayActive -> {
+                    OtherCardOptionButton(WooPosPaymentMethod.CARD_READER, WooPosButtonState.DISABLED, onUIEvent)
+                    CashButton(WooPosButtonState.DISABLED, PaymentButtonStyle.Outlined, onUIEvent)
+                }
+                is WooPosCheckoutButtons.TapToPayAndCash -> {
+                    val state = buttons.buttonsState.toButtonState()
+                    OtherCardOptionButton(WooPosPaymentMethod.TAP_TO_PAY, state, onUIEvent)
+                    CashButton(state, PaymentButtonStyle.Outlined, onUIEvent)
                 }
                 is WooPosCheckoutButtons.CashAndOther -> {
                     val state = buttons.buttonsState.toButtonState()
@@ -450,6 +460,22 @@ private fun CardReaderButton(onUIEvent: (WooPosTotalsUIEvent) -> Unit) {
             .testTag(WooPosTestTags.CARD_READER_PAYMENT_BUTTON),
         text = stringResource(R.string.woopos_totals_connect_card_reader_button_label),
         onClick = { onUIEvent(WooPosTotalsUIEvent.ConnectReaderClicked) },
+    )
+}
+
+@Composable
+private fun OtherCardOptionButton(
+    method: WooPosPaymentMethod,
+    state: WooPosButtonState,
+    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
+) {
+    WooPosOutlinedButton(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(method.testTag()),
+        text = stringResource(method.labelRes()),
+        state = state,
+        onClick = { onUIEvent(method.toUIEvent()) },
     )
 }
 
@@ -692,7 +718,6 @@ private fun ReaderReadyForPayment(readerStatus: WooPosTotalsViewState.ReaderStat
 @Composable
 private fun ReaderStatusContent(
     state: WooPosTotalsViewState.Checkout,
-    onUIEvent: (WooPosTotalsUIEvent) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -717,15 +742,6 @@ private fun ReaderStatusContent(
                 ReaderReadyForPayment(readerStatus)
             }
             WooPosTotalsViewState.ReaderStatus.Unavailable -> Unit
-        }
-        when (val cardSwitch = buildCardSwitch(state)) {
-            is WooPosCardSwitch.Visible -> WooPosTextButton(
-                modifier = Modifier.testTag(cardSwitch.method.testTag()),
-                text = stringResource(cardSwitch.method.labelRes()),
-                state = cardSwitch.buttonsState.toButtonState(),
-                onClick = { onUIEvent(cardSwitch.method.toUIEvent()) },
-            )
-            WooPosCardSwitch.Hidden -> Unit
         }
     }
 }

@@ -7,8 +7,10 @@ import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.TapTo
 internal sealed interface WooPosCheckoutButtons {
     data object TapToPayFirst : WooPosCheckoutButtons
     data object TapToPayStarting : WooPosCheckoutButtons
-    data object TapToPayAndCash : WooPosCheckoutButtons
-    data object TapToPayAndCashStarting : WooPosCheckoutButtons
+    data object TapToPayCardReaderAndCash : WooPosCheckoutButtons
+    data object TapToPayCardReaderAndCashStarting : WooPosCheckoutButtons
+    data object TapToPayActive : WooPosCheckoutButtons
+    data class TapToPayAndCash(val buttonsState: PaymentButtonsState) : WooPosCheckoutButtons
     data class CashAndOther(val buttonsState: PaymentButtonsState) : WooPosCheckoutButtons
     data object CardReaderFirst : WooPosCheckoutButtons
     data object CardReaderAndCash : WooPosCheckoutButtons
@@ -17,52 +19,44 @@ internal sealed interface WooPosCheckoutButtons {
     data object Hidden : WooPosCheckoutButtons
 }
 
-internal sealed interface WooPosCardSwitch {
-    data class Visible(val method: WooPosPaymentMethod, val buttonsState: PaymentButtonsState) : WooPosCardSwitch
-    data object Hidden : WooPosCardSwitch
-}
-
 internal fun WooPosTotalsViewState.Checkout.isTapToPayHeroVisible(): Boolean =
     readerStatus is ReaderStatus.Disconnected &&
         isTapToPayAvailable &&
         tapToPayProgress != TapToPayProgress.SdkActive
-
-internal fun buildCardSwitch(state: WooPosTotalsViewState.Checkout): WooPosCardSwitch = when {
-    !state.isTapToPayAvailable || state.hasScanOrMarkAsPaid() -> WooPosCardSwitch.Hidden
-    state.tapToPayProgress == TapToPayProgress.SdkActive -> WooPosCardSwitch.Hidden
-    state.isTapToPayHeroVisible() ->
-        WooPosCardSwitch.Visible(WooPosPaymentMethod.CARD_READER, state.paymentButtonsState)
-    state.readerStatus is ReaderStatus.Preparing || state.readerStatus is ReaderStatus.ReadyForPayment ->
-        WooPosCardSwitch.Visible(WooPosPaymentMethod.TAP_TO_PAY, state.paymentButtonsState)
-    else -> WooPosCardSwitch.Hidden
-}
 
 internal fun buildCheckoutButtons(state: WooPosTotalsViewState.Checkout): WooPosCheckoutButtons =
     when (state.readerStatus) {
         ReaderStatus.Unavailable -> WooPosCheckoutButtons.CardPaymentsUnavailable
         is ReaderStatus.CheckingOrder -> WooPosCheckoutButtons.Hidden
         is ReaderStatus.Preparing,
-        is ReaderStatus.ReadyForPayment -> if (state.hasScanOrMarkAsPaid()) {
-            WooPosCheckoutButtons.CashAndOther(state.paymentButtonsState)
-        } else {
-            WooPosCheckoutButtons.CashOnly(state.paymentButtonsState)
-        }
+        is ReaderStatus.ReadyForPayment -> buildReaderConnectedButtons(state)
         is ReaderStatus.Disconnected -> buildDisconnectedButtons(state)
     }
 
+private fun buildReaderConnectedButtons(state: WooPosTotalsViewState.Checkout): WooPosCheckoutButtons = when {
+    state.hasScanOrMarkAsPaid() -> WooPosCheckoutButtons.CashAndOther(state.paymentButtonsState)
+    state.isTapToPayAvailable -> WooPosCheckoutButtons.TapToPayAndCash(state.paymentButtonsState)
+    else -> WooPosCheckoutButtons.CashOnly(state.paymentButtonsState)
+}
+
 private fun buildDisconnectedButtons(state: WooPosTotalsViewState.Checkout): WooPosCheckoutButtons = when {
-    state.tapToPayProgress == TapToPayProgress.SdkActive -> WooPosCheckoutButtons.Hidden
+    state.tapToPayProgress == TapToPayProgress.SdkActive ->
+        if (state.hasScanOrMarkAsPaid()) {
+            WooPosCheckoutButtons.Hidden
+        } else {
+            WooPosCheckoutButtons.TapToPayActive
+        }
     state.tapToPayProgress == TapToPayProgress.Preparing ->
         if (state.hasScanOrMarkAsPaid()) {
             WooPosCheckoutButtons.TapToPayStarting
         } else {
-            WooPosCheckoutButtons.TapToPayAndCashStarting
+            WooPosCheckoutButtons.TapToPayCardReaderAndCashStarting
         }
     state.isTapToPayHeroVisible() ->
         if (state.hasScanOrMarkAsPaid()) {
             WooPosCheckoutButtons.TapToPayFirst
         } else {
-            WooPosCheckoutButtons.TapToPayAndCash
+            WooPosCheckoutButtons.TapToPayCardReaderAndCash
         }
     state.hasScanOrMarkAsPaid() -> WooPosCheckoutButtons.CardReaderFirst
     else -> WooPosCheckoutButtons.CardReaderAndCash

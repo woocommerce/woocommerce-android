@@ -118,82 +118,42 @@ class WooPosCheckoutButtonsTest {
     }
 
     @Test
-    fun `given TTP available, reader disconnected and no other methods, when building buttons, then Tap to Pay and cash`() {
+    fun `given nothing connected and no other methods, when building buttons, then Tap to Pay, card reader and cash`() {
+        // WHEN
         val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected))
 
-        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayAndCash)
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayCardReaderAndCash)
     }
 
     @Test
-    fun `given TTP preparing and no other methods, when building buttons, then Tap to Pay and cash are starting`() {
+    fun `given TTP preparing and no other methods, when building buttons, then all three buttons are starting`() {
+        // WHEN
         val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected, TapToPayProgress.Preparing))
 
-        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayAndCashStarting)
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayCardReaderAndCashStarting)
     }
 
     @Test
-    fun `given TTP available, reader connected and no other methods, when building buttons, then cash only`() {
-        val buttons = buildCheckoutButtons(cardOptionsOnly(readyForPayment))
+    fun `given TTP SDK active and no other methods, when building buttons, then Tap to Pay is active`() {
+        // WHEN
+        val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected, TapToPayProgress.SdkActive))
 
-        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashOnly(PaymentButtonsState.Enabled))
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayActive)
     }
 
     @Test
-    fun `given TTP preparing, reader connected and no other methods, when building buttons, then cash is disabled`() {
-        val buttons = buildCheckoutButtons(cardOptionsOnly(readyForPayment, TapToPayProgress.Preparing))
-
-        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashOnly(PaymentButtonsState.Disabled))
-    }
-
-    @Test
-    fun `given TTP preparing and reader connected, when building card switch, then Tap to Pay is disabled`() {
-        val cardSwitch = buildCardSwitch(cardOptionsOnly(readyForPayment, TapToPayProgress.Preparing))
-
-        assertThat(cardSwitch).isEqualTo(
-            WooPosCardSwitch.Visible(WooPosPaymentMethod.TAP_TO_PAY, PaymentButtonsState.Disabled)
-        )
-    }
-
-    @Test
-    fun `given TTP available and no other methods, when building card switch, then it offers the other card option`() {
+    fun `given reader connected and no other methods, when building buttons, then Tap to Pay and cash`() {
+        // GIVEN
         val preparing = ReaderStatus.Preparing("title", "subtitle")
 
-        assertThat(buildCardSwitch(cardOptionsOnly(disconnected)))
-            .isEqualTo(WooPosCardSwitch.Visible(WooPosPaymentMethod.CARD_READER, PaymentButtonsState.Enabled))
-        assertThat(buildCardSwitch(cardOptionsOnly(readyForPayment)))
-            .isEqualTo(WooPosCardSwitch.Visible(WooPosPaymentMethod.TAP_TO_PAY, PaymentButtonsState.Enabled))
-        assertThat(buildCardSwitch(cardOptionsOnly(preparing)))
-            .isEqualTo(WooPosCardSwitch.Visible(WooPosPaymentMethod.TAP_TO_PAY, PaymentButtonsState.Enabled))
-    }
+        // WHEN
+        val buttons = listOf(preparing, readyForPayment).map { buildCheckoutButtons(cardOptionsOnly(it)) }
 
-    @Test
-    fun `given TTP preparing, when building card switch, then it is disabled`() {
-        val cardSwitch = buildCardSwitch(cardOptionsOnly(disconnected, TapToPayProgress.Preparing))
-
-        assertThat(cardSwitch)
-            .isEqualTo(WooPosCardSwitch.Visible(WooPosPaymentMethod.CARD_READER, PaymentButtonsState.Disabled))
-    }
-
-    @Test
-    fun `given no card option to switch to, when building card switch, then it is hidden`() {
-        val hidden = listOf(
-            cardOptionsOnly(disconnected, TapToPayProgress.SdkActive),
-            cardOptionsOnly(ReaderStatus.Preparing("title", "subtitle"), TapToPayProgress.SdkActive),
-            cardOptionsOnly(readyForPayment, TapToPayProgress.SdkActive),
-            cardOptionsOnly(ReaderStatus.CheckingOrder("title", "subtitle")),
-            cardOptionsOnly(ReaderStatus.Unavailable),
-            checkout(disconnected, isScanToPayEnabled = false, isMarkOrderAsPaidEnabled = false),
-        )
-
-        assertThat(hidden.map(::buildCardSwitch)).containsOnly(WooPosCardSwitch.Hidden)
-    }
-
-    @Test
-    fun `given scan to pay or mark as paid on, when building card switch, then it is hidden`() {
-        val scanOnly = checkout(disconnected, isTapToPayAvailable = true, isMarkOrderAsPaidEnabled = false)
-        val markOnly = checkout(readyForPayment, isTapToPayAvailable = true, isScanToPayEnabled = false)
-
-        assertThat(listOf(scanOnly, markOnly).map(::buildCardSwitch)).containsOnly(WooPosCardSwitch.Hidden)
+        // THEN
+        assertThat(buttons).containsOnly(WooPosCheckoutButtons.TapToPayAndCash(PaymentButtonsState.Enabled))
     }
 
     private fun cardOptionsOnly(readerStatus: ReaderStatus, tapToPayProgress: TapToPayProgress? = null) = checkout(
