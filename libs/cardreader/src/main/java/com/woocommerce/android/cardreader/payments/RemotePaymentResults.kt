@@ -11,6 +11,8 @@ sealed class CreatePaymentIntentResult {
     data class Failed(val cause: Throwable) : CreatePaymentIntentResult()
 }
 
+class PaymentIntentCanceledException : Exception("Payment intent is canceled")
+
 sealed class RetrieveAndCollectResult {
     data class Success(
         val paymentIntentId: String,
