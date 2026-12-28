@@ -274,7 +274,7 @@ private fun Modifier.textWidthWithCursor(cursorSpace: Dp): Modifier = layout { m
     val textWidth = measurable.minIntrinsicWidth(constraints.maxHeight)
     val width = constraints.constrainWidth(textWidth + cursorSpace.roundToPx())
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    layout(width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
 private fun TextLayoutResult.widestLineWidth(): Int =
