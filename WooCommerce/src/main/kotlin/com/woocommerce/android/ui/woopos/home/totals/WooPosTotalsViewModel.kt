@@ -808,7 +808,7 @@ class WooPosTotalsViewModel @Inject constructor(
         checkNotNull(order)
         uiState.value = buildWooPosTotalsViewState(order)
         if (effectiveReaderStatusProvider.current() == WooPosEffectiveReaderStatus.RemoteConnected) {
-            collectPaymentRemote()
+            collectPaymentRemote(orderOverride = order)
         } else {
             collectPayment()
         }
@@ -844,7 +844,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
-    private fun collectPaymentRemote() {
+    private fun collectPaymentRemote(orderOverride: Order? = null) {
         if (cardPaymentEnabledForCountry == false || remotePaymentJob?.isActive == true) return
         if (!networkStatus.isConnected()) {
             viewModelScope.launch {
@@ -860,18 +860,10 @@ class WooPosTotalsViewModel @Inject constructor(
         if (orderId == EMPTY_ORDER_ID || dataState.value.orderTotal?.compareTo(BigDecimal.ZERO) != 1) return
 
         activePaymentMode = PaymentMode.REMOTE
-        val receivedAt = orderReceivedAt
         orderReceivedAt = null
         remotePaymentJob = viewModelScope.launch {
-            val order = getJustSavedOrder(orderId, receivedAt) ?: totalsRepository.fetchOrderById(orderId)
-            if (order == null) {
-                wooPosLogWrapper.e("Remote payment: fetching order $orderId failed")
-                remoteReaderPaymentFlow.trackOrderFetchFailed()
-                showRemotePaymentFailed(resourceProvider.getString(R.string.order_error_fetch_generic))
-                return@launch
-            }
-            if (order.isOrderPaid) {
-                notifyOrderPaidByCard(orderId, cardDetails = null)
+            val order = orderOverride ?: totalsRepository.getOrderById(orderId) ?: run {
+                wooPosLogWrapper.e("Remote payment: order $orderId not found")
                 return@launch
             }
             val state = uiState.value
@@ -896,25 +888,21 @@ class WooPosTotalsViewModel @Inject constructor(
                 WooPosRemoteReaderPaymentFlow.Result.Completed -> {
                     notifyOrderPaidByCard(orderId, cardDetails = null)
                 }
-                is WooPosRemoteReaderPaymentFlow.Result.Failed -> showRemotePaymentFailed(result.message)
+                is WooPosRemoteReaderPaymentFlow.Result.Failed -> {
+                    uiState.value = PaymentFailed(
+                        title = resourceProvider.getString(
+                            R.string.woopos_success_totals_payment_failed_title
+                        ),
+                        subtitle = result.message,
+                        retryPaymentButtonLabel = resourceProvider.getString(
+                            R.string.woo_pos_payment_failed_try_again
+                        ),
+                        isReturnToCheckoutButtonVisible = true,
+                    )
+                    childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
+                }
             }
         }
-    }
-
-    private suspend fun getJustSavedOrder(orderId: Long, receivedAt: Long?): Order? {
-        if (receivedAt == null) return null
-        return totalsRepository.getOrderById(orderId)
-            ?.takeIf { orderFetchChecker.canSkipFetch(it, receivedAt) }
-    }
-
-    private suspend fun showRemotePaymentFailed(message: String) {
-        uiState.value = PaymentFailed(
-            title = resourceProvider.getString(R.string.woopos_success_totals_payment_failed_title),
-            subtitle = message,
-            retryPaymentButtonLabel = resourceProvider.getString(R.string.woo_pos_payment_failed_try_again),
-            isReturnToCheckoutButtonVisible = true,
-        )
-        childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
     }
 
     private fun cancelRemotePaymentAction() {
@@ -1304,7 +1292,7 @@ class WooPosTotalsViewModel @Inject constructor(
         )
         uiState.value = buildWooPosTotalsViewState(order)
         if (effectiveReaderStatusProvider.current() == WooPosEffectiveReaderStatus.RemoteConnected) {
-            collectPaymentRemote()
+            collectPaymentRemote(orderOverride = order)
         } else {
             collectPayment()
         }

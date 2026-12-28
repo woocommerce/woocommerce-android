@@ -38,7 +38,6 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -102,7 +101,6 @@ class WooPosCardPaymentViewModelTest {
     fun setUp() {
         runBlocking {
             whenever(cardPaymentRepository.fetchOrGetOrder(any())).thenReturn(testOrder)
-            whenever(cardPaymentRepository.fetchOrder(any())).thenReturn(testOrder)
         }
     }
 
@@ -571,56 +569,6 @@ class WooPosCardPaymentViewModelTest {
 
         // THEN
         verify(remoteReaderPaymentFlow, times(2)).collect(any(), any())
-    }
-
-    @Test
-    fun `given remote payment failed but order was paid, when onRetryClicked, then success shown without collecting`() =
-        runTest {
-            // GIVEN
-            givenRemoteReaderConnected()
-            whenever(cardPaymentRepository.fetchOrder(any()))
-                .thenReturn(testOrder, testOrder.copy(datePaid = Date()))
-            whenever(remoteReaderPaymentFlow.collect(any(), any()))
-                .thenReturn(WooPosRemoteReaderPaymentFlow.Result.Failed("error"))
-            viewModel = createViewModel()
-            advanceUntilIdle()
-
-            viewModel.navigationEvent.test {
-                // WHEN
-                viewModel.onRetryClicked()
-
-                // THEN
-                assertThat(awaitItem()).isEqualTo(
-                    WooPosNavigationEvent.OpenPaymentSuccess(100L, PaymentSuccessSource.CARD_CHECKOUT)
-                )
-            }
-            verify(remoteReaderPaymentFlow, times(1)).collect(any(), any())
-        }
-
-    @Test
-    fun `given order fetch fails, when paying with remote reader, then card is not collected and retry is offered`() =
-        runTest {
-            // GIVEN
-            givenRemoteReaderConnected()
-            whenever(cardPaymentRepository.fetchOrder(any())).thenReturn(null)
-
-            // WHEN
-            viewModel = createViewModel()
-            advanceUntilIdle()
-
-            // THEN
-            val state = viewModel.state.value as WooPosCardPaymentState.PaymentFailed
-            assertThat(state.actionButtonLabel).isNotNull()
-            verify(remoteReaderPaymentFlow).trackOrderFetchFailed()
-            verify(remoteReaderPaymentFlow, never()).collect(any(), any())
-        }
-
-    private fun givenRemoteReaderConnected() {
-        readerStatusFlow.value = CardReaderStatus.NotConnected()
-        remoteReaderSessionStateFlow.value = WooPosRemoteReaderSession.State.Connected(
-            reader = simulatedRemoteReader(),
-            readerSerial = "SIM-1",
-        )
     }
 
     private fun simulatedRemoteReader() =

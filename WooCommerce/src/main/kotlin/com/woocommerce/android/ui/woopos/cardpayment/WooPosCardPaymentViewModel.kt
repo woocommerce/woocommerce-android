@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.R
 import com.woocommerce.android.cardreader.connection.CardReaderStatus.Connected
+import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam.PaymentOrRefund
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentController
 import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardReaderPaymentEvent
@@ -60,6 +61,7 @@ class WooPosCardPaymentViewModel @Inject constructor(
     val navigationEvent: SharedFlow<WooPosNavigationEvent> = _navigationEvent.asSharedFlow()
 
     private lateinit var orderTotals: WooPosOrderTotalsViewState
+    private var order: Order? = null
 
     private var cardReaderPaymentController: CardReaderPaymentController? = null
     private var paymentListenerJob: Job? = null
@@ -79,6 +81,7 @@ class WooPosCardPaymentViewModel @Inject constructor(
                     isDismissButtonVisible = true,
                 )
             } else {
+                order = loaded
                 orderTotals = WooPosOrderTotalsViewState(
                     subtotal = priceFormat(loaded.productsTotal),
                     discount = if (loaded.discountTotal > BigDecimal.ZERO) {
@@ -135,6 +138,7 @@ class WooPosCardPaymentViewModel @Inject constructor(
             )
             return
         }
+        val order = this.order ?: return
 
         remotePaymentJob?.cancel()
         remotePaymentJob = viewModelScope.launch {
@@ -142,29 +146,18 @@ class WooPosCardPaymentViewModel @Inject constructor(
                 title = resourceProvider.getString(R.string.woopos_success_totals_payment_processing_title),
                 subtitle = resourceProvider.getString(R.string.woopos_success_totals_payment_processing_subtitle),
             )
-            // An earlier attempt may have charged the order even if it appeared to fail.
-            val order = cardPaymentRepository.fetchOrder(orderId)
-            when {
-                order == null -> {
-                    remoteReaderPaymentFlow.trackOrderFetchFailed()
-                    showRemotePaymentFailed(resourceProvider.getString(R.string.order_error_fetch_generic))
-                }
-                order.isOrderPaid -> handlePaymentSuccessful()
-                else -> when (val result = remoteReaderPaymentFlow.collect(order)) {
-                    WooPosRemoteReaderPaymentFlow.Result.Completed -> handlePaymentSuccessful()
-                    is WooPosRemoteReaderPaymentFlow.Result.Failed -> showRemotePaymentFailed(result.message)
+            when (val result = remoteReaderPaymentFlow.collect(order)) {
+                WooPosRemoteReaderPaymentFlow.Result.Completed -> handlePaymentSuccessful()
+                is WooPosRemoteReaderPaymentFlow.Result.Failed -> {
+                    _state.value = WooPosCardPaymentState.PaymentFailed(
+                        title = resourceProvider.getString(R.string.woopos_success_totals_payment_failed_title),
+                        subtitle = result.message,
+                        actionButtonLabel = resourceProvider.getString(R.string.woo_pos_payment_failed_try_again),
+                        isDismissButtonVisible = true,
+                    )
                 }
             }
         }
-    }
-
-    private fun showRemotePaymentFailed(message: String) {
-        _state.value = WooPosCardPaymentState.PaymentFailed(
-            title = resourceProvider.getString(R.string.woopos_success_totals_payment_failed_title),
-            subtitle = message,
-            actionButtonLabel = resourceProvider.getString(R.string.woo_pos_payment_failed_try_again),
-            isDismissButtonVisible = true,
-        )
     }
 
     private fun collectPayment() {

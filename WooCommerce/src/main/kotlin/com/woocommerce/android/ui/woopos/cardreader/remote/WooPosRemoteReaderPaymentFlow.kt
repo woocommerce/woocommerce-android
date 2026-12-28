@@ -62,8 +62,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         return result
     }
 
-    fun trackOrderFetchFailed() = paymentsFlowTracker.trackPaymentFailed("Fetching order failed")
-
     private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
         if (isSimulatedReaderConnected()) {
             return simulatePayment(onCaptureStarting)
