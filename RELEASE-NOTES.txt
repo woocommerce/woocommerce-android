@@ -46,6 +46,7 @@
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
 - [*] [POS] Switches that are off no longer look disabled [https://github.com/woocommerce/woocommerce-android/pull/17175]
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
+- [*] Fixed a crash after opening the app, and having to log in again, on devices where secure storage temporarily fails for stores connected with site credentials [https://github.com/woocommerce/woocommerce-android/pull/17180]
 
 
 26.3
