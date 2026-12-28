@@ -54,6 +54,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     controllerFactory: WooPosCardReaderConnectionControllerFactory,
     private val accessSession: WooPosAccessSession,
     private val autoLock: WooPosAutoLock,
+    private val menuAvailability: WooPosMenuAvailability,
     couponCreationAvailability: WooPosCouponCreationAvailability,
     private val isParkedCartsEnabled: WooPosParkedCartsEnabled,
     private val parkedCartsRepository: WooPosParkedCartsRepository,
@@ -87,6 +88,12 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         viewModelScope.launch {
             autoLock.isPaymentInProgress.collect {
                 if (accessSession.isEnabled) hideMenu()
+            }
+        }
+        viewModelScope.launch {
+            menuAvailability.isMenuEnabled.collect { isEnabled ->
+                _state.value = _state.value.copy(isMenuEnabled = isEnabled)
+                if (!isEnabled) hideMenu()
             }
         }
         viewModelScope.launch {
@@ -150,6 +157,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
         requestApproval: (WooPosApprovalAction, () -> Unit) -> Unit,
     ) {
         hideMenu()
+        if (!menuAvailability.isMenuEnabled.value) return
 
         when (event.menuItem) {
             is Menu.MenuItem.Lock -> viewModelScope.launch { autoLock.lockManually() }
@@ -191,6 +199,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     }
 
     private fun showMenu(kind: Menu.Kind) {
+        if (!menuAvailability.isMenuEnabled.value) return
         _state.value = _state.value.copy(
             menu = Menu.Visible(
                 kind = kind,

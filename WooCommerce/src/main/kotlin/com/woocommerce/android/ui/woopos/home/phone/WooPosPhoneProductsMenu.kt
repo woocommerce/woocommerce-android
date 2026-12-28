@@ -64,6 +64,7 @@ private fun WooPosPhoneProductsMenu(
                 menuItems = menu.items,
                 activeRole = menu.activeRole,
                 onClick = onItemClicked,
+                onDismiss = onDismissed,
                 modifier = Modifier
                     .statusBarsPadding()
                     .align(Alignment.TopEnd)

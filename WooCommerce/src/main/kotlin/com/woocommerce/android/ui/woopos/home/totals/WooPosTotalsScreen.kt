@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -61,9 +62,9 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosBackButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
@@ -633,12 +634,17 @@ private fun WooPosPaymentMethod.toUIEvent(): WooPosTotalsUIEvent = when (this) {
 
 @Composable
 private fun TapToPayConnecting() {
-    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+    WooPosLargeLoadingIndicator()
 }
 
 @Composable
 private fun PreparingReader(title: String, subtitle: String) {
-    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+    Box(
+        modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
+        contentAlignment = Alignment.Center,
+    ) {
+        WooPosLargeLoadingIndicator()
+    }
     Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
     WooPosText(
         text = title,
@@ -707,13 +713,16 @@ private fun ReaderStatusContent(
 
 @Composable
 private fun TapToPayHero() {
+    val waveColor = MaterialTheme.colorScheme.onPrimary
     Column(
         modifier = Modifier.padding(WooPosSpacing.Medium.value),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
     ) {
         Icon(
-            modifier = Modifier.size(TAP_TO_PAY_HERO_ICON_SIZE),
+            modifier = Modifier
+                .size(TAP_TO_PAY_HERO_ICON_SIZE)
+                .drawBehind { drawCircle(color = waveColor, radius = size.minDimension / 3) },
             painter = painterResource(id = R.drawable.woopos_ic_contactless_filled),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,

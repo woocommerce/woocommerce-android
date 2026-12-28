@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -29,6 +30,7 @@ fun WooPosText(
     minLines: Int = 1,
     fontSize: TextUnit = TextUnit.Unspecified,
     lineHeight: TextUnit = TextUnit.Unspecified,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     Text(
         text = text,
@@ -43,7 +45,8 @@ fun WooPosText(
         minLines = minLines,
         color = color,
         textDecoration = textDecoration,
-        textAlign = textAlign
+        textAlign = textAlign,
+        onTextLayout = onTextLayout,
     )
 }
 

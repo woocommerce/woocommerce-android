@@ -82,7 +82,7 @@ class JitmViewModel @Inject constructor(
     }
 
     private fun onJitmCtaClicked(model: JITMApiResponse) {
-        bannerMessageRepository.onCtaClicked(messagePath, model.id)
+        bannerMessageRepository.onCtaClicked(messagePath)
         jitmTracker.trackJitmCtaTapped(
             utmSource,
             model.id,

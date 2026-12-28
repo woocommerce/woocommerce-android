@@ -13,7 +13,10 @@ import com.woocommerce.android.util.pairingIdentity
 import com.woocommerce.android.util.siteIdHash
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -348,6 +351,86 @@ class WooPosUnifiedDiscoveryStreamTest {
                     .containsExactly(previousSession)
                 assertThat((awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound).readers)
                     .containsExactly(newSession)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `given phone restarts with the same fingerprint, when the old service is lost, then the phone stays`() =
+        runTest {
+            // GIVEN
+            whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(
+                flowOf(CardReaderDiscoveryEvents.Started)
+            )
+            val previousSession = phone(name = "Pixel 7", serviceName = "woopos-remote-2416", port = 35579)
+            val newSession = phone(name = "Pixel 7", serviceName = "woopos-remote-9c31", port = 35401)
+            val anotherPhone = phone(name = "Pixel 8", fingerprintBase64 = "CD8E")
+            whenever(remoteDiscovery.discover()).thenReturn(
+                flowOf(
+                    WooPosPhoneDiscoveryEvent.Added(previousSession),
+                    WooPosPhoneDiscoveryEvent.Added(newSession),
+                    WooPosPhoneDiscoveryEvent.Removed(previousSession.serviceName),
+                    WooPosPhoneDiscoveryEvent.Added(anotherPhone),
+                )
+            )
+            val sut = WooPosUnifiedDiscoveryStream(
+                cardReaderManager,
+                remoteDiscovery,
+                simulatedRemoteDiscovery,
+                selectedSite,
+                logger,
+            )
+
+            // WHEN
+            val events = sut.discover(
+                isSimulated = false,
+                cardReaderTypesToDiscover = types,
+                transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+            ).toList()
+
+            // THEN
+            assertThat((events.last() as WooPosUnifiedDiscoveryEvent.ReadersFound).readers)
+                .containsExactly(newSession, anotherPhone)
+        }
+
+    @Test
+    fun `given a phone is listed, when a bluetooth reader appears and the phone returns, then the phone stays first`() =
+        runTest {
+            // GIVEN
+            val phone = phone(name = "Pixel 7")
+            val returned = phone.copy(serviceName = "woopos-remote-9c31", fingerprintBase64 = "CD8E")
+            val bluetoothReader = mock<CardReader> { on { id }.thenReturn("CHB20") }
+            val bluetoothEvents = MutableSharedFlow<CardReaderDiscoveryEvents>()
+            val phoneEvents = MutableSharedFlow<WooPosPhoneDiscoveryEvent>()
+            whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(bluetoothEvents)
+            whenever(remoteDiscovery.discover()).thenReturn(phoneEvents)
+            val sut = WooPosUnifiedDiscoveryStream(
+                cardReaderManager,
+                remoteDiscovery,
+                simulatedRemoteDiscovery,
+                selectedSite,
+                logger,
+            )
+
+            sut.discover(
+                isSimulated = false,
+                cardReaderTypesToDiscover = types,
+                transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+            ).test {
+                runCurrent()
+                phoneEvents.emit(WooPosPhoneDiscoveryEvent.Added(phone))
+                awaitItem()
+
+                // WHEN
+                bluetoothEvents.emit(CardReaderDiscoveryEvents.ReadersFound(listOf(bluetoothReader)))
+                val withBluetooth = awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound
+                phoneEvents.emit(WooPosPhoneDiscoveryEvent.Added(returned))
+                val withReturnedPhone = awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound
+
+                // THEN
+                val bluetooth = WooPosDiscoveredReader.Bluetooth(bluetoothReader)
+                assertThat(withBluetooth.readers).containsExactly(phone, bluetooth)
+                assertThat(withReturnedPhone.readers).containsExactly(returned, bluetooth)
                 cancelAndIgnoreRemainingEvents()
             }
         }

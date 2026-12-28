@@ -1,17 +1,13 @@
 package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +43,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
 private const val ANIMATION_DURATION_MS = 300
-private const val HEADER_TITLE_FADE_IN_MS = 250
-private const val HEADER_TITLE_FADE_OUT_MS = 200
 
 @Composable
 fun WooPosFullScreenModal(
@@ -174,28 +168,20 @@ internal fun WooPosModalHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value),
     ) {
-        when (buttons) {
-            WooPosFullScreenModalHeaderButtons.None -> HeaderTitle(header)
-            is WooPosFullScreenModalHeaderButtons.Slots -> {
-                HeaderButtonSlot(buttons.leading)
-                HeaderTitle(header)
-                HeaderButtonSlot(buttons.trailing)
-            }
-        }
+        if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.leading)
+        HeaderTitle(header)
+        if (buttons is WooPosFullScreenModalHeaderButtons.Slots) HeaderButtonSlot(buttons.trailing)
     }
 }
 
 @Composable
 private fun RowScope.HeaderTitle(header: WooPosModalHeader) {
-    AnimatedContent(
-        targetState = header.title(),
+    WooPosModalStepTransition(
+        step = header.title(),
         modifier = Modifier
             .weight(1f)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        transitionSpec = {
-            fadeIn(tween(HEADER_TITLE_FADE_IN_MS, delayMillis = HEADER_TITLE_FADE_OUT_MS)) togetherWith
-                fadeOut(tween(HEADER_TITLE_FADE_OUT_MS))
-        },
+        contentAlignment = Alignment.Center,
         label = "modal_header_title",
     ) { title ->
         when (title) {
@@ -225,11 +211,14 @@ private fun WooPosModalHeader.title(): String? = when (this) {
 
 @Composable
 private fun HeaderButtonSlot(button: WooPosFullScreenModalHeaderButtons.Button?) {
-    Box(
+    WooPosModalStepTransition(
+        step = button,
         modifier = Modifier.size(WooPosIconSize.XLarge.value),
         contentAlignment = Alignment.Center,
-    ) {
-        button?.let { WooPosModalHeaderButton(it) }
+        stepKey = { it?.let { button -> button::class } },
+        label = "modal_header_button",
+    ) { slotButton ->
+        slotButton?.let { WooPosModalHeaderButton(it) }
     }
 }
 

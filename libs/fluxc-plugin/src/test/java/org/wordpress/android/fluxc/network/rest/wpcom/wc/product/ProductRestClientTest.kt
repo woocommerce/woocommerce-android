@@ -9,17 +9,21 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.Dispatcher
+import org.wordpress.android.fluxc.annotations.action.Action
 import org.wordpress.android.fluxc.generated.endpoint.WOOCOMMERCE
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.RemoteId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCProductModel
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.INVALID_RESPONSE
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.NOT_FOUND
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
@@ -44,9 +48,70 @@ class ProductRestClientTest {
         } doReturn WPAPIResponse.Success(null, emptyList())
     }
     private val wpComNetwork: WPComNetwork = mock()
+    private val dispatcher: Dispatcher = mock()
 
     @Before fun setUp() {
-        sut = ProductRestClient(mock(), wooNetwork, wpComNetwork, initCoroutineEngine(), mock(), mock())
+        sut = ProductRestClient(dispatcher, wooNetwork, wpComNetwork, initCoroutineEngine(), mock(), mock())
+    }
+
+    @Test
+    fun `given the store rejects a duplicate GTIN, when adding a product, then the error type is invalid global unique id`() =
+        runTest {
+            givenAddProductFails(errorCode = "product_invalid_global_unique_id")
+
+            sut.addProduct(site, WCProductModel())
+
+            assertThat(dispatchedAddProductError()?.type)
+                .isEqualTo(WCProductStore.ProductErrorType.INVALID_GLOBAL_UNIQUE_ID)
+        }
+
+    @Test
+    fun `given the store rejects a min or max quantity, when adding a product, then the error type is invalid min max quantity`() =
+        runTest {
+            listOf(
+                "woocommerce_rest_invalid_min_quantity",
+                "woocommerce_rest_invalid_max_quantity",
+                "woocommerce_rest_invalid_variation_min_quantity",
+                "woocommerce_rest_invalid_variation_max_quantity"
+            ).forEach { errorCode ->
+                clearInvocations(dispatcher)
+                givenAddProductFails(errorCode = errorCode)
+
+                sut.addProduct(site, WCProductModel())
+
+                assertThat(dispatchedAddProductError()?.type)
+                    .describedAs(errorCode)
+                    .isEqualTo(WCProductStore.ProductErrorType.INVALID_MIN_MAX_QUANTITY)
+            }
+        }
+
+    @Test
+    fun `given the store returns an unknown error code, when adding a product, then the error type is generic`() =
+        runTest {
+            givenAddProductFails(errorCode = "some_plugin_error")
+
+            sut.addProduct(site, WCProductModel())
+
+            assertThat(dispatchedAddProductError()?.type).isEqualTo(WCProductStore.ProductErrorType.GENERIC_ERROR)
+        }
+
+    private suspend fun givenAddProductFails(errorCode: String) {
+        val networkError =
+            WPAPINetworkError(BaseNetworkError(INVALID_RESPONSE, "Server message"), errorCode = errorCode)
+        whenever(
+            wooNetwork.executePostGsonRequest(
+                site = any(),
+                path = any(),
+                clazz = eq(ProductApiResponse::class.java),
+                body = any()
+            )
+        ).thenReturn(WPAPIResponse.Error(networkError))
+    }
+
+    private fun dispatchedAddProductError(): WCProductStore.ProductError? {
+        val captor = argumentCaptor<Action<*>>()
+        verify(dispatcher).dispatch(captor.capture())
+        return (captor.firstValue.payload as WCProductStore.RemoteAddProductPayload).error
     }
 
     @Test

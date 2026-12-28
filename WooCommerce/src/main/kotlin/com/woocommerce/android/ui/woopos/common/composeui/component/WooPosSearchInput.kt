@@ -204,9 +204,7 @@ private fun SearchInput(
             ),
             leadingIcon = {
                 if (state.isLoading) {
-                    WooPosCircularLoadingIndicator(
-                        modifier = Modifier.size(WooPosIconSize.Small.value)
-                    )
+                    WooPosCircularLoadingIndicator(size = WooPosIconSize.Small.value)
                 } else {
                     IconButton(
                         onClick = {},

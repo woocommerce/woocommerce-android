@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Divider
 import androidx.compose.material.ExperimentalMaterialApi
@@ -24,47 +26,107 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.InfiniteListHandler
 import com.woocommerce.android.ui.compose.component.WCColoredButton
+import com.woocommerce.android.ui.compose.component.WCSearchField
+import com.woocommerce.android.ui.compose.preview.LightDarkThemePreviews
+import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 import com.woocommerce.android.ui.coupons.CouponListItem
 import com.woocommerce.android.ui.coupons.CouponListSkeleton
+import com.woocommerce.android.ui.coupons.SearchEmptyList
 import com.woocommerce.android.ui.coupons.selector.LoadingState.Appending
 
 @Composable
 fun CouponSelectorScreen(
+    viewModel: CouponSelectorViewModel,
     modifier: Modifier = Modifier,
-    state: State<CouponSelectorState?>,
+) {
+    val state by viewModel.couponSelectorState.observeAsState()
+    state?.let {
+        CouponSelectorScreen(
+            state = it,
+            onCouponClicked = viewModel::onCouponClicked,
+            onRefresh = viewModel::onRefresh,
+            onLoadMore = viewModel::onLoadMore,
+            onEmptyScreenButtonClicked = viewModel::onEmptyScreenButtonClicked,
+            onSearchQueryChanged = viewModel::onSearchQueryChanged,
+            onSearchSubmitted = viewModel::onSearchSubmitted,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+fun CouponSelectorScreen(
+    state: CouponSelectorState,
     onCouponClicked: (CouponListItem) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
-    onEmptyScreenButtonClicked: () -> Unit
+    onEmptyScreenButtonClicked: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onSearchSubmitted: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colors.surface)
     ) {
-        when {
-            state.value?.coupons?.isNotEmpty() == true -> CouponSelectorList(
-                coupons = state.value?.coupons ?: emptyList(),
-                loadingState = state.value?.loadingState ?: LoadingState.Loading,
-                onCouponClicked = onCouponClicked,
-                onRefresh = onRefresh,
-                onLoadMore = onLoadMore,
-            )
+        WCSearchField(
+            value = state.searchQuery,
+            onValueChange = onSearchQueryChanged,
+            hint = stringResource(id = R.string.coupons_list_search_hint),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    onSearchSubmitted()
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                }
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = dimensionResource(id = R.dimen.major_100),
+                    vertical = dimensionResource(id = R.dimen.minor_100)
+                )
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            when {
+                state.loadingState == LoadingState.Loading -> CouponSelectorListSkeleton()
 
-            state.value?.loadingState == LoadingState.Loading -> CouponSelectorListSkeleton()
-            else -> EmptyCouponSelectorList(onEmptyScreenButtonClicked)
+                state.coupons.isNotEmpty() -> CouponSelectorList(
+                    coupons = state.coupons,
+                    loadingState = state.loadingState,
+                    onCouponClicked = onCouponClicked,
+                    onRefresh = onRefresh,
+                    onLoadMore = onLoadMore,
+                )
+
+                state.loadingState == LoadingState.Refreshing -> CouponSelectorListSkeleton()
+
+                state.isSearchActive -> SearchEmptyList(searchQuery = state.searchQuery.trim())
+
+                else -> EmptyCouponSelectorList(onEmptyScreenButtonClicked)
+            }
         }
     }
 }
@@ -126,11 +188,12 @@ fun CouponSelectorList(
 ) {
     val isRefreshing = loadingState == LoadingState.Refreshing
     val pullRefreshState = rememberPullRefreshState(isRefreshing, { onRefresh() })
-    Box(Modifier.pullRefresh(pullRefreshState)) {
+    Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
             modifier = Modifier
+                .fillMaxSize()
                 .background(color = MaterialTheme.colors.surface)
         ) {
             itemsIndexed(coupons) { _, coupons ->
@@ -182,6 +245,55 @@ fun CouponSelectorListSkeleton() {
     CouponListSkeleton()
 }
 
+@LightDarkThemePreviews
+@Composable
+private fun CouponSelectorScreenPreview(
+    @PreviewParameter(CouponSelectorStatePreviewProvider::class) state: CouponSelectorState
+) {
+    LegacyWooThemeWithBackground {
+        CouponSelectorScreen(
+            state = state,
+            onCouponClicked = {},
+            onRefresh = {},
+            onLoadMore = {},
+            onEmptyScreenButtonClicked = {},
+            onSearchQueryChanged = {},
+            onSearchSubmitted = {},
+        )
+    }
+}
+
+private class CouponSelectorStatePreviewProvider : PreviewParameterProvider<CouponSelectorState> {
+    override val values = sequenceOf(
+        CouponSelectorState(coupons = PREVIEW_COUPONS),
+        CouponSelectorState(coupons = PREVIEW_COUPONS, searchQuery = "coupon"),
+        CouponSelectorState(searchQuery = "SUMMER"),
+        CouponSelectorState(loadingState = LoadingState.Loading),
+        CouponSelectorState(),
+    )
+}
+
+private val PREVIEW_COUPONS = listOf(
+    CouponListItem(
+        id = 1,
+        code = "coupon1",
+        summary = "This is a summary of the coupon",
+        isActive = true
+    ),
+    CouponListItem(
+        id = 2,
+        code = "coupon2",
+        summary = "This is a summary of the coupon",
+        isActive = true
+    ),
+    CouponListItem(
+        id = 3,
+        code = "coupon3",
+        summary = "This is a summary of the coupon",
+        isActive = true
+    ),
+)
+
 @Preview(
     showBackground = true,
     backgroundColor = 0xFFFFFFFF
@@ -204,28 +316,8 @@ fun CouponSelectorListItemPreview() {
 )
 @Composable
 fun CouponSelectorListPreview() {
-    val coupons = listOf(
-        CouponListItem(
-            id = 1,
-            code = "coupon1",
-            summary = "This is a summary of the coupon",
-            isActive = true
-        ),
-        CouponListItem(
-            id = 2,
-            code = "coupon2",
-            summary = "This is a summary of the coupon",
-            isActive = true
-        ),
-        CouponListItem(
-            id = 3,
-            code = "coupon3",
-            summary = "This is a summary of the coupon",
-            isActive = true
-        ),
-    )
     CouponSelectorList(
-        coupons = coupons,
+        coupons = PREVIEW_COUPONS,
         onCouponClicked = {},
         loadingState = LoadingState.Idle,
         onRefresh = {}
