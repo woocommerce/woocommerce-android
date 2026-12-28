@@ -32,6 +32,7 @@ import com.woocommerce.android.ui.moremenu.MoreMenuEvent.ViewGoogleForWooEvent
 import com.woocommerce.android.ui.moremenu.MoreMenuEvent.ViewInboxEvent
 import com.woocommerce.android.ui.moremenu.MoreMenuEvent.ViewPayments
 import com.woocommerce.android.ui.moremenu.MoreMenuEvent.ViewReviewsEvent
+import com.woocommerce.android.ui.moremenu.MoreMenuEvent.ViewStoreEvent
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderFlowParam
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -109,6 +110,7 @@ class MoreMenuFragment : TopLevelFragment() {
                 is NavigateToSubscriptionsEvent -> navigateToSubscriptions()
                 is StartSitePickerEvent -> startSitePicker()
                 is ViewGoogleForWooEvent -> openGoogleAdsWebview(event.url, event.isCreationFlow)
+                is ViewStoreEvent -> navigateToViewStore()
                 is ViewReviewsEvent -> navigateToReviews()
                 is ViewInboxEvent -> navigateToInbox()
                 is ViewCouponsEvent -> navigateToCoupons()
@@ -169,6 +171,12 @@ class MoreMenuFragment : TopLevelFragment() {
 
     private fun startSitePicker() {
         (requireActivity() as MainActivity).startSitePicker()
+    }
+
+    private fun navigateToViewStore() {
+        findNavController().navigateSafely(
+            MoreMenuFragmentDirections.actionMoreMenuToViewStoreFragment()
+        )
     }
 
     private fun navigateToReviews() {

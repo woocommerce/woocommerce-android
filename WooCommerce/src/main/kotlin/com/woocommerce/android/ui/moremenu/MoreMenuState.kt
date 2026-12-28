@@ -24,6 +24,7 @@ sealed class MoreMenuEvent : MultiLiveEvent.Event() {
     data object OpenBlazeCampaignListEvent : MoreMenuEvent()
     data class OpenBlazeCampaignCreationEvent(val source: BlazeFlowSource) : MoreMenuEvent()
     data class ViewGoogleForWooEvent(val url: String, val isCreationFlow: Boolean) : MoreMenuEvent()
+    data object ViewStoreEvent : MoreMenuEvent()
     data object ViewReviewsEvent : MoreMenuEvent()
     data object ViewInboxEvent : MoreMenuEvent()
     data object ViewCouponsEvent : MoreMenuEvent()

@@ -30,6 +30,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentCompleted
@@ -135,7 +136,7 @@ class CardReaderPaymentController(
     }
 
     private var scope: CoroutineScope = createScope()
-    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(wooStore, appPrefs)
+    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(appPrefs)
 
     private val _paymentState: MutableStateFlow<CardReaderPaymentOrRefundState> =
         MutableStateFlow(CardReaderPaymentState.LoadingData(::onCancelPaymentFlow))
@@ -347,7 +348,6 @@ class CardReaderPaymentController(
                 terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
                     countryCode = countryCode,
                     site = site,
-                    onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
                 ),
             )
         ).collect { paymentStatus ->
@@ -371,9 +371,13 @@ class CardReaderPaymentController(
         amountLabel: String,
         onPaymentSucceeded: suspend () -> Unit,
     ) {
-        // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
+        // Returns before clearing paymentDataForRetry: input requests and card taps must not change how retries work.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
+            return
+        }
+        if (paymentStatus == CardCollected) {
+            tracker.onCardCollected()
             return
         }
         paymentDataForRetry = null
@@ -391,6 +395,8 @@ class CardReaderPaymentController(
                     ::onCancelPaymentFlow
                 )
             }
+
+            CardCollected -> Unit
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)
@@ -940,13 +946,6 @@ class CardReaderPaymentController(
                 )
             ) { "Store's country code not found." }
         }
-    }
-
-    private fun logTerminalPaymentPreparationRouteCheckFailed() {
-        WooLog.i(
-            WooLog.T.CARD_READER,
-            "Skipping terminal payment preparation because the WCPay endpoint could not be verified."
-        )
     }
 
     private fun determinePaymentChannel(flow: CardReaderFlowParam.PaymentOrRefund): PaymentInfo.PaymentChannel? =

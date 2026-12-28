@@ -528,6 +528,74 @@ class WooPosParkedCartsViewModelTest {
         }
 
     @Test
+    fun `given delete in progress, when it fails, then the row shows as deleting only until the failure`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+
+        // WHEN
+        deleteResult.complete(Result.failure(Exception("boom")))
+
+        // THEN
+        assertThat(viewModel.deletingCartIds()).isEmpty()
+        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
+    }
+
+    @Test
+    fun `given delete in progress, when the list refreshes, then the row still shows as deleting`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.PullToRefresh)
+
+        // THEN
+        verify(repository, times(2)).loadParkedCarts()
+        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+    }
+
+    @Test
+    fun `given delete in progress, when the same row is tapped, then it is not resumed`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
+
+        // THEN
+        verify(resumeParkedCart, never()).invoke(any())
+        assertThat(viewModel.dialog.value).isNull()
+    }
+
+    @Test
+    fun `given two deletes in progress, when one ends, then the other row still shows as deleting`() = runTest {
+        // GIVEN
+        val firstResult = CompletableDeferred<Result<DeleteOutcome>>()
+        val secondResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(1L)).doSuspendableAnswer { firstResult.await() }
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { secondResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(1L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        firstResult.complete(Result.success(DeleteOutcome.DELETED))
+
+        // THEN
+        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L))
+        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+    }
+
+    @Test
     fun `given a delete failed, when the row is deleted again, then delete is retried`() = runTest {
         // GIVEN
         whenever(repository.deleteIfStillParked(2L))
@@ -612,6 +680,9 @@ class WooPosParkedCartsViewModelTest {
             resourceProvider = resourceProvider,
             clock = clock,
         ).apply { start() }
+
+    private fun WooPosParkedCartsViewModel.deletingCartIds() =
+        (state.value as WooPosParkedCartsState.Content).deletingCartIds
 
     private fun row(id: Long) = WooPosParkedCartsState.Row(
         id = id,

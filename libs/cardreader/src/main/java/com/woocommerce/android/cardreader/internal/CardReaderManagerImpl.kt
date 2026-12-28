@@ -11,13 +11,13 @@ import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover
-import com.woocommerce.android.cardreader.connection.CompositeConnectionTokenProvider
 import com.woocommerce.android.cardreader.connection.TapToPaySupportResult
 import com.woocommerce.android.cardreader.internal.connection.ConnectionManager
 import com.woocommerce.android.cardreader.internal.connection.TerminalListenerImpl
 import com.woocommerce.android.cardreader.internal.firmware.SoftwareUpdateManager
 import com.woocommerce.android.cardreader.internal.payments.InteracRefundManager
 import com.woocommerce.android.cardreader.internal.payments.PaymentManager
+import com.woocommerce.android.cardreader.internal.payments.collectsCardSeparately
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus
@@ -32,6 +32,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 
 /**
@@ -41,7 +43,7 @@ import kotlinx.coroutines.launch
 internal class CardReaderManagerImpl(
     private var application: Application,
     private val terminal: TerminalWrapper,
-    private val tokenProvider: CompositeConnectionTokenProvider,
+    private val tokenProvider: TokenProvider,
     private val logWrapper: LogWrapper,
     private val paymentManager: PaymentManager,
     private val interacRefundManager: InteracRefundManager,
@@ -67,8 +69,6 @@ internal class CardReaderManagerImpl(
     override val batteryStatus = connectionManager.batteryStatus
 
     override val displayBluetoothCardReaderMessages = connectionManager.displayBluetoothCardReaderMessages
-
-    override val connectionTokenProvider: CompositeConnectionTokenProvider = tokenProvider
 
     override fun initialize(
         useInterac: Boolean,
@@ -145,7 +145,10 @@ internal class CardReaderManagerImpl(
 
     override suspend fun collectPayment(paymentInfo: PaymentInfo): Flow<CardPaymentStatus> {
         resetBluetoothDisplayMessage()
-        return paymentManager.acceptPayment(paymentInfo).withReaderInputRequests()
+        // PaymentManager reports the card itself when it collects it separately.
+        val cardCollectedEvents =
+            if (paymentInfo.collectsCardSeparately) emptyFlow() else terminalListener.cardCollectedEvents
+        return paymentManager.acceptPayment(paymentInfo).withReaderEvents(cardCollectedEvents)
     }
 
     override suspend fun createPaymentIntent(paymentInfo: PaymentInfo): CreatePaymentIntentResult {
@@ -176,14 +179,20 @@ internal class CardReaderManagerImpl(
     }
 
     override suspend fun retryCollectPayment(orderId: Long, paymentData: PaymentData): Flow<CardPaymentStatus> =
-        paymentManager.retryPayment(orderId, paymentData).withReaderInputRequests()
+        paymentManager.retryPayment(orderId, paymentData).withReaderEvents(terminalListener.cardCollectedEvents)
 
-    private fun Flow<CardPaymentStatus>.withReaderInputRequests(): Flow<CardPaymentStatus> = channelFlow {
+    private fun Flow<CardPaymentStatus>.withReaderEvents(
+        cardCollectedEvents: Flow<Unit>
+    ): Flow<CardPaymentStatus> = channelFlow {
         val inputRequests = launch(start = CoroutineStart.UNDISPATCHED) {
             connectionManager.readerInputRequests.collect { send(CardPaymentStatus.WaitingForInput) }
         }
-        this@withReaderInputRequests.collect { send(it) }
+        val cardCollected = launch(start = CoroutineStart.UNDISPATCHED) {
+            cardCollectedEvents.take(1).collect { send(CardPaymentStatus.CardCollected) }
+        }
+        this@withReaderEvents.collect { send(it) }
         inputRequests.cancel()
+        cardCollected.cancel()
     }.buffer(Channel.RENDEZVOUS)
 
     override fun cancelPayment(paymentData: PaymentData) = paymentManager.cancelPayment(paymentData)

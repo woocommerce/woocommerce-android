@@ -183,12 +183,12 @@ fun TapToPayAboutScreenImportantInfo(importantInfo: TapToPayAboutViewModel.UiSta
         )
         Spacer(Modifier.size(dimensionResource(id = R.dimen.minor_100)))
         Text(
-            text = stringResource(id = R.string.card_reader_tap_to_pay_about_important_info_description_2),
+            text = stringResource(id = R.string.card_reader_tap_to_pay_about_important_info_description_2_updated),
             style = MaterialTheme.typography.body1,
         )
         Spacer(Modifier.size(dimensionResource(id = R.dimen.minor_100)))
         Text(
-            text = stringResource(id = R.string.card_reader_tap_to_pay_about_important_info_description_3),
+            text = stringResource(id = R.string.card_reader_tap_to_pay_about_important_info_description_3_updated),
             style = MaterialTheme.typography.body1,
         )
         Spacer(Modifier.size(dimensionResource(id = R.dimen.minor_100)))

@@ -11,8 +11,11 @@ import com.woocommerce.android.notifications.push.PushNotificationRegistrationSt
 import com.woocommerce.android.notifications.push.PushNotificationRegistrationStatus.Status
 import com.woocommerce.android.notifications.push.ShouldShowEnablePushNotificationsUi
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
+import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUiModel.ConfigurableWidget
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.DashboardWidgetUiModel.NewWidgetsCard
+import com.woocommerce.android.ui.dashboard.analytics.GetSelectedRangeForDashboardAnalytics
 import com.woocommerce.android.ui.dashboard.data.AnalyticsScheduledImportRepository
 import com.woocommerce.android.ui.dashboard.data.DashboardRepository
 import com.woocommerce.android.ui.prefs.privacy.banner.domain.ShouldShowPrivacyBanner
@@ -29,15 +32,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
+import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.store.SiteStore.SiteVisibility
 
 @ExperimentalCoroutinesApi
 class DashboardViewModelTest : BaseUnitTest() {
@@ -84,6 +90,7 @@ class DashboardViewModelTest : BaseUnitTest() {
     private val featureFlagRepository: FeatureFlagRepository = mock {
         on { isEnabled(any()) } doReturn false
     }
+    private val getSelectedRangeForDashboardAnalytics: GetSelectedRangeForDashboardAnalytics = mock()
     private lateinit var viewModel: DashboardViewModel
 
     suspend fun setup(prepareMocks: suspend () -> Unit) {
@@ -103,6 +110,7 @@ class DashboardViewModelTest : BaseUnitTest() {
             shouldShowEnablePushNotificationsUi = shouldShowEnablePushNotificationsUi,
             feedbackPrefs = feedbackPrefs,
             featureFlagRepository = featureFlagRepository,
+            getSelectedRangeForDashboardAnalytics = getSelectedRangeForDashboardAnalytics,
         )
     }
 
@@ -970,7 +978,152 @@ class DashboardViewModelTest : BaseUnitTest() {
             verify(usageTracksEventEmitter).interacted(any())
         }
 
+    @Test
+    fun `given analytics cards redesign flag is on, when created, then show the hub button instead of share`() =
+        testBlocking {
+            setup {
+                whenever(featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)).thenReturn(true)
+            }
+
+            val appbarState = viewModel.appbarState.getOrAwaitValue()
+
+            assertThat(appbarState.showShareStoreButton).isFalse()
+            assertThat(appbarState.showAnalyticsHubButton).isTrue()
+        }
+
+    @Test
+    fun `given analytics cards redesign flag is on and a private site, when created, then show the hub button`() =
+        testBlocking {
+            setup {
+                whenever(featureFlagRepository.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)).thenReturn(true)
+                lenient().doReturn(PRIVATE_SITE).whenever(selectedSite).get()
+            }
+
+            val appbarState = viewModel.appbarState.getOrAwaitValue()
+
+            assertThat(appbarState.showShareStoreButton).isFalse()
+            assertThat(appbarState.showAnalyticsHubButton).isTrue()
+        }
+
+    @Test
+    fun `given analytics cards redesign flag is off and a public site, when created, then show share and no hub button`() =
+        testBlocking {
+            setup { }
+
+            val appbarState = viewModel.appbarState.getOrAwaitValue()
+
+            assertThat(appbarState.showShareStoreButton).isTrue()
+            assertThat(appbarState.showAnalyticsHubButton).isFalse()
+        }
+
+    @Test
+    fun `given analytics cards redesign flag is off and a private site, when created, then hide share and hub buttons`() =
+        testBlocking {
+            setup {
+                whenever(selectedSite.get()).thenReturn(PRIVATE_SITE)
+            }
+
+            val appbarState = viewModel.appbarState.getOrAwaitValue()
+
+            assertThat(appbarState.showShareStoreButton).isFalse()
+            assertThat(appbarState.showAnalyticsHubButton).isFalse()
+        }
+
+    @Test
+    fun `given month to date range, when hub button tapped, then track months range and open the hub`() =
+        testBlocking {
+            // GIVEN
+            val range = selection(SelectionType.MONTH_TO_DATE)
+            setup {
+                whenever(getSelectedRangeForDashboardAnalytics.invoke()).thenReturn(flowOf(range))
+            }
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onAnalyticsHubClicked()
+            }.last()
+
+            // THEN
+            verify(analyticsTrackerWrapper).track(
+                AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED,
+                mapOf(AnalyticsTracker.KEY_RANGE to "months")
+            )
+            assertThat(event).isEqualTo(DashboardViewModel.DashboardEvent.OpenAnalyticsHub(range))
+        }
+
+    @Test
+    fun `given custom range, when hub button tapped, then track custom range`() = testBlocking {
+        // GIVEN
+        val range = selection(SelectionType.CUSTOM)
+        setup {
+            whenever(getSelectedRangeForDashboardAnalytics.invoke()).thenReturn(flowOf(range))
+        }
+
+        // WHEN
+        viewModel.onAnalyticsHubClicked()
+
+        // THEN
+        verify(analyticsTrackerWrapper).track(
+            AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED,
+            mapOf(AnalyticsTracker.KEY_RANGE to "custom")
+        )
+    }
+
+    @Test
+    fun `given a range unsupported on my store, when hub button tapped, then track without range and open the hub`() =
+        testBlocking {
+            // GIVEN
+            val range = selection(SelectionType.LAST_MONTH)
+            setup {
+                whenever(getSelectedRangeForDashboardAnalytics.invoke()).thenReturn(flowOf(range))
+            }
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onAnalyticsHubClicked()
+            }.last()
+
+            // THEN
+            verify(analyticsTrackerWrapper).track(
+                AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED,
+                emptyMap<String, Any>()
+            )
+            assertThat(event).isEqualTo(DashboardViewModel.DashboardEvent.OpenAnalyticsHub(range))
+        }
+
+    @Test
+    fun `when hub button tapped, then see more analytics is not tracked`() = testBlocking {
+        // GIVEN
+        setup {
+            val range = selection(SelectionType.TODAY)
+            whenever(getSelectedRangeForDashboardAnalytics.invoke()).thenReturn(flowOf(range))
+        }
+
+        // WHEN
+        viewModel.onAnalyticsHubClicked()
+
+        // THEN
+        verify(analyticsTrackerWrapper).track(
+            eq(AnalyticsEvent.DASHBOARD_ANALYTICS_HUB_BUTTON_TAPPED),
+            any<Map<String, *>>()
+        )
+        verify(analyticsTrackerWrapper, never()).track(
+            eq(AnalyticsEvent.DASHBOARD_SEE_MORE_ANALYTICS_TAPPED),
+            any<Map<String, *>>()
+        )
+    }
+
     private companion object {
+        val PRIVATE_SITE = SiteModel().apply {
+            url = "https://example.com"
+            setIsWPComAtomic(true)
+            publishedStatus = SiteVisibility.PRIVATE.value()
+        }
+
+        fun selection(type: SelectionType): StatsTimeRangeSelection = mock {
+            on { selectionType } doReturn type
+        }
+
         fun dashboardWidget(
             type: DashboardWidget.Type,
             isSelected: Boolean = true,

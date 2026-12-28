@@ -24,6 +24,8 @@ sealed class WooPosNavigationEvent {
         val orderId: Long,
         val receiptAlreadySent: Boolean = false,
     ) : Presentation()
+    data class OpenIssueRefund(val orderId: Long) : Presentation()
+    data class CloseIssueRefund(val orderId: Long) : WooPosNavigationEvent()
     data class OpenRefundReason(val orderId: Long, val initialReason: String = "") : Presentation()
     data object GoBack : WooPosNavigationEvent()
     data class GoBackWithResult(val key: String, val value: Any) : WooPosNavigationEvent()
@@ -36,6 +38,7 @@ sealed class WooPosNavigationEvent {
     data class OpenCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : Presentation()
     data object CloseCustomAmount : WooPosNavigationEvent()
     data class OpenParkCart(val request: WooPosParkCartRequest) : Presentation()
+    data object OpenParkedCarts : Presentation()
     data object OpenOrders : Presentation()
     data class OpenOrderDetails(val orderId: Long) : Presentation()
     data class NavigateToCashPayment(val orderId: Long) : WooPosNavigationEvent()

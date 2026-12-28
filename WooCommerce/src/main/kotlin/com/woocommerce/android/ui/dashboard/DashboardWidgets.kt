@@ -627,6 +627,8 @@ private fun DashboardPreviewContent(widgets: List<DashboardWidgetUiModel>) {
                 storeName = "Example Store",
                 showShareStoreButton = true,
                 onShareStoreClicked = {},
+                showAnalyticsHubButton = false,
+                onAnalyticsHubClicked = {},
                 scrollBehavior = scrollBehavior,
             )
             DashboardLayout(

@@ -2,7 +2,6 @@ package com.woocommerce.android.ui.woopos.tab
 
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.woopos.WooPosIsScreenSizeAllowed
 import com.woocommerce.android.ui.woopos.common.util.WooPosCouldNotDetermineValueException
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +23,6 @@ class WooPosTabShouldBeVisibleTest {
 
     private val appPrefs: AppPrefs = mock()
     private val selectedSite: SelectedSite = mock()
-    private val isScreenSizeAllowed: WooPosIsScreenSizeAllowed = mock()
     private val isCountryAllowed: WooPosIsCountryAllowed = mock {
         on { invoke() } doReturn true
     }
@@ -40,31 +38,21 @@ class WooPosTabShouldBeVisibleTest {
     fun setup() {
         siteModel = SiteModel().also { it.id = 1 }
         whenever(selectedSite.getOrNull()).thenReturn(siteModel)
-        whenever(isScreenSizeAllowed()).thenReturn(true)
         whenever(appPrefs.isPOSTabVisibleForSite(any())).thenReturn(false)
 
         sut = WooPosTabShouldBeVisible(
             appPrefs = appPrefs,
             selectedSite = selectedSite,
-            isScreenSizeAllowed = isScreenSizeAllowed,
             isCountryAllowed = isCountryAllowed,
             wooPosLog = mock()
         )
     }
 
     @Test
-    fun `given tablet, when invoked with forceRefresh, then return success true`() = runTest {
+    fun `given supported country, when invoked with forceRefresh, then return success true`() = runTest {
         val r = sut(forceRefresh = true)
         assertTrue(r.isSuccess)
         assertTrue(r.getOrThrow())
-    }
-
-    @Test
-    fun `given screen size not allowed, when invoked with forceRefresh, then return success false`() = runTest {
-        whenever(isScreenSizeAllowed()).thenReturn(false)
-        val r = sut(forceRefresh = true)
-        assertTrue(r.isSuccess)
-        assertFalse(r.getOrThrow())
     }
 
     @Test
@@ -92,17 +80,6 @@ class WooPosTabShouldBeVisibleTest {
         assertTrue(r.isSuccess)
         assertTrue(r.getOrThrow())
         verify(appPrefs).setPOSTabVisibilityForSite(siteModel.id)
-    }
-
-    @Test
-    fun `given screen size not allowed, when invoked with forceRefresh, then clear cache`() = runTest {
-        whenever(isScreenSizeAllowed()).thenReturn(false)
-
-        val r = sut(forceRefresh = true)
-
-        assertTrue(r.isSuccess)
-        assertFalse(r.getOrThrow())
-        verify(appPrefs).clearPOSTabVisibilityForSite(siteModel.id)
     }
 
     @Test

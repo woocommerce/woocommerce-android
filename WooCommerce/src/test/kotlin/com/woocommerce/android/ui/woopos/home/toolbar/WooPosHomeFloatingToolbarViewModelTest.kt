@@ -10,10 +10,13 @@ import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderC
 import com.woocommerce.android.ui.woopos.cardreader.connection.WooPosCardReaderConnectionControllerFactory
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosDiscoveredReader
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderSession
+import com.woocommerce.android.ui.woopos.featureflags.WooPosParkedCartsEnabled
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.BatteryState
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu.MenuItem
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -23,6 +26,7 @@ import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitTapped
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ParkedCartsMenuItemTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +61,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
     private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(accessState) }
     private val isPaymentInProgress = MutableStateFlow(false)
     private val autoLock: WooPosAutoLock = mock { on { isPaymentInProgress }.thenReturn(isPaymentInProgress) }
+    private val menuAvailability = WooPosMenuAvailability()
     private val controller: WooPosCardReaderConnectionController = mock()
     private val controllerFactory: WooPosCardReaderConnectionControllerFactory = mock {
         on { create(any()) }.thenReturn(controller)
@@ -66,6 +71,13 @@ class WooPosHomeFloatingToolbarViewModelTest {
         WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.CreateCoupon)
     private val remoteReaderSession: WooPosRemoteReaderSession = mock {
         on { state }.thenReturn(MutableStateFlow(WooPosRemoteReaderSession.State.Idle))
+    }
+    private val parkedCartsEnabled: WooPosParkedCartsEnabled = mock {
+        on { invoke() }.thenReturn(false)
+    }
+    private val parkedCount = MutableStateFlow<Int?>(null)
+    private val parkedCartsRepository: WooPosParkedCartsRepository = mock {
+        on { parkedCount }.thenReturn(parkedCount)
     }
 
     @Test
@@ -266,6 +278,57 @@ class WooPosHomeFloatingToolbarViewModelTest {
         // THEN
         verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
         assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when menu button clicked, then menu stays closed until capture ends`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        assertThat(viewModel.state.value.isMenuEnabled).isFalse()
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+
+        // WHEN
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = false)
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        assertThat(viewModel.state.value.isMenuEnabled).isTrue()
+        assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
+    }
+
+    @Test
+    fun `given menu is open, when card payment capture starts, then menu closes`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // THEN
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
+    @Test
+    fun `given card payment is capturing, when Orders clicked in a menu still on screen, then Orders does not open`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = true)
+
+        // WHEN
+        viewModel.onUiEvent(
+            WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(WooPosHomeFloatingToolbarState.Menu.MenuItem.Orders)
+        )
+
+        // THEN
+        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.NavigationEvent.ToOrders)
     }
 
     @Test
@@ -750,6 +813,92 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(viewModel.state.value.menu).isInstanceOf(WooPosHomeFloatingToolbarState.Menu.Visible::class.java)
     }
 
+    @Test
+    fun `given enabled and count 2, when menu opens, then Parked carts (2) follows Orders`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(false)
+        whenever(parkedCartsEnabled()).thenReturn(true)
+        parkedCount.value = 2
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).containsExactly(
+            MenuItem.Orders,
+            MenuItem.ParkedCarts(count = 2),
+            MenuItem.Settings,
+            MenuItem.Exit,
+        )
+    }
+
+    @Test
+    fun `given enabled and count 2, when phone menu opens, then Parked carts follows Orders`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(false)
+        whenever(parkedCartsEnabled()).thenReturn(true)
+        parkedCount.value = 2
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked)
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).containsExactly(
+            MenuItem.Settings,
+            MenuItem.Orders,
+            MenuItem.ParkedCarts(count = 2),
+            MenuItem.Exit,
+        )
+    }
+
+    @Test
+    fun `given disabled, when menu opens, then no ParkedCarts item`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(false)
+        parkedCount.value = 2
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items.filterIsInstance<MenuItem.ParkedCarts>()).isEmpty()
+    }
+
+    @Test
+    fun `given menu is open, when parked count changes, then the item shows the new count`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
+        val viewModel = createViewModel()
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
+
+        // WHEN
+        parkedCount.value = 3
+
+        // THEN
+        val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
+        assertThat(menu.items).contains(MenuItem.ParkedCarts(count = 3))
+    }
+
+    @Test
+    fun `when ParkedCarts clicked, then tracks the tap and sends ToParkedCarts`() = runTest {
+        // GIVEN
+        val viewModel = createViewModel()
+
+        // WHEN
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(MenuItem.ParkedCarts(count = 1)))
+
+        // THEN
+        verify(analyticsTracker).track(ParkedCartsMenuItemTapped)
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.NavigationEvent.ToParkedCarts)
+        assertThat(viewModel.state.value.menu).isEqualTo(WooPosHomeFloatingToolbarState.Menu.Hidden)
+    }
+
     private fun createViewModel() = WooPosHomeFloatingToolbarViewModel(
         cardReaderFacade,
         childrenToParentEventSender,
@@ -760,7 +909,10 @@ class WooPosHomeFloatingToolbarViewModelTest {
         controllerFactory,
         accessSession,
         autoLock,
+        menuAvailability,
         couponCreationAvailability,
+        parkedCartsEnabled,
+        parkedCartsRepository,
     )
 
     private fun WooPosHomeFloatingToolbarViewModel.onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) =

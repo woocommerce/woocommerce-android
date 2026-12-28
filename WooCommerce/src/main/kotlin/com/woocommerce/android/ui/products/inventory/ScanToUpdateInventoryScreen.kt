@@ -6,7 +6,6 @@ import androidx.camera.core.ImageProxy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +23,7 @@ import com.woocommerce.android.ui.barcodescanner.HardwareBarcodeScannerInfoSheet
 import com.woocommerce.android.ui.barcodescanner.HardwareBarcodeScannerTestFailure
 import com.woocommerce.android.ui.compose.component.ProgressIndicator
 import com.woocommerce.android.ui.compose.component.WCModalBottomSheet
+import com.woocommerce.android.ui.compose.component.rememberWCModalBottomSheetState
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
 
 @Composable
@@ -94,7 +94,7 @@ fun QuickInventoryUpdateOverlay(
             ProgressIndicator(backgroundColor = colorResource(id = R.color.color_scrim_background))
         }
     }
-    val modalState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val modalState = rememberWCModalBottomSheetState(skipPartiallyExpanded = true)
     viewState.value.let { state ->
         if (state is ScanToUpdateInventoryViewModel.ViewState.QuickInventoryBottomSheetVisible) {
             WCModalBottomSheet(

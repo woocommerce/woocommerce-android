@@ -23,6 +23,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
@@ -107,7 +108,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
 import kotlin.reflect.KMutableProperty0
@@ -178,8 +178,8 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             .thenReturn("test statement descriptor")
         whenever(appPrefs.getCardReaderPreferredPlugin(any(), any(), any()))
             .thenReturn(PluginType.WOOCOMMERCE_PAYMENTS)
-        whenever(wooStore.fetchSiteRootApiRoutes(any()))
-            .thenReturn(WooResult(listOf(PREPARE_TERMINAL_PAYMENT_ROUTE)))
+        whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+            .thenReturn("10.8.0")
         whenever(paymentReceiptHelper.isPluginCanSendReceipt(siteModel)).thenReturn(true)
 
         whenever(cardReaderPaymentOrderHelper.getAmountLabel(mockedOrder))
@@ -787,6 +787,22 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             controller.start()
 
             verify(cardReaderTrackingInfoKeeper).setPaymentMethodType("unknown")
+        }
+
+    @Test
+    fun `when card is collected, then it is tracked and payment state stays the same`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            verify(tracker).onCardCollected()
+            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
         }
 
     @Test
@@ -2734,6 +2750,23 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given payment failed with retry data, when a card collected event arrives afterwards, then retry data is kept`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                    emit(CardCollected)
+                }
+            }
+            controller.start()
+
+            controller.stop()
+
+            verify(cardReaderManager).cancelPayment(any())
+        }
+
+    @Test
     fun `given user leaves the screen, when cancel payment throws, then stop does not crash`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
@@ -3056,11 +3089,12 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given canada without terminal preparation route, when flow started, then preparation is skipped`() =
+    fun `given canada with old WooPayments version, when flow started, then preparation is skipped`() =
         testBlocking {
             // Given
             whenever(wooStore.getStoreCountryCode(any())).thenReturn("CA")
-            whenever(wooStore.fetchSiteRootApiRoutes(any())).thenReturn(WooResult(emptyList()))
+            whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+                .thenReturn("10.7.1")
             val captor = argumentCaptor<PaymentInfo>()
 
             // When
@@ -4186,7 +4220,5 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         private val siteModel = SiteModel().apply { name = "testName" }.apply { url = "testUrl.com" }
         private val DUMMY_TOTAL = BigDecimal(10.72)
         private const val DUMMY_CURRENCY_SYMBOL = "£"
-        private const val PREPARE_TERMINAL_PAYMENT_ROUTE =
-            "/wc/v3/payments/orders/(?P<order_id>\\w+)/prepare_terminal_payment"
     }
 }

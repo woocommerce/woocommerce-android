@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -30,11 +29,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -50,7 +51,7 @@ internal val LocalWooPosModalStyle = staticCompositionLocalOf<WooPosPhoneModalSt
 
 private const val PHONE_WIDTH_FRACTION = 0.95f
 private const val PHONE_MAX_HEIGHT_FRACTION = 0.9f
-private const val ENTER_EXIT_DURATION_MS = 300
+internal const val WOO_POS_DIALOG_DURATION_MS = 300
 
 // Root prompts must receive Back and keyboard input above other POS windows.
 @Composable
@@ -111,6 +112,7 @@ fun WooPosDialogWrapper(
             WooPosPhoneModalStyle.BottomSheet -> WooPosBottomSheet(
                 modifier = modifier,
                 isVisible = isVisible,
+                canDismiss = true,
                 onDismissRequest = onDismissRequest,
             ) {
                 Column(
@@ -165,14 +167,10 @@ private fun WooPosCenterDialog(
                 .widthIn(max = size.maxWidth(density.fontScale))
                 .fillMaxWidth()
     }
-    val bodyHeight = if (breakpoint != WooPosBreakpoint.Phone && height == WooPosModalHeight.Fixed) {
+    val minHeight = if (breakpoint != WooPosBreakpoint.Phone && height == WooPosModalHeight.Fixed) {
         Modifier.heightIn(min = WOO_POS_MODAL_FIXED_HEIGHT)
     } else {
         Modifier
-    }
-    val bodyArrangement = when {
-        height == WooPosModalHeight.Hug || header == WooPosModalHeader.InContent -> Arrangement.Top
-        else -> WooPosModalFixedHeightArrangement
     }
 
     BackHandler(enabled = isVisible) { header.onSystemBack(onDismissRequest) }
@@ -191,13 +189,13 @@ private fun WooPosCenterDialog(
         )
         AnimatedVisibility(
             visible = isVisible,
-            enter = fadeIn(animationSpec = tween(ENTER_EXIT_DURATION_MS)) + slideInVertically(
+            enter = fadeIn(animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)) + slideInVertically(
                 initialOffsetY = { it / 8 },
-                animationSpec = tween(ENTER_EXIT_DURATION_MS)
+                animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)
             ),
-            exit = fadeOut(animationSpec = tween(ENTER_EXIT_DURATION_MS)) + slideOutVertically(
+            exit = fadeOut(animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)) + slideOutVertically(
                 targetOffsetY = { it / 8 },
-                animationSpec = tween(ENTER_EXIT_DURATION_MS)
+                animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)
             ),
         ) {
             val isFullyVisible =
@@ -213,15 +211,39 @@ private fun WooPosCenterDialog(
                     .navigationBarsPadding()
                     .then(cardSize),
             ) {
-                Column(
-                    modifier = bodyHeight.padding(WooPosSpacing.XLarge.value),
-                    verticalArrangement = bodyArrangement,
-                ) {
-                    CenterDialogHeader(header)
-
-                    Column { content() }
-                }
+                HeaderWithFillingBody(
+                    modifier = minHeight.padding(WooPosSpacing.XLarge.value),
+                    header = { CenterDialogHeader(header) },
+                    body = {
+                        when (height) {
+                            WooPosModalHeight.Hug -> Column { content() }
+                            WooPosModalHeight.Fixed -> Box(propagateMinConstraints = true) { content() }
+                        }
+                    },
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun HeaderWithFillingBody(
+    modifier: Modifier,
+    header: @Composable () -> Unit,
+    body: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf({ Column { header() } }, body),
+        modifier = modifier,
+    ) { (headerMeasurables, bodyMeasurables), constraints ->
+        val headerPlaceable = headerMeasurables.single().measure(constraints.copy(minHeight = 0))
+        val bodyPlaceable = bodyMeasurables.single().measure(constraints.offset(vertical = -headerPlaceable.height))
+        layout(
+            width = maxOf(headerPlaceable.width, bodyPlaceable.width),
+            height = headerPlaceable.height + bodyPlaceable.height,
+        ) {
+            headerPlaceable.placeRelative(0, 0)
+            bodyPlaceable.placeRelative(0, headerPlaceable.height)
         }
     }
 }

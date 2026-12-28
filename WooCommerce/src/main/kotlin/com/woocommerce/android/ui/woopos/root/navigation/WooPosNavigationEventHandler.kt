@@ -12,9 +12,12 @@ import com.woocommerce.android.ui.woopos.home.navigateToHomeScreen
 import com.woocommerce.android.ui.woopos.home.navigateToHomeScreenAfterSuccessfulCashPayment
 import com.woocommerce.android.ui.woopos.home.navigateToHomeScreenIfHomeScreenNotOpen
 import com.woocommerce.android.ui.woopos.markorderascomplete.navigateToMarkOrderAsCompleteScreen
+import com.woocommerce.android.ui.woopos.orders.details.refund.closeIssueRefundScreen
+import com.woocommerce.android.ui.woopos.orders.details.refund.navigateToIssueRefundScreen
 import com.woocommerce.android.ui.woopos.orders.details.refund.navigateToRefundReason
 import com.woocommerce.android.ui.woopos.orders.navigateToOrderDetailsScreen
 import com.woocommerce.android.ui.woopos.orders.navigateToOrdersScreen
+import com.woocommerce.android.ui.woopos.parkedcarts.list.navigateToParkedCartsScreen
 import com.woocommerce.android.ui.woopos.parkedcarts.park.navigateToParkCartScreen
 import com.woocommerce.android.ui.woopos.paymentsuccess.navigateToPaymentSuccessScreen
 import com.woocommerce.android.ui.woopos.scantopay.navigateToScanToPayScreen
@@ -55,6 +58,12 @@ fun NavHostController.handleNavigationEvent(
         is WooPosNavigationEvent.OpenEmailReceipt ->
             navigateToEmailReceipt(event.orderId, event.receiptAlreadySent)
 
+        is WooPosNavigationEvent.OpenIssueRefund ->
+            navigateToIssueRefundScreen(event.orderId)
+
+        is WooPosNavigationEvent.CloseIssueRefund ->
+            closeIssueRefundScreen(event.orderId)
+
         is WooPosNavigationEvent.OpenRefundReason ->
             navigateToRefundReason(event.orderId, event.initialReason)
 
@@ -75,6 +84,8 @@ fun NavHostController.handleNavigationEvent(
 
         is WooPosNavigationEvent.OpenParkCart ->
             navigateToParkCartScreen(event.request)
+
+        is WooPosNavigationEvent.OpenParkedCarts -> navigateToParkedCartsScreen()
 
         is WooPosNavigationEvent.OpenOrders ->
             navigateToOrdersScreen()
