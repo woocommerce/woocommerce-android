@@ -1,6 +1,5 @@
 package org.wordpress.android.fluxc.network.rest.wpapi.media
 
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -33,7 +32,6 @@ import org.wordpress.android.fluxc.store.MediaStore.MediaErrorType
 import org.wordpress.android.fluxc.store.MediaStore.ProgressPayload
 import org.wordpress.android.fluxc.tools.initCoroutineEngine
 import org.wordpress.android.fluxc.utils.MimeType
-import java.security.GeneralSecurityException
 import org.wordpress.android.fluxc.annotations.action.Action as FluxAction
 
 @RunWith(RobolectricTestRunner::class)
@@ -146,12 +144,20 @@ class WooMediaNetworkTest {
     }
 
     @Test
-    fun `given supported jetpack site, when app passwords fetch throws GeneralSecurityException, then fallback`() =
+    fun `given supported jetpack site, when app passwords fetch fails with a keystore error, then fallback`() =
         runTest {
             whenever(jetpackApplicationPasswordsSupport.supportsAppPasswords(jetpackSite)).thenReturn(true)
             whenever(
                 applicationPasswordsMediaRestClient.fetchMediaList(jetpackSite, 10, 0, MimeType.Type.IMAGE)
-            ).thenAnswer { throw GeneralSecurityException("keystore error") }
+            ).thenReturn(
+                FetchMediaListResponsePayload(
+                    jetpackSite,
+                    createMediaError(
+                        apiErrorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                    ),
+                    MimeType.Type.IMAGE
+                )
+            )
             whenever(
                 wpComV2MediaRestClient.fetchMediaList(jetpackSite, 10, 0, MimeType.Type.IMAGE)
             ).thenReturn(
@@ -302,14 +308,25 @@ class WooMediaNetworkTest {
     }
 
     @Test
-    fun `given supported jetpack site, when app passwords upload throws GeneralSecurityException, then fallback`() =
+    fun `given supported jetpack site, when app passwords upload fails with a keystore error, then fallback`() =
         runTest {
             val media: MediaModel = mock {
                 on { id } doReturn 10
             }
             whenever(jetpackApplicationPasswordsSupport.supportsAppPasswords(jetpackSite)).thenReturn(true)
             whenever(applicationPasswordsMediaRestClient.uploadMedia(jetpackSite, media))
-                .thenReturn(flow { throw GeneralSecurityException("keystore error") })
+                .thenReturn(
+                    flowOf(
+                        ProgressPayload(
+                            media,
+                            1f,
+                            false,
+                            createMediaError(
+                                apiErrorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                            )
+                        )
+                    )
+                )
             whenever(wpComV2MediaRestClient.uploadMedia(jetpackSite, media)).thenReturn(
                 flowOf(ProgressPayload(media, 1f, true, false))
             )
@@ -386,7 +403,7 @@ class WooMediaNetworkTest {
         verify(crashLogger).sendReport(anyOrNull(), any(), any())
     }
 
-    private fun createMediaError(statusCode: Int, apiErrorCode: String): MediaError {
+    private fun createMediaError(statusCode: Int = 0, apiErrorCode: String): MediaError {
         return MediaError(MediaErrorType.GENERIC_ERROR).apply {
             this.statusCode = statusCode
             this.apiErrorCode = apiErrorCode

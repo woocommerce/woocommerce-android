@@ -13,6 +13,8 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsConfiguration
@@ -22,7 +24,6 @@ import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.Jetpa
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsSupport
 import org.wordpress.android.fluxc.network.rest.wpcom.JetpackTunnelWPAPINetwork
 import org.wordpress.android.fluxc.test
-import java.security.GeneralSecurityException
 import java.util.Optional
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,9 +164,14 @@ class WooNetworkTest {
                 testPath,
                 SampleResponse::class.java
             )
-        ).willAnswer {
-            throw GeneralSecurityException()
-        }
+        ).willReturn(
+            WPAPIResponse.Error(
+                WPAPINetworkError(
+                    BaseNetworkError(GenericErrorType.UNKNOWN),
+                    ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                )
+            )
+        )
         givenJetpackTunnelResponse(WPAPIResponse.Success(SampleResponse("value"), emptyList()))
 
         val response = sut.executeGetGsonRequest(

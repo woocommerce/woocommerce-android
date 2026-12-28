@@ -14,6 +14,7 @@ import org.wordpress.android.fluxc.utils.AppLogWrapper
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.AppLog.T.MAIN
+import java.security.GeneralSecurityException
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,6 +58,18 @@ internal class ApplicationPasswordsManager @Inject constructor(
         requestPath: String,
         scenario: ApplicationPasswordGenerationScenario = ApplicationPasswordGenerationScenario.GENERATION
     ): ApplicationPasswordCreationResult = mutexLock.withLock {
+        try {
+            getOrCreateCredentials(site, requestPath, scenario)
+        } catch (e: GeneralSecurityException) {
+            ApplicationPasswordCreationResult.Failure(e.toKeystoreError())
+        }
+    }
+
+    private suspend fun getOrCreateCredentials(
+        site: SiteModel,
+        requestPath: String,
+        scenario: ApplicationPasswordGenerationScenario
+    ): ApplicationPasswordCreationResult {
         if (site.isWPCom) {
             val error = WPAPINetworkError(
                 BaseNetworkError(
@@ -368,7 +381,11 @@ internal class ApplicationPasswordsManager @Inject constructor(
     suspend fun deleteApplicationCredentials(
         site: SiteModel
     ): ApplicationPasswordDeletionResult {
-        val credentials = applicationPasswordsStore.getCredentials(site)
+        val credentials = try {
+            applicationPasswordsStore.getCredentials(site)
+        } catch (e: GeneralSecurityException) {
+            return ApplicationPasswordDeletionResult.Failure(e.toKeystoreError())
+        }
         if (credentials == null) return ApplicationPasswordDeletionResult.Success
 
         val payload = wpApiApplicationPasswordsRestClient.deleteApplicationPassword(
@@ -442,6 +459,14 @@ internal class ApplicationPasswordsManager @Inject constructor(
                 appLogWrapper.d(AppLog.T.MAIN, "Conflicted application password deleted")
             }
         }
+    }
+
+    private fun GeneralSecurityException.toKeystoreError(): WPAPINetworkError {
+        appLogWrapper.e(MAIN, "Error setting up Application Passwords encryption: $this")
+        return WPAPINetworkError(
+            baseError = BaseNetworkError(GenericErrorType.UNKNOWN, message.orEmpty()),
+            errorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+        )
     }
 
     private fun ApplicationPasswordDeletionPayload.toResult(): ApplicationPasswordDeletionResult =
