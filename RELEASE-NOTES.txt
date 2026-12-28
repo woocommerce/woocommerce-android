@@ -46,6 +46,7 @@
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
 - [*] [POS] Switches that are off no longer look disabled [https://github.com/woocommerce/woocommerce-android/pull/17175]
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
+- [**] [POS] When the store's reply to a card payment taken with a phone as the card reader is lost, POS now checks that payment before offering cash or another card [https://github.com/woocommerce/woocommerce-android/pull/17179]
 
 
 26.3
