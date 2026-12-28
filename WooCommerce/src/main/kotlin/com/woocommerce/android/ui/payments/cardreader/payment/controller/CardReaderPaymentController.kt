@@ -30,6 +30,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentCompleted
@@ -370,9 +371,13 @@ class CardReaderPaymentController(
         amountLabel: String,
         onPaymentSucceeded: suspend () -> Unit,
     ) {
-        // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
+        // Returns before clearing paymentDataForRetry: input requests and card taps must not change how retries work.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
+            return
+        }
+        if (paymentStatus == CardCollected) {
+            tracker.onCardCollected()
             return
         }
         paymentDataForRetry = null
@@ -390,6 +395,8 @@ class CardReaderPaymentController(
                     ::onCancelPaymentFlow
                 )
             }
+
+            CardCollected -> Unit
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)

@@ -281,6 +281,6 @@ private fun DeletingIndicator() {
             },
         contentAlignment = Alignment.Center,
     ) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosIconSize.Medium.value))
+        WooPosCircularLoadingIndicator(size = WooPosIconSize.Medium.value)
     }
 }

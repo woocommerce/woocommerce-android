@@ -654,9 +654,7 @@ private fun MultipleReadersFoundContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            WooPosCircularLoadingIndicator(
-                modifier = Modifier.size(WooPosIconSize.Small.value)
-            )
+            WooPosCircularLoadingIndicator(size = WooPosIconSize.Small.value)
         }
 
         BluetoothUnavailableStrip(bluetoothUnavailable)
@@ -698,7 +696,6 @@ private fun ConnectingContent() {
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
     }
 }
 
@@ -715,7 +712,6 @@ private fun ConnectedContent(readerName: String) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
     }
 }
 
@@ -871,17 +867,24 @@ private fun MissingPermissionContent(
 }
 
 @Composable
+private fun Modifier.scrollInCenteredDialog(): Modifier = when (LocalWooPosModalStyle.current) {
+    WooPosPhoneModalStyle.FullScreen -> this
+    WooPosPhoneModalStyle.Dialog,
+    WooPosPhoneModalStyle.BottomSheet -> verticalScroll(rememberScrollState())
+}
+
+@Composable
 private fun UpdateRequiredContent(
     progress: Float,
     onCancelClicked: () -> Unit,
 ) {
     WooPosConnectionDialogContent(
+        modifier = Modifier.scrollInCenteredDialog(),
         title = stringResource(R.string.woopos_card_reader_updating_title),
         visual = {
             WooPosUpdateProgressIndicator(
                 progress = progress,
                 isComplete = false,
-                modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
         actions = {
@@ -917,12 +920,12 @@ private fun UpdateOptionalContent(
     onCancelClicked: () -> Unit,
 ) {
     WooPosConnectionDialogContent(
+        modifier = Modifier.scrollInCenteredDialog(),
         title = stringResource(R.string.woopos_card_reader_updating_optional_title),
         visual = {
             WooPosUpdateProgressIndicator(
                 progress = progress,
                 isComplete = false,
-                modifier = Modifier.size(WooPosComponentSize.Large.value)
             )
         },
         actions = {
@@ -960,7 +963,6 @@ private fun UpdateCompletedContent() {
             WooPosUpdateProgressIndicator(
                 progress = 1f,
                 isComplete = true,
-                modifier = Modifier.size(WooPosComponentSize.XLarge.value)
             )
         },
     ) {
