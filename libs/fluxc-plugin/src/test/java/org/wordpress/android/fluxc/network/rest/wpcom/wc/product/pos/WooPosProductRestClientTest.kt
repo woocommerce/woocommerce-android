@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -13,8 +14,10 @@ import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.generated.endpoint.WOOCOMMERCE
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.pos.WooPosGenerateCatalogResponse
+import org.wordpress.android.fluxc.model.pos.WooPosVariationApiResponse
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooNetwork
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.product.ProductApiResponse
 
 class WooPosProductRestClientTest {
     private val wooNetwork: WooNetwork = mock()
@@ -131,7 +134,7 @@ class WooPosProductRestClientTest {
     }
 
     @Test
-    fun `when generating catalog, then request body asks only for the fields POS reads`() = runTest {
+    fun `when generating catalog, then request body contains the field lists shared with iOS`() = runTest {
         // GIVEN
         whenever(
             wooNetwork.executePostGsonRequest(
@@ -150,12 +153,76 @@ class WooPosProductRestClientTest {
             clazz = eq(WooPosGenerateCatalogResponse::class.java),
             body = bodyCaptor.capture()
         )
-        assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(
-            "id,name,sku,global_unique_id,type,price,downloadable,images,attributes,parent_id,status," +
-                "description,short_description"
+        assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(IOS_PRODUCT_FIELDS)
+        assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(IOS_VARIATION_FIELDS)
+    }
+
+    @Test
+    fun `when fetching products, then the same fields as in the full catalog are requested`() = runTest {
+        // GIVEN
+        whenever(
+            wooNetwork.executeGetGsonRequest(
+                any(), any(), eq(Array<ProductApiResponse>::class.java),
+                any(), any(), any(), any(), any(), any(), anyOrNull()
+            )
+        ) doReturn WPAPIResponse.Success(emptyArray(), emptyList())
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+
+        // WHEN
+        sut.fetchProducts(site, page = 1, pageSize = 100, posProductsOnly = true)
+
+        // THEN
+        verify(wooNetwork).executeGetGsonRequest(
+            site = eq(site),
+            path = any(),
+            clazz = eq(Array<ProductApiResponse>::class.java),
+            params = paramsCaptor.capture(),
+            enableCaching = any(),
+            cacheTimeToLive = any(),
+            forced = any(),
+            requestTimeout = any(),
+            retries = any(),
+            readableBodyCheck = anyOrNull()
         )
-        assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(
-            "id,parent_id,description,sku,global_unique_id,status,price,attributes,image,downloadable,name,type"
+        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(IOS_PRODUCT_FIELDS)
+    }
+
+    @Test
+    fun `when fetching variations, then the same fields as in the full catalog are requested`() = runTest {
+        // GIVEN
+        whenever(
+            wooNetwork.executeGetGsonRequest(
+                any(), any(), eq(Array<WooPosVariationApiResponse>::class.java),
+                any(), any(), any(), any(), any(), any(), anyOrNull()
+            )
+        ) doReturn WPAPIResponse.Success(emptyArray(), emptyList())
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+
+        // WHEN
+        sut.fetchVariations(site, page = 1, pageSize = 100, posProductsOnly = true)
+
+        // THEN
+        verify(wooNetwork).executeGetGsonRequest(
+            site = eq(site),
+            path = any(),
+            clazz = eq(Array<WooPosVariationApiResponse>::class.java),
+            params = paramsCaptor.capture(),
+            enableCaching = any(),
+            cacheTimeToLive = any(),
+            forced = any(),
+            requestTimeout = any(),
+            retries = any(),
+            readableBodyCheck = anyOrNull()
         )
+        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(IOS_VARIATION_FIELDS)
+    }
+
+    private companion object {
+        // Copies of `CatalogFields` in the iOS app. They must match it character for character:
+        // https://github.com/woocommerce/woocommerce-ios/blob/trunk/Modules/Sources/Networking/Remote/POSCatalogSyncRemote.swift
+        const val IOS_PRODUCT_FIELDS = "attributes,description,downloadable,global_unique_id,id,images," +
+            "manage_stock,name,parent_id,price,short_description,sku,status,stock_quantity,stock_status,type,variations"
+        const val IOS_VARIATION_FIELDS = "attributes,description,downloadable,global_unique_id,id,image," +
+            "manage_stock,name,parent_id,price,sku,status,stock_quantity,stock_status,type"
     }
 }

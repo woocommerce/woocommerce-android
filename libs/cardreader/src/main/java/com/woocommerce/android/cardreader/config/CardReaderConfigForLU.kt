@@ -11,6 +11,7 @@ object CardReaderConfigForLU : CardReaderConfigForSupportedCountry(
     countryCode = "LU",
     supportedReaders = listOf(
         ReaderType.ExternalReader.WisePade3,
+        ReaderType.BuildInReader.TapToPayDevice,
     ),
     paymentMethodTypes = listOf(PaymentMethodType.CARD_PRESENT),
     supportedExtensions = listOf(
@@ -24,5 +25,5 @@ object CardReaderConfigForLU : CardReaderConfigForSupportedCountry(
         ),
     ),
     minimumAllowedChargeAmount = BigDecimal("0.50"),
-    maximumTTPAllowedChargeAmountWithoutPin = null,
+    maximumTTPAllowedChargeAmountWithoutPin = BigDecimal("50.00"),
 )

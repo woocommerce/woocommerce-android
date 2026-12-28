@@ -207,6 +207,12 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun removeLastConnectedPhoneDeviceId() = AppPrefs.removeLastConnectedPhoneDeviceId()
 
+    fun setLastConnectedPhoneFingerprint(fingerprint: String) = AppPrefs.setLastConnectedPhoneFingerprint(fingerprint)
+
+    fun getLastConnectedPhoneFingerprint() = AppPrefs.getLastConnectedPhoneFingerprint()
+
+    fun removeLastConnectedPhoneFingerprint() = AppPrefs.removeLastConnectedPhoneFingerprint()
+
     var wooPosRemoteReaderDeviceUUID by AppPrefs::wooPosRemoteReaderDeviceUUID
 
     var wooPosRemoteReaderPairedOnce by AppPrefs::wooPosRemoteReaderPairedOnce
@@ -451,19 +457,4 @@ open class AppPrefsWrapper @Inject constructor() {
     }
 
     fun getBlazeCampaignCreated() = AppPrefs.getBlazeCampaignCreated()
-
-    fun setClientSideBannerHidden(
-        bannerId: String,
-        isHidden: Boolean,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = AppPrefs.setClientSideBannerHidden(bannerId, isHidden, localSiteId, remoteSiteId, selfHostedSiteId)
-
-    fun isClientSideBannerHidden(
-        bannerId: String,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = AppPrefs.isClientSideBannerHidden(bannerId, localSiteId, remoteSiteId, selfHostedSiteId)
 }

@@ -34,30 +34,30 @@ class WooPosModalSizeTest {
     }
 
     @Test
-    fun `given free space, when arranging a fixed height modal, then the header stays on top and the body is centered`() {
+    fun `given free space, when arranging modal content, then the actions are at the bottom and the rest is centered`() {
         // Given
         val positions = IntArray(3)
 
         // When
-        with(WooPosModalFixedHeightArrangement) {
-            Density(1f).arrange(totalSize = 600, sizes = intArrayOf(60, 20, 300), outPositions = positions)
+        with(WooPosModalActionsAtBottomArrangement) {
+            Density(1f).arrange(totalSize = 600, sizes = intArrayOf(200, 100, 100), outPositions = positions)
         }
 
         // Then
-        assertThat(positions).containsExactly(0, 60, 190)
+        assertThat(positions).containsExactly(100, 300, 500)
     }
 
     @Test
-    fun `given no free space, when arranging a fixed height modal, then the body follows the header`() {
+    fun `given no free space, when arranging modal content, then the actions follow the content`() {
         // Given
         val positions = IntArray(2)
 
         // When
-        with(WooPosModalFixedHeightArrangement) {
-            Density(1f).arrange(totalSize = 300, sizes = intArrayOf(60, 400), outPositions = positions)
+        with(WooPosModalActionsAtBottomArrangement) {
+            Density(1f).arrange(totalSize = 300, sizes = intArrayOf(260, 100), outPositions = positions)
         }
 
         // Then
-        assertThat(positions).containsExactly(0, 60)
+        assertThat(positions).containsExactly(0, 260)
     }
 }

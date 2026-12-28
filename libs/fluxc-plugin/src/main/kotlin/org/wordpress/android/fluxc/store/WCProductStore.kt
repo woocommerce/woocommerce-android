@@ -415,6 +415,9 @@ class WCProductStore @Inject internal constructor(
         INVALID_IMAGE_ID,
         DUPLICATE_SKU,
 
+        // Duplicated or invalid GTIN, UPC, EAN or ISBN (global unique ID)
+        INVALID_GLOBAL_UNIQUE_ID,
+
         // indicates duplicate term name. Currently only used when adding product categories
         TERM_EXISTS,
 

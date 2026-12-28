@@ -2240,6 +2240,7 @@ class ProductRestClient @Inject constructor(
                 ProductErrorType.INVALID_IMAGE_ID
 
             wpComError.apiError == "product_invalid_sku" -> ProductErrorType.DUPLICATE_SKU
+            wpComError.apiError == "product_invalid_global_unique_id" -> ProductErrorType.INVALID_GLOBAL_UNIQUE_ID
             wpComError.apiError == "term_exists" -> ProductErrorType.TERM_EXISTS
             wpComError.apiError == "woocommerce_variation_invalid_image_id" ->
                 ProductErrorType.INVALID_VARIATION_IMAGE_ID
@@ -2262,14 +2263,13 @@ class ProductRestClient @Inject constructor(
                 ProductErrorType.INVALID_IMAGE_ID
 
             wpAPINetworkError.errorCode == "product_invalid_sku" -> ProductErrorType.DUPLICATE_SKU
+            wpAPINetworkError.errorCode == "product_invalid_global_unique_id" ->
+                ProductErrorType.INVALID_GLOBAL_UNIQUE_ID
             wpAPINetworkError.errorCode == "term_exists" -> ProductErrorType.TERM_EXISTS
             wpAPINetworkError.errorCode == "woocommerce_variation_invalid_image_id" ->
                 ProductErrorType.INVALID_VARIATION_IMAGE_ID
 
-            wpAPINetworkError.errorCode == "woocommerce_rest_invalid_min_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_max_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_variation_min_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_variation_max_quantity" ->
+            wpAPINetworkError.errorCode in INVALID_MIN_MAX_QUANTITY_ERROR_CODES ->
                 ProductErrorType.INVALID_MIN_MAX_QUANTITY
 
             wpAPINetworkError.type == PARSE_ERROR -> ProductErrorType.PARSE_ERROR
@@ -2282,6 +2282,12 @@ class ProductRestClient @Inject constructor(
         val INVALID_PRODUCT_ID_ERROR_CODES = setOf(
             "woocommerce_rest_product_invalid_id",
             "woocommerce_rest_product_variation_invalid_id"
+        )
+        val INVALID_MIN_MAX_QUANTITY_ERROR_CODES = setOf(
+            "woocommerce_rest_invalid_min_quantity",
+            "woocommerce_rest_invalid_max_quantity",
+            "woocommerce_rest_invalid_variation_min_quantity",
+            "woocommerce_rest_invalid_variation_max_quantity"
         )
     }
 }

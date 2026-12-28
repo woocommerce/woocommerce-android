@@ -1,23 +1,30 @@
 package com.woocommerce.android.ui.login.sitecredentials.applicationpassword
 
 import androidx.lifecycle.SavedStateHandle
+import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.network.UserAgent
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
     private val analyticsTracker: AnalyticsTrackerWrapper = mock()
     private val userAgent: UserAgent = mock()
+    private val clearWebViewData: ClearWebViewData = mock()
 
     private lateinit var viewModel: ApplicationPasswordTutorialViewModel
 
@@ -432,10 +439,35 @@ class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
             assertThat(intercepted).isTrue()
         }
 
+    @Test
+    fun `when continue is tapped, then authorization starts once web view data is cleared`() = testBlocking {
+        setup()
+        givenWebViewData()
+        val gate = CompletableDeferred<Unit>()
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer { gate.await() }
+
+        // WHEN
+        viewModel.onContinueClicked()
+        viewModel.onContinueClicked()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.currentState.authorizationStarted).isFalse()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isTrue()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertThat(viewModel.currentState.authorizationStarted).isTrue()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isFalse()
+        verify(clearWebViewData).invoke()
+        verify(analyticsTracker)
+            .track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
+    }
+
     private fun setup(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
         viewModel = ApplicationPasswordTutorialViewModel(
             analyticsTracker = analyticsTracker,
             userAgent = userAgent,
+            clearWebViewData = clearWebViewData,
             savedState = savedStateHandle
         )
     }
