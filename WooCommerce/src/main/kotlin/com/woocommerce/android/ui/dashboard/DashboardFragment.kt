@@ -179,6 +179,12 @@ class DashboardFragment : TopLevelFragment() {
                     )
                 }
 
+                is DashboardViewModel.DashboardEvent.OpenAnalyticsHub -> {
+                    findNavController().navigateSafely(
+                        DashboardFragmentDirections.actionDashboardToAnalytics(event.rangeSelection)
+                    )
+                }
+
                 is DashboardViewModel.DashboardEvent.OpenScheduledImportInfo -> {
                     scheduledImportInfoViewModel.show(event.isEnabled)
                 }

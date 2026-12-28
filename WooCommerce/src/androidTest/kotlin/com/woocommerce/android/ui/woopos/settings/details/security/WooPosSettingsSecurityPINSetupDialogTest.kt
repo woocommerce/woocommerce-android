@@ -442,6 +442,23 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         assertThat(doneNode.getUnclippedBoundsInRoot()).isEqualTo(originalBounds)
     }
 
+    @Test
+    fun tabletSuccessKeepsItsButtonAtTheBottomOfTheDialog() {
+        // GIVEN
+        val state = mutableStateOf<WooPosSettingsSecurityPINSetupState>(Confirm(ADMIN))
+        val windowHeight = 800.dp
+        setSizedDialog(state, DpSize(1280.dp, windowHeight), fontScale = 1f, isFullScreen = false)
+        val contentTop = composeTestRule.onNodeWithContentDescription(close).getUnclippedBoundsInRoot().top
+        val contentBottom = windowHeight - contentTop
+
+        // WHEN
+        composeTestRule.runOnIdle { state.value = FirstAdminSaved }
+
+        // THEN
+        val button = composeTestRule.onNodeWithText(context.getString(R.string.continue_button))
+        assertThat(button.getUnclippedBoundsInRoot().bottom.value).isCloseTo(contentBottom.value, offset(1f))
+    }
+
     private fun setPhoneDialog(state: WooPosSettingsSecurityPINSetupState, size: DpSize, fontScale: Float = 1f) {
         setPhoneDialog(
             mutableStateOf(state),
@@ -456,6 +473,15 @@ class WooPosSettingsSecurityPINSetupDialogTest {
         fontScale: Float,
         chooseTitle: String? = null,
         confirmTitle: String? = null,
+    ) = setSizedDialog(state, size, fontScale, isFullScreen = true, chooseTitle, confirmTitle)
+
+    private fun setSizedDialog(
+        state: State<WooPosSettingsSecurityPINSetupState>,
+        size: DpSize,
+        fontScale: Float,
+        isFullScreen: Boolean,
+        chooseTitle: String? = null,
+        confirmTitle: String? = null,
     ) {
         composeTestRule.setContent {
             val configuration = DeviceConfigurationOverride.ForcedSize(size) then
@@ -467,7 +493,7 @@ class WooPosSettingsSecurityPINSetupDialogTest {
                     WooPosSettingsSecurityPINSetupDialog(
                         state.value,
                         isVisible = true,
-                        isFullScreen = true,
+                        isFullScreen = isFullScreen,
                         chooseTitle = chooseTitle,
                         confirmTitle = confirmTitle,
                         onUIEvent = {},

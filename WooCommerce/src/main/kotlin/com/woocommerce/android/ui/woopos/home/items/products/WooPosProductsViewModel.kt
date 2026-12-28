@@ -91,6 +91,8 @@ class WooPosProductsViewModel @Inject constructor(
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.ProductsRemoved,
                     ParentToChildrenEvent.ReceiptPrinterConnected,
+                    ParentToChildrenEvent.CartParked,
+                    is ParentToChildrenEvent.ParkedCartResumed,
                     ParentToChildrenEvent.CreateCouponClicked,
                     is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent,

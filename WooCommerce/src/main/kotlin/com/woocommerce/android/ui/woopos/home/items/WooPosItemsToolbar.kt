@@ -72,7 +72,7 @@ fun WooPosItemsToolbar(
             ) {
                 when {
                     state.backNavigation -> {
-                        Spacer(modifier = Modifier.width(WooPosSpacing.XSmall.value))
+                        Spacer(modifier = Modifier.width(WooPosSpacing.Small.value))
                         WooPosBackButton { onBackClicked() }
                         Spacer(modifier = Modifier.width(WooPosSpacing.XSmall.value))
                     }

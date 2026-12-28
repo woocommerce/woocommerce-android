@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -211,6 +212,37 @@ class WooPosDialogWrapperPhoneStyleTest {
     }
 
     @Test
+    fun tablet_fixedHeight_longerStep_keepsTheButtonInPlace() {
+        val text = mutableStateOf(CONTENT)
+        composeTestRule.setContent {
+            ForcedWindow(TABLET_SIZE) {
+                WooPosDialogWrapper(
+                    isVisible = true,
+                    dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
+                    size = WooPosModalSize.Medium,
+                    height = WooPosModalHeight.Fixed,
+                    header = close(),
+                    onDismissRequest = {},
+                ) {
+                    WooPosModalStepTransition(step = text.value, label = "step") { stepText ->
+                        WooPosConnectionDialogContent(
+                            actions = { WooPosButton(text = ACTION, onClick = {}) },
+                        ) {
+                            WooPosText(text = stepText, style = WooPosTypography.BodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+        val shortStepBounds = composeTestRule.onNodeWithText(ACTION).getUnclippedBoundsInRoot()
+
+        text.value = List(size = 6) { CONTENT }.joinToString("\n")
+        composeTestRule.waitForIdle()
+
+        assertThat(composeTestRule.onNodeWithText(ACTION).getUnclippedBoundsInRoot()).isEqualTo(shortStepBounds)
+    }
+
+    @Test
     fun tablet_titleHeader_showsTitleWithoutButtons() {
         setContent(
             phoneStyle = WooPosPhoneModalStyle.Dialog,
@@ -263,34 +295,37 @@ class WooPosDialogWrapperPhoneStyleTest {
         locked: MutableState<Boolean> = mutableStateOf(false),
     ) {
         composeTestRule.setContent {
-            val configuration = DeviceConfigurationOverride.ForcedSize(size) then
-                DeviceConfigurationOverride.WindowSize(size) then
-                DeviceConfigurationOverride.WindowInsets(WindowInsetsCompat.CONSUMED)
-            DeviceConfigurationOverride(configuration) {
-                CompositionLocalProvider(LocalWooPosLocked provides locked.value) {
-                    WooPosTheme {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            WooPosButton(
-                                modifier = Modifier.testTag(BEHIND_TAG),
-                                text = "Behind",
-                                onClick = { behindClicks++ },
-                            )
-                            WooPosDialogWrapper(
-                                isVisible = isVisible.value,
-                                dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
-                                size = WooPosModalSize.Medium,
-                                height = WooPosModalHeight.Hug,
-                                phoneStyle = phoneStyle,
-                                header = header.value,
-                                onDismissRequest = { dismissRequests++ },
-                            ) {
-                                WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
-                            }
+            CompositionLocalProvider(LocalWooPosLocked provides locked.value) {
+                ForcedWindow(size) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        WooPosButton(
+                            modifier = Modifier.testTag(BEHIND_TAG),
+                            text = "Behind",
+                            onClick = { behindClicks++ },
+                        )
+                        WooPosDialogWrapper(
+                            isVisible = isVisible.value,
+                            dialogBackgroundContentDescription = SCRIM_DESCRIPTION,
+                            size = WooPosModalSize.Medium,
+                            height = WooPosModalHeight.Hug,
+                            phoneStyle = phoneStyle,
+                            header = header.value,
+                            onDismissRequest = { dismissRequests++ },
+                        ) {
+                            WooPosText(text = CONTENT, style = WooPosTypography.BodyLarge)
                         }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun ForcedWindow(size: DpSize, content: @Composable () -> Unit) {
+        val configuration = DeviceConfigurationOverride.ForcedSize(size) then
+            DeviceConfigurationOverride.WindowSize(size) then
+            DeviceConfigurationOverride.WindowInsets(WindowInsetsCompat.CONSUMED)
+        DeviceConfigurationOverride(configuration) { WooPosTheme(content = content) }
     }
 
     private fun close() = WooPosModalHeader.Close(WooPosModalHeader.Action(onClick = { closeClicks++ }), title = TITLE)
@@ -304,6 +339,7 @@ class WooPosDialogWrapperPhoneStyleTest {
     private companion object {
         const val TITLE = "Modal title"
         const val CONTENT = "Modal content"
+        const val ACTION = "Next"
         const val BEHIND_TAG = "behind"
         const val SCRIM_DESCRIPTION = "Scrim"
         const val MID_TRANSITION_MS = 100L

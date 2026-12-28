@@ -6,7 +6,6 @@
 # WooPosSearchInput exposes a stable resource ID and the hint strings tell
 # which mode it is in:
 #   - Products tab: hint is R.string.woopos_search_products_and_variations
-#     → "Search products and variations"
 #   - Coupons tab:  hint is R.string.woopos_search_coupons
 #     → "Search coupons"
 #

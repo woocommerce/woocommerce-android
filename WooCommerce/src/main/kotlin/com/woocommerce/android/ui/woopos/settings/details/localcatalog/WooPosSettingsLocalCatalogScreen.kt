@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,14 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -39,6 +35,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalH
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalSize
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSwitch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -46,6 +43,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSta
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
+import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailScroll
 
 @Composable
 fun WooPosSettingsLocalCatalogScreen(
@@ -71,8 +69,7 @@ private fun WooPosSettingsLocalCatalogScreen(
 ) {
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .wooPosSettingsDetailScroll()
             .padding(horizontal = WooPosSpacing.Medium.value),
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value)
     ) {
@@ -187,7 +184,7 @@ private fun CellularDataSection(
             WooPosText(
                 text = stringResource(R.string.woopos_settings_local_catalog_cellular_data_subtitle),
                 style = WooPosTypography.BodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
                 modifier = Modifier.constrainAs(subtitle) {
                     top.linkTo(title.bottom, margin = marginSmall)
                     start.linkTo(parent.start)
@@ -196,14 +193,9 @@ private fun CellularDataSection(
                 }
             )
 
-            Switch(
+            WooPosSwitch(
                 checked = allowCellularDataUpdate,
-                onCheckedChange = null,
                 enabled = !isLoading,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFFFFFFFF),
-                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                ),
                 modifier = Modifier.constrainAs(switch) {
                     top.linkTo(parent.top)
                     bottom.linkTo(parent.bottom)
@@ -248,7 +240,7 @@ private fun ManualUpdateSection(
             WooPosText(
                 text = stringResource(R.string.woopos_settings_local_catalog_refresh_description),
                 style = WooPosTypography.BodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = WooPosTheme.colors.onSurfaceVariantHighest,
                 modifier = Modifier.constrainAs(subtitle) {
                     top.linkTo(title.bottom, margin = marginSmall)
                     start.linkTo(parent.start)

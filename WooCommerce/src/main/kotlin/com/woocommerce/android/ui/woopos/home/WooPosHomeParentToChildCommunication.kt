@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.home
 
 import com.woocommerce.android.ui.barcodescanner.BarcodeInputDetector
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -76,6 +77,9 @@ sealed class ParentToChildrenEvent {
     data class OrderCreated(val data: WooPosOrderCreatedData) : ParentToChildrenEvent()
 
     data object ReceiptPrinterConnected : ParentToChildrenEvent()
+
+    data object CartParked : ParentToChildrenEvent()
+    data class ParkedCartResumed(val cart: WooPosResolvedParkedCart) : ParentToChildrenEvent()
 
     data class PrintReceiptFailureActionSelected(
         val action: WooPosPrintReceiptFailureAction

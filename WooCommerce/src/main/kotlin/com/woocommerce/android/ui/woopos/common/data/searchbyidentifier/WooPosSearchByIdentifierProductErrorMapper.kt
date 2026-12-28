@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.woopos.common.data.searchbyidentifier
 import org.wordpress.android.fluxc.store.WCProductStore.ProductError
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.DUPLICATE_SKU
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.GENERIC_ERROR
+import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.INVALID_GLOBAL_UNIQUE_ID
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.INVALID_IMAGE_ID
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.INVALID_MIN_MAX_QUANTITY
 import org.wordpress.android.fluxc.store.WCProductStore.ProductErrorType.INVALID_PARAM
@@ -28,6 +29,10 @@ class WooPosSearchByIdentifierProductErrorMapper @Inject constructor() {
 
             DUPLICATE_SKU -> WooPosSearchByIdentifierResult.Error.ServerError(
                 error.message.ifEmpty { "Duplicate SKU" }
+            )
+
+            INVALID_GLOBAL_UNIQUE_ID -> WooPosSearchByIdentifierResult.Error.ServerError(
+                error.message.ifEmpty { "Invalid or duplicated global unique ID" }
             )
 
             TERM_EXISTS -> WooPosSearchByIdentifierResult.Error.ServerError(

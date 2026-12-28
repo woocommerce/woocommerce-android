@@ -61,12 +61,12 @@ class WooPosSizesTest {
     }
 
     @Test
-    fun `given a phone, when resolving status icon sizes, then three quarters of the tablet sizes are used`() {
+    fun `given a phone, when resolving status icon sizes, then panes use the full screen size`() {
         // WHEN
         val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.Phone) }
 
         // THEN
-        assertThat(values).containsExactly(60.dp, 120.dp)
+        assertThat(values).containsExactly(60.dp, 120.dp, 120.dp)
     }
 
     @Test
@@ -75,7 +75,7 @@ class WooPosSizesTest {
         val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.SmallTablet) }
 
         // THEN
-        assertThat(values).containsExactly(80.dp, 160.dp)
+        assertThat(values).containsExactly(80.dp, 80.dp, 160.dp)
     }
 
     @Test
@@ -84,6 +84,6 @@ class WooPosSizesTest {
         val values = WooPosStatusIconSize.entries.map { it.resolveFor(WooPosBreakpoint.Tablet) }
 
         // THEN
-        assertThat(values).containsExactly(80.dp, 160.dp)
+        assertThat(values).containsExactly(80.dp, 80.dp, 160.dp)
     }
 }

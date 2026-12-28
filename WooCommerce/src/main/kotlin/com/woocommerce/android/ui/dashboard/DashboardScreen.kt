@@ -40,6 +40,7 @@ import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBarDef
 import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBarScrollBehavior
 import com.woocommerce.android.ui.compose.designsystem.component.WooTopAppBarSize
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
+import com.woocommerce.android.ui.compose.designsystem.icons.ChartSimple
 import com.woocommerce.android.ui.compose.designsystem.icons.Share
 import com.woocommerce.android.ui.compose.designsystem.icons.WooIcons
 import com.woocommerce.android.ui.compose.designsystem.icons.Xmark
@@ -79,6 +80,8 @@ internal fun DashboardScreen(
         storeName = storeName,
         showShareStoreButton = appbarState?.showShareStoreButton == true,
         onShareStoreClicked = viewModel::onShareStoreClicked,
+        showAnalyticsHubButton = appbarState?.showAnalyticsHubButton == true,
+        onAnalyticsHubClicked = viewModel::onAnalyticsHubClicked,
         showJetpackBenefitsBanner = showJetpackBenefitsBanner,
         onJetpackBenefitsBannerClicked = onJetpackBenefitsBannerClicked,
         onJetpackBenefitsBannerDismissed = { jetpackBenefitsBanner?.onDismiss?.invoke() },
@@ -111,6 +114,8 @@ private fun DashboardScreen(
     storeName: String,
     showShareStoreButton: Boolean,
     onShareStoreClicked: () -> Unit,
+    showAnalyticsHubButton: Boolean,
+    onAnalyticsHubClicked: () -> Unit,
     showJetpackBenefitsBanner: Boolean,
     onJetpackBenefitsBannerClicked: () -> Unit,
     onJetpackBenefitsBannerDismissed: () -> Unit,
@@ -130,6 +135,8 @@ private fun DashboardScreen(
             storeName = storeName,
             showShareStoreButton = showShareStoreButton,
             onShareStoreClicked = onShareStoreClicked,
+            showAnalyticsHubButton = showAnalyticsHubButton,
+            onAnalyticsHubClicked = onAnalyticsHubClicked,
             scrollBehavior = scrollBehavior,
         )
         Box(modifier = Modifier.weight(1f)) {
@@ -161,6 +168,8 @@ internal fun DashboardHeader(
     storeName: String,
     showShareStoreButton: Boolean,
     onShareStoreClicked: () -> Unit,
+    showAnalyticsHubButton: Boolean,
+    onAnalyticsHubClicked: () -> Unit,
     scrollBehavior: WooTopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
 ) {
@@ -175,6 +184,13 @@ internal fun DashboardHeader(
                     imageVector = WooIcons.Regular.Share,
                     contentDescription = stringResource(R.string.share_store_button),
                     onClick = onShareStoreClicked,
+                )
+            }
+            if (showAnalyticsHubButton) {
+                IconAction(
+                    imageVector = WooIcons.Regular.ChartSimple,
+                    contentDescription = stringResource(R.string.analytics),
+                    onClick = onAnalyticsHubClicked,
                 )
             }
         },
@@ -241,6 +257,8 @@ private fun DashboardScreenPreview() {
             storeName = "Example Store",
             showShareStoreButton = true,
             onShareStoreClicked = {},
+            showAnalyticsHubButton = false,
+            onAnalyticsHubClicked = {},
             showJetpackBenefitsBanner = true,
             onJetpackBenefitsBannerClicked = {},
             onJetpackBenefitsBannerDismissed = {},
@@ -275,7 +293,32 @@ private fun DashboardScreenEmptyBodyPreview() {
             storeName = "Example Store",
             showShareStoreButton = true,
             onShareStoreClicked = {},
+            showAnalyticsHubButton = false,
+            onAnalyticsHubClicked = {},
             showJetpackBenefitsBanner = true,
+            onJetpackBenefitsBannerClicked = {},
+            onJetpackBenefitsBannerDismissed = {},
+            jitmContent = null,
+            dashboardContent = { bodyModifier, _, leadingContent ->
+                Box(modifier = bodyModifier) {
+                    leadingContent()
+                }
+            },
+        )
+    }
+}
+
+@Preview(name = "Analytics Hub button, no Share", widthDp = 360, heightDp = 640)
+@Composable
+private fun DashboardScreenAnalyticsHubButtonPreview() {
+    WooDesignSystemThemeWithBackground {
+        DashboardScreen(
+            storeName = "Example Store",
+            showShareStoreButton = false,
+            onShareStoreClicked = {},
+            showAnalyticsHubButton = true,
+            onAnalyticsHubClicked = {},
+            showJetpackBenefitsBanner = false,
             onJetpackBenefitsBannerClicked = {},
             onJetpackBenefitsBannerDismissed = {},
             jitmContent = null,

@@ -117,6 +117,7 @@ class WPComLoginMagicLinkRequestViewModel @Inject constructor(
         ).fold(
             onSuccess = {
                 appPrefsWrapper.jetpackSetupMagicLinkRequestedAt = System.currentTimeMillis()
+                appPrefsWrapper.jetpackSetupMagicLinkRequestedAccount = navArgs.emailOrUsername.trim()
                 _viewState.value = ViewState.MagicLinkSentState(
                     isJetpackInstalled = navArgs.jetpackStatus.isJetpackInstalled,
                     email = navArgs.emailOrUsername.takeIf { it.isAnEmail() },

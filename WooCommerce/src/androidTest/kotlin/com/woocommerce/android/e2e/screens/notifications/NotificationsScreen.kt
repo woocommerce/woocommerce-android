@@ -44,7 +44,8 @@ class NotificationsScreen(private val wooNotificationBuilder: WooNotificationBui
     private fun openNotificationShade() {
         val uiDevice: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         uiDevice.openNotification()
-        idleFor(1000)
+        // Long names of quick settings tiles scroll once when the shade opens
+        idleFor(8000)
     }
 
     fun goBackToApp(): TabNavComponent {

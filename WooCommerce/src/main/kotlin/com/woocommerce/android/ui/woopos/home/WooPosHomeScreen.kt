@@ -174,7 +174,8 @@ private fun WooPosHomeScreenToolbar(modifier: Modifier) {
 private fun buildScrollStateForNavigationBetweenState(state: WooPosHomeState.ScreenPositionState): ScrollState {
     val scrollState = rememberScrollState()
     LaunchedEffect(state) {
-        val animationSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 200f)
+        // Scroll moves in whole pixels, so ticking the spring below 1px keeps frames coming without moving anything.
+        val animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f, visibilityThreshold = 1f)
         when (state) {
             WooPosHomeState.ScreenPositionState.Products,
             is WooPosHomeState.ScreenPositionState.Cart ->

@@ -11,10 +11,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -164,8 +162,6 @@ private fun DetailPaneHeader(
         titleStyle = WooPosTypography.Heading,
         titleFontWeight = FontWeight.Bold
     )
-
-    Spacer(modifier = Modifier.size(WooPosSpacing.Medium.value))
 }
 
 private fun AnimatedContentTransitionScope<WooPosSettingsDetailDestination>.settingsDetailTransition():

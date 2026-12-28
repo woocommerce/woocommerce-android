@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -21,7 +21,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 fun WooPosItemImage(
     modifier: Modifier = Modifier,
     imageUrl: String?,
-    placeholderIcon: ImageVector,
+    placeholderIcon: Painter,
     placeholderIconSize: Dp
 ) {
     Box(
@@ -29,7 +29,7 @@ fun WooPosItemImage(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            imageVector = placeholderIcon,
+            painter = placeholderIcon,
             contentDescription = null,
             colorFilter = ColorFilter.tint(WooPosTheme.colors.onSurfaceVariantLowest),
             modifier = Modifier.size(placeholderIconSize)

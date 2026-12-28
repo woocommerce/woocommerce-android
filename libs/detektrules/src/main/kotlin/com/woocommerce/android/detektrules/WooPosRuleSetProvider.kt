@@ -1,5 +1,6 @@
 package com.woocommerce.android.detektrules
 
+import com.woocommerce.android.detektrules.woopos.WooPosAuthenticatedWebViewRule
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemButtonUsageRule
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemColorUsageRule
 import com.woocommerce.android.detektrules.woopos.WooPosDesignSystemComponentSizeUsageRule
@@ -17,6 +18,7 @@ class WooPosRuleSetProvider : RuleSetProvider {
     override fun instance(config: Config) = RuleSet(
         ruleSetId,
         listOf(
+            WooPosAuthenticatedWebViewRule(config),
             WooPosDesignSystemSpacingUsageRule(config),
             WooPosDesignSystemCornerRadiusUsageRule(config),
             WooPosDesignSystemComponentSizeUsageRule(config),

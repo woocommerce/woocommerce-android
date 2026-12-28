@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +25,6 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.NullableCurrencyTextFieldValueMapper
@@ -34,6 +33,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.ShadowType
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSwitch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
@@ -113,7 +113,7 @@ fun WooPosCustomAmountDetailsScreen(
                         text = stringResource(R.string.woopos_custom_amount_dialog_charge_taxes),
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = state.isTaxable, enabled = !state.isSubmitting, onCheckedChange = null)
+                    WooPosSwitch(checked = state.isTaxable, enabled = !state.isSubmitting)
                 }
             }
         }
@@ -150,17 +150,22 @@ private fun EditableDetailCard(
             horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Large.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DetailLabel(text = label, modifier = Modifier.weight(1f))
-            WooPosText(
-                modifier = Modifier.weight(2f),
-                text = value,
-                style = WooPosTypography.BodyXLarge,
-                fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (isPlaceholder) WooPosTheme.colors.onDisabledContainer else Color.Unspecified,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                DetailLabel(text = label, modifier = Modifier.padding(end = WooPosSpacing.Medium.value))
+                WooPosText(
+                    text = value,
+                    style = WooPosTypography.BodyXLarge,
+                    fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.SemiBold,
+                    color = if (isPlaceholder) WooPosTheme.colors.onDisabledContainer else Color.Unspecified,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Box(modifier = Modifier.size(WooPosIconSize.XLarge.value), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_woopos_edit_square),

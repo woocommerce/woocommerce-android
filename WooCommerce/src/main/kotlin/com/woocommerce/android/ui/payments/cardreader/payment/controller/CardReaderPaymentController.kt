@@ -135,7 +135,7 @@ class CardReaderPaymentController(
     }
 
     private var scope: CoroutineScope = createScope()
-    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(wooStore, appPrefs)
+    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(appPrefs)
 
     private val _paymentState: MutableStateFlow<CardReaderPaymentOrRefundState> =
         MutableStateFlow(CardReaderPaymentState.LoadingData(::onCancelPaymentFlow))
@@ -347,7 +347,6 @@ class CardReaderPaymentController(
                 terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
                     countryCode = countryCode,
                     site = site,
-                    onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
                 ),
             )
         ).collect { paymentStatus ->
@@ -940,13 +939,6 @@ class CardReaderPaymentController(
                 )
             ) { "Store's country code not found." }
         }
-    }
-
-    private fun logTerminalPaymentPreparationRouteCheckFailed() {
-        WooLog.i(
-            WooLog.T.CARD_READER,
-            "Skipping terminal payment preparation because the WCPay endpoint could not be verified."
-        )
     }
 
     private fun determinePaymentChannel(flow: CardReaderFlowParam.PaymentOrRefund): PaymentInfo.PaymentChannel? =

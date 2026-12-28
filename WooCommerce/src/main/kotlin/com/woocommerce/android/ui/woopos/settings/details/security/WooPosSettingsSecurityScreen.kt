@@ -22,8 +22,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -58,6 +55,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSwitch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
@@ -70,6 +68,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import com.woocommerce.android.ui.woopos.settings.details.WooPosSettingsDetailsMenuItemInfo
+import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailScroll
 
 @Composable
 fun WooPosSettingsSecurityScreen(
@@ -89,7 +88,7 @@ fun WooPosSettingsSecurityScreen(
         WooPosSettingsSecurityState.Off -> {
             val illustration = ImageVector.vectorResource(R.drawable.woopos_access_control)
             WooPosEmptyScreen(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
                 message = stringResource(R.string.woopos_security_description),
                 contentDescription = null,
@@ -130,7 +129,7 @@ fun WooPosSettingsSecurityScreen(
 
 @Composable
 private fun CenteredContent(content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,8 +160,7 @@ private fun SecurityCards(
     val setUpAppPinningLabel = stringResource(R.string.woopos_security_set_up_app_pinning)
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .wooPosSettingsDetailScroll()
             .padding(horizontal = WooPosSpacing.Medium.value)
             .padding(bottom = WooPosSpacing.Medium.value),
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
@@ -302,14 +300,7 @@ private fun SecurityToggle(
         horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
     ) {
         SecurityRowText(title, subtitle, Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-        )
+        WooPosSwitch(checked = checked)
     }
 }
 

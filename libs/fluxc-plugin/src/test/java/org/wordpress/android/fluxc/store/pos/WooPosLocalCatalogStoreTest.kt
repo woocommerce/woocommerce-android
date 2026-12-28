@@ -130,6 +130,46 @@ class WooPosLocalCatalogStoreTest {
     }
 
     @Test
+    fun `when getting products by ids, then returns those in the catalog from one query`() = runTest {
+        // GIVEN
+        val ids = listOf(RemoteId(1L), RemoteId(2L))
+        val product = createTestProduct(remoteId = 1L, name = "Mug")
+        whenever(posProductsDao.getProductsByIds(testSiteId, ids)).thenReturn(listOf(product))
+
+        // WHEN
+        val products = store.getProductsByIds(testSiteId, ids).getOrThrow()
+
+        // THEN
+        assertThat(products).containsExactly(product)
+    }
+
+    @Test
+    fun `when getting products by ids fails, then returns failure`() = runTest {
+        // GIVEN
+        whenever(posProductsDao.getProductsByIds(any(), any())).thenThrow(IllegalStateException("boom"))
+
+        // WHEN
+        val result = store.getProductsByIds(testSiteId, listOf(RemoteId(1L)))
+
+        // THEN
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `when getting variations by ids, then returns those in the catalog from one query`() = runTest {
+        // GIVEN
+        val ids = listOf(RemoteId(3L))
+        val variation = createTestVariation(variationId = 3L, name = "Large")
+        whenever(posVariationsDao.getVariationsByIds(testSiteId, ids)).thenReturn(listOf(variation))
+
+        // WHEN
+        val variations = store.getVariationsByIds(testSiteId, ids).getOrThrow()
+
+        // THEN
+        assertThat(variations).containsExactly(variation)
+    }
+
+    @Test
     fun `when getting non-existing product, then returns null`() = runTest {
         // GIVEN
         val nonExistentProductId = RemoteId(999L)

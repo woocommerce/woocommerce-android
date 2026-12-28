@@ -236,6 +236,7 @@ All definitions in `.../ui/woopos/common/composeui/designsystem/` — read these
 - Event bus: `.../ui/woopos/home/WooPosHomeChildToParentCommunication.kt` and `WooPosHomeParentToChildCommunication.kt`
 - Navigation: `.../ui/woopos/home/WooPosHomeNavigation.kt`
 - Activity: `.../ui/woopos/root/WooPosActivity.kt`
+- [POS security and PINs](pos-security-and-pins.md) covers access, PIN recovery and locking.
 
 ## Quick Reference: POS vs Store
 

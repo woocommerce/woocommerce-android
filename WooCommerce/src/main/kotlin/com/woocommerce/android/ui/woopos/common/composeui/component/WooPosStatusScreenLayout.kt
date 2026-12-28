@@ -70,14 +70,14 @@ private fun StatusScreenLayout(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .then(bottomInsetModifier)
-            .padding(horizontal = horizontalPadding),
+            .then(bottomInsetModifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
         ) {
             Column(
                 modifier = Modifier
@@ -91,14 +91,21 @@ private fun StatusScreenLayout(
             )
         }
         if (buttons != null) {
+            val buttonsPaddingModifier = if (isPhone) {
+                Modifier.wooPosPhoneBottomButtonPadding()
+            } else {
+                Modifier
+                    .padding(horizontal = horizontalPadding)
+                    .padding(bottom = WooPosSpacing.Large.value)
+            }
             BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(buttonsPaddingModifier),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Column(
-                    modifier = Modifier
-                        .wooPosStatusButtonsWidth(paneWidth = maxWidth + horizontalPadding * 2)
-                        .padding(bottom = WooPosSpacing.Large.value),
+                    modifier = Modifier.wooPosStatusButtonsWidth(paneWidth = maxWidth + horizontalPadding * 2),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value),
                     content = buttons,

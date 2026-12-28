@@ -41,19 +41,4 @@ class SettingsScreen : Screen {
 
         return this
     }
-
-    fun logOut() {
-        var attempts = 0
-        while (!isElementCompletelyDisplayed(R.id.btn_option_logout) && attempts < 2) {
-            scrollTo(R.id.btn_option_logout)
-            attempts++
-        }
-
-        waitForElementToBeDisplayed(R.id.btn_option_logout)
-        clickOn(R.id.btn_option_logout)
-
-        // Confirm Log Out
-        waitForElementToBeDisplayed(android.R.id.button1) // sign out button is an Android system resources identifier
-        clickButtonInDialogWithTitle(R.string.signout)
-    }
 }

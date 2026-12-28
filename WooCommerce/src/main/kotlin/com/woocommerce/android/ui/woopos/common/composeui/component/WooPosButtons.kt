@@ -70,6 +70,11 @@ fun Modifier.wooPosFullScreenActionButton(): Modifier {
 }
 
 @Composable
+fun Modifier.wooPosPhoneBottomButtonPadding(): Modifier = this
+    .padding(horizontal = WooPosSpacing.Medium.value)
+    .padding(bottom = WooPosSpacing.Medium.value + WooPosSpacing.Small.value)
+
+@Composable
 fun WooPosButton(
     modifier: Modifier = Modifier,
     text: String,
@@ -372,9 +377,9 @@ private fun Button(
 @Composable
 private fun ButtonsLoadingIndicator(size: Dp, isOutlined: Boolean) {
     if (isOutlined) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(size))
+        WooPosCircularLoadingIndicator(size = size)
     } else {
-        WooPosButtonLoadingIndicator(modifier = Modifier.size(size))
+        WooPosButtonLoadingIndicator(size = size)
     }
 }
 

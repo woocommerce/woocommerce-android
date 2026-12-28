@@ -21,9 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 
@@ -34,7 +34,7 @@ fun WooPosEmptyScreen(
     message: String,
     contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
-    iconSize: DpSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
+    iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
 ) {
     WooPosItemsEmptyListInternal(
         modifier = modifier,
@@ -53,7 +53,7 @@ fun WooPosEmptyScreen(
     message: String,
     contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
-    iconSize: DpSize = DpSize(WooPosComponentSize.Small.value, WooPosComponentSize.Small.value),
+    iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
     actionLabel: String,
     onActionClicked: (() -> Unit),
 ) {

@@ -43,7 +43,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     @PointOfSaleMode private val paymentsFlowTracker: PaymentsFlowTracker,
     private val appPrefs: AppPrefs = AppPrefs,
 ) {
-    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(wooStore, appPrefs)
+    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(appPrefs)
 
     suspend fun collect(order: Order, onCaptureStarting: suspend () -> Unit = {}): Result {
         trackingInfoKeeper.setCurrency(order.currency)
@@ -104,7 +104,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
                 countryCode = countryCode,
                 site = site,
-                onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
             ),
         )
 
@@ -185,10 +184,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
 
     private fun genericFailureMessage(): String =
         resourceProvider.getString(R.string.woopos_remote_payment_failed_generic)
-
-    private fun logTerminalPaymentPreparationRouteCheckFailed() {
-        logger.d("Skipping terminal payment preparation because the WCPay endpoint could not be verified.")
-    }
 
     private suspend fun capture(orderId: Long, paymentIntentId: String): Result =
         when (val response = cardReaderStore.capturePaymentIntent(orderId, paymentIntentId)) {

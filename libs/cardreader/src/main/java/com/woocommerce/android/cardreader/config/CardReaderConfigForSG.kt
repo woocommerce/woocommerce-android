@@ -11,6 +11,7 @@ object CardReaderConfigForSG : CardReaderConfigForSupportedCountry(
     countryCode = "SG",
     supportedReaders = listOf(
         ReaderType.ExternalReader.WisePade3,
+        ReaderType.BuildInReader.TapToPayDevice,
     ),
     paymentMethodTypes = listOf(PaymentMethodType.CARD_PRESENT),
     supportedExtensions = listOf(
