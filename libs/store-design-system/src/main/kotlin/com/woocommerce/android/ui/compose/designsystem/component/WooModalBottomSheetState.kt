@@ -4,7 +4,8 @@ package com.woocommerce.android.ui.compose.designsystem.component
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -25,6 +26,13 @@ class WooModalBottomSheetState internal constructor(
 fun rememberWooModalBottomSheetState(
     skipPartiallyExpanded: Boolean = true,
 ): WooModalBottomSheetState {
-    val materialState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
+    val materialState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = if (skipPartiallyExpanded) {
+            setOf(SheetValue.Hidden, SheetValue.Expanded)
+        } else {
+            setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+        },
+    )
     return remember(materialState) { WooModalBottomSheetState(materialState) }
 }

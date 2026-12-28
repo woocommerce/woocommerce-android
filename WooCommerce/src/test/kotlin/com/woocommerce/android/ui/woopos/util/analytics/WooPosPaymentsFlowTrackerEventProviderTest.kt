@@ -24,6 +24,19 @@ class WooPosPaymentsFlowTrackerEventProviderTest {
     )
 
     @Test
+    fun `when the card is collected, then card tapped is stamped`() {
+        // GIVEN
+        val keeper = WooPosAnalyticsTrackingDataKeeper(mock())
+        val events = WooPosPaymentsFlowTrackerEventProvider(keeper, mock())
+
+        // WHEN
+        events.onCardCollected()
+
+        // THEN
+        assertThat(keeper.cardTappedTimestamp).isNotNull()
+    }
+
+    @Test
     fun `when payment fails, then the event keeps sync strategy without a timing version`() {
         // WHEN
         val event = provider.CARD_PRESENT_COLLECT_PAYMENT_FAILED as WooPosAnalyticsEvent

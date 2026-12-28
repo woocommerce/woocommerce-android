@@ -6,13 +6,16 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.login.sitecredentials.ApplicationPasswordSiteMatcher
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -23,6 +26,7 @@ import javax.inject.Inject
 class ApplicationPasswordTutorialViewModel @Inject constructor(
     private val analyticsTracker: AnalyticsTrackerWrapper,
     val userAgent: UserAgent,
+    private val clearWebViewData: ClearWebViewData,
     savedState: SavedStateHandle
 ) : ScopedViewModel(savedState) {
     private val _viewState = savedState.getStateFlow(
@@ -31,9 +35,19 @@ class ApplicationPasswordTutorialViewModel @Inject constructor(
     )
     val viewState = _viewState.asLiveData()
 
+    // Kept out of ViewState, which survives process death and would leave the button loading forever.
+    private val _isStartingAuthorization = MutableStateFlow(false)
+    val isStartingAuthorization = _isStartingAuthorization.asLiveData()
+
     fun onContinueClicked() {
+        if (_isStartingAuthorization.value) return
         analyticsTracker.track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
-        _viewState.update { it.copy(authorizationStarted = true) }
+        _isStartingAuthorization.value = true
+        launch {
+            clearWebViewData()
+            _viewState.update { it.copy(authorizationStarted = true) }
+            _isStartingAuthorization.value = false
+        }
     }
 
     fun onContactSupportClicked() {

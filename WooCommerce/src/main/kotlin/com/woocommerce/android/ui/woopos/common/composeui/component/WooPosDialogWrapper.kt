@@ -51,7 +51,7 @@ internal val LocalWooPosModalStyle = staticCompositionLocalOf<WooPosPhoneModalSt
 
 private const val PHONE_WIDTH_FRACTION = 0.95f
 private const val PHONE_MAX_HEIGHT_FRACTION = 0.9f
-private const val ENTER_EXIT_DURATION_MS = 300
+internal const val WOO_POS_DIALOG_DURATION_MS = 300
 
 // Root prompts must receive Back and keyboard input above other POS windows.
 @Composable
@@ -112,6 +112,7 @@ fun WooPosDialogWrapper(
             WooPosPhoneModalStyle.BottomSheet -> WooPosBottomSheet(
                 modifier = modifier,
                 isVisible = isVisible,
+                canDismiss = true,
                 onDismissRequest = onDismissRequest,
             ) {
                 Column(
@@ -188,13 +189,13 @@ private fun WooPosCenterDialog(
         )
         AnimatedVisibility(
             visible = isVisible,
-            enter = fadeIn(animationSpec = tween(ENTER_EXIT_DURATION_MS)) + slideInVertically(
+            enter = fadeIn(animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)) + slideInVertically(
                 initialOffsetY = { it / 8 },
-                animationSpec = tween(ENTER_EXIT_DURATION_MS)
+                animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)
             ),
-            exit = fadeOut(animationSpec = tween(ENTER_EXIT_DURATION_MS)) + slideOutVertically(
+            exit = fadeOut(animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)) + slideOutVertically(
                 targetOffsetY = { it / 8 },
-                animationSpec = tween(ENTER_EXIT_DURATION_MS)
+                animationSpec = tween(WOO_POS_DIALOG_DURATION_MS)
             ),
         ) {
             val isFullyVisible =

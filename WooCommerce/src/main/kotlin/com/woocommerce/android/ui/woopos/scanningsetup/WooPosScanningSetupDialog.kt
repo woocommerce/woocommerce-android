@@ -636,11 +636,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
             text = annotatedText,
             style = WooPosTypography.BodyLarge,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(
-                bottom = WooPosSpacing.Large.value,
-                start = WooPosSpacing.XLarge.value,
-                end = WooPosSpacing.XLarge.value,
-            )
+            modifier = Modifier.padding(bottom = WooPosSpacing.Large.value)
         )
 
         Image(
@@ -769,11 +765,7 @@ private fun SoftwareKeyboardSetupContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        top = WooPosSpacing.Large.value,
-                        start = WooPosSpacing.Small.value,
-                        end = WooPosSpacing.Small.value,
-                    ),
+                    .padding(top = WooPosSpacing.Large.value),
                 contentAlignment = Alignment.Center,
             ) {
                 WooPosInputField(
@@ -796,11 +788,7 @@ private fun SoftwareKeyboardSetupContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            top = WooPosSpacing.Large.value,
-                            start = WooPosSpacing.Medium.value,
-                            end = WooPosSpacing.Medium.value,
-                        ),
+                        .padding(top = WooPosSpacing.Large.value),
                     verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)
                 ) {
                     WooPosText(

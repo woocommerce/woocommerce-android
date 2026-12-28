@@ -55,7 +55,7 @@ class WooPosAutoLockTest {
     private val autoLock = WooPosAutoLock(accessSession, lockSettings, selectedSite, clock)
 
     @Test
-    fun `given capture is unconfirmed, when collection stops, then exit stays blocked but locking is allowed`() {
+    fun `given capture is unconfirmed, when collection stops, then links stay blocked but locking and manual exit are allowed`() {
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Collecting)
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Unconfirmed)
 

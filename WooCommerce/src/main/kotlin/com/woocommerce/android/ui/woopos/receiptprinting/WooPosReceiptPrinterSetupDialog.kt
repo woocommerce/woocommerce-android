@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -292,7 +293,6 @@ private fun IllustratedContent(title: String, message: String) {
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
     }
 }
 
@@ -426,16 +426,17 @@ private fun MultiplePrintersFoundContent(
 
         Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
 
-        devices.forEach { device ->
-            WooPosFoundDeviceRow(
-                name = device.name,
-                suffix = device.idSuffix(),
-                icon = painterResource(R.drawable.ic_bluetooth_24dp),
-                label = WooPosFoundDeviceRowLabel.WholeRow(device.connectContentDescription()),
-                onClick = { onConnectClicked(device) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
+        Column(verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Small.value)) {
+            devices.forEach { device ->
+                WooPosFoundDeviceRow(
+                    name = device.name,
+                    suffix = device.idSuffix(),
+                    icon = painterResource(R.drawable.ic_bluetooth_24dp),
+                    label = WooPosFoundDeviceRowLabel.WholeRow(device.connectContentDescription()),
+                    onClick = { onConnectClicked(device) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
