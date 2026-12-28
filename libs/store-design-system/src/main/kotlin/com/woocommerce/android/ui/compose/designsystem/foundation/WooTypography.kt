@@ -35,21 +35,21 @@ data class WooTextRole(
 )
 
 internal val DefaultWooTypography = WooTypography(
-    displayLarge = textRole(size = 56, lineHeight = 64, letterSpacing = -0.41f),
-    displayMedium = textRole(size = 48, lineHeight = 52, letterSpacing = -0.41f),
-    displaySmall = textRole(size = 36, lineHeight = 44, letterSpacing = -0.41f),
-    headlineLarge = textRole(size = 34, lineHeight = 40, letterSpacing = -1.40f),
-    headlineMedium = textRole(size = 28, lineHeight = 36, letterSpacing = -0.41f),
-    headlineSmall = textRole(size = 24, lineHeight = 32, letterSpacing = -1.00f),
-    titleLarge = textRole(size = 20, lineHeight = 28, letterSpacing = -0.41f),
-    titleMedium = textRole(size = 17, lineHeight = 20, letterSpacing = -0.41f),
-    titleSmall = textRole(size = 14, lineHeight = 16, letterSpacing = -0.41f),
-    bodyLarge = textRole(size = 17, lineHeight = 24, letterSpacing = -0.41f),
-    bodyMedium = textRole(size = 15, lineHeight = 20, letterSpacing = -0.41f),
-    bodySmall = textRole(size = 13, lineHeight = 16, letterSpacing = -0.41f),
-    labelLarge = textRole(size = 16, lineHeight = 24, letterSpacing = -0.41f),
-    labelMedium = textRole(size = 14, lineHeight = 20, letterSpacing = -0.41f),
-    labelSmall = textRole(size = 10, lineHeight = 14, letterSpacing = -0.07f),
+    displayLarge = textRole(size = 56, lineHeight = 64),
+    displayMedium = textRole(size = 48, lineHeight = 52),
+    displaySmall = textRole(size = 36, lineHeight = 44),
+    headlineLarge = textRole(size = 34, lineHeight = 40),
+    headlineMedium = textRole(size = 28, lineHeight = 36),
+    headlineSmall = textRole(size = 24, lineHeight = 32),
+    titleLarge = textRole(size = 20, lineHeight = 28),
+    titleMedium = textRole(size = 17, lineHeight = 20),
+    titleSmall = textRole(size = 14, lineHeight = 16),
+    bodyLarge = textRole(size = 17, lineHeight = 24),
+    bodyMedium = textRole(size = 15, lineHeight = 20),
+    bodySmall = textRole(size = 13, lineHeight = 16),
+    labelLarge = textRole(size = 16, lineHeight = 24),
+    labelMedium = textRole(size = 14, lineHeight = 20),
+    labelSmall = textRole(size = 10, lineHeight = 14),
 )
 
 internal fun WooTypography.toMaterialTypography(): Typography = Typography(
@@ -77,24 +77,20 @@ internal val LocalWooText = staticCompositionLocalOf<WooTypography> {
 private fun textRole(
     size: Int,
     lineHeight: Int,
-    letterSpacing: Float,
 ): WooTextRole = WooTextRole(
     regular = textStyle(
         size = size,
         lineHeight = lineHeight,
-        letterSpacing = letterSpacing,
         fontWeight = FontWeight.Normal,
     ),
     emphasized = textStyle(
         size = size,
         lineHeight = lineHeight,
-        letterSpacing = letterSpacing,
         fontWeight = FontWeight.Medium,
     ),
     strong = textStyle(
         size = size,
         lineHeight = lineHeight,
-        letterSpacing = letterSpacing,
         fontWeight = FontWeight.Bold,
     ),
 )
@@ -102,11 +98,11 @@ private fun textRole(
 private fun textStyle(
     size: Int,
     lineHeight: Int,
-    letterSpacing: Float,
     fontWeight: FontWeight,
 ): TextStyle = TextStyle(
     fontWeight = fontWeight,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
-    letterSpacing = letterSpacing.sp,
+    // Since Android 15, negative letter spacing cuts off the last letters of Arabic text
+    letterSpacing = 0.sp,
 )
