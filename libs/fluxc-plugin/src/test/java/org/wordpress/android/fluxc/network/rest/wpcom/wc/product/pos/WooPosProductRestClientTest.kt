@@ -153,8 +153,8 @@ class WooPosProductRestClientTest {
             clazz = eq(WooPosGenerateCatalogResponse::class.java),
             body = bodyCaptor.capture()
         )
-        assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(PRODUCT_FIELDS)
-        assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(VARIATION_FIELDS)
+        assertThat(bodyCaptor.firstValue["_product_fields"]).isEqualTo(IOS_PRODUCT_FIELDS)
+        assertThat(bodyCaptor.firstValue["_variation_fields"]).isEqualTo(IOS_VARIATION_FIELDS)
     }
 
     @Test
@@ -184,7 +184,7 @@ class WooPosProductRestClientTest {
             retries = any(),
             readableBodyCheck = anyOrNull()
         )
-        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(PRODUCT_FIELDS)
+        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(IOS_PRODUCT_FIELDS)
     }
 
     @Test
@@ -214,13 +214,15 @@ class WooPosProductRestClientTest {
             retries = any(),
             readableBodyCheck = anyOrNull()
         )
-        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(VARIATION_FIELDS)
+        assertThat(paramsCaptor.firstValue["_fields"]).isEqualTo(IOS_VARIATION_FIELDS)
     }
 
     private companion object {
-        const val PRODUCT_FIELDS = "attributes,description,downloadable,global_unique_id,id,images,manage_stock,name," +
-            "parent_id,price,short_description,sku,status,stock_quantity,stock_status,type,variations"
-        const val VARIATION_FIELDS = "attributes,description,downloadable,global_unique_id,id,image,manage_stock," +
-            "name,parent_id,price,sku,status,stock_quantity,stock_status,type"
+        // Copies of `CatalogFields` in the iOS app. They must match it character for character:
+        // https://github.com/woocommerce/woocommerce-ios/blob/trunk/Modules/Sources/Networking/Remote/POSCatalogSyncRemote.swift
+        const val IOS_PRODUCT_FIELDS = "attributes,description,downloadable,global_unique_id,id,images," +
+            "manage_stock,name,parent_id,price,short_description,sku,status,stock_quantity,stock_status,type,variations"
+        const val IOS_VARIATION_FIELDS = "attributes,description,downloadable,global_unique_id,id,image," +
+            "manage_stock,name,parent_id,price,sku,status,stock_quantity,stock_status,type"
     }
 }
