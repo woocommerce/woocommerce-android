@@ -23,6 +23,7 @@ data class Refund(
     val items: List<Item>,
     val shippingLines: List<ShippingLine>,
     val feeLines: List<FeeLine>,
+    val dateCreatedGmt: Date? = null,
 ) : Parcelable {
     @Parcelize
     data class Item(
@@ -83,6 +84,7 @@ fun WCRefundModel.toAppModel(): Refund {
         items.map { it.toAppModel() },
         shippingLineItems.map { it.toAppModel() },
         feeLineItems.map { it.toAppModel() },
+        dateCreatedGmt,
     )
 }
 

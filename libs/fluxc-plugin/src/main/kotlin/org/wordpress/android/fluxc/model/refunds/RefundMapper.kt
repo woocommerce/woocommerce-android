@@ -8,6 +8,7 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.refunds.RefundPreviewRe
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.refunds.RefundRestClient.RefundResponse
 import org.wordpress.android.fluxc.persistence.entity.RefundEntity
 import org.wordpress.android.fluxc.utils.DateUtils
+import org.wordpress.android.util.DateTimeUtils
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -62,7 +63,8 @@ class RefundMapper @Inject constructor(private val gson: Gson) {
                     )
                 } ?: emptyList(),
                 shippingLineItems = response.shippingLineItems ?: emptyList(),
-                feeLineItems = response.feeLineItems ?: emptyList()
+                feeLineItems = response.feeLineItems ?: emptyList(),
+                dateCreatedGmt = response.dateCreatedGmt?.let { DateTimeUtils.dateUTCFromIso8601("${it}Z") }
         )
     }
 
