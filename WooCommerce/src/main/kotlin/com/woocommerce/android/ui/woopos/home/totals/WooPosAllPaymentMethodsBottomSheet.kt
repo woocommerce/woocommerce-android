@@ -31,6 +31,7 @@ internal fun WooPosAllPaymentMethodsBottomSheet(
 ) {
     WooPosBottomSheet(
         isVisible = isVisible,
+        canDismiss = true,
         onDismissRequest = onDismissRequest,
     ) {
         PaymentMethodsBottomSheetContent(

@@ -43,6 +43,8 @@ class PaymentsFlowTracker @Inject constructor(
     private val paymentReceiptHelper: PaymentReceiptHelper,
     private val eventProvider: PaymentsFlowTrackerEventProvider,
 ) {
+    fun onCardCollected() = eventProvider.onCardCollected()
+
     fun onPaymentCapturing() = eventProvider.onPaymentCapturing()
 
     @VisibleForTesting
