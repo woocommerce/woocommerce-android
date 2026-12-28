@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.woopos.cardreader.remote
 
-import android.os.Parcelable
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.R
 import com.woocommerce.android.cardreader.CardReaderStore
@@ -27,7 +26,6 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventCons
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.delay
-import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
@@ -54,11 +52,6 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         trackingInfoKeeper.setTransport(CardReaderTransport.WIFI_LAN.value)
         return collectInternal(order, onCaptureStarting).also { track(order, it) }
     }
-
-    suspend fun retryCapture(order: Order, payment: UnconfirmedPayment): Result =
-        capture(order.id, payment).also { track(order, it) }
-
-    suspend fun trackPaidOnServer(order: Order) = track(order, Result.Completed)
 
     private suspend fun track(order: Order, result: Result) {
         when (result) {
@@ -117,11 +110,11 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             ),
         )
 
-        return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)
+        return collectRemotePayment(order, paymentInfo, onCaptureStarting)
     }
 
     private suspend fun collectRemotePayment(
-        orderId: Long,
+        order: Order,
         paymentInfo: PaymentInfo,
         onCaptureStarting: suspend () -> Unit,
     ): Result {
@@ -134,16 +127,7 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
                     (outcome.paymentMethodType ?: PaymentMethodType.UNKNOWN).stringRepresentation
                 )
                 onCaptureStarting()
-                capture(
-                    orderId = orderId,
-                    payment = UnconfirmedPayment(
-                        paymentIntentId = outcome.paymentIntentId,
-                        charge = when (outcome.status) {
-                            "succeeded" -> UnconfirmedPayment.Charge.CHARGED
-                            else -> UnconfirmedPayment.Charge.AUTHORIZED
-                        },
-                    )
-                )
+                capture(order, outcome.paymentIntentId, isCharged = outcome.status == "succeeded")
             }
             is CollectPaymentOutcome.Rejected -> {
                 logger.e(
@@ -204,31 +188,28 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private fun genericFailureMessage(): String =
         resourceProvider.getString(R.string.woopos_remote_payment_failed_generic)
 
-    private suspend fun capture(orderId: Long, payment: UnconfirmedPayment): Result =
-        when (val response = cardReaderStore.capturePaymentIntent(orderId, payment.paymentIntentId)) {
+    private suspend fun capture(order: Order, paymentIntentId: String, isCharged: Boolean): Result =
+        when (val response = cardReaderStore.capturePaymentIntent(order.id, paymentIntentId)) {
             is CapturePaymentResponse.Successful -> Result.Completed
-            is CapturePaymentResponse.Error.MissingOrder,
-            is CapturePaymentResponse.Error.CaptureError -> when (payment.charge) {
-                UnconfirmedPayment.Charge.CHARGED -> unconfirmed(payment, response)
-                UnconfirmedPayment.Charge.AUTHORIZED -> Result.Failed(
-                    message = response.message,
-                    errorDescription = response.describe(),
-                )
+            is CapturePaymentResponse.Error -> {
+                val errorDescription = "capture_failed: ${response::class.java.simpleName} - ${response.message}"
+                when (isCharged || response.mayBeCaptured()) {
+                    true -> Result.Unconfirmed(errorDescription) {
+                        capture(order, paymentIntentId, isCharged).also { track(order, it) }
+                    }
+                    false -> Result.Failed(response.message, errorDescription)
+                }
             }
-            is CapturePaymentResponse.Error.GenericError,
-            is CapturePaymentResponse.Error.ServerError,
-            is CapturePaymentResponse.Error.NetworkError,
-            is CapturePaymentResponse.Error.GatewayError -> unconfirmed(payment, response)
         }
 
-    private fun unconfirmed(payment: UnconfirmedPayment, error: CapturePaymentResponse.Error): Result.Unconfirmed {
-        val errorDescription = error.describe()
-        logger.e("Remote payment not confirmed: $errorDescription")
-        return Result.Unconfirmed(payment, errorDescription)
+    private fun CapturePaymentResponse.Error.mayBeCaptured(): Boolean = when (this) {
+        is CapturePaymentResponse.Error.GenericError,
+        is CapturePaymentResponse.Error.ServerError,
+        is CapturePaymentResponse.Error.NetworkError,
+        is CapturePaymentResponse.Error.GatewayError -> true
+        is CapturePaymentResponse.Error.MissingOrder,
+        is CapturePaymentResponse.Error.CaptureError -> false
     }
-
-    private fun CapturePaymentResponse.Error.describe(): String =
-        "capture_failed: ${this::class.java.simpleName} - $message"
 
     private suspend fun simulatePayment(onCaptureStarting: suspend () -> Unit): Result {
         trackingInfoKeeper.setPaymentMethodType(PaymentMethodType.CARD_PRESENT.stringRepresentation)
@@ -247,21 +228,10 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             val stripeErrorCode: String? = null,
         ) : Result()
 
-        data class Unconfirmed(
-            val payment: UnconfirmedPayment,
+        class Unconfirmed(
             val errorDescription: String,
+            val retryCapture: suspend () -> Result,
         ) : Result()
-    }
-
-    @Parcelize
-    data class UnconfirmedPayment(
-        val paymentIntentId: String,
-        val charge: Charge,
-    ) : Parcelable {
-        enum class Charge {
-            AUTHORIZED,
-            CHARGED,
-        }
     }
 
     private companion object {

@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.home.totals
 
 import android.os.Parcelable
-import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderPaymentFlow.UnconfirmedPayment
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
@@ -107,17 +106,8 @@ sealed class WooPosTotalsViewState : Parcelable {
         val subtitle: String,
         val retryPaymentButtonLabel: String,
         val isReturnToCheckoutButtonVisible: Boolean = false,
-        val outcome: Outcome,
-    ) : WooPosTotalsViewState() {
-        @Parcelize
-        sealed class Outcome : Parcelable {
-            data object NotPaid : Outcome()
-
-            data object Unconfirmed : Outcome()
-
-            data class UnconfirmedRemote(val payment: UnconfirmedPayment) : Outcome()
-        }
-    }
+        val isOutcomeUnknown: Boolean = false,
+    ) : WooPosTotalsViewState()
 
     data class Error(val message: String) : WooPosTotalsViewState()
 

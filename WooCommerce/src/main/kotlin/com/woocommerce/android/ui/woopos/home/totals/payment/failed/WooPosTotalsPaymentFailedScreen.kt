@@ -82,7 +82,6 @@ fun WooPosPaymentFailedScreenPreview() {
                 subtitle = "Unfortunately, this payment has been declined.",
                 retryPaymentButtonLabel = "Try again",
                 isReturnToCheckoutButtonVisible = true,
-                outcome = WooPosTotalsViewState.PaymentFailed.Outcome.NotPaid,
             ),
             onUIEvent = {}
         )

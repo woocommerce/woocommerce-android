@@ -29,7 +29,6 @@ import com.woocommerce.android.ui.woopos.cardreader.WooPosEffectiveReaderStatus
 import com.woocommerce.android.ui.woopos.cardreader.WooPosEffectiveReaderStatusProvider
 import com.woocommerce.android.ui.woopos.cardreader.WooPosIsTapToPayAvailable
 import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderPaymentFlow
-import com.woocommerce.android.ui.woopos.cardreader.remote.WooPosRemoteReaderPaymentFlow.UnconfirmedPayment
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent.NavigationEvent
@@ -161,6 +160,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private var cardReaderPaymentController: CardReaderPaymentController? = null
     private var remotePaymentJob: Job? = null
+    private var retryRemoteCapture: (suspend () -> WooPosRemoteReaderPaymentFlow.Result)? = null
     private var tapToPayConnectJob: Job? = null
     private var paymentAnalyticsJob: Job? = null
     private var activePaymentMode: PaymentMode? = null
@@ -217,11 +217,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private fun isCapturingPayment(state: WooPosTotalsViewState): Boolean =
         activePaymentMode != null && (isCaptureStarting || state is PaymentInProgress)
 
-    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && when (outcome) {
-        PaymentFailed.Outcome.NotPaid -> false
-        PaymentFailed.Outcome.Unconfirmed,
-        is PaymentFailed.Outcome.UnconfirmedRemote -> true
-    }
+    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && isOutcomeUnknown
 
     private fun WooPosTotalsViewState.paymentActivity() = when {
         isPaymentUnconfirmed() -> PaymentActivity.Unconfirmed
@@ -609,10 +605,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun leaveFailedPayment(onStatusCheckFailed: suspend () -> Unit = {}, leave: suspend () -> Unit) {
         if (leaveFailedPaymentJob?.isActive == true) return
-        unconfirmedRemotePayment()?.let {
-            settleUnconfirmedRemotePayment(it, onStatusCheckFailed)
-            return
-        }
+        retryRemoteCapture?.let { return confirmRemotePayment(it, onStatusCheckFailed) }
         val paymentStateWhenLeaving = cardReaderPaymentController?.paymentState?.value
         leaveFailedPaymentJob = viewModelScope.launch {
             val unconfirmedPaymentStatus = fetchUnconfirmedPaymentStatus()
@@ -673,34 +666,15 @@ class WooPosTotalsViewModel @Inject constructor(
         resumeReaderPayment()
     }
 
-    private fun unconfirmedRemotePayment(): UnconfirmedPayment? =
-        ((uiState.value as? PaymentFailed)?.outcome as? PaymentFailed.Outcome.UnconfirmedRemote)?.payment
-
-    private fun settleUnconfirmedRemotePayment(
-        payment: UnconfirmedPayment,
-        onStatusCheckFailed: suspend () -> Unit,
+    private fun confirmRemotePayment(
+        retryCapture: suspend () -> WooPosRemoteReaderPaymentFlow.Result,
+        onStatusCheckFailed: suspend () -> Unit = {},
     ) {
-        if (remotePaymentJob?.isActive == true) return
-        activePaymentMode = PaymentMode.REMOTE
+        if (isPaymentInFlight()) return
         remotePaymentJob = viewModelScope.launch {
-            val orderId = dataState.value.orderId
-            val order = checkNotNull(totalsRepository.getOrderById(orderId))
-            val isStillUnconfirmed = when (fetchServerPaymentStatus()) {
-                UnconfirmedPaymentStatus.PAID -> {
-                    remoteReaderPaymentFlow.trackPaidOnServer(order)
-                    notifyOrderPaidByCard(orderId, cardDetails = null)
-                    false
-                }
-                UnconfirmedPaymentStatus.NOT_PAID -> {
-                    uiState.value = buildPaymentInProgressState()
-                    childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentInProgress)
-                    val result = remoteReaderPaymentFlow.retryCapture(order, payment)
-                    handleRemotePaymentResult(orderId, result)
-                    result is WooPosRemoteReaderPaymentFlow.Result.Unconfirmed
-                }
-                UnconfirmedPaymentStatus.UNKNOWN -> true
-            }
-            if (isStillUnconfirmed) {
+            handleCapturingPaymentState()
+            handleRemotePaymentResult(retryCapture())
+            if (retryRemoteCapture != null) {
                 showPaymentStatusCheckFailedToast()
                 onStatusCheckFailed()
             }
@@ -708,11 +682,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun handleRetryFailedTransactionClicked() {
-        if (isPaymentInFlight()) return
-        unconfirmedRemotePayment()?.let {
-            settleUnconfirmedRemotePayment(it, onStatusCheckFailed = {})
-            return
-        }
+        retryRemoteCapture?.let { return confirmRemotePayment(it) }
         viewModelScope.launch {
             when (activePaymentMode) {
                 PaymentMode.REMOTE -> {
@@ -923,32 +893,34 @@ class WooPosTotalsViewModel @Inject constructor(
                 order = order,
                 onCaptureStarting = { handleCapturingPaymentState() },
             )
-            handleRemotePaymentResult(orderId, result)
+            handleRemotePaymentResult(result)
         }
     }
 
-    private suspend fun handleRemotePaymentResult(orderId: Long, result: WooPosRemoteReaderPaymentFlow.Result) {
+    private suspend fun handleRemotePaymentResult(result: WooPosRemoteReaderPaymentFlow.Result) {
+        retryRemoteCapture = (result as? WooPosRemoteReaderPaymentFlow.Result.Unconfirmed)?.retryCapture
         when (result) {
-            WooPosRemoteReaderPaymentFlow.Result.Completed -> notifyOrderPaidByCard(orderId, cardDetails = null)
-            is WooPosRemoteReaderPaymentFlow.Result.Failed -> showRemotePaymentFailed(
-                PaymentFailed(
-                    title = resourceProvider.getString(R.string.woopos_success_totals_payment_failed_title),
+            WooPosRemoteReaderPaymentFlow.Result.Completed -> {
+                notifyOrderPaidByCard(dataState.value.orderId, cardDetails = null)
+            }
+            is WooPosRemoteReaderPaymentFlow.Result.Failed -> {
+                uiState.value = PaymentFailed(
+                    title = resourceProvider.getString(
+                        R.string.woopos_success_totals_payment_failed_title
+                    ),
                     subtitle = result.message,
-                    retryPaymentButtonLabel = resourceProvider.getString(R.string.woo_pos_payment_failed_try_again),
+                    retryPaymentButtonLabel = resourceProvider.getString(
+                        R.string.woo_pos_payment_failed_try_again
+                    ),
                     isReturnToCheckoutButtonVisible = true,
-                    outcome = PaymentFailed.Outcome.NotPaid,
                 )
-            )
-            is WooPosRemoteReaderPaymentFlow.Result.Unconfirmed -> showRemotePaymentFailed(
-                buildPaymentFailedState(PaymentFlowError.CaptureOutcomeUnknown, isRetryAvailable = true)
-                    .copy(outcome = PaymentFailed.Outcome.UnconfirmedRemote(result.payment))
-            )
+                childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
+            }
+            is WooPosRemoteReaderPaymentFlow.Result.Unconfirmed -> {
+                uiState.value = buildPaymentFailedState(PaymentFlowError.CaptureOutcomeUnknown, isRetryAvailable = true)
+                childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
+            }
         }
-    }
-
-    private suspend fun showRemotePaymentFailed(state: PaymentFailed) {
-        uiState.value = state
-        childrenToParentEventSender.sendToParent(ChildToParentEvent.PaymentFailed)
     }
 
     private fun cancelRemotePaymentAction() {
@@ -957,6 +929,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
         remotePaymentJob?.cancel()
         remotePaymentJob = null
+        retryRemoteCapture = null
     }
 
     private fun listenUpEvents() {
@@ -1216,10 +1189,7 @@ class WooPosTotalsViewModel @Inject constructor(
             subtitle = subtitle,
             retryPaymentButtonLabel = retryButtonLabel,
             isReturnToCheckoutButtonVisible = isRetryAvailable,
-            outcome = when (isOutcomeUnknown) {
-                true -> PaymentFailed.Outcome.Unconfirmed
-                false -> PaymentFailed.Outcome.NotPaid
-            },
+            isOutcomeUnknown = isOutcomeUnknown,
         )
     }
 

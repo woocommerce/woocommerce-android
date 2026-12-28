@@ -34,12 +34,7 @@ class WooPosTotalsViewStateTest {
             checkout(ReaderStatus.Disconnected("")),
             checkout(ReaderStatus.Unavailable),
             WooPosTotalsViewState.PaymentSuccess(""),
-            WooPosTotalsViewState.PaymentFailed(
-                "",
-                "",
-                "",
-                outcome = WooPosTotalsViewState.PaymentFailed.Outcome.NotPaid,
-            ),
+            WooPosTotalsViewState.PaymentFailed("", "", ""),
             WooPosTotalsViewState.Idle,
         ).forEach { state ->
             assertThat(state.isPaymentInProgress).isFalse()

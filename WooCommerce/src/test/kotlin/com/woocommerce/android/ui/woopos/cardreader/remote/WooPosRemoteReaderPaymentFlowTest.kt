@@ -72,11 +72,6 @@ class WooPosRemoteReaderPaymentFlowTest {
         currency = "EUR",
     )
 
-    private val authorizedPayment = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment(
-        paymentIntentId = "pi_123",
-        charge = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment.Charge.AUTHORIZED,
-    )
-
     private fun createFlow(tracker: PaymentsFlowTracker) = WooPosRemoteReaderPaymentFlow(
         cardReaderStore = store,
         remoteReaderSession = session,
@@ -240,12 +235,7 @@ class WooPosRemoteReaderPaymentFlowTest {
         val result = flow.collect(order)
 
         // THEN
-        assertThat(result).isEqualTo(
-            WooPosRemoteReaderPaymentFlow.Result.Unconfirmed(
-                payment = authorizedPayment,
-                errorDescription = "capture_failed: NetworkError - offline",
-            )
-        )
+        assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Unconfirmed::class.java)
         verify(tracker, never()).trackPaymentSucceeded(any())
         verify(tracker).trackPaymentFailed("capture_failed: NetworkError - offline")
     }
@@ -345,15 +335,19 @@ class WooPosRemoteReaderPaymentFlowTest {
     @Test
     fun `given payment was already captured, when capture is retried, then completes without collecting a card again`() = runTest {
         // GIVEN
+        whenever(session.sendCollectPayment(any(), any()))
+            .thenReturn(CollectPaymentOutcome.Success("pi_123", "requires_capture", PaymentMethodType.CARD_PRESENT))
         whenever(store.capturePaymentIntent(order.id, "pi_123"))
+            .thenReturn(CapturePaymentResponse.Error.NetworkError("offline"))
             .thenReturn(CapturePaymentResponse.Successful.PaymentAlreadyCaptured)
+        val unconfirmed = flow.collect(order) as WooPosRemoteReaderPaymentFlow.Result.Unconfirmed
 
         // WHEN
-        val result = flow.retryCapture(order, authorizedPayment)
+        val result = unconfirmed.retryCapture()
 
         // THEN
         assertThat(result).isEqualTo(WooPosRemoteReaderPaymentFlow.Result.Completed)
-        verify(session, never()).sendCollectPayment(any(), any())
+        verify(session).sendCollectPayment(any(), any())
         verify(tracker).trackPaymentSucceeded(order)
     }
 
@@ -371,23 +365,4 @@ class WooPosRemoteReaderPaymentFlowTest {
         // THEN
         assertThat(result).isInstanceOf(WooPosRemoteReaderPaymentFlow.Result.Unconfirmed::class.java)
     }
-
-    @Test
-    fun `given card already charged and store rejects capture again, when capture is retried, then stays unconfirmed`() =
-        runTest {
-            // GIVEN
-            val chargedPayment = authorizedPayment.copy(
-                charge = WooPosRemoteReaderPaymentFlow.UnconfirmedPayment.Charge.CHARGED
-            )
-            whenever(store.capturePaymentIntent(order.id, "pi_123"))
-                .thenReturn(CapturePaymentResponse.Error.CaptureError.Generic("rejected"))
-
-            // WHEN
-            val result = flow.retryCapture(order, chargedPayment)
-
-            // THEN
-            assertThat(result).isEqualTo(
-                WooPosRemoteReaderPaymentFlow.Result.Unconfirmed(chargedPayment, "capture_failed: Generic - rejected")
-            )
-        }
 }
