@@ -39,6 +39,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -68,6 +69,7 @@ class WooPosRefundSubmissionProcessorTest {
     private val cardReaderPaymentControllerFactory: WooPosCardReaderPaymentControllerFactory = mock()
     private val resourceProvider: ResourceProvider = mock()
     private val uiStringParser: UiStringParser = mock()
+    private val unrecordedRefunds: WooPosUnrecordedRefunds = mock()
 
     private val site = SiteModel().apply { id = 1 }
     private val refundAmount = BigDecimal("22.00")
@@ -145,6 +147,7 @@ class WooPosRefundSubmissionProcessorTest {
             uiStringParser = uiStringParser,
             autoLock = mock<WooPosAutoLock>(),
             accessSession = accessSession,
+            unrecordedRefunds = unrecordedRefunds,
         )
     }
 
@@ -164,6 +167,7 @@ class WooPosRefundSubmissionProcessorTest {
             awaitComplete()
         }
 
+        verify(unrecordedRefunds, never()).save(any())
         verify(cardReaderPaymentControllerFactory, never()).createRefund(any(), any(), any())
         verify(refundStore).createItemsRefund(
             site = eq(site),
@@ -394,7 +398,9 @@ class WooPosRefundSubmissionProcessorTest {
 
         verify(controller).start()
         verify(loadPaymentGateway, never()).invoke(any())
-        verify(refundStore).createItemsRefund(
+        val inOrder = inOrder(unrecordedRefunds, refundStore)
+        inOrder.verify(unrecordedRefunds).save(request)
+        inOrder.verify(refundStore).createItemsRefund(
             site = eq(site),
             orderId = eq(request.orderId),
             amount = eq(refundAmount),
@@ -403,6 +409,7 @@ class WooPosRefundSubmissionProcessorTest {
             autoRefund = eq(true),
             items = eq(refundItems)
         )
+        inOrder.verify(unrecordedRefunds).remove(request.orderId)
     }
 
     @Test
@@ -634,6 +641,8 @@ class WooPosRefundSubmissionProcessorTest {
         }
 
         verify(loadPaymentGateway, never()).invoke(any())
+        verify(unrecordedRefunds).save(request)
+        verify(unrecordedRefunds, never()).remove(any())
     }
 
     @Test
