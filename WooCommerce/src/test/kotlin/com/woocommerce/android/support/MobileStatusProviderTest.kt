@@ -742,7 +742,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             woo_pos_receipt_printing: true (remote)
             woo_pos_roles: true (remote)
             woo_pos_scan_to_pay: true (remote)
-            woo_pos_tablet_promo_banner: true (remote)
             woo_qr_code_login: true (remote)
             woo_self_driven_push_notifications_m1: true (remote)
 

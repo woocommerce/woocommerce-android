@@ -3622,10 +3622,6 @@
     <string name="local_notification_woo_pos_survey_current_user_title">How\'s POS working for you?</string>
     <string name="local_notification_woo_pos_survey_current_user_description">Share your experience in a quick 2-minute survey and help us improve.</string>
 
-    <string name="pos_client_side_banner_title">Run WooCommerce POS on tablets</string>
-    <string name="pos_client_side_banner_description">Take in‑person payments with WooCommerce POS. Set up on a tablet and start selling today.</string>
-    <string name="pos_client_side_banner_cta">Learn more</string>
-
     <!--
     First product published congratulatory feature
     -->
@@ -4502,10 +4498,6 @@
     <string name="woopos_orders_confirm_refund_title">Refund %1$s</string>
     <string name="woopos_orders_confirm_refund_message">Are you sure you wish to process the refund of %1$s via %2$s?\n\nThis action cannot be undone.</string>
     <string name="woopos_orders_yes_proceed">Yes, proceed</string>
-    <string name="woopos_refund_discard_changes_title">Discard refund changes?</string>
-    <string name="woopos_refund_discard_changes_message">Changing orders will discard the refund changes you made.</string>
-    <string name="woopos_refund_discard_changes_discard">Discard changes</string>
-    <string name="woopos_refund_discard_changes_dialog_background_content_description">Discard refund changes dialog background</string>
     <string name="woopos_refund_loading_error_title">Failed to load refund items</string>
     <string name="woopos_refund_creating_error_title">Failed to create refund</string>
     <string name="woopos_refund_error_subtitle">Please try again</string>

@@ -45,6 +45,7 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData.CouponInfo
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.home.toolbar.WooPosMenuAvailability
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentFailed
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.PaymentInProgress
 import com.woocommerce.android.ui.woopos.home.totals.WooPosTotalsViewState.Totals
@@ -110,6 +111,7 @@ class WooPosTotalsViewModel @Inject constructor(
     private val remoteReaderPaymentFlow: WooPosRemoteReaderPaymentFlow,
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider,
     private val autoLock: WooPosAutoLock,
+    private val menuAvailability: WooPosMenuAvailability,
     private val accessSession: WooPosAccessSession,
     printReceiptCoordinatorFactory: WooPosPrintReceiptCoordinator.Factory,
     savedState: SavedStateHandle,
@@ -203,10 +205,21 @@ class WooPosTotalsViewModel @Inject constructor(
                 autoLock.onPaymentActivityChanged(paymentOwner, it)
             }
         }
+        viewModelScope.launch {
+            uiState.map { isCapturingPayment(it) || it.isPaymentUnconfirmed() }.distinctUntilChanged().collect {
+                menuAvailability.onAwaitingPaymentResultChanged(it)
+            }
+        }
     }
 
+    // The payment mode is not restored after process death, when no capture is running to wait for.
+    private fun isCapturingPayment(state: WooPosTotalsViewState): Boolean =
+        activePaymentMode != null && (isCaptureStarting || state is PaymentInProgress)
+
+    private fun WooPosTotalsViewState.isPaymentUnconfirmed() = this is PaymentFailed && isOutcomeUnknown
+
     private fun WooPosTotalsViewState.paymentActivity() = when {
-        this is PaymentFailed && isOutcomeUnknown -> PaymentActivity.Unconfirmed
+        isPaymentUnconfirmed() -> PaymentActivity.Unconfirmed
         isTapToPayPayment -> PaymentActivity.TapToPay
         isPaymentInProgress -> PaymentActivity.Collecting
         else -> PaymentActivity.Idle
@@ -589,7 +602,7 @@ class WooPosTotalsViewModel @Inject constructor(
         }
     }
 
-    private fun leaveFailedPayment(leave: suspend () -> Unit) {
+    private fun leaveFailedPayment(onStatusCheckFailed: suspend () -> Unit = {}, leave: suspend () -> Unit) {
         if (leaveFailedPaymentJob?.isActive == true) return
         val paymentStateWhenLeaving = cardReaderPaymentController?.paymentState?.value
         leaveFailedPaymentJob = viewModelScope.launch {
@@ -598,7 +611,10 @@ class WooPosTotalsViewModel @Inject constructor(
             when (unconfirmedPaymentStatus) {
                 UnconfirmedPaymentStatus.PAID -> retryBluetoothFailedTransaction()
                 UnconfirmedPaymentStatus.NOT_PAID -> leave()
-                UnconfirmedPaymentStatus.UNKNOWN -> showPaymentStatusCheckFailedToast()
+                UnconfirmedPaymentStatus.UNKNOWN -> {
+                    showPaymentStatusCheckFailedToast()
+                    onStatusCheckFailed()
+                }
             }
         }
     }
@@ -704,7 +720,11 @@ class WooPosTotalsViewModel @Inject constructor(
                 is PaymentFailed, is PaymentInProgress -> {
                     if (isPaymentInFlight()) return@launch
 
-                    leaveFailedPayment {
+                    leaveFailedPayment(
+                        onStatusCheckFailed = {
+                            childrenToParentEventSender.sendToParent(ChildToParentEvent.ExitPosClicked)
+                        }
+                    ) {
                         if (isTapToPayFlowActive()) {
                             returnToCheckoutAfterTapToPayFailed()
                         } else {
@@ -1156,6 +1176,7 @@ class WooPosTotalsViewModel @Inject constructor(
 
     override fun onCleared() {
         autoLock.onPaymentActivityChanged(paymentOwner, PaymentActivity.Idle)
+        menuAvailability.onAwaitingPaymentResultChanged(isAwaitingResult = false)
         if (isTapToPayFlowActive()) builtInReaderConnector.disconnectInBackground()
         cardReaderPaymentController?.stop()
         cancelRemotePaymentAction()

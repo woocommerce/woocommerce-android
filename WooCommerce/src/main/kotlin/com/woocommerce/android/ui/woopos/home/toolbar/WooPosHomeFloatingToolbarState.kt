@@ -8,6 +8,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 data class WooPosHomeFloatingToolbarState(
     val cardReaderStatus: WooPosCardReaderStatus,
     val menu: Menu,
+    val isMenuEnabled: Boolean = true,
 ) {
     sealed class WooPosCardReaderStatus(@StringRes val title: Int) {
         data object NotConnected : WooPosCardReaderStatus(title = R.string.woopos_reader_disconnected)

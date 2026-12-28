@@ -11,7 +11,12 @@ import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.LogWrapper
 import com.woocommerce.android.cardreader.config.CardReaderConfigFactory
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteSession
+import com.woocommerce.android.cardreader.remote.CardReaderRemoteStoreLocationProvider
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository
+import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository.LocationIdFetchingResult
+import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
+import com.woocommerce.android.ui.payments.cardreader.onboarding.PluginType
 import com.woocommerce.android.ui.payments.cardreader.onboarding.toInPersonPaymentsPluginType
 import com.woocommerce.android.util.CapturePaymentResponseMapper
 import com.woocommerce.android.util.WooLog
@@ -101,7 +106,21 @@ class InPersonPaymentsModule {
         @ApplicationContext context: Context,
         cardReaderManager: CardReaderManager,
         logWrapper: LogWrapper,
-    ): CardReaderRemoteSession = CardReaderRemoteSession(context, cardReaderManager, logWrapper)
+        storeLocationProvider: CardReaderRemoteStoreLocationProvider,
+    ): CardReaderRemoteSession =
+        CardReaderRemoteSession(context, cardReaderManager, logWrapper, storeLocationProvider)
+
+    @Provides
+    fun provideCardReaderRemoteStoreLocationProvider(
+        onboardingChecker: CardReaderOnboardingChecker,
+        locationRepository: CardReaderLocationRepository,
+    ) = CardReaderRemoteStoreLocationProvider {
+        val pluginType = onboardingChecker.getOnboardingState().preferredPlugin ?: PluginType.WOOCOMMERCE_PAYMENTS
+        when (val result = locationRepository.getDefaultLocationId(pluginType)) {
+            is LocationIdFetchingResult.Success -> result.locationId
+            is LocationIdFetchingResult.Error -> null
+        }
+    }
 }
 
 @InstallIn(SingletonComponent::class)
