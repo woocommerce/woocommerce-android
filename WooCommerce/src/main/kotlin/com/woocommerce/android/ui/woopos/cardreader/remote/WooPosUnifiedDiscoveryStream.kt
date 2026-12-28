@@ -163,6 +163,7 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
     ) {
         mutex.withLock {
             val fingerprint = state.fingerprintByServiceName.remove(serviceName) ?: return@withLock
+            if (state.phonesByFingerprint[fingerprint]?.serviceName != serviceName) return@withLock
             state.phonesByFingerprint.remove(fingerprint)
             send(WooPosUnifiedDiscoveryEvent.ReadersFound(state.snapshot()))
         }
