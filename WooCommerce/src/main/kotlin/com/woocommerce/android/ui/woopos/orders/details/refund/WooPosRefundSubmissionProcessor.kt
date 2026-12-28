@@ -209,7 +209,8 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         retryBackendNotificationOnly: Boolean,
     ): Boolean? {
         if (retryBackendNotificationOnly) {
-            return false
+            // For Interac this moves no money: WooPayments links the refund the reader already made to the order.
+            return true
         }
 
         val paymentGatewayResult = loadPaymentGateway(request.order)
@@ -239,15 +240,13 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         if (serverLineItems != null) {
             // Pinning the confirmed total makes the server reject the create when its recomputed
             // total drifted above it (order edited between preview and create) instead of
-            // refunding more than the cashier confirmed. Omitted on backend-only retries: the
-            // card has already been reversed, and a rejection would strand that money behind a
-            // permanently failing retry (WOOMOB-3752 covers reworking that path).
-            val amountOverride = request.refundAmount.takeUnless { retryBackendNotificationOnly }
+            // refunding more than the cashier confirmed. After an Interac card refund, WooPayments
+            // finds the reader's refund by its exact amount, so it has to be the refunded amount.
             WooLog.i(
                 WooLog.T.POS,
                 "WooPosRefund: creating server-computed backend refund " +
                     "orderId=${request.orderId}, " +
-                    "amount=$amountOverride, " +
+                    "amount=${request.refundAmount}, " +
                     "itemCount=${serverLineItems.size}, " +
                     "autoRefund=$shouldAutoRefund, " +
                     "backendOnlyRetry=$retryBackendNotificationOnly"
@@ -258,7 +257,7 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
                 reason = request.refundReason,
                 autoRefund = shouldAutoRefund,
                 restockItems = true,
-                amount = amountOverride,
+                amount = request.refundAmount,
                 items = serverLineItems,
             )
         }
