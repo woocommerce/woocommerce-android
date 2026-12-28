@@ -19,7 +19,10 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
-import androidx.test.espresso.Espresso
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.pressBack
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
@@ -103,7 +106,7 @@ class WooPosApprovalDialogTest {
     }
 
     private fun startClosing() {
-        Espresso.pressBack()
+        onView(isRoot()).inRoot(isDialog()).perform(pressBack())
         composeTestRule.mainClock.advanceTimeBy(HIDE_STARTED_MS)
         assertThat(events).isEmpty()
     }
