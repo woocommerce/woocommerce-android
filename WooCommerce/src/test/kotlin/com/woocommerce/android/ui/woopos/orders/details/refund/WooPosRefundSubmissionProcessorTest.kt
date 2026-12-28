@@ -39,7 +39,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -69,7 +69,6 @@ class WooPosRefundSubmissionProcessorTest {
     private val cardReaderPaymentControllerFactory: WooPosCardReaderPaymentControllerFactory = mock()
     private val resourceProvider: ResourceProvider = mock()
     private val uiStringParser: UiStringParser = mock()
-    private val unrecordedRefunds: WooPosUnrecordedRefunds = mock()
 
     private val site = SiteModel().apply { id = 1 }
     private val refundAmount = BigDecimal("22.00")
@@ -147,7 +146,6 @@ class WooPosRefundSubmissionProcessorTest {
             uiStringParser = uiStringParser,
             autoLock = mock<WooPosAutoLock>(),
             accessSession = accessSession,
-            unrecordedRefunds = unrecordedRefunds,
         )
     }
 
@@ -167,7 +165,6 @@ class WooPosRefundSubmissionProcessorTest {
             awaitComplete()
         }
 
-        verify(unrecordedRefunds, never()).save(any())
         verify(cardReaderPaymentControllerFactory, never()).createRefund(any(), any(), any())
         verify(refundStore).createItemsRefund(
             site = eq(site),
@@ -398,18 +395,15 @@ class WooPosRefundSubmissionProcessorTest {
 
         verify(controller).start()
         verify(loadPaymentGateway, never()).invoke(any())
-        val inOrder = inOrder(unrecordedRefunds, refundStore)
-        inOrder.verify(unrecordedRefunds).save(request)
-        inOrder.verify(refundStore).createItemsRefund(
+        verify(refundStore).createItemsRefund(
             site = eq(site),
-            orderId = eq(request.orderId),
+            orderId = eq(order.id),
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
             autoRefund = eq(true),
             items = eq(refundItems)
         )
-        inOrder.verify(unrecordedRefunds).remove(request.orderId)
     }
 
     @Test
@@ -453,15 +447,17 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN — the store links the reader's refund to the order, which WooPayments finds by
-            // its exact amount.
+            // THEN — the computed create is used, the store links the reader's refund to
+            // the order (autoRefund true), and no amount override is sent:
+            // a rejected override here would strand the already-reversed card refund behind a
+            // permanently failing retry.
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
                 autoRefund = eq(true),
                 restockItems = eq(true),
-                amount = eq(refundAmount),
+                amount = isNull(),
                 items = eq(serverLineItems),
             )
             verify(refundStore, never()).createItemsRefund(
@@ -476,7 +472,7 @@ class WooPosRefundSubmissionProcessorTest {
         }
 
     @Test
-    fun `given backend-only retry with server line items, when submitted, then the refunded amount is sent`() =
+    fun `given backend-only retry with server line items, when submitted, then amount override is omitted`() =
         runTest {
             // GIVEN — the card was already reversed in a previous attempt; only the backend
             // record is being retried.
@@ -502,14 +498,15 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN
+            // THEN — a rejected override would strand the already-reversed card refund behind a
+            // permanently failing retry, so the retry pins nothing and lets the server compute.
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
                 autoRefund = eq(true),
                 restockItems = eq(true),
-                amount = eq(refundAmount),
+                amount = isNull(),
                 items = eq(serverLineItems),
             )
         }
@@ -641,8 +638,6 @@ class WooPosRefundSubmissionProcessorTest {
         }
 
         verify(loadPaymentGateway, never()).invoke(any())
-        verify(unrecordedRefunds).save(request)
-        verify(unrecordedRefunds, never()).remove(any())
     }
 
     @Test

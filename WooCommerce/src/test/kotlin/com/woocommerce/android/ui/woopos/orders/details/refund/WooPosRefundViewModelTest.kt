@@ -93,7 +93,6 @@ class WooPosRefundViewModelTest {
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
     private val loadPaymentMethod: WooPosGetPaymentMethod = mock()
     private val refundSubmissionProcessor: WooPosRefundSubmissionProcessor = mock()
-    private val unrecordedRefunds: WooPosUnrecordedRefunds = mock()
     private val cardReaderFacade: WooPosCardReaderFacade = mock()
     private val readerStatus = MutableStateFlow<CardReaderStatus>(CardReaderStatus.NotConnected())
 
@@ -226,7 +225,6 @@ class WooPosRefundViewModelTest {
             cardReaderFacade = cardReaderFacade,
             coordinator = coordinator,
             accessSession = accessSession,
-            unrecordedRefunds = unrecordedRefunds,
         )
     }
 
@@ -1383,6 +1381,36 @@ class WooPosRefundViewModelTest {
         val error = viewModel.state.value as WooPosRefundState.Error
         assertThat(error.recovery).isEqualTo(WooPosRefundState.Recovery.None)
     }
+
+    @Test
+    fun `given PINs are off and the card was refunded but not recorded, when reopening its order, then it is blocked`() =
+        runTest {
+            // GIVEN
+            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+            whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+            whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+            whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+                flowOf(WooPosRefundSubmissionState.Failure("Backend failed", retryBackendNotificationOnly = true))
+            )
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
+            viewModel.viewModelScope.cancel()
+
+            // WHEN
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+
+            // THEN
+            val error = viewModel.state.value as WooPosRefundState.Error
+            assertThat(error.message).isEqualTo("The card was refunded, but your store wasn't updated.")
+            assertThat(error.recovery).isEqualTo(WooPosRefundState.Recovery.None)
+        }
 
     @Test
     fun `given interac refund requires reader connection, when reader connects, then refund resumes`() =
@@ -2621,12 +2649,11 @@ class WooPosRefundViewModelTest {
             // THEN
             val errorState = viewModel.state.value as WooPosRefundState.Error
             assertThat(errorState.message).isEqualTo("The card was refunded, but your store wasn't updated.")
-            assertThat(errorState.errorType).isEqualTo(WooPosRefundState.Error.ErrorType.StoreNotUpdated)
-            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
+            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
 
     @Test
-    fun `given the card was refunded, when the store rejects with a mapped code, then only the store update can be retried`() =
+    fun `given the card was refunded, when the store rejects with a mapped code, then no reload back into the flow is offered`() =
         runTest {
             // GIVEN
             val refundableItems = listOf(testRefundableItem)
@@ -2666,12 +2693,11 @@ class WooPosRefundViewModelTest {
 
             // THEN
             val errorState = viewModel.state.value as WooPosRefundState.Error
-            assertThat(errorState.errorType).isEqualTo(WooPosRefundState.Error.ErrorType.StoreNotUpdated)
-            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
+            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
 
     @Test
-    fun `given the card was refunded, when the store reports the order is not refundable, then the cashier is told the store was not updated`() =
+    fun `given the card was refunded, when the store reports the order is not refundable, then the cashier is told to record it`() =
         runTest {
             // GIVEN
             val refundableItems = listOf(testRefundableItem)
@@ -2712,8 +2738,7 @@ class WooPosRefundViewModelTest {
             // THEN
             val errorState = viewModel.state.value as WooPosRefundState.Error
             assertThat(errorState.message).isEqualTo("The card was refunded, but your store wasn't updated.")
-            assertThat(errorState.errorType).isEqualTo(WooPosRefundState.Error.ErrorType.StoreNotUpdated)
-            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
+            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
 
     @Test
@@ -2786,7 +2811,7 @@ class WooPosRefundViewModelTest {
     }
 
     @Test
-    fun `given the card was refunded, when the failure claims to be retryable, then only the store update can be retried`() =
+    fun `given the card was refunded, when the failure claims to be retryable, then no recovery is offered`() =
         runTest {
             // GIVEN
             val refundableItems = listOf(testRefundableItem)
@@ -2826,8 +2851,7 @@ class WooPosRefundViewModelTest {
 
             // THEN
             val errorState = viewModel.state.value as WooPosRefundState.Error
-            assertThat(errorState.errorType).isEqualTo(WooPosRefundState.Error.ErrorType.StoreNotUpdated)
-            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
+            assertThat(errorState.recovery).isEqualTo(WooPosRefundState.Recovery.None)
         }
 
     @Test
@@ -3877,153 +3901,5 @@ class WooPosRefundViewModelTest {
             // THEN
             val state = viewModel.state.value as WooPosRefundState.RefundSuccess
             assertThat(state.receiptSentMessage).isNull()
-        }
-
-    private val unrecordedRefund = WooPosUnrecordedRefund(
-        amount = BigDecimal("20.00"),
-        reason = "Damaged box",
-        items = listOf(
-            RefundRequestItem(
-                itemId = 1L,
-                quantity = 1,
-                refundTotal = BigDecimal("20.00"),
-                refundTax = emptyList()
-            )
-        ),
-        serverLineItems = null,
-        refundTotalBefore = BigDecimal("5.00"),
-    )
-    private val orderWithoutTheRefund = testOrder.copy(refundTotal = BigDecimal("5.00"))
-    private val orderWithTheRefund = testOrder.copy(refundTotal = BigDecimal("25.00"))
-
-    private suspend fun givenUnrecordedRefund(orderOnStore: Order) {
-        whenever(unrecordedRefunds.get(testOrderId)).thenReturn(unrecordedRefund)
-        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(orderOnStore))
-        whenever(retrieveOrderRefunds.invoke(any(), any())).thenReturn(Result.success(emptyList()))
-        whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
-    }
-
-    @Test
-    fun `given the store has not recorded a card refund, when the order is opened again, then only the store update is offered`() =
-        runTest {
-            // GIVEN
-            givenUnrecordedRefund(orderWithoutTheRefund)
-            viewModel = createViewModel()
-
-            // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-            advanceUntilIdle()
-
-            // THEN
-            val state = viewModel.state.value as WooPosRefundState.Error
-            assertThat(state.errorType).isEqualTo(WooPosRefundState.Error.ErrorType.StoreNotUpdated)
-            assertThat(state.recovery).isEqualTo(WooPosRefundState.Recovery.Retry)
-        }
-
-    @Test
-    fun `given the store has not recorded a card refund, when retried, then only the saved refund is sent to the store`() =
-        runTest {
-            // GIVEN
-            givenUnrecordedRefund(orderWithoutTheRefund)
-            viewModel = createViewModel()
-            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-            advanceUntilIdle()
-
-            // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
-            advanceUntilIdle()
-
-            // THEN
-            verify(refundSubmissionProcessor).submit(
-                WooPosRefundSubmissionRequest(
-                    order = orderWithoutTheRefund,
-                    refundAmount = unrecordedRefund.amount,
-                    refundReason = unrecordedRefund.reason,
-                    refundItems = unrecordedRefund.items,
-                    cardRefundAlreadySucceeded = true,
-                )
-            )
-            assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.RefundSuccess::class.java)
-        }
-
-    @Test
-    fun `given the store recorded the refund meanwhile, when retried, then it succeeds without a second store update`() =
-        runTest {
-            // GIVEN
-            givenUnrecordedRefund(orderWithoutTheRefund)
-            viewModel = createViewModel()
-            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-            advanceUntilIdle()
-            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(orderWithTheRefund))
-
-            // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
-            advanceUntilIdle()
-
-            // THEN
-            verify(refundSubmissionProcessor, never()).submit(any())
-            verify(unrecordedRefunds).remove(testOrderId)
-            assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.RefundSuccess::class.java)
-        }
-
-    @Test
-    fun `given the order can not be loaded, when the store update is retried, then the same error stays`() = runTest {
-        // GIVEN
-        givenUnrecordedRefund(orderWithoutTheRefund)
-        viewModel = createViewModel()
-        viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-        advanceUntilIdle()
-        val error = viewModel.state.value
-        whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.failure(Exception()))
-
-        // WHEN
-        viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
-        advanceUntilIdle()
-
-        // THEN
-        verify(refundSubmissionProcessor, never()).submit(any())
-        assertThat(viewModel.state.value).isEqualTo(error)
-    }
-
-    @Test
-    fun `given the store recorded the refund meanwhile, when the order is opened again, then the refund is shown as done`() =
-        runTest {
-            // GIVEN
-            givenUnrecordedRefund(orderWithTheRefund)
-            viewModel = createViewModel()
-
-            // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-            advanceUntilIdle()
-
-            // THEN
-            verify(unrecordedRefunds).remove(testOrderId)
-            verify(refundSubmissionProcessor, never()).submit(any())
-            assertThat(viewModel.state.value).isInstanceOf(WooPosRefundState.RefundSuccess::class.java)
-        }
-
-    @Test
-    fun `given POS locks while the order is checked, when the store update is retried, then the same error stays`() =
-        runTest {
-            // GIVEN
-            protectSession()
-            coordinator.approveRefund(testOrderId, accessSession)
-            givenUnrecordedRefund(orderWithoutTheRefund)
-            viewModel = createViewModel()
-            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
-            advanceUntilIdle()
-            val error = viewModel.state.value
-            whenever(ordersDataSource.refreshOrderById(testOrderId)).doSuspendableAnswer {
-                whenever(accessSession.approvalScope()).thenReturn(null)
-                Result.success(orderWithoutTheRefund)
-            }
-
-            // WHEN
-            viewModel.onUIEvent(WooPosRefundUIEvent.RetryCreateRefund)
-            advanceUntilIdle()
-
-            // THEN
-            verify(refundSubmissionProcessor, never()).submit(any())
-            assertThat(viewModel.state.value).isEqualTo(error)
         }
 }
