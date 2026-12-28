@@ -65,7 +65,6 @@ class RefundSummaryViewModel @Inject constructor(
     private val currencyFormatter: CurrencyFormatter,
     private val gatewayStore: WCGatewayStore,
     private val refundStore: WCRefundStore,
-    private val refundVerifier: RefundVerifier,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val refreshProductsSignal: RefreshProductsSignal,
     private val parameterRepository: ParameterRepository,
@@ -75,7 +74,7 @@ class RefundSummaryViewModel @Inject constructor(
     companion object {
         private const val REFUND_METHOD_MANUAL = "manual"
         private const val REFUND_POST_PAYMENT_ERROR_CODE = "woocommerce_refund_post_payment_error"
-        private const val KEY_REFUND_ATTEMPT = "refund_attempt"
+        private const val KEY_INTERAC_CARD_REFUNDED = "interac_card_refunded"
     }
 
     private val navArgs: RefundSummaryFragmentArgs by savedStateHandle.navArgs()
@@ -116,10 +115,10 @@ class RefundSummaryViewModel @Inject constructor(
         }
 
     private var cardType = PaymentMethodType.CARD_PRESENT
-    private var refundAttempt: RefundAttempt
-        get() = savedState[KEY_REFUND_ATTEMPT] ?: RefundAttempt()
+    private var isInteracCardRefunded: Boolean
+        get() = savedState[KEY_INTERAC_CARD_REFUNDED] ?: false
         set(value) {
-            savedState[KEY_REFUND_ATTEMPT] = value
+            savedState[KEY_INTERAC_CARD_REFUNDED] = value
         }
     private var refundJob: Job? = null
     val isRefundInProgress: Boolean
@@ -168,7 +167,6 @@ class RefundSummaryViewModel @Inject constructor(
                     refundSummaryState = refundSummaryState.copy(
                         isFormEnabled = false
                     )
-                    if (!isSafeToRefund(order)) return@launch
                     analyticsTrackerWrapper.track(
                         REFUND_CREATE,
                         mapOf(
@@ -180,7 +178,7 @@ class RefundSummaryViewModel @Inject constructor(
                             AnalyticsTracker.KEY_REFUND_FLOW to refundFlowAnalyticsValue
                         )
                     )
-                    if (refundAttempt.isCardRefunded) {
+                    if (isInteracCardRefunded) {
                         submitRefund()
                     } else if (isInteracRefund()) {
                         triggerEvent(NavigateToCardReaderScreen(order.id, refundSummaryState.refundAmount!!))
@@ -236,7 +234,7 @@ class RefundSummaryViewModel @Inject constructor(
             } else {
                 enrichRefundMethodWithCardDetails(order, paymentGateway.title.ifBlank { paymentGateway.methodTitle })
             }
-        } else if (refundAttempt.isCardRefunded) {
+        } else if (isInteracCardRefunded) {
             // The process was recreated, so the store update that had disabled the form isn't running anymore.
             refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
         }
@@ -292,76 +290,35 @@ class RefundSummaryViewModel @Inject constructor(
         }
     }
 
-    fun onInteracCardRefunded() {
-        refundAttempt = refundAttempt.copy(isCardRefunded = true)
-        refundSummaryState = refundSummaryState.copy(isFormEnabled = false)
-        refundJob = launch { submitRefund() }
-    }
-
-    /**
-     * An Interac card is refunded by the reader before the store knows about it. Before the first attempt, remembers
-     * the refunds the order already has. Before a retry, checks that the refund didn't reach the store after all.
-     */
-    private suspend fun isSafeToRefund(order: Order): Boolean {
-        if (!isInteracRefund()) return true
-        if (refundAttempt.knownRefundIds != null) return isRefundMissingOnStore(order)
-
-        return refundVerifier.fetchRefundIds(order.id)
-            .onSuccess { refundAttempt = refundAttempt.copy(knownRefundIds = it) }
-            .onFailure { onRefundCheckFailed() }
-            .isSuccess
-    }
-
-    private suspend fun isRefundMissingOnStore(order: Order): Boolean {
-        val knownRefundIds = refundAttempt.knownRefundIds ?: return true
-        refundVerifier.findNewRefund(order.id, knownRefundIds, navArgs.refundAmount.toBigDecimal())
-            .onSuccess { refund ->
-                if (refund == null) return true
-                onRefundCompleted(order, refund.id)
-            }
-            .onFailure { onRefundCheckFailed() }
-        return false
-    }
-
-    private fun onRefundCheckFailed() {
-        val message = if (refundAttempt.isCardRefunded) {
-            R.string.card_reader_interac_refund_store_not_updated
-        } else {
-            R.string.order_refunds_check_failed
-        }
-        triggerEvent(ShowSnackbar(message))
-        refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
-    }
-
     /* This method does the actual refund in case of non-interac refund. In case of Interac refund, the actual
    refund happens on the client-side and this method updates the WCPay backend about the refund success status and
    does not process the refund itself.
 
    For non-Interac refund -> Process the refund (Entire refund logic lives in the backend)
    For Interac refund -> Update the backend of the successful refund. The actual refund happens on the client-side */
+    fun refund() {
+        isInteracCardRefunded = true
+        refundSummaryState = refundSummaryState.copy(isFormEnabled = false)
+        refundJob = launch { submitRefund() }
+    }
+
     private suspend fun submitRefund() {
         triggerUIMessageIfRefundIsInterac()
         val order = order.await()
         val result = initiateRefund(order)
         if (result.isError) {
             trackRefundError(order, result)
-            if (isRefundSentOrderUpdateFailed(result)) {
-                triggerEvent(ShowRefundSentOrderUpdateFailed)
-            } else if (isRefundMissingOnStore(order)) {
-                triggerUIMessage(result)
+            triggerUIMessage(result)
+            if (!isRefundSentOrderUpdateFailed(result)) {
                 refundSummaryState = refundSummaryState.copy(isFormEnabled = true)
             }
         } else {
-            onRefundCompleted(order, result.model?.id)
+            trackRefundSuccess(order, result)
+            updateRefundSummaryStateWithOrderNote(order)
+            notifyRefundedProductsStockChanged()
+            triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_successful))
+            triggerEvent(Exit)
         }
-    }
-
-    private suspend fun onRefundCompleted(order: Order, refundId: Long?) {
-        trackRefundSuccess(order, refundId)
-        updateRefundSummaryStateWithOrderNote(order)
-        notifyRefundedProductsStockChanged()
-        triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_successful))
-        triggerEvent(Exit)
     }
 
     /**
@@ -428,6 +385,7 @@ class RefundSummaryViewModel @Inject constructor(
         val storeRejectionMessage = result.error.message.storeMessageFor(result.error.apiErrorCode)
         when {
             isInteracRefund() -> triggerEvent(ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated))
+            isRefundSentOrderUpdateFailed(result) -> triggerEvent(ShowRefundSentOrderUpdateFailed)
             storeRejectionMessage != null -> triggerEvent(ShowUiStringSnackbar(UiStringText(storeRejectionMessage)))
             else -> triggerEvent(ShowSnackbar(R.string.order_refunds_amount_refund_error))
         }
@@ -436,12 +394,12 @@ class RefundSummaryViewModel @Inject constructor(
     private fun isRefundSentOrderUpdateFailed(result: WooResult<WCRefundModel>) =
         !isInteracRefund() && result.error.apiErrorCode == REFUND_POST_PAYMENT_ERROR_CODE
 
-    private fun trackRefundSuccess(order: Order, refundId: Long?) {
+    private fun trackRefundSuccess(order: Order, result: WooResult<WCRefundModel>) {
         analyticsTrackerWrapper.track(
             REFUND_CREATE_SUCCESS,
             mapOf(
                 AnalyticsTracker.KEY_ORDER_ID to order.id,
-                AnalyticsTracker.KEY_ID to refundId,
+                AnalyticsTracker.KEY_ID to result.model?.id,
                 AnalyticsTracker.KEY_REFUND_FLOW to refundFlowAnalyticsValue
             )
         )
@@ -480,7 +438,7 @@ class RefundSummaryViewModel @Inject constructor(
         AnalyticsTracker.KEY_ERROR_DESC to exception.error.message
     )
 
-    private fun isInteracRefund() = refundAttempt.isCardRefunded || cardType == PaymentMethodType.INTERAC_PRESENT
+    private fun isInteracRefund() = isInteracCardRefunded || cardType == PaymentMethodType.INTERAC_PRESENT
 
     @Parcelize
     data class RefundSummaryViewState(
@@ -497,16 +455,6 @@ class RefundSummaryViewModel @Inject constructor(
         val isSubmitButtonEnabled: Boolean
             get() = isFormEnabled == true && !isSummaryTextTooLong && !isFetchingCardData
     }
-
-    /**
-     * @property knownRefundIds refunds the order had before an Interac refund, null until they are fetched.
-     * @property isCardRefunded the reader refunded the Interac card, so only the store is left to update.
-     */
-    @Parcelize
-    private data class RefundAttempt(
-        val knownRefundIds: List<Long>? = null,
-        val isCardRefunded: Boolean = false,
-    ) : Parcelable
 
     data class NavigateToCardReaderScreen(val orderId: Long, val refundAmount: BigDecimal) : IssueRefundEvent()
     data object ShowRefundSentOrderUpdateFailed : IssueRefundEvent()
