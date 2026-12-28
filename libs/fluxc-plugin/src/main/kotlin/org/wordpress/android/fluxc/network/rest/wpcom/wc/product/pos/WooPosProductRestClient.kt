@@ -23,22 +23,17 @@ class WooPosProductRestClient @Inject constructor(
     private val wooNetwork: WooNetwork,
 ) {
     companion object {
-        // Only the fields POS reads. Every extra field makes the catalog file and sync responses bigger.
-        // Any field added here must also be in the CATALOG_* lists below, on both platforms.
-        internal const val PRODUCT_FIELDS = "id,name,sku,global_unique_id,type,price,downloadable," +
-            "images,attributes,parent_id,status,description,short_description"
-
-        internal const val VARIATIONS_FIELDS = "id,parent_id,description,sku,global_unique_id,status,price," +
-            "attributes,image,downloadable,name,type"
-
+        // The full catalog and the incremental sync must request the same fields. Each sync replaces whole database
+        // rows, so a field missing from one of them would be reset to its default value.
+        //
         // The server keeps one catalog file per exact pair of field strings, so these must match the iOS app's
         // character for character (POSCatalogSyncRemote.CatalogFields). Otherwise a store using POS on both
         // platforms generates and stores the catalog twice. Keep them sorted, and change both apps together.
-        internal const val CATALOG_PRODUCT_FIELDS = "attributes,description,downloadable,global_unique_id,id," +
+        private const val PRODUCT_FIELDS = "attributes,description,downloadable,global_unique_id,id," +
             "images,manage_stock,name,parent_id,price,short_description,sku,status,stock_quantity,stock_status," +
             "type,variations"
 
-        internal const val CATALOG_VARIATION_FIELDS = "attributes,description,downloadable,global_unique_id,id," +
+        private const val VARIATION_FIELDS = "attributes,description,downloadable,global_unique_id,id," +
             "image,manage_stock,name,parent_id,price,sku,status,stock_quantity,stock_status,type"
 
         private val SECONDS_PER_HOUR = 1.hours.inWholeSeconds
@@ -94,7 +89,7 @@ class WooPosProductRestClient @Inject constructor(
         val params = buildBaseParams(
             pageSize = pageSize,
             page = page,
-            fields = VARIATIONS_FIELDS,
+            fields = VARIATION_FIELDS,
             modifiedAfter = modifiedAfter?.let { adjustUtcToSiteLocalTime(it, site.timezone) },
             posProductsOnly = posProductsOnly
         )
@@ -123,8 +118,8 @@ class WooPosProductRestClient @Inject constructor(
     ): WooResult<WooPosGenerateCatalogResponse> {
         val url = WOOCOMMERCE.catalog.create.pathPosV1
         val params = mutableMapOf(
-            "_product_fields" to CATALOG_PRODUCT_FIELDS,
-            "_variation_fields" to CATALOG_VARIATION_FIELDS
+            "_product_fields" to PRODUCT_FIELDS,
+            "_variation_fields" to VARIATION_FIELDS
         )
         if (force) {
             params["force"] = "true"
