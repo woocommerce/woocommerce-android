@@ -209,7 +209,8 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         retryBackendNotificationOnly: Boolean,
     ): Boolean? {
         if (retryBackendNotificationOnly) {
-            // For Interac this moves no money: WooPayments links the refund the reader already made to the order.
+            // The card was already refunded on the reader (e.g. Interac), so this doesn't refund it again:
+            // WooPayments finds the reader's refund and links it to the order.
             return true
         }
 
