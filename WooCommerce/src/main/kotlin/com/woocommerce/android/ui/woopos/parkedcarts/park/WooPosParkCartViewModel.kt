@@ -10,7 +10,6 @@ import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
-import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -28,7 +27,6 @@ class WooPosParkCartViewModel @Inject constructor(
     private val repository: WooPosParkedCartsRepository,
     private val childrenToParentEventSender: WooPosChildrenToParentEventSender,
     private val analyticsTracker: WooPosAnalyticsTracker,
-    private val formatPrice: WooPosFormatPrice,
     private val resourceProvider: ResourceProvider,
 ) : ViewModel() {
     private var request: WooPosParkCartRequest? = null
@@ -46,20 +44,7 @@ class WooPosParkCartViewModel @Inject constructor(
     fun start(request: WooPosParkCartRequest) {
         if (this.request != null) return
         this.request = request
-        viewModelScope.launch {
-            _state.value = WooPosParkCartState(
-                itemCountText = resourceProvider.getQuantityString(
-                    quantity = request.itemCount,
-                    default = R.string.woopos_parked_carts_item_count_multiple,
-                    zero = R.string.woopos_parked_carts_item_count_multiple,
-                    one = R.string.woopos_parked_carts_item_count,
-                ),
-                totalText = request.heldOrder?.let { formatPrice(it.total) },
-                name = "",
-                isParking = false,
-                errorMessage = null,
-            )
-        }
+        _state.value = WooPosParkCartState(name = "", isParking = false, errorMessage = null)
     }
 
     fun onUIEvent(event: WooPosParkCartUIEvent) {

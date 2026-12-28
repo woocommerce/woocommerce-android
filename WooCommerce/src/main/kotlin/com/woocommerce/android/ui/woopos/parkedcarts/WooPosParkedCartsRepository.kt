@@ -35,9 +35,6 @@ class WooPosParkedCartsRepository @Inject constructor(
     private val orderUpdateStore: OrderUpdateStore,
     private val clock: Clock,
 ) {
-    private val _parkedCount = MutableStateFlow<Int?>(null)
-    val parkedCount: StateFlow<Int?> = _parkedCount.asStateFlow()
-
     private val _removingCartIds = MutableStateFlow<Set<Long>>(emptySet())
 
     /** Carts whose resume is being finished on the store: they can't be resumed or deleted again until it ends. */
@@ -73,7 +70,6 @@ class WooPosParkedCartsRepository @Inject constructor(
         if (heldOrder?.status == Order.Status.Pending) {
             trashHeldOrder(site, heldOrder.id)
         }
-        _parkedCount.update { count -> count?.plus(1) }
         return Result.success(Unit)
     }
 
@@ -97,7 +93,6 @@ class WooPosParkedCartsRepository @Inject constructor(
                 .mapNotNull { (order, meta) -> WooPosParkedCart.from(order, meta) }
                 .sortedByDescending { it.parkedAt }
         }
-        _parkedCount.value = carts.size
         return Result.success(carts)
     }
 
@@ -116,14 +111,11 @@ class WooPosParkedCartsRepository @Inject constructor(
 
     /**
      * Deletes the parked cart only if its order is still one, as it may have been resumed or paid on another device
-     * since the list loaded. An order that is no longer parked leaves the count like a deleted one.
+     * since the list loaded.
      */
     suspend fun deleteIfStillParked(orderId: Long): Result<DeleteOutcome> {
         val stillParked = checkStillParked(orderId).getOrElse { return Result.failure(it) }
-        if (!stillParked) {
-            onNoLongerParked()
-            return Result.success(DeleteOutcome.NO_LONGER_PARKED)
-        }
+        if (!stillParked) return Result.success(DeleteOutcome.NO_LONGER_PARKED)
         return delete(orderId)
     }
 
@@ -135,21 +127,13 @@ class WooPosParkedCartsRepository @Inject constructor(
         if (error != null && !isOrderNotFound(error.original, error.apiErrorCode)) {
             return Result.failure(Exception("[${error.type}] ${error.message}"))
         }
-        decrementCount()
         return Result.success(if (error == null) DeleteOutcome.DELETED else DeleteOutcome.NO_LONGER_PARKED)
     }
-
-    /** The order left the parked carts elsewhere, so the count drops as if it was deleted here. */
-    fun onNoLongerParked() = decrementCount()
 
     // Direct REST reports a missing order as HTTP 404. The Jetpack tunnel may wrap it in another status, so only
     // WooCommerce's error code says the order is gone.
     private fun isOrderNotFound(type: GenericErrorType?, apiErrorCode: String?) =
         type == GenericErrorType.NOT_FOUND || apiErrorCode == ORDER_INVALID_ID_CODE
-
-    private fun decrementCount() {
-        _parkedCount.update { count -> count?.let { (it - 1).coerceAtLeast(0) } }
-    }
 
     private fun parkedCartMeta(snapshot: WooPosParkedCartSnapshot, name: String?): List<WCMetaData> {
         val parkedAt = DateTimeFormatter.ISO_INSTANT.format(Instant.now(clock).truncatedTo(ChronoUnit.SECONDS))

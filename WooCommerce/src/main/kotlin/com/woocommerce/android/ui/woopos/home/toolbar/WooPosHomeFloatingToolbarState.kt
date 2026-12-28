@@ -46,8 +46,7 @@ data class WooPosHomeFloatingToolbarState(
             )
             data object Orders : MenuItem(R.string.woopos_orders_title, R.drawable.ic_description_filled_24dp)
 
-            // The count is null until the parked carts are first loaded.
-            data class ParkedCarts(val count: Int?) : MenuItem(
+            data object ParkedCarts : MenuItem(
                 R.string.woopos_parked_carts_list_title,
                 R.drawable.ic_shopping_cart,
             )

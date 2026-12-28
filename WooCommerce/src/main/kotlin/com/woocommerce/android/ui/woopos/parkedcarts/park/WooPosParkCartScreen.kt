@@ -96,35 +96,10 @@ private fun ParkCartContent(
             .padding(horizontal = WooPosSpacing.Medium.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        WooPosText(
-            text = state.itemCountText,
-            style = WooPosTypography.BodyLarge,
-            color = WooPosTheme.colors.onSurfaceVariantHighest,
-            textAlign = TextAlign.Center,
-        )
-        state.totalText?.let { total ->
-            Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
-            WooPosText(
-                text = total,
-                style = WooPosTypography.Heading,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(WooPosSpacing.XLarge.value))
-
-        WooPosText(
-            text = stringResource(R.string.woopos_parked_carts_park_name_label),
-            style = WooPosTypography.BodyMedium,
-            color = WooPosTheme.colors.onSurfaceVariantHighest,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(WooPosSpacing.Small.value))
         WooPosInputField(
             value = state.name,
             onValueChange = onNameChanged,
-            label = stringResource(R.string.woopos_parked_carts_park_name_placeholder),
+            label = stringResource(R.string.woopos_parked_carts_park_name_label),
             modifier = Modifier.focusRequester(rememberAutoFocusRequester()),
             textStyle = WooPosTypography.Heading,
             textColor = MaterialTheme.colorScheme.onSurface,
@@ -163,8 +138,6 @@ fun WooPosParkCartScreenPreview() {
     WooPosTheme {
         WooPosParkCartScreen(
             state = WooPosParkCartState(
-                itemCountText = "3 items",
-                totalText = "$9.99",
                 name = "",
                 isParking = false,
                 errorMessage = null,
@@ -182,8 +155,6 @@ fun WooPosParkCartScreenErrorPreview() {
     WooPosTheme {
         WooPosParkCartScreen(
             state = WooPosParkCartState(
-                itemCountText = "1 item",
-                totalText = null,
                 name = "Sam",
                 isParking = false,
                 errorMessage = "Couldn't save this cart. Check your connection and try again.",
@@ -201,8 +172,6 @@ fun WooPosParkCartScreenParkingPreview() {
     WooPosTheme {
         WooPosParkCartScreen(
             state = WooPosParkCartState(
-                itemCountText = "3 items",
-                totalText = "$9.99",
                 name = "Sam, blue jacket",
                 isParking = true,
                 errorMessage = null,
