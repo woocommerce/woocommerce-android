@@ -215,7 +215,7 @@ internal class PaymentManager(
         paymentIntent: PaymentIntent
     ): PaymentIntent {
         emit(ProcessingPayment)
-        if (paymentInfo.terminalPaymentPreparation == PaymentInfo.TerminalPaymentPreparation.NONE) {
+        if (!paymentInfo.collectsCardSeparately) {
             return processPaymentWithoutPreparation(paymentIntent)
         }
 
@@ -448,3 +448,8 @@ internal class PaymentManager(
 }
 
 internal data class PaymentDataImpl(val paymentIntent: PaymentIntent) : PaymentData
+
+// WooPayments stores in Canada and Australia may need to prepare Interac and eftpos payments on the server,
+// so every card there is collected in a separate step before confirmation.
+internal val PaymentInfo.collectsCardSeparately: Boolean
+    get() = terminalPaymentPreparation != PaymentInfo.TerminalPaymentPreparation.NONE

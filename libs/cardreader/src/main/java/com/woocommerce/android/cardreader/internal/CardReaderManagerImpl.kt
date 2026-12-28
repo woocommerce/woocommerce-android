@@ -18,6 +18,7 @@ import com.woocommerce.android.cardreader.internal.connection.TerminalListenerIm
 import com.woocommerce.android.cardreader.internal.firmware.SoftwareUpdateManager
 import com.woocommerce.android.cardreader.internal.payments.InteracRefundManager
 import com.woocommerce.android.cardreader.internal.payments.PaymentManager
+import com.woocommerce.android.cardreader.internal.payments.collectsCardSeparately
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus
@@ -147,11 +148,9 @@ internal class CardReaderManagerImpl(
 
     override suspend fun collectPayment(paymentInfo: PaymentInfo): Flow<CardPaymentStatus> {
         resetBluetoothDisplayMessage()
-        // WooPayments stores in Canada and Australia may need to prepare Interac and eftpos payments on the server,
-        // so PaymentManager collects every card there in a separate step and reports it itself.
-        val collectsCardSeparately =
-            paymentInfo.terminalPaymentPreparation != PaymentInfo.TerminalPaymentPreparation.NONE
-        val cardCollectedEvents = if (collectsCardSeparately) emptyFlow() else terminalListener.cardCollectedEvents
+        // PaymentManager reports the card itself when it collects it separately.
+        val cardCollectedEvents =
+            if (paymentInfo.collectsCardSeparately) emptyFlow() else terminalListener.cardCollectedEvents
         return paymentManager.acceptPayment(paymentInfo).withReaderEvents(cardCollectedEvents)
     }
 
