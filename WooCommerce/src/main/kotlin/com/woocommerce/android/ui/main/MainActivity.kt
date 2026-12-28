@@ -510,7 +510,7 @@ class MainActivity :
     private fun handleIncomingImages() {
         viewModel.handleIncomingImages(
             intent?.takeIf { WooPosActivity.isImageShare(it) }?.clipData?.let {
-                (0 until it.itemCount).map { index -> it.getItemAt(index).uri.toString() }
+                (0 until it.itemCount).mapNotNull { index -> it.getItemAt(index).uri?.toString() }
             }
         )
     }
