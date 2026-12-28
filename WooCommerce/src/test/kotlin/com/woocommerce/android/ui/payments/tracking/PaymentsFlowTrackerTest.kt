@@ -123,8 +123,10 @@ class PaymentsFlowTrackerTest : BaseUnitTest() {
             provider
         )
         // WHEN
+        tracker.onCardCollected()
         tracker.onPaymentCapturing()
         // THEN
+        verify(provider).onCardCollected()
         verify(provider).onPaymentCapturing()
     }
 
