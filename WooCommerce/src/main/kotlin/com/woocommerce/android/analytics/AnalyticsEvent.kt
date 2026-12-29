@@ -912,7 +912,6 @@ enum class AnalyticsEvent(override val siteless: Boolean = false) : IAnalyticsEv
     JETPACK_SETUP_SYNCHRONIZATION_COMPLETED,
 
     // -- Other
-    UNFULFILLED_ORDERS_LOADED,
     TOP_EARNER_PRODUCT_TAPPED,
 
     // -- Media picker
