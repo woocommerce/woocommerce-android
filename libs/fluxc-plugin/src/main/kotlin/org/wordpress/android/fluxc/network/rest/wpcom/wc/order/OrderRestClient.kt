@@ -578,26 +578,32 @@ class OrderRestClient @Inject constructor(
     suspend fun updateBillingAddress(
         orderToUpdate: OrderEntity,
         site: SiteModel,
-        billing: Billing
+        billing: Billing,
+        customerId: Long? = null
     ) =
-        updateOrder(orderToUpdate, site, mapOf("billing" to billing))
+        updateOrder(orderToUpdate, site, mapOf("billing" to billing).plusCustomerId(customerId))
 
     suspend fun updateShippingAddress(
         orderToUpdate: OrderEntity,
         site: SiteModel,
-        shipping: Shipping
+        shipping: Shipping,
+        customerId: Long? = null
     ) =
-        updateOrder(orderToUpdate, site, mapOf("shipping" to shipping))
+        updateOrder(orderToUpdate, site, mapOf("shipping" to shipping).plusCustomerId(customerId))
 
     suspend fun updateBothOrderAddresses(
         orderToUpdate: OrderEntity,
         site: SiteModel,
         shipping: Shipping,
-        billing: Billing
+        billing: Billing,
+        customerId: Long? = null
     ) = updateOrder(
         orderToUpdate, site,
-        mapOf("shipping" to shipping, "billing" to billing)
+        mapOf("shipping" to shipping, "billing" to billing).plusCustomerId(customerId)
     )
+
+    private fun Map<String, Any>.plusCustomerId(customerId: Long?) =
+        if (customerId != null) plus("customer_id" to customerId) else this
 
     /**
      * Makes a GET call to `/wp-json/wc/v3/orders/<id>/notes` retrieving a list of notes for the
