@@ -18,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.R
@@ -149,10 +148,9 @@ private fun CompactOrderSummaryRow(
             text = order.totalPrice,
             style = WooTheme.text.bodyLarge.regular,
             color = WooTheme.colors.surface.onDefault,
-            textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.align(Alignment.End),
         )
     }
 }

@@ -401,7 +401,7 @@ class WooPosRefundSubmissionProcessorTest {
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }
@@ -430,7 +430,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -447,15 +447,15 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN — the computed create is used, the gateway is not asked to refund again
-            // because the reader already did (autoRefund false), and no amount override is sent:
+            // THEN — the computed create is used, the store links the reader's refund to
+            // the order (autoRefund true), and no amount override is sent:
             // a rejected override here would strand the already-reversed card refund behind a
             // permanently failing retry.
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
                 amount = isNull(),
                 items = eq(serverLineItems),
@@ -482,7 +482,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -504,7 +504,7 @@ class WooPosRefundSubmissionProcessorTest {
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
                 amount = isNull(),
                 items = eq(serverLineItems),
@@ -659,7 +659,7 @@ class WooPosRefundSubmissionProcessorTest {
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }

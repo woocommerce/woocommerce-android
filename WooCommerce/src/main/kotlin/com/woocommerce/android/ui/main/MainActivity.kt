@@ -1476,6 +1476,7 @@ class MainActivity :
         navHostFragment: NavHostFragment?,
         launchedFromNotification: Boolean,
         startPaymentsFlow: Boolean,
+        orderReceivedAt: Long,
     ) {
         if (launchedFromNotification) {
             binding.bottomNav.currentPosition = ORDERS
@@ -1491,7 +1492,8 @@ class MainActivity :
             val bundle = OrderDetailFragmentArgs(
                 orderId = orderId,
                 allOrderIds = allOrderIds.toLongArray(),
-                startPaymentFlow = startPaymentsFlow
+                startPaymentFlow = startPaymentsFlow,
+                orderReceivedAt = orderReceivedAt
             ).toBundle()
             navController.navigate(
                 R.id.orderDetailFragment,

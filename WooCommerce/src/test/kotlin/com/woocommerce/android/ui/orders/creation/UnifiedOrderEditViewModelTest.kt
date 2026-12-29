@@ -43,6 +43,7 @@ import com.woocommerce.android.ui.orders.creation.taxes.rates.GetTaxRatePercenta
 import com.woocommerce.android.ui.orders.creation.taxes.rates.setting.GetAutoTaxRateSetting
 import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHelper
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
 import com.woocommerce.android.ui.products.OrderCreationProductRestrictions
 import com.woocommerce.android.ui.products.ParameterRepository
@@ -113,10 +114,11 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
     private lateinit var getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue
     protected lateinit var feedbackRepository: FeedbackRepository
     protected lateinit var fetchProductByIdentifier: FetchProductByIdentifier
-    private lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
+    protected lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
     protected lateinit var isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported
     protected lateinit var isStoreCurrencyMatch: IsStoreCurrencyMatch
     protected lateinit var getDeletedOrderItems: GetDeletedOrderItems
+    protected val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock()
 
     protected val defaultOrderValue = Order.getEmptyOrder(Date(), Date()).copy(id = 123)
 
@@ -2393,6 +2395,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
             isCurrencyQueryParamSupported = isCurrencyQueryParamSupported,
             isStoreCurrencyMatch = isStoreCurrencyMatch,
             getDeletedOrderItems = getDeletedOrderItems,
+            orderFetchChecker = orderFetchChecker,
         )
     }
 

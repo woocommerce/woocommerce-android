@@ -26,6 +26,7 @@ sealed class OrderCreateEditNavigationTarget : Event() {
         val orderId: Long,
         val startPaymentFlow: Boolean,
         val isTablet: Boolean = false,
+        val orderReceivedAt: Long = -1L,
     ) : OrderCreateEditNavigationTarget()
     data class EditShipping(val currentShippingLine: ShippingLine?, val orderCurrency: String? = null) :
         OrderCreateEditNavigationTarget()

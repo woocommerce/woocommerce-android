@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.payments.refunds
 
+import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
@@ -23,6 +24,7 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowUiStringSnackb
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -65,7 +67,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
     }
 
     private val selectedSite: SelectedSite = mock()
-    private val networkStatus: NetworkStatus = mock()
+    private val networkStatus: NetworkStatus = mock { on { isConnected() } doReturn true }
     private val orderDetailRepository: OrderDetailRepository = mock()
     private val gatewayStore: WCGatewayStore = mock()
     private val refundStore: WCRefundStore = mock()
@@ -102,17 +104,24 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
     private lateinit var viewModel: RefundSummaryViewModel
 
-    private fun initViewModel(refundItems: Array<RefundItem> = emptyArray(), isServerComputed: Boolean = false) {
+    private lateinit var savedStateHandle: SavedStateHandle
+
+    private fun initViewModel(
+        refundItems: Array<RefundItem> = emptyArray(),
+        isServerComputed: Boolean = false,
+        savedStateHandle: SavedStateHandle = RefundSummaryFragmentArgs(
+            orderId = ORDER_ID,
+            refundAmount = "10",
+            refundItems = refundItems,
+            isServerComputed = isServerComputed
+        ).toSavedStateHandle()
+    ) {
+        this.savedStateHandle = savedStateHandle
         whenever(selectedSite.get()).thenReturn(SiteModel())
         whenever(currencyFormatter.buildBigDecimalFormatter(any())).thenReturn { "" }
 
         viewModel = RefundSummaryViewModel(
-            savedStateHandle = RefundSummaryFragmentArgs(
-                orderId = ORDER_ID,
-                refundAmount = "10",
-                refundItems = refundItems,
-                isServerComputed = isServerComputed
-            ).toSavedStateHandle(),
+            savedStateHandle = savedStateHandle,
             selectedSite = selectedSite,
             orderDetailRepository = orderDetailRepository,
             paymentChargeRepository = paymentChargeRepository,
@@ -364,7 +373,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             assertThat(events.any()).isNotEqualTo(
                 MultiLiveEvent.Event.ShowSnackbar(
@@ -419,7 +428,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
             assertThat(events[1]).isEqualTo(
                 MultiLiveEvent.Event.ShowSnackbar(
-                    R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed
+                    R.string.card_reader_interac_refund_store_not_updated
                 )
             )
         }
@@ -466,11 +475,11 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             assertThat(events.any()).isNotEqualTo(
                 MultiLiveEvent.Event.ShowSnackbar(
-                    R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed
+                    R.string.card_reader_interac_refund_store_not_updated
                 )
             )
         }
@@ -517,9 +526,9 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
-            assertThat(events.firstOrNull()).isEqualTo(
+            assertThat(events.last()).isEqualTo(
                 MultiLiveEvent.Event.ShowSnackbar(
                     R.string.order_refunds_amount_refund_error
                 )
@@ -876,7 +885,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             )
 
             initViewModel(refundItems = arrayOf(refundedItem, notRefundedItem))
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             verify(refreshProductsSignal).notifyProductsChanged(listOf(refundedProductId))
         }
@@ -918,7 +927,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
             // WHEN
             initViewModel(refundItems = arrayOf(item))
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             val itemsCaptor = argumentCaptor<List<RefundRequestItem>>()
@@ -956,7 +965,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             assertThat(events).contains(ShowUiStringSnackbar(UiStringText(STORE_REJECTION_MESSAGE)))
@@ -983,7 +992,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             assertThat(events).contains(ShowSnackbar(R.string.order_refunds_amount_refund_error))
@@ -1002,7 +1011,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             assertThat(events).contains(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
@@ -1122,7 +1131,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
             // THEN
             assertThat(events).contains(
-                ShowSnackbar(R.string.card_reader_interac_refund_notifying_backend_about_successful_refund_failed)
+                ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated)
             )
             assertThat(events).doesNotContain(RefundSummaryViewModel.ShowRefundSentOrderUpdateFailed)
         }
@@ -1138,7 +1147,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             initViewModel()
             val events = mutableListOf<MultiLiveEvent.Event>()
             viewModel.event.observeForever { events.add(it) }
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // WHEN
             viewModel.onRefundSentOrderUpdateFailedAcknowledged()
@@ -1170,7 +1179,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             refundItems = arrayOf(givenProductItem(quantity = 2), givenShippingItem()),
             isServerComputed = true
         )
-        viewModel.refund()
+        viewModel.onRefundConfirmed(true)
 
         // THEN
         verify(refundStore).createComputedItemsRefund(
@@ -1233,7 +1242,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
             // WHEN
             initViewModel(refundItems = arrayOf(item), isServerComputed = true)
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             val itemsCaptor = argumentCaptor<List<RefundRequestItem>>()
@@ -1264,7 +1273,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
             // WHEN
             initViewModel(refundItems = arrayOf(givenProductItem(quantity = 1)), isServerComputed = false)
-            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
 
             // THEN
             verify(refundStore).createItemsRefund(any(), any(), anyOrNull(), any(), any(), any(), any())
@@ -1284,7 +1293,7 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
 
         // WHEN
         initViewModel(refundItems = arrayOf(givenProductItem(quantity = 1)), isServerComputed = true)
-        viewModel.refund()
+        viewModel.onRefundConfirmed(true)
 
         // THEN
         verify(analyticsTrackerWrapper).track(
@@ -1296,6 +1305,116 @@ class RefundSummaryViewModelTest : BaseUnitTest() {
             )
         )
     }
+
+    @Test
+    fun `given card refunded but store update failed, when refund confirmed again, then only store is updated`() =
+        testBlocking {
+            // GIVEN
+            givenOrder(cardType = "interac_present")
+            givenRefundResult(refundTimeoutResult())
+            initViewModel()
+            val events = collectEvents()
+            viewModel.onRefundConfirmed(true)
+            viewModel.refund()
+            assertThat(events).contains(ShowSnackbar(R.string.card_reader_interac_refund_store_not_updated))
+            assertThat(isSubmitButtonEnabled()).isTrue()
+            givenRefundResult(WooResult(createRefundModel()))
+
+            // WHEN
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            assertThat(events.filterIsInstance<RefundSummaryViewModel.NavigateToCardReaderScreen>()).hasSize(1)
+            verifyStoreRefundRequests(2)
+            assertThat(events.last()).isEqualTo(MultiLiveEvent.Event.Exit)
+        }
+
+    @Test
+    fun `given reader refund was cancelled, when refund confirmed again, then reader is opened again`() = testBlocking {
+        // GIVEN
+        givenOrder(cardType = "interac_present")
+        initViewModel()
+        val events = collectEvents()
+        viewModel.onRefundConfirmed(true)
+
+        // WHEN
+        viewModel.onRefundConfirmed(true)
+
+        // THEN
+        assertThat(events.filterIsInstance<RefundSummaryViewModel.NavigateToCardReaderScreen>()).hasSize(2)
+        verifyStoreRefundRequests(0)
+    }
+
+    @Test
+    fun `given card refunded, when store is being updated, then submit is disabled and refund is in progress`() =
+        testBlocking {
+            // GIVEN
+            givenOrder(cardType = "interac_present")
+            val storeResponse = CompletableDeferred<WooResult<WCRefundModel>>()
+            whenever(refundStore.createItemsRefund(any(), any(), anyOrNull(), any(), any(), any(), any()))
+                .doSuspendableAnswer { storeResponse.await() }
+            initViewModel()
+            viewModel.onRefundConfirmed(true)
+
+            // WHEN
+            viewModel.refund()
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            assertThat(isSubmitButtonEnabled()).isFalse()
+            assertThat(viewModel.isRefundInProgress).isTrue()
+            verifyStoreRefundRequests(1)
+        }
+
+    @Test
+    fun `given process recreated while store was being updated, when refund confirmed, then only store is updated`() =
+        testBlocking {
+            // GIVEN
+            givenOrder(cardType = "interac_present")
+            whenever(refundStore.createItemsRefund(any(), any(), anyOrNull(), any(), any(), any(), any()))
+                .doSuspendableAnswer { awaitCancellation() }
+            initViewModel()
+            viewModel.onRefundConfirmed(true)
+            viewModel.refund()
+            assertThat(isSubmitButtonEnabled()).isFalse()
+            initViewModel(savedStateHandle = savedStateHandle)
+            assertThat(isSubmitButtonEnabled()).isTrue()
+            val events = collectEvents()
+            givenRefundResult(WooResult(createRefundModel()))
+
+            // WHEN
+            viewModel.onRefundConfirmed(true)
+
+            // THEN
+            assertThat(events.filterIsInstance<RefundSummaryViewModel.NavigateToCardReaderScreen>()).isEmpty()
+            assertThat(events.last()).isEqualTo(MultiLiveEvent.Event.Exit)
+            verifyStoreRefundRequests(2)
+        }
+
+    private suspend fun givenOrder(cardType: String) {
+        val order = createTestOrder(paymentMethod = "cod")
+        whenever(orderDetailRepository.getOrderById(ORDER_ID)).thenReturn(order)
+        whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment("charge_id")).thenReturn(
+            PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success(
+                cardBrand = "visa",
+                cardLast4 = "1234",
+                paymentMethodType = cardType
+            )
+        )
+    }
+
+    private fun collectEvents() = mutableListOf<MultiLiveEvent.Event>().also { events ->
+        viewModel.event.observeForever { events.add(it) }
+    }
+
+    private fun isSubmitButtonEnabled() = viewModel.refundSummaryStateLiveData.liveData.value?.isSubmitButtonEnabled
+
+    private suspend fun verifyStoreRefundRequests(count: Int) {
+        verify(refundStore, times(count)).createItemsRefund(any(), any(), anyOrNull(), any(), any(), any(), any())
+    }
+
+    private fun refundTimeoutResult() =
+        WooResult<WCRefundModel>(WooError(WooErrorType.TIMEOUT, BaseRequest.GenericErrorType.TIMEOUT))
 
     private suspend fun givenComputedRefundResult(result: WooResult<WCRefundModel>) {
         whenever(

@@ -209,7 +209,9 @@ class WooPosRefundSubmissionProcessor @Inject constructor(
         retryBackendNotificationOnly: Boolean,
     ): Boolean? {
         if (retryBackendNotificationOnly) {
-            return false
+            // The card was already refunded on the reader (e.g. Interac), so this doesn't refund it again:
+            // WooPayments finds the reader's refund and links it to the order.
+            return true
         }
 
         val paymentGatewayResult = loadPaymentGateway(request.order)
