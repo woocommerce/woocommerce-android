@@ -16,7 +16,6 @@ data class WooFoundation(
 )
 
 object WooFoundationDefaults {
-    val text: WooTypography = DefaultWooTypography
     val spacing: WooSpacing = DefaultWooSpacing
     val padding: WooPadding = DefaultWooPadding
     val radius: WooRadius = DefaultWooRadius
@@ -26,13 +25,16 @@ object WooFoundationDefaults {
     @Composable
     fun foundation(useDarkTheme: Boolean = isSystemInDarkTheme()): WooFoundation = WooFoundation(
         colors = colors(useDarkTheme = useDarkTheme),
-        text = text,
+        text = text(),
         spacing = spacing,
         padding = padding,
         radius = radius,
         iconSize = iconSize,
         stroke = stroke,
     )
+
+    @Composable
+    fun text(): WooTypography = wooTypography()
 
     @Composable
     fun colors(useDarkTheme: Boolean): WooColors = wooColors(useDarkTheme = useDarkTheme)

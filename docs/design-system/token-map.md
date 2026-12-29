@@ -354,26 +354,29 @@ names are camelCase.
 Android default font is the approved runtime equivalent. Most regular weights use `Weight`, but
 `Display-Large` and `Body-Small` use `Weight-Regular`. Most strong weights use `Weight-Strong`, but
 `Display-Large` uses
-`Weight-Extra-Emphasized`. Displayed tracking values may be rounded in docs; implementation should
-preserve source-backed values.
+`Weight-Extra-Emphasized`.
+
+Tracking is an intentional exception to the source values: `figma-export.json` has negative tracking for
+every role, but Android uses `0sp`. Since Android 15, negative letter spacing cuts off the last letters of
+Arabic text.
 
 | Android API | Size | Line height | Tracking | Weights | Material projection | Status | Notes |
 | --- | ---: | ---: | ---: | --- | --- | --- | --- |
-| `WooTheme.text.displayLarge` | `56sp` | `64sp` | `-0.41sp` | regular / medium / bold | `displayLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.displayMedium` | `48sp` | `52sp` | `-0.41sp` | regular / medium / bold | `displayMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.displaySmall` | `36sp` | `44sp` | `-0.41sp` | regular / medium / bold | `displaySmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.headlineLarge` | `34sp` | `40sp` | `-1.40sp` | regular / medium / bold | `headlineLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.headlineMedium` | `28sp` | `36sp` | `-0.41sp` | regular / medium / bold | `headlineMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.headlineSmall` | `24sp` | `32sp` | `-1.00sp` | regular / medium / bold | `headlineSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.titleLarge` | `20sp` | `28sp` | `-0.41sp` | regular / medium / bold | `titleLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.titleMedium` | `17sp` | `20sp` | `-0.41sp` | regular / medium / bold | `titleMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.titleSmall` | `14sp` | `16sp` | `-0.41sp` | regular / medium / bold | `titleSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.bodyLarge` | `17sp` | `24sp` | `-0.41sp` | regular / medium / bold | `bodyLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.bodyMedium` | `15sp` | `20sp` | `-0.41sp` | regular / medium / bold | `bodyMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.bodySmall` | `13sp` | `16sp` | `-0.41sp` | regular / medium / bold | `bodySmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.labelLarge` | `16sp` | `24sp` | `-0.41sp` | regular / medium / bold | `labelLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.labelMedium` | `14sp` | `20sp` | `-0.41sp` | regular / medium / bold | `labelMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
-| `WooTheme.text.labelSmall` | `10sp` | `14sp` | `-0.07sp` | regular / medium / bold | `labelSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.displayLarge` | `56sp` | `64sp` | `0sp` | regular / medium / bold | `displayLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.displayMedium` | `48sp` | `52sp` | `0sp` | regular / medium / bold | `displayMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.displaySmall` | `36sp` | `44sp` | `0sp` | regular / medium / bold | `displaySmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.headlineLarge` | `34sp` | `40sp` | `0sp` | regular / medium / bold | `headlineLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.headlineMedium` | `28sp` | `36sp` | `0sp` | regular / medium / bold | `headlineMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.headlineSmall` | `24sp` | `32sp` | `0sp` | regular / medium / bold | `headlineSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.titleLarge` | `20sp` | `28sp` | `0sp` | regular / medium / bold | `titleLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.titleMedium` | `17sp` | `20sp` | `0sp` | regular / medium / bold | `titleMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.titleSmall` | `14sp` | `16sp` | `0sp` | regular / medium / bold | `titleSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.bodyLarge` | `17sp` | `24sp` | `0sp` | regular / medium / bold | `bodyLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.bodyMedium` | `15sp` | `20sp` | `0sp` | regular / medium / bold | `bodyMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.bodySmall` | `13sp` | `16sp` | `0sp` | regular / medium / bold | `bodySmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.labelLarge` | `16sp` | `24sp` | `0sp` | regular / medium / bold | `labelLarge.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.labelMedium` | `14sp` | `20sp` | `0sp` | regular / medium / bold | `labelMedium.regular` | production | Source-backed role using the DS runtime font-family decision. |
+| `WooTheme.text.labelSmall` | `10sp` | `14sp` | `0sp` | regular / medium / bold | `labelSmall.regular` | production | Source-backed role using the DS runtime font-family decision. |
 
 ## Spacing And Padding
 
