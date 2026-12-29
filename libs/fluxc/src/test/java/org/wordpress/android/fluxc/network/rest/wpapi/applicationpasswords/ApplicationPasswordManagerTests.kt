@@ -970,13 +970,6 @@ class ApplicationPasswordManagerTests {
             .thenReturn(ApplicationPasswordCreationPayload(error))
     }
 
-    companion object {
-        private const val REQUEST_PATH = "products"
-        private const val VALIDATION_TTL_MS = 10_000L
-        private const val INITIAL_COOLDOWN_MS = 10_000L
-        private const val MAX_COOLDOWN_MS = 60 * 60 * 1_000L
-    }
-
     @Test
     fun `given the keystore fails, when we ask for a password, then return a failure that can be retried`() = runTest {
         whenever(applicationPasswordsStore.getCredentials(testSite))
@@ -1010,5 +1003,12 @@ class ApplicationPasswordManagerTests {
             assertIs<WPAPINetworkError>(error).errorCode
         )
         assertEquals("", error.message)
+    }
+
+    companion object {
+        private const val REQUEST_PATH = "products"
+        private const val VALIDATION_TTL_MS = 10_000L
+        private const val INITIAL_COOLDOWN_MS = 10_000L
+        private const val MAX_COOLDOWN_MS = 60 * 60 * 1_000L
     }
 }
