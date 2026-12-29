@@ -8,7 +8,6 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
-import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -254,34 +253,6 @@ class OrderUpdateStoreTest {
         verify(ordersDaoDecorator).insertOrUpdateOrder(argThat {
             shippingFirstName == UPDATED_SHIPPING_FIRST_NAME
         }, any())
-    }
-
-    @Test
-    fun `given customer ID 0, when addresses are updated, then the local order loses its account too`() = runBlocking {
-        val updates = mutableListOf<OrderEntity>()
-        val order = initialOrder.copy(customerId = 5L)
-        setUp {
-            orderRestClient = mock {
-                on { updateBothOrderAddresses(order, site, emptyShippingDto, emptyBillingDto, 0L) } doReturn
-                        RemoteOrderPayload.Updating(order, site)
-            }
-            whenever(ordersDaoDecorator.getOrder(TEST_REMOTE_ORDER_ID, TEST_LOCAL_SITE_ID)).thenReturn(order)
-            whenever(ordersDaoDecorator.updateLocalOrder(any(), any(), any())).doAnswer {
-                @Suppress("UNCHECKED_CAST")
-                updates += (it.arguments[2] as OrderEntity.() -> OrderEntity).invoke(order)
-            }
-        }
-
-        sut.updateBothOrderAddresses(
-                orderId = order.orderId,
-                localSiteId = site.localId(),
-                shippingAddress = emptyShipping,
-                billingAddress = emptyBilling,
-                customerId = 0L
-        ).toList()
-
-        assertThat(updates.single().customerId).isEqualTo(0L)
-        assertThat(updates.single().shippingFirstName).isEmpty()
     }
 
     @Test

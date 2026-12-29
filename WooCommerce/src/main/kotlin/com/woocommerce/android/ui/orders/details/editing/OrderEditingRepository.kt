@@ -27,29 +27,25 @@ class OrderEditingRepository @Inject constructor(
 
     suspend fun updateOrderAddress(
         orderId: Long,
-        orderAddress: OrderAddress,
-        customerId: Long? = null
+        orderAddress: OrderAddress
     ): Flow<WCOrderStore.UpdateOrderResult> {
         return orderUpdateStore.updateOrderAddress(
             orderId,
             selectedSite.get().localId(),
-            orderAddress,
-            customerId
+            orderAddress
         )
     }
 
     suspend fun updateBothOrderAddresses(
         remoteOrderId: Long,
         shippingAddress: OrderAddress.Shipping,
-        billingAddress: OrderAddress.Billing,
-        customerId: Long? = null
+        billingAddress: OrderAddress.Billing
     ): Flow<WCOrderStore.UpdateOrderResult> {
         return orderUpdateStore.updateBothOrderAddresses(
             remoteOrderId,
             selectedSite.get().localId(),
             shippingAddress,
-            billingAddress,
-            customerId
+            billingAddress
         )
     }
 }

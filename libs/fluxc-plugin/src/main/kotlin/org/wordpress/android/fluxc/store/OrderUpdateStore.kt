@@ -77,38 +77,23 @@ class OrderUpdateStore @Inject internal constructor(
         }
     }
 
-    /**
-     * @param customerId the customer account to set together with the address, 0 to make it a guest order, or null to
-     * keep the current one.
-     */
     fun updateOrderAddress(
         orderId: Long,
         localSiteId: LocalId,
-        newAddress: OrderAddress,
-        customerId: Long? = null
+        newAddress: OrderAddress
     ): Flow<UpdateOrderResult> {
         return coroutineEngine.flowWithDefaultContext(T.API, this, "updateOrderAddress") {
             takeWhenOrderDataAcquired(orderId, localSiteId) { initialOrder, site ->
-                updateLocalOrderAddress(initialOrder, newAddress, customerId)
+                updateLocalOrderAddress(initialOrder, newAddress)
                 emit(UpdateOrderResult.OptimisticUpdateResult(OnOrderChanged()))
 
                 when (newAddress) {
                     is Billing -> {
-                        val payload = wcOrderRestClient.updateBillingAddress(
-                            initialOrder,
-                            site,
-                            newAddress.toDto(),
-                            customerId
-                        )
+                        val payload = wcOrderRestClient.updateBillingAddress(initialOrder, site, newAddress.toDto())
                         emitRemoteUpdateContainingBillingAddress(payload, initialOrder, newAddress)
                     }
                     is Shipping -> {
-                        val payload = wcOrderRestClient.updateShippingAddress(
-                            initialOrder,
-                            site,
-                            newAddress.toDto(),
-                            customerId
-                        )
+                        val payload = wcOrderRestClient.updateShippingAddress(initialOrder, site, newAddress.toDto())
                         emitRemoteUpdateResultOrRevertOnError(payload, initialOrder)
                     }
                 }
@@ -116,31 +101,25 @@ class OrderUpdateStore @Inject internal constructor(
         }
     }
 
-    /**
-     * @param customerId see [updateOrderAddress]
-     */
     fun updateBothOrderAddresses(
         orderId: Long,
         localSiteId: LocalId,
         shippingAddress: Shipping,
-        billingAddress: Billing,
-        customerId: Long? = null
+        billingAddress: Billing
     ): Flow<UpdateOrderResult> {
         return coroutineEngine.flowWithDefaultContext(T.API, this, "updateBothOrderAddresses") {
             takeWhenOrderDataAcquired(orderId, localSiteId) { initialOrder, site ->
                 updateBothLocalOrderAddresses(
                     initialOrder,
                     shippingAddress,
-                    billingAddress,
-                    customerId
+                    billingAddress
                 ).let { emit(UpdateOrderResult.OptimisticUpdateResult(OnOrderChanged())) }
 
                 wcOrderRestClient.updateBothOrderAddresses(
                     initialOrder,
                     site,
                     shippingAddress.toDto(),
-                    billingAddress.toDto(),
-                    customerId
+                    billingAddress.toDto()
                 ).let { emitRemoteUpdateContainingBillingAddress(it, initialOrder, billingAddress) }
             }
         }
@@ -324,28 +303,22 @@ class OrderUpdateStore @Inject internal constructor(
 
     private suspend fun updateLocalOrderAddress(
         initialOrder: OrderEntity,
-        newAddress: OrderAddress,
-        customerId: Long?
+        newAddress: OrderAddress
     ) = ordersDaoDecorator.updateLocalOrder(initialOrder.orderId, initialOrder.localSiteId) {
         when (newAddress) {
             is Billing -> updateLocalBillingAddress(newAddress)
             is Shipping -> updateLocalShippingAddress(newAddress)
-        }.updateLocalCustomer(customerId)
+        }
     }
 
     private suspend fun updateBothLocalOrderAddresses(
         initialOrder: OrderEntity,
         shippingAddress: Shipping,
-        billingAddress: Billing,
-        customerId: Long?
+        billingAddress: Billing
     ) = ordersDaoDecorator.updateLocalOrder(initialOrder.orderId, initialOrder.localSiteId) {
         updateLocalShippingAddress(shippingAddress)
-            .updateLocalBillingAddress(billingAddress)
-            .updateLocalCustomer(customerId)
+        updateLocalBillingAddress(billingAddress)
     }
-
-    private fun OrderEntity.updateLocalCustomer(newCustomerId: Long?): OrderEntity =
-        if (newCustomerId != null) copy(customerId = newCustomerId) else this
 
     private fun OrderEntity.updateLocalShippingAddress(newAddress: OrderAddress): OrderEntity {
         return copy(

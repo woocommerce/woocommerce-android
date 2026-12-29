@@ -11,7 +11,6 @@ import com.woocommerce.android.model.GetLocations
 import com.woocommerce.android.model.Location
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.tools.SelectedSite
-import com.woocommerce.android.ui.orders.customeraccount.ObserveCustomerAccountDescription
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.StateSpinnerStatus.DISABLED
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.StateSpinnerStatus.HAVING_LOCATIONS
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.StateSpinnerStatus.RAW_VALUE
@@ -23,7 +22,6 @@ import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import com.woocommerce.android.viewmodel.combineWith
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.wordpress.android.fluxc.store.WCDataStore
@@ -38,7 +36,6 @@ class AddressViewModel @Inject constructor(
     private val dataStore: WCDataStore,
     private val getLocations: GetLocations,
     private val featureFlagRepository: FeatureFlagRepository,
-    private val observeCustomerAccountDescription: ObserveCustomerAccountDescription,
 ) : ScopedViewModel(savedState) {
     /**
      * Saving more data than necessary into the SavedState has associated risks which were not known at the time this
@@ -65,19 +62,11 @@ class AddressViewModel @Inject constructor(
     }
 
     private var hasStarted = false
-    private var customerAccountJob: Job? = null
     private var initialState = emptyMap<AddressType, Address>()
 
     val isAnyAddressEdited: LiveData<Boolean> = viewStateData.liveData.map { viewState ->
         viewState.addressSelectionStates.isNotEmpty() &&
             viewState.addressSelectionStates.mapValues { it.value.address } != initialState
-    }
-
-    /**
-     * Waits for the address to be loaded, because the address is always saved together with the removal.
-     */
-    val shouldRemoveCustomerAccount: LiveData<Boolean> = viewStateData.liveData.map { viewState ->
-        viewState.isCustomerAccountRemoved && viewState.addressSelectionStates.isNotEmpty()
     }
 
     val isDifferentShippingAddressChecked: LiveData<Boolean> =
@@ -98,24 +87,13 @@ class AddressViewModel @Inject constructor(
      * search and back) we don't want this method to be called again, otherwise the ViewModel will replace the newly
      * selected country or state with the previously saved values.
      */
-    fun start(initialState: Map<AddressType, Address>, customerId: Long = 0L) {
+    fun start(initialState: Map<AddressType, Address>) {
         if (hasStarted) {
             return
         }
         hasStarted = true
         this.initialState = initialState
         initialize(initialState)
-        if (customerId > 0L) {
-            customerAccountJob = launch {
-                observeCustomerAccountDescription(customerId).collect {
-                    viewState = viewState.copy(customerAccountDescription = it)
-                }
-            }
-        }
-    }
-
-    fun onRemoveCustomerAccountClicked() {
-        viewState = viewState.copy(isCustomerAccountRemoved = true)
     }
 
     private fun initialize(initialState: Map<AddressType, Address>) {
@@ -133,16 +111,16 @@ class AddressViewModel @Inject constructor(
                 dataStore.fetchCountriesAndStates(selectedSite.get())
                 viewState = viewState.copy(isLoading = false)
             }
-            // Suspends, so it can't run inside copy(): changes made to the view state in the meantime would be lost
-            val addressSelectionStates = initialState.mapValues { initialSingleAddressState ->
-                AddressSelectionState(
-                    address = initialSingleAddressState.value,
-                    stateSpinnerStatus = getStateSpinnerStatus(
-                        initialSingleAddressState.value.country.code
+            viewState = viewState.copy(
+                addressSelectionStates = initialState.mapValues { initialSingleAddressState ->
+                    AddressSelectionState(
+                        address = initialSingleAddressState.value,
+                        stateSpinnerStatus = getStateSpinnerStatus(
+                            initialSingleAddressState.value.country.code
+                        )
                     )
-                )
-            }
-            viewState = viewState.copy(addressSelectionStates = addressSelectionStates)
+                }
+            )
         }
     }
 
@@ -159,7 +137,6 @@ class AddressViewModel @Inject constructor(
      */
     fun onScreenDetached() {
         hasStarted = false
-        customerAccountJob?.cancel()
         viewState = defaultViewState()
     }
 
@@ -303,8 +280,6 @@ class AddressViewModel @Inject constructor(
 
     @Parcelize
     data class ViewState(
-        val customerAccountDescription: String? = null,
-        val isCustomerAccountRemoved: Boolean = false,
         val addressSelectionStates: Map<AddressType, AddressSelectionState> = emptyMap(),
         val isLoading: Boolean = false,
         val isBetterCustomerSearchEnabled: Boolean = FeatureFlag.BETTER_CUSTOMER_SEARCH_M2.localValue,

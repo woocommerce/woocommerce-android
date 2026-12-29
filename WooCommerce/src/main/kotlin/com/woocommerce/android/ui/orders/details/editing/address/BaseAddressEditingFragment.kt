@@ -3,10 +3,6 @@ package com.woocommerce.android.ui.orders.details.editing.address
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.isVisible
 import androidx.core.view.updateMargins
 import androidx.fragment.app.viewModels
@@ -20,10 +16,8 @@ import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Location
 import com.woocommerce.android.model.UiDimen
-import com.woocommerce.android.ui.compose.theme.WooTheme
 import com.woocommerce.android.ui.orders.creation.views.bindEditFields
 import com.woocommerce.android.ui.orders.creation.views.update
-import com.woocommerce.android.ui.orders.customeraccount.CustomerAccountRow
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentDirections
 import com.woocommerce.android.ui.orders.details.editing.BaseOrderEditingFragment
 import com.woocommerce.android.ui.searchfilter.SearchFilterItem
@@ -45,7 +39,6 @@ abstract class BaseAddressEditingFragment :
     private val addressViewModel by viewModels<AddressViewModel>()
 
     abstract val storedAddress: Address
-    abstract val customerId: Long
     abstract val addressType: AddressViewModel.AddressType
     abstract fun onViewBound(binding: FragmentBaseEditAddressBinding)
 
@@ -64,16 +57,10 @@ abstract class BaseAddressEditingFragment :
             ?.address
             ?: Address.EMPTY
 
-    protected val shouldRemoveCustomerAccount: Boolean
-        get() = addressViewModel.shouldRemoveCustomerAccount.value ?: false
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentBaseEditAddressBinding.bind(view)
         setupToolbar()
-        if (customerId > 0L) {
-            binding.form.root.addView(createCustomerAccountView(), 0)
-        }
         replicateAddressSwitch = SwitchMaterial(requireContext())
         _binding?.form?.root?.addView(replicateAddressSwitch)
         replicateAddressSwitch.apply {
@@ -99,27 +86,12 @@ abstract class BaseAddressEditingFragment :
         }
 
         addressViewModel.start(
-            initialState = mapOf(addressType to storedAddress),
-            customerId = customerId
+            mapOf(addressType to storedAddress)
         )
 
         setupObservers()
         setupResultHandlers()
         onViewBound(binding)
-    }
-
-    private fun createCustomerAccountView() = ComposeView(requireContext()).apply {
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent {
-            val viewState by addressViewModel.viewStateData.liveData.observeAsState()
-            WooTheme {
-                CustomerAccountRow(
-                    accountDescription = viewState?.customerAccountDescription
-                        ?.takeIf { viewState?.isCustomerAccountRemoved != true },
-                    onRemoveClicked = addressViewModel::onRemoveCustomerAccountClicked,
-                )
-            }
-        }
     }
 
     private fun setupToolbar() {
@@ -139,7 +111,7 @@ abstract class BaseAddressEditingFragment :
     }
 
     override fun hasChanges() =
-        (addressDraft != storedAddress) || replicateAddressSwitch.isChecked || shouldRemoveCustomerAccount
+        (addressDraft != storedAddress) || replicateAddressSwitch.isChecked
 
     override fun onStop() {
         sharedViewModel.onReplicateAddressSwitchChanged(false)
@@ -204,12 +176,9 @@ abstract class BaseAddressEditingFragment :
         }
 
         sharedViewModel.viewStateData.liveData.combineWith(
-            addressViewModel.isAnyAddressEdited,
-            addressViewModel.shouldRemoveCustomerAccount
-        ) { sharedViewState, isAddressEdited, shouldRemoveCustomerAccount ->
-            isAddressEdited == true ||
-                sharedViewState?.replicateBothAddressesToggleActivated == true ||
-                shouldRemoveCustomerAccount == true
+            addressViewModel.isAnyAddressEdited
+        ) { sharedViewState, isAddressEdited ->
+            (isAddressEdited ?: false) || (sharedViewState?.replicateBothAddressesToggleActivated ?: false)
         }.observe(viewLifecycleOwner) { shouldShowDoneButton ->
             doneMenuItem?.isVisible = shouldShowDoneButton
         }
