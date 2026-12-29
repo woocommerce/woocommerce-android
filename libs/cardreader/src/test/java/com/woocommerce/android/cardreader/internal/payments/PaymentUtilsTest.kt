@@ -228,9 +228,25 @@ class PaymentUtilsTest : CardReaderBaseUnitTest() {
         assertThat(result).isEqualTo(1050)
     }
 
+    @Test
+    fun `given negative fraction digits currency, when converting to smallest unit, then zero fraction digits used`() {
+        val xtsResult = paymentUtils.convertToSmallestCurrencyUnit(
+            BigDecimal("10.50"),
+            NEGATIVE_FRACTION_DIGITS_CURRENCY_CODE,
+        )
+        val xauResult = paymentUtils.convertToSmallestCurrencyUnit(
+            BigDecimal("42"),
+            "XAU",
+        )
+
+        assertThat(xtsResult).isEqualTo(11)
+        assertThat(xauResult).isEqualTo(42)
+    }
+
     private companion object {
         private const val TWO_DECIMAL_CURRENCY_CODE = "USD"
         private const val ZERO_DECIMAL_CURRENCY_CODE = "JPY"
         private const val THREE_DECIMAL_CURRENCY_CODE = "BHD"
+        private const val NEGATIVE_FRACTION_DIGITS_CURRENCY_CODE = "XTS"
     }
 }
