@@ -55,6 +55,7 @@
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
 - [**] [POS] An Interac card can no longer be refunded twice when the store update fails [https://github.com/woocommerce/woocommerce-android/pull/17182]
 - [*] [POS] Checkout no longer opens a payment method list with only one option in it, and the first letter of an email or an amount is no longer cut off while you type [https://github.com/woocommerce/woocommerce-android/pull/17183]
+- [*] Orders: the order form and the address screens in order details now show the customer account an order belongs to. You can remove it from both, and change it in the order form [https://github.com/woocommerce/woocommerce-android/pull/17189]
 
 
 26.3
