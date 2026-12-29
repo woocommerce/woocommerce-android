@@ -24,6 +24,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -31,8 +32,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -53,7 +54,10 @@ class WooPosParkedCartsViewModelTest {
     @JvmField
     val instantTaskRule = InstantTaskExecutorRule()
 
-    private val repository: WooPosParkedCartsRepository = mock()
+    private val removingCartIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val repository: WooPosParkedCartsRepository = mock {
+        on { removingCartIds } doReturn removingCartIds
+    }
     private val resumeParkedCart: WooPosResumeParkedCart = mock()
     private val rowFormatter: WooPosParkedCartRowFormatter = mock()
     private val thumbnails: WooPosParkedCartThumbnails = mock()
@@ -80,14 +84,8 @@ class WooPosParkedCartsViewModelTest {
         }
         whenever(repository.loadParkedCarts()).thenReturn(Result.success(listOf(olderCart, newerCart)))
         whenever(thumbnails(any())).thenReturn(emptyMap())
-        whenever(resourceProvider.getString(R.string.woopos_parked_carts_resume_already_resumed))
-            .thenReturn("Already resumed")
         whenever(resourceProvider.getString(R.string.woopos_parked_carts_resume_failed)).thenReturn("Resume failed")
         whenever(resourceProvider.getString(R.string.woopos_parked_carts_resume_unsupported)).thenReturn("Unsupported")
-        whenever(resourceProvider.getString(R.string.woopos_parked_carts_resume_park_current_failed))
-            .thenReturn("Park current failed")
-        whenever(resourceProvider.getString(R.string.woopos_parked_carts_resume_failed_after_parking))
-            .thenReturn("Failed after parking")
         whenever(resourceProvider.getString(R.string.woopos_parked_carts_delete_failed)).thenReturn("Delete failed")
         whenever(resourceProvider.getString(R.string.woopos_orders_loading_error_message)).thenReturn("Load error")
     }
@@ -102,7 +100,6 @@ class WooPosParkedCartsViewModelTest {
             WooPosParkedCartsState.Content(
                 rows = listOf(row(2L), row(1L)),
                 isRefreshing = false,
-                resumingCartId = null,
             )
         )
         verify(rowFormatter).format(newerCart, Date.from(now))
@@ -166,9 +163,9 @@ class WooPosParkedCartsViewModelTest {
     }
 
     @Test
-    fun `given empty cart, when row tapped, then resumes and sends ParkedCartResumed and GoBack`() = runTest {
+    fun `given empty cart, when row tapped, then prepared cart sent without saving first and list closes`() = runTest {
         // GIVEN
-        whenever(resumeParkedCart(newerCart)).thenReturn(Result.success(resolved))
+        whenever(resumeParkedCart.prepare(newerCart)).thenReturn(Result.success(resolved))
         val viewModel = createStartedViewModel(emptyCart)
 
         viewModel.navigationEvent.test {
@@ -178,8 +175,10 @@ class WooPosParkedCartsViewModelTest {
             // THEN
             assertThat(awaitItem()).isEqualTo(WooPosNavigationEvent.GoBack)
         }
-        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ParkedCartResumed(resolved))
-        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartResumed)
+        verify(childrenToParentEventSender).sendToParent(
+            ChildToParentEvent.ParkedCartResumed(resolved, cartId = 2L, saveCurrentCartFirst = false)
+        )
+        verify(resumeParkedCart, never()).finish(any())
         assertThat(viewModel.dialog.value).isNull()
     }
 
@@ -193,7 +192,7 @@ class WooPosParkedCartsViewModelTest {
 
         // THEN
         assertThat(viewModel.dialog.value).isEqualTo(ResumeDialog.Replace(cartId = 2L))
-        verify(resumeParkedCart, never()).invoke(any())
+        verify(resumeParkedCart, never()).prepare(any())
     }
 
     @Test
@@ -206,7 +205,7 @@ class WooPosParkedCartsViewModelTest {
 
         // THEN
         assertThat(viewModel.dialog.value).isEqualTo(ResumeDialog.ParkFirst(cartId = 2L))
-        verify(resumeParkedCart, never()).invoke(any())
+        verify(resumeParkedCart, never()).prepare(any())
     }
 
     @Test
@@ -232,14 +231,36 @@ class WooPosParkedCartsViewModelTest {
 
         // THEN
         assertThat(viewModel.dialog.value).isEqualTo(ResumeDialog.Replace(cartId = 2L))
-        verify(resumeParkedCart, never()).invoke(any())
+        verify(resumeParkedCart, never()).prepare(any())
     }
 
     @Test
-    fun `given Replace dialog, when Replace clicked, then dialog closed and cart resumed without parking`() = runTest {
+    fun `given ParkFirst dialog, when save and resume clicked, then sent with save first and nothing parked here`() =
+        runTest {
+            // GIVEN
+            whenever(resumeParkedCart.prepare(newerCart)).thenReturn(Result.success(resolved))
+            val viewModel = createStartedViewModel(parkableCart)
+            viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
+
+            viewModel.navigationEvent.test {
+                // WHEN
+                viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
+
+                // THEN
+                assertThat(awaitItem()).isEqualTo(WooPosNavigationEvent.GoBack)
+            }
+            assertThat(viewModel.dialog.value).isNull()
+            verify(childrenToParentEventSender).sendToParent(
+                ChildToParentEvent.ParkedCartResumed(resolved, cartId = 2L, saveCurrentCartFirst = true)
+            )
+            verify(repository, never()).park(any(), anyOrNull())
+        }
+
+    @Test
+    fun `given Replace dialog, when Replace clicked, then dialog closed and sent without saving first`() = runTest {
         // GIVEN
-        whenever(resumeParkedCart(newerCart)).thenReturn(Result.success(resolved))
-        val viewModel = createStartedViewModel(unparkableCart)
+        whenever(resumeParkedCart.prepare(newerCart)).thenReturn(Result.success(resolved))
+        val viewModel = createStartedViewModel(parkableCart)
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
 
         // WHEN
@@ -247,8 +268,9 @@ class WooPosParkedCartsViewModelTest {
 
         // THEN
         assertThat(viewModel.dialog.value).isNull()
-        verify(resumeParkedCart).invoke(newerCart)
-        verify(repository, never()).park(any(), anyOrNull())
+        verify(childrenToParentEventSender).sendToParent(
+            ChildToParentEvent.ParkedCartResumed(resolved, cartId = 2L, saveCurrentCartFirst = false)
+        )
     }
 
     @Test
@@ -262,70 +284,29 @@ class WooPosParkedCartsViewModelTest {
 
         // THEN
         assertThat(viewModel.dialog.value).isNull()
-        verify(resumeParkedCart, never()).invoke(any())
+        verify(resumeParkedCart, never()).prepare(any())
     }
 
     @Test
-    fun `given resume in progress, when another row tapped, then resume called once`() = runTest {
+    fun `when a row is tapped twice, then only one resume starts`() = runTest {
         // GIVEN
-        val resumeResult = CompletableDeferred<Result<WooPosResolvedParkedCart>>()
-        whenever(resumeParkedCart(any())).doSuspendableAnswer { resumeResult.await() }
+        whenever(resumeParkedCart.prepare(any())).thenReturn(Result.success(resolved))
         val viewModel = createStartedViewModel(emptyCart)
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).resumingCartId).isEqualTo(2L)
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(1L))
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-        resumeResult.complete(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(1L))
 
         // THEN
-        verify(resumeParkedCart, times(1)).invoke(any())
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).resumingCartId).isNull()
+        verify(resumeParkedCart, times(1)).prepare(any())
+        verify(childrenToParentEventSender, times(1)).sendToParent(any())
     }
 
     @Test
-    fun `given resume in progress, when BackClicked, then GoBack is not sent`() = runTest {
+    fun `given UnsupportedSnapshot, when row tapped, then unsupported message and the list stays`() = runTest {
         // GIVEN
-        val resumeResult = CompletableDeferred<Result<WooPosResolvedParkedCart>>()
-        whenever(resumeParkedCart(any())).doSuspendableAnswer { resumeResult.await() }
-        val viewModel = createStartedViewModel(emptyCart)
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-
-        viewModel.navigationEvent.test {
-            // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.BackClicked)
-
-            // THEN
-            expectNoEvents()
-        }
-        resumeResult.complete(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
-    }
-
-    @Test
-    fun `given AlreadyResumed, when row tapped, then message and list reloaded`() = runTest {
-        // GIVEN
-        whenever(resumeParkedCart(newerCart))
-            .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed)))
-        val viewModel = createStartedViewModel(emptyCart)
-        whenever(repository.loadParkedCarts()).thenReturn(Result.success(listOf(olderCart)))
-
-        viewModel.message.test {
-            // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-
-            // THEN
-            assertThat(awaitItem()).isEqualTo("Already resumed")
-        }
-        verify(repository, times(2)).loadParkedCarts()
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
-        verify(childrenToParentEventSender, never()).sendToParent(any())
-    }
-
-    @Test
-    fun `given UnsupportedSnapshot, when row tapped, then unsupported message`() = runTest {
-        // GIVEN
-        whenever(resumeParkedCart(newerCart))
+        whenever(resumeParkedCart.prepare(newerCart))
             .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.UnsupportedSnapshot)))
         val viewModel = createStartedViewModel(emptyCart)
 
@@ -336,13 +317,15 @@ class WooPosParkedCartsViewModelTest {
             // THEN
             assertThat(awaitItem()).isEqualTo("Unsupported")
         }
+        verify(childrenToParentEventSender, never()).sendToParent(any())
     }
 
     @Test
-    fun `given resume Failed, when row tapped, then resume failed message`() = runTest {
+    fun `given prepare Failed, when row tapped, then resume failed message and a retry can start`() = runTest {
         // GIVEN
-        whenever(resumeParkedCart(newerCart))
+        whenever(resumeParkedCart.prepare(newerCart))
             .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
+            .thenReturn(Result.success(resolved))
         val viewModel = createStartedViewModel(emptyCart)
 
         viewModel.message.test {
@@ -352,110 +335,137 @@ class WooPosParkedCartsViewModelTest {
             // THEN
             assertThat(awaitItem()).isEqualTo("Resume failed")
         }
-    }
-
-    @Test
-    fun `when park and resume, then parks the current cart without a name, sends CartParked and resumes`() = runTest {
-        // GIVEN
-        whenever(repository.park(parkableCart, null)).thenReturn(Result.success(Unit))
-        whenever(resumeParkedCart(newerCart)).thenReturn(Result.success(resolved))
-        val viewModel = createStartedViewModel(parkableCart)
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-
-        viewModel.navigationEvent.test {
-            // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
-
-            // THEN
-            assertThat(awaitItem()).isEqualTo(WooPosNavigationEvent.GoBack)
-        }
-        verify(repository).park(parkableCart, null)
-        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.CartParked)
-        inOrder(childrenToParentEventSender) {
-            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CartParked)
-            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ParkedCartResumed(resolved))
-        }
-        assertThat(viewModel.dialog.value).isNull()
+        verify(resumeParkedCart, times(2)).prepare(newerCart)
     }
 
     @Test
-    fun `when park and resume and park fails, then park-current-failed message and no resume`() = runTest {
-        // GIVEN
-        whenever(repository.park(any(), anyOrNull())).thenReturn(Result.failure(Exception("boom")))
-        val viewModel = createStartedViewModel(parkableCart)
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-
-        viewModel.message.test {
-            // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
-
-            // THEN
-            assertThat(awaitItem()).isEqualTo("Park current failed")
-        }
-        verify(resumeParkedCart, never()).invoke(any())
-        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.CartParked)
-        verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.CartParked)
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).resumingCartId).isNull()
-    }
-
-    @Test
-    fun `when park and resume and resume fails, then CartParked sent and failed-after-parking message`() = runTest {
-        // GIVEN
-        whenever(repository.park(any(), anyOrNull())).thenReturn(Result.success(Unit))
-        whenever(resumeParkedCart(newerCart))
-            .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
-        val viewModel = createStartedViewModel(parkableCart)
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-
-        viewModel.message.test {
-            // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
-
-            // THEN
-            assertThat(awaitItem()).isEqualTo("Failed after parking")
-        }
-        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CartParked)
-        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.ParkedCartResumed(resolved))
-    }
-
-    @Test
-    fun `given current cart was parked and resume failed, when row tapped again, then resumes without a dialog`() =
+    fun `given a cart whose resume is finishing, when the list opens, then its row is disabled and not resumed`() =
         runTest {
             // GIVEN
-            whenever(repository.park(any(), anyOrNull())).thenReturn(Result.success(Unit))
-            whenever(resumeParkedCart(newerCart))
-                .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
-                .thenReturn(Result.success(resolved))
-            // Home clears the parked cart, which empties the current cart
-            whenever(childrenToParentEventSender.sendToParent(ChildToParentEvent.CartParked)).thenAnswer {
-                currentCart.update(emptyCart)
-            }
-            val viewModel = createStartedViewModel(parkableCart)
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.ParkAndResumeClicked)
+            removingCartIds.value = setOf(2L)
+            val viewModel = createStartedViewModel(emptyCart)
 
             // WHEN
             viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
+            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
 
             // THEN
-            assertThat(viewModel.dialog.value).isNull()
-            verify(repository, times(1)).park(any(), anyOrNull())
-            verify(resumeParkedCart, times(2)).invoke(newerCart)
+            assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+            verify(resumeParkedCart, never()).prepare(any())
+            assertThat(viewModel.deleteDialog.value).isNull()
         }
 
     @Test
-    fun `given still parked, when delete, then row removed and ParkedCartDeleted tracked`() = runTest {
+    fun `given a cart whose resume is finishing, when it finishes, then the row is enabled and the list reloads`() =
+        runTest {
+            // GIVEN
+            removingCartIds.value = setOf(2L)
+            val viewModel = createStartedViewModel(emptyCart)
+
+            // WHEN
+            removingCartIds.value = emptySet()
+
+            // THEN
+            assertThat(viewModel.deletingCartIds()).isEmpty()
+            verify(repository, times(2)).loadParkedCarts()
+        }
+
+    @Test
+    fun `when delete tapped, then delete dialog shown and nothing deleted`() = runTest {
         // GIVEN
-        whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.DELETED))
         val viewModel = createStartedViewModel()
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
 
         // THEN
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
-        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = false))
+        verify(repository, never()).deleteIfStillParked(any())
     }
+
+    @Test
+    fun `given delete dialog, when dismissed, then dialog closed and nothing deleted`() = runTest {
+        // GIVEN
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteDismissed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isNull()
+        verify(repository, never()).deleteIfStillParked(any())
+        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
+    }
+
+    @Test
+    fun `given delete confirmed, when the store has not answered, then dialog loading and row disabled`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = true))
+        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+    }
+
+    @Test
+    fun `given delete loading, when dismissed, then dialog stays open`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteDismissed)
+
+        // THEN
+        assertThat(viewModel.deleteDialog.value).isEqualTo(DeleteDialog(cartId = 2L, isDeleting = true))
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+    }
+
+    @Test
+    fun `given delete loading, when confirmed again, then delete called once`() = runTest {
+        // GIVEN
+        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
+        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
+        val viewModel = createStartedViewModel()
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+
+        // WHEN
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
+
+        // THEN
+        verify(repository, times(1)).deleteIfStillParked(2L)
+    }
+
+    @Test
+    fun `given still parked, when delete confirmed, then dialog closed, row removed and ParkedCartDeleted tracked`() =
+        runTest {
+            // GIVEN
+            whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.DELETED))
+            val viewModel = createStartedViewModel()
+
+            // WHEN
+            viewModel.deleteCart(2L)
+
+            // THEN
+            assertThat(viewModel.deleteDialog.value).isNull()
+            assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
+            assertThat(viewModel.deletingCartIds()).isEmpty()
+            verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
+        }
 
     @Test
     fun `when the last cart is deleted, then Empty`() = runTest {
@@ -465,83 +475,48 @@ class WooPosParkedCartsViewModelTest {
         val viewModel = createStartedViewModel()
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         assertThat(viewModel.state.value).isEqualTo(WooPosParkedCartsState.Empty)
     }
 
     @Test
-    fun `when delete or its re-read fails, then row kept and delete message shown`() = runTest {
+    fun `when delete or its re-read fails, then dialog closed, row kept and delete message shown`() = runTest {
         // GIVEN
         whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.failure(Exception("boom")))
         val viewModel = createStartedViewModel()
 
         viewModel.message.test {
             // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+            viewModel.deleteCart(2L)
 
             // THEN
             assertThat(awaitItem()).isEqualTo("Delete failed")
         }
+        assertThat(viewModel.deleteDialog.value).isNull()
+        assertThat(viewModel.deletingCartIds()).isEmpty()
         assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
         verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
     }
 
     @Test
-    fun `given the order is no longer parked, when delete, then row removed silently`() = runTest {
+    fun `given the order is no longer parked, when delete confirmed, then row removed silently`() = runTest {
         // GIVEN
         whenever(repository.deleteIfStillParked(2L)).thenReturn(Result.success(DeleteOutcome.NO_LONGER_PARKED))
         val viewModel = createStartedViewModel()
 
         viewModel.message.test {
             // WHEN
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+            viewModel.deleteCart(2L)
 
             // THEN
             expectNoEvents()
         }
+        assertThat(viewModel.deleteDialog.value).isNull()
         assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
         verify(repository, never()).delete(any())
         verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.ParkedCartDeleted)
-    }
-
-    @Test
-    fun `given delete in progress, when the same row is deleted again, then delete called once and no message`() =
-        runTest {
-            // GIVEN
-            val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
-            whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
-            val viewModel = createStartedViewModel()
-            viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-
-            viewModel.message.test {
-                // WHEN
-                viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-                deleteResult.complete(Result.success(DeleteOutcome.DELETED))
-
-                // THEN
-                expectNoEvents()
-            }
-            verify(repository, times(1)).deleteIfStillParked(2L)
-            assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(1L))
-        }
-
-    @Test
-    fun `given delete in progress, when it fails, then the row shows as deleting only until the failure`() = runTest {
-        // GIVEN
-        val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
-        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
-        val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
-        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
-
-        // WHEN
-        deleteResult.complete(Result.failure(Exception("boom")))
-
-        // THEN
-        assertThat(viewModel.deletingCartIds()).isEmpty()
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L), row(1L))
     }
 
     @Test
@@ -550,7 +525,7 @@ class WooPosParkedCartsViewModelTest {
         val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
         whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.PullToRefresh)
@@ -558,6 +533,7 @@ class WooPosParkedCartsViewModelTest {
         // THEN
         verify(repository, times(2)).loadParkedCarts()
         assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
     }
 
     @Test
@@ -566,33 +542,31 @@ class WooPosParkedCartsViewModelTest {
         val deleteResult = CompletableDeferred<Result<DeleteOutcome>>()
         whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { deleteResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
         viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
 
         // THEN
-        verify(resumeParkedCart, never()).invoke(any())
+        verify(resumeParkedCart, never()).prepare(any())
         assertThat(viewModel.dialog.value).isNull()
+        deleteResult.complete(Result.success(DeleteOutcome.DELETED))
     }
 
     @Test
-    fun `given two deletes in progress, when one ends, then the other row still shows as deleting`() = runTest {
+    fun `given resume started, when delete tapped, then no delete dialog`() = runTest {
         // GIVEN
-        val firstResult = CompletableDeferred<Result<DeleteOutcome>>()
-        val secondResult = CompletableDeferred<Result<DeleteOutcome>>()
-        whenever(repository.deleteIfStillParked(1L)).doSuspendableAnswer { firstResult.await() }
-        whenever(repository.deleteIfStillParked(2L)).doSuspendableAnswer { secondResult.await() }
+        val prepareResult = CompletableDeferred<Result<WooPosResolvedParkedCart>>()
+        whenever(resumeParkedCart.prepare(newerCart)).doSuspendableAnswer { prepareResult.await() }
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(1L))
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.RowClicked(2L))
 
         // WHEN
-        firstResult.complete(Result.success(DeleteOutcome.DELETED))
+        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(1L))
 
         // THEN
-        assertThat((viewModel.state.value as WooPosParkedCartsState.Content).rows).containsExactly(row(2L))
-        assertThat(viewModel.deletingCartIds()).containsExactly(2L)
+        assertThat(viewModel.deleteDialog.value).isNull()
+        prepareResult.complete(Result.success(resolved))
     }
 
     @Test
@@ -602,10 +576,10 @@ class WooPosParkedCartsViewModelTest {
             .thenReturn(Result.failure(Exception("boom")))
             .thenReturn(Result.success(DeleteOutcome.DELETED))
         val viewModel = createStartedViewModel()
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         verify(repository, times(2)).deleteIfStillParked(2L)
@@ -649,7 +623,7 @@ class WooPosParkedCartsViewModelTest {
         val viewModel = createStartedViewModel()
 
         // WHEN
-        viewModel.onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(2L))
+        viewModel.deleteCart(2L)
 
         // THEN
         val rows = (viewModel.state.value as WooPosParkedCartsState.Content).rows
@@ -681,13 +655,20 @@ class WooPosParkedCartsViewModelTest {
             clock = clock,
         ).apply { start() }
 
+    private fun WooPosParkedCartsViewModel.deleteCart(cartId: Long) {
+        onUIEvent(WooPosParkedCartsUIEvent.DeleteClicked(cartId))
+        onUIEvent(WooPosParkedCartsUIEvent.DeleteConfirmed)
+    }
+
     private fun WooPosParkedCartsViewModel.deletingCartIds() =
         (state.value as WooPosParkedCartsState.Content).deletingCartIds
 
     private fun row(id: Long) = WooPosParkedCartsState.Row(
         id = id,
         title = "Cart $id",
-        subtitle = "subtitle $id",
+        total = "$id.00",
+        itemNames = null,
+        countAndAge = "count and age $id",
     )
 
     private fun parkedCart(id: Long, parkedAt: Date) = WooPosParkedCart(

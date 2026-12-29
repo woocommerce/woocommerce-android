@@ -102,20 +102,10 @@ private fun WooPosToolbarPopUpMenuItem(
     ) {
         MenuIconAndLabel(
             icon = menuItem.icon,
-            title = menuItem.titleText(),
+            title = stringResource(menuItem.title),
             color = LocalContentColor.current,
             labelModifier = Modifier.weight(1f),
         )
-    }
-}
-
-@Composable
-private fun Menu.MenuItem.titleText(): String {
-    val count = (this as? Menu.MenuItem.ParkedCarts)?.count
-    return if (count != null) {
-        stringResource(R.string.woopos_parked_carts_menu_title_with_count, count)
-    } else {
-        stringResource(title)
     }
 }
 

@@ -25,7 +25,9 @@ import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
+import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
+import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
@@ -128,7 +130,7 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
-    fun `given create fails, when park, then failure, nothing to clean up and count unchanged`() = runTest {
+    fun `given create fails, when park, then failure and nothing to clean up`() = runTest {
         // GIVEN
         givenOrdersList(listOf(parkedOrder(1L) to parkedMeta()))
         repository.loadParkedCarts()
@@ -140,7 +142,6 @@ class WooPosParkedCartsRepositoryTest {
         // THEN
         assertThat(result.isFailure).isTrue()
         verifyNoInteractions(orderUpdateStore)
-        assertThat(repository.parkedCount.value).isEqualTo(1)
     }
 
     @Test
@@ -229,29 +230,7 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
-    fun `given loaded count, when park succeeds, then count incremented`() = runTest {
-        // GIVEN
-        givenOrdersList(listOf(parkedOrder(1L) to parkedMeta()))
-        repository.loadParkedCarts()
-
-        // WHEN
-        repository.park(request(), name = null)
-
-        // THEN
-        assertThat(repository.parkedCount.value).isEqualTo(2)
-    }
-
-    @Test
-    fun `given count not loaded, when park succeeds, then count stays null`() = runTest {
-        // WHEN
-        repository.park(request(), name = null)
-
-        // THEN
-        assertThat(repository.parkedCount.value).isNull()
-    }
-
-    @Test
-    fun `given list with a non-parked checkout-draft, when load, then it is filtered out and count is 1`() = runTest {
+    fun `given list with a non-parked checkout-draft, when load, then it is filtered out`() = runTest {
         // GIVEN
         givenOrdersList(
             listOf(
@@ -265,7 +244,6 @@ class WooPosParkedCartsRepositoryTest {
 
         // THEN
         assertThat(result.getOrThrow().map { it.id }).containsExactly(1L)
-        assertThat(repository.parkedCount.value).isEqualTo(1)
     }
 
     @Test
@@ -312,7 +290,7 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
-    fun `given fetchOrders fails, when load, then failure and count unchanged`() = runTest {
+    fun `given fetchOrders fails, when load, then failure`() = runTest {
         // GIVEN
         whenever(
             orderRestClient.fetchOrders(
@@ -326,7 +304,6 @@ class WooPosParkedCartsRepositoryTest {
 
         // THEN
         assertThat(result.isFailure).isTrue()
-        assertThat(repository.parkedCount.value).isNull()
     }
 
     @Test
@@ -342,9 +319,41 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
+    fun `given a direct REST 404, when checkStillParked, then false`() = runTest {
+        // GIVEN
+        givenSingleOrderError(
+            OrderError(networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.NOT_FOUND)))
+        )
+
+        // WHEN
+        val result = repository.checkStillParked(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isFalse()
+    }
+
+    @Test
+    fun `given a Jetpack tunnel invalid order id code, when checkStillParked, then false`() = runTest {
+        // GIVEN
+        givenSingleOrderError(OrderError(networkError = jetpackInvalidOrderIdError()))
+
+        // WHEN
+        val result = repository.checkStillParked(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isFalse()
+    }
+
+    @Test
     fun `given fetchSingleOrder generic error, when checkStillParked, then failure`() = runTest {
         // GIVEN
-        givenSingleOrderError(OrderError(type = OrderErrorType.GENERIC_ERROR, message = "offline"))
+        givenSingleOrderError(
+            OrderError(
+                type = OrderErrorType.GENERIC_ERROR,
+                message = "offline",
+                networkError = WPAPINetworkError(BaseNetworkError(GenericErrorType.NO_CONNECTION)),
+            )
+        )
 
         // WHEN
         val result = repository.checkStillParked(ORDER_ID)
@@ -388,20 +397,51 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
-    fun `given loaded count, when delete succeeds, then count decremented`() = runTest {
+    fun `given a direct REST 404, when delete, then no longer parked`() = runTest {
         // GIVEN
         givenOrdersList(listOf(parkedOrder(1L) to parkedMeta(), parkedOrder(2L) to parkedMeta()))
         repository.loadParkedCarts()
+        whenever(orderUpdateStore.deleteOrder(any(), any(), any())).thenReturn(
+            WooResult(
+                WooError(
+                    WooErrorType.INVALID_ID,
+                    GenericErrorType.NOT_FOUND,
+                    "Invalid ID.",
+                    apiErrorCode = INVALID_ORDER_ID_CODE,
+                )
+            )
+        )
 
         // WHEN
-        repository.delete(1L)
+        val result = repository.delete(1L)
 
         // THEN
-        assertThat(repository.parkedCount.value).isEqualTo(1)
+        assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED)
     }
 
     @Test
-    fun `given delete fails, when delete, then failure and count unchanged`() = runTest {
+    fun `given a Jetpack tunnel invalid order id code, when delete, then no longer parked`() = runTest {
+        // GIVEN
+        whenever(orderUpdateStore.deleteOrder(any(), any(), any())).thenReturn(
+            WooResult(
+                WooError(
+                    WooErrorType.GENERIC_ERROR,
+                    GenericErrorType.UNKNOWN,
+                    "Invalid ID.",
+                    apiErrorCode = INVALID_ORDER_ID_CODE,
+                )
+            )
+        )
+
+        // WHEN
+        val result = repository.delete(ORDER_ID)
+
+        // THEN
+        assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED)
+    }
+
+    @Test
+    fun `given delete fails, when delete, then failure`() = runTest {
         // GIVEN
         givenOrdersList(listOf(parkedOrder(1L) to parkedMeta()))
         repository.loadParkedCarts()
@@ -412,11 +452,10 @@ class WooPosParkedCartsRepositoryTest {
 
         // THEN
         assertThat(result.isFailure).isTrue()
-        assertThat(repository.parkedCount.value).isEqualTo(1)
     }
 
     @Test
-    fun `given the order is still parked, when deleteIfStillParked, then deleted and count decremented`() = runTest {
+    fun `given the order is still parked, when deleteIfStillParked, then deleted`() = runTest {
         // GIVEN
         givenOrdersList(listOf(parkedOrder(ORDER_ID) to parkedMeta(), parkedOrder(2L) to parkedMeta()))
         repository.loadParkedCarts()
@@ -428,11 +467,10 @@ class WooPosParkedCartsRepositoryTest {
         // THEN
         assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.DELETED)
         verify(orderUpdateStore).deleteOrder(site, ORDER_ID, trash = false)
-        assertThat(repository.parkedCount.value).isEqualTo(1)
     }
 
     @Test
-    fun `given the order is gone, when deleteIfStillParked, then no delete call and count decremented`() = runTest {
+    fun `given the order is gone, when deleteIfStillParked, then no delete call`() = runTest {
         // GIVEN
         givenOrdersList(listOf(parkedOrder(ORDER_ID) to parkedMeta(), parkedOrder(2L) to parkedMeta()))
         repository.loadParkedCarts()
@@ -444,7 +482,6 @@ class WooPosParkedCartsRepositoryTest {
         // THEN
         assertThat(result.getOrThrow()).isEqualTo(WooPosParkedCartsRepository.DeleteOutcome.NO_LONGER_PARKED)
         verify(orderUpdateStore, never()).deleteOrder(any(), any(), any())
-        assertThat(repository.parkedCount.value).isEqualTo(1)
     }
 
     @Test
@@ -461,7 +498,7 @@ class WooPosParkedCartsRepositoryTest {
     }
 
     @Test
-    fun `given the re-read fails, when deleteIfStillParked, then failure, no delete call and count unchanged`() =
+    fun `given the re-read fails, when deleteIfStillParked, then failure and no delete call`() =
         runTest {
             // GIVEN
             givenOrdersList(listOf(parkedOrder(ORDER_ID) to parkedMeta()))
@@ -474,7 +511,6 @@ class WooPosParkedCartsRepositoryTest {
             // THEN
             assertThat(result.isFailure).isTrue()
             verify(orderUpdateStore, never()).deleteOrder(any(), any(), any())
-            assertThat(repository.parkedCount.value).isEqualTo(1)
         }
 
     @Test
@@ -553,11 +589,17 @@ class WooPosParkedCartsRepositoryTest {
     private fun stringMeta(key: String, value: String) =
         WCMetaData(id = 0L, key = key, value = WCMetaDataValue.StringValue(value))
 
+    private fun jetpackInvalidOrderIdError() = WPAPINetworkError(
+        BaseNetworkError(GenericErrorType.UNKNOWN),
+        errorCode = INVALID_ORDER_ID_CODE,
+    )
+
     private fun wooError() = WooError(WooErrorType.API_ERROR, GenericErrorType.NETWORK_ERROR, "boom")
 
     private fun emptyOrder() = Order.getEmptyOrder(Date(), Date())
 
     private companion object {
+        const val INVALID_ORDER_ID_CODE = "woocommerce_rest_shop_order_invalid_id"
         const val NEW_ORDER_ID = 42L
         const val HELD_ORDER_ID = 7L
         const val ORDER_ID = 99L

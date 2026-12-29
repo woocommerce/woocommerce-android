@@ -91,7 +91,11 @@ sealed class ChildToParentEvent {
     }
 
     data object CartParked : ChildToParentEvent()
-    data class ParkedCartResumed(val cart: WooPosResolvedParkedCart) : ChildToParentEvent()
+    data class ParkedCartResumed(
+        val cart: WooPosResolvedParkedCart,
+        val cartId: Long,
+        val saveCurrentCartFirst: Boolean,
+    ) : ChildToParentEvent()
 
     sealed class SearchEvent : ChildToParentEvent() {
         data class QueryChanged(val query: String) : SearchEvent()
