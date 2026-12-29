@@ -7,6 +7,7 @@ import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_DEVICE_TYPE_COMPACT
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_DEVICE_TYPE_REGULAR
 import com.woocommerce.android.analytics.AnalyticsTracker.Companion.VALUE_FLOW_EDITING
+import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.GiftCardSummary
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.CurrencyMatchResult
@@ -20,6 +21,7 @@ import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavi
 import com.woocommerce.android.ui.orders.creation.taxes.TaxBasedOnSetting
 import com.woocommerce.android.ui.orders.creation.views.ProductAmountEvent
 import com.woocommerce.android.ui.products.ProductType
+import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import junit.framework.TestCase.assertEquals
@@ -27,6 +29,7 @@ import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -951,4 +954,170 @@ class EditFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTest() 
             assertThat(orderDraft?.selectedGiftCard).isEqualTo("1234-5678-9012-3456")
             assertThat(lastEvent).isNotEqualTo(Event.ShowSnackbar(R.string.order_creation_gift_card_not_applied))
         }
+
+    //region Customer account
+
+    @Test
+    fun `when a customer is picked, then the order gets the account and its addresses`() {
+        createSutWithCustomer(accountCustomer)
+        val newBilling = BILLING.copy(firstName = "New", phone = "")
+        val newShipping = SHIPPING.copy(firstName = "New", phone = "")
+
+        sut.onCustomerSelected(Order.Customer(NEW_ID, billingAddress = newBilling, shippingAddress = newShipping))
+
+        assertThat(sut.currentDraft.customer?.customerId).isEqualTo(NEW_ID)
+        assertThat(sut.currentDraft.billingAddress).isEqualTo(newBilling)
+        assertThat(sut.currentDraft.shippingAddress).isEqualTo(newShipping)
+    }
+
+    @Test
+    fun `given a picked customer without addresses, when it is set, then the order keeps its addresses`() {
+        createSutWithCustomer(accountCustomer)
+
+        sut.onCustomerSelected(Order.Customer.EMPTY.copy(customerId = NEW_ID))
+
+        assertThat(sut.currentDraft.customer?.customerId).isEqualTo(NEW_ID)
+        assertThat(sut.currentDraft.billingAddress).isEqualTo(BILLING)
+        assertThat(sut.currentDraft.shippingAddress).isEqualTo(SHIPPING)
+    }
+
+    @Test
+    fun `given a picked customer without shipping address, when it is set, then only the shipping address is kept`() {
+        createSutWithCustomer(accountCustomer)
+        val newBilling = BILLING.copy(firstName = "New")
+
+        sut.onCustomerSelected(Order.Customer(NEW_ID, billingAddress = newBilling, shippingAddress = Address.EMPTY))
+
+        assertThat(sut.currentDraft.billingAddress).isEqualTo(newBilling)
+        assertThat(sut.currentDraft.shippingAddress).isEqualTo(SHIPPING)
+    }
+
+    @Test
+    fun `given shipping matches billing, when a customer without shipping is picked, then shipping follows billing`() {
+        createSutWithCustomer(accountCustomer.copy(shippingAddress = BILLING.copy(email = "")))
+        val newBilling = BILLING.copy(firstName = "New")
+
+        sut.onCustomerSelected(Order.Customer(NEW_ID, billingAddress = newBilling, shippingAddress = Address.EMPTY))
+
+        assertThat(sut.currentDraft.shippingAddress).isEqualTo(newBilling)
+    }
+
+    @Test
+    fun `when the account is removed, then the store is asked for a guest order with the same addresses`() {
+        createSutWithCustomer(accountCustomer)
+
+        sut.onRemoveCustomerAccountClicked()
+
+        assertThat(sut.currentDraft.customer).isEqualTo(
+            Order.Customer(customerId = 0L, billingAddress = BILLING, shippingAddress = SHIPPING)
+        )
+    }
+
+    @Test
+    fun `when the addresses are edited, then the order keeps its account`() {
+        createSutWithCustomer(accountCustomer)
+        val newBilling = BILLING.copy(address1 = "Another street")
+
+        sut.onCustomerAddressesEdited(billingAddress = newBilling, shippingAddress = SHIPPING)
+
+        assertThat(sut.currentDraft.customer).isEqualTo(accountCustomer.copy(billingAddress = newBilling))
+    }
+
+    @Test
+    fun `given an order in the store, when the customer is deleted, then the account and addresses are removed`() {
+        createSutWithCustomer(accountCustomer)
+
+        sut.onCustomerDeleted()
+
+        assertThat(sut.currentDraft.customer).isEqualTo(Order.Customer.EMPTY.copy(customerId = 0L))
+        assertThat(sut.currentDraft.customer?.hasInfo()).isFalse()
+    }
+
+    @Test
+    fun `when the tax rate is no longer used, then the order keeps its account`() {
+        createSutWithCustomer(accountCustomer)
+
+        sut.onStopUsingTaxRateClicked()
+
+        assertThat(sut.currentDraft.customer).isEqualTo(Order.Customer.EMPTY.copy(customerId = ACCOUNT_ID))
+    }
+
+    @Test
+    fun `given an account and no addresses, when checking for customer info, then there is some to show`() {
+        assertThat(Order.Customer.EMPTY.copy(customerId = ACCOUNT_ID).hasInfo()).isTrue()
+    }
+
+    @Test
+    fun `when change is clicked, then the customer selector is opened`() {
+        sut.onChangeCustomerAccountClicked()
+
+        assertThat(sut.event.value).isEqualTo(OrderCreateEditNavigationTarget.ChangeCustomer)
+    }
+
+    @Test
+    fun `given a guest order, when the account is observed, then there is none`() = testBlocking {
+        createSutWithCustomer(accountCustomer.copy(customerId = null))
+
+        val descriptions = sut.customerAccountDescription.runAndCaptureValues { }
+
+        assertThat(descriptions).containsExactly(null)
+    }
+
+    @Test
+    fun `when the account changes while details load, then the late details are ignored`() = testBlocking {
+        val oldAccount = MutableSharedFlow<String>(replay = 1).apply { emit("Customer #5") }
+        whenever(observeCustomerAccountDescription(ACCOUNT_ID)).thenReturn(oldAccount)
+        whenever(observeCustomerAccountDescription(NEW_ID)).thenReturn(flowOf("Customer #9"))
+        createSutWithCustomer(accountCustomer)
+
+        val descriptions = sut.customerAccountDescription.runAndCaptureValues {
+            sut.onCustomerSelected(accountCustomer.copy(customerId = NEW_ID))
+            oldAccount.emit("Old account")
+        }
+
+        assertThat(descriptions).contains("Customer #5")
+        assertThat(descriptions).doesNotContain("Old account")
+        assertThat(descriptions.last()).isEqualTo("Customer #9")
+    }
+
+    @Test
+    fun `when the account is removed while details load, then the late details are ignored`() = testBlocking {
+        val oldAccount = MutableSharedFlow<String>(replay = 1).apply { emit("Customer #5") }
+        whenever(observeCustomerAccountDescription(ACCOUNT_ID)).thenReturn(oldAccount)
+        createSutWithCustomer(accountCustomer)
+
+        val descriptions = sut.customerAccountDescription.runAndCaptureValues {
+            sut.onRemoveCustomerAccountClicked()
+            oldAccount.emit("Old account")
+        }
+
+        assertThat(descriptions).contains("Customer #5")
+        assertThat(descriptions.last()).isNull()
+    }
+
+    private fun createSutWithCustomer(customer: Order.Customer) {
+        val order = defaultOrderValue.copy(customer = customer, isEditable = true)
+        orderDetailRepository.stub {
+            on { getOrderById(defaultOrderValue.id) }.doReturn(order)
+        }
+        createUpdateOrderUseCase = mock {
+            on { invoke(any(), any()) } doReturn emptyFlow()
+        }
+        createSut()
+    }
+
+    //endregion
+
+    private companion object {
+        const val ACCOUNT_ID = 5L
+        const val NEW_ID = 9L
+        val BILLING = Address.EMPTY.copy(
+            firstName = "Ann",
+            address1 = "Billing street",
+            phone = "123",
+            email = "ann@example.com"
+        )
+        val SHIPPING = Address.EMPTY.copy(firstName = "Bob", address1 = "Shipping street", phone = "456")
+        val accountCustomer = Order.Customer(ACCOUNT_ID, billingAddress = BILLING, shippingAddress = SHIPPING)
+    }
 }

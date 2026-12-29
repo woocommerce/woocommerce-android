@@ -3,6 +3,7 @@ package com.woocommerce.android.ui.orders.creation
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.model.OrderAttributionOrigin
 import com.woocommerce.android.model.OrderMapper
@@ -516,4 +517,50 @@ class OrderCreateEditRepositoryTest : BaseUnitTest() {
             assertThat(shippingLine?.methodId).isEqualTo("flat_rate")
             assertThat(shippingLine?.instanceId).isEqualTo("3")
         }
+
+    @Test
+    fun `given the account was removed, when the order is updated, then customer ID 0 and the addresses are sent`() =
+        testBlocking {
+            val address = Address.EMPTY.copy(firstName = "Ann")
+
+            val request = captureUpdateRequest(Order.Customer(0L, billingAddress = address, shippingAddress = address))
+
+            assertThat(request.customerId).isEqualTo(0L)
+            assertThat(request.billingAddress).isEqualTo(address.toBillingAddressModel())
+            assertThat(request.shippingAddress).isEqualTo(address.toShippingAddressModel())
+        }
+
+    @Test
+    fun `given the customer was deleted, when the order is updated, then blank addresses are sent`() = testBlocking {
+        val request = captureUpdateRequest(Order.Customer.EMPTY.copy(customerId = 0L))
+
+        assertThat(request.customerId).isEqualTo(0L)
+        assertThat(request.billingAddress).isEqualTo(Address.EMPTY.toBillingAddressModel())
+        assertThat(request.shippingAddress).isEqualTo(Address.EMPTY.toShippingAddressModel())
+    }
+
+    @Test
+    fun `given an order with an account and no addresses, when it is updated, then no addresses are sent`() =
+        testBlocking {
+            val request = captureUpdateRequest(Order.Customer.EMPTY.copy(customerId = 5L))
+
+            assertThat(request.customerId).isEqualTo(5L)
+            assertThat(request.billingAddress).isNull()
+            assertThat(request.shippingAddress).isNull()
+        }
+
+    private suspend fun captureUpdateRequest(customer: Order.Customer): UpdateOrderRequest {
+        whenever(isCurrencyQueryParamSupported()).thenReturn(false)
+        whenever(orderUpdateStore.updateOrder(any(), any(), any(), anyOrNull()))
+            .thenReturn(WooResult(OrderTestUtils.generateOrder()))
+
+        sut.createOrUpdateOrder(
+            Order.getEmptyOrder(Date(), Date()).copy(id = 123L, customer = customer),
+            source = OrderCreationSource.STORE_MANAGEMENT
+        )
+
+        val requestCaptor = argumentCaptor<UpdateOrderRequest>()
+        verify(orderUpdateStore).updateOrder(any(), any(), requestCaptor.capture(), anyOrNull())
+        return requestCaptor.firstValue
+    }
 }

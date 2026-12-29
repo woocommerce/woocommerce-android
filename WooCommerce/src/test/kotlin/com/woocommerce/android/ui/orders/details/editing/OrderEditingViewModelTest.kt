@@ -16,11 +16,14 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.store.WCOrderStore
 
 @ExperimentalCoroutinesApi
@@ -104,7 +107,7 @@ class OrderEditingViewModelTest : BaseUnitTest() {
             val dispatched = sut.updateShippingAddress(addressToUpdate)
 
             assertThat(dispatched).isFalse
-            verify(orderEditingRepository, never()).updateOrderAddress(any(), any())
+            verify(orderEditingRepository, never()).updateOrderAddress(any(), any(), anyOrNull())
         }
 
     @Test
@@ -112,7 +115,7 @@ class OrderEditingViewModelTest : BaseUnitTest() {
         testBlocking {
             orderEditingRepository.stub {
                 on {
-                    updateBothOrderAddresses(any(), any(), any())
+                    updateBothOrderAddresses(any(), any(), any(), anyOrNull())
                 } doReturn flowOf()
             }
 
@@ -135,7 +138,7 @@ class OrderEditingViewModelTest : BaseUnitTest() {
         testBlocking {
             orderEditingRepository.stub {
                 on {
-                    updateBothOrderAddresses(any(), any(), any())
+                    updateBothOrderAddresses(any(), any(), any(), anyOrNull())
                 } doReturn flowOf()
             }
 
@@ -208,7 +211,7 @@ class OrderEditingViewModelTest : BaseUnitTest() {
 
             orderEditingRepository.stub {
                 on {
-                    updateBothOrderAddresses(any(), any(), any())
+                    updateBothOrderAddresses(any(), any(), any(), anyOrNull())
                 } doReturn flowOf()
             }
 
@@ -426,5 +429,46 @@ class OrderEditingViewModelTest : BaseUnitTest() {
         )
 
         val testOrder = OrderTestUtils.generateTestOrder()
+    }
+
+    @Test
+    fun `given the account is kept, when an address is saved, then no customer ID is sent`() = testBlocking {
+        givenAddressUpdatesSucceed()
+
+        sut.start()
+        sut.updateShippingAddress(addressToUpdate)
+
+        verify(orderEditingRepository)
+            .updateOrderAddress(testOrder.id, addressToUpdate.toShippingAddressModel(), customerId = null)
+    }
+
+    @Test
+    fun `given the account was removed, when an address is saved, then customer ID 0 is sent with it`() = testBlocking {
+        givenAddressUpdatesSucceed()
+
+        sut.start()
+        sut.updateShippingAddress(addressToUpdate, removeCustomerAccount = true)
+        sut.updateBillingAddress(addressToUpdate, removeCustomerAccount = true)
+
+        verify(orderEditingRepository)
+            .updateOrderAddress(testOrder.id, addressToUpdate.toShippingAddressModel(), customerId = 0L)
+        verify(orderEditingRepository)
+            .updateOrderAddress(testOrder.id, addressToUpdate.toBillingAddressModel(), customerId = 0L)
+    }
+
+    @Test
+    fun `given the account was removed, when both addresses are saved, then customer ID 0 is sent`() = testBlocking {
+        givenAddressUpdatesSucceed()
+
+        sut.start()
+        sut.onReplicateAddressSwitchChanged(true)
+        sut.updateShippingAddress(addressToUpdate, removeCustomerAccount = true)
+
+        verify(orderEditingRepository).updateBothOrderAddresses(any(), any(), any(), eq(0L))
+    }
+
+    private suspend fun givenAddressUpdatesSucceed() {
+        whenever(orderEditingRepository.updateOrderAddress(any(), any(), anyOrNull())).thenReturn(flowOf())
+        whenever(orderEditingRepository.updateBothOrderAddresses(any(), any(), any(), anyOrNull())).thenReturn(flowOf())
     }
 }

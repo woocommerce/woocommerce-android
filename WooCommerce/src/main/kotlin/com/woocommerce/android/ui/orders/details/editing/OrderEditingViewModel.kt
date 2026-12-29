@@ -87,29 +87,44 @@ class OrderEditingViewModel @Inject constructor(
         ).collectOrderUpdate(AnalyticsTracker.ORDER_EDIT_CUSTOMER_NOTE)
     }
 
-    fun updateShippingAddress(updatedShippingAddress: Address) = runWhenUpdateIsPossible {
+    fun updateShippingAddress(
+        updatedShippingAddress: Address,
+        removeCustomerAccount: Boolean = false
+    ) = runWhenUpdateIsPossible {
+        val customerId = customerIdToSend(removeCustomerAccount)
         if (viewState.replicateBothAddressesToggleActivated == true) {
-            sendReplicateShippingAndBillingAddressesWith(updatedShippingAddress)
+            sendReplicateShippingAndBillingAddressesWith(updatedShippingAddress, customerId)
         } else {
             orderEditingRepository.updateOrderAddress(
                 order.id,
-                updatedShippingAddress.toShippingAddressModel()
+                updatedShippingAddress.toShippingAddressModel(),
+                customerId
             )
         }.collectOrderUpdate(AnalyticsTracker.ORDER_EDIT_SHIPPING_ADDRESS)
     }
 
-    fun updateBillingAddress(updatedBillingAddress: Address) = runWhenUpdateIsPossible {
+    fun updateBillingAddress(
+        updatedBillingAddress: Address,
+        removeCustomerAccount: Boolean = false
+    ) = runWhenUpdateIsPossible {
+        val customerId = customerIdToSend(removeCustomerAccount)
         if (viewState.replicateBothAddressesToggleActivated == true) {
-            sendReplicateShippingAndBillingAddressesWith(updatedBillingAddress)
+            sendReplicateShippingAndBillingAddressesWith(updatedBillingAddress, customerId)
         } else {
             orderEditingRepository.updateOrderAddress(
                 order.id,
-                updatedBillingAddress.toBillingAddressModel()
+                updatedBillingAddress.toBillingAddressModel(),
+                customerId
             )
         }.collectOrderUpdate(AnalyticsTracker.ORDER_EDIT_BILLING_ADDRESS)
     }
 
-    private suspend fun sendReplicateShippingAndBillingAddressesWith(orderAddress: Address) =
+    /**
+     * The store keeps the current account when no ID is sent, and makes it a guest order when the ID is 0.
+     */
+    private fun customerIdToSend(removeCustomerAccount: Boolean) = if (removeCustomerAccount) 0L else null
+
+    private suspend fun sendReplicateShippingAndBillingAddressesWith(orderAddress: Address, customerId: Long?) =
         orderEditingRepository.updateBothOrderAddresses(
             order.id,
             orderAddress.toShippingAddressModel(),
@@ -117,7 +132,8 @@ class OrderEditingViewModel @Inject constructor(
                 customEmail = orderAddress.email
                     .takeIf { it.isNotEmpty() }
                     ?: order.billingAddress.email
-            )
+            ),
+            customerId
         )
 
     fun onReplicateAddressSwitchChanged(enabled: Boolean) {

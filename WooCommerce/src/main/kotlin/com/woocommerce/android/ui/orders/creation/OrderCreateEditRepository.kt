@@ -70,18 +70,22 @@ class OrderCreateEditRepository @Inject constructor(
         return submitOrder(order, source, giftCard = "", metaData = metaData)
     }
 
-    private suspend fun submitOrder(
+    private suspend fun createUpdateOrderRequest(
         order: Order,
         source: OrderCreationSource,
         giftCard: String,
         metaData: List<WCMetaData>?,
-    ): Result<Order> {
-        val request = UpdateOrderRequest(
+    ): UpdateOrderRequest {
+        // Blank addresses are omitted to keep the ones in the store, unless the customer was removed from the order
+        val sendBlankAddresses = order.id != 0L && order.customer?.customerId == 0L
+        return UpdateOrderRequest(
             customerId = order.customer?.customerId,
             status = order.status.toDataModel(),
             lineItems = order.items.map { item -> listItemMapper.toRawListItem(item) },
-            shippingAddress = order.shippingAddress.takeIf { it != Address.EMPTY }?.toShippingAddressModel(),
-            billingAddress = order.billingAddress.takeIf { it != Address.EMPTY }?.toBillingAddressModel(),
+            shippingAddress = order.shippingAddress
+                .takeIf { sendBlankAddresses || it != Address.EMPTY }?.toShippingAddressModel(),
+            billingAddress = order.billingAddress
+                .takeIf { sendBlankAddresses || it != Address.EMPTY }?.toBillingAddressModel(),
             customerNote = order.customerNote,
             shippingLines = order.shippingLines.map { it.toDataModel() },
             feeLines = order.feesLines.map { it.toDataModel() },
@@ -90,6 +94,15 @@ class OrderCreateEditRepository @Inject constructor(
             giftCard = giftCard.orNullIfEmpty(),
             metaData = metaData,
         )
+    }
+
+    private suspend fun submitOrder(
+        order: Order,
+        source: OrderCreationSource,
+        giftCard: String,
+        metaData: List<WCMetaData>?,
+    ): Result<Order> {
+        val request = createUpdateOrderRequest(order, source, giftCard, metaData)
         val previousStatusKey = if (order.id != 0L) {
             orderStore.getOrderByIdAndSite(order.id, selectedSite.get())?.status
         } else {

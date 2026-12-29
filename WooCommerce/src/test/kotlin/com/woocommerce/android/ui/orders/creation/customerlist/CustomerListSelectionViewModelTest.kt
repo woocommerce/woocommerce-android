@@ -995,7 +995,7 @@ class CustomerListSelectionViewModelTest : BaseUnitTest() {
                     Result.success(emptyList()),
                 ),
             )
-            val viewModel = initViewModel(allowCustomerCreation = false)
+            val viewModel = initViewModel(allowCustomerCreation = false, allowGuests = false)
             advanceUntilIdle()
             assertAnalyticsUnavailableEvent(source = "order_list_filter", cause = "disabled", count = 1)
 
@@ -1855,4 +1855,11 @@ class CustomerListSelectionViewModelTest : BaseUnitTest() {
             )
         )
     )
+
+    @Test
+    fun `given the customer of an order is changed, when the screen opens, then the title says so`() = testBlocking {
+        val viewModel = initViewModel(allowCustomerCreation = false, allowGuests = true)
+
+        assertThat(viewModel.titleRes).isEqualTo(R.string.order_creation_change_customer)
+    }
 }

@@ -107,6 +107,7 @@ import com.woocommerce.android.ui.orders.creation.coupon.edit.OrderCreateCouponD
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.AddCustomer
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.AutoTaxRateSettingDetails
+import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.ChangeCustomer
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.CouponList
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.EditCoupon
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.EditCustomer
@@ -135,6 +136,7 @@ import com.woocommerce.android.ui.orders.creation.taxes.rates.setting.GetAutoTax
 import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHelper
 import com.woocommerce.android.ui.orders.creation.totals.TotalsSectionsState
 import com.woocommerce.android.ui.orders.creation.views.ProductAmountEvent
+import com.woocommerce.android.ui.orders.customeraccount.ObserveCustomerAccountDescription
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.customamounts.CustomAmountsFragment.Companion.CUSTOM_AMOUNT
@@ -164,6 +166,7 @@ import com.woocommerce.android.viewmodel.navArgs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.Main
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,6 +175,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -220,6 +225,7 @@ class OrderCreateEditViewModel @Inject constructor(
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
     private val getDeletedOrderItems: GetDeletedOrderItems,
     private val orderFetchChecker: CardReaderPaymentOrderFetchChecker,
+    observeCustomerAccountDescription: ObserveCustomerAccountDescription,
     dateUtils: DateUtils,
     autoSyncOrder: AutoSyncOrder,
     autoSyncPriceModifier: AutoSyncPriceModifier,
@@ -229,6 +235,11 @@ class OrderCreateEditViewModel @Inject constructor(
     companion object {
         val EMPTY_BIG_DECIMAL = -Double.MAX_VALUE.toBigDecimal()
         const val MAX_PRODUCT_QUANTITY = 100_000
+
+        /**
+         * The store keeps the current account when the ID is missing, so removing it requires sending 0.
+         */
+        private const val REMOVED_CUSTOMER_ID = 0L
         private const val PARAMETERS_KEY = "parameters_key"
         private const val ORDER_CUSTOM_FEE_NAME = "order_custom_fee"
         const val DELAY_BEFORE_SHOWING_SHIPPING_FEEDBACK = 1000L
@@ -294,6 +305,16 @@ class OrderCreateEditViewModel @Inject constructor(
                 orderDetailRepository.getOrderStatus(status.value)
             }
         }.asLiveData()
+
+    /**
+     * The customer account the order belongs to, or null when it's a guest order.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val customerAccountDescription: StateFlow<String?> = _orderDraft
+        .map { order -> order.customer?.takeIf { it.hasAccount }?.customerId }
+        .distinctUntilChanged()
+        .flatMapLatest { customerId -> customerId?.let { observeCustomerAccountDescription(it) } ?: flowOf(null) }
+        .toStateFlow(null)
 
     val totalsData: LiveData<TotalsSectionsState> =
         viewStateData.liveData.combineWith(
@@ -1142,7 +1163,46 @@ class OrderCreateEditViewModel @Inject constructor(
         -product.item.quantity.toInt()
     )
 
-    fun onCustomerEdited(customer: Order.Customer) {
+    /**
+     * Sets the account of the picked customer and its addresses. The order keeps its own address where the customer
+     * doesn't have one.
+     */
+    fun onCustomerSelected(customer: Order.Customer) {
+        trackCustomerAdded()
+
+        _orderDraft.update { order ->
+            val separateShippingAddress = order.shippingAddress.takeIf {
+                it != EMPTY && !it.isSameIgnoringEmail(order.billingAddress)
+            }
+            val billingAddress = customer.billingAddress.takeIf { it != EMPTY } ?: order.billingAddress
+            order.copy(
+                customer = customer.copy(
+                    billingAddress = billingAddress,
+                    shippingAddress = customer.shippingAddress.takeIf { it != EMPTY }
+                        ?: separateShippingAddress
+                        ?: billingAddress
+                )
+            )
+        }
+    }
+
+    /**
+     * Editing the addresses never changes the account, as an order can be sent to someone other than its customer.
+     */
+    fun onCustomerAddressesEdited(billingAddress: Address, shippingAddress: Address) {
+        trackCustomerAdded()
+
+        _orderDraft.update { order ->
+            order.copy(
+                customer = (order.customer ?: Order.Customer.EMPTY).copy(
+                    billingAddress = billingAddress,
+                    shippingAddress = shippingAddress.takeIf { it != EMPTY } ?: billingAddress
+                )
+            )
+        }
+    }
+
+    private fun trackCustomerAdded() {
         val hasDifferentShippingDetails = _orderDraft.value.shippingAddress != _orderDraft.value.billingAddress
         tracker.track(
             ORDER_CUSTOMER_ADD,
@@ -1152,12 +1212,21 @@ class OrderCreateEditViewModel @Inject constructor(
                 KEY_HORIZONTAL_SIZE_CLASS to getAnalyticsPaneTypeName(viewState.isTwoPaneLayout)
             )
         )
+    }
 
+    fun onChangeCustomerAccountClicked() {
+        triggerEvent(ChangeCustomer)
+    }
+
+    fun onRemoveCustomerAccountClicked() {
         _orderDraft.update { order ->
-            val adjustedCustomer = customer.copy(
-                shippingAddress = customer.shippingAddress.takeIf { it != EMPTY } ?: customer.billingAddress
+            order.copy(
+                customer = Order.Customer(
+                    customerId = REMOVED_CUSTOMER_ID,
+                    billingAddress = order.billingAddress,
+                    shippingAddress = order.shippingAddress
+                )
             )
-            order.copy(customer = adjustedCustomer)
         }
     }
 
@@ -1167,12 +1236,18 @@ class OrderCreateEditViewModel @Inject constructor(
             mapOf(KEY_FLOW to flow)
         )
 
-        clearCustomerAddresses()
+        _orderDraft.update { order ->
+            // An order that is already in the store needs an explicit ID to lose its account
+            val customer = Order.Customer.EMPTY.copy(customerId = REMOVED_CUSTOMER_ID).takeIf { order.id != 0L }
+            order.copy(customer = customer)
+        }
     }
 
     private fun clearCustomerAddresses() {
         _orderDraft.update { order ->
-            order.copy(customer = null)
+            order.copy(
+                customer = order.customer?.customerId?.let { Order.Customer.EMPTY.copy(customerId = it) }
+            )
         }
     }
 

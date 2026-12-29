@@ -14,6 +14,7 @@ import java.math.BigDecimal
 
 sealed class OrderCreateEditNavigationTarget : Event() {
     object AddCustomer : OrderCreateEditNavigationTarget()
+    object ChangeCustomer : OrderCreateEditNavigationTarget()
     object EditCustomer : OrderCreateEditNavigationTarget()
     object EditCustomerNote : OrderCreateEditNavigationTarget()
     data class SelectItems(

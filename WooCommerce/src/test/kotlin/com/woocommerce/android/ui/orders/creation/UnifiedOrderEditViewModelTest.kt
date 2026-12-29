@@ -42,6 +42,7 @@ import com.woocommerce.android.ui.orders.creation.taxes.rates.GetTaxRateLabel
 import com.woocommerce.android.ui.orders.creation.taxes.rates.GetTaxRatePercentageValueText
 import com.woocommerce.android.ui.orders.creation.taxes.rates.setting.GetAutoTaxRateSetting
 import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHelper
+import com.woocommerce.android.ui.orders.customeraccount.ObserveCustomerAccountDescription
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
@@ -127,6 +128,8 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
         initMocks()
         createSut()
     }
+
+    protected val observeCustomerAccountDescription: ObserveCustomerAccountDescription = mock()
 
     protected abstract val mode: OrderCreateEditViewModel.Mode
     protected abstract val sku: String
@@ -301,7 +304,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
 
     @Test
     fun `when customer address edited, send tracks event`() {
-        sut.onCustomerEdited(
+        sut.onCustomerSelected(
             Order.Customer(
                 customerId = 0,
                 billingAddress = Address.EMPTY,
@@ -2396,6 +2399,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
             isStoreCurrencyMatch = isStoreCurrencyMatch,
             getDeletedOrderItems = getDeletedOrderItems,
             orderFetchChecker = orderFetchChecker,
+            observeCustomerAccountDescription = observeCustomerAccountDescription,
         )
     }
 

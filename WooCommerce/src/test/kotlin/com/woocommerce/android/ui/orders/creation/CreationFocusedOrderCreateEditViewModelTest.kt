@@ -239,7 +239,7 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
         val defaultBillingAddress = Address.EMPTY.copy(firstName = "Test", lastName = "Billing")
         val defaultShippingAddress = Address.EMPTY.copy(firstName = "Test", lastName = "Shipping")
 
-        sut.onCustomerEdited(
+        sut.onCustomerSelected(
             Order.Customer(
                 DEFAULT_CUSTOMER_ID,
                 billingAddress = defaultBillingAddress,
@@ -260,7 +260,7 @@ class CreationFocusedOrderCreateEditViewModelTest : UnifiedOrderEditViewModelTes
         val defaultBillingAddress = Address.EMPTY.copy(firstName = "Test", lastName = "Billing")
         val defaultShippingAddress = Address.EMPTY
 
-        sut.onCustomerEdited(
+        sut.onCustomerSelected(
             Order.Customer(
                 DEFAULT_CUSTOMER_ID,
                 billingAddress = defaultBillingAddress,
