@@ -993,13 +993,15 @@ class ApplicationPasswordManagerTests {
     }
 
     @Test
-    fun `given the keystore fails, when deleting a password, then return a failure`() = runTest {
-        whenever(applicationPasswordsStore.getCredentials(testSite)).doAnswer { throw GeneralSecurityException() }
+    fun `given the keystore fails, when deleting a password, then delete the local copy and return a failure`() =
+        runTest {
+            whenever(applicationPasswordsStore.getCredentials(testSite)).doAnswer { throw GeneralSecurityException() }
 
-        val result = mApplicationPasswordsManager.deleteApplicationCredentials(testSite)
+            val result = mApplicationPasswordsManager.deleteApplicationCredentials(testSite)
 
-        assertKeystoreError(assertIs<ApplicationPasswordDeletionResult.Failure>(result).error)
-    }
+            assertKeystoreError(assertIs<ApplicationPasswordDeletionResult.Failure>(result).error)
+            verify(applicationPasswordsStore).deleteCredentials(testSite)
+        }
 
     private fun assertKeystoreError(error: BaseNetworkError) = assertEquals(
         ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR,

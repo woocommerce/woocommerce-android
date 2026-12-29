@@ -384,6 +384,7 @@ internal class ApplicationPasswordsManager @Inject constructor(
         val credentials = try {
             applicationPasswordsStore.getCredentials(site)
         } catch (e: GeneralSecurityException) {
+            applicationPasswordsStore.deleteCredentials(site)
             return ApplicationPasswordDeletionResult.Failure(e.toKeystoreError())
         }
         if (credentials == null) return ApplicationPasswordDeletionResult.Success
