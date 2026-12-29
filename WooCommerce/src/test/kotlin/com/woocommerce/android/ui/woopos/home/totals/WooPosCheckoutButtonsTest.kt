@@ -105,7 +105,7 @@ class WooPosCheckoutButtonsTest {
             checkout(readerStatus = readyForPayment, isScanToPayEnabled = false, isMarkOrderAsPaidEnabled = false)
         )
 
-        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashOnly)
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CashOnly(PaymentButtonsState.Enabled))
     }
 
     @Test
@@ -116,6 +116,53 @@ class WooPosCheckoutButtonsTest {
 
         assertThat(buttons).isEqualTo(WooPosCheckoutButtons.CardPaymentsUnavailable)
     }
+
+    @Test
+    fun `given nothing connected and no other methods, when building buttons, then Tap to Pay, card reader and cash`() {
+        // WHEN
+        val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected))
+
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayCardReaderAndCash)
+    }
+
+    @Test
+    fun `given TTP preparing and no other methods, when building buttons, then all three buttons are starting`() {
+        // WHEN
+        val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected, TapToPayProgress.Preparing))
+
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayCardReaderAndCashStarting)
+    }
+
+    @Test
+    fun `given TTP SDK active and no other methods, when building buttons, then Tap to Pay is active`() {
+        // WHEN
+        val buttons = buildCheckoutButtons(cardOptionsOnly(disconnected, TapToPayProgress.SdkActive))
+
+        // THEN
+        assertThat(buttons).isEqualTo(WooPosCheckoutButtons.TapToPayActive)
+    }
+
+    @Test
+    fun `given reader connected and no other methods, when building buttons, then Tap to Pay and cash`() {
+        // GIVEN
+        val preparing = ReaderStatus.Preparing("title", "subtitle")
+
+        // WHEN
+        val buttons = listOf(preparing, readyForPayment).map { buildCheckoutButtons(cardOptionsOnly(it)) }
+
+        // THEN
+        assertThat(buttons).containsOnly(WooPosCheckoutButtons.TapToPayAndCash(PaymentButtonsState.Enabled))
+    }
+
+    private fun cardOptionsOnly(readerStatus: ReaderStatus, tapToPayProgress: TapToPayProgress? = null) = checkout(
+        readerStatus = readerStatus,
+        isTapToPayAvailable = true,
+        isScanToPayEnabled = false,
+        isMarkOrderAsPaidEnabled = false,
+        tapToPayProgress = tapToPayProgress,
+    )
 
     private fun checkout(
         readerStatus: ReaderStatus,

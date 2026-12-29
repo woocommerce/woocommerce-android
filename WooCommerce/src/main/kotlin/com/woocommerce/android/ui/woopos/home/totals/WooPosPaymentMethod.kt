@@ -30,6 +30,7 @@ internal fun buildAllPaymentMethods(
     isScanToPayEnabled: Boolean,
     isMarkOrderAsPaidEnabled: Boolean,
 ): List<WooPosPaymentMethod> = buildList {
+    if (!isScanToPayEnabled && !isMarkOrderAsPaidEnabled) return@buildList
     val readerConnected = readerStatus.isReaderConnected()
     if (!readerConnected && isTapToPayAvailable) add(WooPosPaymentMethod.CARD_READER)
     if (readerConnected && isTapToPayAvailable) add(WooPosPaymentMethod.TAP_TO_PAY)

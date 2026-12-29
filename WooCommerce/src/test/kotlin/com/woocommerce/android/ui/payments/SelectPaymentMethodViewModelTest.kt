@@ -648,6 +648,37 @@ class SelectPaymentMethodViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given order just saved, when card payment is the first method, then its received time is passed`() =
+        testBlocking {
+            assertCardPaymentParam(justSavedOrderParam)
+        }
+
+    @Test
+    fun `given another method selected first, when card payment is selected, then no received time is passed`() =
+        testBlocking {
+            listOf<SelectPaymentMethodViewModel.() -> Unit>(
+                { onCashPaymentClicked() },
+                { onSharePaymentUrlClicked() },
+                { onScanToPayClicked() },
+                { onBtReaderClicked() },
+                { onTapToPayClicked() },
+            ).forEach { assertCardPaymentParam(justSavedOrderParam.copy(orderReceivedAt = null), selectFirst = it) }
+        }
+
+    private val justSavedOrderParam = Payment(1L, Payment.PaymentType.ORDER_CREATION, orderReceivedAt = 5_000L)
+
+    private suspend fun assertCardPaymentParam(
+        expected: Payment,
+        selectFirst: SelectPaymentMethodViewModel.() -> Unit = {},
+    ) {
+        val cardReader = initViewModel(justSavedOrderParam).apply(selectFirst).apply { onBtReaderClicked() }
+        val tapToPay = initViewModel(justSavedOrderParam).apply(selectFirst).apply { onTapToPayClicked() }
+
+        assertThat(cardReader.event.value).isEqualTo(NavigateToCardReaderPaymentFlow(expected, CardReaderType.EXTERNAL))
+        assertThat(tapToPay.event.value).isEqualTo(NavigateToCardReaderPaymentFlow(expected, CardReaderType.BUILT_IN))
+    }
+
+    @Test
     fun `when on tap too pay clicked, then navigate to card reader payment flow`() =
         testBlocking {
             // GIVEN

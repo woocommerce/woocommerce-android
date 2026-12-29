@@ -19,6 +19,7 @@ import com.woocommerce.android.cardreader.internal.payments.actions.ProcessPayme
 import com.woocommerce.android.cardreader.internal.wrappers.TerminalWrapper
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentCompleted
@@ -214,7 +215,7 @@ internal class PaymentManager(
         paymentIntent: PaymentIntent
     ): PaymentIntent {
         emit(ProcessingPayment)
-        if (paymentInfo.terminalPaymentPreparation == PaymentInfo.TerminalPaymentPreparation.NONE) {
+        if (!paymentInfo.collectsCardSeparately) {
             return processPaymentWithoutPreparation(paymentIntent)
         }
 
@@ -227,6 +228,8 @@ internal class PaymentManager(
             }
             is ProcessPaymentIntentStatus.Success -> result.paymentIntent
         }
+        // Stripe reports the collected card only on confirmation, which waits for the preparation request below.
+        emit(CardCollected)
 
         when (val result = prepareTerminalPaymentIfNeeded(paymentInfo, collectedPaymentIntent)) {
             TerminalPaymentPreparationResult.Prepared -> Unit
@@ -445,3 +448,8 @@ internal class PaymentManager(
 }
 
 internal data class PaymentDataImpl(val paymentIntent: PaymentIntent) : PaymentData
+
+// WooPayments stores in Canada and Australia may need to prepare Interac and eftpos payments on the server,
+// so every card there is collected in a separate step before confirmation.
+internal val PaymentInfo.collectsCardSeparately: Boolean
+    get() = terminalPaymentPreparation != PaymentInfo.TerminalPaymentPreparation.NONE
