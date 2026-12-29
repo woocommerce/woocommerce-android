@@ -463,7 +463,7 @@ internal class ApplicationPasswordsManager @Inject constructor(
     }
 
     private fun GeneralSecurityException.toKeystoreError(): WPAPINetworkError {
-        appLogWrapper.e(MAIN, "Error setting up Application Passwords encryption: $this")
+        appLogWrapper.e(MAIN, "Error setting up Application Passwords encryption", this)
         return WPAPINetworkError(
             // Some screens show this message to merchants, so it must not contain the exception's text
             baseError = BaseNetworkError(GenericErrorType.UNKNOWN, ""),
