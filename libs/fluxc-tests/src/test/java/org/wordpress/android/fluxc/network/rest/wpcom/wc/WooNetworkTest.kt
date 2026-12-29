@@ -168,7 +168,7 @@ class WooNetworkTest {
             WPAPIResponse.Error(
                 WPAPINetworkError(
                     BaseNetworkError(GenericErrorType.UNKNOWN),
-                    ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                    KEYSTORE_ERROR_CODE
                 )
             )
         )
@@ -183,7 +183,7 @@ class WooNetworkTest {
         assertThat((response as WPAPIResponse.Success).data).isEqualTo(SampleResponse("value"))
         verify(jetpackApplicationPasswordsErrorHandler).handleError(
             eq(testSite),
-            argThat { errorCode == ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR }
+            argThat { errorCode == KEYSTORE_ERROR_CODE }
         )
     }
 
@@ -340,5 +340,11 @@ class WooNetworkTest {
             get() = "WooCommerce"
 
         override suspend fun isEnabledForJetpackAccess(): Boolean = isEnabledForJetpackAccessValue
+    }
+
+    companion object {
+        private const val KEYSTORE_ERROR_CODE =
+            ApplicationPasswordsNetwork.APP_PASSWORDS_GENERATION_FAILURE_ERROR_CODE_PREFIX +
+                ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
     }
 }

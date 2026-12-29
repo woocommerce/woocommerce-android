@@ -22,6 +22,7 @@ import org.wordpress.android.fluxc.logging.FluxCCrashLogger
 import org.wordpress.android.fluxc.model.MediaModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsConfiguration
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsNetwork
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsErrorHandler
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsSupport
@@ -153,7 +154,7 @@ class WooMediaNetworkTest {
                 FetchMediaListResponsePayload(
                     jetpackSite,
                     createMediaError(
-                        apiErrorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                        apiErrorCode = KEYSTORE_ERROR_CODE
                     ),
                     MimeType.Type.IMAGE
                 )
@@ -170,7 +171,7 @@ class WooMediaNetworkTest {
             verify(jetpackApplicationPasswordsErrorHandler).handleError(
                 eq(jetpackSite),
                 argThat {
-                    errorCode == ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                    errorCode == KEYSTORE_ERROR_CODE
                 }
             )
         }
@@ -322,7 +323,7 @@ class WooMediaNetworkTest {
                             1f,
                             false,
                             createMediaError(
-                                apiErrorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                                apiErrorCode = KEYSTORE_ERROR_CODE
                             )
                         )
                     )
@@ -337,7 +338,7 @@ class WooMediaNetworkTest {
             verify(jetpackApplicationPasswordsErrorHandler).handleError(
                 eq(jetpackSite),
                 argThat {
-                    errorCode == ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+                    errorCode == KEYSTORE_ERROR_CODE
                 }
             )
         }
@@ -417,5 +418,11 @@ class WooMediaNetworkTest {
 
         override fun isEnabledForDirectAccess(): Boolean = directAccessEnabled
         override suspend fun isEnabledForJetpackAccess(): Boolean = jetpackAccessEnabled
+    }
+
+    companion object {
+        private const val KEYSTORE_ERROR_CODE =
+            ApplicationPasswordsNetwork.APP_PASSWORDS_GENERATION_FAILURE_ERROR_CODE_PREFIX +
+                ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
     }
 }

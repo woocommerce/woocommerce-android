@@ -182,7 +182,8 @@ class JetpackApplicationPasswordsErrorHandlerTests {
         val baseError = BaseNetworkError(mock<VolleyError>())
         val networkError = WPAPINetworkError(
             baseError,
-            ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
+            ApplicationPasswordsNetwork.APP_PASSWORDS_GENERATION_FAILURE_ERROR_CODE_PREFIX +
+                ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
         )
 
         // When
