@@ -39,10 +39,7 @@ class WooPosResumeParkedCart @Inject constructor(
         try {
             val stillParked = repository.checkStillParked(cartId).getOrNull()
                 ?: return Result.failure(ResumeParkedCartException(ResumeError.Failed))
-            if (!stillParked) {
-                repository.onNoLongerParked()
-                return Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed))
-            }
+            if (!stillParked) return Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed))
             // Another device may resume or delete it between the check and the delete.
             return when (repository.delete(cartId).getOrNull()) {
                 WooPosParkedCartsRepository.DeleteOutcome.DELETED -> Result.success(Unit)

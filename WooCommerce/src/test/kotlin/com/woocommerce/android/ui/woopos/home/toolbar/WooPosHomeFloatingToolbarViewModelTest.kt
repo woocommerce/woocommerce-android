@@ -16,7 +16,6 @@ import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
 import com.woocommerce.android.ui.woopos.home.items.coupons.WooPosCouponCreationAvailability
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.BatteryState
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarState.Menu.MenuItem
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
@@ -29,6 +28,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Eve
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ParkedCartsMenuItemTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -37,6 +37,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -74,10 +75,6 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
     private val parkedCartsEnabled: WooPosParkedCartsEnabled = mock {
         on { invoke() }.thenReturn(false)
-    }
-    private val parkedCount = MutableStateFlow<Int?>(null)
-    private val parkedCartsRepository: WooPosParkedCartsRepository = mock {
-        on { parkedCount }.thenReturn(parkedCount)
     }
 
     @Test
@@ -814,11 +811,10 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
-    fun `given enabled and count 2, when menu opens, then Parked carts (2) follows Orders`() = runTest {
+    fun `given enabled, when menu opens, then Saved carts follows Orders`() = runTest {
         // GIVEN
         whenever(accessSession.isEnabled).thenReturn(false)
         whenever(parkedCartsEnabled()).thenReturn(true)
-        parkedCount.value = 2
         val viewModel = createViewModel()
 
         // WHEN
@@ -828,18 +824,17 @@ class WooPosHomeFloatingToolbarViewModelTest {
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
         assertThat(menu.items).containsExactly(
             MenuItem.Orders,
-            MenuItem.ParkedCarts(count = 2),
+            MenuItem.ParkedCarts,
             MenuItem.Settings,
             MenuItem.Exit,
         )
     }
 
     @Test
-    fun `given enabled and count 2, when phone menu opens, then Parked carts follows Orders`() = runTest {
+    fun `given enabled, when phone menu opens, then Saved carts follows Orders`() = runTest {
         // GIVEN
         whenever(accessSession.isEnabled).thenReturn(false)
         whenever(parkedCartsEnabled()).thenReturn(true)
-        parkedCount.value = 2
         val viewModel = createViewModel()
 
         // WHEN
@@ -850,7 +845,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         assertThat(menu.items).containsExactly(
             MenuItem.Settings,
             MenuItem.Orders,
-            MenuItem.ParkedCarts(count = 2),
+            MenuItem.ParkedCarts,
             MenuItem.Exit,
         )
     }
@@ -859,7 +854,6 @@ class WooPosHomeFloatingToolbarViewModelTest {
     fun `given disabled, when menu opens, then no ParkedCarts item`() = runTest {
         // GIVEN
         whenever(parkedCartsEnabled()).thenReturn(false)
-        parkedCount.value = 2
         val viewModel = createViewModel()
 
         // WHEN
@@ -871,18 +865,19 @@ class WooPosHomeFloatingToolbarViewModelTest {
     }
 
     @Test
-    fun `given menu is open, when parked count changes, then the item shows the new count`() = runTest {
+    fun `given menu opened before the feature check ends, when it ends enabled, then Saved carts is added`() = runTest {
         // GIVEN
-        whenever(parkedCartsEnabled()).thenReturn(true)
+        val isEnabled = CompletableDeferred<Boolean>()
+        whenever(parkedCartsEnabled()).doSuspendableAnswer { isEnabled.await() }
         val viewModel = createViewModel()
         viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked)
 
         // WHEN
-        parkedCount.value = 3
+        isEnabled.complete(true)
 
         // THEN
         val menu = viewModel.state.value.menu as WooPosHomeFloatingToolbarState.Menu.Visible
-        assertThat(menu.items).contains(MenuItem.ParkedCarts(count = 3))
+        assertThat(menu.items).contains(MenuItem.ParkedCarts)
     }
 
     @Test
@@ -891,7 +886,7 @@ class WooPosHomeFloatingToolbarViewModelTest {
         val viewModel = createViewModel()
 
         // WHEN
-        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(MenuItem.ParkedCarts(count = 1)))
+        viewModel.onUiEvent(WooPosHomeFloatingToolbarUIEvent.MenuItemClicked(MenuItem.ParkedCarts))
 
         // THEN
         verify(analyticsTracker).track(ParkedCartsMenuItemTapped)
@@ -912,7 +907,6 @@ class WooPosHomeFloatingToolbarViewModelTest {
         menuAvailability,
         couponCreationAvailability,
         parkedCartsEnabled,
-        parkedCartsRepository,
     )
 
     private fun WooPosHomeFloatingToolbarViewModel.onUiEvent(event: WooPosHomeFloatingToolbarUIEvent) =

@@ -13,7 +13,6 @@ import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
-import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +24,6 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -46,7 +44,6 @@ class WooPosParkCartViewModelTest {
     private val repository: WooPosParkedCartsRepository = mock()
     private val childrenToParentEventSender: WooPosChildrenToParentEventSender = mock()
     private val analyticsTracker: WooPosAnalyticsTracker = mock()
-    private val formatPrice: WooPosFormatPrice = mock()
     private val resourceProvider: ResourceProvider = mock()
 
     private val request = WooPosParkCartRequest(
@@ -62,15 +59,6 @@ class WooPosParkCartViewModelTest {
 
     @Before
     fun setUp() = runTest {
-        whenever(formatPrice(BigDecimal("9.99"))).thenReturn("$9.99")
-        whenever(
-            resourceProvider.getQuantityString(
-                quantity = eq(3),
-                default = eq(R.string.woopos_parked_carts_item_count_multiple),
-                zero = eq(R.string.woopos_parked_carts_item_count_multiple),
-                one = eq(R.string.woopos_parked_carts_item_count),
-            )
-        ).thenReturn("3 items")
         whenever(resourceProvider.getString(R.string.woopos_parked_carts_park_error)).thenReturn("Park error")
     }
 
@@ -209,26 +197,15 @@ class WooPosParkCartViewModelTest {
     }
 
     @Test
-    fun `given request with 3 items and held order total 9_99, when started, then itemCountText 3 items and totalText formatted`() = runTest {
+    fun `when started, then the name is empty and nothing is parking`() = runTest {
         // WHEN
         val viewModel = createStartedViewModel()
 
         // THEN
         val state = viewModel.state.value!!
-        assertThat(state.itemCountText).isEqualTo("3 items")
-        assertThat(state.totalText).isEqualTo("$9.99")
         assertThat(state.name).isEmpty()
         assertThat(state.isParking).isFalse()
         assertThat(state.errorMessage).isNull()
-    }
-
-    @Test
-    fun `given no held order, when started, then totalText null`() = runTest {
-        // WHEN
-        val viewModel = createStartedViewModel(request.copy(heldOrder = null))
-
-        // THEN
-        assertThat(viewModel.state.value!!.totalText).isNull()
     }
 
     @Test
@@ -249,7 +226,6 @@ class WooPosParkCartViewModelTest {
             repository = repository,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = analyticsTracker,
-            formatPrice = formatPrice,
             resourceProvider = resourceProvider,
         ).apply { start(parkRequest) }
 }

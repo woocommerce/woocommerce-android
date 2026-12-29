@@ -139,7 +139,6 @@ class WooPosResumeParkedCartTest {
 
         assertThat(errorOf(result)).isEqualTo(ResumeError.AlreadyResumed)
         verify(repository, never()).delete(any())
-        verify(repository).onNoLongerParked()
         assertThat(removingCartIds.value).isEmpty()
     }
 
