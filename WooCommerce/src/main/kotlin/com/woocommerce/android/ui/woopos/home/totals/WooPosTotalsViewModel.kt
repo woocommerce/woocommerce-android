@@ -316,18 +316,13 @@ class WooPosTotalsViewModel @Inject constructor(
 
     private fun handleReaderDisconnected(state: WooPosTotalsViewState.Checkout) {
         uiState.value = state.copy(readerStatus = buildTotalsReaderNotConnectedError())
-        cancelPaymentAction()
+        stopPaymentCollection()
     }
 
     private fun buildPreparingReaderStatusState() = WooPosTotalsViewState.ReaderStatus.Preparing(
         title = resourceProvider.getString(R.string.woopos_totals_reader_getting_ready),
         subtitle = resourceProvider.getString(R.string.woopos_totals_reader_checking_order)
     )
-
-    private fun cancelPaymentAction() {
-        cardReaderPaymentController?.onBackPressed()
-        stopPaymentCollection()
-    }
 
     private fun stopPaymentCollection() {
         cardReaderPaymentController?.stop()
@@ -803,7 +798,7 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private suspend fun retryPaymentCollectionFromScratch() {
-        cancelPaymentAction()
+        stopPaymentCollection()
         val order = totalsRepository.getOrderById(dataState.value.orderId)
         checkNotNull(order)
         uiState.value = buildWooPosTotalsViewState(order)
@@ -928,7 +923,7 @@ class WooPosTotalsViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid -> {
                         if (event.paymentMethod == PaymentMethod.CASH) {
                             // Cancel payment intent if order is marked completed by cash
-                            cancelPaymentAction()
+                            stopPaymentCollection()
                         }
                         showSuccessfulPaymentState(event.paymentMethod)
                         performIncrementalSyncUseCase.execute(WooPosIncrementalSyncReason.AFTER_SUCCESSFUL_PAYMENT)
@@ -981,7 +976,10 @@ class WooPosTotalsViewModel @Inject constructor(
     }
 
     private fun leaveCheckout() {
-        cancelPaymentAction()
+        if (lastFailedPaymentWasTapToPay()) {
+            viewModelScope.launch { builtInReaderConnector.disconnectIfConnected() }
+        }
+        stopPaymentCollection()
         cancelCreateOrderDraftAction()
         uiState.value = InitialState
         isOtherPaymentMethodOpen = false
