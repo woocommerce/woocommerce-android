@@ -32,7 +32,6 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.media.MediaTestUtils
@@ -185,18 +184,15 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given the merchant switched stores, when a failed upload is retried, then upload only that one to its store`() =
+    fun `given several failed uploads for a product, when clearing one, then keep the others`() =
         testBlocking {
             mediaFileUploadHandler.enqueueUpload(REMOTE_PRODUCT_ID, listOf(TEST_URI, OTHER_TEST_URI))
             eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, TEST_URI))
             eventsFlow.tryEmit(Event.MediaUploadEvent.FetchFailed(TARGET, OTHER_TEST_URI))
-            lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
 
-            mediaFileUploadHandler.retryUpload(LOCAL_SITE_ID, REMOTE_PRODUCT_ID, TEST_URI)
+            mediaFileUploadHandler.clearImageErrors(REMOTE_PRODUCT_ID, listOf(TEST_URI))
 
-            // The original attempt and the retry
-            verify(productImagesUploadWorker, times(2)).enqueueWork(Work.FetchMedia(TARGET, TEST_URI))
-            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID).first()
+            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(REMOTE_PRODUCT_ID).first()
             assertThat(errors.map { it.localUri }).containsExactly(OTHER_TEST_URI)
         }
 
@@ -213,8 +209,9 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
             mediaFileUploadHandler.clearImageErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID)
 
             verify(notificationHandler).removeUploadFailureNotification(TARGET)
-            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(LOCAL_SITE_ID, REMOTE_PRODUCT_ID).first()
             val otherErrors = mediaFileUploadHandler.observeCurrentUploadErrors(REMOTE_PRODUCT_ID).first()
+            doReturn(LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+            val errors = mediaFileUploadHandler.observeCurrentUploadErrors(REMOTE_PRODUCT_ID).first()
             assertThat(errors).isEmpty()
             assertThat(otherErrors.map { it.target }).containsExactly(otherTarget)
         }

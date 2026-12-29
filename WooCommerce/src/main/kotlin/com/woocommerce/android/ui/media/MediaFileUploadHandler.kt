@@ -187,20 +187,7 @@ class MediaFileUploadHandler @Inject constructor(
     }
 
     fun enqueueUpload(remoteProductId: Long, uris: List<String>) {
-        enqueueUploads(currentTarget(remoteProductId), uris)
-    }
-
-    fun retryUpload(localSiteId: Int, remoteProductId: Long, localUri: String) {
-        val target = ProductUploadTarget(localSiteId, remoteProductId)
-        uploadsStatus.update { list ->
-            list.filterNot {
-                it.target == target && it.uploadStatus is UploadStatus.Failed && it.localUri == localUri
-            }
-        }
-        enqueueUploads(target, listOf(localUri))
-    }
-
-    private fun enqueueUploads(target: ProductUploadTarget, uris: List<String>) {
+        val target = currentTarget(remoteProductId)
         uploadsStatus.update { list ->
             list + uris.map {
                 ProductImageUploadData(
@@ -234,11 +221,19 @@ class MediaFileUploadHandler @Inject constructor(
         notificationHandler.removeUploadFailureNotification(target)
     }
 
-    fun observeCurrentUploadErrors(remoteProductId: Long): Flow<List<ProductImageUploadData>> =
-        observeCurrentUploadErrors(selectedSite.getSelectedSiteId(), remoteProductId)
+    fun clearImageErrors(remoteProductId: Long, uris: List<String>) {
+        val target = currentTarget(remoteProductId)
+        uploadsStatus.update { list ->
+            list.filterNot {
+                it.target == target &&
+                    it.uploadStatus is UploadStatus.Failed &&
+                    uris.contains(it.localUri)
+            }
+        }
+    }
 
-    fun observeCurrentUploadErrors(localSiteId: Int, remoteProductId: Long): Flow<List<ProductImageUploadData>> {
-        val target = ProductUploadTarget(localSiteId, remoteProductId)
+    fun observeCurrentUploadErrors(remoteProductId: Long): Flow<List<ProductImageUploadData>> {
+        val target = currentTarget(remoteProductId)
         return uploadsStatus.map { list ->
             list.filter { it.target == target && it.uploadStatus is UploadStatus.Failed }
         }
@@ -302,7 +297,7 @@ class MediaFileUploadHandler @Inject constructor(
         }
         if (ongoingUploads.isNotEmpty()) {
             cancelUpload(defaultTarget.localSiteId, defaultTarget.productId)
-            enqueueUploads(createdTarget, ongoingUploads.map { it.localUri })
+            enqueueUpload(productId, ongoingUploads.map { it.localUri })
         }
     }
 
