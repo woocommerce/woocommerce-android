@@ -278,6 +278,7 @@ class MediaFileUploadHandler @Inject constructor(
     fun observeProductImageChanges(): Flow<Long> {
         return worker.events
             .filterIsInstance<Event.ProductUploadsCompleted>()
+            .filter { it.target.localSiteId == selectedSite.getSelectedSiteId() }
             .map { it.target.productId }
     }
 

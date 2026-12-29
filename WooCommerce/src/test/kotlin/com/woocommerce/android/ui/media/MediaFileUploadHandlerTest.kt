@@ -345,6 +345,18 @@ class MediaFileUploadHandlerTest : BaseUnitTest() {
     }
 
     @Test
+    fun `when uploads complete in two stores, then only notify about the selected store's product`() = testBlocking {
+        val otherTarget = ProductUploadTarget(OTHER_LOCAL_SITE_ID, REMOTE_PRODUCT_ID + 1)
+
+        val changedProducts = mediaFileUploadHandler.observeProductImageChanges().runAndCaptureValues {
+            eventsFlow.tryEmit(Event.ProductUploadsCompleted(otherTarget))
+            eventsFlow.tryEmit(Event.ProductUploadsCompleted(TARGET))
+        }
+
+        assertThat(changedProducts).containsExactly(REMOTE_PRODUCT_ID)
+    }
+
+    @Test
     fun `when assigning uploads to created product, then update the id for the successful ones`() = testBlocking {
         mediaFileUploadHandler.enqueueUpload(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID, listOf(TEST_URI))
         val mediaModel = MediaTestUtils.createRemoteTestMedia()
