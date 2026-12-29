@@ -1,15 +1,12 @@
 package com.woocommerce.android.ui.woopos.parkedcarts.list
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,8 +23,8 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosThe
 private const val COLUMNS = 2
 
 /**
- * A saved cart's product images, tiled in a 2×2 grid. Tiles fill in order; a null URL shows the product placeholder
- * and cells beyond the URLs given show as empty boxes.
+ * A saved cart's product images, tiled in a 2×2 grid. Tiles fill in order; a null URL shows the product placeholder.
+ * Cells beyond the URLs given stay blank: a grey box would look like an image that failed to load.
  */
 @Composable
 fun WooPosParkedCartImageGrid(
@@ -37,7 +34,7 @@ fun WooPosParkedCartImageGrid(
     val tiles = imageUrls.take(COLUMNS * COLUMNS)
     val shape = RoundedCornerShape(WooPosCornerRadius.Small.value)
     Column(
-        modifier = modifier.padding(WooPosSpacing.XSmall.value),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(WooPosSpacing.XSmall.value),
     ) {
         repeat(COLUMNS) { row ->
@@ -59,7 +56,7 @@ fun WooPosParkedCartImageGrid(
                             placeholderIconSize = WooPosIconSize.Small.value,
                         )
                     } else {
-                        Box(modifier = tileModifier.background(MaterialTheme.colorScheme.surfaceDim))
+                        Spacer(modifier = tileModifier)
                     }
                 }
             }

@@ -30,6 +30,7 @@ import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState.Coupo
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedCartRow
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
@@ -65,6 +66,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -2736,6 +2738,156 @@ class WooPosCartViewModelTest {
         // THEN
         assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
         assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given a cart with items, when saving before resume starts, then the cart can't be used or checked out`() =
+        runTest {
+            // GIVEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+            addProductToEmptyCart()
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+            // THEN
+            val state = states.last()
+            assertThat(state.isSavingBeforeResume).isTrue()
+            assertThat(state.checkoutButtonState).isEqualTo(WooPosCartState.CheckoutButtonState.Invisible)
+            assertThat(state.areItemsRemovable).isFalse()
+            assertThat(state.toolbar.isClearAllButtonVisible).isFalse()
+            assertThat(state.toolbar.isParkButtonVisible).isFalse()
+        }
+
+    @Test
+    fun `given saving before resume, when taps and products arrive, then the cart ignores them`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart(productId = 23L)
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+        addProductToEmptyCart(productId = 24L)
+
+        // THEN
+        assertThat(getItemsInCart(states)).hasSize(1)
+        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.CartEmptied)
+        verify(
+            childrenToParentEventSender,
+            never()
+        ).sendToParent(argThat { this is ChildToParentEvent.CheckoutClicked })
+    }
+
+    @Test
+    fun `given saving before resume, when the save fails, then the cart is usable again with the same items`() =
+        runTest {
+            // GIVEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+            addProductToEmptyCart()
+            val itemsBefore = getItemsInCart(states)
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = false))
+            parentToChildrenMutableSharedFlow.emit(
+                ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.SAVE_FAILED)
+            )
+
+            // THEN
+            val state = states.last()
+            assertThat(state.isSavingBeforeResume).isFalse()
+            assertThat(state.checkoutButtonState).isEqualTo(WooPosCartState.CheckoutButtonState.Enabled)
+            assertThat(state.parkedCartWarning).isEqualTo(WooPosParkedCartWarning.SAVE_FAILED)
+            assertThat(getItemsInCart(states)).isEqualTo(itemsBefore)
+        }
+
+    @Test
+    fun `given saving before resume, when the saved cart arrives, then the cart is usable`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList()))
+        )
+
+        // THEN
+        assertThat(states.last().isSavingBeforeResume).isFalse()
+    }
+
+    @Test
+    fun `given the saving state was restored after process death, when the cart starts, then it is usable`() =
+        runTest {
+            // GIVEN
+            savedState["cartViewState"] = WooPosCartState(isSavingBeforeResume = true)
+
+            // WHEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+
+            // THEN
+            assertThat(states.last().isSavingBeforeResume).isFalse()
+        }
+
+    @Test
+    fun `when a parked cart warning arrives, then it shows until dismissed`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.ALREADY_RESUMED)
+        )
+        assertThat(states.last().parkedCartWarning).isEqualTo(WooPosParkedCartWarning.ALREADY_RESUMED)
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ParkedCartWarningDismissed)
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
+    }
+
+    @Test
+    fun `given a warning, when the order is paid, then the new cart has no warning`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.NOT_REMOVED)
+        )
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.OrderSuccessfullyPaid(ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod.CASH)
+        )
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
+    }
+
+    @Test
+    fun `given a warning, when the cart is cleared, then the warning goes`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.NOT_REMOVED)
+        )
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
     }
 
     @Test
