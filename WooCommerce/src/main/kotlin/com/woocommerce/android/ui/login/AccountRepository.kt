@@ -39,6 +39,7 @@ import org.wordpress.android.fluxc.generated.AccountActionBuilder
 import org.wordpress.android.fluxc.generated.SiteActionBuilder
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.SiteCookieJar
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.OnAccountChanged
@@ -68,6 +69,7 @@ class AccountRepository @Inject constructor(
     private val notificationMessageHandler: NotificationMessageHandler,
     private val applicationPasswordsStore: ApplicationPasswordsStore,
     private val clearWebViewData: ClearWebViewData,
+    private val siteCookieJar: SiteCookieJar,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
 
@@ -108,6 +110,7 @@ class AccountRepository @Inject constructor(
         if (!isUserLoggedIn()) {
             withContext(NonCancellable) {
                 clearLocalPINData()
+                siteCookieJar.clear()
                 clearWebViewData()
             }
             return true
@@ -159,6 +162,7 @@ class AccountRepository @Inject constructor(
 
     private suspend fun cleanup() {
         val pinsCleared = clearLocalPINData()
+        siteCookieJar.clear()
         clearWebViewData()
 
         // Reset analytics

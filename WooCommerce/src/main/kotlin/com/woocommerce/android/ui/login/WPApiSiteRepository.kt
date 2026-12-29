@@ -16,6 +16,7 @@ import org.wordpress.android.fluxc.generated.SiteActionBuilder
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.INVALID_SSL_CERTIFICATE
+import org.wordpress.android.fluxc.network.SiteCookieJar
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponse
 import org.wordpress.android.fluxc.network.rest.wpapi.CookieNonceAuthenticator
 import org.wordpress.android.fluxc.network.rest.wpapi.CookieNonceAuthenticator.CookieNonceAuthenticationResult.Error
@@ -32,7 +33,6 @@ import org.wordpress.android.fluxc.store.SiteStore
 import org.wordpress.android.fluxc.store.SiteStore.FetchWPAPISitePayload
 import org.wordpress.android.fluxc.store.SiteStore.OnSiteChanged
 import org.wordpress.android.login.util.SiteUtils
-import java.net.CookieManager
 import javax.inject.Inject
 
 class WPApiSiteRepository @Inject constructor(
@@ -40,7 +40,7 @@ class WPApiSiteRepository @Inject constructor(
     private val siteStore: SiteStore,
     private val cookieNonceAuthenticator: CookieNonceAuthenticator,
     private val userEligibilityFetcher: UserEligibilityFetcher,
-    private val cookieManager: CookieManager,
+    private val siteCookieJar: SiteCookieJar,
     private val applicationPasswordsStore: ApplicationPasswordsStore
 ) {
     suspend fun loginAndFetchSite(url: String, username: String, password: String): Result<SiteModel> {
@@ -60,7 +60,7 @@ class WPApiSiteRepository @Inject constructor(
         WooLog.d(WooLog.T.LOGIN, "Authenticating in to site $url using site credentials")
 
         // Clear cookies to make sure the new credentials are correctly checked
-        cookieManager.cookieStore.removeAll()
+        siteCookieJar.clear()
 
         val authenticationResult = cookieNonceAuthenticator.authenticate(
             endpoints = endpoints,

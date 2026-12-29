@@ -36,8 +36,8 @@ class JetpackWPAPIRestClient @Inject constructor(
     private val applicationPasswordsNetwork: ApplicationPasswordsNetwork,
     private val wpComNetwork: WPComNetwork,
     dispatcher: Dispatcher,
-    @Named("custom-ssl") requestQueue: RequestQueue,
-    @Named("no-redirects") private val noRedirectsRequestQueue: RequestQueue,
+    @Named("cookies") requestQueue: RequestQueue,
+    @Named("cookies-no-redirects") private val noRedirectsRequestQueue: RequestQueue,
     userAgent: UserAgent
 ) : BaseWPAPIRestClient(dispatcher, requestQueue, userAgent) {
     suspend fun fetchJetpackConnectionUrl(

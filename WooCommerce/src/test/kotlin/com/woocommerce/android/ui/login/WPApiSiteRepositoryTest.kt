@@ -28,6 +28,7 @@ import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.INVALID_SSL_CERTIFICATE
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.NO_CONNECTION
+import org.wordpress.android.fluxc.network.SiteCookieJar
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponse
 import org.wordpress.android.fluxc.network.UnexpectedStoreResponseKind
 import org.wordpress.android.fluxc.network.rest.wpapi.CookieNonceAuthenticationEndpoints
@@ -45,7 +46,6 @@ import org.wordpress.android.fluxc.store.SiteStore.EnsureApplicationPasswordResu
 import org.wordpress.android.fluxc.store.SiteStore.OnSiteChanged
 import org.wordpress.android.fluxc.store.SiteStore.SiteError
 import org.wordpress.android.fluxc.store.SiteStore.SiteErrorType.GENERIC_ERROR
-import java.net.CookieManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WPApiSiteRepositoryTest : BaseUnitTest() {
@@ -75,7 +75,7 @@ class WPApiSiteRepositoryTest : BaseUnitTest() {
         siteStore,
         authenticator,
         userEligibilityFetcher,
-        CookieManager(),
+        SiteCookieJar(),
         applicationPasswordsStore
     )
 

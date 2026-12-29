@@ -30,7 +30,7 @@ import static org.wordpress.android.fluxc.network.discovery.SelfHostedEndpointFi
 public class DiscoveryWPAPIRestClient extends BaseWPAPIRestClient {
     @Inject public DiscoveryWPAPIRestClient(
             Dispatcher dispatcher,
-            @Named("custom-ssl") RequestQueue requestQueue,
+            @Named("cookies") RequestQueue requestQueue,
             UserAgent userAgent) {
         super(dispatcher, requestQueue, userAgent);
     }

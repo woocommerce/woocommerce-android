@@ -29,7 +29,7 @@ private const val UNAUTHORIZED = 401
 
 @Singleton
 class ApplicationPasswordsNetwork @Inject constructor(
-    @Named("no-cookies") private val requestQueue: RequestQueue,
+    @Named("regular") private val requestQueue: RequestQueue,
     private val userAgent: UserAgent,
     private val httpsUrlNormalizer: HttpsUrlNormalizer,
 ) : WPAPINetwork {

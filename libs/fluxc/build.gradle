@@ -85,7 +85,6 @@ dependencies {
     api libs.eventbus.android
     api libs.eventbus.java
     api libs.squareup.okhttp3
-    implementation libs.squareup.okhttp3.urlconnection
     implementation libs.squareup.okhttp3.tls
     api libs.volley
     api libs.google.gson

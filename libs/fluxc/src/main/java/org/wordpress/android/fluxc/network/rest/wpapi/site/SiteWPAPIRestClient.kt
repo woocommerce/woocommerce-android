@@ -27,7 +27,7 @@ class SiteWPAPIRestClient @Inject constructor(
     private val discoveryWPAPIRestClient: DiscoveryWPAPIRestClient,
     private val httpsUrlNormalizer: HttpsUrlNormalizer,
     dispatcher: Dispatcher,
-    @Named("custom-ssl") requestQueue: RequestQueue,
+    @Named("cookies") requestQueue: RequestQueue,
     userAgent: UserAgent
 ) : BaseWPAPIRestClient(dispatcher, requestQueue, userAgent) {
     companion object {

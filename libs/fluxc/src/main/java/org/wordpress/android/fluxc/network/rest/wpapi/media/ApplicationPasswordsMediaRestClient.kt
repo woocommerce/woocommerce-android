@@ -22,7 +22,7 @@ import javax.inject.Singleton
 
 @Singleton
 class ApplicationPasswordsMediaRestClient @Inject constructor(
-    @Named("no-cookies") okHttpClient: OkHttpClient,
+    @Named("regular") okHttpClient: OkHttpClient,
     private val applicationPasswordsNetwork: ApplicationPasswordsNetwork,
     gson: Gson
 ) : BaseWPV2MediaRestClient(okHttpClient, gson) {

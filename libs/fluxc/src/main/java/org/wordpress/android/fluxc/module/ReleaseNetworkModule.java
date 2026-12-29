@@ -11,15 +11,12 @@ import com.google.gson.GsonBuilder;
 
 import org.wordpress.android.fluxc.network.MemorizingTrustManager;
 import org.wordpress.android.fluxc.network.OkHttpStack;
-import org.wordpress.android.fluxc.network.OpenJdkCookieManager;
 import org.wordpress.android.fluxc.network.RetryOnRedirectBasicNetwork;
 import org.wordpress.android.fluxc.network.rest.JsonObjectOrNullAdapterFactory;
 import org.wordpress.android.fluxc.network.rest.JsonObjectOrFalse;
 import org.wordpress.android.fluxc.network.rest.JsonObjectOrFalseDeserializer;
 
 import java.io.File;
-import java.net.CookieHandler;
-import java.net.CookieManager;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
@@ -28,8 +25,6 @@ import dagger.Module;
 import dagger.Provides;
 import kotlin.coroutines.CoroutineContext;
 import kotlinx.coroutines.Dispatchers;
-import okhttp3.CookieJar;
-import okhttp3.JavaNetCookieJar;
 import okhttp3.OkHttpClient;
 
 @Module(includes = ApplicationPasswordsModule.class)
@@ -63,10 +58,11 @@ public class ReleaseNetworkModule {
     }
 
     @Singleton
-    @Named("no-redirects")
+    @Named("cookies-no-redirects")
     @Provides
-    public RequestQueue provideNoRedirectsRequestQueue(@Named("no-redirects") OkHttpClient okHttpClient,
-                                                       Context appContext) {
+    public RequestQueue provideRequestQueueCookiesNoRedirects(
+            @Named("cookies-no-redirects") OkHttpClient okHttpClient,
+            Context appContext) {
         return newRetryOnRedirectRequestQueue(okHttpClient, appContext);
     }
 
@@ -88,10 +84,10 @@ public class ReleaseNetworkModule {
     }
 
     @Singleton
-    @Named("no-cookies")
+    @Named("cookies")
     @Provides
-    public RequestQueue provideRequestQueueNoCookies(@Named("no-cookies") OkHttpClient okHttpClient,
-                                                     Context appContext) {
+    public RequestQueue provideRequestQueueCookies(@Named("cookies") OkHttpClient okHttpClient,
+                                                   Context appContext) {
         return newRequestQueue(okHttpClient, appContext);
     }
 
@@ -99,24 +95,6 @@ public class ReleaseNetworkModule {
     @Provides
     public MemorizingTrustManager provideMemorizingTrustManager() {
         return new MemorizingTrustManager();
-    }
-
-    /**
-     * This sets a {@link CookieManager} as the system-wide {@link CookieHandler} and exposes it to the Dagger graph,
-     * allowing it to be shared with {@link OkHttpClient} via its {@link CookieJar}.
-     */
-    @Provides
-    @Singleton
-    public CookieManager provideCookieManager() {
-        CookieManager cookieManager = new OpenJdkCookieManager();
-        CookieHandler.setDefault(cookieManager);
-        return cookieManager;
-    }
-
-    @Provides
-    @Singleton
-    public CookieJar provideCookieJar(CookieManager cookieManager) {
-        return new JavaNetCookieJar(cookieManager);
     }
 
     @Singleton
