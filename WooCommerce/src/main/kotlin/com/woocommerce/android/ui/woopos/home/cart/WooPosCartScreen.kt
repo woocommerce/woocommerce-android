@@ -56,8 +56,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -81,6 +83,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountInitialsAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
@@ -124,7 +127,8 @@ fun WooPosCartScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceBright)
     ) {
-        val (toolbar, body, checkoutButton) = createRefs()
+        val (toolbar, notice, body, checkoutButton) = createRefs()
+        val contentTop = if (state.parkedCartWarning != null) notice.bottom else toolbar.bottom
 
         CartToolbar(
             modifier = Modifier.constrainAs(toolbar) {
@@ -139,8 +143,30 @@ fun WooPosCartScreen(
             presentation = presentation,
         )
 
-        when (state.body) {
-            WooPosCartState.Body.Empty -> {
+        when {
+            state.isSavingBeforeResume -> {
+                val savingDescription = stringResource(R.string.woopos_parked_carts_saving_current_cart)
+                Box(
+                    modifier = Modifier
+                        .constrainAs(body) {
+                            top.linkTo(contentTop)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            height = Dimension.fillToConstraints
+                            width = Dimension.fillToConstraints
+                        }
+                        .semantics {
+                            contentDescription = savingDescription
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WooPosLargeLoadingIndicator()
+                }
+            }
+
+            state.body == WooPosCartState.Body.Empty -> {
                 CartBodyEmpty(
                     modifier = Modifier.constrainAs(body) {
                         top.linkTo(parent.top)
@@ -153,11 +179,11 @@ fun WooPosCartScreen(
                 )
             }
 
-            is WooPosCartState.Body.WithItems -> {
+            state.body is WooPosCartState.Body.WithItems -> {
                 val productsTopMargin = WooPosSpacing.Large.value
                 CartBodyWithItems(
                     modifier = Modifier.constrainAs(body) {
-                        top.linkTo(toolbar.bottom, margin = productsTopMargin)
+                        top.linkTo(contentTop, margin = productsTopMargin)
                         bottom.linkTo(parent.bottom)
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
@@ -169,6 +195,26 @@ fun WooPosCartScreen(
                     onUIEvent = onUIEvent
                 )
             }
+        }
+
+        // Pushes the items down instead of covering them, as a cart row is about as tall as the notice on phones.
+        state.parkedCartWarning?.let { warning ->
+            WooPosParkedCartWarningNotice(
+                warning = warning,
+                onDismiss = { onUIEvent(WooPosCartUIEvent.ParkedCartWarningDismissed) },
+                modifier = Modifier
+                    .constrainAs(notice) {
+                        top.linkTo(toolbar.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                    }
+                    .padding(
+                        start = WooPosSpacing.Medium.value,
+                        top = WooPosSpacing.Small.value,
+                        end = WooPosSpacing.Medium.value,
+                    ),
+            )
         }
 
         when (presentation) {
