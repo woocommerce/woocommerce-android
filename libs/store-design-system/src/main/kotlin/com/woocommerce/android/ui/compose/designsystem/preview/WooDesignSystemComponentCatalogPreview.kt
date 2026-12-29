@@ -52,6 +52,7 @@ import com.woocommerce.android.ui.compose.designsystem.component.WooNoticeBanner
 import com.woocommerce.android.ui.compose.designsystem.component.WooNoticeBannerTone
 import com.woocommerce.android.ui.compose.designsystem.component.WooOutlinedButton
 import com.woocommerce.android.ui.compose.designsystem.component.WooOutlinedIconButtonDemo
+import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuDemo
 import com.woocommerce.android.ui.compose.designsystem.component.WooOverflowMenuItem
 import com.woocommerce.android.ui.compose.designsystem.component.WooProgressIndicatorDemo
 import com.woocommerce.android.ui.compose.designsystem.component.WooSearchField
@@ -303,6 +304,12 @@ private val CatalogRoot = CatalogNode.Group(
                     content = { ProductionTopAppHeaderCatalogLeaf() },
                 ),
                 CatalogNode.Leaf(
+                    path = "production/menus",
+                    title = "Menus",
+                    description = "Overflow menu rows with subtitles, submenus, and selected options.",
+                    content = { ProductionMenusCatalogLeaf() },
+                ),
+                CatalogNode.Leaf(
                     path = "production/rows-cells",
                     title = "Rows and cells",
                     description = "Cells, settings rows, and switch rows.",
@@ -468,6 +475,13 @@ private fun ProductionTopAppHeaderCatalogLeaf() {
             size = WooTopAppBarSize.Medium,
             windowInsets = WindowInsets(0),
         )
+    }
+}
+
+@Composable
+private fun ProductionMenusCatalogLeaf() {
+    CatalogSection("Menus") {
+        WooOverflowMenuDemo(modifier = Modifier.padding(horizontal = WooTheme.padding.padding5))
     }
 }
 
