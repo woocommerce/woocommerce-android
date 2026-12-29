@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.media
 
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.media.ProductUploadTarget
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
 import com.woocommerce.android.ui.media.MediaUploadErrorListViewModel.ErrorUiModel
@@ -22,7 +23,7 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
         private val SOME_UPLOAD_ERRORS = arrayOf(
             ProductImageUploadData(
                 localUri = "file://test1.jpg",
-                remoteProductId = REMOTE_PRODUCT_ID,
+                target = ProductUploadTarget(localSiteId = 1, productId = REMOTE_PRODUCT_ID),
                 uploadStatus = UploadStatus.Failed(
                     media = null,
                     mediaErrorType = MediaErrorType.GENERIC_ERROR,
@@ -31,7 +32,7 @@ class MediaUploadErrorListViewModelTest : BaseUnitTest() {
             ),
             ProductImageUploadData(
                 localUri = "file://test2.jpg",
-                remoteProductId = REMOTE_PRODUCT_ID,
+                target = ProductUploadTarget(localSiteId = 1, productId = REMOTE_PRODUCT_ID),
                 uploadStatus = UploadStatus.Failed(
                     media = null,
                     mediaErrorType = MediaErrorType.GENERIC_ERROR,
