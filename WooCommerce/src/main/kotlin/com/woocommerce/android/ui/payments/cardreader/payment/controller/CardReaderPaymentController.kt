@@ -30,6 +30,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.InitializingPayment
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentCompleted
@@ -54,6 +55,7 @@ import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracR
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
@@ -124,6 +126,7 @@ class CardReaderPaymentController(
     private val refreshProductsSignal: RefreshProductsSignal,
     private val crashLogging: CrashLogging,
     private val allowCancelledStatus: Boolean = false,
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = CardReaderPaymentOrderFetchChecker(),
 ) {
     @OptIn(InternalCoroutinesApi::class)
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -233,7 +236,8 @@ class CardReaderPaymentController(
             if (isRetry) {
                 delay(ARTIFICIAL_RETRY_DELAY)
             }
-            fetchOrder()?.let { order ->
+            val justSavedOrder = if (isRetry) null else getJustSavedOrder()
+            (justSavedOrder ?: fetchOrder())?.let { order ->
                 cardReaderTrackingInfoKeeper.setCurrency(order.currency)
 
                 if (!paymentCollectibilityChecker.isCollectable(order, allowCancelledStatus)) {
@@ -370,9 +374,13 @@ class CardReaderPaymentController(
         amountLabel: String,
         onPaymentSucceeded: suspend () -> Unit,
     ) {
-        // Returns before clearing paymentDataForRetry: an input request must not change how a retry proceeds.
+        // Returns before clearing paymentDataForRetry: input requests and card taps must not change how retries work.
         if (paymentStatus == WaitingForInput) {
             signalReaderReadyForCardInput()
+            return
+        }
+        if (paymentStatus == CardCollected) {
+            tracker.onCardCollected()
             return
         }
         paymentDataForRetry = null
@@ -390,6 +398,8 @@ class CardReaderPaymentController(
                     ::onCancelPaymentFlow
                 )
             }
+
+            CardCollected -> Unit
 
             is ProcessingPaymentCompleted -> {
                 cardReaderTrackingInfoKeeper.setPaymentMethodType(paymentStatus.paymentMethodType.stringRepresentation)
@@ -547,6 +557,13 @@ class CardReaderPaymentController(
                 triggerEvent(CardReaderPaymentEvent.Exit)
             }
         }
+    }
+
+    private suspend fun getJustSavedOrder(): Order? {
+        val receivedAt = (paymentOrRefund as? CardReaderFlowParam.PaymentOrRefund.Payment)?.orderReceivedAt
+            ?: return null
+        return orderRepository.getOrderById(paymentOrRefund.orderId)
+            ?.takeIf { orderFetchChecker.canSkipFetch(it, receivedAt) }
     }
 
     private suspend fun fetchOrder(): Order? {

@@ -31,6 +31,7 @@ internal fun WooPosAllPaymentMethodsBottomSheet(
 ) {
     WooPosBottomSheet(
         isVisible = isVisible,
+        canDismiss = true,
         onDismissRequest = onDismissRequest,
     ) {
         PaymentMethodsBottomSheetContent(
@@ -48,7 +49,8 @@ private fun PaymentMethodsBottomSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = WooPosSpacing.XLarge.value),
+            .padding(horizontal = WooPosSpacing.XLarge.value)
+            .padding(bottom = WooPosSpacing.XLarge.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         WooPosText(
