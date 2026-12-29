@@ -28,6 +28,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.inOrder
@@ -241,7 +242,7 @@ class WooPosRemoteReaderPaymentFlowTest {
     }
 
     @Test
-    fun `given the phone reports a canceled card read, when collecting, then canceled is tracked with the stripe code`() =
+    fun `given the phone reports a canceled card read, when collecting, then cancellation is tracked instead of failure`() =
         runTest {
             // GIVEN
             whenever(session.sendCollectPayment(any(), any())).thenReturn(
@@ -269,11 +270,8 @@ class WooPosRemoteReaderPaymentFlowTest {
             )
             verify(tracker, never()).trackPaymentSucceeded(any())
             verify(tracker, never()).trackInteracPaymentSucceeded()
-            verify(tracker).trackPaymentFailed(
-                errorMessage = "remote_rejected: canceled - TerminalException: canceled",
-                errorType = CardPaymentStatusErrorType.Canceled,
-                stripeErrorCode = "CANCELED",
-            )
+            verify(tracker).trackPaymentCancelledOnReader("remote_rejected: canceled - TerminalException: canceled")
+            verify(tracker, never()).trackPaymentFailed(any(), any(), anyOrNull())
         }
 
     @Test
