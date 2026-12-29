@@ -30,6 +30,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.ProcessingP
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.PaymentData
 import com.woocommerce.android.cardreader.payments.PaymentInfo
+import com.woocommerce.android.cardreader.payments.PaymentIntentCanceledException
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -91,7 +92,12 @@ internal class PaymentManager(
     suspend fun retrieveAndCollectPayment(clientSecret: String, paymentInfo: PaymentInfo): RetrieveAndCollectResult =
         try {
             val retrieved = terminalWrapper.retrievePaymentIntent(clientSecret)
-            val processed = processPaymentIntentForRemoteReader(paymentInfo, retrieved)
+            val processed = when (retrieved.status) {
+                PaymentIntentStatus.REQUIRES_CAPTURE,
+                PaymentIntentStatus.SUCCEEDED -> retrieved
+                CANCELED -> throw PaymentIntentCanceledException()
+                else -> processPaymentIntentForRemoteReader(paymentInfo, retrieved)
+            }
             val id = processed.id
             val status = processed.status?.name?.lowercase()
             if (id == null || status == null) {

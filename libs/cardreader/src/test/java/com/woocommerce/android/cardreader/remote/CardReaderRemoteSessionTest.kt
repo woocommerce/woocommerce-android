@@ -9,9 +9,11 @@ import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.internal.CardReaderBaseUnitTest
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
+import com.woocommerce.android.cardreader.payments.PaymentIntentCanceledException
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.ConnectRequest
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -27,10 +29,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -265,6 +270,85 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
             session.stop()
         }
 
+    @Test
+    fun `given the tablet disconnected during a payment, when it asks for it again, then the payment intent is reused`() =
+        testBlocking {
+            // GIVEN
+            stubCollectThatWaitsForCard()
+            val session = aSession()
+            collectAndDisconnect(session, aCollectRequest("collect-1"))
+
+            // WHEN
+            collectAndDisconnect(session, aCollectRequest("collect-2", amount = BigDecimal("1.00")))
+
+            // THEN
+            verify(cardReaderManager, times(1)).createPaymentIntent(any())
+            verify(cardReaderManager, times(2)).retrieveAndCollectPayment(eq("secret"), any())
+        }
+
+    @Test
+    fun `given a payment failed, when the tablet retries it, then the payment intent is reused`() = testBlocking {
+        // GIVEN
+        stubCollectThatFails(TerminalErrorCode.CARD_READ_TIMED_OUT)
+        val session = aSession()
+
+        // WHEN
+        collectAndDisconnect(session, aCollectRequest("collect-1"), aCollectRequest("collect-2"))
+
+        // THEN
+        verify(cardReaderManager, times(1)).createPaymentIntent(any())
+        verify(cardReaderManager, times(2)).retrieveAndCollectPayment(eq("secret"), any())
+    }
+
+    @Test
+    fun `given the payment intent was canceled, when the tablet retries, then a new payment intent is created`() =
+        testBlocking {
+            // GIVEN
+            stubCollectThatFails(PaymentIntentCanceledException())
+
+            // WHEN
+            collectAndDisconnect(aSession(), aCollectRequest("collect-1"), aCollectRequest("collect-2"))
+
+            // THEN
+            verify(cardReaderManager, times(2)).createPaymentIntent(any())
+        }
+
+    @Test
+    fun `given a previous payment, when the tablet asks for a different one, then a new payment intent is created`() =
+        testBlocking {
+            // GIVEN
+            val previous = aCollectRequest("collect-1")
+            val differentPayments = listOf(
+                previous.copy(orderId = 2L),
+                previous.copy(amount = BigDecimal.TEN),
+                previous.copy(currency = "CAD"),
+                previous.copy(siteUrl = "https://another.store"),
+            )
+            stubCollectThatFails(TerminalErrorCode.CARD_READ_TIMED_OUT)
+
+            differentPayments.forEach { different ->
+                clearInvocations(cardReaderManager)
+
+                // WHEN
+                collectAndDisconnect(aSession(), previous, different.copy(requestId = "collect-2"))
+
+                // THEN
+                verify(cardReaderManager, times(2)).createPaymentIntent(any())
+            }
+        }
+
+    private suspend fun CoroutineScope.collectAndDisconnect(
+        session: CardReaderRemoteSession,
+        vararg requests: CardReaderRemoteMessage.CollectPaymentRequest,
+    ) {
+        val messages = Channel<CardReaderRemoteMessage>(Channel.UNLIMITED)
+        val loop = launch { session.runProtocolLoop(aConnection(messages)) }
+        messages.send(aConnectRequest(STORE_LOCATION_ID))
+        requests.forEach { messages.send(it) }
+        messages.close()
+        loop.join()
+    }
+
     private suspend fun stubConnectedReader() {
         val reader: CardReader = mock { on { id } doReturn "reader-serial" }
         whenever(cardReaderManager.discoverReaders(any(), any()))
@@ -283,8 +367,12 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
     }
 
     private suspend fun stubCollectThatFails(code: TerminalErrorCode) {
-        stubConnectedReader()
         val exception: TerminalException = mock { on { errorCode } doReturn code }
+        stubCollectThatFails(exception)
+    }
+
+    private suspend fun stubCollectThatFails(exception: Exception) {
+        stubConnectedReader()
         whenever(cardReaderManager.createPaymentIntent(any()))
             .thenReturn(CreatePaymentIntentResult.Success(paymentIntentId = "pi", clientSecret = "secret"))
         whenever(cardReaderManager.retrieveAndCollectPayment(any(), any()))
@@ -328,12 +416,15 @@ class CardReaderRemoteSessionTest : CardReaderBaseUnitTest() {
         locationId = locationId,
     )
 
-    private fun aCollectRequest(requestId: String) = CardReaderRemoteMessage.CollectPaymentRequest(
+    private fun aCollectRequest(
+        requestId: String,
+        amount: BigDecimal = BigDecimal.ONE,
+    ) = CardReaderRemoteMessage.CollectPaymentRequest(
         requestId = requestId,
         paymentDescription = "desc",
         statementDescriptorRaw = null,
         orderId = 1L,
-        amount = BigDecimal.ONE,
+        amount = amount,
         currency = "USD",
         customerEmail = null,
         isPluginCanSendReceipt = false,

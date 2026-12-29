@@ -12,6 +12,7 @@ import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.describeWithCauses
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.PaymentInfo
+import com.woocommerce.android.cardreader.payments.PaymentIntentCanceledException
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
 import com.woocommerce.android.cardreader.payments.StatementDescriptor
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteMessage.CancelPayment
@@ -91,6 +92,10 @@ class CardReaderRemoteSession internal constructor(
     private var siteHash: String = ""
     private var siteUrlHash: String? = null
     private var deviceId: String = ""
+
+    // The tablet may not have received the result of this payment, so a retry has to reuse its payment intent.
+    // Kept after the tablet disconnects.
+    private var lastPayment: LastPayment? = null
 
     fun start(
         parentScope: CoroutineScope,
@@ -357,8 +362,9 @@ class CardReaderRemoteSession internal constructor(
             return
         }
         val paymentInfo = request.toPaymentInfo()
-        when (val createResult = cardReaderManager.createPaymentIntent(paymentInfo)) {
+        when (val createResult = reuseOrCreatePaymentIntent(paymentInfo)) {
             is CreatePaymentIntentResult.Success -> {
+                lastPayment = LastPayment(paymentInfo, createResult)
                 when (
                     val collectResult = cardReaderManager.retrieveAndCollectPayment(
                         createResult.clientSecret,
@@ -374,6 +380,7 @@ class CardReaderRemoteSession internal constructor(
                         )
                     )
                     is RetrieveAndCollectResult.Failed -> {
+                        if (collectResult.cause is PaymentIntentCanceledException) lastPayment = null
                         logWrapper.e(LOG_TAG, "Collect payment failed: ${collectResult.cause.describeWithCauses()}")
                         rejectPayment(
                             request = request,
@@ -396,6 +403,10 @@ class CardReaderRemoteSession internal constructor(
         }
         _state.value = CardReaderRemoteSessionState.WaitingForPayment(tabletName = null)
     }
+
+    private suspend fun reuseOrCreatePaymentIntent(paymentInfo: PaymentInfo): CreatePaymentIntentResult =
+        lastPayment?.takeIf { it.isFor(paymentInfo) }?.paymentIntent
+            ?: cardReaderManager.createPaymentIntent(paymentInfo)
 
     private suspend fun rejectPayment(
         request: CollectPaymentRequest,
@@ -489,6 +500,16 @@ class CardReaderRemoteSession internal constructor(
         val description: String,
         val stripeErrorCode: String? = null,
     )
+
+    private data class LastPayment(
+        val paymentInfo: PaymentInfo,
+        val paymentIntent: CreatePaymentIntentResult.Success,
+    ) {
+        fun isFor(other: PaymentInfo) = paymentInfo.siteUrl == other.siteUrl &&
+            paymentInfo.orderId == other.orderId &&
+            paymentInfo.amount.compareTo(other.amount) == 0 &&
+            paymentInfo.currency == other.currency
+    }
 
     companion object {
         private const val LOG_TAG = "CardReaderRemoteSession"

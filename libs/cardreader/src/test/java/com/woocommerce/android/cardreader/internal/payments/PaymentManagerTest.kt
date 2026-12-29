@@ -36,6 +36,7 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.ProcessingP
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.ProcessingPaymentCompleted
 import com.woocommerce.android.cardreader.payments.CreatePaymentIntentResult
 import com.woocommerce.android.cardreader.payments.PaymentInfo
+import com.woocommerce.android.cardreader.payments.PaymentIntentCanceledException
 import com.woocommerce.android.cardreader.payments.RetrieveAndCollectResult
 import com.woocommerce.android.cardreader.payments.StatementDescriptor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -934,9 +935,10 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
     @Test
     fun `given remote Interac payment, when collected, then result contains detected method`() = testBlocking {
         // GIVEN
-        val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
-        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
-        whenever(terminalWrapper.processPaymentIntent(intent)).thenReturn(intent)
+        val uncollected = createPaymentIntent(REQUIRES_PAYMENT_METHOD)
+        val collected = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
+        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(uncollected)
+        whenever(terminalWrapper.processPaymentIntent(uncollected)).thenReturn(collected)
 
         // WHEN
         val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo())
@@ -945,6 +947,56 @@ class PaymentManagerTest : CardReaderBaseUnitTest() {
         assertThat(result).isEqualTo(
             RetrieveAndCollectResult.Success("dummyId", "succeeded", PaymentMethodType.INTERAC_PRESENT)
         )
+    }
+
+    @Test
+    fun `given remote Interac payment already succeeded, when collected again, then card is not charged`() =
+        testBlocking {
+            // GIVEN
+            val intent = createPaymentIntent(SUCCEEDED, interacPresentDetails = StripeCard())
+            whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
+
+            // WHEN
+            val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo())
+
+            // THEN
+            assertThat(result).isEqualTo(
+                RetrieveAndCollectResult.Success("dummyId", "succeeded", PaymentMethodType.INTERAC_PRESENT)
+            )
+            verify(terminalWrapper, never()).processPaymentIntent(any())
+            verify(terminalWrapper, never()).collectPaymentMethod(any())
+        }
+
+    @Test
+    fun `given remote payment already authorized, when collected again, then card is not charged`() = testBlocking {
+        // GIVEN
+        val intent = createPaymentIntent(REQUIRES_CAPTURE, cardPresentDetails = StripeCard())
+        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
+
+        // WHEN
+        val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo())
+
+        // THEN
+        assertThat(result).isEqualTo(
+            RetrieveAndCollectResult.Success("dummyId", "requires_capture", PaymentMethodType.CARD_PRESENT)
+        )
+        verify(terminalWrapper, never()).processPaymentIntent(any())
+        verify(terminalWrapper, never()).collectPaymentMethod(any())
+    }
+
+    @Test
+    fun `given remote payment canceled, when collected again, then it fails as canceled`() = testBlocking {
+        // GIVEN
+        val intent = createPaymentIntent(CANCELED)
+        whenever(terminalWrapper.retrievePaymentIntent("secret")).thenReturn(intent)
+
+        // WHEN
+        val result = manager.retrieveAndCollectPayment("secret", createPaymentInfo())
+
+        // THEN
+        assertThat((result as RetrieveAndCollectResult.Failed).cause)
+            .isInstanceOf(PaymentIntentCanceledException::class.java)
+        verify(terminalWrapper, never()).processPaymentIntent(any())
     }
 
     private suspend fun captureFailingWith(
