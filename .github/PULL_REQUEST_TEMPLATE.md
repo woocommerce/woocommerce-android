@@ -15,6 +15,7 @@ If applicable, mention key devices, scenarios, or edge cases to verify. -->
 
 <!-- Adds or changes a tool or command? Update docs/ai-tools.md. -->
 
+- [ ] I have tested this change manually, or explained above why it isn't needed or will happen later.
 - [ ] I have considered if this change warrants release notes and have added them to `RELEASE-NOTES.txt` if necessary. Use the "[Internal]" label for non-user-facing changes.
 
 <!-- Pull request guidelines: https://github.com/woocommerce/woocommerce-android/blob/develop/docs/pull-request-guidelines.md -->
