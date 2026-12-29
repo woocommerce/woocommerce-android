@@ -980,7 +980,7 @@ class ApplicationPasswordManagerTests {
     @Test
     fun `given the keystore fails, when we ask for a password, then return a failure that can be retried`() = runTest {
         whenever(applicationPasswordsStore.getCredentials(testSite))
-            .doAnswer { throw GeneralSecurityException() }
+            .doAnswer { throw GeneralSecurityException("Keystore failure") }
             .thenReturn(testCredentials)
 
         val failure = mApplicationPasswordsManager.getApplicationCredentials(testSite, "path")
@@ -995,7 +995,8 @@ class ApplicationPasswordManagerTests {
     @Test
     fun `given the keystore fails, when deleting a password, then delete the local copy and return a failure`() =
         runTest {
-            whenever(applicationPasswordsStore.getCredentials(testSite)).doAnswer { throw GeneralSecurityException() }
+            whenever(applicationPasswordsStore.getCredentials(testSite))
+                .doAnswer { throw GeneralSecurityException("Keystore failure") }
 
             val result = mApplicationPasswordsManager.deleteApplicationCredentials(testSite)
 
@@ -1003,8 +1004,11 @@ class ApplicationPasswordManagerTests {
             verify(applicationPasswordsStore).deleteCredentials(testSite)
         }
 
-    private fun assertKeystoreError(error: BaseNetworkError) = assertEquals(
-        ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR,
-        assertIs<WPAPINetworkError>(error).errorCode
-    )
+    private fun assertKeystoreError(error: BaseNetworkError) {
+        assertEquals(
+            ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR,
+            assertIs<WPAPINetworkError>(error).errorCode
+        )
+        assertEquals("", error.message)
+    }
 }
