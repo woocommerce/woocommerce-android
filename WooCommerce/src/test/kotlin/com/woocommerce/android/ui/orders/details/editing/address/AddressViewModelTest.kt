@@ -8,6 +8,7 @@ import com.woocommerce.android.model.GetLocations
 import com.woocommerce.android.model.Location
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.orders.customeraccount.ObserveCustomerAccountDescription
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.AddressSelectionState
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.AddressType.BILLING
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.AddressType.SHIPPING
@@ -18,14 +19,20 @@ import com.woocommerce.android.ui.orders.details.editing.address.AddressViewMode
 import com.woocommerce.android.ui.orders.details.editing.address.AddressViewModel.ViewState
 import com.woocommerce.android.ui.orders.shippinglabels.creation.CreateShippingLabelTestUtils
 import com.woocommerce.android.util.FeatureFlagRepository
+import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -48,6 +55,8 @@ class AddressViewModelTest : BaseUnitTest() {
     }
     private val featureFlagRepository: FeatureFlagRepository = mock()
 
+    private val observeCustomerAccountDescription: ObserveCustomerAccountDescription = mock()
+
     private lateinit var addressViewModel: AddressViewModel
 
     private val viewStateObserver: Observer<ViewState> = mock()
@@ -64,7 +73,8 @@ class AddressViewModelTest : BaseUnitTest() {
             selectedSite,
             dataStore,
             GetLocations(dataStore),
-            featureFlagRepository
+            featureFlagRepository,
+            observeCustomerAccountDescription
         )
         addressViewModel.viewStateData.liveData.observeForever(viewStateObserver)
         addressViewModel.shouldEnableDoneButton.observeForever(mock())
@@ -365,7 +375,8 @@ class AddressViewModelTest : BaseUnitTest() {
             selectedSite,
             dataStore,
             GetLocations(dataStore),
-            featureFlagRepository
+            featureFlagRepository,
+            observeCustomerAccountDescription
         )
         recreatedViewModel.shouldEnableDoneButton.observeForever(mock())
         recreatedViewModel.start(initialState)
@@ -410,5 +421,60 @@ class AddressViewModelTest : BaseUnitTest() {
         addressViewModel.onDeleteCustomerClicked()
 
         assertThat(addressViewModel.event.value).isEqualTo(AddressViewModel.DeleteCustomer)
+    }
+
+    @Test
+    fun `given an order with an account, when started, then the account is loaded`() = testBlocking {
+        whenever(observeCustomerAccountDescription(5L)).thenReturn(flowOf("Customer #5", "Ann Lee"))
+
+        addressViewModel.start(mapOf(SHIPPING to shippingAddress), customerId = 5L)
+
+        assertThat(addressViewModel.viewStateData.liveData.value?.customerAccountDescription).isEqualTo("Ann Lee")
+        assertThat(addressViewModel.shouldRemoveCustomerAccount.getOrAwaitValue()).isFalse()
+    }
+
+    @Test
+    fun `given a guest order, when started, then no account is loaded`() {
+        addressViewModel.start(mapOf(SHIPPING to shippingAddress))
+
+        verify(observeCustomerAccountDescription, never()).invoke(any())
+    }
+
+    @Test
+    fun `when the account is removed, then it is removed on save without editing the address`() {
+        whenever(observeCustomerAccountDescription(5L)).thenReturn(flowOf("Customer #5"))
+        addressViewModel.start(mapOf(SHIPPING to shippingAddress), customerId = 5L)
+
+        addressViewModel.onRemoveCustomerAccountClicked()
+
+        assertThat(addressViewModel.shouldRemoveCustomerAccount.getOrAwaitValue()).isTrue()
+        assertThat(addressViewModel.isAnyAddressEdited.getOrAwaitValue()).isFalse()
+    }
+
+    @Test
+    fun `given the account was removed, when the screen is closed, then the removal is discarded`() {
+        whenever(observeCustomerAccountDescription(5L)).thenReturn(flowOf("Customer #5"))
+        addressViewModel.start(mapOf(SHIPPING to shippingAddress), customerId = 5L)
+        addressViewModel.onRemoveCustomerAccountClicked()
+
+        addressViewModel.onScreenDetached()
+
+        assertThat(addressViewModel.shouldRemoveCustomerAccount.getOrAwaitValue()).isFalse()
+    }
+
+    @Test
+    fun `given the states are loading, when the account changes, then the changes are kept`() = testBlocking {
+        val states = CompletableDeferred<List<WCLocationModel>>()
+        dataStore.stub { on { getStates(any()) }.doSuspendableAnswer { states.await() } }
+        whenever(observeCustomerAccountDescription(5L)).thenReturn(flowOf("Customer #5", "Ann Lee"))
+        addressViewModel.start(mapOf(SHIPPING to shippingAddress), customerId = 5L)
+        addressViewModel.onRemoveCustomerAccountClicked()
+
+        states.complete(emptyList())
+
+        val viewState = addressViewModel.viewStateData.liveData.value
+        assertThat(viewState?.customerAccountDescription).isEqualTo("Ann Lee")
+        assertThat(viewState?.isCustomerAccountRemoved).isTrue()
+        assertThat(viewState?.addressSelectionStates).isNotEmpty()
     }
 }
