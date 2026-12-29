@@ -21,9 +21,13 @@ class ShippingAddressEditingFragment : BaseAddressEditingFragment() {
         args.storedAddress
     }
 
+    override val customerId: Long by lazy {
+        args.customerId
+    }
+
     override val addressType: AddressViewModel.AddressType = AddressViewModel.AddressType.SHIPPING
 
-    override fun saveChanges() = sharedViewModel.updateShippingAddress(addressDraft)
+    override fun saveChanges() = sharedViewModel.updateShippingAddress(addressDraft, shouldRemoveCustomerAccount)
 
     override fun getFragmentTitle() = getString(R.string.order_detail_shipping_address_section)
 

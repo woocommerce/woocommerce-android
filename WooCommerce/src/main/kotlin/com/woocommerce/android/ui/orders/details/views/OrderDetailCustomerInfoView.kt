@@ -24,7 +24,6 @@ import com.woocommerce.android.extensions.hide
 import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.extensions.parcelable
 import com.woocommerce.android.extensions.show
-import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.orders.OrderCustomerHelper
 import com.woocommerce.android.ui.orders.details.AdditionalCheckoutField
@@ -178,7 +177,7 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
         binding.customerInfoBillingAddr.setIsReadOnly(isReadOnly)
         if (!isReadOnly) {
             binding.customerInfoBillingAddressSection.setOnClickListener {
-                navigateToBillingAddressEditingView(order.billingAddress)
+                navigateToBillingAddressEditingView(order)
             }
             binding.customerInfoBillingAddr.binding.notEmptyLabel.setClickableParent(
                 binding.customerInfoBillingAddressSection
@@ -352,7 +351,7 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
 
         if (!isReadOnly) {
             binding.customerInfoShippingAddressSection.setOnClickListener {
-                navigateToShippingAddressEditingView(order.shippingAddress)
+                navigateToShippingAddressEditingView(order)
             }
             binding.customerInfoShippingAddr.binding.notEmptyLabel.setClickableParent(
                 binding.customerInfoShippingAddressSection
@@ -369,19 +368,25 @@ class OrderDetailCustomerInfoView @JvmOverloads constructor(
         findNavController().navigateSafely(action)
     }
 
-    private fun navigateToShippingAddressEditingView(address: Address) {
+    private fun navigateToShippingAddressEditingView(order: Order) {
         if (!isAttachedToWindow) return
 
         OrderDetailFragmentDirections
-            .actionOrderDetailFragmentToShippingAddressEditingFragment(storedAddress = address)
+            .actionOrderDetailFragmentToShippingAddressEditingFragment(
+                storedAddress = order.shippingAddress,
+                customerId = order.customer?.customerId ?: 0L
+            )
             .let { findNavController().navigateSafely(it) }
     }
 
-    private fun navigateToBillingAddressEditingView(address: Address) {
+    private fun navigateToBillingAddressEditingView(order: Order) {
         if (!isAttachedToWindow) return
 
         OrderDetailFragmentDirections
-            .actionOrderDetailFragmentToBillingAddressEditingFragment(storedAddress = address)
+            .actionOrderDetailFragmentToBillingAddressEditingFragment(
+                storedAddress = order.billingAddress,
+                customerId = order.customer?.customerId ?: 0L
+            )
             .let { findNavController().navigateSafely(it) }
     }
 

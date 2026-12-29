@@ -21,9 +21,13 @@ class BillingAddressEditingFragment : BaseAddressEditingFragment() {
         args.storedAddress
     }
 
+    override val customerId: Long by lazy {
+        args.customerId
+    }
+
     override val addressType: AddressViewModel.AddressType = AddressViewModel.AddressType.BILLING
 
-    override fun saveChanges() = sharedViewModel.updateBillingAddress(addressDraft)
+    override fun saveChanges() = sharedViewModel.updateBillingAddress(addressDraft, shouldRemoveCustomerAccount)
 
     override fun getFragmentTitle() = getString(R.string.order_detail_billing_address_section)
 
