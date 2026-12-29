@@ -478,6 +478,14 @@ class PaymentsFlowTracker @Inject constructor(
         )
     }
 
+    fun trackPaymentCancelledOnReader(errorMessage: String) {
+        track(
+            eventProvider.CARD_PRESENT_COLLECT_PAYMENT_CANCELLED,
+            properties = mutableMapOf(KEY_CANCELLATION_SOURCE to CANCELLATION_SOURCE_CARD_READER),
+            errorDescription = errorMessage
+        )
+    }
+
     fun trackCollectPaymentTapped(deviceType: String) {
         trackerWrapper.track(
             eventProvider.PAYMENTS_FLOW_ORDER_COLLECT_PAYMENT_TAPPED,
@@ -683,6 +691,8 @@ class PaymentsFlowTracker @Inject constructor(
         private const val OPTIONAL_UPDATE = "Optional"
         private const val REQUIRED_UPDATE = "Required"
         private const val KEY_STRIPE_ERROR_CODE = "stripe_error_code"
+        private const val KEY_CANCELLATION_SOURCE = "cancellation_source"
+        private const val CANCELLATION_SOURCE_CARD_READER = "card_reader"
     }
 }
 

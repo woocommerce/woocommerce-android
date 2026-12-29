@@ -119,6 +119,10 @@ callback has no payment ID.
 Native retries keep checkout and sync times. Card outcomes clear confirmation. Cash neither sends nor clears it.
 `card_present_collect_payment_cancelled` omits the three timers and `sync_strategy`. A new cart clears all timestamps.
 
+`card_present_collect_payment_cancelled` fires only when the payment is cancelled on the reader or the Tap to Pay
+screen, with `cancellation_source` set to `card_reader` as on iOS. It does not fire when POS stops card collection
+itself, for example for a cash payment, on the way back to the cart or when the reader disconnects.
+
 `sync_strategy` identifies the product source at checkout as `local_catalog`, `remote` or `unknown`.
 Older loaded and outdated-item events call the local source `local_catalog_file`.
 

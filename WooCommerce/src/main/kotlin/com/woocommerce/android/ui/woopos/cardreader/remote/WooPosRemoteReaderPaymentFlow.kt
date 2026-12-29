@@ -53,13 +53,21 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         val result = collectInternal(order, onCaptureStarting)
         when (result) {
             Result.Completed -> paymentsFlowTracker.trackPaymentSucceeded(order)
-            is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(
+            is Result.Failed -> trackFailedPayment(result)
+        }
+        return result
+    }
+
+    private fun trackFailedPayment(result: Result.Failed) {
+        if (result.errorType == CardPaymentStatusErrorType.Canceled) {
+            paymentsFlowTracker.trackPaymentCancelledOnReader(result.errorDescription)
+        } else {
+            paymentsFlowTracker.trackPaymentFailed(
                 errorMessage = result.errorDescription,
                 errorType = result.errorType,
                 stripeErrorCode = result.stripeErrorCode,
             )
         }
-        return result
     }
 
     private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
