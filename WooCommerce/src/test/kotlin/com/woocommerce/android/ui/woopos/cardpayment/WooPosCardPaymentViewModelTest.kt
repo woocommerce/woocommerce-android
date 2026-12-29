@@ -38,6 +38,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -439,14 +440,61 @@ class WooPosCardPaymentViewModelTest {
     }
 
     @Test
-    fun `given collecting state, when screen paused, then payment is cancelled`() = runTest {
+    fun `given collecting state, when screen paused, then payment is stopped without tracking cancellation`() = runTest {
         viewModel = createViewModel()
         advanceUntilIdle()
 
         viewModel.onScreenPaused()
         advanceUntilIdle()
 
-        verify(paymentController).onBackPressed()
+        verify(paymentController).stop()
+        verify(paymentController, never()).onBackPressed()
+    }
+
+    @Test
+    fun `given collecting state, when onCashPaymentClicked, then payment is stopped without tracking cancellation`() =
+        runTest {
+            // GIVEN
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onCashPaymentClicked()
+            advanceUntilIdle()
+
+            // THEN
+            verify(paymentController).stop()
+            verify(paymentController, never()).onBackPressed()
+        }
+
+    @Test
+    fun `given collecting state, when onBackClicked, then payment is stopped without tracking cancellation`() =
+        runTest {
+            // GIVEN
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // WHEN
+            viewModel.onBackClicked()
+            advanceUntilIdle()
+
+            // THEN
+            verify(paymentController).stop()
+            verify(paymentController, never()).onBackPressed()
+        }
+
+    @Test
+    fun `given collecting state, when reader disconnects, then payment is stopped without tracking cancellation`() = runTest {
+        // GIVEN
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // WHEN
+        readerStatusFlow.value = CardReaderStatus.NotConnected()
+        advanceUntilIdle()
+
+        // THEN
+        verify(paymentController, never()).onBackPressed()
         verify(paymentController).stop()
     }
 
