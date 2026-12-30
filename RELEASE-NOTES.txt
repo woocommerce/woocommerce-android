@@ -59,8 +59,8 @@
 - [*] [POS] Checkout no longer opens a payment method list with only one option in it, and the first letter of an email or an amount is no longer cut off while you type [https://github.com/woocommerce/woocommerce-android/pull/17183]
 - [*] Fixed Arabic labels being cut off in toolbars, screen titles and the bottom navigation, and text in another language showing in the wrong order in Arabic and Hebrew [https://github.com/woocommerce/woocommerce-android/pull/17186]
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
-- [**] Product Add-ons: viewing add-ons in orders and products is now always on, and no longer an experimental feature. Orders show the add-ons chosen at checkout, even if they were renamed or removed from the product since [https://github.com/woocommerce/woocommerce-android/pull/XXXXX]
-- [*] Product Add-ons: fixed date add-ons missing from product details, and older orders showing no add-ons until their product was opened [https://github.com/woocommerce/woocommerce-android/pull/XXXXX]
+- [**] Product Add-ons: viewing add-ons in orders and products is now always on, and no longer an experimental feature. Orders show the add-ons chosen at checkout, even if they were renamed or removed from the product since [https://github.com/woocommerce/woocommerce-android/pull/17202]
+- [*] Product Add-ons: fixed date add-ons missing from product details, and older orders showing no add-ons until their product was opened [https://github.com/woocommerce/woocommerce-android/pull/17202]
 
 
 26.3
