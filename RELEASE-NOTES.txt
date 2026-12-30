@@ -55,6 +55,7 @@
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
 - [**] [POS] An Interac card can no longer be refunded twice when the store update fails [https://github.com/woocommerce/woocommerce-android/pull/17182]
 - [*] [POS] Checkout no longer opens a payment method list with only one option in it, and the first letter of an email or an amount is no longer cut off while you type [https://github.com/woocommerce/woocommerce-android/pull/17183]
+- [Internal] In-Person Payments and POS: card payments cancelled on the reader or the Tap to Pay screen are now tracked as cancelled instead of failed, and POS no longer tracks a cancellation when paying by cash or going back to the cart [https://github.com/woocommerce/woocommerce-android/pull/17198]
 
 
 26.3
