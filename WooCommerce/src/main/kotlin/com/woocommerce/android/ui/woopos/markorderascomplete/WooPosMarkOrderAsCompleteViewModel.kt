@@ -7,6 +7,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromMarkAsPaid
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.MarkAsPaidConfirmed
@@ -33,6 +34,7 @@ class WooPosMarkOrderAsCompleteViewModel @Inject constructor(
     private val resourceProvider: ResourceProvider,
     private val priceFormat: WooPosFormatPrice,
     private val paymentSuccessProperties: WooPosPaymentSuccessProperties,
+    private val autoLock: WooPosAutoLock,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val orderId: Long = requireNotNull(savedState[MARK_ORDER_AS_COMPLETE_ROUTE_ORDER_ID_KEY])
@@ -124,7 +126,9 @@ class WooPosMarkOrderAsCompleteViewModel @Inject constructor(
                 errorMessage = null,
             )
 
-            val outcome = repository.markOrderAsComplete(orderId, current.note.takeIf { it.isNotBlank() })
+            val outcome = autoLock.duringPayment {
+                repository.markOrderAsComplete(orderId, current.note.takeIf { it.isNotBlank() })
+            }
             when (outcome) {
                 MarkOrderAsCompleteOutcome.SuccessWithFailedNote,
                 MarkOrderAsCompleteOutcome.Success -> onMarkAsPaidSucceeded()

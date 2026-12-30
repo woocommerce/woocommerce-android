@@ -8,29 +8,38 @@ import com.woocommerce.android.OnChangedException
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.config.LoggedOutFeatureFlagsFetcher
+import com.woocommerce.android.config.WPComRemoteFeatureFlagRepository
 import com.woocommerce.android.datastore.DataStoreQualifier
 import com.woocommerce.android.datastore.DataStoreType
 import com.woocommerce.android.di.AppCoroutineScope
+import com.woocommerce.android.notifications.push.NotificationMessageHandler
 import com.woocommerce.android.notifications.push.PushNotificationRepository
 import com.woocommerce.android.notifications.push.RegisterDevice
 import com.woocommerce.android.support.zendesk.ZendeskSettings
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tools.SiteConnectionType
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.ui.sitepicker.sitevisibility.VisibleWooSitesDataStore
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockSettings
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosClearLocalPINData
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.util.WooLog.T.LOGIN
 import com.woocommerce.android.util.dispatchAndAwait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.generated.AccountActionBuilder
 import org.wordpress.android.fluxc.generated.SiteActionBuilder
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.OnAccountChanged
 import org.wordpress.android.fluxc.store.SiteStore
@@ -52,7 +61,13 @@ class AccountRepository @Inject constructor(
     private val pushNotificationRepository: PushNotificationRepository,
     private val registerDevice: RegisterDevice,
     @DataStoreQualifier(DataStoreType.WOO_POS) private val posDataStore: DataStore<Preferences>,
-    private val analyticsTracker: AnalyticsTrackerWrapper
+    private val analyticsTracker: AnalyticsTrackerWrapper,
+    private val clearLocalPINData: WooPosClearLocalPINData,
+    private val remoteFeatureFlagRepository: WPComRemoteFeatureFlagRepository,
+    private val loggedOutFeatureFlagsFetcher: LoggedOutFeatureFlagsFetcher,
+    private val notificationMessageHandler: NotificationMessageHandler,
+    private val applicationPasswordsStore: ApplicationPasswordsStore,
+    private val clearWebViewData: ClearWebViewData,
 ) {
     fun getUserAccount(): AccountModel? = accountStore.account.takeIf { it.userId != 0L }
 
@@ -70,8 +85,33 @@ class AccountRepository @Inject constructor(
             (selectedSite.connectionType == SiteConnectionType.ApplicationPasswords)
     }
 
+    fun getCurrentSessionLabel(): String? {
+        return when {
+            accountStore.hasAccessToken() -> {
+                getUserAccount()?.let { account ->
+                    account.email?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: account.userName?.trim()?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+                } ?: selectedSite.getOrNull()?.displayHostOrName()
+            }
+            selectedSite.connectionType == SiteConnectionType.ApplicationPasswords ->
+                selectedSite.getOrNull()?.displayHostOrName()
+            else -> null
+        }
+    }
+
+    private fun SiteModel.displayHostOrName(): String? =
+        url?.trim()?.toHttpUrlOrNull()?.host
+            ?: url?.trim()?.takeIf { it.isNotEmpty() }
+            ?: name?.trim()?.takeIf { it.isNotEmpty() }
+
     suspend fun logout(): Boolean {
-        if (!isUserLoggedIn()) return true
+        if (!isUserLoggedIn()) {
+            withContext(NonCancellable) {
+                clearLocalPINData()
+                clearWebViewData()
+            }
+            return true
+        }
 
         // Capture the site before the suspension points below, it may be reset while we are suspended.
         val applicationPasswordSite = selectedSite.getOrNull()
@@ -87,7 +127,7 @@ class AccountRepository @Inject constructor(
     }
 
     suspend fun logoutInvoluntarily(reason: InvoluntaryLogoutReason): Boolean {
-        if (!isUserLoggedIn()) return true
+        if (!isUserLoggedIn()) return logout()
 
         analyticsTracker.track(
             AnalyticsEvent.ACCOUNT_INVOLUNTARY_LOGOUT,
@@ -104,18 +144,23 @@ class AccountRepository @Inject constructor(
                 CloseAccountErrorType.GENERIC_ERROR -> CloseAccountResult.Error(hasActiveStores = false)
             }
         } else {
-            val event: OnAccountChanged = dispatcher.dispatchAndAwait(AccountActionBuilder.newSignOutAction())
-            if (event.isError) {
-                WooLog.d(LOGIN, "Error while trying to log out after successfully closing the account")
-                CloseAccountResult.Error(hasActiveStores = false)
-            } else {
-                cleanup()
-                CloseAccountResult.Success
+            withContext(NonCancellable) {
+                val event: OnAccountChanged = dispatcher.dispatchAndAwait(AccountActionBuilder.newSignOutAction())
+                if (event.isError) {
+                    WooLog.d(LOGIN, "Error while trying to log out after successfully closing the account")
+                    CloseAccountResult.Error(hasActiveStores = false)
+                } else {
+                    cleanup()
+                    CloseAccountResult.Success
+                }
             }
         }
     }
 
-    private fun cleanup() {
+    private suspend fun cleanup() {
+        val pinsCleared = clearLocalPINData()
+        clearWebViewData()
+
         // Reset analytics
         AnalyticsTracker.flush()
         AnalyticsTracker.clearAllData()
@@ -125,16 +170,25 @@ class AccountRepository @Inject constructor(
         appCoroutineScope.launch {
             prefs.resetUserPreferences()
             siteVisibilityDataStore.clearAll()
-            posDataStore.edit { it.clear() }
+            posDataStore.edit {
+                if (pinsCleared) it.clear() else WooPosLockSettings.retainProtection(it)
+            }
         }
 
         selectedSite.reset()
+        notificationMessageHandler.removeAllNotificationsFromSystemsBar()
+
+        // Launched separately so logout doesn't wait for an in-flight flags fetch to release the cache lock.
+        appCoroutineScope.launch {
+            remoteFeatureFlagRepository.clearCachedFeatureFlags()
+            loggedOutFeatureFlagsFetcher.fetchInBackground()
+        }
 
         // Delete sites
         dispatcher.dispatch(SiteActionBuilder.newRemoveAllSitesAction())
     }
 
-    private suspend fun logoutWpComAccount(): Boolean {
+    private suspend fun logoutWpComAccount(): Boolean = withContext(NonCancellable) {
         val event: OnAccountChanged = dispatcher.dispatchAndAwait(AccountActionBuilder.newSignOutAction())
         if (event.isError) {
             WooLog.e(
@@ -142,27 +196,29 @@ class AccountRepository @Inject constructor(
                 "Account error [type = ${event.causeOfChange}] : " +
                     "${event.error.type} > ${event.error.message}"
             )
-            return false
+            return@withContext false
         }
 
         deleteApplicationPasswordsOfUserSites()
         completeLogout()
-        return true
+        true
     }
 
-    private suspend fun logoutApplicationPasswordAccount(site: SiteModel?): Boolean {
+    private suspend fun logoutApplicationPasswordAccount(site: SiteModel?): Boolean = withContext(NonCancellable) {
         if (site != null) {
             // Wait for the deletion before the cleanup resets the selected site, which can kill the process.
             withTimeoutOrNull(APP_PASSWORD_DELETION_TIMEOUT_MS) { deleteApplicationPassword(site).join() }
                 ?: WooLog.w(LOGIN, "Application password deletion is taking too long, continuing with logout")
+            // The server may have refused the revocation, so drop the local copy regardless.
+            applicationPasswordsStore.deleteCredentials(site)
         } else {
             WooLog.w(LOGIN, "Skipping application password deletion, the selected site is not available")
         }
         completeLogout()
-        return true
+        true
     }
 
-    private fun completeLogout() {
+    private suspend fun completeLogout() {
         AnalyticsTracker.track(AnalyticsEvent.ACCOUNT_LOGOUT)
         cleanup()
     }
@@ -208,5 +264,6 @@ enum class InvoluntaryLogoutReason(val trackingValue: String) {
     INVALID_TOKEN("invalid_token"),
     APPLICATION_PASSWORDS_DISABLED("application_passwords_disabled"),
     APPLICATION_PASSWORD_UNAUTHORIZED("application_password_unauthorized"),
+    SITE_CREDENTIALS_REJECTED("site_credentials_rejected"),
     WOOCOMMERCE_NOT_AVAILABLE("woocommerce_not_available")
 }

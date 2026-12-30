@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.orders.details.editing
 
 import androidx.lifecycle.SavedStateHandle
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.woocommerce.android.R
 import com.woocommerce.android.model.Address
 import com.woocommerce.android.tools.NetworkStatus
@@ -35,7 +34,6 @@ class OrderEditingViewModelTest : BaseUnitTest() {
     private val networkStatus: NetworkStatus = mock {
         on { isConnected() } doReturn true
     }
-    private val crashLogging: CrashLogging = mock()
 
     @Before
     fun setUp() {
@@ -49,8 +47,7 @@ class OrderEditingViewModelTest : BaseUnitTest() {
         coroutinesTestRule.testDispatchers,
         orderDetailRepository,
         orderEditingRepository,
-        networkStatus,
-        crashLogging
+        networkStatus
     )
 
     @Test
@@ -85,7 +82,6 @@ class OrderEditingViewModelTest : BaseUnitTest() {
 
             assertThat(orderLoadFailedEmitted).isTrue
             assertThat(sut.isOrderLoaded).isFalse
-            verify(crashLogging).sendReport(any(), any(), any())
         }
 
     @Test
@@ -320,6 +316,47 @@ class OrderEditingViewModelTest : BaseUnitTest() {
         }
 
         assertThat(eventWasCalled).isTrue
+    }
+
+    @Test
+    fun `given remote update succeeds, when note is updated, then OrderEdited is emitted for both the optimistic and remote results`() {
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        orderEditingRepository.stub {
+            on { updateCustomerOrderNote(testOrder.id, "test note") } doReturn flowOf(
+                WCOrderStore.UpdateOrderResult.OptimisticUpdateResult(WCOrderStore.OnOrderChanged()),
+                WCOrderStore.UpdateOrderResult.RemoteUpdateResult(WCOrderStore.OnOrderChanged())
+            )
+        }
+        observeEvents { events.add(it) }
+
+        sut.apply {
+            start()
+            updateCustomerOrderNote("test note")
+        }
+
+        assertThat(events.filterIsInstance<OrderEditingViewModel.OrderEdited>()).hasSize(2)
+    }
+
+    @Test
+    fun `given remote update fails, when note is updated, then only the optimistic OrderEdited is emitted`() {
+        val events = mutableListOf<MultiLiveEvent.Event>()
+        orderEditingRepository.stub {
+            on { updateCustomerOrderNote(testOrder.id, "test note") } doReturn flowOf(
+                WCOrderStore.UpdateOrderResult.OptimisticUpdateResult(WCOrderStore.OnOrderChanged()),
+                WCOrderStore.UpdateOrderResult.RemoteUpdateResult(
+                    WCOrderStore.OnOrderChanged(orderError = WCOrderStore.OrderError())
+                )
+            )
+        }
+        observeEvents { events.add(it) }
+
+        sut.apply {
+            start()
+            updateCustomerOrderNote("test note")
+        }
+
+        assertThat(events.filterIsInstance<OrderEditingViewModel.OrderEdited>()).hasSize(1)
+        assertThat(events.last()).isInstanceOf(OrderEditingViewModel.OrderEditFailed::class.java)
     }
 
     @Test

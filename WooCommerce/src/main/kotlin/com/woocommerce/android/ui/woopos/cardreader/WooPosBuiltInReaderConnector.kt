@@ -7,7 +7,9 @@ import com.woocommerce.android.cardreader.connection.CardReader
 import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
 import com.woocommerce.android.cardreader.connection.CardReaderStatus
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover.SpecificReaders.BuiltInReaders
+import com.woocommerce.android.cardreader.connection.ReaderType
 import com.woocommerce.android.cardreader.connection.ReaderType.BuildInReader.TapToPayDevice
+import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository
 import com.woocommerce.android.ui.payments.cardreader.connect.CardReaderLocationRepository.LocationIdFetchingResult
 import com.woocommerce.android.ui.payments.cardreader.onboarding.CardReaderOnboardingChecker
@@ -16,10 +18,11 @@ import com.woocommerce.android.ui.payments.tracking.CardReaderTrackingInfoKeeper
 import com.woocommerce.android.ui.prefs.developer.DeveloperOptionsRepository
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.CardReaderTransport
-import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEventConstant.TAP_TO_PAY_READER_MODEL
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -32,12 +35,13 @@ class WooPosBuiltInReaderConnector @Inject constructor(
     private val fineLocationPermissionCheck: WooPosFineLocationPermissionCheck,
     private val logger: WooPosLogWrapper,
     private val trackingInfoKeeper: CardReaderTrackingInfoKeeper,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
     @Suppress("ReturnCount")
     suspend fun connect(): Result<Unit> {
-        val connectedReader = cardReaderManager.readerStatus.value as? CardReaderStatus.Connected
-        if (connectedReader != null) {
-            updateReaderTrackingInfo(connectedReader.cardReader)
+        val connectedReader = connectedReader()
+        if (connectedReader != null && ReaderType.isBuiltInReaderType(connectedReader.type)) {
+            updateReaderTrackingInfo(connectedReader)
             return Result.success(Unit)
         }
 
@@ -58,6 +62,8 @@ class WooPosBuiltInReaderConnector @Inject constructor(
                 return Result.failure(IllegalStateException("Could not fetch store location"))
             }
         }
+
+        disconnectExternalReaderIfConnected()
 
         val reader = when (val discovery = discoverFirstBuiltInReader()) {
             is BuiltInDiscoveryResult.Found -> discovery.reader
@@ -85,12 +91,7 @@ class WooPosBuiltInReaderConnector @Inject constructor(
 
     private fun updateReaderTrackingInfo(reader: CardReader) {
         trackingInfoKeeper.setCardReaderModel(reader.type)
-        trackingInfoKeeper.setTransport(
-            when (reader.type) {
-                TAP_TO_PAY_READER_MODEL -> CardReaderTransport.BUILT_IN.value
-                else -> CardReaderTransport.BLUETOOTH.value
-            }
-        )
+        trackingInfoKeeper.setTransport(CardReaderTransport.BUILT_IN.value)
         trackingInfoKeeper.setCardReaderBatteryLevel(reader.currentBatteryLevel)
     }
 
@@ -129,12 +130,25 @@ class WooPosBuiltInReaderConnector @Inject constructor(
     }
 
     suspend fun disconnectIfConnected() {
-        if (cardReaderManager.readerStatus.value !is CardReaderStatus.Connected) return
         runCatching {
             withContext(Dispatchers.Main.immediate) {
-                cardReaderManager.disconnectReader()
+                if (ReaderType.isBuiltInReaderType(connectedReader()?.type)) cardReaderManager.disconnectReader()
             }
         }.onFailure { logger.e("Failed to disconnect built-in reader", it) }
+    }
+
+    private suspend fun disconnectExternalReaderIfConnected() {
+        withContext(Dispatchers.Main.immediate) {
+            val reader = connectedReader() ?: return@withContext
+            if (!ReaderType.isBuiltInReaderType(reader.type)) cardReaderManager.disconnectReader()
+        }
+    }
+
+    private fun connectedReader(): CardReader? =
+        (cardReaderManager.readerStatus.value as? CardReaderStatus.Connected)?.cardReader
+
+    fun disconnectInBackground() {
+        appCoroutineScope.launch { disconnectIfConnected() }
     }
 
     private suspend fun fetchLocationId(): LocationIdFetchingResult {

@@ -87,7 +87,11 @@ class OrderDtoMapper @Inject internal constructor(
                     needsPayment = this.needs_payment,
                     needsProcessing = this.needs_processing,
                     shippingTax = this.shipping_tax ?: "",
-                    createdVia = this.created_via ?: ""
+                    createdVia = this.created_via ?: "",
+                    additionalCheckoutFields = this.additional_checkout_fields
+                        ?.takeIf { it.isJsonObject }
+                        ?.toString()
+                        .orEmpty()
             )
         }
 

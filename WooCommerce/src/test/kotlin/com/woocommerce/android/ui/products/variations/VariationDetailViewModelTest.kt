@@ -1,9 +1,16 @@
 package com.woocommerce.android.ui.products.variations
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.woocommerce.android.R.string
+import com.woocommerce.android.media.ProductUploadTarget
 import com.woocommerce.android.model.ProductVariation
+import com.woocommerce.android.model.UiString.UiStringText
 import com.woocommerce.android.tools.NetworkStatus
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.ProductImageUploadData
 import com.woocommerce.android.ui.media.MediaFileUploadHandler.UploadStatus
@@ -14,6 +21,7 @@ import com.woocommerce.android.ui.products.variations.VariationDetailViewModel.H
 import com.woocommerce.android.ui.products.variations.VariationDetailViewModel.VariationViewState
 import com.woocommerce.android.util.Optional
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowActionStringSnackbar
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -24,11 +32,13 @@ import kotlinx.coroutines.flow.flowOf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.store.MediaStore.MediaErrorType.GENERIC_ERROR
 import org.wordpress.android.fluxc.store.WCProductStore
@@ -41,6 +51,8 @@ import java.util.Date
 @ExperimentalCoroutinesApi
 class VariationDetailViewModelTest : BaseUnitTest() {
     companion object {
+        private const val LOCAL_SITE_ID = 1
+        private const val OTHER_LOCAL_SITE_ID = 2
         private val SALE_START_DATE = Date.from(
             LocalDateTime.of(2020, 3, 1, 8, 0).toInstant(ZoneOffset.UTC)
         )
@@ -85,6 +97,10 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         on { isConnected() } doReturn true
     }
 
+    private val selectedSite: SelectedSite = mock {
+        on { getSelectedSiteId() } doReturn LOCAL_SITE_ID
+    }
+
     private val mediaFileUploadHandler: MediaFileUploadHandler = mock {
         on { it.observeCurrentUploadErrors(any()) } doReturn emptyFlow()
         on { it.observeCurrentUploads(any()) } doReturn flowOf(emptyList())
@@ -106,8 +122,21 @@ class VariationDetailViewModelTest : BaseUnitTest() {
             currencyFormatter = mock(),
             parameterRepository = parameterRepository,
             resources = resourceProvider,
-            mediaFileUploadHandler = mediaFileUploadHandler
+            mediaFileUploadHandler = mediaFileUploadHandler,
+            selectedSite = selectedSite
         )
+    }
+
+    @Test
+    fun `given the store was switched after creation, when the view model is cleared, then cancel in the original store`() {
+        val viewModelStore = ViewModelStore()
+        val factory = viewModelFactory { initializer { sut } }
+        ViewModelProvider(viewModelStore, factory)[VariationDetailViewModel::class.java]
+        lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+
+        viewModelStore.clear()
+
+        verify(mediaFileUploadHandler).cancelUpload(LOCAL_SITE_ID, TEST_VARIATION.remoteVariationId)
     }
 
     @Test
@@ -151,7 +180,7 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         setup()
         val errors = listOf(
             ProductImageUploadData(
-                TEST_VARIATION.remoteVariationId,
+                ProductUploadTarget(LOCAL_SITE_ID, TEST_VARIATION.remoteVariationId),
                 "uri",
                 UploadStatus.Failed(
                     mediaErrorType = GENERIC_ERROR,
@@ -187,8 +216,27 @@ class VariationDetailViewModelTest : BaseUnitTest() {
         sut.onUpdateButtonClicked()
 
         assertThat(showUpdateProductError?.message)
-            .isEqualTo(displayErrorMessage)
+            .isEqualTo(UiStringText(displayErrorMessage))
     }
+
+    @Test
+    fun `given the store returns an unmapped error with a message, when updating, then show the generic error only`() =
+        testBlocking {
+            val result = WCProductStore.OnVariationUpdated(remoteProductId = 1, remoteVariationId = 2)
+            result.error = WCProductStore.ProductError(
+                type = WCProductStore.ProductErrorType.GENERIC_ERROR,
+                message = "Raw server text"
+            )
+            doReturn(result).whenever(variationRepository).updateVariation(any())
+            setup()
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            sut.event.observeForever { events.add(it) }
+
+            sut.onUpdateButtonClicked()
+
+            assertThat(events).contains(ShowSnackbar(string.variation_detail_update_variation_error))
+            assertThat(events).noneMatch { it is VariationDetailViewModel.ShowUpdateVariationError }
+        }
 
     @Test
     fun `given the variation image was removed, when the store rejects the removal, then the unsupported version error is shown`() =

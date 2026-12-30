@@ -32,22 +32,16 @@ object TerminalPaymentIntentConfig {
     fun terminalPaymentPreparation(
         countryCode: String,
         isWooPaymentsPreferred: Boolean,
-        isTerminalPaymentPreparationRouteAvailableInCanada: Boolean,
+        isTerminalPaymentPreparationSupportedInCanada: Boolean,
     ): PaymentInfo.TerminalPaymentPreparation =
         when {
             !isWooPaymentsPreferred -> PaymentInfo.TerminalPaymentPreparation.NONE
             countryCode.equals(CANADA_COUNTRY_CODE, ignoreCase = true) &&
-                isTerminalPaymentPreparationRouteAvailableInCanada ->
+                isTerminalPaymentPreparationSupportedInCanada ->
                 PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC
             countryCode.equals(AUSTRALIA_COUNTRY_CODE, ignoreCase = true) ->
                 PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT
             else -> PaymentInfo.TerminalPaymentPreparation.NONE
-        }
-
-    fun hasTerminalPaymentPreparationRoute(routes: List<String>): Boolean =
-        routes.any {
-            it.startsWith(PREPARE_TERMINAL_PAYMENT_ROUTE_PREFIX) &&
-                it.endsWith(PREPARE_TERMINAL_PAYMENT_ROUTE_SUFFIX)
         }
 
     private fun calculatePercentageFeeInCents(
@@ -65,8 +59,6 @@ object TerminalPaymentIntentConfig {
 
     private const val CANADA_COUNTRY_CODE = "CA"
     private const val AUSTRALIA_COUNTRY_CODE = "AU"
-    private const val PREPARE_TERMINAL_PAYMENT_ROUTE_PREFIX = "/wc/v3/payments/orders/"
-    private const val PREPARE_TERMINAL_PAYMENT_ROUTE_SUFFIX = "/prepare_terminal_payment"
     private const val CANADA_FEE_FLAT_IN_CENTS = 15L
     private const val AUSTRALIA_FEE_FLAT_IN_CENTS = 10L
     private val AUSTRALIA_FEE_PERCENTAGE = BigDecimal("0.017")

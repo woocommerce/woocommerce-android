@@ -53,10 +53,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -80,6 +83,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCustomAmountInitialsAvatar
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosIconButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemImage
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
@@ -94,6 +98,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveIconSize
+import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState.Coupon.CouponValidationState
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartUIEvent.ItemRemovedFromCart
 import com.woocommerce.android.ui.woopos.util.WooPosTestTags
@@ -101,12 +106,11 @@ import java.math.BigDecimal
 
 @Composable
 fun WooPosCartScreen(
-    checkoutSlot: WooPosCartCheckoutButtonSlot,
     modifier: Modifier = Modifier,
     viewModel: WooPosCartViewModel = hiltViewModel(),
 ) {
     viewModel.state.observeAsState().value?.let { state ->
-        WooPosCartScreen(modifier, state, viewModel::onUIEvent, checkoutSlot = checkoutSlot)
+        WooPosCartScreen(modifier, state, viewModel::onUIEvent, presentation = WooPosCartPresentation.Pane)
     }
 }
 
@@ -116,15 +120,15 @@ fun WooPosCartScreen(
     modifier: Modifier = Modifier,
     state: WooPosCartState,
     onUIEvent: (WooPosCartUIEvent) -> Unit,
-    onPhoneBack: (() -> Unit)? = null,
-    checkoutSlot: WooPosCartCheckoutButtonSlot,
+    presentation: WooPosCartPresentation,
 ) {
     ConstraintLayout(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceBright)
     ) {
-        val (toolbar, body, checkoutButton) = createRefs()
+        val (toolbar, notice, body, checkoutButton) = createRefs()
+        val contentTop = if (state.parkedCartWarning != null) notice.bottom else toolbar.bottom
 
         CartToolbar(
             modifier = Modifier.constrainAs(toolbar) {
@@ -134,12 +138,35 @@ fun WooPosCartScreen(
             },
             toolbar = state.toolbar,
             onClearAllClicked = { onUIEvent(WooPosCartUIEvent.ClearAllClicked) },
+            onParkClicked = { onUIEvent(WooPosCartUIEvent.ParkClicked) },
             onBackClicked = { onUIEvent(WooPosCartUIEvent.BackClicked) },
-            onPhoneBack = onPhoneBack,
+            presentation = presentation,
         )
 
-        when (state.body) {
-            WooPosCartState.Body.Empty -> {
+        when {
+            state.isSavingBeforeResume -> {
+                val savingDescription = stringResource(R.string.woopos_parked_carts_saving_current_cart)
+                Box(
+                    modifier = Modifier
+                        .constrainAs(body) {
+                            top.linkTo(contentTop)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            height = Dimension.fillToConstraints
+                            width = Dimension.fillToConstraints
+                        }
+                        .semantics {
+                            contentDescription = savingDescription
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WooPosLargeLoadingIndicator()
+                }
+            }
+
+            state.body == WooPosCartState.Body.Empty -> {
                 CartBodyEmpty(
                     modifier = Modifier.constrainAs(body) {
                         top.linkTo(parent.top)
@@ -152,11 +179,11 @@ fun WooPosCartScreen(
                 )
             }
 
-            is WooPosCartState.Body.WithItems -> {
+            state.body is WooPosCartState.Body.WithItems -> {
                 val productsTopMargin = WooPosSpacing.Large.value
                 CartBodyWithItems(
                     modifier = Modifier.constrainAs(body) {
-                        top.linkTo(toolbar.bottom, margin = productsTopMargin)
+                        top.linkTo(contentTop, margin = productsTopMargin)
                         bottom.linkTo(parent.bottom)
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
@@ -170,8 +197,28 @@ fun WooPosCartScreen(
             }
         }
 
-        when (checkoutSlot) {
-            WooPosCartCheckoutButtonSlot.Inline -> {
+        // Pushes the items down instead of covering them, as a cart row is about as tall as the notice on phones.
+        state.parkedCartWarning?.let { warning ->
+            WooPosParkedCartWarningNotice(
+                warning = warning,
+                onDismiss = { onUIEvent(WooPosCartUIEvent.ParkedCartWarningDismissed) },
+                modifier = Modifier
+                    .constrainAs(notice) {
+                        top.linkTo(toolbar.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                    }
+                    .padding(
+                        start = WooPosSpacing.Medium.value,
+                        top = WooPosSpacing.Small.value,
+                        end = WooPosSpacing.Medium.value,
+                    ),
+            )
+        }
+
+        when (presentation) {
+            WooPosCartPresentation.Pane -> {
                 AnimatedVisibility(
                     visible = state.checkoutButtonState != WooPosCartState.CheckoutButtonState.Invisible,
                     enter = fadeIn(animationSpec = tween(300)),
@@ -205,9 +252,15 @@ fun WooPosCartScreen(
                     }
                 }
             }
-            WooPosCartCheckoutButtonSlot.External -> Unit
+            is WooPosCartPresentation.PhoneSheet -> Unit
         }
     }
+}
+
+sealed interface WooPosCartPresentation {
+    data object Pane : WooPosCartPresentation
+
+    data class PhoneSheet(val isFullScreen: Boolean, val onBack: () -> Unit) : WooPosCartPresentation
 }
 
 @Composable
@@ -351,20 +404,30 @@ private fun ScrollToTopHandler(
 }
 
 @Composable
-@Suppress("DestructuringDeclarationWithTooManyEntries")
+@Suppress("DestructuringDeclarationWithTooManyEntries", "CyclomaticComplexMethod")
 private fun CartToolbar(
     modifier: Modifier = Modifier,
     toolbar: WooPosCartState.Toolbar,
     onClearAllClicked: () -> Unit,
+    onParkClicked: () -> Unit,
     onBackClicked: () -> Unit,
-    onPhoneBack: (() -> Unit)? = null,
+    presentation: WooPosCartPresentation,
 ) {
+    val isBackIconVisible = when (presentation) {
+        WooPosCartPresentation.Pane -> toolbar.backIconVisible
+        is WooPosCartPresentation.PhoneSheet -> presentation.isFullScreen
+    }
     val iconSize = 28.dp
     val iconTitlePadding = WooPosSpacing.Medium.value
     val titleOffset by animateDpAsState(
-        targetValue = if (toolbar.backIconVisible) iconSize + iconTitlePadding else 0.dp,
+        targetValue = if (isBackIconVisible) iconSize + iconTitlePadding else 0.dp,
         animationSpec = tween(durationMillis = 300),
         label = "titleOffset"
+    )
+    val phoneTitleMargin by animateDpAsState(
+        targetValue = if (isBackIconVisible) WooPosSpacing.Small.value else WooPosSpacing.Medium.value,
+        animationSpec = tween(durationMillis = 300),
+        label = "phoneTitleMargin"
     )
 
     ConstraintLayout(
@@ -374,10 +437,11 @@ private fun CartToolbar(
             .height(WooPosComponentSize.XSmall.value)
     ) {
         val (backButton, title, spacer, itemsCount, clearAllButton) = createRefs()
+        val moreActionsMenu = createRef()
 
-        when (onPhoneBack) {
-            null -> AnimatedVisibility(
-                visible = toolbar.backIconVisible,
+        when (presentation) {
+            WooPosCartPresentation.Pane -> AnimatedVisibility(
+                visible = isBackIconVisible,
                 enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(),
                 exit = fadeOut(animationSpec = tween(300)) + shrinkHorizontally()
             ) {
@@ -394,19 +458,26 @@ private fun CartToolbar(
                         .offset(y = 4.dp)
                 ) { onBackClicked() }
             }
-            else -> WooPosBackButton(
-                modifier = Modifier
-                    .constrainAs(backButton) {
-                        start.linkTo(parent.start)
-                        centerVerticallyTo(parent)
-                    }
-                    .padding(start = WooPosSpacing.Small.value),
-                contentDescription = stringResource(R.string.woopos_cart_back_content_description),
-                onClick = onPhoneBack,
-            )
+            is WooPosCartPresentation.PhoneSheet -> Box(
+                modifier = Modifier.constrainAs(backButton) {
+                    start.linkTo(parent.start)
+                    centerVerticallyTo(parent)
+                }
+            ) {
+                AnimatedVisibility(
+                    visible = isBackIconVisible,
+                    enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(animationSpec = tween(300)),
+                    exit = fadeOut(animationSpec = tween(300)) + shrinkHorizontally(animationSpec = tween(300)),
+                ) {
+                    WooPosBackButton(
+                        modifier = Modifier.padding(start = WooPosSpacing.Small.value),
+                        contentDescription = stringResource(R.string.woopos_cart_back_content_description),
+                        onClick = presentation.onBack,
+                    )
+                }
+            }
         }
 
-        val titleStartMargin = WooPosSpacing.Small.value
         WooPosText(
             text = stringResource(R.string.woopos_cart_title),
             style = WooPosTypography.Heading,
@@ -414,16 +485,16 @@ private fun CartToolbar(
             maxLines = 1,
             modifier = Modifier
                 .constrainAs(title) {
-                    when (onPhoneBack) {
-                        null -> start.linkTo(parent.start, margin = titleOffset)
-                        else -> start.linkTo(backButton.end, margin = titleStartMargin)
+                    when (presentation) {
+                        WooPosCartPresentation.Pane -> start.linkTo(parent.start, margin = titleOffset)
+                        is WooPosCartPresentation.PhoneSheet -> start.linkTo(backButton.end, margin = phoneTitleMargin)
                     }
                     centerVerticallyTo(parent)
                 }
                 .padding(
-                    start = when (onPhoneBack) {
-                        null -> WooPosSpacing.Medium.value
-                        else -> 0.dp
+                    start = when (presentation) {
+                        WooPosCartPresentation.Pane -> WooPosSpacing.Medium.value
+                        is WooPosCartPresentation.PhoneSheet -> 0.dp
                     },
                     end = WooPosSpacing.XSmall.value,
                 )
@@ -449,10 +520,10 @@ private fun CartToolbar(
                     .testTag(WooPosTestTags.CART_ITEMS_COUNT)
                     .constrainAs(itemsCount) {
                         end.linkTo(
-                            if (toolbar.isClearAllButtonVisible) {
-                                clearAllButton.start
-                            } else {
-                                parent.end
+                            when {
+                                toolbar.isParkButtonVisible -> moreActionsMenu.start
+                                toolbar.isClearAllButtonVisible -> clearAllButton.start
+                                else -> parent.end
                             },
                             margin = itemsEndMargin,
                         )
@@ -461,7 +532,19 @@ private fun CartToolbar(
             )
         }
 
-        if (toolbar.isClearAllButtonVisible) {
+        if (toolbar.isParkButtonVisible) {
+            CartMoreActionsMenu(
+                modifier = Modifier
+                    .constrainAs(moreActionsMenu) {
+                        end.linkTo(parent.end)
+                        centerVerticallyTo(parent)
+                    }
+                    .padding(end = WooPosSpacing.Small.value),
+                isClearCartVisible = toolbar.isClearAllButtonVisible,
+                onSaveCartClicked = onParkClicked,
+                onClearCartClicked = onClearAllClicked,
+            )
+        } else if (toolbar.isClearAllButtonVisible) {
             ClearCartButton(
                 modifier = Modifier
                     .constrainAs(clearAllButton) {
@@ -473,6 +556,32 @@ private fun CartToolbar(
             )
         }
     }
+}
+
+// Once saving adds a second cart action, both sit behind one menu with labels that say what each does.
+@Composable
+private fun CartMoreActionsMenu(
+    isClearCartVisible: Boolean,
+    onSaveCartClicked: () -> Unit,
+    onClearCartClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val saveCart = WooPosOverflowMenuItem(
+        label = stringResource(R.string.woopos_parked_carts_park_button_content_description),
+        icon = R.drawable.ic_woopos_cart_clock_24dp,
+        onClick = onSaveCartClicked,
+    )
+    val clearCart = WooPosOverflowMenuItem(
+        label = stringResource(R.string.woopos_clear_cart_button),
+        color = MaterialTheme.colorScheme.error,
+        icon = R.drawable.ic_delete_24dp,
+        onClick = onClearCartClicked,
+    )
+    WooPosOverflowMenu(
+        modifier = modifier.testTag(WooPosTestTags.CART_MORE_ACTIONS_BUTTON),
+        items = if (isClearCartVisible) listOf(saveCart, clearCart) else listOf(saveCart),
+        contentDescription = stringResource(R.string.woopos_cart_more_actions_content_description),
+    )
 }
 
 @Composable
@@ -503,6 +612,7 @@ private fun ClearCartButton(
                 expanded = dropdownExpanded,
                 onDismissRequest = { dropdownExpanded = false },
                 modifier = Modifier
+                    .reportWooPosUserActivity()
                     .defaultMinSize(minWidth = WooPosComponentSize.XLarge.value)
                     .background(color = MaterialTheme.colorScheme.surfaceContainerLowest),
             ) {
@@ -565,7 +675,7 @@ private fun ProductItem(
                     .width(WooPosComponentSize.Medium.value)
                     .fillMaxHeight()
                     .heightIn(min = WooPosComponentSize.Medium.value),
-                placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
                 placeholderIconSize = 36.dp
             )
 
@@ -683,7 +793,7 @@ private fun CouponItem(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_sell_24dp),
+                    painter = painterResource(R.drawable.ic_sell_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when (item.validationState) {
@@ -776,24 +886,29 @@ private fun CustomAmountItem(
     } else {
         baseContentDescription
     }
+    val editClickLabel = stringResource(R.string.woopos_cart_custom_amount_edit_content_description, item.name)
 
     WooPosCard(
-        modifier = modifier
-            .wrapContentHeight()
-            .semantics { contentDescription = itemContentDescription },
+        modifier = modifier.wrapContentHeight(),
         backgroundColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         elevation = WooPosElevation.Medium,
         shadowType = ShadowType.Soft,
         shape = RoundedCornerShape(WooPosCornerRadius.Medium.value),
     ) {
         Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .clickable(enabled = canRemoveItems, onClickLabel = editClickLabel) {
+                    onUIEvent(WooPosCartUIEvent.EditCustomAmountClicked(item))
+                }
+                .semantics(mergeDescendants = true) { contentDescription = itemContentDescription },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WooPosCustomAmountInitialsAvatar(
                 name = item.name,
                 modifier = Modifier
+                    .clearAndSetSemantics { }
                     .width(WooPosComponentSize.Medium.value)
                     .fillMaxHeight()
                     .heightIn(min = WooPosComponentSize.Medium.value),
@@ -825,17 +940,6 @@ private fun CustomAmountItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clearAndSetSemantics { },
                 )
-                if (item.isTaxable) {
-                    Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
-                    WooPosText(
-                        text = stringResource(R.string.woopos_cart_custom_amount_includes_tax),
-                        style = WooPosTypography.BodySmall,
-                        color = WooPosTheme.colors.onSurfaceVariantLowest,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clearAndSetSemantics { },
-                    )
-                }
                 if (isDiscountNotAppliedNoteVisible) {
                     Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
                     WooPosText(
@@ -849,34 +953,13 @@ private fun CustomAmountItem(
                 }
             }
 
-            // Edit lives inside the overflow menu, so this also gates the edit path during checkout
-            // — intentional: cart contents are locked once payment starts.
+            // Cart contents are locked once payment starts, so both edit (row tap) and remove are gated.
             if (canRemoveItems) {
-                CustomAmountOverflowMenu(item = item, onUIEvent = onUIEvent)
+                RemoveItemFromCartButton(item, onUIEvent)
             }
             Spacer(modifier = Modifier.width(WooPosSpacing.Small.value))
         }
     }
-}
-
-@Composable
-private fun CustomAmountOverflowMenu(
-    item: WooPosCartItemViewState.CustomAmount,
-    onUIEvent: (WooPosCartUIEvent) -> Unit,
-) {
-    WooPosOverflowMenu(
-        items = listOf(
-            WooPosOverflowMenuItem(
-                label = stringResource(R.string.woopos_cart_custom_amount_menu_edit),
-                onClick = { onUIEvent(WooPosCartUIEvent.EditCustomAmountClicked(item)) },
-            ),
-            WooPosOverflowMenuItem(
-                label = stringResource(R.string.woopos_cart_custom_amount_menu_remove),
-                color = MaterialTheme.colorScheme.error,
-                onClick = { onUIEvent(WooPosCartUIEvent.ItemRemovedFromCart(item)) },
-            ),
-        )
-    )
 }
 
 @Composable
@@ -976,7 +1059,7 @@ private fun ErrorItem(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+                    painter = painterResource(R.drawable.ic_inventory_2_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onError),
                     modifier = Modifier.size(36.dp.toAdaptiveIconSize())
@@ -1037,7 +1120,7 @@ private fun RemoveItemFromCartButton(
             .semantics { contentDescription = removeButtonContentDescription }
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_delete_24dp),
+            painter = painterResource(R.drawable.ic_delete_24dp),
             tint = WooPosTheme.colors.onSurfaceVariantHighest,
             contentDescription = null,
         )
@@ -1105,7 +1188,7 @@ fun WooPosCartScreenProductsPreview(modifier: Modifier = Modifier) {
                 checkoutButtonState = WooPosCartState.CheckoutButtonState.Enabled
             ),
             onUIEvent = {},
-            checkoutSlot = WooPosCartCheckoutButtonSlot.Inline,
+            presentation = WooPosCartPresentation.Pane,
         )
     }
 }
@@ -1180,7 +1263,7 @@ fun WooPosCartScreenCheckoutPreview(modifier: Modifier = Modifier) {
                 isCustomAmountDiscountNotAppliedNoteVisible = true,
             ),
             onUIEvent = {},
-            checkoutSlot = WooPosCartCheckoutButtonSlot.Inline,
+            presentation = WooPosCartPresentation.Pane,
         )
     }
 }
@@ -1202,7 +1285,7 @@ fun WooPosCartScreenEmptyPreview(modifier: Modifier = Modifier) {
                 checkoutButtonState = WooPosCartState.CheckoutButtonState.Invisible
             ),
             onUIEvent = {},
-            checkoutSlot = WooPosCartCheckoutButtonSlot.Inline,
+            presentation = WooPosCartPresentation.Pane,
         )
     }
 }
@@ -1240,12 +1323,26 @@ fun WooPosCartScreenErrorLoadingPreview(modifier: Modifier = Modifier) {
                 checkoutButtonState = WooPosCartState.CheckoutButtonState.Disabled
             ),
             onUIEvent = {},
-            checkoutSlot = WooPosCartCheckoutButtonSlot.Inline,
+            presentation = WooPosCartPresentation.Pane,
         )
     }
 }
 
-enum class WooPosCartCheckoutButtonSlot {
-    Inline,
-    External,
+@Composable
+@WooPosPreview
+fun WooPosCartToolbarWithParkButtonPreview() {
+    WooPosTheme {
+        CartToolbar(
+            toolbar = WooPosCartState.Toolbar(
+                backIconVisible = false,
+                itemsCount = "2 items",
+                isClearAllButtonVisible = true,
+                isParkButtonVisible = true,
+            ),
+            onClearAllClicked = {},
+            onParkClicked = {},
+            onBackClicked = {},
+            presentation = WooPosCartPresentation.Pane,
+        )
+    }
 }

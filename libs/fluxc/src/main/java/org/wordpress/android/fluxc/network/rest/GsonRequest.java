@@ -11,7 +11,7 @@ import com.android.volley.Response.Listener;
 import com.android.volley.toolbox.HttpHeaderParser;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonParseException;
 import com.google.gson.Strictness;
 
 import org.wordpress.android.fluxc.logging.FluxCCrashLogger;
@@ -161,7 +161,7 @@ public abstract class GsonRequest<T> extends BaseRequest<ResponseWithHeaders<T>>
             return Response.success(
                     new ResponseWithHeaders<>(parsedData, mapHeaders(response), response.statusCode),
                     createCacheEntry(response));
-        } catch (UnsupportedEncodingException | JsonSyntaxException e) {
+        } catch (UnsupportedEncodingException | JsonParseException e) {
             logRequestPath();
             return Response.error(new ParseError(e));
         }

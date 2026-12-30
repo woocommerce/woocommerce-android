@@ -17,6 +17,7 @@ import org.wordpress.android.fluxc.persistence.dao.CustomerFromAnalyticsDao
 import org.wordpress.android.fluxc.persistence.dao.FilterHistoryDao
 import org.wordpress.android.fluxc.persistence.dao.OrdersDao
 import org.wordpress.android.fluxc.persistence.dao.ShippingMethodDao
+import org.wordpress.android.fluxc.persistence.dao.ShippingZoneDao
 import org.wordpress.android.fluxc.persistence.dao.SupportChatBookmarkDao
 import org.wordpress.android.fluxc.persistence.dao.WooPushNotificationPreferencesDao
 import org.wordpress.android.util.AppLog
@@ -108,6 +109,10 @@ interface WCDatabaseModule {
 
         @Provides internal fun provideShippingMethodsDao(database: WCAndroidDatabase): ShippingMethodDao {
             return database.shippingMethodDao
+        }
+
+        @Provides internal fun provideShippingZoneDao(database: WCAndroidDatabase): ShippingZoneDao {
+            return database.shippingZoneDao
         }
 
         @Provides internal fun provideCustomerFromAnalyticsDao(database: WCAndroidDatabase): CustomerFromAnalyticsDao {

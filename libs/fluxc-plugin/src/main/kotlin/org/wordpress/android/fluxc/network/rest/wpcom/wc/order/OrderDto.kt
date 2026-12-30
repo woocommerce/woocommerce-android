@@ -82,4 +82,5 @@ class OrderDto : Response {
     val needs_processing: Boolean? = null
     val shipping_tax: String? = null
     val created_via: String? = null
+    val additional_checkout_fields: JsonElement? = null
 }

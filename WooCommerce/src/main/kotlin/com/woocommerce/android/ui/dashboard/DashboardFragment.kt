@@ -104,11 +104,6 @@ class DashboardFragment : TopLevelFragment() {
 
     private val scrollToTopTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        lifecycle.addObserver(dashboardViewModel.performanceObserver)
-        super.onCreate(savedInstanceState)
-    }
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -181,6 +176,12 @@ class DashboardFragment : TopLevelFragment() {
                 is DashboardViewModel.DashboardEvent.OpenWooPushNotificationsIntroduction -> {
                     findNavController().navigateSafely(
                         DashboardFragmentDirections.actionDashboardToWooPushNotificationsIntroductionDialog()
+                    )
+                }
+
+                is DashboardViewModel.DashboardEvent.OpenAnalyticsHub -> {
+                    findNavController().navigateSafely(
+                        DashboardFragmentDirections.actionDashboardToAnalytics(event.rangeSelection)
                     )
                 }
 

@@ -37,9 +37,12 @@ import com.woocommerce.android.support.help.HelpOrigin
 import com.woocommerce.android.support.requests.SupportRequestFormActivity
 import com.woocommerce.android.tracker.OrderDurationRecorder
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningFragment.Companion.KEY_BARCODE_SCANNING_SCAN_STATUS
+import com.woocommerce.android.ui.barcodescanner.HardwareBarcodeScanner
+import com.woocommerce.android.ui.barcodescanner.listenForHardwareBarcodes
 import com.woocommerce.android.ui.base.TopLevelFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.setDesignSystemContent
+import com.woocommerce.android.ui.dialog.WooDialog
 import com.woocommerce.android.ui.jitm.JitmViewModel
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.main.MainActivity
@@ -49,13 +52,16 @@ import com.woocommerce.android.ui.orders.OrdersCommunicationViewModel
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.ui.orders.creation.GoogleBarcodeFormatMapper.BarcodeFormat
 import com.woocommerce.android.ui.orders.creation.OrderCreateEditViewModel
+import com.woocommerce.android.ui.orders.creation.ScanningSource
 import com.woocommerce.android.ui.orders.details.OrderStatusSelectorDialog
 import com.woocommerce.android.ui.orders.filters.data.OrderFiltersRepository
 import com.woocommerce.android.ui.orders.filters.data.OrderListFilterCategory
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowErrorSnack
 import com.woocommerce.android.ui.orders.list.OrderListViewModel.OrderListEvent.ShowOrderFilters
+import com.woocommerce.android.ui.prefs.notifications.OrderNotificationSoundFixHandler
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.CurrencyFormatter
+import com.woocommerce.android.util.WooPermissionUtils
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.widgets.WCEmptyView.EmptyViewType
 import dagger.hilt.android.AndroidEntryPoint
@@ -81,6 +87,9 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
     internal lateinit var uiMessageResolver: UIMessageResolver
 
     @Inject
+    internal lateinit var hardwareBarcodeScanner: HardwareBarcodeScanner
+
+    @Inject
     internal lateinit var currencyFormatter: CurrencyFormatter
 
     @Inject
@@ -96,7 +105,9 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
     override fun onStop() {
         snackBar?.dismiss()
+        if (!requireActivity().isChangingConfigurations) viewModel.onScreenStopped()
         super.onStop()
+        WooDialog.onCleared()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -110,7 +121,6 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
         get() = AppBarStatus.Hidden
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        lifecycle.addObserver(viewModel.performanceObserver)
         super.onCreate(savedInstanceState)
         requireActivity().onBackPressedDispatcher.addCallback(
             this,
@@ -414,6 +424,8 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
 
                 is OrderListViewModel.OrderListEvent.RetryLoadingOrders ->
                     viewModel.fetchOrdersAndOrderDependencies()
+                is OrderNotificationSoundFixHandler.OpenAppNotificationSettings ->
+                    WooPermissionUtils.showAppNotificationSettings(requireContext(), openInNewStack = false)
                 is OrderListViewModel.OrderListEvent.ShowUpdateStatusDialog -> {
                     showBulkUpdateStatusDialog(event.currentStatus, event.orderStatusList)
                 }
@@ -532,7 +544,11 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
         }
     }
 
-    private fun openSpecificOrder(orderId: Long?, startPaymentsFlow: Boolean = false) {
+    private fun openSpecificOrder(
+        orderId: Long?,
+        startPaymentsFlow: Boolean = false,
+        orderReceivedAt: Long = -1L,
+    ) {
         val currentSelectedId = selectedOrder.selectedOrderId.value
         val targetOrderId = orderId ?: -1L
         if (targetOrderId == currentSelectedId) return
@@ -551,6 +567,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
                 status = orders.firstOrNull { it.orderId == targetOrderId }?.status.orEmpty(),
             ),
             startPaymentsFlow = startPaymentsFlow,
+            orderReceivedAt = orderReceivedAt,
         )
     }
 
@@ -580,14 +597,19 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
         handleResult<CodeScannerStatus>(KEY_BARCODE_SCANNING_SCAN_STATUS) { status ->
             viewModel.handleBarcodeScannedStatus(status)
         }
+        listenForHardwareBarcodes(hardwareBarcodeScanner, ScanningSource.ORDER_LIST) { status ->
+            if (_binding?.orderListComposeContainer?.isVisible == true) {
+                viewModel.onHardwareBarcodeScanned(status)
+            }
+        }
         handleResult<Long>(KEY_ORDER_ID) {
             if (requireContext().isTwoPanesShouldBeUsed) {
                 openSpecificOrder(it)
             }
         }
-        handleResult<Long>(KEY_START_PAYMENT_FLOW) {
+        handleResult<Pair<Long, Long>>(KEY_START_PAYMENT_FLOW) { (orderId, orderReceivedAt) ->
             if (requireContext().isTwoPanesShouldBeUsed) {
-                openSpecificOrder(it, true)
+                openSpecificOrder(orderId, startPaymentsFlow = true, orderReceivedAt)
             }
         }
         handleDialogResult<OrderStatusUpdateSource>(
@@ -642,6 +664,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
     private fun openOrderDetail(
         target: OrderListNavigationTarget,
         startPaymentsFlow: Boolean = false,
+        orderReceivedAt: Long = -1L,
     ) {
         val isTwoPanes = requireContext().isTwoPanesShouldBeUsed
         if (
@@ -676,6 +699,7 @@ class OrderListFragment : TopLevelFragment(R.layout.fragment_order_list) {
                 allOrderIds = target.loadedOrderIds,
                 navHostFragment = navHostFragment,
                 startPaymentsFlow = startPaymentsFlow,
+                orderReceivedAt = orderReceivedAt,
             )
         }
     }

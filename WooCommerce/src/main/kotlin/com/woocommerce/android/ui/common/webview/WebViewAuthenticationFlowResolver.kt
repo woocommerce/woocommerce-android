@@ -3,7 +3,7 @@ package com.woocommerce.android.ui.common.webview
 import androidx.annotation.VisibleForTesting
 import com.woocommerce.android.extensions.isNotNullOrEmpty
 import com.woocommerce.android.tools.SelectedSite
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.AccountStore
 import javax.inject.Inject
@@ -25,7 +25,7 @@ class WebViewAuthenticationFlowResolver @Inject constructor(
 
     fun resolve(url: String): WebViewAuthenticationFlow {
         val currentSite = selectedSite.getOrNull()
-        val urlDomain = url.findDomain()
+        val urlDomain = url.findDomain() ?: return WebViewAuthenticationFlow.None
         val isWPComAuthenticated = accountStore.accessToken.isNotNullOrEmpty() &&
             accountStore.account.userName.isNotNullOrEmpty()
 
@@ -50,14 +50,15 @@ class WebViewAuthenticationFlowResolver @Inject constructor(
 
     @VisibleForTesting
     fun String.isPartOf(site: SiteModel): Boolean {
-        // This is a simple check, so it could miss some edge cases, but it should be good enough for our use-case
-        // We are using contains instead of equals to account for potential subdomains
-        return findDomain().contains(site.url.findDomain())
+        val urlDomain = findDomain() ?: return false
+        val siteDomain = site.url?.findDomain() ?: return false
+        return urlDomain == siteDomain || urlDomain.endsWith(".$siteDomain")
     }
 
-    private fun String.findDomain(): String {
-        val urlWithScheme = if (contains("://")) this else "http://$this"
-        return urlWithScheme.toHttpUrl().host.substringAfter("www.")
+    private fun String.findDomain(): String? {
+        val url = (toHttpUrlOrNull() ?: takeUnless { "://" in it }?.let { "http://$it".toHttpUrlOrNull() })
+            ?.takeIf { it.username.isEmpty() && it.password.isEmpty() }
+        return url?.host?.removePrefix("www.")
     }
 
     private fun SiteModel.supportsJetpackSSO(): Boolean {

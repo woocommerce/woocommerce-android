@@ -20,12 +20,12 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.hub.sync.AnalyticsUpdateDataStore
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection.SelectionType
+import com.woocommerce.android.ui.analytics.ranges.toDashBoardTrackingGranularityString
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
-import com.woocommerce.android.ui.dashboard.DashboardTransactionLauncher
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
-import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
 import com.woocommerce.android.ui.dashboard.domain.ObserveLastUpdate
 import com.woocommerce.android.ui.dashboard.stats.GetStats.LoadStatsResult
@@ -69,12 +69,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
     @Assisted private val parentViewModel: DashboardViewModel,
     private val selectedSite: SelectedSite,
     private val getStats: GetStats,
-    private val statsRepository: StatsRepository,
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore,
     getSelectedDateRange: GetSelectedRangeForDashboardStats,
     private val appPrefsWrapper: AppPrefsWrapper,
     private val networkStatus: NetworkStatus,
-    private val dashboardTransactionLauncher: DashboardTransactionLauncher,
     private val timezoneProvider: TimezoneProvider,
     private val observeLastUpdate: ObserveLastUpdate,
     private val wooCommerceStore: WooCommerceStore,
@@ -82,7 +80,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
     private val dateRangeFormatter: DashboardDateRangeFormatter,
     val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter,
     val dateUtils: DateUtils,
-    val currencyFormatter: CurrencyFormatter
+    val currencyFormatter: CurrencyFormatter,
+    private val orderDateTypeRepository: AnalyticsOrderDateTypeRepository
 ) : ScopedViewModel(savedStateHandle) {
     private val selectedDateRange = getSelectedDateRange()
         .onEach {
@@ -143,12 +142,14 @@ class DashboardStatsViewModel @AssistedInject constructor(
         usageTracksEventEmitter.interacted()
         if (selectionType != SelectionType.CUSTOM) {
             parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+            trackRangeChangeIfNeeded(selectionType)
             appPrefsWrapper.setActiveStatsTab(selectionType.name)
         } else {
             when {
                 dateRangeState.value?.customRange == null -> onEditCustomRangeTapped()
                 else -> {
                     parentViewModel.trackCardInteracted(DashboardWidget.Type.STATS.trackingIdentifier)
+                    trackRangeChangeIfNeeded(SelectionType.CUSTOM)
                     appPrefsWrapper.setActiveStatsTab(SelectionType.CUSTOM.name)
                 }
             }
@@ -178,6 +179,8 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 AnalyticsTracker.KEY_IS_EDITING to (dateRangeState.value?.customRange != null),
             )
         )
+
+        trackRangeChangeIfNeeded(SelectionType.CUSTOM, customRange = range)
 
         viewModelScope.launch {
             customDateRangeDataStore.updateDateRange(range)
@@ -234,7 +237,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
                 )
             }
 
-            statsRepository.updateAnalyticsOrderDateType(orderDateType)
+            orderDateTypeRepository.update(orderDateType)
                 .onSuccess { updatedType ->
                     _orderDateTypeState.update {
                         it.copy(
@@ -317,7 +320,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                     }
 
-                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it)
+                    is LoadStatsResult.VisitorsStatsSuccess -> onVisitorsStatsSuccess(it, selectedRange)
 
                     is LoadStatsResult.VisitorsStatsError -> {
                         _visitorStatsState.value = VisitorStatsViewState.Error
@@ -334,8 +337,9 @@ class DashboardStatsViewModel @AssistedInject constructor(
                         )
                         parentViewModel.hideRefreshingIndicator()
                     }
+
+                    is LoadStatsResult.PreviousRevenueStats -> Unit
                 }
-                dashboardTransactionLauncher.onStoreStatisticsFetched()
             }
 
         observeLastUpdate(selectedRange)
@@ -344,7 +348,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
     private fun fetchOrderDateType() {
         launch {
             _orderDateTypeState.update { it.copy(isLoading = true, hasUpdateError = false) }
-            statsRepository.fetchAnalyticsOrderDateType()
+            orderDateTypeRepository.fetch()
                 .onSuccess { orderDateType ->
                     val previousType = _orderDateTypeState.value.selectedType
                     _orderDateTypeState.update {
@@ -378,7 +382,10 @@ class DashboardStatsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onVisitorsStatsSuccess(result: LoadStatsResult.VisitorsStatsSuccess) {
+    private fun onVisitorsStatsSuccess(
+        result: LoadStatsResult.VisitorsStatsSuccess,
+        selectedRange: StatsTimeRangeSelection
+    ) {
         val isPreviousValOutdated = (_visitorStatsState.value as? VisitorStatsViewState.Content)?.isOutdated ?: false
         when {
             result.isOutdated && isPreviousValOutdated.not() -> {
@@ -390,6 +397,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         _visitorStatsState.value = VisitorStatsViewState.Content(
             stats = result.stats,
             totalVisitorCount = result.totalVisitorCount,
+            statsRangeSelection = selectedRange,
             isOutdated = result.isOutdated
         )
     }
@@ -473,6 +481,18 @@ class DashboardStatsViewModel @AssistedInject constructor(
             )
         }
 
+    private fun trackRangeChangeIfNeeded(selectionType: SelectionType, customRange: StatsTimeRange? = null) {
+        val currentState = dateRangeState.value
+        val isRangeChanged = currentState?.rangeSelection?.selectionType != selectionType ||
+            (customRange != null && currentState.customRange != customRange)
+        if (!isRangeChanged) return
+
+        analyticsTrackerWrapper.track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to selectionType.toDashBoardTrackingGranularityString())
+        )
+    }
+
     private fun trackEventForStatsCard(event: AnalyticsEvent, properties: Map<String, Any> = emptyMap()) {
         analyticsTrackerWrapper.track(
             stat = event,
@@ -499,6 +519,7 @@ class DashboardStatsViewModel @AssistedInject constructor(
         data class Content(
             val stats: Map<String, Int>,
             val totalVisitorCount: Int?,
+            val statsRangeSelection: StatsTimeRangeSelection,
             val isOutdated: Boolean = false
         ) : VisitorStatsViewState()
     }

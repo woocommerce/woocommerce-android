@@ -2,12 +2,15 @@ package com.woocommerce.android.util
 
 import android.content.Context
 import android.text.format.DateFormat
+import com.woocommerce.android.extensions.getMediumDate
+import com.woocommerce.android.extensions.getTimeString
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
@@ -40,6 +43,16 @@ class DateFormatter @Inject constructor(@ApplicationContext private val context:
      * Example: "10:47 PM" or "22:47"
      */
     fun formatTime(localDateTime: LocalDateTime): String = getTimeFormatter().format(localDateTime)
+
+    /**
+     * Formats a [Date] using the system medium date style, e.g. "Dec 12, 2025".
+     */
+    fun formatMediumDate(date: Date): String = date.getMediumDate(context)
+
+    /**
+     * Formats a [Date] time using the system time style, respecting the 12h/24h preference.
+     */
+    fun formatTime(date: Date): String = date.getTimeString(context)
 
     private fun createSkeletonFormatter(skeleton: String, skeleton24h: String? = null): DateTimeFormatter {
         val isSystem24h = DateFormat.is24HourFormat(context)

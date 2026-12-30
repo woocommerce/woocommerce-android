@@ -8,7 +8,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
@@ -96,6 +103,86 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
         assertThat(outcome).isInstanceOf(CollectPaymentOutcome.Failed::class.java)
     }
 
+    @Test
+    fun `given phone supports cancel, when collect is cancelled, then phone gets cancel with the collect request id`() {
+        runBlocking {
+            // GIVEN
+            val phone = connectToPhone(supportsCancelPayment = true)
+            val collect = launch(Dispatchers.IO) { client.collectPayment(aPaymentInfo()) }
+            val request = withTimeout(WAIT_MILLIS) { phone.receive().first() }
+
+            // WHEN
+            collect.cancelAndJoin()
+
+            // THEN
+            val received = withTimeout(WAIT_MILLIS) { phone.receive().first() }
+            assertThat(received).isEqualTo(CardReaderRemoteMessage.CancelPayment(request.requestId))
+        }
+    }
+
+    @Test
+    fun `given an older phone, when collect is cancelled, then nothing is sent to the phone`() {
+        runBlocking {
+            // GIVEN
+            val phone = connectToPhone(supportsCancelPayment = false)
+            val collect = launch(Dispatchers.IO) { client.collectPayment(aPaymentInfo()) }
+            withTimeout(WAIT_MILLIS) { phone.receive().first() }
+
+            // WHEN
+            collect.cancelAndJoin()
+
+            // THEN
+            val received = withTimeoutOrNull(SILENCE_MILLIS) { phone.receive().first() }
+            assertThat(received).isNull()
+        }
+    }
+
+    @Test
+    fun `given the phone rejects the collect with a stripe code, when collect, then Rejected carries both codes`() {
+        runBlocking {
+            // GIVEN
+            val phone = connectToPhone(supportsCancelPayment = true)
+            val collect = async(Dispatchers.IO) { client.collectPayment(aPaymentInfo()) }
+            val request = withTimeout(WAIT_MILLIS) { phone.receive().first() }
+
+            // WHEN
+            phone.send(
+                CardReaderRemoteMessage.ErrorMessage(
+                    requestId = request.requestId,
+                    code = "canceled",
+                    description = "TerminalException: canceled",
+                    stripeErrorCode = "CANCELED",
+                )
+            )
+
+            // THEN
+            assertThat(withTimeout(WAIT_MILLIS) { collect.await() }).isEqualTo(
+                CollectPaymentOutcome.Rejected(
+                    error = CardReaderRemoteError.Canceled,
+                    description = "TerminalException: canceled",
+                    stripeErrorCode = "CANCELED",
+                )
+            )
+        }
+    }
+
+    private suspend fun connectToPhone(supportsCancelPayment: Boolean): CardReaderRemoteConnection = coroutineScope {
+        val (tablet, phone) = openConnectionPair()
+        whenever(tlsClient.connect(any(), any(), any())).thenAnswer { tablet }
+        launch(Dispatchers.IO) {
+            val request = phone.receive().first()
+            phone.send(
+                CardReaderRemoteMessage.ConnectAck(
+                    requestId = request.requestId,
+                    readerSerial = "S1",
+                    supportsCancelPayment = supportsCancelPayment,
+                )
+            )
+        }
+        client.connect(reader = aReader(), connectionToken = "tok", locationId = "loc")
+        phone
+    }
+
     private fun openConnectionPair(): Pair<CardReaderRemoteConnection, CardReaderRemoteConnection> {
         val server = ServerSocket(0).also { serverSocket = it }
         val acceptThread = thread { acceptedSocket = server.accept() }
@@ -114,6 +201,7 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
         fingerprintBase64 = "AB4F",
         deviceName = "Pixel",
         siteHash = "site-hash",
+        siteUrlHash = null,
         deviceId = "test-device-id",
     )
 
@@ -132,4 +220,9 @@ class DefaultCardReaderRemoteTabletClientTest : CardReaderBaseUnitTest() {
         feeAmount = null,
         channel = null,
     )
+
+    private companion object {
+        const val WAIT_MILLIS = 5_000L
+        const val SILENCE_MILLIS = 300L
+    }
 }

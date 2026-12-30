@@ -11,9 +11,11 @@ sealed class WooPosCartUIEvent {
         val item: WooPosCartItemViewState.CustomAmount
     ) : WooPosCartUIEvent()
     data object ClearAllClicked : WooPosCartUIEvent()
+    data object ParkClicked : WooPosCartUIEvent()
     data object BackClicked : WooPosCartUIEvent()
     data class OnBarcodeEvent(
         val result: BarcodeInputDetector.BarcodeResult
     ) : WooPosCartUIEvent()
     data object BarcodeSetupClicked : WooPosCartUIEvent()
+    data object ParkedCartWarningDismissed : WooPosCartUIEvent()
 }

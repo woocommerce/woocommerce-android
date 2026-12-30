@@ -4,6 +4,7 @@ import com.automattic.android.tracks.crashlogging.CrashLoggingDataProvider
 import com.automattic.android.tracks.crashlogging.CrashLoggingUser
 import com.automattic.android.tracks.crashlogging.EventLevel
 import com.automattic.android.tracks.crashlogging.ExtraKnownKey
+import com.automattic.android.tracks.crashlogging.PerformanceMonitoringConfig
 import com.automattic.android.tracks.crashlogging.ReleaseName
 import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.BuildConfig
@@ -34,7 +35,6 @@ class WCCrashLoggingDataProvider @Inject constructor(
     private val enqueueSendingEncryptedLogs: EnqueueSendingEncryptedLogs,
     private val uuidGenerator: UuidGenerator,
     @AppCoroutineScope private val appScope: CoroutineScope,
-    specifyPerformanceMonitoringConfig: SpecifyPerformanceMonitoringConfig,
     buildConfig: BuildConfigWrapper,
     selectedSite: SelectedSite,
     dispatcher: Dispatcher,
@@ -72,7 +72,7 @@ class WCCrashLoggingDataProvider @Inject constructor(
     override val locale: Locale?
         get() = localeProvider.provideLocale()
 
-    override val performanceMonitoringConfig = specifyPerformanceMonitoringConfig()
+    override val performanceMonitoringConfig = PerformanceMonitoringConfig.Disabled
 
     override val releaseName: ReleaseName = if (buildConfig.debug) {
         ReleaseName.SetByApplication(DEBUG_RELEASE_NAME)

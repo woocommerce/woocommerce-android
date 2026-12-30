@@ -1,5 +1,6 @@
 package org.wordpress.android.fluxc.network.rest.wpcom.wc.order
 
+import com.google.gson.Gson
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -19,6 +20,9 @@ import org.wordpress.android.fluxc.annotations.action.Action
 import org.wordpress.android.fluxc.generated.endpoint.WOOCOMMERCE
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCOrderListDescriptor
+import org.wordpress.android.fluxc.model.WCOrderStatusModel
+import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
 import org.wordpress.android.fluxc.model.order.UpdateOrderRequest
 import org.wordpress.android.fluxc.network.BaseRequest
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
@@ -296,6 +300,53 @@ class OrderRestClientTest {
     }
 
     @Test
+    fun `when fetchOrders is called, then additional_checkout_fields is requested in _fields`() = runTest {
+        // Given
+        val mockResponse = WPAPIResponse.Success(arrayOf<OrderDto>(), emptyList())
+
+        whenever(
+            wooNetwork.executeGetGsonRequest(
+                site = eq(testSite),
+                path = eq(WOOCOMMERCE.orders.pathV3),
+                clazz = eq(Array<OrderDto>::class.java),
+                params = any(),
+                enableCaching = any(),
+                cacheTimeToLive = any(),
+                forced = any(),
+                requestTimeout = any(),
+                retries = any(),
+                readableBodyCheck = anyOrNull()
+            )
+        ).thenReturn(mockResponse)
+
+        // When
+        orderRestClient.fetchOrders(
+            site = testSite,
+            count = 60,
+            page = 1,
+            orderBy = OrderRestClient.OrderBy.DATE,
+            sortOrder = OrderRestClient.SortOrder.DESCENDING,
+            statusFilter = null
+        )
+
+        // Then
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+        verify(wooNetwork).executeGetGsonRequest(
+            site = eq(testSite),
+            path = eq(WOOCOMMERCE.orders.pathV3),
+            clazz = eq(Array<OrderDto>::class.java),
+            params = paramsCaptor.capture(),
+            enableCaching = any(),
+            cacheTimeToLive = any(),
+            forced = any(),
+            requestTimeout = any(),
+            retries = any(),
+            readableBodyCheck = anyOrNull()
+        )
+        assertThat(paramsCaptor.firstValue["_fields"]?.split(",")).contains("additional_checkout_fields")
+    }
+
+    @Test
     fun `when updateOrderBillingEmail is called, then only billing email is sent in request body`() = runTest {
         // Given
         val orderId = 123L
@@ -521,7 +572,84 @@ class OrderRestClientTest {
         )
     }
 
+    @Test
+    fun `given request meta data, when createOrder is called, then meta is sent with the attribution source type`() =
+        runTest {
+            // Given
+            stubCreateOrderResponse()
+            val request = UpdateOrderRequest(
+                status = WCOrderStatusModel(statusKey = "checkout-draft"),
+                createdVia = "pos-rest-api",
+                metaData = listOf(
+                    WCMetaData(id = 0L, key = "pos_parked", value = WCMetaDataValue.StringValue("1")),
+                    WCMetaData(
+                        id = 0L,
+                        key = "pos_parked_cart",
+                        value = WCMetaDataValue.StringValue("{\"version\":1}")
+                    ),
+                ),
+            )
+
+            // When
+            orderRestClient.createOrder(testSite, request, attributionSourceType = "mobile_app")
+
+            // Then
+            val bodyCaptor = argumentCaptor<Map<String, Any>>()
+            verify(wooNetwork).executePostGsonRequest(
+                site = eq(testSite),
+                path = eq(WOOCOMMERCE.orders.pathV3),
+                clazz = eq(OrderDto::class.java),
+                body = bodyCaptor.capture()
+            )
+            val body = bodyCaptor.firstValue
+            assertThat(body["status"]).isEqualTo("checkout-draft")
+            assertThat(body["created_via"]).isEqualTo("pos-rest-api")
+            assertThat(Gson().toJson(body["meta_data"])).isEqualTo(
+                "[" +
+                    "{\"key\":\"_wc_order_attribution_source_type\",\"value\":\"mobile_app\"}," +
+                    "{\"key\":\"pos_parked\",\"value\":\"1\"}," +
+                    "{\"key\":\"pos_parked_cart\",\"value\":\"{\\\"version\\\":1}\"}" +
+                    "]"
+            )
+        }
+
+    @Test
+    fun `given no request meta data, when createOrder is called, then only the attribution source type is sent`() =
+        runTest {
+            // Given
+            stubCreateOrderResponse()
+
+            // When
+            orderRestClient.createOrder(testSite, UpdateOrderRequest(), attributionSourceType = "mobile_app")
+
+            // Then
+            val bodyCaptor = argumentCaptor<Map<String, Any>>()
+            verify(wooNetwork).executePostGsonRequest(
+                site = any(),
+                path = any(),
+                clazz = eq(OrderDto::class.java),
+                body = bodyCaptor.capture()
+            )
+            assertThat(Gson().toJson(bodyCaptor.firstValue["meta_data"]))
+                .isEqualTo("[{\"key\":\"_wc_order_attribution_source_type\",\"value\":\"mobile_app\"}]")
+        }
+
     /* HELPER */
+
+    private suspend fun stubCreateOrderResponse() {
+        val orderDto = OrderDto()
+        whenever(
+            wooNetwork.executePostGsonRequest(
+                site = any(),
+                path = any(),
+                clazz = eq(OrderDto::class.java),
+                body = any()
+            )
+        ).thenReturn(WPAPIResponse.Success(orderDto, emptyList()))
+        whenever(orderDtoMapper.toDatabaseEntity(eq(orderDto), any())).thenReturn(
+            OrderEntity(localSiteId = testSite.localId(), orderId = 123L) to emptyList()
+        )
+    }
 
     private suspend fun stubUpdateOrderResponse() {
         val orderDto = OrderDto()

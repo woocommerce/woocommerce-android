@@ -7,7 +7,7 @@ appId: com.woocommerce.android
     label: "Open product search"
 
 - extendedWaitUntil:
-    visible: ".*Search products and variations.*"
+    visible: ".*Search products.*"
     timeout: 10000
 
 - tapOn:

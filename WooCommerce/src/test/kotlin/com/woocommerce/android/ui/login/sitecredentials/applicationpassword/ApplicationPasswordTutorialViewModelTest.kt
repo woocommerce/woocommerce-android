@@ -1,23 +1,30 @@
 package com.woocommerce.android.ui.login.sitecredentials.applicationpassword
 
 import androidx.lifecycle.SavedStateHandle
+import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.ui.common.webview.ClearWebViewData
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ExitWithResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.network.UserAgent
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
     private val analyticsTracker: AnalyticsTrackerWrapper = mock()
     private val userAgent: UserAgent = mock()
+    private val clearWebViewData: ClearWebViewData = mock()
 
     private lateinit var viewModel: ApplicationPasswordTutorialViewModel
 
@@ -239,10 +246,228 @@ class ApplicationPasswordTutorialViewModelTest : BaseUnitTest() {
         assertThat(viewModel.currentState.authorizationRecoveryAttempted).isFalse()
     }
 
+    @Test
+    fun `given authorization page on a host, when the approval page on another host is requested, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val foreignUrl = "https://other.example/wp-admin/authorize-application.php"
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                val intercepted = viewModel.onWebNavigationRequested(foreignUrl)
+
+                // THEN
+                assertThat(intercepted).isTrue()
+            }.last()
+            assertThat(event).isEqualTo(ExitWithResult(ApplicationPasswordTutorialViewModel.FOREIGN_HOST_RESULT))
+        }
+
+    @Test
+    fun `given authorization page on a host, when navigating to a www variant, then do not block as foreign`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val wwwUrl = "https://www.site.example/wp-admin/authorize-application.php"
+
+            // WHEN
+            val intercepted = viewModel.onWebNavigationRequested(wwwUrl)
+
+            // THEN
+            assertThat(intercepted).isFalse()
+        }
+
+    @Test
+    fun `given authorization page on a host, when a login passes through another host, then allow navigation`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val ssoUrl = "https://wordpress.com/log-in?redirect_to=https%3A%2F%2Fsite.example%2Fwp-admin%2F"
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues {
+                val intercepted = viewModel.onWebNavigationRequested(ssoUrl)
+
+                // THEN
+                assertThat(intercepted).isFalse()
+            }
+            assertThat(events).noneMatch { it is ExitWithResult<*> }
+        }
+
+    @Test
+    fun `given authorization page on a host, when another host's page loads, then keep the flow open`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val twoFactorUrl = "https://api-1234.duosecurity.com/frame/v4/auth/prompt"
+
+            // WHEN
+            val events = viewModel.event.runAndCaptureValues {
+                viewModel.onWebPageLoaded(twoFactorUrl)
+            }
+
+            // THEN
+            assertThat(events).noneMatch { it is ExitWithResult<*> }
+        }
+
+    @Test
+    fun `given authorization page on a host, when the approval page on another host loads, then exit as foreign host`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val foreignUrl = "https://other.example/wp-admin/authorize-application.php"
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onWebPageLoaded(foreignUrl)
+            }.last()
+
+            // THEN
+            assertThat(event).isEqualTo(ExitWithResult(ApplicationPasswordTutorialViewModel.FOREIGN_HOST_RESULT))
+        }
+
+    @Test
+    fun `given authorization page on a host, when a foreign approval page has extra path, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val foreignUrl = "https://other.example/wp-admin/authorize-application.php/x?app_name=woo"
+
+            // WHEN
+            val intercepted = viewModel.onWebNavigationRequested(foreignUrl)
+
+            // THEN
+            assertThat(intercepted).isTrue()
+        }
+
+    @Test
+    fun `given authorization page on a host, when its approval page is requested with a user name, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val urlWithUserName = "https://x@site.example/wp-admin/authorize-application.php?app_name=woo"
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                val intercepted = viewModel.onWebNavigationRequested(urlWithUserName)
+
+                // THEN
+                assertThat(intercepted).isTrue()
+            }.last()
+            assertThat(event).isEqualTo(ExitWithResult(ApplicationPasswordTutorialViewModel.FOREIGN_HOST_RESULT))
+        }
+
+    @Test
+    fun `given authorization page on a host, when its approval page loads with a user name, then exit as foreign host`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val urlWithUserName = "https://x@site.example/wp-admin/authorize-application.php?app_name=woo"
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                viewModel.onWebPageLoaded(urlWithUserName)
+            }.last()
+
+            // THEN
+            assertThat(event).isEqualTo(ExitWithResult(ApplicationPasswordTutorialViewModel.FOREIGN_HOST_RESULT))
+        }
+
+    @Test
+    fun `given authorization page on another site, when the real store's approval page has a user name, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData(
+                applicationPasswordAuthorizationUrl = "https://other.example/wp-admin/authorize-application.php"
+            )
+            val urlWithUserName = "https://x@site.example/wp-admin/authorize-application.php" +
+                "?success_url=https://other.example/"
+
+            // WHEN
+            val event = viewModel.event.runAndCaptureValues {
+                val intercepted = viewModel.onWebNavigationRequested(urlWithUserName)
+
+                // THEN
+                assertThat(intercepted).isTrue()
+            }.last()
+            assertThat(event).isEqualTo(ExitWithResult(ApplicationPasswordTutorialViewModel.FOREIGN_HOST_RESULT))
+        }
+
+    @Test
+    fun `given a subsite's authorization page, when a sibling subsite's approval page is requested, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData(
+                applicationPasswordAuthorizationUrl = "https://network.example/evil/wp-admin/authorize-application.php"
+            )
+            val siblingUrl = "https://network.example/shop/wp-admin/authorize-application.php"
+
+            // WHEN
+            val intercepted = viewModel.onWebNavigationRequested(siblingUrl)
+
+            // THEN
+            assertThat(intercepted).isTrue()
+        }
+
+    @Test
+    fun `given a subfolder install, when its own approval page is requested, then allow it`() =
+        testBlocking {
+            setup()
+            givenWebViewData(
+                applicationPasswordAuthorizationUrl = "https://site.example/wp/wp-admin/authorize-application.php"
+            )
+            val ownUrl = "https://www.site.example/wp/wp-admin/authorize-application.php?app_name=woo"
+
+            // WHEN
+            val intercepted = viewModel.onWebNavigationRequested(ownUrl)
+
+            // THEN
+            assertThat(intercepted).isFalse()
+        }
+
+    @Test
+    fun `given authorization page on a host, when a foreign approval page hides behind an encoded slash, then block it`() =
+        testBlocking {
+            setup()
+            givenWebViewData()
+            val foreignUrl = "https://other.example/wp-admin%2Fauthorize-application.php?app_name=woo"
+
+            // WHEN
+            val intercepted = viewModel.onWebNavigationRequested(foreignUrl)
+
+            // THEN
+            assertThat(intercepted).isTrue()
+        }
+
+    @Test
+    fun `when continue is tapped, then authorization starts once web view data is cleared`() = testBlocking {
+        setup()
+        givenWebViewData()
+        val gate = CompletableDeferred<Unit>()
+        whenever(clearWebViewData.invoke()).doSuspendableAnswer { gate.await() }
+
+        // WHEN
+        viewModel.onContinueClicked()
+        viewModel.onContinueClicked()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(viewModel.currentState.authorizationStarted).isFalse()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isTrue()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertThat(viewModel.currentState.authorizationStarted).isTrue()
+        assertThat(viewModel.isStartingAuthorization.getOrAwaitValue()).isFalse()
+        verify(clearWebViewData).invoke()
+        verify(analyticsTracker)
+            .track(AnalyticsEvent.LOGIN_SITE_CREDENTIALS_APP_PASSWORD_EXPLANATION_CONTINUE_BUTTON_TAPPED)
+    }
+
     private fun setup(savedStateHandle: SavedStateHandle = SavedStateHandle()) {
         viewModel = ApplicationPasswordTutorialViewModel(
             analyticsTracker = analyticsTracker,
             userAgent = userAgent,
+            clearWebViewData = clearWebViewData,
             savedState = savedStateHandle
         )
     }

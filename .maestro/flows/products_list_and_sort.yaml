@@ -6,8 +6,8 @@
 #   - Products list loads
 #   - Product cards show name, stock status, price, SKU
 #   - Sorting produces different first products for A-to-Z and Z-to-A
-#   - Search for products
-#   - Product filters
+#   - Search for products, by name and by SKU, and a search with no results
+#   - Filtering by stock status, and clearing the filter
 #   - Scrolling loads the next page of products
 appId: com.woocommerce.android
 name: "Products - List, sort, and search"
@@ -125,6 +125,98 @@ tags:
 
 - takeScreenshot: products_search_results
 
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "product_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "product_list_search_field"
+- inputText: "${SUITE_RUN_ID} no product"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "product_list_empty"
+    timeout: 15000
+    label: "A search that matches no product shows the empty state"
+- takeScreenshot: products_search_no_results
+
+# Search by SKU against the WooCommerce sample products the lab store is created with.
+- tapOn:
+    id: "product_list_search_sku"
+    label: "Search by SKU"
+
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "product_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "product_list_search_field"
+- inputText: "woo-belt"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "product_list_title_.*"
+      text: "Belt"
+    timeout: 15000
+    label: "A simple product's SKU finds it"
+- assertVisible:
+    id: "product_list_metadata_.*"
+    text: "In stock • \\$55\\.00 • SKU: woo-belt"
+    label: "The product row shows its stock status, price and SKU"
+- assertNotVisible:
+    id: "product_list_title_.*"
+    index: 1
+    label: "The SKU finds only that product"
+
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "product_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "product_list_search_field"
+- inputText: "woo-hoodie-blue"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "product_list_title_.*"
+      text: "Hoodie - Blue, Yes"
+    timeout: 15000
+    label: "Part of a SKU finds every variation that shares it"
+- assertVisible:
+    id: "product_list_title_.*"
+    text: "Hoodie - Blue, No"
+- assertNotVisible:
+    id: "product_list_title_.*"
+    index: 2
+    label: "Part of a SKU finds only the variations that share it"
+
+- tapOn:
+    text: "Clear"
+    childOf:
+      id: "product_list_search_field"
+    label: "Clear the search"
+- tapOn:
+    id: "product_list_search_field"
+- inputText: "woo-vneck-tee-red"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "product_list_title_.*"
+      text: "V-Neck T-Shirt - Red"
+    timeout: 15000
+    label: "A variation's full SKU finds it"
+- assertNotVisible:
+    id: "product_list_title_.*"
+    index: 1
+    label: "A variation's full SKU finds only that variation"
+- takeScreenshot: products_search_sku
+- tapOn:
+    id: "product_list_search_all"
+    label: "Leave the search on All products for the flows that search by name"
+
 # Enter usually hides the keyboard already, so a second back is only needed while
 # the search is still open. An extra back would leave the Products tab.
 - back
@@ -135,15 +227,61 @@ tags:
     commands:
       - back
 
-# Test filters
+# Every lab store product is in stock, so filtering by Out of stock leaves the list
+# empty, and clearing the filter brings the products back.
 - tapOn:
     id: "product_list_filters"
     label: "Open product filters"
 - extendedWaitUntil:
-    visible: "Stock status"
+    visible:
+      id: "filterList"
     timeout: 10000
 - takeScreenshot: products_filters
-- back
+- tapOn:
+    text: "Stock status"
+    label: "Open the Stock status filter"
+- extendedWaitUntil:
+    visible:
+      id: "filterOptionList"
+    timeout: 10000
+- tapOn:
+    text: "Out of stock"
+    label: "Select Out of stock"
+- tapOn:
+    id: "filterOptionList_btnShowProducts"
+    label: "Confirm Out of stock"
+- runFlow:
+    when:
+      visible:
+        id: "filterList_btnShowProducts"
+    commands:
+      - tapOn:
+          id: "filterList_btnShowProducts"
+          label: "Apply the Out of stock filter"
+- extendedWaitUntil:
+    visible:
+      id: "product_list_empty"
+    timeout: 15000
+    label: "No product is out of stock"
+- takeScreenshot: products_filtered_out_of_stock
+- tapOn:
+    id: "product_list_filters"
+    label: "Reopen product filters"
+- extendedWaitUntil:
+    visible:
+      id: "menu_clear"
+    timeout: 10000
+- tapOn:
+    id: "menu_clear"
+    label: "Clear the filters"
+- tapOn:
+    id: "filterList_btnShowProducts"
+    label: "Show every product again"
+- extendedWaitUntil:
+    visible:
+      id: "product_list_title_.*"
+    timeout: 15000
+    label: "Clearing the filter brings the products back"
 
 # The app keeps the chosen sort, so put the list back on its default A to Z order
 # for the flows that open the first product.

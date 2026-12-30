@@ -23,6 +23,8 @@ import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalI
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_CARD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.AdditionalInfoType.TRY_ANOTHER_READ_METHOD
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CapturingPayment
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardCollected
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardDetails
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.DeclinedByBackendError
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.NoNetwork
@@ -53,6 +55,7 @@ import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracR
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderInteracRefundableChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentCollectibilityChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentErrorMapper
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderHelper
 import com.woocommerce.android.ui.payments.cardreader.payment.InteracRefundFlowError
 import com.woocommerce.android.ui.payments.cardreader.payment.PaymentFlowError
@@ -106,7 +109,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
 import kotlin.reflect.KMutableProperty0
@@ -139,6 +141,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     private val paymentReceiptShare: PaymentReceiptShare = mock()
     private val newOrderNotificationSuppressionCache: NewOrderNotificationSuppressionCache = mock()
     private val crashLogging: CrashLogging = mock()
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock()
 
     private var isTTPinProgress = false
     private val isTTPinProgressProp: KMutableProperty0<Boolean> = ::isTTPinProgress
@@ -177,8 +180,8 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             .thenReturn("test statement descriptor")
         whenever(appPrefs.getCardReaderPreferredPlugin(any(), any(), any()))
             .thenReturn(PluginType.WOOCOMMERCE_PAYMENTS)
-        whenever(wooStore.fetchSiteRootApiRoutes(any()))
-            .thenReturn(WooResult(listOf(PREPARE_TERMINAL_PAYMENT_ROUTE)))
+        whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+            .thenReturn("10.8.0")
         whenever(paymentReceiptHelper.isPluginCanSendReceipt(siteModel)).thenReturn(true)
 
         whenever(cardReaderPaymentOrderHelper.getAmountLabel(mockedOrder))
@@ -238,6 +241,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             isTTPPaymentInProgress = isTTPinProgressProp,
             refreshProductsSignal = refreshProductsSignal,
             crashLogging = crashLogging,
+            orderFetchChecker = orderFetchChecker,
         )
     }
 
@@ -427,14 +431,42 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.start()
 
-            verify(tracker).trackPaymentFailed(anyOrNull(), anyOrNull())
+            verify(tracker).trackPaymentFailed(anyOrNull(), anyOrNull(), anyOrNull())
         }
+
+    @Test
+    fun `given order just saved but not collectable, when payment starts, then payment is not collected`() =
+        testBlocking {
+            givenJustSavedOrder(canSkipFetch = true)
+            whenever(paymentCollectibilityChecker.isCollectable(any(), any())).thenReturn(false)
+
+            controller.start()
+
+            verify(cardReaderManager, never()).collectPayment(any())
+        }
+
+    @Test
+    fun `given saved order is no longer fresh, when payment starts, then order is fetched`() =
+        testBlocking {
+            givenJustSavedOrder(canSkipFetch = false)
+
+            controller.start()
+
+            verify(orderRepository).fetchOrderById(ORDER_ID)
+        }
+
+    private fun givenJustSavedOrder(canSkipFetch: Boolean) {
+        whenever(orderFetchChecker.canSkipFetch(eq(mockedOrder), eq(ORDER_RECEIVED_AT), any()))
+            .thenReturn(canSkipFetch)
+        createController(cardReaderFlowParam = paymentParam.copy(orderReceivedAt = ORDER_RECEIVED_AT))
+    }
 
     @Test
     fun `given fetching order succeeds, when payment screen shown, then order currency stored `() =
         testBlocking {
             controller.start()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderTrackingInfoKeeper).setCurrency(("GBP"))
         }
 
@@ -688,6 +720,59 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given POS Interac, when canceled after processing, then neither success is tracked`() = testBlocking {
+        createController(
+            cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+        )
+        whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+            flow {
+                emit(ProcessingPayment)
+                emit(ProcessingPaymentCompleted(PaymentMethodType.INTERAC_PRESENT))
+            }
+        }
+
+        controller.start()
+        controller.onBackPressed()
+
+        verify(tracker).trackPaymentCancelled("Processing")
+        verify(tracker, never()).trackPaymentSucceeded(any())
+        verify(tracker, never()).trackInteracPaymentSucceeded()
+    }
+
+    @Test
+    fun `given POS Interac, when capture fails then retry succeeds, then only final success reaches the tracker`() =
+        testBlocking {
+            createController(
+                cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+            )
+            whenever(errorMapper.mapPaymentErrorToUiError(Generic, false)).thenReturn(PaymentFlowError.Generic)
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPaymentCompleted(PaymentMethodType.INTERAC_PRESENT))
+                    emit(CapturingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                }
+            }
+            whenever(cardReaderManager.retryCollectPayment(any(), any())).thenAnswer {
+                flow {
+                    emit(CapturingPayment)
+                    emit(PaymentCompleted(""))
+                }
+            }
+
+            controller.start()
+            verify(tracker, never()).trackPaymentSucceeded(any())
+            verify(tracker, never()).trackInteracPaymentSucceeded()
+
+            checkNotNull((controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry).invoke()
+            advanceUntilIdle()
+
+            verify(cardReaderTrackingInfoKeeper).setPaymentMethodType("card_interac")
+            verify(tracker).trackPaymentSucceeded(mockedOrder)
+            verify(tracker, never()).trackInteracPaymentSucceeded()
+        }
+
+    @Test
     fun `when processing payment completed with interac present, then track interac success`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
@@ -733,6 +818,22 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             controller.start()
 
             verify(cardReaderTrackingInfoKeeper).setPaymentMethodType("unknown")
+        }
+
+    @Test
+    fun `when card is collected, then it is tracked and payment state stays the same`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(CardCollected)
+                }
+            }
+
+            controller.start()
+
+            verify(tracker).onCardCollected()
+            assertThat(controller.paymentState.value).isInstanceOf(CardReaderPaymentState.ProcessingPayment::class.java)
         }
 
     @Test
@@ -789,6 +890,33 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             assertThat(controller.paymentState.value)
                 .isInstanceOf(PaymentSuccessful.BuiltInReaderPaymentSuccessful::class.java)
+        }
+
+    @Test
+    fun `given card details, when payment completed, then payment successful state carries them`() =
+        testBlocking {
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow { emit(PaymentCompleted("", cardDetails)) }
+            }
+
+            controller.start()
+
+            assertThat((controller.paymentState.value as PaymentSuccessful).cardDetails).isEqualTo(cardDetails)
+        }
+
+    @Test
+    fun `given billing not empty and card details, when payment completed, then receipt sent state carries them`() =
+        testBlocking {
+            val cardDetails = CardDetails(brand = "visa", last4 = "4242")
+            whenever(mockedAddress.email).thenReturn("nonemptyemail")
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow { emit(PaymentCompleted("", cardDetails)) }
+            }
+
+            controller.start()
+
+            assertThat((controller.paymentState.value as PaymentSuccessful).cardDetails).isEqualTo(cardDetails)
         }
 
     @Test
@@ -1008,7 +1136,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.start()
 
-            verify(tracker).trackPaymentFailed(anyOrNull(), anyOrNull())
+            verify(tracker).trackPaymentFailed(anyOrNull(), anyOrNull(), anyOrNull())
         }
 
     @Test
@@ -1233,17 +1361,21 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
     @Test
     fun `given user clicks on retry and external, when payment fails and retryData are null, then flow restarted from scratch`() =
         testBlocking {
+            givenJustSavedOrder(canSkipFetch = true)
             whenever(errorMapper.mapPaymentErrorToUiError(Generic, false))
                 .thenReturn(PaymentFlowError.Generic)
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
                 flow { emit(paymentFailedWithEmptyDataForRetry) }
             }
             controller.start()
+            verify(cardReaderManager).collectPayment(any())
+            verify(orderRepository, never()).fetchOrderById(any())
             clearInvocations(cardReaderManager)
 
             (controller.paymentState.value as CardReaderPaymentState.PaymentFailed).onRetry!!()
             advanceUntilIdle()
 
+            verify(orderRepository).fetchOrderById(ORDER_ID)
             verify(cardReaderManager).collectPayment(any())
         }
 
@@ -2653,6 +2785,23 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given payment failed with retry data, when a card collected event arrives afterwards, then retry data is kept`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    emit(paymentFailedWithValidDataForRetry)
+                    emit(CardCollected)
+                }
+            }
+            controller.start()
+
+            controller.stop()
+
+            verify(cardReaderManager).cancelPayment(any())
+        }
+
+    @Test
     fun `given user leaves the screen, when cancel payment throws, then stop does not crash`() =
         testBlocking {
             whenever(cardReaderManager.collectPayment(any())).thenAnswer {
@@ -2975,11 +3124,12 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given canada without terminal preparation route, when flow started, then preparation is skipped`() =
+    fun `given canada with old WooPayments version, when flow started, then preparation is skipped`() =
         testBlocking {
             // Given
             whenever(wooStore.getStoreCountryCode(any())).thenReturn("CA")
-            whenever(wooStore.fetchSiteRootApiRoutes(any())).thenReturn(WooResult(emptyList()))
+            whenever(appPrefs.getCardReaderPreferredPluginVersion(any(), any(), any(), any()))
+                .thenReturn("10.7.1")
             val captor = argumentCaptor<PaymentInfo>()
 
             // When
@@ -4102,10 +4252,9 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
     companion object {
         private const val ORDER_ID = 1L
+        private const val ORDER_RECEIVED_AT = 5_000L
         private val siteModel = SiteModel().apply { name = "testName" }.apply { url = "testUrl.com" }
         private val DUMMY_TOTAL = BigDecimal(10.72)
         private const val DUMMY_CURRENCY_SYMBOL = "£"
-        private const val PREPARE_TERMINAL_PAYMENT_ROUTE =
-            "/wc/v3/payments/orders/(?P<order_id>\\w+)/prepare_terminal_payment"
     }
 }

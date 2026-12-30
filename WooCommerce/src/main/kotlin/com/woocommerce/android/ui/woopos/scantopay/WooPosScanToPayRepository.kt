@@ -20,8 +20,10 @@ class WooPosScanToPayRepository @Inject constructor(
     private val orderMapper: OrderMapper,
 ) {
     suspend fun promoteOrderToPending(orderId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        val site = selectedSite.getOrNull()
+            ?: return@withContext Result.failure(SelectedSite.SelectedSiteResetException())
         val statusModel = orderStore.getOrderStatusForSiteAndKey(
-            selectedSite.get(),
+            site,
             Order.Status.Pending.value,
         ) ?: WCOrderStatusModel(
             statusKey = Order.Status.Pending.value,
@@ -30,7 +32,7 @@ class WooPosScanToPayRepository @Inject constructor(
 
         orderStore.updateOrderStatus(
             orderId = orderId,
-            site = selectedSite.get(),
+            site = site,
             newStatus = statusModel,
         )
             .filterIsInstance<WCOrderStore.UpdateOrderResult.RemoteUpdateResult>()
@@ -46,7 +48,8 @@ class WooPosScanToPayRepository @Inject constructor(
     }
 
     suspend fun fetchOrderSnapshot(orderId: Long): Order? = withContext(Dispatchers.IO) {
-        val result = orderStore.fetchSingleOrderSync(selectedSite.get(), orderId)
+        val site = selectedSite.getOrNull() ?: return@withContext null
+        val result = orderStore.fetchSingleOrderSync(site, orderId)
         if (result.isError) {
             WooLog.e(T.POS, "Scan to Pay: fetch failed - ${result.error?.message}")
             null
@@ -56,12 +59,15 @@ class WooPosScanToPayRepository @Inject constructor(
     }
 
     suspend fun getCachedOrder(orderId: Long): Order? = withContext(Dispatchers.IO) {
-        orderStore.getOrderByIdAndSite(orderId, selectedSite.get())?.let { orderMapper.toAppModel(it) }
+        val site = selectedSite.getOrNull() ?: return@withContext null
+        orderStore.getOrderByIdAndSite(orderId, site)?.let { orderMapper.toAppModel(it) }
     }
 
     suspend fun addOrderNote(orderId: Long, note: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val site = selectedSite.getOrNull()
+            ?: return@withContext Result.failure(SelectedSite.SelectedSiteResetException())
         val noteResult = orderStore.postOrderNote(
-            site = selectedSite.get(),
+            site = site,
             orderId = orderId,
             note = note,
             isCustomerNote = false,

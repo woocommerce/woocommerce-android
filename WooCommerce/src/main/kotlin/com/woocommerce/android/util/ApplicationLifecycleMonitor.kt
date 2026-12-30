@@ -13,6 +13,7 @@ class ApplicationLifecycleMonitor(
         fun onAppComesFromBackground()
         fun onFirstActivityResumed(activity: Activity)
         fun onActivityResumed(activity: Activity)
+        fun onActivityStarted(activity: Activity)
         fun onAppGoesToBackground()
     }
 
@@ -39,7 +40,7 @@ class ApplicationLifecycleMonitor(
         lifecycleListener.onActivityResumed(activity)
     }
 
-    override fun onActivityStarted(activity: Activity) {}
+    override fun onActivityStarted(activity: Activity) = lifecycleListener.onActivityStarted(activity)
 
     override fun onActivityDestroyed(activity: Activity) {}
 

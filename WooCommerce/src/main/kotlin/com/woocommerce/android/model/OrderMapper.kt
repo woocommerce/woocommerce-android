@@ -116,6 +116,7 @@ class OrderMapper @Inject constructor(
             totalTax = it.totalTax?.toBigDecimalOrNull() ?: BigDecimal.ZERO,
             total = it.total?.toBigDecimalOrNull() ?: BigDecimal.ZERO,
             taxes = it.taxes?.mapLineTaxes() ?: emptyList(),
+            instanceId = it.instanceId,
         )
     }
 

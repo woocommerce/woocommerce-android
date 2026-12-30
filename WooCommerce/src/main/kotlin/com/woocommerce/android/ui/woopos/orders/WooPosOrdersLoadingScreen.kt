@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +30,9 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.ShadowType
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerBox
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
@@ -45,38 +47,28 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiv
 
 @Composable
 fun WooPosOrdersLoadingScreen(
+    mode: WooPosListDetailMode,
     modifier: Modifier = Modifier,
-    isPhoneLayout: Boolean = false,
 ) {
-    if (isPhoneLayout) {
-        WooPosOrdersListLoadingPane(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceBright)
-                .padding(top = WOO_POS_ORDERS_TOOLBAR_HEIGHT + WooPosSpacing.Small.value)
-        )
-    } else {
-        Row(
-            modifier = modifier.fillMaxSize()
-        ) {
+    WooPosListDetailLayout(
+        mode = mode,
+        modifier = modifier,
+        list = {
             WooPosOrdersListLoadingPane(
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surfaceBright)
+                    .fillMaxSize()
                     .padding(top = WOO_POS_ORDERS_TOOLBAR_HEIGHT + WooPosSpacing.Small.value)
-                    .weight(0.3f)
-                    .fillMaxHeight()
             )
-
+        },
+        detail = {
             OrderDetailsLoadingPane(
                 modifier = Modifier
-                    .weight(0.7f)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .fillMaxSize()
                     .statusBarsPadding()
                     .padding(horizontal = WooPosSpacing.Medium.value)
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -335,7 +327,7 @@ private fun TotalLoadingItem() {
 @Composable
 fun WooPosOrdersLoadingStatePreview() {
     WooPosTheme {
-        WooPosOrdersLoadingScreen()
+        WooPosOrdersLoadingScreen(mode = WooPosListDetailMode.DualPane)
     }
 }
 
@@ -343,6 +335,6 @@ fun WooPosOrdersLoadingStatePreview() {
 @Composable
 fun WooPosOrdersLoadingStatePhonePreview() {
     WooPosTheme {
-        WooPosOrdersLoadingScreen(isPhoneLayout = true)
+        WooPosOrdersLoadingScreen(mode = WooPosListDetailMode.SinglePane(WooPosListDetailPane.List))
     }
 }

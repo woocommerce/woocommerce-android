@@ -20,6 +20,7 @@ import com.woocommerce.android.ui.woopos.common.data.searchbyidentifier.WooPosSe
 import com.woocommerce.android.ui.woopos.common.data.toWooPosVariation
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
 import com.woocommerce.android.ui.woopos.common.util.WooPosSoundHelper
+import com.woocommerce.android.ui.woopos.featureflags.WooPosParkedCartsEnabled
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
@@ -27,6 +28,11 @@ import com.woocommerce.android.ui.woopos.home.WooPosOrderCreatedData
 import com.woocommerce.android.ui.woopos.home.WooPosParentToChildrenEventReceiver
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState.Coupon.CouponValidationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedCartRow
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosGetCachedStoreCurrency
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
@@ -47,17 +53,20 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -162,6 +171,10 @@ class WooPosCartViewModelTest {
     private val effectiveReaderStatusProvider: WooPosEffectiveReaderStatusProvider = mock {
         on { flow } doReturn readerStatus
     }
+    private val parkedCartsEnabled: WooPosParkedCartsEnabled = mock {
+        on { invoke() } doReturn false
+    }
+    private val currentCart = WooPosCurrentCart()
 
     @Test
     fun `given empty cart, when no item is added, then no customer interaction starts`() = runTest {
@@ -268,6 +281,21 @@ class WooPosCartViewModelTest {
             assertThat(trackerData.orderSyncSuccessTimestamp).isNull()
             assertThat(trackerData.interactionWithCustomerStartedTimestamp).isNotNull()
         }
+
+    @Test
+    fun `given cart with a product, when clear all clicked, then parent is told the cart is empty`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        sut.state.captureValues()
+        addProductToEmptyCart()
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+        advanceUntilIdle()
+
+        // THEN
+        verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.CartEmptied)
+    }
 
     @Test
     fun `given order response still pending, when the cart is cleared, then the response does not bring items back`() =
@@ -416,6 +444,21 @@ class WooPosCartViewModelTest {
         // THEN
         val itemsInCart = (states.last().body as WooPosCartState.Body.WithItems).itemsInCart
         assertThat(itemsInCart).hasSize(1)
+    }
+
+    @Test
+    fun `given a coupon no longer exists, when the cart receives it, then the cart remains empty`() = runTest {
+        // GIVEN
+        whenever(getCouponById(1L)).thenReturn(null)
+        val sut = createSut()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        simulateCouponClicked()
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
     }
 
     @Test
@@ -1946,6 +1989,8 @@ class WooPosCartViewModelTest {
             barcodeEventTracker,
             variationMapper,
             effectiveReaderStatusProvider,
+            parkedCartsEnabled,
+            currentCart,
             savedState,
         )
     }
@@ -2110,7 +2155,7 @@ class WooPosCartViewModelTest {
         }
 
     @Test
-    fun `given custom amount in cart, when EditCustomAmountClicked, then dialog request event is sent`() = runTest {
+    fun `given custom amount in cart, when EditCustomAmountClicked, then form request event is sent`() = runTest {
         // GIVEN
         whenever(formatPrice(BigDecimal("4.00"))).thenReturn("$4.00")
         val sut = createSut()
@@ -2138,7 +2183,7 @@ class WooPosCartViewModelTest {
 
         // THEN
         verify(childrenToParentEventSender).sendToParent(
-            ChildToParentEvent.CustomAmountDialogRequested(editing = customAmountItem)
+            ChildToParentEvent.CustomAmountFormRequested(editing = customAmountItem)
         )
     }
 
@@ -2414,6 +2459,529 @@ class WooPosCartViewModelTest {
             assertThat(storedItem.discounted).isFalse()
         }
 
+    @Test
+    fun `when OrderCreated with id 55 and total 9_99, then heldOrder is set`() = runTest {
+        // GIVEN
+        stubCartItemsUpdater()
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        advanceUntilIdle()
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+
+        // WHEN
+        simulateOrderCreated(wholeCartCouponDiscountApplied = false, orderId = 55L, orderTotal = BigDecimal("9.99"))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isEqualTo(WooPosHeldOrder(id = 55L, total = BigDecimal("9.99")))
+    }
+
+    @Test
+    fun `given heldOrder, when an item is added, then heldOrder is null`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+
+        // WHEN
+        addProductToEmptyCart(productId = 24L)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given heldOrder, when an item is removed, then heldOrder is null`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+        val item = (states.last().body as WooPosCartState.Body.WithItems).itemsInCart.first()
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ItemRemovedFromCart(item))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given heldOrder, when clear all clicked, then heldOrder is null`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given heldOrder, when back clicked, then heldOrder is kept`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isEqualTo(WooPosHeldOrder(id = 55L, total = BigDecimal("9.99")))
+    }
+
+    @Test
+    fun `given heldOrder, when order successfully paid, then heldOrder is null`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.OrderSuccessfullyPaid(ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod.CARD)
+        )
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given user left checkout, when OrderCreated arrives, then heldOrder is not set`() = runTest {
+        // GIVEN
+        stubCartItemsUpdater()
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        advanceUntilIdle()
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+
+        // WHEN
+        simulateOrderCreated(wholeCartCouponDiscountApplied = false, orderId = 55L, orderTotal = BigDecimal("9.99"))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given heldOrder, when a custom amount is edited, then heldOrder is null`() = runTest {
+        // GIVEN
+        whenever(formatPrice(BigDecimal("7.50"))).thenReturn("$7.50")
+        whenever(formatPrice(BigDecimal("8.00"))).thenReturn("$8.00")
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+        simulateCustomAmountSubmitted()
+        advanceUntilIdle()
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+        simulateOrderCreated(wholeCartCouponDiscountApplied = false, orderId = 56L, orderTotal = BigDecimal("17.50"))
+        advanceUntilIdle()
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+        val customAmount = (states.last().body as WooPosCartState.Body.WithItems).itemsInCart
+            .filterIsInstance<WooPosCartItemViewState.CustomAmount>().single()
+        assertThat(states.last().heldOrder).isNotNull()
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.CustomAmountSubmitted(
+                name = "Service",
+                amount = BigDecimal("8.00"),
+                isTaxable = false,
+                editingItemNumber = customAmount.itemNumber,
+            )
+        )
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given heldOrder and user left checkout, when OrderCreated changes products, then heldOrder is null`() = runTest {
+        // GIVEN
+        whenever(resourceProvider.getString(R.string.woopos_cart_changes_in_the_cart)).thenReturn("Cart changed")
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+        sut.onUIEvent(WooPosCartUIEvent.BackClicked)
+        val items = (states.last().body as WooPosCartState.Body.WithItems).itemsInCart
+        val changedItems = items.map { (it as WooPosCartItemViewState.Product.Simple).copy(price = "$2.00") }
+        whenever(cartItemsUpdater(any(), any(), any())).thenReturn(
+            WooPosCartItemsUpdater.CartItemsUpdaterResult(
+                updatedItems = changedItems,
+                productsChanged = true,
+                couponsChanged = false,
+            )
+        )
+
+        // WHEN
+        simulateOrderCreated(wholeCartCouponDiscountApplied = false, orderId = 57L, orderTotal = BigDecimal("2.00"))
+        advanceUntilIdle()
+
+        // THEN
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given parking enabled, when a product is in cart, then park button visible`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
+
+        // WHEN
+        val (_, states) = createSutWithItemsInCart()
+
+        // THEN
+        assertThat(states.last().toolbar.isParkButtonVisible).isTrue()
+    }
+
+    @Test
+    fun `given parking disabled, when a product is in cart, then park button hidden`() = runTest {
+        // WHEN
+        val (_, states) = createSutWithItemsInCart()
+
+        // THEN
+        assertThat(states.last().toolbar.isParkButtonVisible).isFalse()
+    }
+
+    @Test
+    fun `given a product in cart, when cart moves to CHECKOUT, then park button hidden`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
+        val (sut, states) = createSutWithItemsInCart()
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+
+        // THEN
+        assertThat(states.last().cartStatus).isEqualTo(WooPosCartStatus.CHECKOUT)
+        assertThat(states.last().toolbar.isParkButtonVisible).isFalse()
+    }
+
+    @Test
+    fun `when ParkClicked, then ToParkCart sent with the cart's request and ParkCartTapped tracked`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
+        val (sut, _) = createSutWithItemsInCart()
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ParkClicked)
+
+        // THEN
+        verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkCartTapped)
+        verify(childrenToParentEventSender).sendToParent(
+            argThat {
+                this is ChildToParentEvent.NavigationEvent.ToParkCart &&
+                    request.canPark &&
+                    request.itemCount == 1 &&
+                    request.items == listOf(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 23L))
+            }
+        )
+    }
+
+    @Test
+    fun `given parking enabled, when a product is added, then current cart holds the cart's request`() = runTest {
+        // GIVEN
+        whenever(parkedCartsEnabled()).thenReturn(true)
+
+        // WHEN
+        createSutWithItemsInCart()
+
+        // THEN
+        val request = currentCart.request.value
+        assertThat(request?.canPark).isTrue()
+        assertThat(request?.items).containsExactly(WooPosItemsViewModel.ItemClickedData.Product.Simple(id = 23L))
+    }
+
+    @Test
+    fun `given parking disabled, when a product is added, then current cart is unknown`() = runTest {
+        // WHEN
+        createSutWithItemsInCart()
+
+        // THEN
+        assertThat(currentCart.request.value).isNull()
+    }
+
+    @Test
+    fun `given parking enabled and checkout, when back from checkout, then current cart can be parked again`() =
+        runTest {
+            // GIVEN
+            whenever(parkedCartsEnabled()).thenReturn(true)
+            val (sut, _) = createSutWithItemsInCart()
+            sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+            advanceUntilIdle()
+            assertThat(currentCart.request.value?.canPark).isFalse()
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.BackFromCheckoutToCartClicked)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(currentCart.request.value?.canPark).isTrue()
+        }
+
+    @Test
+    fun `when CartParked received, then cart is empty and heldOrder is null`() = runTest {
+        // GIVEN
+        val sut = createSutWithHeldOrder()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.CartParked)
+
+        // THEN
+        assertThat(states.last().body).isEqualTo(WooPosCartState.Body.Empty)
+        assertThat(states.last().heldOrder).isNull()
+    }
+
+    @Test
+    fun `given a cart with items, when saving before resume starts, then the cart can't be used or checked out`() =
+        runTest {
+            // GIVEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+            addProductToEmptyCart()
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+            // THEN
+            val state = states.last()
+            assertThat(state.isSavingBeforeResume).isTrue()
+            assertThat(state.checkoutButtonState).isEqualTo(WooPosCartState.CheckoutButtonState.Invisible)
+            assertThat(state.areItemsRemovable).isFalse()
+            assertThat(state.toolbar.isClearAllButtonVisible).isFalse()
+            assertThat(state.toolbar.isParkButtonVisible).isFalse()
+        }
+
+    @Test
+    fun `given saving before resume, when taps and products arrive, then the cart ignores them`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart(productId = 23L)
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+        addProductToEmptyCart(productId = 24L)
+
+        // THEN
+        assertThat(getItemsInCart(states)).hasSize(1)
+        verify(childrenToParentEventSender, never()).sendToParent(ChildToParentEvent.CartEmptied)
+        verify(
+            childrenToParentEventSender,
+            never()
+        ).sendToParent(argThat { this is ChildToParentEvent.CheckoutClicked })
+    }
+
+    @Test
+    fun `given saving before resume, when the save fails, then the cart is usable again with the same items`() =
+        runTest {
+            // GIVEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+            addProductToEmptyCart()
+            val itemsBefore = getItemsInCart(states)
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = false))
+            parentToChildrenMutableSharedFlow.emit(
+                ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.SAVE_FAILED)
+            )
+
+            // THEN
+            val state = states.last()
+            assertThat(state.isSavingBeforeResume).isFalse()
+            assertThat(state.checkoutButtonState).isEqualTo(WooPosCartState.CheckoutButtonState.Enabled)
+            assertThat(state.parkedCartWarning).isEqualTo(WooPosParkedCartWarning.SAVE_FAILED)
+            assertThat(getItemsInCart(states)).isEqualTo(itemsBefore)
+        }
+
+    @Test
+    fun `given saving before resume, when the saved cart arrives, then the cart is usable`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList()))
+        )
+
+        // THEN
+        assertThat(states.last().isSavingBeforeResume).isFalse()
+    }
+
+    @Test
+    fun `given the saving state was restored after process death, when the cart starts, then it is usable`() =
+        runTest {
+            // GIVEN
+            savedState["cartViewState"] = WooPosCartState(isSavingBeforeResume = true)
+
+            // WHEN
+            val sut = createSut()
+            val states = sut.state.captureValues()
+
+            // THEN
+            assertThat(states.last().isSavingBeforeResume).isFalse()
+        }
+
+    @Test
+    fun `when a parked cart warning arrives, then it shows until dismissed`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.ALREADY_RESUMED)
+        )
+        assertThat(states.last().parkedCartWarning).isEqualTo(WooPosParkedCartWarning.ALREADY_RESUMED)
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ParkedCartWarningDismissed)
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
+    }
+
+    @Test
+    fun `given a warning, when the order is paid, then the new cart has no warning`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.NOT_REMOVED)
+        )
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.OrderSuccessfullyPaid(ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod.CASH)
+        )
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
+    }
+
+    @Test
+    fun `given a warning, when the cart is cleared, then the warning goes`() = runTest {
+        // GIVEN
+        val sut = createSut()
+        val states = sut.state.captureValues()
+        addProductToEmptyCart()
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.NOT_REMOVED)
+        )
+
+        // WHEN
+        sut.onUIEvent(WooPosCartUIEvent.ClearAllClicked)
+
+        // THEN
+        assertThat(states.last().parkedCartWarning).isNull()
+    }
+
+    @Test
+    fun `when ParkedCartResumed with product qty 2, unavailable item and coupon, then body has 2 product rows, 1 error row with No longer available and 1 coupon row`() =
+        runTest {
+            // GIVEN
+            whenever(resourceProvider.getString(R.string.woopos_parked_carts_item_unavailable))
+                .thenReturn("No longer available")
+            val product = generateWooPosProduct(productId = 23L, productName = "Shirt", amount = "10.0")
+            val coupon = Coupon(
+                7L,
+                "save10",
+                productIds = emptyList(),
+                categoryIds = emptyList(),
+                restrictions = Coupon.CouponRestrictions(
+                    excludedProductIds = emptyList(),
+                    excludedCategoryIds = emptyList(),
+                    restrictedEmails = emptyList()
+                )
+            )
+            val sut = createSut()
+            val states = sut.state.captureValues()
+
+            // WHEN
+            parentToChildrenMutableSharedFlow.emit(
+                ParentToChildrenEvent.ParkedCartResumed(
+                    WooPosResolvedParkedCart(
+                        rows = listOf(
+                            WooPosResolvedCartRow.Product(product, quantity = 2),
+                            WooPosResolvedCartRow.Unavailable(name = "Gone", quantity = 1),
+                            WooPosResolvedCartRow.Coupon(coupon),
+                        ),
+                        missingCouponCodes = emptyList(),
+                    )
+                )
+            )
+
+            // THEN
+            val items = getItemsInCart(states)
+            assertThat(items.filterIsInstance<WooPosCartItemViewState.Product.Simple>())
+                .hasSize(2)
+                .allMatch { it.id == 23L && it.name == "Shirt" && it.price == "10.0$" }
+            assertThat(items.filterIsInstance<WooPosCartItemViewState.Error>().single())
+                .matches { it.name == "Gone" && it.message == "No longer available" }
+            assertThat(items.filterIsInstance<WooPosCartItemViewState.Coupon>().single())
+                .matches { it.id == 7L && it.name == "save10" && it.summary == "100% off everything" }
+            assertThat(items).hasSize(4)
+            assertThat(items.first()).isInstanceOf(WooPosCartItemViewState.Coupon::class.java)
+            assertThat(items.map { it.itemNumber }.toSet()).hasSize(4)
+            assertThat(trackerData.interactionWithCustomerStartedTimestamp).isNotNull()
+        }
+
+    @Test
+    fun `when ParkedCartResumed with a custom amount, then body has a custom amount row`() = runTest {
+        // GIVEN
+        whenever(formatPrice(BigDecimal("12.50"))).thenReturn("12.50$")
+        val sut = createSut()
+        val states = sut.state.captureValues()
+
+        // WHEN
+        parentToChildrenMutableSharedFlow.emit(
+            ParentToChildrenEvent.ParkedCartResumed(
+                WooPosResolvedParkedCart(
+                    rows = listOf(
+                        WooPosResolvedCartRow.CustomAmount(name = "Tip", amount = BigDecimal("12.50"), isTaxable = true)
+                    ),
+                    missingCouponCodes = emptyList(),
+                )
+            )
+        )
+
+        // THEN
+        assertThat(getItemsInCart(states).single()).isEqualTo(
+            WooPosCartItemViewState.CustomAmount(
+                itemNumber = 1,
+                name = "Tip",
+                amount = BigDecimal("12.50"),
+                formattedAmount = "12.50$",
+                isTaxable = true,
+            )
+        )
+    }
+
+    private suspend fun TestScope.createSutWithHeldOrder(): WooPosCartViewModel {
+        stubCartItemsUpdater()
+        val sut = createSut()
+        addProductToEmptyCart()
+        advanceUntilIdle()
+        sut.onUIEvent(WooPosCartUIEvent.CheckoutClicked)
+        simulateOrderCreated(wholeCartCouponDiscountApplied = false, orderId = 55L, orderTotal = BigDecimal("9.99"))
+        advanceUntilIdle()
+        return sut
+    }
+
     private suspend fun simulateCustomAmountSubmitted() {
         parentToChildrenMutableSharedFlow.emit(
             ParentToChildrenEvent.CustomAmountSubmitted(
@@ -2425,13 +2993,19 @@ class WooPosCartViewModelTest {
         )
     }
 
-    private suspend fun simulateOrderCreated(wholeCartCouponDiscountApplied: Boolean) {
+    private suspend fun simulateOrderCreated(
+        wholeCartCouponDiscountApplied: Boolean,
+        orderId: Long = 1L,
+        orderTotal: BigDecimal = BigDecimal.ONE,
+    ) {
         parentToChildrenMutableSharedFlow.emit(
             ParentToChildrenEvent.OrderCreated(
                 WooPosOrderCreatedData(
                     updatedProducts = emptyList(),
                     updatedCoupons = emptyList(),
                     wholeCartCouponDiscountApplied = wholeCartCouponDiscountApplied,
+                    orderId = orderId,
+                    orderTotal = orderTotal,
                 )
             )
         )

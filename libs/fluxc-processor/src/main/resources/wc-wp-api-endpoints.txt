@@ -136,6 +136,9 @@
 /shipping_methods
 /shipping_methods/<id>#String
 
+/shipping/zones
+/shipping/zones/<id>/methods
+
 /gla/ads/connection
 /gla/ads/campaigns
 /gla/ads/reports/programs

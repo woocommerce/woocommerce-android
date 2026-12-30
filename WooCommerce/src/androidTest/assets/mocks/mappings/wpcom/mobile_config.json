@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/wpcom/v2/mobile/config/(.*)"
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "config": {
+        "push_notifications_min_woo_version": "10.9.2"
+      }
+    }
+  }
+}

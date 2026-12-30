@@ -16,11 +16,14 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersDataSource
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState.OrderAction
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundInfoBuilder
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -55,6 +58,10 @@ class WooPosOrderDetailsViewModelTest {
     private val getProductById: WooPosGetProductById = mock()
     private val coordinator = WooPosOrdersCoordinator()
     private val networkStatus: WooPosNetworkStatus = mock()
+    private val accessState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
+    private val accessSession: WooPosAccessSession = mock {
+        on { state }.thenReturn(accessState)
+    }
     private lateinit var orderDetailsMapper: WooPosOrderDetailsMapper
     private lateinit var refundInfoBuilder: WooPosRefundInfoBuilder
     private lateinit var orderActionsProvider: WooPosOrderActionsProvider
@@ -289,7 +296,7 @@ class WooPosOrderDetailsViewModelTest {
         advanceUntilIdle()
 
         // WHEN
-        viewModel.onBackFromIssueRefund()
+        viewModel.onBackFromIssueRefund(orderId = 1L)
         advanceUntilIdle()
 
         // THEN
@@ -345,17 +352,17 @@ class WooPosOrderDetailsViewModelTest {
         }
 
     @Test
-    fun `given state is not Loaded, when back from issue refund, then order is not refreshed`() = runTest {
+    fun `given state is not Loaded, when back from issue refund, then the refunded order is still refreshed`() = runTest {
         // GIVEN
         viewModel = createViewModel()
         advanceUntilIdle()
 
         // WHEN
-        viewModel.onBackFromIssueRefund()
+        viewModel.onBackFromIssueRefund(orderId = 1L)
         advanceUntilIdle()
 
         // THEN
-        verify(dataSource, never()).refreshOrderById(any())
+        verify(dataSource).refreshOrderById(1L)
     }
 
     @Test
@@ -420,6 +427,7 @@ class WooPosOrderDetailsViewModelTest {
             formatPrice = formatPrice,
             coordinator = coordinator,
             networkStatus = networkStatus,
+            accessSession = accessSession,
         )
     }
 
@@ -544,7 +552,7 @@ class WooPosOrderDetailsViewModelTest {
             .whenever(dataSource).refreshOrderById(1L)
 
         // WHEN
-        viewModel.onBackFromIssueRefund()
+        viewModel.onBackFromIssueRefund(orderId = 1L)
         advanceUntilIdle()
 
         // THEN
@@ -566,7 +574,7 @@ class WooPosOrderDetailsViewModelTest {
         advanceUntilIdle()
 
         // WHEN
-        viewModel.onBackFromIssueRefund()
+        viewModel.onBackFromIssueRefund(orderId = 1L)
         advanceUntilIdle()
 
         // THEN

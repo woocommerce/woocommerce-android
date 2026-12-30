@@ -26,6 +26,18 @@ internal abstract class ListDao {
     )
     protected abstract suspend fun getList(uniqueIdentifier: Int, typeIdentifier: Int): ListModel?
 
+    fun getListBlocking(descriptor: ListDescriptor): ListModel? =
+        getListBlocking(descriptor.uniqueIdentifier.value, descriptor.typeIdentifier.value)
+
+    @Query(
+        """
+        SELECT * FROM ListEntity
+        WHERE descriptorUniqueIdentifierDbValue = :uniqueIdentifier
+        AND descriptorTypeIdentifierDbValue = :typeIdentifier
+        """
+    )
+    protected abstract fun getListBlocking(uniqueIdentifier: Int, typeIdentifier: Int): ListModel?
+
     @Transaction
     open suspend fun insertOrUpdateList(
         descriptor: ListDescriptor,
@@ -102,8 +114,8 @@ internal abstract class ListDao {
     )
     abstract suspend fun getListItems(listId: Int): List<ListItemModel>
 
-    suspend fun getListItems(descriptor: ListDescriptor): List<ListItemModel> =
-        getListItems(descriptor.uniqueIdentifier.value, descriptor.typeIdentifier.value)
+    fun getListItemsBlocking(descriptor: ListDescriptor): List<ListItemModel> =
+        getListItemsBlocking(descriptor.uniqueIdentifier.value, descriptor.typeIdentifier.value)
 
     @Query(
         """
@@ -114,7 +126,7 @@ internal abstract class ListDao {
         ORDER BY i.rowid ASC
         """
     )
-    protected abstract suspend fun getListItems(
+    protected abstract fun getListItemsBlocking(
         uniqueIdentifier: Int,
         typeIdentifier: Int
     ): List<ListItemModel>
@@ -143,5 +155,22 @@ internal abstract class ListDao {
     ) {
         if (shouldDelete) deleteItems(listId)
         insertItems(items)
+    }
+
+    /**
+     * Puts [firstPage] at the start of the list and keeps the items already saved after the page's last saved item.
+     * When no page item is in the list, the saved items can't be placed after the page and are dropped.
+     */
+    @Transaction
+    open suspend fun replaceFirstPage(listId: Int, firstPage: List<ListItemModel>) {
+        val savedItems = getListItems(listId)
+        val lastSavedPageItemIndex = savedItems.indexOf(firstPage.lastOrNull { it in savedItems })
+        val itemsAfterFirstPage = if (lastSavedPageItemIndex >= 0) {
+            savedItems.drop(lastSavedPageItemIndex + 1) - firstPage.toSet()
+        } else {
+            emptyList()
+        }
+        deleteItems(listId)
+        insertItems(firstPage + itemsAfterFirstPage)
     }
 }

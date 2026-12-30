@@ -32,6 +32,8 @@ import org.wordpress.android.fluxc.network.rest.wpcom.auth.AccessToken
 import org.wordpress.android.fluxc.network.rest.wpcom.mobile.FeatureFlagsRestClient.FeatureFlagsPayload
 import org.wordpress.android.fluxc.test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(MockitoJUnitRunner::class)
 class FeatureFlagsRestClientTest {
@@ -43,6 +45,7 @@ class FeatureFlagsRestClientTest {
 
     private lateinit var urlCaptor: KArgumentCaptor<String>
     private lateinit var paramsCaptor: KArgumentCaptor<Map<String, String>>
+    private lateinit var authenticatedRequestCaptor: KArgumentCaptor<Boolean>
     private lateinit var restClient: FeatureFlagsRestClient
 
     private val successResponse = mapOf("flag-1" to true, "flag-2" to false)
@@ -51,6 +54,7 @@ class FeatureFlagsRestClientTest {
     fun setUp() {
         urlCaptor = argumentCaptor()
         paramsCaptor = argumentCaptor()
+        authenticatedRequestCaptor = argumentCaptor()
         restClient = FeatureFlagsRestClient(
             wpComGsonRequestBuilder,
             dispatcher,
@@ -80,6 +84,44 @@ class FeatureFlagsRestClientTest {
 
         assertEquals(urlCaptor.firstValue,
             "${API_BASE_PATH}/${API_AUTH_MOBILE_FEATURE_FLAG_PATH}")
+    }
+
+    @Test
+    fun `given no access token, when f-flags are requested, then the request is not authenticated`() = test {
+        whenever(accessToken.exists()).thenReturn(false)
+        initFetchFeatureFlags(data = successResponse)
+
+        restClient.fetchFeatureFlags(
+            FeatureFlagsPayload(
+                buildNumber = BUILD_NUMBER_PARAM,
+                deviceId = DEVICE_ID_PARAM,
+                identifier = IDENTIFIER_PARAM,
+                marketingVersion = MARKETING_VERSION_PARAM,
+                platform = PLATFORM_PARAM,
+                osVersion = OS_VERSION_PARAM,
+            )
+        )
+
+        assertFalse(authenticatedRequestCaptor.firstValue)
+    }
+
+    @Test
+    fun `given an access token, when f-flags are requested, then the request is authenticated`() = test {
+        whenever(accessToken.exists()).thenReturn(true)
+        initFetchFeatureFlags(data = successResponse)
+
+        restClient.fetchFeatureFlags(
+            FeatureFlagsPayload(
+                buildNumber = BUILD_NUMBER_PARAM,
+                deviceId = DEVICE_ID_PARAM,
+                identifier = IDENTIFIER_PARAM,
+                marketingVersion = MARKETING_VERSION_PARAM,
+                platform = PLATFORM_PARAM,
+                osVersion = OS_VERSION_PARAM,
+            )
+        )
+
+        assertTrue(authenticatedRequestCaptor.firstValue)
     }
 
     @Test
@@ -212,7 +254,7 @@ class FeatureFlagsRestClientTest {
                 any(),
                 eq(false),
                 customGsonBuilder = anyOrNull(),
-                authenticatedRequest = any()
+                authenticatedRequest = authenticatedRequestCaptor.capture()
             )
         ).thenReturn(response)
     }

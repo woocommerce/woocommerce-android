@@ -3,6 +3,7 @@ package com.woocommerce.android.util
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.assertj.core.api.Assertions.assertThat
@@ -27,9 +28,25 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given remote flags are loading, when the cached list arrives empty, then loading completes`() =
+        testBlocking {
+            // GIVEN
+            val pending = MutableSharedFlow<List<FeatureFlagConfigDao.FeatureFlag>>()
+            val store: FeatureFlagsStore = mock { on { observeFeatureFlags() } doReturn pending }
+            val repository = FeatureFlagRepository(store, CoroutineScope(coroutinesTestRule.testDispatcher))
+            assertThat(repository.areRemoteFlagsLoaded).isFalse()
+
+            // WHEN
+            pending.emit(emptyList())
+
+            // THEN
+            assertThat(repository.areRemoteFlagsLoaded).isTrue()
+        }
+
+    @Test
     fun `given remote is true, when getFlagState called, then remoteValue is true`() = testBlocking {
         // GIVEN
-        val flag = FeatureFlag.WC_SHIPPING_BANNER
+        val flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS
         remoteFlags.value = listOf(createRemoteFlag(flag.remoteFlagKey, true))
         advanceUntilIdle()
 
@@ -44,15 +61,6 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given assistant feature flag, when inspected, then local value is enabled`() {
         // WHEN
         val localValue = FeatureFlag.AI_ASSISTANT.localValue
-
-        // THEN
-        assertThat(localValue).isTrue()
-    }
-
-    @Test
-    fun `given ai support chat feature flag, when inspected, then local value is enabled`() {
-        // WHEN
-        val localValue = FeatureFlag.AI_SUPPORT_CHAT.localValue
 
         // THEN
         assertThat(localValue).isTrue()
@@ -101,7 +109,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     @Test
     fun `given remote is false, when getFlagState called, then remoteValue is false`() = testBlocking {
         // GIVEN
-        val flag = FeatureFlag.WC_SHIPPING_BANNER
+        val flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS
         remoteFlags.value = listOf(createRemoteFlag(flag.remoteFlagKey, false))
         advanceUntilIdle()
 
@@ -115,7 +123,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     @Test
     fun `given remote is null, when getFlagState called, then remoteValue is null`() = testBlocking {
         // GIVEN
-        val flag = FeatureFlag.WC_SHIPPING_BANNER
+        val flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS
 
         // WHEN
         val state = sut.getFlagState(flag)
@@ -123,6 +131,20 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
         // THEN
         assertThat(state.remoteValue).isNull()
     }
+
+    @Test
+    fun `given analytics cards redesign has no remote value and no override, when isEnabled called, then it is false`() =
+        testBlocking {
+            // GIVEN
+            remoteFlags.value = emptyList()
+            advanceUntilIdle()
+
+            // WHEN
+            val isEnabled = sut.isEnabled(FeatureFlag.ANALYTICS_CARDS_REDESIGN)
+
+            // THEN
+            assertThat(isEnabled).isFalse()
+        }
 
     @Test
     fun `given self driven push notifications feature flag, when inspected, then local value follows debug build`() {
@@ -137,7 +159,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given override is set, when effectiveValue accessed, then override wins over local and remote`() {
         // GIVEN
         val stateWithOverride = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = false,
             remoteValue = false,
             overrideValue = true
@@ -154,7 +176,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is false and remote is true, when effectiveValue accessed, then remote enables feature`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = false,
             remoteValue = true,
             overrideValue = null
@@ -171,7 +193,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is false and remote is null, when effectiveValue accessed, then feature stays disabled`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = false,
             remoteValue = null,
             overrideValue = null
@@ -188,7 +210,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is false and remote is false, when effectiveValue accessed, then feature stays disabled`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = false,
             remoteValue = false,
             overrideValue = null
@@ -205,7 +227,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is true and remote is false, when effectiveValue accessed, then remote disables feature`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = true,
             remoteValue = false,
             overrideValue = null
@@ -222,7 +244,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is true and remote is true, when effectiveValue accessed, then feature stays enabled`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = true,
             remoteValue = true,
             overrideValue = null
@@ -239,7 +261,7 @@ class FeatureFlagRepositoryTest : BaseUnitTest() {
     fun `given local is true and remote is null, when effectiveValue accessed, then local value is used`() {
         // GIVEN
         val state = FeatureFlagRepository.FeatureFlagState(
-            flag = FeatureFlag.WC_SHIPPING_BANNER,
+            flag = FeatureFlag.AGE_ELIGIBILITY_CHECKS,
             localValue = true,
             remoteValue = null,
             overrideValue = null

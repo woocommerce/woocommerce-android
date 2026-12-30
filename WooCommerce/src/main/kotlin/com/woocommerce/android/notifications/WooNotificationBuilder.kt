@@ -19,6 +19,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.extensions.loadPhotonUrlWithFallback
 import com.woocommerce.android.model.Notification
 import com.woocommerce.android.ui.main.MainActivity
+import com.woocommerce.android.ui.woopos.root.WooPosEntryActivity
 import com.woocommerce.android.util.SystemVersionUtils
 import com.woocommerce.android.util.WooLog
 import org.wordpress.android.util.ImageUtils
@@ -216,18 +217,7 @@ class WooNotificationBuilder @Inject constructor(
             )
             builder.setDeleteIntent(pendingDeleteIntent)
 
-            val flags = if (SystemVersionUtils.isAtLeastS()) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                pushId,
-                getResultIntent(pushId, notification),
-                flags
-            )
-            builder.setContentIntent(pendingIntent)
+            builder.setContentIntent(buildPendingIntentForGivenIntent(pushId, getResultIntent(pushId, notification)))
             @SuppressLint("MissingPermission") // Lint won't detect we are checking the permission right below
             if (isNotificationsEnabled()) {
                 NotificationManagerCompat.from(context).notify(pushId, builder.build())
@@ -244,7 +234,7 @@ class WooNotificationBuilder @Inject constructor(
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
-        return PendingIntent.getActivity(context, notificationLocalId, intent, flags)
+        return PendingIntent.getActivity(context, notificationLocalId, WooPosEntryActivity.wrap(context, intent), flags)
     }
 
     private fun getLargeIconBitmap(

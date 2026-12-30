@@ -20,6 +20,11 @@ class WooPosMapRefundFailure @Inject constructor(
         }
 
         return WooPosRefundState.Error(
+            title = if (apiError == WooPosRefundApiError.RefundSentOrderUpdateFailed) {
+                R.string.woopos_refund_error_refund_sent_order_update_failed_title
+            } else {
+                R.string.woopos_refund_creating_error_title
+            },
             message = if (backendOnly) {
                 resourceProvider.getString(R.string.woopos_refund_error_store_not_updated)
             } else {

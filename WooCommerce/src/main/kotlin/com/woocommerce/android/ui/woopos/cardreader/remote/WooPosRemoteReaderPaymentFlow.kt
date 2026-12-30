@@ -5,10 +5,12 @@ import com.woocommerce.android.R
 import com.woocommerce.android.cardreader.CardReaderStore
 import com.woocommerce.android.cardreader.CardReaderStore.CapturePaymentResponse
 import com.woocommerce.android.cardreader.describeWithCauses
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentMethodType
 import com.woocommerce.android.cardreader.payments.PaymentInfo
 import com.woocommerce.android.cardreader.payments.StatementDescriptor
 import com.woocommerce.android.cardreader.remote.CardReaderRemoteConnectionLostException
+import com.woocommerce.android.cardreader.remote.CardReaderRemoteError
 import com.woocommerce.android.cardreader.remote.CollectPaymentOutcome
 import com.woocommerce.android.di.PointOfSaleMode
 import com.woocommerce.android.model.Order
@@ -41,19 +43,26 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     @PointOfSaleMode private val paymentsFlowTracker: PaymentsFlowTracker,
     private val appPrefs: AppPrefs = AppPrefs,
 ) {
-    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(wooStore, appPrefs)
+    private val terminalPaymentPreparationResolver = TerminalPaymentPreparationResolver(appPrefs)
 
     suspend fun collect(order: Order, onCaptureStarting: suspend () -> Unit = {}): Result {
         trackingInfoKeeper.setCurrency(order.currency)
         trackingInfoKeeper.setPaymentMethodType(PaymentMethodType.UNKNOWN.stringRepresentation)
         trackingInfoKeeper.setCardReaderModel(TAP_TO_PAY_READER_MODEL)
         trackingInfoKeeper.setTransport(CardReaderTransport.WIFI_LAN.value)
-        val result = collectInternal(order, onCaptureStarting)
+        return collectInternal(order, onCaptureStarting).also { track(order, it) }
+    }
+
+    private suspend fun track(order: Order, result: Result) {
         when (result) {
             Result.Completed -> paymentsFlowTracker.trackPaymentSucceeded(order)
-            is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(result.errorDescription)
+            is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(
+                errorMessage = result.errorDescription,
+                errorType = result.errorType,
+                stripeErrorCode = result.stripeErrorCode,
+            )
+            is Result.Unconfirmed -> paymentsFlowTracker.trackPaymentFailed(result.errorDescription)
         }
-        return result
     }
 
     private suspend fun collectInternal(order: Order, onCaptureStarting: suspend () -> Unit): Result {
@@ -98,15 +107,14 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
             terminalPaymentPreparation = terminalPaymentPreparationResolver.resolve(
                 countryCode = countryCode,
                 site = site,
-                onRouteCheckFailed = ::logTerminalPaymentPreparationRouteCheckFailed,
             ),
         )
 
-        return collectRemotePayment(order.id, paymentInfo, onCaptureStarting)
+        return collectRemotePayment(order, paymentInfo, onCaptureStarting)
     }
 
     private suspend fun collectRemotePayment(
-        orderId: Long,
+        order: Order,
         paymentInfo: PaymentInfo,
         onCaptureStarting: suspend () -> Unit,
     ): Result {
@@ -119,16 +127,21 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
                     (outcome.paymentMethodType ?: PaymentMethodType.UNKNOWN).stringRepresentation
                 )
                 onCaptureStarting()
-                capture(orderId, outcome.paymentIntentId)
+                capture(order, outcome.paymentIntentId, isCharged = outcome.status == "succeeded")
             }
             is CollectPaymentOutcome.Rejected -> {
-                logger.e("Remote payment rejected: ${outcome.error.code} - ${outcome.description}")
+                logger.e(
+                    "Remote payment rejected: ${outcome.error.code} " +
+                        "(stripe: ${outcome.stripeErrorCode}) - ${outcome.description}"
+                )
                 Result.Failed(
                     message = errorMapper.toUserMessage(
                         error = outcome.error,
                         fallback = R.string.woopos_remote_payment_failed_generic,
                     ),
                     errorDescription = "remote_rejected: ${outcome.error.code} - ${outcome.description}",
+                    errorType = outcome.error.toPaymentErrorType(),
+                    stripeErrorCode = outcome.stripeErrorCode,
                 )
             }
             CollectPaymentOutcome.TimedOut -> {
@@ -148,6 +161,20 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         }
     }
 
+    private fun CardReaderRemoteError.toPaymentErrorType(): CardPaymentStatusErrorType = when (this) {
+        CardReaderRemoteError.Canceled -> CardPaymentStatusErrorType.Canceled
+        CardReaderRemoteError.CardReadTimedOut -> CardPaymentStatusErrorType.CardReadTimeOut
+        CardReaderRemoteError.PhoneNotEligible,
+        CardReaderRemoteError.NfcDisabled,
+        CardReaderRemoteError.InsecureEnvironment,
+        CardReaderRemoteError.TokenInvalid,
+        CardReaderRemoteError.ConnectFailed,
+        CardReaderRemoteError.CollectFailed,
+        CardReaderRemoteError.CreateIntentFailed,
+        CardReaderRemoteError.UnexpectedReply,
+        is CardReaderRemoteError.Unknown -> CardPaymentStatusErrorType.Generic
+    }
+
     private fun mapFailureToUserMessage(cause: Throwable): String =
         when (cause) {
             is CardReaderRemoteConnectionLostException ->
@@ -161,18 +188,28 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private fun genericFailureMessage(): String =
         resourceProvider.getString(R.string.woopos_remote_payment_failed_generic)
 
-    private fun logTerminalPaymentPreparationRouteCheckFailed() {
-        logger.d("Skipping terminal payment preparation because the WCPay endpoint could not be verified.")
-    }
-
-    private suspend fun capture(orderId: Long, paymentIntentId: String): Result =
-        when (val response = cardReaderStore.capturePaymentIntent(orderId, paymentIntentId)) {
+    private suspend fun capture(order: Order, paymentIntentId: String, isCharged: Boolean): Result =
+        when (val response = cardReaderStore.capturePaymentIntent(order.id, paymentIntentId)) {
             is CapturePaymentResponse.Successful -> Result.Completed
-            is CapturePaymentResponse.Error -> Result.Failed(
-                message = response.message,
-                errorDescription = "capture_failed: ${response::class.java.simpleName} - ${response.message}",
-            )
+            is CapturePaymentResponse.Error -> {
+                val errorDescription = "capture_failed: ${response::class.java.simpleName} - ${response.message}"
+                when (isCharged || response.mayBeCaptured()) {
+                    true -> Result.Unconfirmed(errorDescription) {
+                        capture(order, paymentIntentId, isCharged).also { track(order, it) }
+                    }
+                    false -> Result.Failed(response.message, errorDescription)
+                }
+            }
         }
+
+    private fun CapturePaymentResponse.Error.mayBeCaptured(): Boolean = when (this) {
+        is CapturePaymentResponse.Error.GenericError,
+        is CapturePaymentResponse.Error.ServerError,
+        is CapturePaymentResponse.Error.NetworkError,
+        is CapturePaymentResponse.Error.GatewayError -> true
+        is CapturePaymentResponse.Error.MissingOrder,
+        is CapturePaymentResponse.Error.CaptureError -> false
+    }
 
     private suspend fun simulatePayment(onCaptureStarting: suspend () -> Unit): Result {
         trackingInfoKeeper.setPaymentMethodType(PaymentMethodType.CARD_PRESENT.stringRepresentation)
@@ -187,6 +224,13 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
         data class Failed(
             val message: String,
             val errorDescription: String = message,
+            val errorType: CardPaymentStatusErrorType = CardPaymentStatusErrorType.Generic,
+            val stripeErrorCode: String? = null,
+        ) : Result()
+
+        class Unconfirmed(
+            val errorDescription: String,
+            val retryCapture: suspend () -> Result,
         ) : Result()
     }
 

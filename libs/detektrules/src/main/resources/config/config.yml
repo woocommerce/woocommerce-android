@@ -1,4 +1,7 @@
 WooPosRules:
+  WooPosAuthenticatedWebViewRule:
+    active: true
+    severity: warning
   WooPosDesignSystemSpacingUsageRule:
     active: true
   WooPosDesignSystemCornerRadiusUsageRule:

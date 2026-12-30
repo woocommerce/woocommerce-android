@@ -3,6 +3,10 @@ package com.woocommerce.android.ui.woopos.home
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
+import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
+import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +32,7 @@ sealed class ChildToParentEvent {
     ) : ChildToParentEvent()
 
     data object BackFromCheckoutToCartClicked : ChildToParentEvent()
+    data object CartEmptied : ChildToParentEvent()
     data class ItemClickedInItemsList(
         val itemData: WooPosItemsViewModel.ItemClickedData,
         val eventForTracking: WooPosAnalyticsEvent.Event.ItemAddedToCart?
@@ -44,6 +49,7 @@ sealed class ChildToParentEvent {
     data object CouponsValidationFailed : ChildToParentEvent()
     data class MissingVariationEvent(val variationId: Long) : ChildToParentEvent()
     data object RemoveCouponsClicked : ChildToParentEvent()
+    data object CreateCouponClicked : ChildToParentEvent()
     data class CouponsRemoved(
         val cartDataList: List<WooPosItemsViewModel.ItemClickedData>
     ) : ChildToParentEvent()
@@ -56,8 +62,10 @@ sealed class ChildToParentEvent {
     data class ToastMessageDisplayed(val message: String) : ChildToParentEvent()
     data object RefreshProductList : ChildToParentEvent()
     data object ShowCardReaderConnectionDialog : ChildToParentEvent()
+    data object ShowReceiptPrinterSetupDialog : ChildToParentEvent()
+    data class ShowPrintReceiptFailureDialog(val failure: WooPosPrintReceiptFailure) : ChildToParentEvent()
 
-    data class CustomAmountDialogRequested(
+    data class CustomAmountFormRequested(
         val editing: WooPosCartItemViewState.CustomAmount? = null,
     ) : ChildToParentEvent()
 
@@ -73,11 +81,21 @@ sealed class ChildToParentEvent {
         data class ToMarkOrderAsPaid(val orderId: Long) : NavigationEvent()
         data class ToScanToPay(val orderId: Long) : NavigationEvent()
         data class ToEmailReceipt(val orderId: Long) : NavigationEvent()
+        data class ToCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : NavigationEvent()
         data object ReturnHomeFromCashWhenCardPaymentStarted : NavigationEvent()
-        data object ExitPos : NavigationEvent()
+        data object ExitConfirmed : NavigationEvent()
         data object ToSettings : NavigationEvent()
         data object ToOrders : NavigationEvent()
+        data class ToParkCart(val request: WooPosParkCartRequest) : NavigationEvent()
+        data object ToParkedCarts : NavigationEvent()
     }
+
+    data object CartParked : ChildToParentEvent()
+    data class ParkedCartResumed(
+        val cart: WooPosResolvedParkedCart,
+        val cartId: Long,
+        val saveCurrentCartFirst: Boolean,
+    ) : ChildToParentEvent()
 
     sealed class SearchEvent : ChildToParentEvent() {
         data class QueryChanged(val query: String) : SearchEvent()
@@ -95,6 +113,7 @@ sealed class ChildToParentEvent {
         ) : SettingsEvent()
         data object ShowCardReaderConnectionDialog : SettingsEvent()
         data object ShowCardReaderUpdateDialog : SettingsEvent()
+        data object ShowReceiptPrinterSetupDialog : SettingsEvent()
     }
 }
 

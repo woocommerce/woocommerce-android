@@ -123,8 +123,10 @@ class PaymentsFlowTrackerTest : BaseUnitTest() {
             provider
         )
         // WHEN
+        tracker.onCardCollected()
         tracker.onPaymentCapturing()
         // THEN
+        verify(provider).onCardCollected()
         verify(provider).onPaymentCapturing()
     }
 
@@ -1044,6 +1046,38 @@ class PaymentsFlowTrackerTest : BaseUnitTest() {
                 any(),
                 anyOrNull(),
                 eq(dummyMessage)
+            )
+        }
+
+    @Test
+    fun `given a stripe error code, when payment fails, then the stripe code is tracked`() =
+        testBlocking {
+            paymentsFlowTracker.trackPaymentFailed(
+                errorMessage = "error msg",
+                errorType = CardPaymentStatus.CardPaymentStatusErrorType.Canceled,
+                stripeErrorCode = "CANCELED",
+            )
+
+            verify(trackerWrapper).track(
+                eq(CARD_PRESENT_COLLECT_PAYMENT_FAILED),
+                check { assertThat(it["stripe_error_code"]).isEqualTo("CANCELED") },
+                any(),
+                errorType = eq("CardPaymentStatus\$CardPaymentStatusErrorType\$Canceled"),
+                errorDescription = eq("error msg")
+            )
+        }
+
+    @Test
+    fun `given no stripe error code, when payment fails, then no stripe code is tracked`() =
+        testBlocking {
+            paymentsFlowTracker.trackPaymentFailed("error msg")
+
+            verify(trackerWrapper).track(
+                eq(CARD_PRESENT_COLLECT_PAYMENT_FAILED),
+                check { assertThat(it).doesNotContainKey("stripe_error_code") },
+                any(),
+                anyOrNull(),
+                eq("error msg")
             )
         }
 

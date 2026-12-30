@@ -860,7 +860,7 @@ class OrderRestClient @Inject constructor(
                         "value" to attributionSourceType
                     )
                 }
-            )
+            ) + request.metaData.orEmpty().map { it.toRequestEntry() }
         )
 
         val body = request.toNetworkRequest() + metaData
@@ -1131,8 +1131,12 @@ class OrderRestClient @Inject constructor(
                 ?.let { mapOf("code" to it) }
                 ?.let { put("gift_cards", listOf(it)) }
             decimalPlaces?.let { put("dp", it) }
+            metaData?.let { entries -> put("meta_data", entries.map { it.toRequestEntry() }) }
         }
     }
+
+    // Sends the value as its own JSON type, so a StringValue holding JSON or a number still goes as a string.
+    private fun WCMetaData.toRequestEntry(): Map<String, Any> = mapOf("key" to key, "value" to value.jsonValue)
 
     private fun orderResponseToOrderSummaryModel(
         response: OrderSummaryApiResponse,
@@ -1248,7 +1252,8 @@ class OrderRestClient @Inject constructor(
             "needs_payment",
             "needs_processing",
             "shipping_tax",
-            "created_via"
+            "created_via",
+            "additional_checkout_fields"
         ).joinToString(separator = ",")
 
         private val TRACKING_FIELDS = arrayOf(

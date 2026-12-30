@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.login.qrlogin
 
+import com.woocommerce.android.WooException
 import com.woocommerce.android.network.qrlogin.QrLoginCredentials
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.login.AccountRepository
@@ -7,6 +8,7 @@ import com.woocommerce.android.ui.login.WPApiSiteRepository
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CancellationException
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.SiteStore
 import org.wordpress.android.login.LoginAnalyticsListener
 import javax.inject.Inject
@@ -31,7 +33,8 @@ class QrLoginAuthenticator @Inject constructor(
     private val siteStore: SiteStore,
     private val selectedSite: SelectedSite,
     private val accountRepository: AccountRepository,
-    private val loginAnalyticsListener: LoginAnalyticsListener
+    private val loginAnalyticsListener: LoginAnalyticsListener,
+    private val applicationPasswordsStore: ApplicationPasswordsStore,
 ) {
     suspend fun completeLogin(
         ticket: QrLoginPayload.Ticket,
@@ -82,6 +85,7 @@ class QrLoginAuthenticator @Inject constructor(
                     "${result.error?.errorCode} ${result.error?.message}"
             )
         }
+        applicationPasswordsStore.deleteCredentials(site)
         accountRepository.logout()
     }
 
@@ -106,7 +110,12 @@ class QrLoginAuthenticator @Inject constructor(
         val isEligible = wpApiSiteRepository.checkIfUserIsEligible(site)
             .getOrElse { cause ->
                 WooLog.e(WooLog.T.LOGIN, "QR login: eligibility check failed for ${site.url}", cause)
-                throw QrLoginAuthenticationException.UserNotEligible(cause)
+                val isRejected = cause is WooException && cause.error.isApplicationPasswordRejected
+                throw if (isRejected) {
+                    QrLoginAuthenticationException.ApplicationPasswordRejected
+                } else {
+                    QrLoginAuthenticationException.UserNotEligible(cause)
+                }
             }
         if (!isEligible) throw QrLoginAuthenticationException.UserNotEligible(original = null)
     }
@@ -116,4 +125,6 @@ sealed class QrLoginAuthenticationException(message: String) : Exception(message
     data object NotAWooSite : QrLoginAuthenticationException("Site is not a WooCommerce store")
     data class UserNotEligible(val original: Throwable?) :
         QrLoginAuthenticationException("User is not eligible to use the app")
+    data object ApplicationPasswordRejected :
+        QrLoginAuthenticationException("Store rejected application password")
 }

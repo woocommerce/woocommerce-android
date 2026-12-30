@@ -27,6 +27,8 @@ updates:
       - dependency-name: "com.automattic:Automattic-Tracks-Android"
       - dependency-name: "com.automattic.tracks:experimentation"
       - dependency-name: "com.automattic:encryptedlogging"
+      # Sentry's Gradle plugin runs in release CI next to signing secrets, so bump it by hand after a review. See AINFRA-3637.
+      - dependency-name: "io.sentry.android.gradle"
       # Assertj is a java first library only used for testing. It has caused troubles several times due to library
       # updates with Kotlin breaking changes. For that it has been decided to update this library on a manual basis
       - dependency-name: "org.assertj:assertj-core"
@@ -39,6 +41,10 @@ updates:
       - dependency-name: "org.wordpress:wellsql"
       - dependency-name: "org.wordpress.wellsql:wellsql-processor"
       - dependency-name: "com.github.PhilJay:MPAndroidChart"
+      # The order list and FluxC's ListStore use Paging 2 APIs, so Paging 3 needs a migration, not a version bump.
+      # The wildcard covers paging-common and paging-runtime, which share one version in libs.versions.toml.
+      - dependency-name: "androidx.paging:*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "bundler"
     open-pull-requests-limit: 5

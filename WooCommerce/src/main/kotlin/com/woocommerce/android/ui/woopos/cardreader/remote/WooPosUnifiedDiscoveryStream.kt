@@ -6,7 +6,7 @@ import com.woocommerce.android.cardreader.connection.CardReaderDiscoveryEvents
 import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
-import com.woocommerce.android.util.siteIdHash
+import com.woocommerce.android.util.pairingIdentity
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -34,6 +34,7 @@ sealed class WooPosDiscoveredReader {
         val port: Int,
         val fingerprintBase64: String,
         val siteHash: String,
+        val siteUrlHash: String?,
         val isSimulated: Boolean = false,
     ) : WooPosDiscoveredReader() {
         override val transport = WooPosDiscoveryTransport.WifiLan
@@ -128,8 +129,8 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
         phone: WooPosDiscoveredReader.Phone,
     ) {
         mutex.withLock {
-            val expectedSiteHash = selectedSite.getOrNull()?.remoteId()?.value?.let(::siteIdHash)
-            if (expectedSiteHash == null || phone.siteHash != expectedSiteHash) {
+            val identity = selectedSite.getOrNull()?.pairingIdentity()
+            if (identity == null || !identity.matches(phone.siteHash, phone.siteUrlHash)) {
                 logger.d("Dropping NSD phone with site mismatch")
                 return@withLock
             }
@@ -162,6 +163,7 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
     ) {
         mutex.withLock {
             val fingerprint = state.fingerprintByServiceName.remove(serviceName) ?: return@withLock
+            if (state.phonesByFingerprint[fingerprint]?.serviceName != serviceName) return@withLock
             state.phonesByFingerprint.remove(fingerprint)
             send(WooPosUnifiedDiscoveryEvent.ReadersFound(state.snapshot()))
         }
@@ -172,9 +174,22 @@ class WooPosUnifiedDiscoveryStream @Inject constructor(
         val phonesByFingerprint: LinkedHashMap<String, WooPosDiscoveredReader.Phone> = linkedMapOf()
         val fingerprintByServiceName: MutableMap<String, String> = mutableMapOf()
 
-        fun snapshot(): List<WooPosDiscoveredReader> =
-            bluetoothReaders.map(WooPosDiscoveredReader::Bluetooth) + phonesByFingerprint.values
+        private var shownKeys: List<ReaderKey> = emptyList()
+
+        fun snapshot(): List<WooPosDiscoveredReader> {
+            val readers = bluetoothReaders.map(WooPosDiscoveredReader::Bluetooth) + phonesByFingerprint.values
+            val keys = readers.map { it.key() }
+            shownKeys = shownKeys.filter { it in keys } + keys.filterNot { it in shownKeys }
+            return readers.sortedBy { shownKeys.indexOf(it.key()) }
+        }
+
+        private fun WooPosDiscoveredReader.key(): ReaderKey = when (this) {
+            is WooPosDiscoveredReader.Bluetooth -> ReaderKey(WooPosDiscoveryTransport.Bluetooth, cardReader.id)
+            is WooPosDiscoveredReader.Phone -> ReaderKey(WooPosDiscoveryTransport.WifiLan, deviceId)
+        }
     }
+
+    private data class ReaderKey(val transport: WooPosDiscoveryTransport, val id: String?)
 
     private companion object {
         const val MAX_DISCOVERED_PHONES = 8

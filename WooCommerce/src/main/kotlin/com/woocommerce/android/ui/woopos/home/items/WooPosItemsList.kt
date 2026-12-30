@@ -31,10 +31,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
@@ -49,6 +48,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosItemIm
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosShimmerText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
@@ -56,6 +56,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIco
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemSelectionViewState.Coupon
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemSelectionViewState.Product
 import com.woocommerce.android.ui.woopos.util.WooPosTestTags
@@ -288,7 +289,7 @@ fun WooPosProductCard(
                     modifier = Modifier
                         .padding(end = WooPosSpacing.XLarge.value)
                         .size(WooPosIconSize.Small.value),
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right_24dp),
+                    painter = painterResource(R.drawable.ic_chevron_right_24dp),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(WooPosTheme.colors.onSurfaceVariantHighest),
                 )
@@ -317,7 +318,7 @@ private fun ProductInfo(modifier: Modifier, item: Product) {
             text = title,
             style = WooPosTypography.BodyLarge,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = wooPosItemCardTextMaxLines(),
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
@@ -338,7 +339,7 @@ private fun ProductImage(item: Product) {
             .width(WooPosComponentSize.Large.value)
             .fillMaxHeight()
             .heightIn(min = WooPosComponentSize.Large.value),
-        placeholderIcon = ImageVector.vectorResource(R.drawable.ic_inventory_2_24dp),
+        placeholderIcon = painterResource(R.drawable.ic_inventory_2_24dp),
         placeholderIconSize = 44.dp
     )
 }
@@ -400,7 +401,7 @@ private fun CouponInfo(name: String, summary: String, expiredState: Coupon.Expir
             text = name,
             style = WooPosTypography.BodyLarge,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = wooPosItemCardTextMaxLines(),
             overflow = TextOverflow.Ellipsis,
             color = if (expiredState is Coupon.ExpiredState.Expired) {
                 WooPosTheme.colors.onDisabledContainer
@@ -413,7 +414,7 @@ private fun CouponInfo(name: String, summary: String, expiredState: Coupon.Expir
 
         WooPosText(
             text = summary,
-            maxLines = 1,
+            maxLines = wooPosItemCardTextMaxLines(),
             overflow = TextOverflow.Ellipsis,
             style = WooPosTypography.BodyLarge,
             color = if (expiredState is Coupon.ExpiredState.Expired) {
@@ -429,7 +430,8 @@ private fun CouponInfo(name: String, summary: String, expiredState: Coupon.Expir
                 text = expiredState.formattedDate?.let {
                     stringResource(R.string.woopos_coupon_item_expired_label, it)
                 } ?: stringResource(R.string.coupon_list_item_label_expired),
-                maxLines = 1,
+                maxLines = wooPosItemCardTextMaxLines(),
+                overflow = TextOverflow.Ellipsis,
                 style = WooPosTypography.BodyLarge,
                 color = WooPosTheme.colors.onDisabledContainer
             )
@@ -445,7 +447,7 @@ private fun CouponImage() {
             .width(WooPosComponentSize.Large.value)
             .fillMaxHeight()
             .heightIn(min = WooPosComponentSize.Large.value),
-        placeholderIcon = ImageVector.vectorResource(R.drawable.ic_sell_24dp),
+        placeholderIcon = painterResource(R.drawable.ic_sell_24dp),
         placeholderIconSize = 36.dp
     )
 }
@@ -484,7 +486,7 @@ private fun VariationSearchResultDetails(item: Product.VariationSearchResult) {
         text = item.name,
         style = WooPosTypography.BodyLarge,
         color = WooPosTheme.colors.onSurfaceVariantHighest,
-        maxLines = 1,
+        maxLines = wooPosItemCardTextMaxLines(),
         overflow = TextOverflow.Ellipsis
     )
     Spacer(modifier = Modifier.height(WooPosSpacing.XSmall.value))
@@ -494,6 +496,10 @@ private fun VariationSearchResultDetails(item: Product.VariationSearchResult) {
         color = WooPosTheme.colors.onSurfaceVariantHighest,
     )
 }
+
+@Composable
+internal fun wooPosItemCardTextMaxLines(): Int =
+    if (currentWooPosBreakpoint() == WooPosBreakpoint.Phone) 2 else 1
 
 @Composable
 fun WooPosItemsLoadingIndicator(

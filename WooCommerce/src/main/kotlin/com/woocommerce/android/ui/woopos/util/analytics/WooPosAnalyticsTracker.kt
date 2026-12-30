@@ -12,16 +12,11 @@ class WooPosAnalyticsTracker @Inject constructor(
 ) {
     suspend fun track(analytics: IAnalyticsEvent) {
         withContext(Dispatchers.IO) {
-            analytics.addProperties(commonPropertiesProvider.commonProperties)
             when (analytics) {
-                is WooPosAnalyticsEvent.Event -> {
-                    analyticsTrackerWrapper.track(
-                        analytics,
-                        analytics.properties
-                    )
-                }
+                is WooPosAnalyticsEvent.Event -> enqueue(analytics)
 
                 is WooPosAnalyticsEvent.Error -> {
+                    analytics.addProperties(commonPropertiesProvider.commonProperties)
                     analyticsTrackerWrapper.track(
                         analytics,
                         analytics.properties,
@@ -34,5 +29,10 @@ class WooPosAnalyticsTracker @Inject constructor(
                 else -> error("Unknown analytics event type: $analytics")
             }
         }
+    }
+
+    fun enqueue(event: WooPosAnalyticsEvent.Event) {
+        event.addProperties(commonPropertiesProvider.commonProperties)
+        analyticsTrackerWrapper.track(event, event.properties)
     }
 }

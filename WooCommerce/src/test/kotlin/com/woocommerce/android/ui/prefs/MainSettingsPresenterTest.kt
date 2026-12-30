@@ -12,8 +12,6 @@ import com.woocommerce.android.tools.SiteConnectionType
 import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.whatsnew.FeatureAnnouncementRepository
 import com.woocommerce.android.util.BuildConfigWrapper
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.GetWooCorePluginCachedVersion
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,7 +42,6 @@ class MainSettingsPresenterTest : BaseUnitTest() {
     private val getWooVersion: GetWooCorePluginCachedVersion = mock()
     private val appPrefs: AppPrefsWrapper = mock()
     private val shouldShowEnablePushNotificationsUi: ShouldShowEnablePushNotificationsUi = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val pushNotificationRepository: PushNotificationRepository = mock()
 
     private val view: MainSettingsContract.View = mock()
@@ -64,7 +61,6 @@ class MainSettingsPresenterTest : BaseUnitTest() {
             analyticsTracker = analyticsTracker,
             getWooVersion = getWooVersion,
             appPrefs = appPrefs,
-            featureFlagRepository = featureFlagRepository,
             pushNotificationRepository = pushNotificationRepository
         )
         presenter.takeView(view)
@@ -111,11 +107,10 @@ class MainSettingsPresenterTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given smarter notifications enabled for Woo-driven site, when notifications button clicked, then open smarter settings`() =
+    fun `given a Woo-driven site, when notifications button clicked, then open smarter settings`() =
         testBlocking {
             setup {
                 val site = mock<SiteModel>()
-                whenever(featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)).thenReturn(true)
                 whenever(selectedSite.getIfExists()).thenReturn(site)
                 whenever(pushNotificationRepository.isWooPushTokenRegisteredForSite(site)).thenReturn(true)
             }
@@ -128,11 +123,10 @@ class MainSettingsPresenterTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given smarter notifications enabled for non-Woo-driven site, when notifications button clicked, then open device notification settings`() =
+    fun `given a non-Woo-driven site, when notifications button clicked, then open device notification settings`() =
         testBlocking {
             setup {
                 val site = mock<SiteModel>()
-                whenever(featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)).thenReturn(true)
                 whenever(selectedSite.getIfExists()).thenReturn(site)
                 whenever(pushNotificationRepository.isWooPushTokenRegisteredForSite(site)).thenReturn(false)
                 whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
@@ -148,11 +142,10 @@ class MainSettingsPresenterTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given smarter notifications enabled for non-Woo-driven site with modified sound, when notifications button clicked, then open notifications settings`() =
+    fun `given a non-Woo-driven site with modified sound, when notifications button clicked, then open notifications settings`() =
         testBlocking {
             setup {
                 val site = mock<SiteModel>()
-                whenever(featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)).thenReturn(true)
                 whenever(selectedSite.getIfExists()).thenReturn(site)
                 whenever(pushNotificationRepository.isWooPushTokenRegisteredForSite(site)).thenReturn(false)
                 whenever(notificationChannelsHandler.checkNewOrderNotificationSound())
@@ -167,11 +160,10 @@ class MainSettingsPresenterTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given smarter notifications enabled for Woo-driven site, when settings shown, then show smarter option`() =
+    fun `given a Woo-driven site, when settings shown, then show smarter option`() =
         testBlocking {
             setup {
                 val site = mock<SiteModel>()
-                whenever(featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)).thenReturn(true)
                 whenever(selectedSite.getIfExists()).thenReturn(site)
                 whenever(pushNotificationRepository.isWooPushTokenRegisteredForSite(site)).thenReturn(true)
             }
@@ -183,11 +175,10 @@ class MainSettingsPresenterTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given smarter notifications enabled for non-Woo-driven site, when settings shown, then show default option`() =
+    fun `given a non-Woo-driven site, when settings shown, then show default option`() =
         testBlocking {
             setup {
                 val site = mock<SiteModel>()
-                whenever(featureFlagRepository.isEnabled(FeatureFlag.SMARTER_NOTIFICATIONS)).thenReturn(true)
                 whenever(selectedSite.getIfExists()).thenReturn(site)
                 whenever(pushNotificationRepository.isWooPushTokenRegisteredForSite(site)).thenReturn(false)
             }

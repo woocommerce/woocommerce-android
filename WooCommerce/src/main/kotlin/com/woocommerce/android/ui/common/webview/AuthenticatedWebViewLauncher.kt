@@ -11,6 +11,7 @@ import com.woocommerce.android.NavGraphPaymentFlowDirections
 import com.woocommerce.android.NavGraphSettingsDirections
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.findNavController
+import com.woocommerce.android.ui.common.webview.AuthenticatedWebViewHost.Route
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.util.ChromeCustomTabUtils
 import com.woocommerce.android.util.UiHelpers
@@ -19,15 +20,17 @@ import javax.inject.Inject
 
 class AuthenticatedWebViewLauncher @Inject constructor(
     private val fragment: Fragment,
-    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView
+    private val canAutoAuthenticateInWebView: CanAutoAuthenticateInWebView,
 ) {
     private val context: Context
         get() = fragment.requireContext()
 
     fun showAuthenticatedWebView(event: MultiLiveEvent.Event.LaunchUrlInAuthenticatedWebView) {
+        val route = (fragment.requireActivity() as? AuthenticatedWebViewHost)?.webViewRoute
+        if (route == Route.Blocked) return
         val navController = findNavController()
 
-        if (canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
+        if (route == Route.InApp || canAutoAuthenticateInWebView(event.url) || !event.fallbackToChromeTab) {
             val screenTitle = event.screenTitle?.let { UiHelpers.getTextOfUiString(context, it) }
             val action = navController.getAction(event.url, screenTitle)
             navController.navigate(action)

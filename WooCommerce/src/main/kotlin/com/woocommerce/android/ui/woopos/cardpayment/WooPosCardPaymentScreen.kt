@@ -9,18 +9,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,16 +44,18 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCircularLoadingIndicator
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLargeLoadingIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosStatusScreenLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosTapCardAnimation
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import com.woocommerce.android.ui.woopos.common.composeui.designsystem.adaptiveContentWidth
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.toAdaptiveComponentSize
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 
@@ -182,7 +181,7 @@ private fun CardPaymentInitiating() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+        WooPosLargeLoadingIndicator()
     }
 }
 
@@ -200,7 +199,7 @@ private fun CardPaymentPreparingReader(
                     modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
                     contentAlignment = Alignment.Center,
                 ) {
-                    WooPosCircularLoadingIndicator(modifier = Modifier.size(WooPosComponentSize.XLarge.value))
+                    WooPosLargeLoadingIndicator()
                 }
                 Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
                 WooPosText(
@@ -219,16 +218,16 @@ private fun CardPaymentPreparingReader(
         summary = {
             CardPaymentOrderSummary(totals = state.orderTotals)
         },
-        buttons = {
-            if (showCashPaymentButton) {
+        buttons = if (showCashPaymentButton) {
+            {
                 WooPosOutlinedButton(
-                    modifier = Modifier
-                        .height(WooPosComponentSize.Small.value)
-                        .adaptiveContentWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     text = stringResource(R.string.woopos_cash_payment_title),
                     onClick = onCashPaymentClicked,
                 )
             }
+        } else {
+            null
         },
     )
 }
@@ -243,15 +242,7 @@ private fun CardPaymentReadyForPayment(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface),
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val tapCardAnimation by rememberLottieComposition(
-                    LottieCompositionSpec.RawRes(R.raw.woopos_card_ilustration)
-                )
-                LottieAnimation(
-                    modifier = Modifier.size(WooPosComponentSize.XXLarge.value),
-                    composition = tapCardAnimation,
-                    clipSpec = LottieClipSpec.Markers("reader_awaiting_start", "reader_awaiting_end"),
-                    iterations = LottieConstants.IterateForever,
-                )
+                WooPosTapCardAnimation()
                 Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
                 WooPosText(
                     text = state.title,
@@ -271,16 +262,16 @@ private fun CardPaymentReadyForPayment(
         summary = {
             CardPaymentOrderSummary(totals = state.orderTotals)
         },
-        buttons = {
-            if (showCashPaymentButton) {
+        buttons = if (showCashPaymentButton) {
+            {
                 WooPosOutlinedButton(
-                    modifier = Modifier
-                        .height(WooPosComponentSize.Small.value)
-                        .adaptiveContentWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     text = stringResource(R.string.woopos_cash_payment_title),
                     onClick = onCashPaymentClicked,
                 )
             }
+        } else {
+            null
         },
     )
 }
@@ -325,16 +316,11 @@ private fun CardPaymentReaderDisconnected(
             WooPosButton(
                 text = state.actionButtonLabel,
                 onClick = onConnectReaderClicked,
-                modifier = Modifier
-                    .height(WooPosComponentSize.Small.value)
-                    .adaptiveContentWidth()
+                modifier = Modifier.fillMaxWidth()
             )
             if (showCashPaymentButton) {
-                Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
                 WooPosOutlinedButton(
-                    modifier = Modifier
-                        .height(WooPosComponentSize.Small.value)
-                        .adaptiveContentWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     text = stringResource(R.string.woopos_cash_payment_title),
                     onClick = onCashPaymentClicked,
                 )
@@ -404,7 +390,7 @@ private fun CardPaymentFailed(
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    modifier = Modifier.size(WooPosComponentSize.Small.value),
+                    modifier = Modifier.size(WooPosStatusIconSize.FullScreen.value),
                     imageVector = WooPosIcons.ErrorX,
                     contentDescription = stringResource(id = R.string.woopos_error_icon_content_description),
                     tint = WooPosTheme.colors.unspecified,
@@ -423,24 +409,25 @@ private fun CardPaymentFailed(
             }
         },
         summary = null,
-        buttons = {
-            if (state.actionButtonLabel != null) {
-                WooPosButton(
-                    text = state.actionButtonLabel,
-                    modifier = Modifier
-                        .height(WooPosComponentSize.Small.value)
-                        .adaptiveContentWidth(),
-                    onClick = onRetryClicked,
-                )
-                Spacer(modifier = Modifier.height(WooPosSpacing.Large.value))
+        buttons = if (state.actionButtonLabel != null || state.isDismissButtonVisible) {
+            {
+                if (state.actionButtonLabel != null) {
+                    WooPosButton(
+                        text = state.actionButtonLabel,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onRetryClicked,
+                    )
+                }
+                if (state.isDismissButtonVisible) {
+                    WooPosOutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.woo_pos_payment_failed_go_back_to_checkout),
+                        onClick = onDismissClicked,
+                    )
+                }
             }
-            if (state.isDismissButtonVisible) {
-                WooPosOutlinedButton(
-                    modifier = Modifier.adaptiveContentWidth(),
-                    text = stringResource(R.string.woo_pos_payment_failed_go_back_to_checkout),
-                    onClick = onDismissClicked,
-                )
-            }
+        } else {
+            null
         },
     )
 }
@@ -451,7 +438,7 @@ private fun CardPaymentCenteredLayout(
     onBackClicked: (() -> Unit)? = null,
     content: @Composable (() -> Unit),
     summary: @Composable (() -> Unit)?,
-    buttons: @Composable (() -> Unit),
+    buttons: (@Composable () -> Unit)?,
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -464,24 +451,21 @@ private fun CardPaymentCenteredLayout(
             )
         }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .defaultMinSize(minHeight = maxHeight)
-                    .padding(vertical = WooPosSpacing.XXXLarge.value),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                content()
-                if (summary != null) {
-                    summary()
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    buttons()
-                }
+        val message: @Composable ColumnScope.() -> Unit = {
+            content()
+            if (summary != null) {
+                Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
+                summary()
             }
+        }
+        if (buttons != null) {
+            WooPosStatusScreenLayout(
+                modifier = Modifier.weight(1f),
+                message = message,
+                buttons = { buttons() },
+            )
+        } else {
+            WooPosStatusScreenLayout(modifier = Modifier.weight(1f), message = message)
         }
     }
 }

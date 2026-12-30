@@ -1,5 +1,8 @@
 package com.woocommerce.android.ui.woopos.orders
 
+import com.woocommerce.android.ui.woopos.roles.WooPosCapability
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,6 +23,38 @@ class WooPosOrdersCoordinator @Inject constructor() {
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
     val orderRefreshed: SharedFlow<Long> = _orderRefreshed.asSharedFlow()
+
+    internal var approvedRefund: ApprovedRefund? = null
+        private set
+    internal val submittedRefundOrderId = MutableStateFlow<Long?>(null)
+    internal val blockedRefundOrders = mutableMapOf<Long, String>()
+
+    internal fun approveRefund(orderId: Long, session: WooPosAccessSession) {
+        approvedRefund = session.approvalScope()?.let { ApprovedRefund(orderId, it) }
+    }
+
+    internal fun canSubmitRefund(orderId: Long, session: WooPosAccessSession): Boolean {
+        val approval = approvedRefund
+        return if (approval != null) {
+            approval.orderId == orderId && approval.scope == session.approvalScope()
+        } else {
+            isUnprotected(session)
+        }
+    }
+
+    internal fun isUnprotected(session: WooPosAccessSession): Boolean =
+        session.state.value == WooPosAccessSessionState.Unprotected && session.allows(WooPosCapability.ISSUE_REFUNDS)
+
+    internal fun closeRefund(approval: ApprovedRefund?) {
+        if (approvedRefund !== approval) return
+        approvedRefund = null
+        submittedRefundOrderId.value = null
+    }
+
+    internal class ApprovedRefund(
+        val orderId: Long,
+        val scope: WooPosAccessSession.ApprovalScope,
+    )
 
     fun selectOrder(orderId: Long?) {
         _selectedOrderId.value = orderId

@@ -26,13 +26,19 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -82,6 +88,8 @@ fun OrderShippingMethodsScreen(
         is OrderShippingMethodsViewModel.ViewState.ShippingMethodsState -> {
             OrderShippingMethodsList(
                 methods = viewState.methods,
+                zones = viewState.zones,
+                isLoadingZones = viewState.isLoadingZones,
                 onMethodSelected = onMethodSelected,
                 isRefreshing = viewState.isRefreshing,
                 onRefresh = onRefresh,
@@ -95,6 +103,8 @@ fun OrderShippingMethodsScreen(
 @Composable
 fun OrderShippingMethodsList(
     methods: List<OrderShippingMethodsViewModel.ShippingMethodUI>,
+    zones: List<OrderShippingMethodsViewModel.ZoneUI>,
+    isLoadingZones: Boolean,
     onMethodSelected: (method: OrderShippingMethodsViewModel.ShippingMethodUI) -> Unit,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
@@ -103,11 +113,43 @@ fun OrderShippingMethodsList(
     val pullRefreshState = rememberPullRefreshState(isRefreshing, { onRefresh() })
     Box(Modifier.pullRefresh(pullRefreshState)) {
         val listState = rememberLazyListState()
+        val hasZones = zones.isNotEmpty()
+        val scrollToTopForZones = remember(hasZones) {
+            hasZones && Snapshot.withoutReadObservation {
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            }
+        }
+        LaunchedEffect(scrollToTopForZones) {
+            if (scrollToTopForZones) listState.scrollToItem(0)
+        }
         LazyColumn(
             state = listState,
             modifier = modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp)
         ) {
-            items(methods, key = { item -> item.method.id }) { method ->
+            if (isLoadingZones) {
+                item(key = "zones_loading") {
+                    ZonesLoadingSkeleton()
+                }
+            }
+            zones.forEach { zone ->
+                item(key = "zone_${zone.id}") {
+                    ShippingMethodsSectionHeader(title = zone.name)
+                }
+                items(zone.methods, key = { item -> "method_${item.key}" }) { method ->
+                    SelectableShippingMethod(
+                        method = method,
+                        modifier = Modifier.clickable { onMethodSelected(method) }
+                    )
+                }
+            }
+            if (zones.isNotEmpty()) {
+                item(key = "other_methods_header") {
+                    ShippingMethodsSectionHeader(
+                        title = stringResource(id = R.string.order_creation_shipping_methods_other_methods)
+                    )
+                }
+            }
+            items(methods, key = { item -> "method_${item.key}" }) { method ->
                 SelectableShippingMethod(
                     method = method,
                     modifier = Modifier.clickable { onMethodSelected(method) }
@@ -121,6 +163,22 @@ fun OrderShippingMethodsList(
             contentColor = MaterialTheme.colors.primary,
         )
     }
+}
+
+@Composable
+private fun ShippingMethodsSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.subtitle2,
+        color = colorResource(id = R.color.color_on_surface_medium),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 8.dp)
+            .semantics { heading() }
+    )
 }
 
 @Composable
@@ -179,18 +237,98 @@ fun OrderShippingMethodsListSkeleton(modifier: Modifier) {
     LazyColumn(modifier) {
         repeat(numberOfInboxSkeletonRows) {
             item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.minor_50)),
-                    modifier = Modifier.padding(top = 16.dp, bottom = 16.dp, end = 8.dp)
-                ) {
-                    SkeletonView(
-                        dimensionResource(id = R.dimen.skeleton_text_large_width),
-                        dimensionResource(id = R.dimen.major_100)
-                    )
-                }
-                Divider()
+                ShippingMethodSkeletonRow()
             }
         }
+    }
+}
+
+@Composable
+private fun ZonesLoadingSkeleton(modifier: Modifier = Modifier) {
+    val numberOfMethodSkeletonRows = 2
+    Column(modifier = modifier.fillMaxWidth()) {
+        SkeletonView(
+            width = dimensionResource(id = R.dimen.skeleton_text_medium_width),
+            height = dimensionResource(id = R.dimen.skeleton_text_height_100),
+            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
+        )
+        repeat(numberOfMethodSkeletonRows) {
+            ShippingMethodSkeletonRow()
+        }
+    }
+}
+
+@Composable
+private fun ShippingMethodSkeletonRow() {
+    Column {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.minor_50)),
+            modifier = Modifier.padding(top = 16.dp, bottom = 16.dp, end = 8.dp)
+        ) {
+            SkeletonView(
+                dimensionResource(id = R.dimen.skeleton_text_large_width),
+                dimensionResource(id = R.dimen.major_100)
+            )
+        }
+        Divider()
+    }
+}
+
+@Preview
+@Composable
+fun OrderShippingMethodsListWithZonesPreview() {
+    LegacyWooThemeWithBackground {
+        OrderShippingMethodsList(
+            zones = listOf(
+                OrderShippingMethodsViewModel.ZoneUI(
+                    id = 1L,
+                    name = "US",
+                    methods = listOf(
+                        OrderShippingMethodsViewModel.ShippingMethodUI(
+                            method = ShippingMethod(id = "flat_rate", title = "2-Day", instanceId = "3"),
+                            isSelected = true
+                        ),
+                        OrderShippingMethodsViewModel.ShippingMethodUI(
+                            method = ShippingMethod(id = "flat_rate", title = "Per item", instanceId = "4")
+                        )
+                    )
+                )
+            ),
+            methods = listOf(
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "flat_rate", title = "Flat rate")
+                ),
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "other", title = "Other")
+                )
+            ),
+            isLoadingZones = false,
+            onMethodSelected = {},
+            isRefreshing = false,
+            onRefresh = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun OrderShippingMethodsListLoadingZonesPreview() {
+    LegacyWooThemeWithBackground {
+        OrderShippingMethodsList(
+            zones = emptyList(),
+            methods = listOf(
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "flat_rate", title = "Flat rate")
+                ),
+                OrderShippingMethodsViewModel.ShippingMethodUI(
+                    method = ShippingMethod(id = "other", title = "Other")
+                )
+            ),
+            isLoadingZones = true,
+            onMethodSelected = {},
+            isRefreshing = false,
+            onRefresh = {}
+        )
     }
 }
 

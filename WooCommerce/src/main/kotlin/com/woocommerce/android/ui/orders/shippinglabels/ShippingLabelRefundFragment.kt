@@ -28,7 +28,7 @@ import com.woocommerce.android.ui.compose.designsystem.R as DesignSystemR
 @AndroidEntryPoint
 class ShippingLabelRefundFragment : BaseFragment(R.layout.fragment_shipping_label_refund), BackPressListener {
     companion object {
-        const val KEY_REFUND_SHIPPING_LABEL_RESULT = "key_refund_shipping_label_result"
+        const val KEY_REFUND_SHIPPING_LABEL_RESULT = "key_refund_legacy_shipping_label_result"
     }
 
     val viewModel: ShippingLabelRefundViewModel by viewModels()

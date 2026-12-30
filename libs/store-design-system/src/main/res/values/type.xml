@@ -6,7 +6,7 @@
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/woo_ds_color_surface_on_default</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.0205</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">28sp</item>
         <item name="lineHeight">28sp</item>
     </style>
@@ -17,7 +17,7 @@
         <item name="android:textSize">24sp</item>
         <item name="android:textColor">@color/woo_ds_color_surface_on_default</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.0416667</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">32sp</item>
         <item name="lineHeight">32sp</item>
     </style>
@@ -28,7 +28,7 @@
         <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/woo_ds_color_surface_on_variant</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.0341667</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">16sp</item>
         <item name="lineHeight">16sp</item>
     </style>
@@ -39,7 +39,7 @@
         <item name="android:textSize">14sp</item>
         <item name="android:textColor">@color/woo_ds_color_surface_on_variant</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.0292857</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">20sp</item>
         <item name="lineHeight">20sp</item>
     </style>
@@ -51,7 +51,7 @@
         <item name="android:textColor">@color/woo_ds_toolbar_text_action_tint</item>
         <item name="android:textStyle">normal</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:letterSpacing">-0.025625</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">24sp</item>
         <item name="lineHeight">24sp</item>
     </style>
@@ -64,7 +64,7 @@
         <item name="android:textColor">@color/woo_ds_color_surface_on_default</item>
         <item name="android:textStyle">normal</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:letterSpacing">-0.007</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineHeight" tools:targetApi="p">14sp</item>
         <item name="lineHeight">14sp</item>
     </style>

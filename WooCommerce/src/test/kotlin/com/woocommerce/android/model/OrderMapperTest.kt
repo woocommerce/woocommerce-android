@@ -107,10 +107,22 @@ class OrderMapperTest {
         assertThat(result.giftCards).isEmpty()
     }
 
+    @Test
+    fun `when shipping lines json is mapped, then the instance id is kept or null when missing`() = runTest {
+        val orderEntity = createTestOrderEntity(
+            shippingLines = """[{"id":7,"method_id":"flat_rate","instance_id":"3"},{"id":8,"method_id":"flat_rate"}]"""
+        )
+
+        val result = orderMapper.toAppModel(orderEntity)
+
+        assertThat(result.shippingLines.map { it.instanceId }).containsExactly("3", null)
+    }
+
     private fun createTestOrderEntity(
         createdVia: String = "",
         metaData: List<WCMetaData> = emptyList(),
         giftCards: String = "",
+        shippingLines: String = "",
     ): OrderEntity {
         return OrderEntity(
             localSiteId = localSiteId,
@@ -124,6 +136,7 @@ class OrderMapperTest {
             createdVia = createdVia,
             metaData = metaData,
             giftCards = giftCards,
+            shippingLines = shippingLines,
         )
     }
 }

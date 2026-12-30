@@ -1,12 +1,17 @@
 package com.woocommerce.android.ui.woopos.root.navigation
 
+import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
 import com.woocommerce.android.ui.woopos.paymentsuccess.PaymentSuccessSource
 import com.woocommerce.android.ui.woopos.tab.WooPosLaunchability
 
 sealed class WooPosNavigationEvent {
+    sealed class Presentation : WooPosNavigationEvent()
     data object OpenSplashScreen : WooPosNavigationEvent()
-    data object ExitPosClicked : WooPosNavigationEvent()
-    data object BackFromSplashClicked : WooPosNavigationEvent()
+    sealed class Exit : WooPosNavigationEvent()
+    data object ExitPosClicked : Exit()
+    data object BackFromSplashClicked : Exit()
+    data object ConfirmExitFromHome : Exit()
     data object OpenHomeFromSplash : WooPosNavigationEvent()
     data class OpenCashPayment(val orderId: Long) : WooPosNavigationEvent()
     data class OpenMarkOrderAsPaid(val orderId: Long) : WooPosNavigationEvent()
@@ -18,8 +23,10 @@ sealed class WooPosNavigationEvent {
     data class OpenEmailReceipt(
         val orderId: Long,
         val receiptAlreadySent: Boolean = false,
-    ) : WooPosNavigationEvent()
-    data class OpenRefundReason(val orderId: Long, val initialReason: String = "") : WooPosNavigationEvent()
+    ) : Presentation()
+    data class OpenIssueRefund(val orderId: Long) : Presentation()
+    data class CloseIssueRefund(val orderId: Long) : WooPosNavigationEvent()
+    data class OpenRefundReason(val orderId: Long, val initialReason: String = "") : Presentation()
     data object GoBack : WooPosNavigationEvent()
     data class GoBackWithResult(val key: String, val value: Any) : WooPosNavigationEvent()
     data object OpenHomeFromCashPaymentAfterSuccessfulPayment : WooPosNavigationEvent()
@@ -27,9 +34,13 @@ sealed class WooPosNavigationEvent {
     data class OpenEligibilityScreenFromSplash(
         val reason: WooPosLaunchability.NonLaunchabilityReason
     ) : WooPosNavigationEvent()
-    data object OpenSettings : WooPosNavigationEvent()
-    data object OpenOrders : WooPosNavigationEvent()
-    data class OpenOrderDetails(val orderId: Long) : WooPosNavigationEvent()
+    data object OpenSettings : Presentation()
+    data class OpenCustomAmount(val mode: WooPosCustomAmountFormState.Mode) : Presentation()
+    data object CloseCustomAmount : WooPosNavigationEvent()
+    data class OpenParkCart(val request: WooPosParkCartRequest) : Presentation()
+    data object OpenParkedCarts : Presentation()
+    data object OpenOrders : Presentation()
+    data class OpenOrderDetails(val orderId: Long) : Presentation()
     data class NavigateToCashPayment(val orderId: Long) : WooPosNavigationEvent()
     data class OpenPaymentSuccess(
         val orderId: Long,
@@ -38,5 +49,5 @@ sealed class WooPosNavigationEvent {
     data class OpenWebView(
         val url: String,
         val title: String = "",
-    ) : WooPosNavigationEvent()
+    ) : Presentation()
 }

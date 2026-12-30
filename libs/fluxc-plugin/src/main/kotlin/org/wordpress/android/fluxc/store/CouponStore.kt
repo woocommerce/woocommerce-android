@@ -261,6 +261,17 @@ class CouponStore @Inject constructor(
         return couponsDao.getCoupons(site.localId(), couponIds.map { RemoteId(it) })
     }
 
+    /**
+     * Returns a null model when the coupon does not exist, and an error when the remote lookup fails.
+     */
+    suspend fun getCouponByCode(site: SiteModel, code: String): WooResult<CouponWithEmails?> {
+        couponsDao.getCouponByCode(site.localId(), code)?.let { return WooResult(it) }
+        val result = searchCoupons(site, code)
+        if (result.isError) return WooResult(result.error)
+        val coupon = result.model?.coupons?.firstOrNull { it.coupon.code.equals(code, ignoreCase = true) }
+        return WooResult(coupon)
+    }
+
     data class CouponSearchResult(
         val coupons: List<CouponWithEmails>,
         val canLoadMore: Boolean

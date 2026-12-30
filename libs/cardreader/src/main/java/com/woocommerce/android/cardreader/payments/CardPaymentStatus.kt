@@ -4,9 +4,13 @@ sealed class CardPaymentStatus {
     object InitializingPayment : CardPaymentStatus()
     object WaitingForInput : CardPaymentStatus()
     object ProcessingPayment : CardPaymentStatus()
+    object CardCollected : CardPaymentStatus()
     data class ProcessingPaymentCompleted(val paymentMethodType: PaymentMethodType) : CardPaymentStatus()
     object CapturingPayment : CardPaymentStatus()
-    data class PaymentCompleted(val receiptUrl: String) : CardPaymentStatus()
+    data class PaymentCompleted(
+        val receiptUrl: String,
+        val cardDetails: CardDetails? = null,
+    ) : CardPaymentStatus()
 
     data class PaymentFailed(
         val type: CardPaymentStatusErrorType,
@@ -21,6 +25,8 @@ sealed class CardPaymentStatus {
         data class Server(val errorMessage: String) : CardPaymentStatusErrorType()
         object Generic : CardPaymentStatusErrorType()
         object Canceled : CardPaymentStatusErrorType()
+
+        object CaptureOutcomeUnknown : CardPaymentStatusErrorType()
 
         sealed class DeclinedByBackendError : CardPaymentStatusErrorType() {
             /**
@@ -177,6 +183,11 @@ sealed class CardPaymentStatus {
         CHECK_MOBILE_DEVICE,
         CARD_REMOVED_TOO_EARLY,
     }
+
+    data class CardDetails(
+        val brand: String?,
+        val last4: String,
+    )
 
     enum class PaymentMethodType(val stringRepresentation: String) {
         INTERAC_PRESENT("card_interac"),

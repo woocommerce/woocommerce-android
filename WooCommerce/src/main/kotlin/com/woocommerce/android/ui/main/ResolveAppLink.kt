@@ -16,12 +16,14 @@ class ResolveAppLink @Inject constructor(
 ) {
 
     operator fun invoke(uri: Uri?): Action {
+        if (uri == null || !uri.isSupportedAppLinkHost()) return Action.DoNothing
+
         return when {
-            uri endsWith "mobile/orders/details" -> prepareOrderDetailsAction(uri!!)
-            uri endsWith "mobile/payments" -> preparePaymentsAction(uri!!)
-            uri endsWith "mobile/payments/tap-to-pay" -> prepareTapToPayAction(uri!!)
-            uri startsWith "/products/hardware" -> prepareUrlInWebViewAction(uri!!)
-            uri startsWith "/mobile/pos/learn-more" -> prepareWooPosPromoAction(uri!!)
+            uri endsWith "mobile/orders/details" -> prepareOrderDetailsAction(uri)
+            uri endsWith "mobile/payments" -> preparePaymentsAction(uri)
+            uri endsWith "mobile/payments/tap-to-pay" -> prepareTapToPayAction(uri)
+            uri startsWith "/products/hardware/" -> prepareUrlInWebViewAction(uri)
+            uri startsWith "/mobile/pos/learn-more" -> prepareWooPosPromoAction(uri)
             else -> Action.DoNothing
         }
     }
@@ -103,6 +105,11 @@ class ResolveAppLink @Inject constructor(
 
     private infix fun Uri?.startsWith(prefix: String) = this?.path?.startsWith(prefix, ignoreCase = true) == true
 
+    private fun Uri.isSupportedAppLinkHost(): Boolean =
+        scheme.equals(APP_LINK_SCHEME, ignoreCase = true) &&
+            host.equals(APP_LINK_HOST, ignoreCase = true) &&
+            userInfo.isNullOrEmpty()
+
     private fun Uri.getParamOrNull(key: String) = getQueryParameter(key)?.toLong()
 
     sealed class Action {
@@ -118,5 +125,7 @@ class ResolveAppLink @Inject constructor(
 
     companion object {
         private const val REPORT_CATEGORY = "AppLinks"
+        private const val APP_LINK_SCHEME = "https"
+        private const val APP_LINK_HOST = "woocommerce.com"
     }
 }

@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from device_locale import DeviceLocaleError, ensure_english_device_locale
-from ensure_release_app import ReleaseAppError, ensure_release_app
 from smoke_plan import POS_TAG, PROFILES, SEEDING_PROFILES, flow_store, flow_tags, needs_pos_device, selected_flows
 
 
@@ -289,16 +288,6 @@ def main() -> int:
             checks.append(Check("ok", locale.message))
         except DeviceLocaleError as error:
             checks.append(Check("fail", str(error)))
-
-    if run_devices and any(check.status == "fail" for check in checks):
-        checks.append(Check("warn", "production release app check skipped because another pre-flight check failed"))
-    else:
-        for device in run_devices:
-            try:
-                release = ensure_release_app(device)
-                checks.append(Check("ok", release.message))
-            except ReleaseAppError as error:
-                checks.append(Check("fail", str(error)))
 
     print("Maestro smoke doctor")
     print(f"  profile: {args.profile}")

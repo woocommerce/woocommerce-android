@@ -18,19 +18,21 @@ import com.woocommerce.android.model.Product.Image
 import com.woocommerce.android.model.ProductVariation
 import com.woocommerce.android.model.SubscriptionPeriod
 import com.woocommerce.android.model.SubscriptionProductVariation
+import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.VariantOption
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.tools.NetworkStatus
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
 import com.woocommerce.android.ui.media.getMediaUploadErrorMessage
 import com.woocommerce.android.ui.products.ParameterRepository
 import com.woocommerce.android.ui.products.ProductBackorderStatus
 import com.woocommerce.android.ui.products.ProductHelper
 import com.woocommerce.android.ui.products.ProductStockStatus
-import com.woocommerce.android.ui.products.canDisplayMessage
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.ui.products.models.ProductPropertyCard
 import com.woocommerce.android.ui.products.subscriptions.resetSubscriptionLengthIfThePeriodOrIntervalChanged
+import com.woocommerce.android.ui.products.userFacingMessage
 import com.woocommerce.android.ui.products.variations.VariationNavigationTarget.ViewImageGallery
 import com.woocommerce.android.ui.products.variations.VariationNavigationTarget.ViewMediaUploadErrors
 import com.woocommerce.android.util.CurrencyFormatter
@@ -60,6 +62,7 @@ class VariationDetailViewModel @Inject constructor(
     private val parameterRepository: ParameterRepository,
     private val mediaFileUploadHandler: MediaFileUploadHandler,
     private val resources: ResourceProvider,
+    selectedSite: SelectedSite,
 ) : ScopedViewModel(savedState) {
     companion object {
         private const val KEY_VARIATION_PARAMETERS = "key_variation_parameters"
@@ -67,6 +70,9 @@ class VariationDetailViewModel @Inject constructor(
     }
 
     private val navArgs: VariationDetailFragmentArgs by savedState.navArgs()
+
+    // Captured at creation: onCleared can run after the merchant switched stores
+    private val localSiteId = selectedSite.getSelectedSiteId()
 
     private var originalVariation: ProductVariation? = savedState.get<ProductVariation>(KEY_ORIGINAL_VARIATION)
         get() {
@@ -165,7 +171,7 @@ class VariationDetailViewModel @Inject constructor(
                     Event.ShowDialog.buildDiscardDialogEvent(
                         messageId = string.discard_images_message,
                         positiveBtnAction = DialogInterface.OnClickListener { _, _ ->
-                            mediaFileUploadHandler.cancelUpload(navArgs.remoteVariationId)
+                            mediaFileUploadHandler.cancelUpload(localSiteId, navArgs.remoteVariationId)
                             triggerEvent(Event.Exit)
                         }
                     )
@@ -329,10 +335,10 @@ class VariationDetailViewModel @Inject constructor(
                 result.error.type == ProductErrorType.INVALID_VARIATION_IMAGE_ID
             ) {
                 triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_image_error))
-            } else if (result.error.canDisplayMessage) {
-                triggerEvent(ShowUpdateVariationError(result.error.message))
             } else {
-                triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_error))
+                result.error.userFacingMessage
+                    ?.let { triggerEvent(ShowUpdateVariationError(it)) }
+                    ?: triggerEvent(Event.ShowSnackbar(string.variation_detail_update_variation_error))
             }
         } else {
             triggerEvent(Event.ShowSnackbar(string.offline_error))
@@ -405,7 +411,7 @@ class VariationDetailViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         productRepository.onCleanup()
-        mediaFileUploadHandler.cancelUpload(navArgs.remoteVariationId)
+        mediaFileUploadHandler.cancelUpload(localSiteId, navArgs.remoteVariationId)
     }
 
     private fun updateCards(variation: ProductVariation) {
@@ -483,7 +489,7 @@ class VariationDetailViewModel @Inject constructor(
 
     object HideImageUploadErrorSnackbar : Event()
 
-    data class ShowUpdateVariationError(val message: String) : Event()
+    data class ShowUpdateVariationError(val message: UiString) : Event()
 
     @Parcelize
     data class VariationViewState(

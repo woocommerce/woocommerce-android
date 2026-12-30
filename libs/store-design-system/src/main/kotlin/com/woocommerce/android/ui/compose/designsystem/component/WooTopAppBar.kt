@@ -290,7 +290,7 @@ private fun TopAppBarTitle(
     size: WooTopAppBarSize,
     titleAlignment: WooTopAppBarTitleAlignment,
 ) {
-    val textAlign = if (titleAlignment == WooTopAppBarTitleAlignment.Center) TextAlign.Center else TextAlign.Start
+    val textAlign = if (titleAlignment == WooTopAppBarTitleAlignment.Center) TextAlign.Center else null
     val titleModifier = if (titleAlignment == WooTopAppBarTitleAlignment.Center) {
         Modifier.fillMaxWidth()
     } else {
@@ -298,7 +298,7 @@ private fun TopAppBarTitle(
     }
     Column(modifier = titleModifier.semantics { heading() }) {
         Text(
-            text = title,
+            text = title.lines().joinToString(" "),
             color = WooTheme.colors.surface.onDefault,
             style = LocalTextStyle.current,
             textAlign = textAlign,

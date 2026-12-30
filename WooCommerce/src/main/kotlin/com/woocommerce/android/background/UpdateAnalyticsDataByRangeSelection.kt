@@ -133,4 +133,8 @@ class UpdateAnalyticsDataByRangeSelection @Inject constructor(
         }
         return apiCalls
     }
+
+    companion object {
+        val DASHBOARD_CARDS = listOf(AnalyticsCards.Products, AnalyticsCards.Revenue, AnalyticsCards.Session)
+    }
 }

@@ -9,6 +9,7 @@ import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.media.MediaFilesRepository
 import com.woocommerce.android.media.ProductImagesServiceWrapper
+import com.woocommerce.android.media.ProductUploadTarget
 import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.model.ProductAttribute
 import com.woocommerce.android.model.ProductVariation
@@ -30,6 +31,7 @@ import com.woocommerce.android.ui.products.ProductTestUtils
 import com.woocommerce.android.ui.products.ProductType
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.ui.products.categories.ProductCategoriesRepository
+import com.woocommerce.android.ui.products.details.ProductDetailRepository.AddProductResult
 import com.woocommerce.android.ui.products.models.ProductProperty
 import com.woocommerce.android.ui.products.models.ProductPropertyCard
 import com.woocommerce.android.ui.products.models.SiteParameters
@@ -59,6 +61,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.given
 import org.mockito.kotlin.mock
@@ -68,6 +71,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.media.MediaTestUtils
+import org.wordpress.android.fluxc.model.MediaModel
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.MediaStore
 import org.wordpress.android.fluxc.store.WCProductStore
@@ -692,9 +696,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         )
             .whenever(productRepository).updateProduct(any<ProductAggregate>())
 
-        var showUpdateProductError: ProductDetailViewModel.ShowUpdateProductError? = null
+        var showUpdateProductError: ProductDetailViewModel.ShowSaveProductError? = null
         viewModel.event.observeForever {
-            if (it is ProductDetailViewModel.ShowUpdateProductError) showUpdateProductError = it
+            if (it is ProductDetailViewModel.ShowSaveProductError) showUpdateProductError = it
         }
 
         var productData: ProductDetailViewModel.ProductDetailViewState? = null
@@ -706,9 +710,32 @@ class ProductDetailViewModelTest : BaseUnitTest() {
 
         verify(productRepository, times(1)).updateProduct(any<ProductAggregate>())
         Assertions.assertThat(showUpdateProductError)
-            .isEqualTo(ProductDetailViewModel.ShowUpdateProductError(displayErrorMessage))
+            .isEqualTo(
+                ProductDetailViewModel.ShowSaveProductError(
+                    R.string.product_detail_update_product_error,
+                    UiStringText(displayErrorMessage)
+                )
+            )
         Assertions.assertThat(productData?.isProgressDialogShown).isFalse()
     }
+
+    @Test
+    fun `given the store returns an unmapped error with a message, when updating, then show the generic error only`() =
+        testBlocking {
+            doReturn(productAggregate).whenever(productRepository).getProductAggregate(any())
+            doReturn(Pair(false, WCProductStore.ProductError(message = "Raw server text")))
+                .whenever(productRepository).updateProduct(any<ProductAggregate>())
+
+            val events = mutableListOf<MultiLiveEvent.Event>()
+            viewModel.event.observeForever { events.add(it) }
+
+            viewModel.start()
+            viewModel.onSaveButtonClicked()
+
+            Assertions.assertThat(events)
+                .contains(MultiLiveEvent.Event.ShowSnackbar(R.string.product_detail_update_product_error))
+            Assertions.assertThat(events.filterIsInstance<ProductDetailViewModel.ShowSaveProductError>()).isEmpty()
+        }
 
     @Test
     fun `Display success message on update product success`() = testBlocking {
@@ -1644,7 +1671,7 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
         val errors = listOf(
             MediaFileUploadHandler.ProductImageUploadData(
-                PRODUCT_REMOTE_ID,
+                ProductUploadTarget(localSiteId = 0, productId = PRODUCT_REMOTE_ID),
                 "uri",
                 MediaFileUploadHandler.UploadStatus.Failed(
                     mediaErrorType = MediaStore.MediaErrorType.GENERIC_ERROR,
@@ -1672,7 +1699,7 @@ class ProductDetailViewModelTest : BaseUnitTest() {
         viewModel.start()
         val errors = listOf(
             MediaFileUploadHandler.ProductImageUploadData(
-                PRODUCT_REMOTE_ID,
+                ProductUploadTarget(localSiteId = 0, productId = PRODUCT_REMOTE_ID),
                 "uri",
                 MediaFileUploadHandler.UploadStatus.Failed(
                     mediaErrorType = MediaStore.MediaErrorType.GENERIC_ERROR,
@@ -1981,6 +2008,33 @@ class ProductDetailViewModelTest : BaseUnitTest() {
                 eq(AnalyticsEvent.PRODUCT_DETAIL_LOADED),
                 eq(mapOf("horizontal_size_class" to "compact"))
             )
+        }
+
+    @Test
+    fun `given images finish uploading during a save, when the save succeeds, then keep them as unsaved changes`() =
+        testBlocking {
+            val uploads = MutableSharedFlow<MediaModel>()
+            doReturn(uploads).whenever(mediaFileUploadHandler).observeSuccessfulUploads(PRODUCT_REMOTE_ID)
+            doReturn(productAggregate).whenever(productRepository).getProductAggregate(any())
+            doReturn(productAggregate).whenever(productRepository).fetchAndGetProductAggregate(any())
+            whenever(productRepository.updateProduct(any<ProductAggregate>())).doSuspendableAnswer {
+                uploads.emit(uploadedMedia(id = 101))
+                whenever(productRepository.getProductAggregate(any())).doSuspendableAnswer {
+                    uploads.emit(uploadedMedia(id = 102))
+                    productAggregate
+                }
+                Pair(true, null)
+            }
+            viewModel.productDetailViewStateData.observeForever { _, _ -> }
+            var hasChanges: Boolean? = null
+            viewModel.hasChanges.observeForever { hasChanges = it }
+            viewModel.start()
+
+            viewModel.onSaveButtonClicked()
+
+            assertThat(viewModel.getProduct().productDraft?.images?.map { it.id })
+                .isEqualTo(productAggregate.product.images.map { it.id } + listOf(101L, 102L))
+            assertThat(hasChanges).isTrue()
         }
 
     @Test
@@ -2486,7 +2540,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
             // Simulate successful creation on server returning a new remote id
             val newRemoteId = 1234L
             val storedAggregate = ProductAggregate(ProductTestUtils.generateProduct(newRemoteId))
-            given(productRepository.addProduct(any<ProductAggregate>())).willReturn(Pair(true, newRemoteId))
+            given(
+                productRepository.addProduct(any<ProductAggregate>())
+            ).willReturn(AddProductResult.Success(newRemoteId))
             whenever(productRepository.getProductAggregate(eq(newRemoteId))).thenReturn(storedAggregate)
             whenever(productRepository.fetchAndGetProductAggregate(eq(newRemoteId))).thenReturn(storedAggregate)
 
@@ -2537,4 +2593,9 @@ class ProductDetailViewModelTest : BaseUnitTest() {
                 mapOf(AnalyticsTracker.KEY_IS_AI_CONTENT to false)
             )
         }
+
+    private fun uploadedMedia(id: Long) = MediaTestUtils.createRemoteTestMedia()
+        .mediaId(id)
+        .url("https://example.com/$id.jpg")
+        .build()
 }

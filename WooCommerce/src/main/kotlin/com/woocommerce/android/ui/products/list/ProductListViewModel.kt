@@ -17,6 +17,7 @@ import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
+import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.ui.products.GetProductsByIds
 import com.woocommerce.android.ui.products.ProductStatus
 import com.woocommerce.android.ui.products.RefreshProductsSignal
@@ -307,6 +308,11 @@ class ProductListViewModel @Inject constructor(
         triggerEvent(ProductListEvent.ShowBarcodeScanner)
     }
 
+    fun onHardwareBarcodeScanned(status: CodeScannerStatus.Success) {
+        if (isSquarePluginActive()) return
+        triggerEvent(ProductListEvent.HardwareBarcodeScanned(scannedBarcode = status))
+    }
+
     fun reloadProductsFromDb(excludeProductId: Long? = null) {
         launch {
             val excludedProductIds: List<Long>? = excludeProductId?.let { id ->
@@ -539,7 +545,7 @@ class ProductListViewModel @Inject constructor(
             )
         )
 
-        if (isWindowClassLargeThanCompact()) {
+        if (isWindowClassLargeThanCompact() && _productList.value.orEmpty().any { it.remoteId == productId }) {
             selectedProductIdOnBigScreen.value = productId
         }
         triggerEvent(ProductListEvent.OpenProduct(productId))

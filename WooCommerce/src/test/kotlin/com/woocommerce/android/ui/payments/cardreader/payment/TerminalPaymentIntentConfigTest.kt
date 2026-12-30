@@ -53,12 +53,12 @@ class TerminalPaymentIntentConfigTest {
     }
 
     @Test
-    fun `given Canada with WCPay and route available or Australia with WCPay, when resolving terminal preparation, then country-specific value returned`() {
+    fun `given Canada with WCPay and preparation support or Australia with WCPay, when resolving terminal preparation, then country-specific value returned`() {
         assertThat(
             TerminalPaymentIntentConfig.terminalPaymentPreparation(
                 countryCode = "CA",
                 isWooPaymentsPreferred = true,
-                isTerminalPaymentPreparationRouteAvailableInCanada = true,
+                isTerminalPaymentPreparationSupportedInCanada = true,
             )
         )
             .isEqualTo(PaymentInfo.TerminalPaymentPreparation.CANADA_INTERAC)
@@ -66,7 +66,7 @@ class TerminalPaymentIntentConfigTest {
             TerminalPaymentIntentConfig.terminalPaymentPreparation(
                 countryCode = "AU",
                 isWooPaymentsPreferred = true,
-                isTerminalPaymentPreparationRouteAvailableInCanada = false,
+                isTerminalPaymentPreparationSupportedInCanada = false,
             )
         )
             .isEqualTo(PaymentInfo.TerminalPaymentPreparation.AUSTRALIA_CARD_PRESENT)
@@ -78,7 +78,7 @@ class TerminalPaymentIntentConfigTest {
             TerminalPaymentIntentConfig.terminalPaymentPreparation(
                 countryCode = "US",
                 isWooPaymentsPreferred = true,
-                isTerminalPaymentPreparationRouteAvailableInCanada = false,
+                isTerminalPaymentPreparationSupportedInCanada = false,
             )
         )
             .isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
@@ -90,31 +90,21 @@ class TerminalPaymentIntentConfigTest {
             TerminalPaymentIntentConfig.terminalPaymentPreparation(
                 countryCode = "AU",
                 isWooPaymentsPreferred = false,
-                isTerminalPaymentPreparationRouteAvailableInCanada = true,
+                isTerminalPaymentPreparationSupportedInCanada = true,
             )
         )
             .isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
     }
 
     @Test
-    fun `given Canada without route available, when resolving terminal preparation, then none returned`() {
+    fun `given Canada without preparation support, when resolving terminal preparation, then none returned`() {
         assertThat(
             TerminalPaymentIntentConfig.terminalPaymentPreparation(
                 countryCode = "CA",
                 isWooPaymentsPreferred = true,
-                isTerminalPaymentPreparationRouteAvailableInCanada = false,
+                isTerminalPaymentPreparationSupportedInCanada = false,
             )
         )
             .isEqualTo(PaymentInfo.TerminalPaymentPreparation.NONE)
-    }
-
-    @Test
-    fun `given route list contains terminal preparation route, when checking route support, then true returned`() {
-        val routes = listOf(
-            "/wc/v3/orders",
-            "/wc/v3/payments/orders/(?P<order_id>\\w+)/prepare_terminal_payment",
-        )
-
-        assertThat(TerminalPaymentIntentConfig.hasTerminalPaymentPreparationRoute(routes)).isTrue()
     }
 }

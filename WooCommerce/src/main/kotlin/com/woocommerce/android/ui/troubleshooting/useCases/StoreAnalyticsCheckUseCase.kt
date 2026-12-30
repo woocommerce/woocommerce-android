@@ -83,7 +83,8 @@ class StoreAnalyticsCheckUseCase @Inject constructor(
             LoadStatsResult.VisitorsStatsError,
             is LoadStatsResult.VisitorsStatsSuccess,
             LoadStatsResult.VisitorStatUnavailable,
-            LoadStatsResult.VisitorStatsLoading -> false
+            LoadStatsResult.VisitorStatsLoading,
+            is LoadStatsResult.PreviousRevenueStats -> false
         }
 
     private fun LoadStatsResult.toConnectivityCheckStatus(durationMs: Long): ConnectivityCheckStatus =
@@ -104,7 +105,8 @@ class StoreAnalyticsCheckUseCase @Inject constructor(
             LoadStatsResult.VisitorsStatsError,
             is LoadStatsResult.VisitorsStatsSuccess,
             LoadStatsResult.VisitorStatUnavailable,
-            LoadStatsResult.VisitorStatsLoading -> Failure(
+            LoadStatsResult.VisitorStatsLoading,
+            is LoadStatsResult.PreviousRevenueStats -> Failure(
                 error = FailureType.GENERIC,
                 technicalDetails = "Analytics check did not complete",
                 durationMs = durationMs

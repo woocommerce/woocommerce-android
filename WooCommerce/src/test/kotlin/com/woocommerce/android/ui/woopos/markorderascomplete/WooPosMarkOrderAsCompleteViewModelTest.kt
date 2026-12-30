@@ -10,6 +10,7 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromMarkAsPaid
@@ -20,7 +21,9 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosPaymentSuccessProperties
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -29,6 +32,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.check
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -56,6 +60,7 @@ class WooPosMarkOrderAsCompleteViewModelTest {
         selectedSite,
         wooStore,
     )
+    private val autoLock = WooPosAutoLock(mock(), mock(), mock(), mock())
     private val repository: WooPosMarkOrderAsCompleteRepository = mock()
     private val childrenToParentEventSender: WooPosChildrenToParentEventSender = mock()
     private val tracker: WooPosAnalyticsTracker = mock()
@@ -83,6 +88,7 @@ class WooPosMarkOrderAsCompleteViewModelTest {
 
     private fun createViewModel() = WooPosMarkOrderAsCompleteViewModel(
         repository = repository,
+        autoLock = autoLock,
         childrenToParentEventSender = childrenToParentEventSender,
         analyticsTracker = tracker,
         resourceProvider = resourceProvider,
@@ -90,6 +96,21 @@ class WooPosMarkOrderAsCompleteViewModelTest {
         paymentSuccessProperties = paymentSuccessProperties,
         savedState = SavedStateHandle(mapOf(MARK_ORDER_AS_COMPLETE_ROUTE_ORDER_ID_KEY to orderId)),
     )
+
+    @Test
+    fun `given mark as paid is pending, when the request fails, then exit is blocked until the response`() = runTest {
+        val result = CompletableDeferred<MarkOrderAsCompleteOutcome>()
+        whenever(repository.markOrderAsComplete(orderId, null)).doSuspendableAnswer { result.await() }
+        val viewModel = createViewModel()
+
+        viewModel.onUIEvent(WooPosMarkOrderAsCompleteUIEvent.ConfirmClicked)
+        runCurrent()
+        assertThat(autoLock.blocksExit.value).isTrue()
+
+        result.complete(MarkOrderAsCompleteOutcome.Failure)
+        runCurrent()
+        assertThat(autoLock.blocksExit.value).isFalse()
+    }
 
     @Test
     fun `given order id not found, when VM initializes, then state is Confirming with error and disabled button`() =
@@ -283,6 +304,7 @@ class WooPosMarkOrderAsCompleteViewModelTest {
         // WHEN
         val viewModel = WooPosMarkOrderAsCompleteViewModel(
             repository = repository,
+            autoLock = autoLock,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = tracker,
             resourceProvider = resourceProvider,

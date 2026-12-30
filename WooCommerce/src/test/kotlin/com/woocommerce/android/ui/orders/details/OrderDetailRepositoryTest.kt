@@ -188,6 +188,62 @@ class OrderDetailRepositoryTest : BaseUnitTest() {
         verify(wooCommerceStore).getSitePlugins(site, listOf(WOO_SERVICES))
     }
 
+    @Test
+    fun `given stored additional checkout fields, when getAdditionalCheckoutFields, then returns mapped fields`() =
+        testBlocking {
+            // GIVEN
+            val json = """
+                {
+                  "billing": [{"id": "a/floor", "label": "Floor", "type": "select", "value": "First"}],
+                  "shipping": [{"id": "a/floor", "label": "Floor", "type": "select", "value": "Ground"}],
+                  "contact": [{"id": "a/gift", "label": "Gift wrap", "type": "checkbox", "value": "Yes"}],
+                  "order": [{"id": "a/notes", "label": "Delivery notes", "type": "text", "value": "Leave at door"}]
+                }
+            """.trimIndent()
+            whenever(orderStore.getOrderByIdAndSite(ORDER_ID, site))
+                .thenReturn(OrderTestUtils.generateOrder().copy(additionalCheckoutFields = json))
+
+            // WHEN
+            val result = sut.getAdditionalCheckoutFields(ORDER_ID)
+
+            // THEN
+            assertThat(result).isEqualTo(
+                AdditionalCheckoutFields(
+                    billing = listOf(AdditionalCheckoutField("Floor", "First")),
+                    shipping = listOf(AdditionalCheckoutField("Floor", "Ground")),
+                    other = listOf(
+                        AdditionalCheckoutField("Gift wrap", "Yes"),
+                        AdditionalCheckoutField("Delivery notes", "Leave at door"),
+                    ),
+                )
+            )
+        }
+
+    @Test
+    fun `given the order is missing, when getAdditionalCheckoutFields, then returns null`() = testBlocking {
+        // GIVEN
+        whenever(orderStore.getOrderByIdAndSite(ORDER_ID, site)).thenReturn(null)
+
+        // WHEN
+        val result = sut.getAdditionalCheckoutFields(ORDER_ID)
+
+        // THEN
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun `given the order has no stored fields, when getAdditionalCheckoutFields, then returns null`() = testBlocking {
+        // GIVEN
+        whenever(orderStore.getOrderByIdAndSite(ORDER_ID, site))
+            .thenReturn(OrderTestUtils.generateOrder().copy(additionalCheckoutFields = ""))
+
+        // WHEN
+        val result = sut.getAdditionalCheckoutFields(ORDER_ID)
+
+        // THEN
+        assertThat(result).isNull()
+    }
+
     private suspend fun givenUpdateResult(result: UpdateOrderResult) {
         whenever(orderStore.getOrderStatusForSiteAndKey(any(), any())).thenReturn(null)
         whenever(orderStore.updateOrderStatus(any(), any(), any())).thenReturn(flowOf(result))

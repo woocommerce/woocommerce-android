@@ -16,6 +16,7 @@ sealed class CardInteracRefundStatus {
         object Cancelled : RefundStatusErrorType()
         object Server : RefundStatusErrorType()
         object Generic : RefundStatusErrorType()
+        object CardNotRead : RefundStatusErrorType()
         object NonRetryable : RefundStatusErrorType()
 
         sealed class DeclinedByBackendError : RefundStatusErrorType() {

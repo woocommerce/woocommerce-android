@@ -54,6 +54,8 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var qrLoginRolloutBucket by AppPrefs::qrLoginRolloutBucket
 
+    var storeSuggestionRolloutBucket by AppPrefs::storeSuggestionRolloutBucket
+
     open var orderSummaryMigrated by AppPrefs::orderSummaryMigrated
     open var gatewayMigrated by AppPrefs::gatewayMigrated
 
@@ -66,6 +68,26 @@ open class AppPrefsWrapper @Inject constructor() {
     var wooCorePushDeviceUUID by AppPrefs::wooCorePushDeviceUUID
 
     var remoteFeatureFlagsDeviceId by AppPrefs::remoteFeatureFlagsDeviceId
+
+    var remoteConfigSavedConfig by AppPrefs::remoteConfigSavedConfig
+
+    var remoteConfigOverrides by AppPrefs::remoteConfigOverrides
+
+    var isInstallReferrerChecked by AppPrefs::isInstallReferrerChecked
+
+    var debugInstallReferrerOverride by AppPrefs::debugInstallReferrerOverride
+
+    var debugInstallReferrerClickTimestampSeconds by AppPrefs::debugInstallReferrerClickTimestampSeconds
+
+    var suggestedStoreLoginUrl by AppPrefs::suggestedStoreLoginUrl
+
+    var jetpackSetupMagicLinkRequestedAt by AppPrefs::jetpackSetupMagicLinkRequestedAt
+
+    var jetpackSetupMagicLinkRequestedAccount by AppPrefs::jetpackSetupMagicLinkRequestedAccount
+
+    var loginMagicLinkRequestedAt by AppPrefs::loginMagicLinkRequestedAt
+
+    var loginMagicLinkRequestedAccount by AppPrefs::loginMagicLinkRequestedAccount
 
     fun getAppInstallationDate() = AppPrefs.installationDate
 
@@ -185,6 +207,12 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun removeLastConnectedPhoneDeviceId() = AppPrefs.removeLastConnectedPhoneDeviceId()
 
+    fun setLastConnectedPhoneFingerprint(fingerprint: String) = AppPrefs.setLastConnectedPhoneFingerprint(fingerprint)
+
+    fun getLastConnectedPhoneFingerprint() = AppPrefs.getLastConnectedPhoneFingerprint()
+
+    fun removeLastConnectedPhoneFingerprint() = AppPrefs.removeLastConnectedPhoneFingerprint()
+
     var wooPosRemoteReaderDeviceUUID by AppPrefs::wooPosRemoteReaderDeviceUUID
 
     var wooPosRemoteReaderPairedOnce by AppPrefs::wooPosRemoteReaderPairedOnce
@@ -231,13 +259,11 @@ open class AppPrefsWrapper @Inject constructor() {
 
     fun removeLoginSiteAddress() = AppPrefs.removeLoginSiteAddress()
 
+    fun clearJetpackSetupMagicLinkRequest() = AppPrefs.clearJetpackSetupMagicLinkRequest()
+
+    fun clearLoginMagicLinkRequest() = AppPrefs.clearLoginMagicLinkRequest()
+
     fun getLoginSiteAddress() = AppPrefs.getLoginSiteAddress().takeIf { it.isNotEmpty() }
-
-    fun setWcShippingBannerDismissed(dismissed: Boolean, currentSiteId: Int) {
-        AppPrefs.setWcShippingBannerDismissed(dismissed, currentSiteId)
-    }
-
-    fun getWcShippingBannerDismissed(currentSiteId: Int) = AppPrefs.getWcShippingBannerDismissed(currentSiteId)
 
     fun setLoginEmail(email: String) =
         AppPrefs.setLoginEmail(email)
@@ -262,6 +288,12 @@ open class AppPrefsWrapper @Inject constructor() {
     }
 
     fun getActiveStoreStatsTab() = AppPrefs.getActiveStatsTab()
+
+    fun setActiveDashboardAnalyticsRange(selectionName: String) {
+        AppPrefs.setActiveDashboardAnalyticsRange(selectionName)
+    }
+
+    fun getActiveDashboardAnalyticsRange() = AppPrefs.getActiveDashboardAnalyticsRange()
 
     fun setDashboardRevenueStatsType(typeName: String) {
         AppPrefs.setDashboardRevenueStatsType(typeName)
@@ -419,19 +451,4 @@ open class AppPrefsWrapper @Inject constructor() {
     }
 
     fun getBlazeCampaignCreated() = AppPrefs.getBlazeCampaignCreated()
-
-    fun setClientSideBannerHidden(
-        bannerId: String,
-        isHidden: Boolean,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = AppPrefs.setClientSideBannerHidden(bannerId, isHidden, localSiteId, remoteSiteId, selfHostedSiteId)
-
-    fun isClientSideBannerHidden(
-        bannerId: String,
-        localSiteId: Int,
-        remoteSiteId: Long,
-        selfHostedSiteId: Long
-    ) = AppPrefs.isClientSideBannerHidden(bannerId, localSiteId, remoteSiteId, selfHostedSiteId)
 }

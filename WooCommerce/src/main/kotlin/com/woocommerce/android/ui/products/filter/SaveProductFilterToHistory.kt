@@ -7,8 +7,6 @@ import com.woocommerce.android.ui.filters.FilterHistoryType
 import com.woocommerce.android.ui.products.ProductStatus
 import com.woocommerce.android.ui.products.ProductStockStatus
 import com.woocommerce.android.ui.products.ProductType
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CoroutineScope
@@ -26,14 +24,12 @@ import javax.inject.Inject
  * stays a pure payload codec, matching the order-list use case.
  */
 class SaveProductFilterToHistory @Inject constructor(
-    private val featureFlagRepository: FeatureFlagRepository,
     private val filterHistoryRepository: FilterHistoryRepository,
     private val productFilterHistoryMapper: ProductFilterHistoryMapper,
     private val resourceProvider: ResourceProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope
 ) {
     operator fun invoke(filter: ProductFilterResult) {
-        if (!featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)) return
         if (!filter.hasSelection()) return
         appCoroutineScope.launch {
             runCatching {

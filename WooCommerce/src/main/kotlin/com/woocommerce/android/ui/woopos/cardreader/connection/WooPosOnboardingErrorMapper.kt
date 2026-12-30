@@ -16,7 +16,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     fun map(
         state: CardReaderOnboardingState,
-        onDismiss: () -> Unit,
         onRetry: () -> Unit,
         onSkipPendingRequirements: () -> Unit,
     ): Result {
@@ -32,7 +31,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_country_not_supported_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -53,7 +51,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_country_not_supported_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
             }
@@ -68,7 +65,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_wcpay_in_test_mode_with_live_account_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -82,7 +78,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_account_under_review_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -108,7 +103,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             label = resourceProvider.getString(R.string.skip),
                             onClick = onSkipPendingRequirements,
                         ),
-                        onDismissClicked = onDismiss,
                     )
                 )
             }
@@ -123,7 +117,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_account_rejected_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -138,7 +131,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_country_not_supported_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -152,7 +144,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             R.string.card_reader_onboarding_generic_error_hint
                         ),
                         primaryButton = null,
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -167,7 +158,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             label = resourceProvider.getString(R.string.retry),
                             onClick = onRetry,
                         ),
-                        onDismissClicked = onDismiss,
                     )
                 )
 
@@ -190,7 +180,6 @@ class WooPosOnboardingErrorMapper @Inject constructor(
                             label = resourceProvider.getString(R.string.retry),
                             onClick = onRetry,
                         ),
-                        onDismissClicked = onDismiss,
                     )
                 )
             }

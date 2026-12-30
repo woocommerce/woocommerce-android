@@ -90,9 +90,15 @@ class WooPosProductsViewModel @Inject constructor(
                     is ParentToChildrenEvent.RemoveProductsClicked,
                     is ParentToChildrenEvent.MissingVariationEvent,
                     is ParentToChildrenEvent.ProductsRemoved,
+                    ParentToChildrenEvent.ReceiptPrinterConnected,
+                    ParentToChildrenEvent.CartParked,
+                    is ParentToChildrenEvent.ParkedCartResumed,
+                    is ParentToChildrenEvent.SavingCartBeforeResume,
+                    is ParentToChildrenEvent.ParkedCartWarningShown,
+                    ParentToChildrenEvent.CreateCouponClicked,
+                    is ParentToChildrenEvent.PrintReceiptFailureActionSelected,
                     is ParentToChildrenEvent.SettingsEvent,
-                    is ParentToChildrenEvent.CustomAmountSubmitted,
-                    is ParentToChildrenEvent.ShowCustomAmountForm -> Unit
+                    is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
                 }
             }
         }
@@ -112,7 +118,7 @@ class WooPosProductsViewModel @Inject constructor(
                 viewModelScope.launch {
                     analyticsTracker.track(WooPosAnalyticsEvent.Event.CustomAmountEntryRowTapped)
                 }
-                sendEventToParent(ChildToParentEvent.CustomAmountDialogRequested())
+                sendEventToParent(ChildToParentEvent.CustomAmountFormRequested())
             }
 
             WooPosProductsUIEvent.PullToRefreshTriggered -> {

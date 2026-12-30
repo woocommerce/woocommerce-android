@@ -3,6 +3,7 @@ package org.wordpress.android.fluxc.network.rest.wpcom.account;
 import android.content.Context;
 import android.text.TextUtils;
 
+import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 import com.android.volley.Response.Listener;
 import com.android.volley.VolleyError;
@@ -53,6 +54,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import javax.inject.Inject;
 import javax.inject.Named;
@@ -234,6 +236,28 @@ public class AccountRestClient extends BaseWPComRestClient {
                     }
                 }
         ));
+    }
+
+    /**
+     * Performs an HTTP GET call to the v1.1 /me/ endpoint with the given access token and passes the result
+     * straight to {@code onResult}. Nothing is dispatched and the stored access token is not used.
+     */
+    @NonNull
+    public Request fetchAccount(
+            @NonNull String accessToken,
+            @NonNull Consumer<AccountRestPayload> onResult
+    ) {
+        String url = WPCOMREST.me.getUrlV1_1();
+        WPComGsonRequest<AccountResponse> request = WPComGsonRequest.buildGetRequest(
+                url, null, AccountResponse.class,
+                (response, headers) -> {
+                    AccountModel account = response != null ? responseToAccountModel(response) : null;
+                    onResult.accept(new AccountRestPayload(account, null));
+                },
+                error -> onResult.accept(new AccountRestPayload(null, error))
+        );
+        request.disableRetries();
+        return addWithAccessToken(request, accessToken);
     }
 
     /**

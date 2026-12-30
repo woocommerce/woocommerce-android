@@ -9,9 +9,14 @@ import com.woocommerce.android.cardreader.connection.CardReaderTypesToDiscover.S
 import com.woocommerce.android.cardreader.connection.ReaderType.ExternalReader.Chipper2X
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
+import com.woocommerce.android.util.pairingIdentity
 import com.woocommerce.android.util.siteIdHash
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -230,6 +235,45 @@ class WooPosUnifiedDiscoveryStreamTest {
     }
 
     @Test
+    fun `given tablet has no blog id and phone has same store url, when discovered, then phone is surfaced`() = runTest {
+        // GIVEN
+        whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { url = STORE_URL })
+        val wpComIdentity = requireNotNull(
+            SiteModel().apply {
+                siteId = TABLET_SITE_ID
+                url = STORE_URL
+            }.pairingIdentity()
+        )
+        val matchingPhone = phone(
+            name = "Pixel 7",
+            siteHash = wpComIdentity.siteHash,
+            siteUrlHash = wpComIdentity.siteUrlHash,
+        )
+
+        // WHEN / THEN
+        discoverPhone(matchingPhone).test {
+            assertThat(awaitItem()).isEqualTo(WooPosUnifiedDiscoveryEvent.Started)
+            val found = awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound
+            assertThat(found.readers).containsExactly(matchingPhone)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `given tablet has no blog id and older phone advertises id zero hash, when discovered, then phone is not surfaced`() =
+        runTest {
+            // GIVEN
+            whenever(selectedSite.getOrNull()).thenReturn(SiteModel().apply { url = STORE_URL })
+            val olderPhone = phone(name = "Pixel 7", siteHash = siteIdHash(0L))
+
+            // WHEN / THEN
+            discoverPhone(olderPhone).test {
+                assertThat(awaitItem()).isEqualTo(WooPosUnifiedDiscoveryEvent.Started)
+                awaitComplete()
+            }
+        }
+
+    @Test
     fun `given phone advertises matching site hash, when discovered, then phone is surfaced`() = runTest {
         // GIVEN
         whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(
@@ -312,6 +356,86 @@ class WooPosUnifiedDiscoveryStreamTest {
         }
 
     @Test
+    fun `given phone restarts with the same fingerprint, when the old service is lost, then the phone stays`() =
+        runTest {
+            // GIVEN
+            whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(
+                flowOf(CardReaderDiscoveryEvents.Started)
+            )
+            val previousSession = phone(name = "Pixel 7", serviceName = "woopos-remote-2416", port = 35579)
+            val newSession = phone(name = "Pixel 7", serviceName = "woopos-remote-9c31", port = 35401)
+            val anotherPhone = phone(name = "Pixel 8", fingerprintBase64 = "CD8E")
+            whenever(remoteDiscovery.discover()).thenReturn(
+                flowOf(
+                    WooPosPhoneDiscoveryEvent.Added(previousSession),
+                    WooPosPhoneDiscoveryEvent.Added(newSession),
+                    WooPosPhoneDiscoveryEvent.Removed(previousSession.serviceName),
+                    WooPosPhoneDiscoveryEvent.Added(anotherPhone),
+                )
+            )
+            val sut = WooPosUnifiedDiscoveryStream(
+                cardReaderManager,
+                remoteDiscovery,
+                simulatedRemoteDiscovery,
+                selectedSite,
+                logger,
+            )
+
+            // WHEN
+            val events = sut.discover(
+                isSimulated = false,
+                cardReaderTypesToDiscover = types,
+                transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+            ).toList()
+
+            // THEN
+            assertThat((events.last() as WooPosUnifiedDiscoveryEvent.ReadersFound).readers)
+                .containsExactly(newSession, anotherPhone)
+        }
+
+    @Test
+    fun `given a phone is listed, when a bluetooth reader appears and the phone returns, then the phone stays first`() =
+        runTest {
+            // GIVEN
+            val phone = phone(name = "Pixel 7")
+            val returned = phone.copy(serviceName = "woopos-remote-9c31", fingerprintBase64 = "CD8E")
+            val bluetoothReader = mock<CardReader> { on { id }.thenReturn("CHB20") }
+            val bluetoothEvents = MutableSharedFlow<CardReaderDiscoveryEvents>()
+            val phoneEvents = MutableSharedFlow<WooPosPhoneDiscoveryEvent>()
+            whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(bluetoothEvents)
+            whenever(remoteDiscovery.discover()).thenReturn(phoneEvents)
+            val sut = WooPosUnifiedDiscoveryStream(
+                cardReaderManager,
+                remoteDiscovery,
+                simulatedRemoteDiscovery,
+                selectedSite,
+                logger,
+            )
+
+            sut.discover(
+                isSimulated = false,
+                cardReaderTypesToDiscover = types,
+                transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+            ).test {
+                runCurrent()
+                phoneEvents.emit(WooPosPhoneDiscoveryEvent.Added(phone))
+                awaitItem()
+
+                // WHEN
+                bluetoothEvents.emit(CardReaderDiscoveryEvents.ReadersFound(listOf(bluetoothReader)))
+                val withBluetooth = awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound
+                phoneEvents.emit(WooPosPhoneDiscoveryEvent.Added(returned))
+                val withReturnedPhone = awaitItem() as WooPosUnifiedDiscoveryEvent.ReadersFound
+
+                // THEN
+                val bluetooth = WooPosDiscoveredReader.Bluetooth(bluetoothReader)
+                assertThat(withBluetooth.readers).containsExactly(phone, bluetooth)
+                assertThat(withReturnedPhone.readers).containsExactly(returned, bluetooth)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `given phones are excluded, when discovering, then only bluetooth readers surface`() = runTest {
         // GIVEN
         val bluetoothReader: CardReader = mock { on { id }.thenReturn("chipper-1") }
@@ -343,9 +467,28 @@ class WooPosUnifiedDiscoveryStreamTest {
         verify(remoteDiscovery, never()).discover()
     }
 
+    private fun discoverPhone(phone: WooPosDiscoveredReader.Phone): Flow<WooPosUnifiedDiscoveryEvent> {
+        whenever(cardReaderManager.discoverReaders(false, types)).thenReturn(
+            flowOf(CardReaderDiscoveryEvents.Started)
+        )
+        whenever(remoteDiscovery.discover()).thenReturn(flowOf(WooPosPhoneDiscoveryEvent.Added(phone)))
+        return WooPosUnifiedDiscoveryStream(
+            cardReaderManager,
+            remoteDiscovery,
+            simulatedRemoteDiscovery,
+            selectedSite,
+            logger,
+        ).discover(
+            isSimulated = false,
+            cardReaderTypesToDiscover = types,
+            transports = setOf(WooPosDiscoveryTransport.Bluetooth, WooPosDiscoveryTransport.WifiLan),
+        )
+    }
+
     private fun phone(
         name: String,
         siteHash: String = siteIdHash(TABLET_SITE_ID),
+        siteUrlHash: String? = null,
         serviceName: String = "woopos-remote-${name.hashCode().toString(16)}",
         fingerprintBase64: String = "AB4F",
         deviceId: String = "device-${name.hashCode().toString(16)}",
@@ -359,10 +502,12 @@ class WooPosUnifiedDiscoveryStreamTest {
         port = port,
         fingerprintBase64 = fingerprintBase64,
         siteHash = siteHash,
+        siteUrlHash = siteUrlHash,
     )
 
     private companion object {
         const val TABLET_SITE_ID = 123L
         const val OTHER_SITE_ID = 456L
+        const val STORE_URL = "https://store.example.com"
     }
 }

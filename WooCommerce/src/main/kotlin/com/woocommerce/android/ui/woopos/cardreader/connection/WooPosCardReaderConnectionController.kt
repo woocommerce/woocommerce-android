@@ -86,7 +86,6 @@ class WooPosCardReaderConnectionController(
 
     private var selectedReader: CardReader? = null
     private var latestDiscoveredPhones: List<WooPosDiscoveredReader.Phone> = emptyList()
-    private var showUpdateCancelWarning = false
     private var isRequiredUpdate = true
     private var isBluetoothPermissionPermanentlyDenied = false
     private var isLocationPermissionPermanentlyDenied = false
@@ -134,7 +133,6 @@ class WooPosCardReaderConnectionController(
                 when (
                     val result = onboardingErrorMapper.map(
                         state = onboardingState,
-                        onDismiss = { cancel() },
                         onRetry = { startConnectionFlow() },
                         onSkipPendingRequirements = { continueConnectionFlowAfterOnboarding() },
                     )
@@ -182,9 +180,7 @@ class WooPosCardReaderConnectionController(
         isRequiredUpdate = false
         _state.value = WooPosCardReaderConnectionState.UpdateAvailable(
             progress = 0f,
-            showCancelWarning = false,
             onCancelClicked = { cancelUpdate() },
-            onBackClicked = { onUpdateBackClicked() }
         )
         initializeCardReaderManagerIfNeeded()
         listenToSoftwareUpdateStatus()
@@ -282,14 +278,12 @@ class WooPosCardReaderConnectionController(
             logger.d("Bluetooth permission not granted")
             WooPosCardReaderConnectionState.MissingBluetoothPermission(
                 onRequestPermissionClicked = ::requestBluetoothPermission,
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.BluetoothOff -> {
             logger.d("Bluetooth is disabled")
             WooPosCardReaderConnectionState.BluetoothDisabled(
                 onEnableBluetoothClicked = { emitEvent(ControllerEvent.RequestEnableBluetooth) },
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.MissingLocationPermission -> {
@@ -301,14 +295,12 @@ class WooPosCardReaderConnectionController(
             }
             WooPosCardReaderConnectionState.MissingLocationPermission(
                 onRequestPermissionClicked = ::requestLocationPermission,
-                onCancelClicked = { cancel() },
             )
         }
         BluetoothRequirement.Unmet.LocationOff -> {
             logger.d("Location is disabled")
             WooPosCardReaderConnectionState.LocationDisabled(
                 onEnableLocationClicked = { emitEvent(ControllerEvent.RequestEnableLocation) },
-                onCancelClicked = { cancel() },
             )
         }
     }
@@ -400,8 +392,11 @@ class WooPosCardReaderConnectionController(
             clearReaderTrackingInfo()
             scope.launch { remoteReaderSession.disconnect() }
         }
-        enterScanningState()
         emitEvent(ControllerEvent.Cancelled)
+    }
+
+    fun onDialogClosed() {
+        enterScanningState()
     }
 
     suspend fun disconnect() {
@@ -409,6 +404,7 @@ class WooPosCardReaderConnectionController(
             logger.d("disconnect(): clearing prefs")
             appPrefsWrapper.removeLastConnectedCardReaderId()
             appPrefsWrapper.removeLastConnectedPhoneDeviceId()
+            appPrefsWrapper.removeLastConnectedPhoneFingerprint()
             clearReaderTrackingInfo()
 
             logger.d("disconnect(): stopping remote session")
@@ -475,14 +471,7 @@ class WooPosCardReaderConnectionController(
                 logger.d("Discovery started")
                 enterScanningState()
             }
-            is WooPosUnifiedDiscoveryEvent.ReadersFound -> {
-                val (phones, bluetooth) = event.readers
-                    .partition { it is WooPosDiscoveredReader.Phone }
-                val bluetoothReaders = bluetooth.map { (it as WooPosDiscoveredReader.Bluetooth).cardReader }
-                val phoneReaders = phones.map { it as WooPosDiscoveredReader.Phone }
-                logger.d("Found ${bluetoothReaders.size} BT readers, ${phoneReaders.size} phones")
-                handleReadersFound(bluetoothReaders, phoneReaders)
-            }
+            is WooPosUnifiedDiscoveryEvent.ReadersFound -> handleReadersFound(event.readers)
             is WooPosUnifiedDiscoveryEvent.Failed -> {
                 logger.e("Discovery failed - ${event.msg}")
                 tracker.trackReaderDiscoveryFailed(event.msg)
@@ -498,13 +487,18 @@ class WooPosCardReaderConnectionController(
         _state.value is WooPosCardReaderConnectionState.Connecting ||
             _state.value is WooPosCardReaderConnectionState.ConnectingFailed ||
             _state.value is WooPosCardReaderConnectionState.MissingLocalNetworkPermission ||
-            _state.value is Connected
+            _state.value is Connected ||
+            _state.value is WooPosCardReaderConnectionState.UpdateRequired ||
+            _state.value is WooPosCardReaderConnectionState.UpdateAvailable ||
+            _state.value is WooPosCardReaderConnectionState.UpdateCompleted ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailed ||
+            _state.value is WooPosCardReaderConnectionState.UpdateFailedBatteryLow
 
-    private fun handleReadersFound(
-        bluetoothReaders: List<CardReader>,
-        phones: List<WooPosDiscoveredReader.Phone>,
-    ) {
-        tracker.trackReadersDiscovered(bluetoothReaders.size + phones.size)
+    private fun handleReadersFound(readers: List<WooPosDiscoveredReader>) {
+        val bluetoothReaders = readers.filterIsInstance<WooPosDiscoveredReader.Bluetooth>().map { it.cardReader }
+        val phones = readers.filterIsInstance<WooPosDiscoveredReader.Phone>()
+        logger.d("Found ${bluetoothReaders.size} BT readers, ${phones.size} phones")
+        tracker.trackReadersDiscovered(readers.size)
 
         val lastKnownReader = findLastKnownReader(bluetoothReaders)
         if (lastKnownReader != null) {
@@ -524,7 +518,12 @@ class WooPosCardReaderConnectionController(
             return
         }
 
-        val foundReaders = bluetoothReaders.map { it.toFoundReader() } + phones.mapNotNull { it.toFoundReader() }
+        val foundReaders = readers.mapNotNull { reader ->
+            when (reader) {
+                is WooPosDiscoveredReader.Bluetooth -> reader.cardReader.toFoundReader()
+                is WooPosDiscoveredReader.Phone -> reader.toFoundReader()
+            }
+        }
 
         when (foundReaders.size) {
             0 -> enterNoReadersState()
@@ -575,8 +574,8 @@ class WooPosCardReaderConnectionController(
     }
 
     private fun findLastKnownPhone(phones: List<WooPosDiscoveredReader.Phone>): WooPosDiscoveredReader.Phone? {
-        val lastDeviceId = appPrefsWrapper.getLastConnectedPhoneDeviceId() ?: return null
-        return phones.find { it.deviceId == lastDeviceId }
+        val lastFingerprint = appPrefsWrapper.getLastConnectedPhoneFingerprint() ?: return null
+        return phones.find { it.fingerprintBase64 == lastFingerprint }
     }
 
     private fun continueSearching() {
@@ -600,7 +599,6 @@ class WooPosCardReaderConnectionController(
     private fun scanningFailedState(errorMessage: String) = WooPosCardReaderConnectionState.ScanningFailed(
         errorMessage = errorMessage,
         onRetryClicked = { checkRequirementsAndStartDiscovery() },
-        onCancelClicked = { cancel() },
     )
 
     private fun onConnectToReaderClicked(reader: CardReader) {
@@ -616,7 +614,6 @@ class WooPosCardReaderConnectionController(
             _state.value = WooPosCardReaderConnectionState.MissingLocalNetworkPermission(
                 phone = phone,
                 onRequestPermissionClicked = ::requestLocalNetworkPermission,
-                onCancelClicked = { cancel() },
             )
             return
         }
@@ -654,6 +651,10 @@ class WooPosCardReaderConnectionController(
 
     private fun onPhoneRetryConnectClicked(phone: WooPosDiscoveredReader.Phone) {
         val refreshed = latestDiscoveredPhones.refreshAddressOf(phone)
+        if (refreshed.fingerprintBase64 != phone.fingerprintBase64) {
+            handleReadersFound(latestDiscoveredPhones)
+            return
+        }
         if (refreshed.port != phone.port || refreshed.host != phone.host) {
             logger.d("Retrying phone connection with a re-advertised address")
         }
@@ -670,6 +671,7 @@ class WooPosCardReaderConnectionController(
                 discoveryJob?.cancel()
                 tracker.trackConnectionSucceeded()
                 appPrefsWrapper.setLastConnectedPhoneDeviceId(phone.deviceId)
+                appPrefsWrapper.setLastConnectedPhoneFingerprint(phone.fingerprintBase64)
                 _state.value = Connected(readerName = phone.name)
             }
             is WooPosRemoteReaderSession.State.Failed -> {
@@ -679,10 +681,10 @@ class WooPosCardReaderConnectionController(
                     errorDescription = result.errorDescription,
                 )
                 appPrefsWrapper.removeLastConnectedPhoneDeviceId()
+                appPrefsWrapper.removeLastConnectedPhoneFingerprint()
                 _state.value = WooPosCardReaderConnectionState.ConnectingFailed(
                     errorMessage = result.message,
                     onRetryClicked = { onPhoneRetryConnectClicked(phone) },
-                    onCancelClicked = { cancel() },
                 )
             }
             is WooPosRemoteReaderSession.State.Idle,
@@ -704,22 +706,17 @@ class WooPosCardReaderConnectionController(
                 }
                 is LocationIdFetchingResult.Error.MissingAddress -> {
                     tracker.trackFetchingLocationFailed("Missing Address")
-                    _state.value = WooPosCardReaderConnectionState.InvalidMerchantAddress(
-                        onCancelClicked = { cancel() }
-                    )
+                    _state.value = WooPosCardReaderConnectionState.InvalidMerchantAddress
                 }
                 is LocationIdFetchingResult.Error.InvalidPostalCode -> {
                     tracker.trackFetchingLocationFailed("Invalid Postal Code")
-                    _state.value = WooPosCardReaderConnectionState.InvalidPostalCode(
-                        onCancelClicked = { cancel() }
-                    )
+                    _state.value = WooPosCardReaderConnectionState.InvalidPostalCode
                 }
                 is LocationIdFetchingResult.Error.Other -> {
                     tracker.trackFetchingLocationFailed(locationResult.error)
                     _state.value = WooPosCardReaderConnectionState.ConnectingFailed(
                         errorMessage = locationResult.error ?: "Unknown error",
                         onRetryClicked = { connectToReader(reader) },
-                        onCancelClicked = { cancel() }
                     )
                 }
             }
@@ -772,9 +769,7 @@ class WooPosCardReaderConnectionController(
         tracker.trackConnectionFailed(status.toAnalyticsErrorType(), status.errorMessage)
         when (status.errorCode) {
             CardReaderStatus.NotConnected.ErrorCode.BATTERY_CRITICALLY_LOW -> {
-                _state.value = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow(
-                    onCancelClicked = { cancel() }
-                )
+                _state.value = WooPosCardReaderConnectionState.ConnectingFailedBatteryLow
             }
             CardReaderStatus.NotConnected.ErrorCode.BLUETOOTH_PEER_REMOVED_PAIRING,
             CardReaderStatus.NotConnected.ErrorCode.OTHER,
@@ -784,7 +779,6 @@ class WooPosCardReaderConnectionController(
                     onRetryClicked = {
                         selectedReader?.let { connectToReader(it) } ?: checkRequirementsAndStartDiscovery()
                     },
-                    onCancelClicked = { cancel() }
                 )
             }
         }
@@ -804,52 +798,32 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatus.InstallationStarted -> {
                 logger.d("Software update started")
                 tracker.trackSoftwareUpdateStarted(requiredUpdate = isRequiredUpdate)
-                showUpdateCancelWarning = false
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = 0f,
-                    showCancelWarning = showUpdateCancelWarning,
-                    onCancelClicked = { cancelUpdate() },
-                    onBackClicked = { onUpdateBackClicked() }
-                )
+                _state.value = updateInProgressState(progress = 0f)
             }
             is SoftwareUpdateStatus.Installing -> {
                 logger.d("Software update progress - ${status.progress}")
-                _state.value = WooPosCardReaderConnectionState.UpdateRequired(
-                    progress = status.progress,
-                    showCancelWarning = showUpdateCancelWarning,
-                    onCancelClicked = { cancelUpdate() },
-                    onBackClicked = { onUpdateBackClicked() }
-                )
+                _state.value = updateInProgressState(progress = status.progress)
             }
             is SoftwareUpdateStatus.Success -> {
                 logger.d("Software update completed")
                 tracker.trackSoftwareUpdateSucceeded(requiredUpdate = isRequiredUpdate)
-                showUpdateCancelWarning = false
                 _state.value = WooPosCardReaderConnectionState.UpdateCompleted
             }
             is SoftwareUpdateStatus.Failed -> {
-                showUpdateCancelWarning = false
                 handleSoftwareUpdateFailed(status)
             }
             is SoftwareUpdateStatus.Unknown -> {
-                showUpdateCancelWarning = false
                 logger.d("Software update status unknown")
             }
         }
     }
 
-    private fun onUpdateBackClicked() {
-        showUpdateCancelWarning = true
-        when (val currentState = _state.value) {
-            is WooPosCardReaderConnectionState.UpdateRequired -> {
-                _state.value = currentState.copy(showCancelWarning = true)
-            }
-            is WooPosCardReaderConnectionState.UpdateAvailable -> {
-                _state.value = currentState.copy(showCancelWarning = true)
-            }
-            else -> error("Invalid state ${currentState::class.simpleName} for update back button clicked")
+    private fun updateInProgressState(progress: Float): WooPosCardReaderConnectionState =
+        if (isRequiredUpdate) {
+            WooPosCardReaderConnectionState.UpdateRequired(progress = progress, onCancelClicked = { cancelUpdate() })
+        } else {
+            WooPosCardReaderConnectionState.UpdateAvailable(progress = progress, onCancelClicked = { cancelUpdate() })
         }
-    }
 
     private fun cancelUpdate() {
         tracker.trackSoftwareUpdateCancelled(requiredUpdate = isRequiredUpdate)
@@ -864,7 +838,6 @@ class WooPosCardReaderConnectionController(
             is SoftwareUpdateStatusErrorType.BatteryLow -> {
                 _state.value = WooPosCardReaderConnectionState.UpdateFailedBatteryLow(
                     currentBatteryLevel = errorType.currentBatteryLevel,
-                    onCancelClicked = { cancel() }
                 )
             }
             SoftwareUpdateStatusErrorType.Interrupted,
@@ -876,7 +849,6 @@ class WooPosCardReaderConnectionController(
                     onRetryClicked = {
                         scope.launch { cardReaderManager.startAsyncSoftwareUpdate() }
                     },
-                    onCancelClicked = { cancel() }
                 )
             }
         }

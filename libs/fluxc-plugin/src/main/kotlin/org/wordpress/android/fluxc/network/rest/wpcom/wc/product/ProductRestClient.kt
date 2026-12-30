@@ -2240,6 +2240,7 @@ class ProductRestClient @Inject constructor(
                 ProductErrorType.INVALID_IMAGE_ID
 
             wpComError.apiError == "product_invalid_sku" -> ProductErrorType.DUPLICATE_SKU
+            wpComError.apiError == "product_invalid_global_unique_id" -> ProductErrorType.INVALID_GLOBAL_UNIQUE_ID
             wpComError.apiError == "term_exists" -> ProductErrorType.TERM_EXISTS
             wpComError.apiError == "woocommerce_variation_invalid_image_id" ->
                 ProductErrorType.INVALID_VARIATION_IMAGE_ID
@@ -2252,8 +2253,7 @@ class ProductRestClient @Inject constructor(
 
     private fun wpAPINetworkErrorToProductError(wpAPINetworkError: WPAPINetworkError): ProductError {
         val productErrorType = when {
-            wpAPINetworkError.errorCode == "woocommerce_rest_product_invalid_id" ->
-                ProductErrorType.INVALID_PRODUCT_ID
+            wpAPINetworkError.errorCode in INVALID_PRODUCT_ID_ERROR_CODES -> ProductErrorType.INVALID_PRODUCT_ID
 
             wpAPINetworkError.errorCode == "rest_invalid_param" -> ProductErrorType.INVALID_PARAM
             wpAPINetworkError.errorCode == "woocommerce_rest_review_invalid_id" ->
@@ -2263,19 +2263,31 @@ class ProductRestClient @Inject constructor(
                 ProductErrorType.INVALID_IMAGE_ID
 
             wpAPINetworkError.errorCode == "product_invalid_sku" -> ProductErrorType.DUPLICATE_SKU
+            wpAPINetworkError.errorCode == "product_invalid_global_unique_id" ->
+                ProductErrorType.INVALID_GLOBAL_UNIQUE_ID
             wpAPINetworkError.errorCode == "term_exists" -> ProductErrorType.TERM_EXISTS
             wpAPINetworkError.errorCode == "woocommerce_variation_invalid_image_id" ->
                 ProductErrorType.INVALID_VARIATION_IMAGE_ID
 
-            wpAPINetworkError.errorCode == "woocommerce_rest_invalid_min_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_max_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_variation_min_quantity" ||
-                wpAPINetworkError.errorCode == "woocommerce_rest_invalid_variation_max_quantity" ->
+            wpAPINetworkError.errorCode in INVALID_MIN_MAX_QUANTITY_ERROR_CODES ->
                 ProductErrorType.INVALID_MIN_MAX_QUANTITY
 
             wpAPINetworkError.type == PARSE_ERROR -> ProductErrorType.PARSE_ERROR
             else -> ProductErrorType.fromString(wpAPINetworkError.errorCode.orEmpty())
         }
         return ProductError(productErrorType, wpAPINetworkError.combinedErrorMessage)
+    }
+
+    private companion object {
+        val INVALID_PRODUCT_ID_ERROR_CODES = setOf(
+            "woocommerce_rest_product_invalid_id",
+            "woocommerce_rest_product_variation_invalid_id"
+        )
+        val INVALID_MIN_MAX_QUANTITY_ERROR_CODES = setOf(
+            "woocommerce_rest_invalid_min_quantity",
+            "woocommerce_rest_invalid_max_quantity",
+            "woocommerce_rest_invalid_variation_min_quantity",
+            "woocommerce_rest_invalid_variation_max_quantity"
+        )
     }
 }

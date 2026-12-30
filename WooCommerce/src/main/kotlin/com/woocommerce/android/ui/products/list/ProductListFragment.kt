@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.runtime.collectAsState
 import androidx.core.view.ViewGroupCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
@@ -26,14 +27,18 @@ import com.woocommerce.android.extensions.handleDialogResult
 import com.woocommerce.android.extensions.handleResult
 import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.extensions.showKeyboardWithDelay
+import com.woocommerce.android.ui.barcodescanner.HardwareBarcodeScanner
+import com.woocommerce.android.ui.barcodescanner.listenForHardwareBarcodes
 import com.woocommerce.android.ui.base.TopLevelFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.setDesignSystemContent
+import com.woocommerce.android.ui.compose.theme.WooTheme
 import com.woocommerce.android.ui.main.AppBarStatus
 import com.woocommerce.android.ui.main.BackPressTracker
 import com.woocommerce.android.ui.main.MainActivity
 import com.woocommerce.android.ui.main.MainNavigationRouter
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
+import com.woocommerce.android.ui.orders.creation.ScanningSource
 import com.woocommerce.android.ui.products.AddProductNavigator
 import com.woocommerce.android.ui.products.ProductSortingFragment
 import com.woocommerce.android.ui.products.ProductStatus
@@ -43,6 +48,9 @@ import com.woocommerce.android.ui.products.UpdateProductStockStatusViewModel.Upd
 import com.woocommerce.android.ui.products.details.ProductDetailFragment
 import com.woocommerce.android.ui.products.details.ProductDetailFragmentArgs
 import com.woocommerce.android.ui.products.filter.ProductFilterResult
+import com.woocommerce.android.ui.products.inventory.QuickInventoryUpdateOverlay
+import com.woocommerce.android.ui.products.inventory.ScanToUpdateInventoryViewModel
+import com.woocommerce.android.ui.products.list.ProductListEvent.HardwareBarcodeScanned
 import com.woocommerce.android.ui.products.list.ProductListEvent.OpenEmptyProduct
 import com.woocommerce.android.ui.products.list.ProductListEvent.OpenProduct
 import com.woocommerce.android.ui.products.list.ProductListEvent.ScrollToTop
@@ -73,6 +81,9 @@ class ProductListFragment :
     lateinit var uiMessageResolver: UIMessageResolver
 
     @Inject
+    lateinit var hardwareBarcodeScanner: HardwareBarcodeScanner
+
+    @Inject
     lateinit var currencyFormatter: CurrencyFormatter
 
     @Inject
@@ -92,8 +103,10 @@ class ProductListFragment :
 
     private val productsCommunicationViewModel: ProductsCommunicationViewModel by activityViewModels()
     private val productListViewModel: ProductListViewModel by viewModels()
+    private val inventoryViewModel: ScanToUpdateInventoryViewModel by viewModels()
 
     private var trashProductUndoSnack: Snackbar? = null
+    private var inventoryUndoSnack: Snackbar? = null
     private var pendingTrashProductId: Long? = null
     private var isListAtTop = true
     private var isAddProductFabAvailable = false
@@ -161,6 +174,11 @@ class ProductListFragment :
         postponeEnterTransition()
         _binding = FragmentProductListBinding.bind(view)
         uiMessageResolver.anchorViewId = null
+        listenForHardwareBarcodes(hardwareBarcodeScanner, ScanningSource.PRODUCT_LIST) { status ->
+            if (_binding?.productsComposeContainer?.isVisible == true) {
+                productListViewModel.onHardwareBarcodeScanned(status)
+            }
+        }
         ViewGroupCompat.setTransitionGroup(binding.productsComposeContainer, true)
         binding.productsComposeContainer.setDesignSystemContent {
             ProductListScreen(
@@ -173,10 +191,26 @@ class ProductListFragment :
                 onEmptyAddProductClicked = ::showAddProductBottomSheet,
                 onListAtTopChanged = { isListAtTop = it },
             )
+            WooTheme {
+                QuickInventoryUpdateOverlay(
+                    viewState = inventoryViewModel.viewState.collectAsState(),
+                    onScannerKeyDown = hardwareBarcodeScanner::onKeyDown,
+                    onBottomSheetDismissed = {
+                        inventoryViewModel.onBottomSheetDismissed()
+                        reloadProductsAfterInventoryChange()
+                    },
+                    onIncrementQuantityClicked = inventoryViewModel::onIncrementQuantityClicked,
+                    onUpdateQuantityClicked = inventoryViewModel::onUpdateQuantityClicked,
+                    onViewProductDetailsClicked = inventoryViewModel::onViewProductDetailsClicked,
+                    onManualQuantityEntered = inventoryViewModel::onManualQuantityEntered,
+                    onManageStockClicked = inventoryViewModel::onManageStockClicked,
+                )
+            }
         }
         view.doOnPreDraw { startPostponedEnterTransition() }
 
         setupObservers()
+        observeInventoryEvents()
         setupResultHandlers()
         setupBackHandling()
 
@@ -204,6 +238,7 @@ class ProductListFragment :
     override fun onStop() {
         super.onStop()
         trashProductUndoSnack?.dismiss()
+        inventoryUndoSnack?.dismiss()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -245,9 +280,8 @@ class ProductListFragment :
                 is ShowAddProductBottomSheet -> showAddProductBottomSheet()
                 is ShowProductFilterScreen -> showProductFilterScreen(event)
                 is ShowProductSortingBottomSheet -> showProductSortingBottomSheet()
-                is ShowBarcodeScanner -> findNavController().navigateSafely(
-                    ProductListFragmentDirections.actionProductListFragmentToScanToUpdateInventory()
-                )
+                is ShowBarcodeScanner -> showScanToUpdateInventory()
+                is HardwareBarcodeScanned -> handleHardwareBarcodeScan(event)
                 is ShowUpdateDialog -> handleUpdateDialogs(event)
                 is OpenProduct -> openProduct(event)
                 is OpenEmptyProduct -> openEmptyProduct()
@@ -273,6 +307,43 @@ class ProductListFragment :
                 }
                 else -> event.isHandled = false
             }
+        }
+    }
+
+    private fun handleHardwareBarcodeScan(event: HardwareBarcodeScanned) {
+        inventoryUndoSnack?.dismiss()
+        inventoryViewModel.onHardwareBarcodeScanned(event.scannedBarcode)
+    }
+
+    private fun observeInventoryEvents() {
+        inventoryViewModel.event.observe(viewLifecycleOwner) { event ->
+            when (event) {
+                is MultiLiveEvent.Event.ShowUiStringSnackbar -> {
+                    uiMessageResolver.showSnack(event.message)
+                    reloadProductsAfterInventoryChange()
+                }
+                is MultiLiveEvent.Event.ShowUndoSnackbar -> {
+                    inventoryUndoSnack = uiMessageResolver.getUndoSnack(
+                        message = event.message,
+                        actionListener = event.undoAction,
+                    ).also {
+                        it.addCallback(event.dismissAction)
+                        it.show()
+                    }
+                    reloadProductsAfterInventoryChange()
+                }
+                is ScanToUpdateInventoryViewModel.NavigateToProductDetailsEvent -> {
+                    inventoryViewModel.onProductDetailsOpened()
+                    productListViewModel.onOpenProduct(event.productId)
+                }
+                else -> event.isHandled = false
+            }
+        }
+    }
+
+    private fun reloadProductsAfterInventoryChange() {
+        if (!productListViewModel.isSearching()) {
+            productListViewModel.reloadProductsFromDb(excludeProductId = pendingTrashProductId)
         }
     }
 
@@ -538,6 +609,12 @@ class ProductListFragment :
             event.productStatusFilter,
             event.productCategoryFilter,
             event.selectedCategoryName,
+        )
+    }
+
+    private fun showScanToUpdateInventory() {
+        findNavController().navigateSafely(
+            ProductListFragmentDirections.actionProductListFragmentToScanToUpdateInventory()
         )
     }
 

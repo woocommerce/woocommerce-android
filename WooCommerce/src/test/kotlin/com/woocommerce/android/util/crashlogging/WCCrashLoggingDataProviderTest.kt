@@ -26,7 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -50,9 +49,6 @@ class WCCrashLoggingDataProviderTest : BaseUnitTest() {
     private val enqueueSendingEncryptedLogs: EnqueueSendingEncryptedLogs = mock()
     private val uuidGenerator: UuidGenerator = mock()
     private val buildConfig: BuildConfigWrapper = mock()
-    private val specifyPerformanceMonitoringConfig: SpecifyPerformanceMonitoringConfig = mock {
-        on { invoke() } doReturn PerformanceMonitoringConfig.Enabled(1.0)
-    }
 
     @Before
     fun setUp() {
@@ -65,8 +61,7 @@ class WCCrashLoggingDataProviderTest : BaseUnitTest() {
             uuidGenerator = uuidGenerator,
             buildConfig = buildConfig,
             appScope = TestScope(coroutinesTestRule.testDispatcher),
-            dispatcher = Dispatcher(),
-            specifyPerformanceMonitoringConfig = specifyPerformanceMonitoringConfig
+            dispatcher = Dispatcher()
         )
     }
 
@@ -233,6 +228,11 @@ class WCCrashLoggingDataProviderTest : BaseUnitTest() {
         reinitialize()
 
         assertThat(sut.releaseName).isEqualTo(ReleaseName.SetByApplication(DEBUG_RELEASE_NAME))
+    }
+
+    @Test
+    fun `when provider is created, then performance monitoring is disabled`() {
+        assertThat(sut.performanceMonitoringConfig).isEqualTo(PerformanceMonitoringConfig.Disabled)
     }
 
     private fun softlyAssertUser(user: CrashLoggingUser?) {

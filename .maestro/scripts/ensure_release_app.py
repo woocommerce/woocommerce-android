@@ -20,7 +20,7 @@ from typing import Any
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 DEFAULT_CACHE_DIR = REPO_ROOT / "build" / "maestro-release-apk"
-LATEST_RELEASE_API = "https://api.github.com/repos/woocommerce/woocommerce-android/releases/latest"
+RELEASES_API = "https://api.github.com/repos/woocommerce/woocommerce-android/releases?per_page=30"
 PRODUCTION_APP_ID = "com.woocommerce.android"
 
 
@@ -93,6 +93,21 @@ def installed_release(device: str) -> ApkMetadata | None:
     return metadata
 
 
+def phone_apk_name(tag: str) -> str:
+    return f"WooCommerce-{tag}-universal.apk"
+
+
+def latest_phone_release(releases: list[Any]) -> dict[str, Any]:
+    # Wear releases are published right after the phone release, so they are skipped by asset name.
+    for release in releases:
+        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+            continue
+        tag = str(release.get("tag_name", "")).strip()
+        if any(str(asset.get("name", "")) == phone_apk_name(tag) for asset in release.get("assets", [])):
+            return release
+    raise ReleaseAppError("GitHub has no stable WooCommerce Android release with a universal APK")
+
+
 def parse_release_asset(release: dict[str, Any]) -> ReleaseAsset:
     tag = str(release.get("tag_name", "")).strip()
     if not tag:
@@ -100,11 +115,7 @@ def parse_release_asset(release: dict[str, Any]) -> ReleaseAsset:
     if release.get("draft") or release.get("prerelease"):
         raise ReleaseAppError(f"GitHub latest release {tag} is not a stable published release")
 
-    candidates = [
-        asset
-        for asset in release.get("assets", [])
-        if str(asset.get("name", "")).endswith("-universal.apk")
-    ]
+    candidates = [asset for asset in release.get("assets", []) if str(asset.get("name", "")) == phone_apk_name(tag)]
     if len(candidates) != 1:
         raise ReleaseAppError(f"GitHub release {tag} must contain exactly one universal APK asset")
 
@@ -135,15 +146,15 @@ def github_headers() -> dict[str, str]:
 
 
 def latest_release_asset() -> ReleaseAsset:
-    request = urllib.request.Request(LATEST_RELEASE_API, headers=github_headers())
+    request = urllib.request.Request(RELEASES_API, headers=github_headers())
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            release = json.load(response)
+            releases = json.load(response)
     except (OSError, ValueError) as error:
         raise ReleaseAppError(f"could not resolve the latest WooCommerce Android release: {error}") from error
-    if not isinstance(release, dict):
-        raise ReleaseAppError("GitHub latest release response is not an object")
-    return parse_release_asset(release)
+    if not isinstance(releases, list):
+        raise ReleaseAppError("GitHub releases response is not a list")
+    return parse_release_asset(latest_phone_release(releases))
 
 
 def sha256(path: Path) -> str:
@@ -228,33 +239,29 @@ def validate_release_apk(path: Path) -> ApkMetadata:
     return metadata
 
 
+def install_error(output: str, fallback: str) -> str:
+    # adb prints progress such as "Performing Streamed Install" around the real cause, so
+    # the Failure [...] line wins over whichever line came last.
+    details = [line.strip() for line in output.splitlines() if line.strip()]
+    failures = [line for line in details if "Failure" in line]
+    return (failures or details or [fallback])[-1]
+
+
 def install_release_apk(device: str, path: Path) -> None:
     # Uninstall first, so the run starts from a fresh install with no data from an earlier run.
     adb(device, "uninstall", PRODUCTION_APP_ID)
     result = adb(device, "install", "-r", "-g", str(path))
     if result.returncode != 0:
-        details = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
-        raise ReleaseAppError(details[-1] if details else f"adb could not install {path.name}")
+        raise ReleaseAppError(install_error(result.stdout + result.stderr, f"adb could not install {path.name}"))
 
 
-def ensure_release_app(
-    device: str,
-    cache_dir: Path = DEFAULT_CACHE_DIR,
-    apk_path: Path | None = None,
-) -> InstalledRelease:
-    if apk_path is not None:
-        metadata = validate_release_apk(apk_path)
-        install_release_apk(device, apk_path)
-        installed = installed_release(device)
-        if installed is None or installed.version_name != metadata.version_name:
-            raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
-        return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
-
+def ensure_release_app(device: str, apk_path: Path) -> InstalledRelease:
+    metadata = validate_release_apk(apk_path)
+    install_release_apk(device, apk_path)
     installed = installed_release(device)
-    if installed is not None:
-        return InstalledRelease(installed.version_name, False, "device")
-
-    return install_latest_release(device, cache_dir)
+    if installed is None or installed.version_name != metadata.version_name:
+        raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
+    return InstalledRelease(installed.version_name, True, f"supplied APK {apk_path.name}")
 
 
 def install_latest_release(device: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> InstalledRelease:
@@ -279,10 +286,7 @@ def upgrade_to_apk(device: str, apk_path: Path) -> InstalledRelease:
             raise ReleaseAppError(
                 f"{apk_path.name} is not signed with the same key as the release; use the Play-signed APK"
             )
-        details = [line.strip() for line in output.splitlines() if line.strip()]
-        failures = [line for line in details if "Failure" in line]
-        message = failures or details or [f"adb could not install {apk_path.name} over the release"]
-        raise ReleaseAppError(message[-1])
+        raise ReleaseAppError(install_error(output, f"adb could not install {apk_path.name} over the release"))
     installed = installed_release(device)
     if installed is None or installed.version_name != metadata.version_name:
         raise ReleaseAppError(f"installed {PRODUCTION_APP_ID} does not match supplied APK {metadata.version_name}")
@@ -293,7 +297,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, help="adb device serial")
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
-    mode = parser.add_mutually_exclusive_group()
+    mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--apk", type=Path, help="production release APK to validate and install")
     mode.add_argument("--latest-release", action="store_true", help="install the latest GitHub release fresh")
     mode.add_argument("--upgrade-to", type=Path, help="install this APK over the installed app, keeping its data")
@@ -305,7 +309,7 @@ def main() -> int:
         elif args.upgrade_to is not None:
             release = upgrade_to_apk(args.device, args.upgrade_to)
         else:
-            release = ensure_release_app(args.device, args.cache_dir, args.apk)
+            release = ensure_release_app(args.device, args.apk)
     except ReleaseAppError as error:
         print(f"Production release app check failed: {error}", file=sys.stderr)
         return 1

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class BuildAllPaymentMethodsTest {
     private val readyForPayment = WooPosTotalsViewState.ReaderStatus.ReadyForPayment("ready", "tap")
-    private val disconnected = WooPosTotalsViewState.ReaderStatus.Disconnected("title", "subtitle", "cta")
+    private val disconnected = WooPosTotalsViewState.ReaderStatus.Disconnected("title")
 
     @Test
     fun `given reader connected and TTP available, when building methods, then list is TapToPay, ScanToPay, MarkOrderAsPaid`() {
@@ -95,16 +95,19 @@ class BuildAllPaymentMethodsTest {
     }
 
     @Test
-    fun `given both flags disabled, when building methods, then neither new method is included`() {
-        val methods = build(
-            readerStatus = disconnected,
-            isTapToPayAvailable = false,
-            isScanToPayEnabled = false,
-            isMarkOrderAsPaidEnabled = false,
-        )
+    fun `given both flags disabled, when building methods, then the list is empty`() {
+        val readerStatuses = listOf(readyForPayment, disconnected, WooPosTotalsViewState.ReaderStatus.Unavailable)
 
-        assertThat(methods).doesNotContain(WooPosPaymentMethod.SCAN_TO_PAY)
-        assertThat(methods).doesNotContain(WooPosPaymentMethod.MARK_ORDER_AS_PAID)
+        val methods = readerStatuses.flatMap { readerStatus ->
+            build(
+                readerStatus = readerStatus,
+                isTapToPayAvailable = true,
+                isScanToPayEnabled = false,
+                isMarkOrderAsPaidEnabled = false,
+            )
+        }
+
+        assertThat(methods).isEmpty()
     }
 
     private fun build(

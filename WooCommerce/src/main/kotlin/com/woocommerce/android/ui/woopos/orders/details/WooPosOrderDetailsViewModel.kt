@@ -18,6 +18,7 @@ import com.woocommerce.android.ui.woopos.orders.WooPosOrdersState.OrderDetailsVi
 import com.woocommerce.android.ui.woopos.orders.WooPosOrdersUIEvent
 import com.woocommerce.android.ui.woopos.orders.details.refund.RefundRowData
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundInfoBuilder
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.util.WooPosNetworkStatus
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
@@ -49,6 +50,7 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     private val formatPrice: WooPosFormatPrice,
     private val coordinator: WooPosOrdersCoordinator,
     private val networkStatus: WooPosNetworkStatus,
+    private val accessSession: WooPosAccessSession,
 ) : ViewModel() {
 
     private val singleOrderId: Long? = savedStateHandle.get<Long>(ORDERS_ROUTE_ORDER_ID_KEY)
@@ -154,8 +156,12 @@ class WooPosOrderDetailsViewModel @Inject constructor(
         }
     }
 
-    fun onBackFromIssueRefund(orderId: Long? = null) {
-        refreshOrderAfterIssueRefund(orderId)
+    internal fun bindRefundToSession(orderId: Long) {
+        coordinator.approveRefund(orderId, accessSession)
+    }
+
+    fun onBackFromIssueRefund(orderId: Long) {
+        refreshOrder(orderId)
     }
 
     fun onRefundDetailsDialogDismissed() {
@@ -239,14 +245,11 @@ class WooPosOrderDetailsViewModel @Inject constructor(
     }
 
     private fun refreshSelectedOrder() {
-        refreshOrderAfterIssueRefund(orderId = null)
+        (_state.value as? WooPosOrderDetailsState.Loaded)?.let { refreshOrder(it.details.id) }
     }
 
-    private fun refreshOrderAfterIssueRefund(orderId: Long?) {
-        val current = _state.value as? WooPosOrderDetailsState.Loaded
-        val selectedOrderId = orderId ?: current?.details?.id ?: return
-
-        if (current?.details?.id == selectedOrderId) {
+    private fun refreshOrder(orderId: Long) {
+        if ((_state.value as? WooPosOrderDetailsState.Loaded)?.details?.id == orderId) {
             sideLoadJob?.cancel()
         }
         refreshOrderJob?.cancel()
@@ -259,7 +262,7 @@ class WooPosOrderDetailsViewModel @Inject constructor(
             // is updated, even if the user has already selected a different order. Only the
             // detail-pane work below is cancellable and skipped on selection change.
             val refreshResult = withContext(NonCancellable) {
-                ordersDataSource.refreshOrderById(selectedOrderId).onSuccess {
+                ordersDataSource.refreshOrderById(orderId).onSuccess {
                     coordinator.notifyOrderRefreshed(it.id)
                 }
             }
@@ -279,15 +282,14 @@ class WooPosOrderDetailsViewModel @Inject constructor(
             onFailure = { RefundsFetchResult.Error }
         )
 
+        if ((_state.value as? WooPosOrderDetailsState.Loaded)?.details?.id != updated.id) return
+
+        val details = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult)
         val refundInfo = refundInfoBuilder.buildRefundInfo(updated, historicalRefundsResult)
-        cacheRefundData(updated.id, refundInfo.refundRows, updated)
-
-        val newDetailsViewState = orderDetailsMapper.mapOrderDetails(updated, historicalRefundsResult)
-
         val current = _state.value as? WooPosOrderDetailsState.Loaded ?: return
-        if (current.details.id == updated.id) {
-            _state.value = current.copy(details = newDetailsViewState)
-        }
+        if (current.details.id != updated.id) return
+        cacheRefundData(updated.id, refundInfo.refundRows, updated)
+        _state.value = current.copy(details = details)
     }
 
     private fun cacheRefundData(orderId: Long, refundRows: List<RefundRowData>, order: Order) {

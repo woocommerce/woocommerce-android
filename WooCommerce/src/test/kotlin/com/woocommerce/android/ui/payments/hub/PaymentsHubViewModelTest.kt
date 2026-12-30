@@ -619,6 +619,46 @@ class PaymentsHubViewModelTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given onboarding error, when screen shown, then card reader mode row disabled`() =
+        testBlocking {
+            // GIVEN
+            whenever(cardReaderChecker.getOnboardingState()).thenReturn(
+                mock<CardReaderOnboardingState.GenericError>()
+            )
+
+            // WHEN
+            initViewModel()
+
+            // THEN
+            val row = viewModel.viewStateData.getOrAwaitValue().rows.single {
+                it.label == UiStringRes(R.string.card_reader_mode_settings_row_label)
+            }
+            assertThat(row.isEnabled).isFalse()
+        }
+
+    @Test
+    fun `given onboarding complete, when screen shown, then card reader mode row enabled`() =
+        testBlocking {
+            // GIVEN
+            whenever(cardReaderChecker.getOnboardingState()).thenReturn(
+                CardReaderOnboardingState.OnboardingCompleted(
+                    preferredPlugin = PluginType.WOOCOMMERCE_PAYMENTS,
+                    version = "1.0",
+                    countryCode = "US",
+                )
+            )
+
+            // WHEN
+            initViewModel()
+
+            // THEN
+            val row = viewModel.viewStateData.getOrAwaitValue().rows.single {
+                it.label == UiStringRes(R.string.card_reader_mode_settings_row_label)
+            }
+            assertThat(row.isEnabled).isTrue()
+        }
+
+    @Test
     fun `given onboarding complete, when screen shown, then manage card reader row enabled`() =
         testBlocking {
             whenever(cardReaderChecker.getOnboardingState()).thenReturn(

@@ -14,7 +14,7 @@ data class ProductAttribute(
     val terms: List<String>,
     val isVisible: Boolean = DEFAULT_VISIBLE,
     val isVariation: Boolean = DEFAULT_IS_VARIATION,
-    val position: Int = 0
+    val position: Long = 0L
 ) : Parcelable {
     companion object {
         const val DEFAULT_VISIBLE = true

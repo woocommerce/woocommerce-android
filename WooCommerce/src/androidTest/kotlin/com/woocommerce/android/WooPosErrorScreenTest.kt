@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosComponentSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -39,7 +40,8 @@ class WooPosErrorScreenTest {
             WooPosTheme {
                 WooPosErrorScreen(
                     message = testMessage,
-                    reason = testReason
+                    reason = testReason,
+                    iconSize = WooPosComponentSize.Small.value,
                 )
             }
         }
@@ -63,6 +65,7 @@ class WooPosErrorScreenTest {
                 WooPosErrorScreen(
                     message = "Test Message",
                     reason = "Test Reason",
+                    iconSize = WooPosComponentSize.Small.value,
                     primaryButton = primaryButton,
                     secondaryButton = secondaryButton
                 )

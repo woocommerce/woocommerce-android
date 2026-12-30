@@ -12,6 +12,7 @@ import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.AppPrefs
+import com.woocommerce.android.R
 import com.woocommerce.android.R.string
 import com.woocommerce.android.WooException
 import com.woocommerce.android.analytics.AnalyticsEvent
@@ -135,6 +136,7 @@ import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHe
 import com.woocommerce.android.ui.orders.creation.totals.TotalsSectionsState
 import com.woocommerce.android.ui.orders.creation.views.ProductAmountEvent
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.payments.customamounts.CustomAmountsFragment.Companion.CUSTOM_AMOUNT
 import com.woocommerce.android.ui.payments.customamounts.CustomAmountsViewModel.CustomAmountType
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
@@ -216,6 +218,8 @@ class OrderCreateEditViewModel @Inject constructor(
     private val wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler,
     private val isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported,
     private val isStoreCurrencyMatch: IsStoreCurrencyMatch,
+    private val getDeletedOrderItems: GetDeletedOrderItems,
+    private val orderFetchChecker: CardReaderPaymentOrderFetchChecker,
     dateUtils: DateUtils,
     autoSyncOrder: AutoSyncOrder,
     autoSyncPriceModifier: AutoSyncPriceModifier,
@@ -895,6 +899,12 @@ class OrderCreateEditViewModel @Inject constructor(
         )
     }
 
+    fun onHardwareBarcodeScanned(status: CodeScannerStatus.Success) {
+        if (viewState.isIdle && viewState.isEditable) {
+            fetchProductBySKU(BarcodeOptions(sku = status.code, barcodeFormat = status.format))
+        }
+    }
+
     fun handleBarcodeScannedStatus(status: CodeScannerStatus) {
         when (status) {
             is CodeScannerStatus.Failure -> {
@@ -1287,10 +1297,10 @@ class OrderCreateEditViewModel @Inject constructor(
         when (mode) {
             is Mode.Creation -> {
                 trackCreateOrderButtonClick(isTablet)
-                createOrder(order) {
+                createOrder(order) { createdOrder, _ ->
                     triggerEvent(ShowSnackbar(string.order_creation_success_snackbar))
                     triggerEvent(
-                        ShowCreatedOrder(it.id, startPaymentFlow = false, isTablet = isTablet)
+                        ShowCreatedOrder(createdOrder.id, startPaymentFlow = false, isTablet = isTablet)
                     )
                 }
             }
@@ -1364,8 +1374,8 @@ class OrderCreateEditViewModel @Inject constructor(
                             }
                     )
                 }
-                createOrder(currentDraft) {
-                    triggerEvent(ShowCreatedOrder(it.id, startPaymentFlow = true))
+                createOrder(currentDraft) { order, receivedAt ->
+                    triggerEvent(ShowCreatedOrder(order.id, startPaymentFlow = true, orderReceivedAt = receivedAt))
                 }
             }
 
@@ -1401,7 +1411,7 @@ class OrderCreateEditViewModel @Inject constructor(
         )
     }
 
-    private fun createOrder(order: Order, onSuccess: (Order) -> Unit) {
+    private fun createOrder(order: Order, onSuccess: (order: Order, receivedAt: Long) -> Unit) {
         launch {
             viewState = viewState.copy(isProgressDialogShown = true)
             val giftCardToApply = _giftCardToApply.value
@@ -1411,9 +1421,10 @@ class OrderCreateEditViewModel @Inject constructor(
                 giftCardToApply
             ).fold(
                 onSuccess = {
+                    val receivedAt = orderFetchChecker.elapsedRealtime()
                     trackOrderCreationSuccess()
                     wooPosSurveysNotificationScheduler.schedulePotentialUserSurveyNotification()
-                    onSuccess(it)
+                    onSuccess(it, receivedAt)
                 },
                 onFailure = {
                     trackOrderCreationFailure(it)
@@ -1490,15 +1501,16 @@ class OrderCreateEditViewModel @Inject constructor(
                             )
 
                         is OrderUpdateStatus.Failed -> {
-                            if (updateStatus.isInvalidCouponFailure()) {
-                                _orderDraft.update { currentDraft -> currentDraft.copy(couponLines = emptyList()) }
-                                triggerEvent(OnCouponRejectedByBackend)
-                            } else {
-                                viewState = viewState.copy(
-                                    isUpdatingOrderDraft = false,
-                                    showOrderUpdateSnackbar = true,
-                                    isRecalculateNeeded = viewState.isTwoPaneLayout
-                                )
+                            when {
+                                updateStatus.isInvalidCouponFailure() -> {
+                                    _orderDraft.update { currentDraft -> currentDraft.copy(couponLines = emptyList()) }
+                                    triggerEvent(OnCouponRejectedByBackend)
+                                }
+
+                                updateStatus.isInvalidProductFailure() && mode is Mode.Creation ->
+                                    removeDeletedNewItems()
+
+                                else -> showOrderUpdateFailure()
                             }
                             trackOrderSyncFailed(updateStatus.throwable)
                         }
@@ -1507,7 +1519,7 @@ class OrderCreateEditViewModel @Inject constructor(
                             viewState = viewState.copy(
                                 isUpdatingOrderDraft = false,
                                 showOrderUpdateSnackbar = false,
-                                isEditable = isOrderEditable(updateStatus)
+                                isEditable = isOrderEditable(updateStatus.order)
                             )
                             try {
                                 ignoreIfOrderJustUpdatedFromRemote = true
@@ -1573,8 +1585,50 @@ class OrderCreateEditViewModel @Inject constructor(
     private fun OrderUpdateStatus.Failed.isInvalidCouponFailure() =
         (this.throwable as? WooException)?.error?.type == WooErrorType.INVALID_COUPON
 
-    private fun isOrderEditable(updateStatus: OrderUpdateStatus.Succeeded) =
-        (updateStatus.order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
+    private fun OrderUpdateStatus.Failed.isInvalidProductFailure() =
+        (this.throwable as? WooException)?.error?.type == WooErrorType.INVALID_PRODUCT_ID
+
+    private fun showOrderUpdateFailure() {
+        viewState = viewState.copy(
+            isUpdatingOrderDraft = false,
+            showOrderUpdateSnackbar = true,
+            isRecalculateNeeded = viewState.isTwoPaneLayout
+        )
+    }
+
+    // The store rejects a new item whose product was deleted without saying which one,
+    // and the user can't remove items that aren't synced yet, so find and remove them here.
+    private suspend fun removeDeletedNewItems() {
+        val deletedIds = getDeletedOrderItems(_orderDraft.value.items.filterNot { it.isSynced() })
+            .map { it.uniqueId }
+            .toSet()
+        fun Order.Item.isDeletedNewItem() = !isSynced() && uniqueId in deletedIds
+
+        val removedItems = _orderDraft.value.items.filter { it.isDeletedNewItem() }
+        if (removedItems.isEmpty()) {
+            showOrderUpdateFailure()
+            return
+        }
+
+        viewState = viewState.copy(isUpdatingOrderDraft = false, isEditable = isOrderEditable(_orderDraft.value))
+        _orderDraft.update { draft -> draft.updateItems(draft.items.filterNot { it.isDeletedNewItem() }) }
+        _pendingSelectedItems.value = _orderDraft.value.selectedItems()
+        val names = removedItems.joinToString { item ->
+            item.attributesDescription.takeIf { it.isNotEmpty() }?.let { "${item.name} ($it)" } ?: item.name
+        }
+        triggerEvent(
+            OnDeletedProductsRemoved(
+                resourceProvider.getPluralString(
+                    R.plurals.order_sync_deleted_products_removed,
+                    removedItems.size,
+                    names
+                )
+            )
+        )
+    }
+
+    private fun isOrderEditable(order: Order) =
+        (order.isEditable || mode is Mode.Creation) && !isEditingBlockedByCurrency
 
     private fun trackOrderCreationFailure(it: Throwable) {
         tracker.track(
@@ -1619,7 +1673,8 @@ class OrderCreateEditViewModel @Inject constructor(
                         shippingLine.copy(
                             methodId = shippingUpdateResult.getMethodIdOrDefault(),
                             total = shippingUpdateResult.amount,
-                            methodTitle = shippingUpdateResult.name
+                            methodTitle = shippingUpdateResult.name,
+                            instanceId = shippingUpdateResult.instanceId
                         )
                     } else {
                         shippingLine
@@ -1627,22 +1682,10 @@ class OrderCreateEditViewModel @Inject constructor(
                 }
 
                 draft.shippingLines.isNotEmpty() -> draft.shippingLines.toMutableList().also {
-                    it.add(
-                        ShippingLine(
-                            methodId = shippingUpdateResult.getMethodIdOrDefault(),
-                            total = shippingUpdateResult.amount,
-                            methodTitle = shippingUpdateResult.name
-                        )
-                    )
+                    it.add(shippingUpdateResult.toNewShippingLine())
                 }
 
-                else -> listOf(
-                    ShippingLine(
-                        methodId = shippingUpdateResult.getMethodIdOrDefault(),
-                        total = shippingUpdateResult.amount,
-                        methodTitle = shippingUpdateResult.name
-                    )
-                )
+                else -> listOf(shippingUpdateResult.toNewShippingLine())
             }
 
             tracker.track(
@@ -1658,6 +1701,12 @@ class OrderCreateEditViewModel @Inject constructor(
         }
         shouldDisplayShippingFeedback()
     }
+
+    private fun ShippingUpdateResult.toNewShippingLine() = ShippingLine(
+        methodId = getMethodIdOrDefault(),
+        total = amount,
+        methodTitle = name
+    ).copy(instanceId = instanceId)
 
     fun onRemoveShipping(itemId: Long) {
         tracker.track(
@@ -2181,6 +2230,8 @@ object OnCouponRejectedByBackend : Event() {
     val message: Int = string.order_sync_coupon_removed
 }
 
+data class OnDeletedProductsRemoved(val message: String) : Event()
+
 data class OnTotalsSectionHeightChanged(
     val newHeight: Int
 ) : Event()
@@ -2206,7 +2257,10 @@ data class CustomAmountUIModel(
 
 enum class ScanningSource(val source: String) {
     ORDER_CREATION("order_creation"),
-    ORDER_LIST("order_list")
+    ORDER_LIST("order_list"),
+    PRODUCT_LIST("product_list"),
+    BARCODE_SCANNER("barcode_scanner"),
+    SCAN_TO_UPDATE_INVENTORY("scan_to_update_inventory")
 }
 
 enum class ProductAddedVia(val addedVia: String) {

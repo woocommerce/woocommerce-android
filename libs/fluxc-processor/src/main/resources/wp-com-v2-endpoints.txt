@@ -62,6 +62,7 @@
 
 /plans/mobile
 
+/mobile/config/
 /mobile/feature-announcements/
 /mobile/feature-flags/
 /mobile/migration

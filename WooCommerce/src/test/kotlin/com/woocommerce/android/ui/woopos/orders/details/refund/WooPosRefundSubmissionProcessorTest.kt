@@ -14,10 +14,15 @@ import com.woocommerce.android.ui.payments.cardreader.payment.controller.CardRea
 import com.woocommerce.android.ui.payments.refunds.PaymentChargeRepository
 import com.woocommerce.android.ui.woopos.home.totals.WooPosCardReaderPaymentControllerFactory
 import com.woocommerce.android.ui.woopos.orders.WooPosLoadPaymentGateway
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSessionState
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.pin.WooPosPINEntryStatus
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.util.UiStringParser
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -97,6 +103,9 @@ class WooPosRefundSubmissionProcessorTest {
 
     private lateinit var processor: WooPosRefundSubmissionProcessor
 
+    private val sessionState = MutableStateFlow<WooPosAccessSessionState>(WooPosAccessSessionState.Unprotected)
+    private val accessSession: WooPosAccessSession = mock { on { state }.thenReturn(sessionState) }
+
     @Before
     fun setUp() = runTest {
         whenever(selectedSite.get()).thenReturn(site)
@@ -135,6 +144,8 @@ class WooPosRefundSubmissionProcessorTest {
             cardReaderPaymentControllerFactory = cardReaderPaymentControllerFactory,
             resourceProvider = resourceProvider,
             uiStringParser = uiStringParser,
+            autoLock = mock<WooPosAutoLock>(),
+            accessSession = accessSession,
         )
     }
 
@@ -345,22 +356,29 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given interac refund, when reader succeeds, then backend is notified once`() = runTest {
+    fun `given an interac refund, when POS locks during payment lookup, then backend is notified once on success`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
         val controller = mockController(paymentState)
-        whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123")).thenReturn(
+        val lookupStarted = CompletableDeferred<Unit>()
+        val resumeLookup = CompletableDeferred<Unit>()
+        whenever { paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123") }.doSuspendableAnswer {
+            lookupStarted.complete(Unit)
+            resumeLookup.await()
             PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success(
                 cardBrand = "interac",
                 cardLast4 = "1234",
                 paymentMethodType = INTERAC_PRESENT
             )
-        )
+        }
         whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
             .thenReturn(controller)
 
         processor.submit(request).test {
+            lookupStarted.await()
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            resumeLookup.complete(Unit)
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
 
             paymentState.value = CardReaderInteracRefundState.CollectingInteracRefund("$22.00", {})
@@ -383,7 +401,7 @@ class WooPosRefundSubmissionProcessorTest {
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }
@@ -412,7 +430,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -429,15 +447,15 @@ class WooPosRefundSubmissionProcessorTest {
                 awaitComplete()
             }
 
-            // THEN — the computed create is used, the gateway is not asked to refund again
-            // because the reader already did (autoRefund false), and no amount override is sent:
+            // THEN — the computed create is used, the store links the reader's refund to
+            // the order (autoRefund true), and no amount override is sent:
             // a rejected override here would strand the already-reversed card refund behind a
             // permanently failing retry.
             verify(refundStore).createComputedItemsRefund(
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
                 amount = isNull(),
                 items = eq(serverLineItems),
@@ -464,7 +482,7 @@ class WooPosRefundSubmissionProcessorTest {
                     site = eq(site),
                     orderId = eq(order.id),
                     reason = eq("Customer request"),
-                    autoRefund = eq(false),
+                    autoRefund = eq(true),
                     restockItems = eq(true),
                     amount = anyOrNull(),
                     items = eq(serverLineItems),
@@ -486,7 +504,7 @@ class WooPosRefundSubmissionProcessorTest {
                 site = eq(site),
                 orderId = eq(order.id),
                 reason = eq("Customer request"),
-                autoRefund = eq(false),
+                autoRefund = eq(true),
                 restockItems = eq(true),
                 amount = isNull(),
                 items = eq(serverLineItems),
@@ -615,7 +633,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Something went wrong")
             assertThat(failure.retryBackendNotificationOnly).isTrue()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }
@@ -642,7 +659,7 @@ class WooPosRefundSubmissionProcessorTest {
             amount = eq(refundAmount),
             reason = eq("Customer request"),
             restockItems = eq(true),
-            autoRefund = eq(false),
+            autoRefund = eq(true),
             items = eq(refundItems)
         )
     }
@@ -658,7 +675,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Something went wrong")
             assertThat(failure.retryBackendNotificationOnly).isTrue()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }
@@ -766,7 +782,6 @@ class WooPosRefundSubmissionProcessorTest {
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
             assertThat(failure.message).isEqualTo("Reader failed")
             assertThat(failure.retryBackendNotificationOnly).isFalse()
-            assertThat(failure.retryCardRefund).isTrue()
             assertThat(failure.canRetry).isTrue()
             awaitComplete()
         }
@@ -775,7 +790,41 @@ class WooPosRefundSubmissionProcessorTest {
     }
 
     @Test
-    fun `given non retryable interac reader failure, when submitted, then failure cannot retry card refund`() = runTest {
+    fun `given Roles is on, when the reader cannot read the card, then the refund can be retried`() = runTest {
+        // GIVEN
+        whenever(accessSession.isEnabled).thenReturn(true)
+        val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
+            CardReaderInteracRefundState.LoadingData {}
+        )
+        val controller = mockController(paymentState)
+        whenever(paymentChargeRepository.fetchCardDataUsedForOrderPayment("ch_123")).thenReturn(
+            PaymentChargeRepository.CardDataUsedForOrderPaymentResult.Success("interac", "1234", INTERAC_PRESENT)
+        )
+        whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
+            .thenReturn(controller)
+        whenever(uiStringParser.asString(InteracRefundFlowError.CardNotRead.message)).thenReturn("Reader failed")
+
+        processor.submit(request).test {
+            assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
+
+            // WHEN
+            paymentState.value = CardReaderInteracRefundState.InteracRefundFailure.Cancelable(
+                amountWithCurrencyLabel = "$22.00",
+                errorType = InteracRefundFlowError.CardNotRead,
+                onRetry = {},
+                onCancel = {},
+            )
+
+            // THEN
+            val failure = awaitItem() as WooPosRefundSubmissionState.Failure
+            assertThat(failure.outcomeUnconfirmed).isFalse()
+            assertThat(failure.canRetry).isTrue()
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `given a Stripe decline with unknown reason, when Roles is on, then the refund is confirmed declined`() = runTest {
         val paymentState = MutableStateFlow<CardReaderPaymentOrRefundState>(
             CardReaderInteracRefundState.LoadingData {}
         )
@@ -789,22 +838,23 @@ class WooPosRefundSubmissionProcessorTest {
         )
         whenever(cardReaderPaymentControllerFactory.createRefund(any(), any(), any()))
             .thenReturn(controller)
-        whenever(uiStringParser.asString(InteracRefundFlowError.Generic.message)).thenReturn("Reader failed")
+        whenever(accessSession.isEnabled).thenReturn(true)
+        whenever(uiStringParser.asString(InteracRefundFlowError.Unknown.message)).thenReturn("Refund declined")
 
         processor.submit(request).test {
             assertThat(awaitItem()).isEqualTo(WooPosRefundSubmissionState.PreparingReader)
 
             paymentState.value = CardReaderInteracRefundState.InteracRefundFailure.Cancelable(
                 amountWithCurrencyLabel = "$22.00",
-                errorType = InteracRefundFlowError.Generic,
+                errorType = InteracRefundFlowError.Unknown,
                 onRetry = null,
                 onCancel = {},
             )
 
             val failure = awaitItem() as WooPosRefundSubmissionState.Failure
-            assertThat(failure.message).isEqualTo("Reader failed")
+            assertThat(failure.message).isEqualTo("Refund declined")
+            assertThat(failure.outcomeUnconfirmed).isFalse()
             assertThat(failure.retryBackendNotificationOnly).isFalse()
-            assertThat(failure.retryCardRefund).isFalse()
             assertThat(failure.canRetry).isFalse()
             awaitComplete()
         }

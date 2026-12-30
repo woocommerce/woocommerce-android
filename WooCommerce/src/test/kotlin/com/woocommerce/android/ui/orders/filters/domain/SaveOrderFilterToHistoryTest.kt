@@ -16,8 +16,6 @@ import com.woocommerce.android.ui.orders.filters.data.SalesChannel
 import com.woocommerce.android.ui.orders.filters.model.OrderFilterCategoryUiModel
 import com.woocommerce.android.ui.products.list.ProductListRepository
 import com.woocommerce.android.util.DateUtils
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.ResourceProvider
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +37,6 @@ import org.wordpress.android.fluxc.store.WCCustomerStore
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SaveOrderFilterToHistoryTest : BaseUnitTest() {
-    private val featureFlagRepository: FeatureFlagRepository = mock()
     private val orderFiltersRepository: OrderFiltersRepository = mock()
     private val getOrderStatusFilterOptions: GetOrderStatusFilterOptions = mock()
     private val getDateRangeFilterOptions: GetDateRangeFilterOptions = mock()
@@ -52,7 +49,6 @@ class SaveOrderFilterToHistoryTest : BaseUnitTest() {
     private val orderFilterHistoryMapper: OrderFilterHistoryMapper = mock()
 
     private val sut = SaveOrderFilterToHistory(
-        featureFlagRepository = featureFlagRepository,
         orderFiltersRepository = orderFiltersRepository,
         getOrderStatusFilterOptions = getOrderStatusFilterOptions,
         getDateRangeFilterOptions = getDateRangeFilterOptions,
@@ -67,17 +63,7 @@ class SaveOrderFilterToHistoryTest : BaseUnitTest() {
     )
 
     @Test
-    fun `given feature flag disabled, when invoked, then nothing is saved`() = testBlocking {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)).thenReturn(false)
-
-        sut()
-
-        verify(filterHistoryRepository, never()).save(any(), any(), any())
-    }
-
-    @Test
     fun `given no filter is selected, when invoked, then nothing is saved`() = testBlocking {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)).thenReturn(true)
         whenever(getOrderStatusFilterOptions.invoke()).thenReturn(
             listOf(OrderStatusOption("processing", "Processing", statusCount = 0, isSelected = false))
         )
@@ -94,7 +80,6 @@ class SaveOrderFilterToHistoryTest : BaseUnitTest() {
 
     @Test
     fun `given a filter is selected, when invoked, then it is saved to history`() = testBlocking {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)).thenReturn(true)
         whenever(getOrderStatusFilterOptions.invoke()).thenReturn(
             listOf(OrderStatusOption("processing", "Processing", statusCount = 0, isSelected = true))
         )
@@ -112,7 +97,6 @@ class SaveOrderFilterToHistoryTest : BaseUnitTest() {
 
     @Test
     fun `given a selected order status with a count, when invoked, then the label ignores the count`() = testBlocking {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)).thenReturn(true)
         whenever(getOrderStatusFilterOptions.invoke()).thenReturn(
             listOf(OrderStatusOption("processing", "Processing", statusCount = 12, isSelected = true))
         )
@@ -201,7 +185,6 @@ class SaveOrderFilterToHistoryTest : BaseUnitTest() {
     }
 
     private suspend fun givenNothingSelected() {
-        whenever(featureFlagRepository.isEnabled(FeatureFlag.FILTER_HISTORY)).thenReturn(true)
         whenever(resourceProvider.getString(any())).thenReturn("")
         whenever(getOrderStatusFilterOptions.invoke()).thenReturn(emptyList())
         whenever(getDateRangeFilterOptions.invoke()).thenReturn(emptyList())

@@ -69,11 +69,8 @@ class BetaFeaturesFragment : Fragment(R.layout.fragment_settings_beta) {
     }
 
     private fun FragmentSettingsBetaBinding.bindJetpackAppPasswordsToggle() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val isJetpackSite = selectedSite.connectionType != SiteConnectionType.ApplicationPasswords
-            jetpackAppPasswordsToggle.isVisible = isJetpackSite &&
-                featureFlagRepository.isEnabled(FeatureFlag.APP_PASSWORDS_FOR_JETPACK_SITES)
-        }
+        jetpackAppPasswordsToggle.isVisible =
+            selectedSite.connectionType != SiteConnectionType.ApplicationPasswords
 
         jetpackAppPasswordsToggle.isChecked = AppPrefs.jetpackAppPasswordsEnabled
         jetpackAppPasswordsToggle.setOnCheckedChangeListener { _, isChecked ->

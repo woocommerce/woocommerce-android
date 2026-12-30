@@ -4,20 +4,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun WooPosExitConfirmationDialog(
@@ -29,27 +27,21 @@ fun WooPosExitConfirmationDialog(
     onDismissRequest: () -> Unit,
     onExit: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
     WooPosDialogWrapper(
+        size = WooPosModalSize.Medium,
+        height = WooPosModalHeight.Hug,
         modifier = modifier,
         isVisible = isVisible,
         dialogBackgroundContentDescription = stringResource(
             id = R.string.woopos_dialog_exit_confirmation_background_content_description
         ),
-        onCloseClick = onDismissRequest,
+        header = WooPosModalHeader.Title(title),
         onDismissRequest = onDismissRequest,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            WooPosText(
-                text = title,
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
             WooPosText(
                 text = message,
                 style = WooPosTypography.BodyLarge,
@@ -58,14 +50,14 @@ fun WooPosExitConfirmationDialog(
             Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
             WooPosButton(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    scope.launch {
-                        onDismissRequest()
-                        delay(300)
-                        onExit()
-                    }
-                },
+                onClick = onExit,
                 text = dismissButtonText
+            )
+            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
+            WooPosTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onDismissRequest,
+                text = stringResource(R.string.cancel)
             )
         }
     }

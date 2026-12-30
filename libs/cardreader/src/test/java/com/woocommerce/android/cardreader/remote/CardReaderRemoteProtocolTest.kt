@@ -34,6 +34,7 @@ class CardReaderRemoteProtocolTest {
         val original = CardReaderRemoteMessage.ConnectAck(
             requestId = "req-2",
             readerSerial = "SN-42",
+            supportsCancelPayment = true,
         )
 
         // WHEN
@@ -148,6 +149,55 @@ class CardReaderRemoteProtocolTest {
 
         // THEN
         assertThat(decoded).isEqualTo(original)
+    }
+
+    @Test
+    fun `given an ErrorMessage with a stripe code, when written and read back, then fields match`() {
+        // GIVEN
+        val original = CardReaderRemoteMessage.ErrorMessage(
+            requestId = "req-6",
+            code = "canceled",
+            description = "TerminalException: canceled",
+            stripeErrorCode = "CANCELED",
+        )
+
+        // WHEN
+        val decoded = roundTrip(original)
+
+        // THEN
+        assertThat(decoded).isEqualTo(original)
+    }
+
+    @Test
+    fun `given an ErrorMessage from an older phone, when read, then the stripe code is null`() {
+        // WHEN
+        val decoded = readRaw(
+            """{"type":"error","requestId":"req-7","code":"collect_failed","description":"boom"}"""
+        ) as CardReaderRemoteMessage.ErrorMessage
+
+        // THEN
+        assertThat(decoded.stripeErrorCode).isNull()
+    }
+
+    @Test
+    fun `given a CancelPayment, when written and read back, then fields match`() {
+        // GIVEN
+        val original = CardReaderRemoteMessage.CancelPayment(requestId = "req-9")
+
+        // WHEN
+        val decoded = roundTrip(original)
+
+        // THEN
+        assertThat(decoded).isEqualTo(original)
+    }
+
+    @Test
+    fun `given a ConnectAck from an older phone, when read, then cancel is not supported`() {
+        // WHEN
+        val decoded = readRaw("""{"type":"connect_ack","requestId":"req-2","readerSerial":"SN-42"}""")
+
+        // THEN
+        assertThat((decoded as CardReaderRemoteMessage.ConnectAck).supportsCancelPayment).isFalse()
     }
 
     private fun roundTrip(msg: CardReaderRemoteMessage): CardReaderRemoteMessage {

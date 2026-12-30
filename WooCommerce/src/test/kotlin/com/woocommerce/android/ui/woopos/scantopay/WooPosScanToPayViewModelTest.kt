@@ -10,6 +10,8 @@ import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.home.ChildToParentEvent
 import com.woocommerce.android.ui.woopos.home.ParentToChildrenEvent.OrderSuccessfullyPaid.PaymentMethod
 import com.woocommerce.android.ui.woopos.home.WooPosChildrenToParentEventSender
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
+import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock.PaymentActivity
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCheckoutFromScanToPay
@@ -20,6 +22,7 @@ import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosPaymentSuccessProperties
 import com.woocommerce.android.ui.woopos.util.format.WooPosFormatPrice
 import com.woocommerce.android.viewmodel.ResourceProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.check
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -73,8 +77,11 @@ class WooPosScanToPayViewModelTest {
         whenever(priceFormat(BigDecimal("42.00"))).thenReturn("$42.00")
     }
 
+    private val autoLock = mock<WooPosAutoLock>()
+
     private fun createViewModel() = WooPosScanToPayViewModel(
         repository = repository,
+        autoLock = autoLock,
         childrenToParentEventSender = childrenToParentEventSender,
         analyticsTracker = tracker,
         resourceProvider = resourceProvider,
@@ -82,6 +89,29 @@ class WooPosScanToPayViewModelTest {
         paymentSuccessProperties = paymentSuccessProperties,
         savedState = SavedStateHandle(mapOf(SCAN_TO_PAY_ROUTE_ORDER_ID_KEY to orderId)),
     )
+
+    @Test
+    fun `given QR preparation is pending, when it fails, then auto-lock stays paused until the failure`() = runTest {
+        // GIVEN
+        val preparing = CompletableDeferred<Result<Unit>>()
+        whenever(repository.promoteOrderToPending(orderId)).doSuspendableAnswer { preparing.await() }
+
+        // WHEN
+        val viewModel = createViewModel()
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isEqualTo(WooPosScanToPayState.Loading)
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Collecting))
+
+        // WHEN
+        preparing.complete(Result.failure(IllegalStateException("Preparation failed")))
+        runCurrent()
+
+        // THEN
+        assertThat(viewModel.state.value).isInstanceOf(WooPosScanToPayState.Failed::class.java)
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Idle))
+    }
 
     @Test
     fun `given promote succeeds and paymentUrl available, when VM initializes, then state ShowingQR`() = runTest {
@@ -105,6 +135,7 @@ class WooPosScanToPayViewModelTest {
         val showing = state as WooPosScanToPayState.ShowingQR
         assertThat(showing.paymentUrl).isEqualTo("https://example.com/pay/abc")
         assertThat(showing.totalText).isEqualTo("Order total: $42.00")
+        verify(autoLock).onPaymentActivityChanged(any(), eq(PaymentActivity.Collecting))
     }
 
     @Test
@@ -350,6 +381,7 @@ class WooPosScanToPayViewModelTest {
         // WHEN
         val viewModel = WooPosScanToPayViewModel(
             repository = repository,
+            autoLock = autoLock,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = tracker,
             resourceProvider = resourceProvider,
@@ -377,6 +409,7 @@ class WooPosScanToPayViewModelTest {
             // GIVEN
             val viewModel = WooPosScanToPayViewModel(
                 repository = repository,
+                autoLock = autoLock,
                 childrenToParentEventSender = childrenToParentEventSender,
                 analyticsTracker = tracker,
                 resourceProvider = resourceProvider,
@@ -403,6 +436,7 @@ class WooPosScanToPayViewModelTest {
         // GIVEN
         val viewModel = WooPosScanToPayViewModel(
             repository = repository,
+            autoLock = autoLock,
             childrenToParentEventSender = childrenToParentEventSender,
             analyticsTracker = tracker,
             resourceProvider = resourceProvider,

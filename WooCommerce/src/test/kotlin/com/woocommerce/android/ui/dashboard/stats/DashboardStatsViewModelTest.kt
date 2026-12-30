@@ -9,9 +9,9 @@ import com.woocommerce.android.tools.NetworkStatus
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.analytics.ranges.StatsTimeRangeSelection
 import com.woocommerce.android.ui.dashboard.DashboardStatsUsageTracksEventEmitter
-import com.woocommerce.android.ui.dashboard.DashboardTransactionLauncher
 import com.woocommerce.android.ui.dashboard.DashboardViewModel
 import com.woocommerce.android.ui.dashboard.DashboardViewModel.RefreshEvent
+import com.woocommerce.android.ui.dashboard.data.AnalyticsOrderDateTypeRepository
 import com.woocommerce.android.ui.dashboard.data.StatsCustomDateRangeDataStore
 import com.woocommerce.android.ui.dashboard.data.StatsRepository
 import com.woocommerce.android.ui.dashboard.domain.DashboardDateRangeFormatter
@@ -23,6 +23,7 @@ import com.woocommerce.android.util.TimezoneProvider
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.commons.stats.StatsTimeRange
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +89,6 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
     }
     private val usageTracksEventEmitter: DashboardStatsUsageTracksEventEmitter = mock()
     private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
-    private val dashboardTransactionLauncher: DashboardTransactionLauncher = mock()
     private val customDateRangeDataStore: StatsCustomDateRangeDataStore = mock {
         on { dateRange } doReturn flowOf(null)
     }
@@ -126,9 +126,8 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             parentViewModel = parentViewModel,
             selectedSite = selectedSite,
             getStats = getStats,
-            statsRepository = statsRepository,
+            orderDateTypeRepository = AnalyticsOrderDateTypeRepository(statsRepository, selectedSite),
             analyticsTrackerWrapper = analyticsTrackerWrapper,
-            dashboardTransactionLauncher = dashboardTransactionLauncher,
             appPrefsWrapper = appPrefsWrapper,
             customDateRangeDataStore = customDateRangeDataStore,
             getSelectedDateRange = getSelectedDateRange,
@@ -481,9 +480,32 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
                     .thenReturn(flowOf(GetStats.LoadStatsResult.VisitorsStatsSuccess(emptyMap(), 0)))
             }
 
-            Assertions.assertThat(viewModel.visitorStatsState.value).isEqualTo(
-                DashboardStatsViewModel.VisitorStatsViewState.Content(emptyMap(), 0)
-            )
+            val state = viewModel.visitorStatsState.value
+                as DashboardStatsViewModel.VisitorStatsViewState.Content
+            Assertions.assertThat(state.stats).isEmpty()
+            Assertions.assertThat(state.totalVisitorCount).isEqualTo(0)
+            Assertions.assertThat(state.statsRangeSelection.selectionType).isEqualTo(DEFAULT_SELECTION_TYPE)
+            Assertions.assertThat(state.isOutdated).isFalse()
+        }
+
+    @Test
+    fun `given identical visitor stats, when range changes, then visitor stats state is emitted again`() =
+        testBlocking {
+            setup {
+                whenever(getStats.invoke(any(), any(), anyOrNull()))
+                    .thenReturn(flowOf(GetStats.LoadStatsResult.VisitorsStatsSuccess(emptyMap(), 0)))
+            }
+            val initialState = viewModel.visitorStatsState.getOrAwaitValue()
+
+            val updatedState = viewModel.visitorStatsState.runAndCaptureValues {
+                viewModel.onRangeChanged(ANY_SELECTION_TYPE)
+            }.last()
+
+            Assertions.assertThat(updatedState)
+                .isInstanceOf(DashboardStatsViewModel.VisitorStatsViewState.Content::class.java)
+            val updatedContent = updatedState as DashboardStatsViewModel.VisitorStatsViewState.Content
+            Assertions.assertThat(updatedContent.statsRangeSelection.selectionType).isEqualTo(ANY_SELECTION_TYPE)
+            Assertions.assertThat(updatedState).isNotEqualTo(initialState)
         }
 
     @Test
@@ -696,5 +718,86 @@ class DashboardStatsViewModelTest : BaseUnitTest() {
             val event = viewModel.event.getOrAwaitValue() as DashboardStatsViewModel.OpenDatePicker
             Assertions.assertThat(event.fromDate).isEqualTo(siteToday)
             Assertions.assertThat(event.toDate).isEqualTo(siteToday)
+        }
+
+    @Test
+    fun `when a different range is selected, then range change is tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(ANY_SELECTION_TYPE)
+
+        verify(analyticsTrackerWrapper).track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to "weeks")
+        )
+    }
+
+    @Test
+    fun `when the current range is selected again, then range change is not tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(DEFAULT_SELECTION_TYPE)
+
+        verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+    }
+
+    @Test
+    fun `given no custom range, when custom tab is selected, then range change is not tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onRangeChanged(StatsTimeRangeSelection.SelectionType.CUSTOM)
+
+        verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+    }
+
+    @Test
+    fun `given a non custom range, when a custom range is confirmed, then range change is tracked`() = testBlocking {
+        setup()
+        viewModel.dateRangeState.observeForever { }
+
+        viewModel.onCustomRangeSelected(StatsTimeRange(Date(1754900000000), Date(1755000000000)))
+
+        verify(analyticsTrackerWrapper).track(
+            AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+            mapOf(AnalyticsTracker.KEY_RANGE to "custom")
+        )
+    }
+
+    @Test
+    fun `given a custom range is selected, when the same custom range is confirmed, then range change is not tracked`() =
+        testBlocking {
+            val customRange = StatsTimeRange(Date(1754900000000), Date(1755000000000))
+            setup {
+                whenever(customDateRangeDataStore.dateRange).thenReturn(flowOf(customRange))
+                whenever(appPrefsWrapper.getActiveStoreStatsTab())
+                    .thenReturn(StatsTimeRangeSelection.SelectionType.CUSTOM.name)
+            }
+            viewModel.dateRangeState.observeForever { }
+
+            viewModel.onCustomRangeSelected(customRange)
+
+            verify(analyticsTrackerWrapper, never()).track(eq(AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE), any())
+        }
+
+    @Test
+    fun `given a custom range is selected, when a different custom range is confirmed, then range change is tracked`() =
+        testBlocking {
+            setup {
+                whenever(customDateRangeDataStore.dateRange)
+                    .thenReturn(flowOf(StatsTimeRange(Date(1754900000000), Date(1755000000000))))
+                whenever(appPrefsWrapper.getActiveStoreStatsTab())
+                    .thenReturn(StatsTimeRangeSelection.SelectionType.CUSTOM.name)
+            }
+            viewModel.dateRangeState.observeForever { }
+
+            viewModel.onCustomRangeSelected(StatsTimeRange(Date(1754900000000), Date(1755100000000)))
+
+            verify(analyticsTrackerWrapper).track(
+                AnalyticsEvent.DASHBOARD_MAIN_STATS_DATE,
+                mapOf(AnalyticsTracker.KEY_RANGE to "custom")
+            )
         }
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.update
 fun WooPosSuccessCheckmark(
     contentDescription: String,
     modifier: Modifier = Modifier,
-    onAnimationStageChanged: (WooPosSuccessCheckmarkAnimationStage) -> Unit = {}
 ) {
     val isInstrumentedTest = remember {
         try {
@@ -56,16 +56,21 @@ fun WooPosSuccessCheckmark(
     val animationStage = animationStateFlow.collectAsState().value
     savedAnimationStage.value = animationStage
 
-    LaunchedEffect(animationStage) {
-        onAnimationStageChanged(animationStage)
-    }
-
+    val circleSize = WooPosStatusIconSize.FullScreen.value
     val size by animateDpAsState(
-        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.CIRCLE) 166.dp else 0.dp,
+        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.CIRCLE) {
+            circleSize
+        } else {
+            0.dp
+        },
         label = "Circle Size"
     )
     val iconSize by animateDpAsState(
-        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.ICON) 72.dp else 0.dp,
+        targetValue = if (animationStage >= WooPosSuccessCheckmarkAnimationStage.ICON) {
+            circleSize * WOO_POS_SUCCESS_CHECK_FRACTION
+        } else {
+            0.dp
+        },
         label = "Icon Size"
     )
 
@@ -100,6 +105,8 @@ private suspend fun startSuccessCheckmarkAnimations(
     stateFlow.update { WooPosSuccessCheckmarkAnimationStage.ICON }
     stateFlow.update { WooPosSuccessCheckmarkAnimationStage.FINISHED }
 }
+
+internal const val WOO_POS_SUCCESS_CHECK_FRACTION = 0.45f
 
 enum class WooPosSuccessCheckmarkAnimationStage {
     INITIAL,

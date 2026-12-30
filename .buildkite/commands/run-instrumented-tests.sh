@@ -1,18 +1,11 @@
 #!/bin/bash -eu
 
-# Check if we can skip this job based on PR changes
-if .buildkite/commands/should-skip-job.sh --job-type validation; then
-  mkdir -p WooCommerce/build/buildkite-test-analytics && touch WooCommerce/build/buildkite-test-analytics/empty.xml
-  exit 0
-fi
-
 "$(dirname "${BASH_SOURCE[0]}")/restore-cache.sh"
 
 echo "--- :rubygems: Setting up Gems"
 install_gems
 
-echo "--- :closed_lock_with_key: Installing Secrets"
-bundle exec fastlane run configure_apply
+"$(dirname "${BASH_SOURCE[0]}")/install-secrets.sh"
 
 echo "--- 🧪 Testing"
 set +e

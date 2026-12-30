@@ -27,7 +27,6 @@ import com.woocommerce.android.ui.orders.filters.model.OrderFilterEvent.ShowFilt
 import com.woocommerce.android.ui.orders.filters.model.OrderFilterOptionUiModel
 import com.woocommerce.android.ui.products.list.ProductListRepository
 import com.woocommerce.android.util.DateUtils
-import com.woocommerce.android.util.FeatureFlagRepository
 import com.woocommerce.android.util.getOrAwaitValue
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import com.woocommerce.android.viewmodel.MultiLiveEvent
@@ -59,7 +58,6 @@ class OrderFilterCategoriesViewModelTest : BaseUnitTest() {
     private val isSalesChannelFilterSupported: IsSalesChannelFilterSupported = mock()
     private val saveOrderFilterToHistory: SaveOrderFilterToHistory = mock()
     private val orderFilterHistoryMapper: OrderFilterHistoryMapper = mock()
-    private val featureFlagRepository: FeatureFlagRepository = mock()
 
     private lateinit var viewModel: OrderFilterCategoriesViewModel
 
@@ -387,8 +385,7 @@ class OrderFilterCategoriesViewModelTest : BaseUnitTest() {
             selectedSite = selectedSite,
             isSalesChannelFilterSupported = isSalesChannelFilterSupported,
             saveOrderFilterToHistory = saveOrderFilterToHistory,
-            orderFilterHistoryMapper = orderFilterHistoryMapper,
-            featureFlagRepository = featureFlagRepository
+            orderFilterHistoryMapper = orderFilterHistoryMapper
         )
     }
 

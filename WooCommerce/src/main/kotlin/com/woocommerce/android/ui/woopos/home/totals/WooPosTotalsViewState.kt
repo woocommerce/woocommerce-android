@@ -5,6 +5,17 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 sealed class WooPosTotalsViewState : Parcelable {
+    val isPaymentInProgress: Boolean
+        get() = when (this) {
+            is Checkout ->
+                tapToPayProgress != null ||
+                    readerStatus is ReaderStatus.Preparing ||
+                    readerStatus is ReaderStatus.CheckingOrder ||
+                    readerStatus is ReaderStatus.ReadyForPayment
+            is PaymentInProgress -> true
+            else -> false
+        }
+
     data object Idle : WooPosTotalsViewState()
 
     data object Loading : WooPosTotalsViewState()
@@ -79,8 +90,6 @@ sealed class WooPosTotalsViewState : Parcelable {
         @Parcelize
         data class Disconnected(
             val title: String,
-            val subtitle: String,
-            val actionButtonLabel: String,
         ) : ReaderStatus()
 
         @Parcelize
@@ -97,6 +106,7 @@ sealed class WooPosTotalsViewState : Parcelable {
         val subtitle: String,
         val retryPaymentButtonLabel: String,
         val isReturnToCheckoutButtonVisible: Boolean = false,
+        val isOutcomeUnknown: Boolean = false,
     ) : WooPosTotalsViewState()
 
     data class Error(val message: String) : WooPosTotalsViewState()

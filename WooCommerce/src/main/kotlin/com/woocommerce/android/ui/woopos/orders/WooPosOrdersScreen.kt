@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.orders
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -36,42 +33,41 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import com.woocommerce.android.R
 import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.ShadowType
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosDialogWrapper
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreen
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosErrorScreenButtonState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosLazyColumn
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailLayout
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailMode
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosListDetailPane
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPaginationErrorIndicator
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInput
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchUIEvent
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosToolbar
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosListDetailMode
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosElevation
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
+import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosStatusIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.rememberRetained
@@ -79,16 +75,18 @@ import com.woocommerce.android.ui.woopos.emailreceipt.EMAIL_RECEIPT_SENT
 import com.woocommerce.android.ui.woopos.home.items.WooPosPaginationState
 import com.woocommerce.android.ui.woopos.home.items.WooPosPullToRefreshState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetails
+import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsPresentation
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsState
 import com.woocommerce.android.ui.woopos.orders.details.WooPosOrderDetailsViewModel
-import com.woocommerce.android.ui.woopos.orders.details.refund.REFUND_REASON_RESULT_KEY
-import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosIssueRefundScreen
+import com.woocommerce.android.ui.woopos.orders.details.refund.CLOSED_REFUND_ORDER_ID_KEY
 import com.woocommerce.android.ui.woopos.orders.details.refund.WooPosRefundDetailsDialog
 import com.woocommerce.android.ui.woopos.orders.list.WooPosOrdersListState
 import com.woocommerce.android.ui.woopos.orders.list.WooPosOrdersListViewModel
 import com.woocommerce.android.ui.woopos.orders.list.WooPosScreenType
+import com.woocommerce.android.ui.woopos.roles.approval.LocalWooPosRequestApproval
+import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
+import com.woocommerce.android.ui.woopos.root.LocalWooPosLocked
 import com.woocommerce.android.ui.woopos.root.navigation.WooPosNavigationEvent
-import com.woocommerce.android.ui.woopos.util.ext.isWooPosPhoneLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -102,9 +100,10 @@ fun WooPosOrdersScreen(
     onNavigationEvent: (WooPosNavigationEvent) -> Unit,
     backStackEntry: NavBackStackEntry,
 ) {
-    val isPhoneLayout = LocalContext.current.isWooPosPhoneLayout()
+    val listDetailMode = wooPosListDetailMode(WooPosListDetailPane.List)
     val listViewModel: WooPosOrdersListViewModel = hiltViewModel()
     val detailViewModel: WooPosOrderDetailsViewModel = hiltViewModel()
+    val requestApproval = LocalWooPosRequestApproval.current
 
     val listState by listViewModel.state.collectAsState()
     val detailState by detailViewModel.state.collectAsState()
@@ -128,92 +127,49 @@ fun WooPosOrdersScreen(
         }
     }
 
-    val refundReasonResult = backStackEntry.savedStateHandle
-        .getStateFlow<String?>(REFUND_REASON_RESULT_KEY, null)
+    val closedRefundOrderId by backStackEntry.savedStateHandle
+        .getStateFlow<Long?>(CLOSED_REFUND_ORDER_ID_KEY, null)
         .collectAsState()
 
-    LaunchedEffect(refundReasonResult.value) {
-        if (refundReasonResult.value != null) {
-            backStackEntry.savedStateHandle.remove<String>(REFUND_REASON_RESULT_KEY)
+    LaunchedEffect(closedRefundOrderId) {
+        closedRefundOrderId?.let { orderId ->
+            detailViewModel.onBackFromIssueRefund(orderId)
+            backStackEntry.savedStateHandle.remove<Long>(CLOSED_REFUND_ORDER_ID_KEY)
         }
     }
 
-    var detailPaneIssueRefundOrderId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var detailPaneIssueRefundInstanceId by rememberSaveable { mutableIntStateOf(0) }
-    var detailPaneIssueRefundDismissRequestToken by rememberSaveable { mutableIntStateOf(0) }
-    var detailPaneIssueRefundHasPendingChanges by rememberSaveable { mutableStateOf(false) }
-    var pendingOrderSelectionAfterRefundDismiss by rememberSaveable { mutableStateOf<Long?>(null) }
-    var pendingOrderSelectionConfirmation by rememberSaveable { mutableStateOf<Long?>(null) }
-    val detailPaneIssueRefundHandler = remember { WooPosDetailPaneIssueRefundHandler() }
     val handleOrdersUIEvent: (WooPosOrdersUIEvent) -> Unit = { event ->
         val issueRefundAction = (event as? WooPosOrdersUIEvent.OrderActionClicked)
             ?.action as? WooPosOrdersState.OrderAction.IssueRefund
-        if (issueRefundAction != null) {
-            listViewModel.onRefundStarted()
-            detailPaneIssueRefundInstanceId += 1
-            detailPaneIssueRefundOrderId = issueRefundAction.orderId
-            detailPaneIssueRefundDismissRequestToken = 0
-            detailPaneIssueRefundHasPendingChanges = false
-            pendingOrderSelectionAfterRefundDismiss = null
-            pendingOrderSelectionConfirmation = null
+        val orderNumber = (detailViewModel.state.value as? WooPosOrderDetailsState.Loaded)?.details?.number
+        if (issueRefundAction != null && orderNumber != null) {
+            requestApproval(WooPosApprovalAction.IssueRefund(orderNumber)) {
+                val details = (detailViewModel.state.value as? WooPosOrderDetailsState.Loaded)?.details
+                val isResumed = backStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED
+                if (isResumed && details?.actions?.contains(issueRefundAction) == true) {
+                    detailViewModel.bindRefundToSession(issueRefundAction.orderId)
+                    onNavigationEvent(WooPosNavigationEvent.OpenIssueRefund(issueRefundAction.orderId))
+                }
+            }
         } else {
             detailViewModel.onUIEvent(event)
         }
     }
 
-    val handleIssueRefundDismissed = {
-        listViewModel.onRefundDismissed()
-        val action = detailPaneIssueRefundHandler.handleIssueRefundDismissed(
-            refundedOrderId = detailPaneIssueRefundOrderId,
-            pendingOrderSelectionAfterRefundDismiss = pendingOrderSelectionAfterRefundDismiss,
-        )
-        detailPaneIssueRefundOrderId = null
-        detailPaneIssueRefundHasPendingChanges = false
-        detailViewModel.onBackFromIssueRefund(action.refundedOrderId)
-        action.orderIdToSelect?.let { orderId ->
-            listViewModel.onOrderSelected(orderId, WooPosScreenType.DualPane)
-        }
-        pendingOrderSelectionAfterRefundDismiss = null
-    }
-
-    val handleIssueRefundDismissRequestRejected = {
-        pendingOrderSelectionAfterRefundDismiss = null
-    }
-
-    val requestRefundDismissBeforeOrderSelection: (Long) -> Unit = { orderId ->
-        pendingOrderSelectionAfterRefundDismiss = orderId
-        detailPaneIssueRefundDismissRequestToken += 1
-    }
-
-    val handleOrderSelected: (Long) -> Unit = if (isPhoneLayout) {
+    val handleOrderSelected: (Long) -> Unit = if (listDetailMode is WooPosListDetailMode.SinglePane) {
         { orderId ->
             listViewModel.onOrderSelected(orderId, WooPosScreenType.SinglePane)
             onNavigationEvent(WooPosNavigationEvent.OpenOrderDetails(orderId))
         }
     } else {
-        { orderId ->
-            val action = detailPaneIssueRefundHandler.handleOrderSelected(
-                orderId = orderId,
-                currentRefundOrderId = detailPaneIssueRefundOrderId,
-                hasPendingChanges = detailPaneIssueRefundHasPendingChanges,
-            )
-            when (action) {
-                is WooPosDetailPaneIssueRefundHandler.OrderSelectionAction.SelectOrder ->
-                    listViewModel.onOrderSelected(action.orderId, WooPosScreenType.DualPane)
-                WooPosDetailPaneIssueRefundHandler.OrderSelectionAction.Ignore -> Unit
-                is WooPosDetailPaneIssueRefundHandler.OrderSelectionAction.ConfirmPendingSelection ->
-                    pendingOrderSelectionConfirmation = action.orderId
-                is WooPosDetailPaneIssueRefundHandler.OrderSelectionAction.RequestRefundDismiss ->
-                    requestRefundDismissBeforeOrderSelection(action.orderId)
-            }
-        }
+        { orderId -> listViewModel.onOrderSelected(orderId, WooPosScreenType.DualPane) }
     }
 
     WooPosOrdersScreen(
         listState = listState,
         detailState = detailState,
         isSingleOrderMode = detailViewModel.isSingleOrderMode,
-        isPhoneLayout = isPhoneLayout,
+        listDetailMode = listDetailMode,
         snackbarHostState = snackbarHostState,
         scrollToTopEvent = listViewModel.scrollToTopEvent,
         onBackClicked = { onNavigationEvent(WooPosNavigationEvent.GoBack) },
@@ -228,22 +184,6 @@ fun WooPosOrdersScreen(
         onUIEvent = handleOrdersUIEvent,
         onRetryDetailLoad = detailViewModel::retryLoadOrder,
         onRefundDetailsDialogDismissed = detailViewModel::onRefundDetailsDialogDismissed,
-        detailPaneIssueRefundOrderId = detailPaneIssueRefundOrderId,
-        detailPaneIssueRefundInstanceId = detailPaneIssueRefundInstanceId,
-        detailPaneIssueRefundDismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-        refundReasonUpdate = refundReasonResult.value,
-        onIssueRefundDismissed = handleIssueRefundDismissed,
-        onIssueRefundPendingChangesChanged = { detailPaneIssueRefundHasPendingChanges = it },
-        onIssueRefundDismissRequestRejected = handleIssueRefundDismissRequestRejected,
-        pendingOrderSelectionConfirmation = pendingOrderSelectionConfirmation,
-        onPendingOrderSelectionConfirmationDismissed = { pendingOrderSelectionConfirmation = null },
-        onPendingOrderSelectionConfirmed = {
-            pendingOrderSelectionConfirmation?.let { orderId ->
-                pendingOrderSelectionConfirmation = null
-                requestRefundDismissBeforeOrderSelection(orderId)
-            }
-        },
-        onNavigationEvent = onNavigationEvent,
     )
 }
 
@@ -251,8 +191,8 @@ fun WooPosOrdersScreen(
 private fun WooPosOrdersScreen(
     listState: WooPosOrdersListState,
     detailState: WooPosOrderDetailsState,
+    listDetailMode: WooPosListDetailMode,
     isSingleOrderMode: Boolean = false,
-    isPhoneLayout: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     scrollToTopEvent: SharedFlow<Unit>,
     onBackClicked: () -> Unit,
@@ -267,44 +207,21 @@ private fun WooPosOrdersScreen(
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
     onRefundDetailsDialogDismissed: () -> Unit,
-    detailPaneIssueRefundOrderId: Long? = null,
-    detailPaneIssueRefundInstanceId: Int = 0,
-    detailPaneIssueRefundDismissRequestToken: Int = 0,
-    refundReasonUpdate: String? = null,
-    onIssueRefundDismissed: () -> Unit = {},
-    onIssueRefundPendingChangesChanged: (Boolean) -> Unit = {},
-    onIssueRefundDismissRequestRejected: () -> Unit = {},
-    pendingOrderSelectionConfirmation: Long? = null,
-    onPendingOrderSelectionConfirmationDismissed: () -> Unit = {},
-    onPendingOrderSelectionConfirmed: () -> Unit = {},
-    onNavigationEvent: (WooPosNavigationEvent) -> Unit = {},
 ) {
-    BackHandler { onBackClicked() }
+    BackHandler(enabled = !LocalWooPosLocked.current) { onBackClicked() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isSingleOrderMode) {
             SingleOrderModeContent(
                 detailState = detailState,
-                detailPaneIssueRefundOrderId = detailPaneIssueRefundOrderId,
-                detailPaneIssueRefundInstanceId = detailPaneIssueRefundInstanceId,
-                detailPaneIssueRefundDismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-                refundReasonUpdate = refundReasonUpdate,
                 onUIEvent = onUIEvent,
                 onRetryDetailLoad = onRetryDetailLoad,
-                onIssueRefundDismissed = onIssueRefundDismissed,
-                onIssueRefundPendingChangesChanged = onIssueRefundPendingChangesChanged,
-                onIssueRefundDismissRequestRejected = onIssueRefundDismissRequestRejected,
-                onNavigationEvent = onNavigationEvent,
             )
         } else {
             OrdersListModeContent(
                 listState = listState,
                 detailState = detailState,
-                isPhoneLayout = isPhoneLayout,
-                detailPaneIssueRefundOrderId = detailPaneIssueRefundOrderId,
-                detailPaneIssueRefundInstanceId = detailPaneIssueRefundInstanceId,
-                detailPaneIssueRefundDismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-                refundReasonUpdate = refundReasonUpdate,
+                listDetailMode = listDetailMode,
                 scrollToTopEvent = scrollToTopEvent,
                 onRefresh = onRefresh,
                 onOrderSelected = onOrderSelected,
@@ -316,10 +233,6 @@ private fun WooPosOrdersScreen(
                 onOrdersLoadingErrorRetryButtonClicked = onOrdersLoadingErrorRetryButtonClicked,
                 onUIEvent = onUIEvent,
                 onRetryDetailLoad = onRetryDetailLoad,
-                onIssueRefundDismissed = onIssueRefundDismissed,
-                onIssueRefundPendingChangesChanged = onIssueRefundPendingChangesChanged,
-                onIssueRefundDismissRequestRejected = onIssueRefundDismissRequestRejected,
-                onNavigationEvent = onNavigationEvent,
             )
         }
 
@@ -337,6 +250,7 @@ private fun WooPosOrdersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .heightIn(min = WOO_POS_ORDERS_TOOLBAR_HEIGHT)
             )
         }
 
@@ -347,12 +261,6 @@ private fun WooPosOrdersScreen(
                 onRefundDetailsDialogDismissed = onRefundDetailsDialogDismissed,
             )
         }
-
-        WooPosDiscardRefundChangesDialog(
-            isVisible = pendingOrderSelectionConfirmation != null,
-            onDismissRequest = onPendingOrderSelectionConfirmationDismissed,
-            onDiscardChanges = onPendingOrderSelectionConfirmed,
-        )
 
         SnackbarHost(
             hostState = snackbarHostState,
@@ -367,58 +275,54 @@ private fun WooPosOrdersScreen(
 @Composable
 private fun SingleOrderModeContent(
     detailState: WooPosOrderDetailsState,
-    detailPaneIssueRefundOrderId: Long?,
-    detailPaneIssueRefundInstanceId: Int,
-    detailPaneIssueRefundDismissRequestToken: Int,
-    refundReasonUpdate: String?,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
-    onIssueRefundDismissed: () -> Unit,
-    onIssueRefundPendingChangesChanged: (Boolean) -> Unit,
-    onIssueRefundDismissRequestRejected: () -> Unit,
-    onNavigationEvent: (WooPosNavigationEvent) -> Unit,
 ) {
-    if (detailPaneIssueRefundOrderId != null) {
-        WooPosIssueRefundScreen(
-            orderId = detailPaneIssueRefundOrderId,
-            onNavigationEvent = onNavigationEvent,
-            refundReasonUpdate = refundReasonUpdate,
-            onDismissed = onIssueRefundDismissed,
-            viewModelKey = "WooPosRefundViewModel:detail-pane:$detailPaneIssueRefundOrderId:" +
-                detailPaneIssueRefundInstanceId,
-            dismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-            onPendingChangesChanged = onIssueRefundPendingChangesChanged,
-            onDismissRequestRejected = onIssueRefundDismissRequestRejected,
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {
-        when (detailState) {
-            is WooPosOrderDetailsState.Loaded -> {
-                SingleOrderDetails(detailState = detailState, onUIEvent = onUIEvent)
-            }
-            is WooPosOrderDetailsState.Loading -> {
-                OrderDetailsLoadingPane(
-                    showOrderNumber = false,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(
-                            start = WooPosSpacing.Medium.value,
-                            end = WooPosSpacing.Medium.value,
-                            bottom = WooPosSpacing.XLarge.value
-                        )
-                )
-            }
-            is WooPosOrderDetailsState.Error -> {
-                OrdersError(
-                    onRetryClicked = onRetryDetailLoad,
-                    modifier = Modifier.statusBarsPadding()
-                )
-            }
-            is WooPosOrderDetailsState.Idle -> {
-                // Nothing to show in single order mode when idle
-            }
+    WooPosListDetailLayout(
+        mode = WooPosListDetailMode.SinglePane(WooPosListDetailPane.Detail),
+        list = {},
+        detail = {
+            SingleOrderModeDetail(
+                detailState = detailState,
+                onUIEvent = onUIEvent,
+                onRetryDetailLoad = onRetryDetailLoad,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SingleOrderModeDetail(
+    detailState: WooPosOrderDetailsState,
+    onUIEvent: (WooPosOrdersUIEvent) -> Unit,
+    onRetryDetailLoad: () -> Unit,
+) {
+    when (detailState) {
+        is WooPosOrderDetailsState.Loaded -> {
+            SingleOrderDetails(detailState = detailState, onUIEvent = onUIEvent)
+        }
+        is WooPosOrderDetailsState.Loading -> {
+            OrderDetailsLoadingPane(
+                showOrderNumber = false,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(
+                        start = WooPosSpacing.Medium.value,
+                        end = WooPosSpacing.Medium.value,
+                        bottom = WooPosSpacing.XLarge.value
+                    )
+            )
+        }
+        is WooPosOrderDetailsState.Error -> {
+            OrderDetailsError(
+                message = detailState.message,
+                onRetryClicked = onRetryDetailLoad,
+                modifier = Modifier.statusBarsPadding()
+            )
+        }
+        is WooPosOrderDetailsState.Idle -> {
+            // Nothing to show in single order mode when idle
         }
     }
 }
@@ -427,11 +331,7 @@ private fun SingleOrderModeContent(
 private fun OrdersListModeContent(
     listState: WooPosOrdersListState,
     detailState: WooPosOrderDetailsState,
-    isPhoneLayout: Boolean,
-    detailPaneIssueRefundOrderId: Long?,
-    detailPaneIssueRefundInstanceId: Int,
-    detailPaneIssueRefundDismissRequestToken: Int,
-    refundReasonUpdate: String?,
+    listDetailMode: WooPosListDetailMode,
     scrollToTopEvent: SharedFlow<Unit>,
     onRefresh: () -> Unit,
     onOrderSelected: (Long) -> Unit,
@@ -443,52 +343,23 @@ private fun OrdersListModeContent(
     onOrdersLoadingErrorRetryButtonClicked: () -> Unit,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
-    onIssueRefundDismissed: () -> Unit,
-    onIssueRefundPendingChangesChanged: (Boolean) -> Unit,
-    onIssueRefundDismissRequestRejected: () -> Unit,
-    onNavigationEvent: (WooPosNavigationEvent) -> Unit,
 ) {
     when (listState) {
         is WooPosOrdersListState.Content -> {
-            if (isPhoneLayout) {
-                OrdersListPane(
-                    state = listState,
-                    isSelectable = false,
-                    scrollToTopEvent = scrollToTopEvent,
-                    onRefresh = onRefresh,
-                    isRefreshing = listState.pullToRefreshState == WooPosPullToRefreshState.Refreshing,
-                    onOrderSelected = onOrderSelected,
-                    onEndOfOrdersListReached = onEndOfOrdersListReached,
-                    onPaginationErrorTryAgain = onPaginationErrorTryAgain,
-                    onSearchEvent = onSearchEvent,
-                    onSearchErrorRetry = onSearchErrorRetry,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceBright)
-                )
-            } else {
-                OrdersListWithDetails(
-                    listContent = listState,
-                    detailState = detailState,
-                    detailPaneIssueRefundOrderId = detailPaneIssueRefundOrderId,
-                    detailPaneIssueRefundInstanceId = detailPaneIssueRefundInstanceId,
-                    detailPaneIssueRefundDismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-                    refundReasonUpdate = refundReasonUpdate,
-                    scrollToTopEvent = scrollToTopEvent,
-                    onRefresh = onRefresh,
-                    onOrderSelected = onOrderSelected,
-                    onEndOfOrdersListReached = onEndOfOrdersListReached,
-                    onPaginationErrorTryAgain = onPaginationErrorTryAgain,
-                    onSearchEvent = onSearchEvent,
-                    onSearchErrorRetry = onSearchErrorRetry,
-                    onUIEvent = onUIEvent,
-                    onRetryDetailLoad = onRetryDetailLoad,
-                    onIssueRefundDismissed = onIssueRefundDismissed,
-                    onIssueRefundPendingChangesChanged = onIssueRefundPendingChangesChanged,
-                    onIssueRefundDismissRequestRejected = onIssueRefundDismissRequestRejected,
-                    onNavigationEvent = onNavigationEvent,
-                )
-            }
+            OrdersListWithDetails(
+                listContent = listState,
+                detailState = detailState,
+                listDetailMode = listDetailMode,
+                scrollToTopEvent = scrollToTopEvent,
+                onRefresh = onRefresh,
+                onOrderSelected = onOrderSelected,
+                onEndOfOrdersListReached = onEndOfOrdersListReached,
+                onPaginationErrorTryAgain = onPaginationErrorTryAgain,
+                onSearchEvent = onSearchEvent,
+                onSearchErrorRetry = onSearchErrorRetry,
+                onUIEvent = onUIEvent,
+                onRetryDetailLoad = onRetryDetailLoad,
+            )
         }
         is WooPosOrdersListState.Empty -> OrdersEmpty(
             onActionClicked = onOrdersEmptyActionClicked,
@@ -499,7 +370,7 @@ private fun OrdersListModeContent(
             modifier = Modifier.statusBarsPadding()
         )
         is WooPosOrdersListState.Loading -> WooPosOrdersLoadingScreen(
-            isPhoneLayout = isPhoneLayout
+            mode = listDetailMode
         )
     }
 }
@@ -530,74 +401,20 @@ private fun OrdersDialogs(
 }
 
 @Composable
-private fun WooPosDiscardRefundChangesDialog(
-    isVisible: Boolean,
-    onDismissRequest: () -> Unit,
-    onDiscardChanges: () -> Unit,
-) {
-    WooPosDialogWrapper(
-        isVisible = isVisible,
-        dialogBackgroundContentDescription = stringResource(
-            R.string.woopos_refund_discard_changes_dialog_background_content_description
-        ),
-        onCloseClick = onDismissRequest,
-        onDismissRequest = onDismissRequest,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            WooPosText(
-                text = stringResource(R.string.woopos_refund_discard_changes_title),
-                style = WooPosTypography.Heading,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosText(
-                text = stringResource(R.string.woopos_refund_discard_changes_message),
-                style = WooPosTypography.BodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.XXXLarge.value))
-
-            WooPosButton(
-                text = stringResource(R.string.woopos_refund_discard_changes_discard),
-                onClick = onDiscardChanges,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
-
-            WooPosOutlinedButton(
-                text = stringResource(R.string.keep_editing),
-                onClick = onDismissRequest,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
 private fun OrderDetailsPane(
     detailState: WooPosOrderDetailsState,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
+    presentation: WooPosOrderDetailsPresentation,
     modifier: Modifier = Modifier,
-    showOrderNumber: Boolean = true,
-    foldPrimaryAction: Boolean = false,
 ) {
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
+    Box(modifier = modifier) {
         when (detailState) {
             is WooPosOrderDetailsState.Loaded -> {
                 WooPosOrderDetails(
                     modifier = Modifier.fillMaxHeight(),
                     details = detailState.details,
-                    showOrderNumber = showOrderNumber,
-                    foldPrimaryAction = foldPrimaryAction,
+                    presentation = presentation,
                     onUIEvent = onUIEvent
                 )
             }
@@ -615,14 +432,10 @@ private fun OrderDetailsPane(
                 )
             }
             is WooPosOrderDetailsState.Error -> {
-                WooPosErrorScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    message = stringResource(id = R.string.woopos_orders_loading_error_title),
-                    reason = detailState.message,
-                    primaryButton = WooPosErrorScreenButtonState(
-                        text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
-                        click = onRetryDetailLoad
-                    )
+                OrderDetailsError(
+                    message = detailState.message,
+                    onRetryClicked = onRetryDetailLoad,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             is WooPosOrderDetailsState.Idle -> {
@@ -642,10 +455,7 @@ private fun OrderDetailsPane(
 private fun OrdersListWithDetails(
     listContent: WooPosOrdersListState.Content,
     detailState: WooPosOrderDetailsState,
-    detailPaneIssueRefundOrderId: Long?,
-    detailPaneIssueRefundInstanceId: Int,
-    detailPaneIssueRefundDismissRequestToken: Int,
-    refundReasonUpdate: String?,
+    listDetailMode: WooPosListDetailMode,
     scrollToTopEvent: SharedFlow<Unit>,
     onRefresh: () -> Unit,
     onOrderSelected: (Long) -> Unit,
@@ -655,28 +465,13 @@ private fun OrdersListWithDetails(
     onSearchErrorRetry: () -> Unit,
     onUIEvent: (WooPosOrdersUIEvent) -> Unit,
     onRetryDetailLoad: () -> Unit,
-    onIssueRefundDismissed: () -> Unit,
-    onIssueRefundPendingChangesChanged: (Boolean) -> Unit,
-    onIssueRefundDismissRequestRejected: () -> Unit,
-    onNavigationEvent: (WooPosNavigationEvent) -> Unit,
 ) {
-    if (detailPaneIssueRefundOrderId != null) {
-        WooPosIssueRefundScreen(
-            orderId = detailPaneIssueRefundOrderId,
-            onNavigationEvent = onNavigationEvent,
-            refundReasonUpdate = refundReasonUpdate,
-            onDismissed = onIssueRefundDismissed,
-            viewModelKey = "WooPosRefundViewModel:detail-pane:$detailPaneIssueRefundOrderId:" +
-                detailPaneIssueRefundInstanceId,
-            dismissRequestToken = detailPaneIssueRefundDismissRequestToken,
-            onPendingChangesChanged = onIssueRefundPendingChangesChanged,
-            onDismissRequestRejected = onIssueRefundDismissRequestRejected,
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {
-        Row(modifier = Modifier.fillMaxSize()) {
+    WooPosListDetailLayout(
+        mode = listDetailMode,
+        list = {
             OrdersListPane(
                 state = listContent,
+                isSelectable = listDetailMode is WooPosListDetailMode.DualPane,
                 scrollToTopEvent = scrollToTopEvent,
                 onRefresh = onRefresh,
                 isRefreshing = listContent.pullToRefreshState == WooPosPullToRefreshState.Refreshing,
@@ -685,20 +480,19 @@ private fun OrdersListWithDetails(
                 onPaginationErrorTryAgain = onPaginationErrorTryAgain,
                 onSearchEvent = onSearchEvent,
                 onSearchErrorRetry = onSearchErrorRetry,
-                modifier = Modifier
-                    .weight(0.3f)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceBright)
+                modifier = Modifier.fillMaxSize()
             )
+        },
+        detail = {
             OrderDetailsPane(
                 detailState = detailState,
                 onUIEvent = onUIEvent,
                 onRetryDetailLoad = onRetryDetailLoad,
-                showOrderNumber = true,
-                modifier = Modifier.weight(0.7f)
+                presentation = WooPosOrderDetailsPresentation.ListDetail,
+                modifier = Modifier.fillMaxSize()
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -710,8 +504,7 @@ private fun SingleOrderDetails(
         detailState = detailState,
         onUIEvent = onUIEvent,
         onRetryDetailLoad = {},
-        showOrderNumber = false,
-        foldPrimaryAction = true,
+        presentation = WooPosOrderDetailsPresentation.SingleOrder,
         modifier = Modifier.fillMaxSize()
     )
 }
@@ -824,12 +617,10 @@ private fun OrdersList(
                 contentAlignment = Alignment.Center
             ) {
                 WooPosErrorScreen(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .imePadding()
-                        .padding(horizontal = WooPosSpacing.XLarge.value),
+                    modifier = Modifier.imePadding(),
                     message = items.title,
                     reason = items.message,
+                    iconSize = WooPosStatusIconSize.Pane.value,
                     primaryButton = WooPosErrorScreenButtonState(
                         text = stringResource(id = R.string.retry),
                         click = onSearchErrorRetry
@@ -1000,6 +791,25 @@ private fun OrdersError(
         modifier = modifier,
         message = stringResource(id = R.string.woopos_orders_loading_error_title),
         reason = stringResource(id = R.string.woopos_orders_loading_error_message),
+        iconSize = WooPosStatusIconSize.Pane.value,
+        primaryButton = WooPosErrorScreenButtonState(
+            text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
+            click = onRetryClicked
+        )
+    )
+}
+
+@Composable
+private fun OrderDetailsError(
+    message: String,
+    onRetryClicked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    WooPosErrorScreen(
+        modifier = modifier,
+        message = stringResource(id = R.string.woopos_order_details_loading_error_title),
+        reason = message,
+        iconSize = WooPosStatusIconSize.Pane.value,
         primaryButton = WooPosErrorScreenButtonState(
             text = stringResource(id = R.string.woopos_orders_loading_error_retry_button),
             click = onRetryClicked
@@ -1056,6 +866,7 @@ fun WooPosOrdersScreenPreview() {
 
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.Loaded(
                     items = listOf(item1, item2)
@@ -1091,6 +902,7 @@ fun WooPosOrdersScreenPreview() {
 fun WooPosOrdersSearchErrorStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.Error(
                     title = "Search error",
@@ -1127,6 +939,7 @@ fun WooPosOrdersSearchErrorStatePreview() {
 fun WooPosOrdersNothingFoundStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Content(
                 items = WooPosOrdersListState.Content.Items.NothingFound(
                     title = "Nothing found",
@@ -1163,6 +976,7 @@ fun WooPosOrdersNothingFoundStatePreview() {
 fun WooPosOrdersEmptyStatePreview() {
     WooPosTheme {
         WooPosOrdersScreen(
+            listDetailMode = WooPosListDetailMode.DualPane,
             listState = WooPosOrdersListState.Empty(
                 pullToRefreshState = WooPosPullToRefreshState.Enabled,
                 searchInputState = WooPosSearchInputState.Closed,

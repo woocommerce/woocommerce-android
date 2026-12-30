@@ -74,6 +74,34 @@ class WPAPIResponseExtTests {
     }
 
     @Test
+    fun `given invalid product id error, when converting, then map the error type`() {
+        val error = WPAPINetworkError(
+            BaseNetworkError(BaseRequest.GenericErrorType.UNKNOWN),
+            "woocommerce_rest_invalid_product_id"
+        )
+        val response = WPAPIResponse.Error<String>(error)
+
+        val result = response.toWooPayload { it.hashCode() }
+
+        assertThat(result.isError).isTrue
+        assertThat(result.error.type).isEqualTo(WooErrorType.INVALID_PRODUCT_ID)
+    }
+
+    @Test
+    fun `given invalid bundle error, when converting, then map it to invalid product id`() {
+        val error = WPAPINetworkError(
+            BaseNetworkError(BaseRequest.GenericErrorType.UNKNOWN),
+            "woocommerce_rest_invalid_bundle"
+        )
+        val response = WPAPIResponse.Error<String>(error)
+
+        val result = response.toWooPayload { it.hashCode() }
+
+        assertThat(result.isError).isTrue
+        assertThat(result.error.type).isEqualTo(WooErrorType.INVALID_PRODUCT_ID)
+    }
+
+    @Test
     fun `given invalid signature error, when converting, then map the error type`() {
         val error = WPAPINetworkError(
             BaseNetworkError(BaseRequest.GenericErrorType.UNKNOWN),
@@ -85,6 +113,20 @@ class WPAPIResponseExtTests {
 
         assertThat(result.isError).isTrue
         assertThat(result.error.type).isEqualTo(WooErrorType.REST_INVALID_SIGNATURE)
+    }
+
+    @Test
+    fun `given an application password rejection, when converting, then keep the rejection flag`() {
+        val error = WPAPINetworkError(
+            BaseNetworkError(BaseRequest.GenericErrorType.UNKNOWN),
+            "custom_plugin_code",
+            isApplicationPasswordRejected = true
+        )
+
+        val wooError = error.toWooError()
+
+        assertThat(wooError.isApplicationPasswordRejected).isTrue
+        assertThat(wooError.apiErrorCode).isEqualTo("custom_plugin_code")
     }
 
     @Test

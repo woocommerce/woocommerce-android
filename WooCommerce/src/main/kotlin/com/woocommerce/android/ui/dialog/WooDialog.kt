@@ -36,7 +36,8 @@ object WooDialog {
         val builder = MaterialAlertDialogBuilder(activity)
             .setCancelable(cancellable)
             .setOnDismissListener { dialog ->
-                // the listener runs from a posted message, so after a rotation a newer dialog may already be shown
+                // the listener runs from a posted message, so after a rotation or a chained dialog
+                // a newer dialog may already be shown
                 if (dialogRef?.get() === dialog) dialogRef?.clear()
                 onDismiss?.invoke()
             }
@@ -47,16 +48,23 @@ object WooDialog {
                 messageId?.let { setMessage(messageId) }
             }
             .apply {
-                positiveButtonId?.let { setPositiveButton(it, posBtnAction) }
+                positiveButtonId?.let { setPositiveButton(it, wrapButtonAction(posBtnAction)) }
             }
             .apply {
-                negativeButtonId?.let { setNegativeButton(negativeButtonId, negBtnAction) }
+                negativeButtonId?.let { setNegativeButton(negativeButtonId, wrapButtonAction(negBtnAction)) }
             }
             .apply {
-                neutralButtonId?.let { setNeutralButton(it, neutBtAction) }
+                neutralButtonId?.let { setNeutralButton(it, wrapButtonAction(neutBtAction)) }
             }
 
         dialogRef = WeakReference(builder.show())
+    }
+
+    private fun wrapButtonAction(action: OnClickListener?) = OnClickListener { dialog, which ->
+        if (dialogRef?.get() === dialog) {
+            dialogRef?.clear()
+            action?.onClick(dialog, which)
+        }
     }
 
     fun onCleared() {

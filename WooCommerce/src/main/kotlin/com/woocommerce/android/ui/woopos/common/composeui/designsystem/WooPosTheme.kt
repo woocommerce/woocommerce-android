@@ -31,12 +31,18 @@ data class CustomColors(
 
     val onSurfaceVariantLowest: Color,
     val onSurfaceVariantHighest: Color,
+    val secondaryText: Color,
+    val textLink: Color,
+    val onSurfaceError: Color,
 
     val infoLowest: Color,
     val onInfoLowest: Color,
 
     val errorLowest: Color,
     val onErrorLowest: Color,
+
+    val alertLowest: Color,
+    val onAlertLowest: Color,
 
     val default: Color,
     val onDefault: Color,
@@ -63,6 +69,9 @@ private object WooPosColors {
     val Black = Color(0xFF000000)
 
     val Amber = Color(0xFFF16618)
+    val Amber0 = Color(0xFFF5ECE6)
+    val Amber20 = Color(0xFFFFB68A)
+    val Amber80 = Color(0xFF543100)
 
     val VividGreen = Color(0xFF1ED15A)
     val ForestGreen = Color(0xFF00A32A)
@@ -160,15 +169,20 @@ private val LightCustomColors = CustomColors(
 
     onSurfaceVariantLowest = WooPosColors.Gray30,
     onSurfaceVariantHighest = WooPosColors.Gray60,
+    secondaryText = WooPosColors.Gray30,
+    textLink = WooPosColors.WooPurple40,
+    onSurfaceError = WooPosColors.WooRed50,
 
     infoLowest = WooPosColors.Blue10,
     errorLowest = WooPosColors.WooRed0,
+    alertLowest = WooPosColors.Amber0,
 
     default = WooPosColors.Gray5,
     onDefault = WooPosColors.Gray100,
 
     onInfoLowest = WooPosColors.Blue80,
     onErrorLowest = WooPosColors.WooRed80,
+    onAlertLowest = WooPosColors.Amber80,
 
     tertiaryIconColor = WooPosColors.WooPurple80
 )
@@ -185,15 +199,20 @@ private val DarkCustomColors = CustomColors(
 
     onSurfaceVariantLowest = WooPosColors.Gray50,
     onSurfaceVariantHighest = WooPosColors.Gray20,
+    secondaryText = WooPosColors.Gray20,
+    textLink = WooPosColors.WooPurple10,
+    onSurfaceError = WooPosColors.WooRed10,
 
     infoLowest = WooPosColors.Blue20,
     errorLowest = WooPosColors.WooRed10,
+    alertLowest = WooPosColors.Amber20,
 
     default = WooPosColors.Gray5,
     onDefault = WooPosColors.Gray100,
 
     onInfoLowest = WooPosColors.Blue80,
     onErrorLowest = WooPosColors.WooRed80,
+    onAlertLowest = WooPosColors.Amber80,
 
     tertiaryIconColor = WooPosColors.WooPurple50
 )

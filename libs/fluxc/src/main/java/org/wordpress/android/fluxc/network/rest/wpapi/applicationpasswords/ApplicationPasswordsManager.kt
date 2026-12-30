@@ -8,17 +8,20 @@ import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
+import org.wordpress.android.fluxc.network.rest.wpapi.toWPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.utils.AppLogWrapper
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.AppLog.T.MAIN
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val UNAUTHORIZED = 401
 private const val CONFLICT = 409
 private const val NOT_FOUND = 404
+private const val LOGIN_REQUEST_PATH = "login"
 
 @Singleton
 internal class ApplicationPasswordsManager @Inject constructor(
@@ -27,11 +30,13 @@ internal class ApplicationPasswordsManager @Inject constructor(
     private val wpApiApplicationPasswordsRestClient: WPApiApplicationPasswordsRestClient,
     private val configuration: ApplicationPasswordsConfiguration,
     private val currentTimeProvider: CurrentTimeProvider,
-    private val appLogWrapper: AppLogWrapper
+    private val appLogWrapper: AppLogWrapper,
+    private val listener: Optional<ApplicationPasswordsListener>
 ) {
     private val mutexLock = Mutex()
     private val validationMutex = Mutex()
     private var lastValidation: CachedValidation? = null
+    private val failedCreations: MutableMap<Int, FailedCreation> = mutableMapOf()
 
     private val applicationName
         get() = configuration.applicationName
@@ -48,61 +53,164 @@ internal class ApplicationPasswordsManager @Inject constructor(
             (!username.isNullOrEmpty() && !password.isNullOrEmpty())
 
     suspend fun getApplicationCredentials(
-        site: SiteModel
+        site: SiteModel,
+        requestPath: String,
+        scenario: ApplicationPasswordGenerationScenario = ApplicationPasswordGenerationScenario.GENERATION
     ): ApplicationPasswordCreationResult = mutexLock.withLock {
-        if (site.isWPCom) return ApplicationPasswordCreationResult.NotSupported(
-            WPAPINetworkError(
+        if (site.isWPCom) {
+            val error = WPAPINetworkError(
                 BaseNetworkError(
                     GenericErrorType.UNKNOWN,
                     "Simple WPCom sites don't support application passwords"
                 )
             )
-        )
+            notifyFeatureUnavailable(site, error, requestPath, scenario)
+            return ApplicationPasswordCreationResult.NotSupported(error)
+        }
         val existingPassword = applicationPasswordsStore.getCredentials(site)
         if (existingPassword != null) {
             return ApplicationPasswordCreationResult.Existing(existingPassword)
         }
 
+        val previousFailure = failedCreations[site.id]
+        val now = nowMillis()
+        previousFailure
+            ?.takeIf { now - it.failedAt in 0 until it.cooldownMs }
+            ?.let {
+                appLogWrapper.d(
+                    MAIN,
+                    "Skipping application password creation, the last attempt failed ${now - it.failedAt} ms ago"
+                )
+                return ApplicationPasswordCreationResult.Failure(it.error)
+            }
+
         val usernamePayload = getOrFetchUsername(site)
-        return if (usernamePayload.isError) {
-            ApplicationPasswordCreationResult.Failure(usernamePayload.error)
-        } else {
-            createApplicationPassword(site, usernamePayload.userName).also {
-                if (it is ApplicationPasswordCreationResult.Created) {
-                    applicationPasswordsStore.saveCredentials(
-                        site,
-                        it.credentials
-                    )
+        return when {
+            usernamePayload.isError -> ApplicationPasswordCreationResult.Failure(usernamePayload.error)
+            else -> createApplicationPassword(site, usernamePayload.userName)
+        }.also { result ->
+            when (result) {
+                is ApplicationPasswordCreationResult.Created -> {
+                    applicationPasswordsStore.saveCredentials(site, result.credentials)
+                    failedCreations.remove(site.id)
+                    notifyPasswordCreated(scenario)
                 }
+
+                is ApplicationPasswordCreationResult.Failure -> {
+                    recordFailure(site, result.error, previousFailure)
+                    notifyPasswordGenerationFailed(result.error, requestPath, scenario)
+                }
+
+                is ApplicationPasswordCreationResult.NotSupported -> {
+                    recordFailure(site, result.originalError, previousFailure)
+                    notifyFeatureUnavailable(site, result.originalError, requestPath, scenario)
+                }
+
+                is ApplicationPasswordCreationResult.Existing -> Unit
             }
         }
     }
 
+    suspend fun ensureApplicationPassword(site: SiteModel): ApplicationPasswordCreationResult {
+        clearCreationCooldown(site)
+        return getApplicationCredentials(site, LOGIN_REQUEST_PATH)
+    }
+
+    private suspend fun clearCreationCooldown(site: SiteModel) {
+        mutexLock.withLock {
+            failedCreations.remove(site.id)
+        }
+    }
+
+    private fun recordFailure(site: SiteModel, error: BaseNetworkError, previousFailure: FailedCreation?) {
+        val cooldownMs = if (previousFailure == null || error.type.isConnectionFailure()) {
+            INITIAL_COOLDOWN_MS
+        } else {
+            minOf(previousFailure.cooldownMs * 2, MAX_COOLDOWN_MS)
+        }
+        failedCreations[site.id] = FailedCreation(error, nowMillis(), cooldownMs)
+    }
+
+    private fun notifyPasswordCreated(scenario: ApplicationPasswordGenerationScenario) {
+        if (listener.isPresent) listener.get().onNewPasswordCreated(scenario)
+    }
+
+    private fun notifyPasswordGenerationFailed(
+        error: BaseNetworkError,
+        path: String,
+        scenario: ApplicationPasswordGenerationScenario
+    ) {
+        if (listener.isPresent) {
+            listener.get().onPasswordGenerationFailed(error.toWPAPINetworkError(), path, scenario)
+        }
+    }
+
+    private fun notifyFeatureUnavailable(
+        site: SiteModel,
+        error: BaseNetworkError,
+        path: String,
+        scenario: ApplicationPasswordGenerationScenario
+    ) {
+        if (listener.isPresent) {
+            listener.get().onFeatureUnavailable(site, error.toWPAPINetworkError(), path, scenario)
+        }
+    }
+
+    private fun GenericErrorType.isConnectionFailure() = this == GenericErrorType.NO_CONNECTION ||
+        this == GenericErrorType.NETWORK_ERROR || this == GenericErrorType.TIMEOUT
+
     /**
-     * Decides whether a 401 received from an API endpoint means the saved application password has to be
-     * replaced. A 401 is not proof of that on its own: plugins reuse the status code for their own
-     * authorization failures, so the credentials are verified against the site before being deleted.
+     * Decides what a 401 received from an API endpoint means for the saved application password. A 401 is not
+     * proof of that on its own: plugins reuse the status code for their own authorization failures, so the
+     * credentials are verified against the site before being deleted.
      *
      * When the check can't be completed we fall back to [supportsApplicationPasswordsGeneration], so that a
      * credential we wouldn't be able to replace is never destroyed on an inconclusive signal.
      */
-    suspend fun shouldRegenerateApplicationPassword(
+    suspend fun evaluateUnauthorizedResponse(
         site: SiteModel,
-        credentials: ApplicationPasswordCredentials
-    ): Boolean = when (checkValidity(site, credentials)) {
-        ApplicationPasswordValidity.VALID -> {
-            appLogWrapper.d(MAIN, "The application password is still valid, the 401 came from the endpoint")
-            false
-        }
+        credentials: ApplicationPasswordCredentials,
+        requestPath: String
+    ): ApplicationPasswordValidity {
+        val outcome = checkValidity(site, credentials)
+        return when (val validity = outcome.validity) {
+            ApplicationPasswordValidity.Valid -> {
+                appLogWrapper.d(MAIN, "The application password is still valid, the 401 came from the endpoint")
+                validity
+            }
 
-        ApplicationPasswordValidity.INVALID -> {
-            appLogWrapper.w(MAIN, "The application password was rejected by the site, it needs to be replaced")
-            true
-        }
+            ApplicationPasswordValidity.Invalid -> {
+                appLogWrapper.w(MAIN, "The application password was rejected by the site, it needs to be replaced")
+                validity
+            }
 
-        ApplicationPasswordValidity.UNKNOWN -> {
-            appLogWrapper.w(MAIN, "Couldn't verify the application password")
-            site.supportsApplicationPasswordsGeneration
+            is ApplicationPasswordValidity.FeatureUnavailable -> {
+                appLogWrapper.w(MAIN, "Application passwords are disabled for this user on the site")
+                // A burst of 401s shares one cached verdict, so only the probe that produced it reports it.
+                if (!outcome.fromCache) {
+                    notifyFeatureUnavailable(
+                        site,
+                        validity.error,
+                        requestPath,
+                        ApplicationPasswordGenerationScenario.REGENERATION
+                    )
+                }
+                validity
+            }
+
+            ApplicationPasswordValidity.Rejected -> {
+                appLogWrapper.w(MAIN, "The site rejected the application password with a plugin error, keeping it")
+                validity
+            }
+
+            ApplicationPasswordValidity.Unknown -> {
+                appLogWrapper.w(MAIN, "Couldn't verify the application password")
+                if (site.supportsApplicationPasswordsGeneration) {
+                    ApplicationPasswordValidity.Invalid
+                } else {
+                    ApplicationPasswordValidity.Unknown
+                }
+            }
         }
     }
 
@@ -118,17 +226,18 @@ internal class ApplicationPasswordsManager @Inject constructor(
     private suspend fun checkValidity(
         site: SiteModel,
         credentials: ApplicationPasswordCredentials
-    ): ApplicationPasswordValidity = validationMutex.withLock {
+    ): ValidationOutcome = validationMutex.withLock {
         val now = nowMillis()
         lastValidation
             ?.takeIf { it.matches(site, credentials) && now - it.checkedAt in 0 until VALIDATION_RESULT_TTL_MS }
             ?.let {
                 appLogWrapper.d(MAIN, "Reusing the application password validity checked moments ago")
-                return@withLock it.validity
+                return@withLock ValidationOutcome(it.validity, fromCache = true)
             }
 
-        wpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, credentials)
-            .also { lastValidation = CachedValidation(site.id, credentials, it, checkedAt = nowMillis()) }
+        val validity = wpApiApplicationPasswordsRestClient.checkApplicationPasswordValidity(site, credentials)
+        lastValidation = CachedValidation(site.id, credentials, validity, checkedAt = nowMillis())
+        ValidationOutcome(validity, fromCache = false)
     }
 
     private fun nowMillis() = currentTimeProvider.currentDate().time
@@ -271,7 +380,7 @@ internal class ApplicationPasswordsManager @Inject constructor(
             when (it) {
                 is ApplicationPasswordDeletionResult.Success -> {
                     appLogWrapper.d(AppLog.T.MAIN, "Application password deleted")
-                    applicationPasswordsStore.deleteCredentials(site)
+                    deleteLocalApplicationPassword(site, credentials)
                     forgetCachedValidity()
                 }
 
@@ -360,8 +469,21 @@ internal class ApplicationPasswordsManager @Inject constructor(
             localSiteId == site.id && this.credentials == credentials
     }
 
+    private data class ValidationOutcome(
+        val validity: ApplicationPasswordValidity,
+        val fromCache: Boolean
+    )
+
+    private data class FailedCreation(
+        val error: BaseNetworkError,
+        val failedAt: Long,
+        val cooldownMs: Long
+    )
+
     companion object {
         private const val VALIDATION_RESULT_TTL_MS = 10_000L
+        private const val INITIAL_COOLDOWN_MS = 10_000L
+        private const val MAX_COOLDOWN_MS = 60 * 60 * 1_000L
         const val APPLICATION_PASSWORDS_DISABLED_ERROR_CODE = "application_passwords_disabled"
         const val APPLICATION_PASSWORDS_DISABLED_USER_ERROR_CODE = "application_passwords_disabled_for_user"
     }

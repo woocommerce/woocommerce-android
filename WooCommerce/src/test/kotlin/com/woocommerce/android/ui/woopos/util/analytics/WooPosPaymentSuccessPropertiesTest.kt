@@ -17,6 +17,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import java.math.BigDecimal
@@ -57,7 +58,7 @@ class WooPosPaymentSuccessPropertiesTest {
     }
 
     @Test
-    fun `given card success, when dispatched, then order properties override stale context and retain reader and gateway`() = runTest {
+    fun `given POS Interac, when dispatched, then both events share final timings and only one carries sale data`() = runTest {
         // GIVEN
         val trackingInfo = CardReaderTrackingInfoImpl().apply {
             setCurrency("USD")
@@ -70,16 +71,13 @@ class WooPosPaymentSuccessPropertiesTest {
         val prefs: AppPrefsWrapper = mock {
             on { getCardReaderPreferredPlugin(any(), any(), any()) }.thenReturn(PluginType.STRIPE_EXTENSION_GATEWAY)
         }
-        val provider = WooPosPaymentsFlowTrackerEventProvider(
-            WooPosAnalyticsTrackingDataKeeper(mock()),
-            properties,
-        )
+        val data = confirmedPaymentTiming()
+        val provider = WooPosPaymentsFlowTrackerEventProvider(data, properties)
         val tracker = PaymentsFlowTracker(wrapper, prefs, selectedSite, trackingInfo, mock(), provider)
         val order = Order.getEmptyOrder(Date(), Date()).copy(id = 123L, total = BigDecimal("42.50"), currency = "EUR")
 
         // WHEN
         tracker.trackPaymentSucceeded(order)
-        tracker.trackInteracPaymentSucceeded()
 
         // THEN
         val events = argumentCaptor<IAnalyticsEvent>()
@@ -98,8 +96,37 @@ class WooPosPaymentSuccessPropertiesTest {
                 "plugin_slug" to "woocommerce-stripe",
             )
         )
-        assertThat(payloads.lastValue).doesNotContainKeys("amount_normalized", "order_id")
+        assertThat(events.lastValue.name).isEqualTo("card_present_collect_interac_payment_success")
+        assertThat(payloads.firstValue).containsAllEntriesOf(
+            mapOf(
+                "pos_time_since_checkout_started_ms" to 30L,
+                "pos_time_since_order_sync_completed_ms" to 20L,
+                "pos_time_since_payment_confirmed_ms" to 10L,
+                "milliseconds_waiting_for_reader_connection" to "22",
+                "milliseconds_from_order_sync_to_reader_ready" to "2"
+            )
+        )
+        assertThat(payloads.lastValue)
+            .isEqualTo(payloads.firstValue - setOf("amount_normalized", "currency", "order_id"))
         assertThat(events.firstValue.siteless).isFalse()
+    }
+
+    @Test
+    fun `given a regular card or no known method, when POS succeeds, then only the generic event is sent`() = runTest {
+        val wrapper = mock<AnalyticsTrackerWrapper>()
+        val trackingInfo = CardReaderTrackingInfoImpl()
+        val provider = WooPosPaymentsFlowTrackerEventProvider(WooPosAnalyticsTrackingDataKeeper(mock()), properties)
+        val tracker = PaymentsFlowTracker(wrapper, mock(), selectedSite, trackingInfo, mock(), provider)
+        val order = Order.getEmptyOrder(Date(), Date()).copy(currency = "CAD", total = BigDecimal.TEN)
+
+        listOf("card", "unknown", null).forEach { method ->
+            trackingInfo.setPaymentMethodType(method)
+            tracker.trackPaymentSucceeded(order)
+        }
+
+        val events = argumentCaptor<IAnalyticsEvent>()
+        verify(wrapper, times(3)).track(events.capture(), any())
+        assertThat(events.allValues.map { it.name }).containsOnly("card_present_collect_payment_success")
     }
 
     @Test
@@ -120,5 +147,22 @@ class WooPosPaymentSuccessPropertiesTest {
         // THEN
         assertThat(first.properties).containsEntry("order_id", 1L).containsEntry("amount_normalized", 1000L)
         assertThat(second.properties).containsEntry("order_id", 2L).containsEntry("amount_normalized", 100L)
+    }
+
+    private fun confirmedPaymentTiming(): WooPosAnalyticsTrackingDataKeeper {
+        val clock = mock<WooPosElapsedTime>()
+        whenever(clock.milliseconds()).thenReturn(10L, 20L, 30L, 40L)
+        return WooPosAnalyticsTrackingDataKeeper(clock).apply {
+            onReaderConnectionChanged(false, 0)
+            startCustomerInteraction(1)
+            orderSyncCompleted(startCheckoutTiming("local_catalog"))
+            orderSyncSuccessTimestamp = 20
+            onReaderConnectionChanged(true, 23)
+            readerReadyForAttemptTimestamp = 25
+            readerReadyForPaymentTimestamp = 25
+            readerReadySignal = WooPosAnalyticsEventConstant.ReaderReadySignal.INPUT_REQUESTED
+            cardTappedTimestamp = 30
+            paymentConfirmed()
+        }
     }
 }

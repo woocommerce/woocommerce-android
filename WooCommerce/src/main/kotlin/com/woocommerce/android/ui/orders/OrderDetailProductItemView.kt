@@ -70,8 +70,4 @@ class OrderDetailProductItemView @JvmOverloads constructor(
         ).also { imageTarget = it }
         target.load(item.uniqueId)
     }
-
-    fun hideProductTotal() {
-        binding.productInfoTotal.isVisible = false
-    }
 }

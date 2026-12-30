@@ -6,7 +6,6 @@
 # WooPosSearchInput exposes a stable resource ID and the hint strings tell
 # which mode it is in:
 #   - Products tab: hint is R.string.woopos_search_products_and_variations
-#     → "Search products and variations"
 #   - Coupons tab:  hint is R.string.woopos_search_coupons
 #     → "Search coupons"
 #
@@ -38,10 +37,13 @@ tags:
     id: "point_of_sale"
     label: "Tap POS tab"
 
+# The first POS visit after a fresh install syncs the catalog, which can take
+# minutes on a store with many products.
 - extendedWaitUntil:
     visible:
       id: "woo_pos_product_item"
-    timeout: 20000
+    timeout: 180000
+    label: "Wait for the catalog to sync"
 
 - runFlow:
     when:

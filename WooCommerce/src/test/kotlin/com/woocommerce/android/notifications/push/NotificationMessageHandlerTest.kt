@@ -78,8 +78,12 @@ class NotificationMessageHandlerTest {
     }
     private val notificationsParser: NotificationsParser = NotificationsParser(jvmBase64Decoder)
     private lateinit var getWooVisibleSites: GetWooVisibleSites
+    private val defaultJetpackSite: SiteModel = mock {
+        on { origin } doReturn SiteModel.ORIGIN_WPCOM_REST
+        on { isJetpackConnected } doReturn true
+    }
     private val selectedSite: SelectedSite = mock {
-        on { exists() }.thenReturn(true)
+        on { getOrNull() } doReturn defaultJetpackSite
     }
 
     private val orderNotificationPayload = NotificationTestUtils.generateTestNewOrderNotificationPayload(
@@ -143,6 +147,15 @@ class NotificationMessageHandlerTest {
         createNotificationMessageHandler(mockNotificationsParser)
     }
 
+    private fun givenApplicationPasswordsSite(): SiteModel {
+        val site = mock<SiteModel> {
+            on { siteId } doReturn 0L
+            on { origin } doReturn SiteModel.ORIGIN_WPAPI
+        }
+        whenever(selectedSite.getOrNull()).thenReturn(site)
+        return site
+    }
+
     @Before
     fun setUp() {
         val visibleSites = listOf(
@@ -176,17 +189,17 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `given site is not selected, when new message received, then do not process the incoming notification`() {
-        doReturn(false).whenever(accountStore).hasAccessToken()
-        doReturn(false).whenever(selectedSite).exists()
+    fun `given site is not selected, when new message received, then do not process the incoming notification`() = runTest {
+        doReturn(null).whenever(selectedSite).getOrNull()
 
-        notificationMessageHandler.onNewMessageReceived(emptyMap())
+        notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
 
+        verify(wooLog).e(eq(WooLog.T.NOTIFICATIONS), eq("User has no site selected!"))
         verifyNoInteractions(notificationBuilder)
     }
 
     @Test
-    fun `when the notification payload data is empty, then do not process the notification`() {
+    fun `when the notification payload data is empty, then do not process the notification`() = runTest {
         notificationMessageHandler.onNewMessageReceived(emptyMap())
 
         verify(wooLog).e(
@@ -216,6 +229,95 @@ class NotificationMessageHandlerTest {
         verifyNoInteractions(dispatcher)
         verifyNoInteractions(notificationBuilder)
     }
+
+    @Test
+    fun `given saved blog id matches, when app passwords push received, then process the notification`() = runTest {
+        val site = givenApplicationPasswordsSite()
+        doReturn(false).whenever(accountStore).hasAccessToken()
+        givenWooDrivenOrderNotification(orderId = 4321L)
+        whenever(pushNotificationRepository.getWooPushRegistration(site)).thenReturn(
+            givenWooPushRegistration(orderNotification.remoteSiteId)
+        )
+
+        notificationMessageHandler.onNewMessageReceived(wooNotificationPayload)
+
+        verify(workManagerScheduler).scheduleOrderUpdate(eq(orderNotification.remoteSiteId), any())
+        verify(notificationBuilder).buildAndDisplayWooNotification(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `given saved blog id differs, when app passwords push received, then skip the notification`() = runTest {
+        val site = givenApplicationPasswordsSite()
+        doReturn(false).whenever(accountStore).hasAccessToken()
+        givenWooDrivenOrderNotification(orderId = 4321L)
+        whenever(pushNotificationRepository.getWooPushRegistration(site)).thenReturn(
+            givenWooPushRegistration(OTHER_SITE_ID)
+        )
+
+        notificationMessageHandler.onNewMessageReceived(wooNotificationPayload)
+
+        verify(workManagerScheduler, never()).scheduleOrderUpdate(any(), any())
+        verifyNoInteractions(notificationBuilder)
+    }
+
+    @Test
+    fun `given no saved blog id and registration exists, when app passwords push received, then process it`() = runTest {
+        val site = givenApplicationPasswordsSite()
+        doReturn(false).whenever(accountStore).hasAccessToken()
+        givenWooDrivenOrderNotification(orderId = 4321L)
+        whenever(pushNotificationRepository.getWooPushRegistration(site)).thenReturn(
+            givenWooPushRegistration(null)
+        )
+
+        notificationMessageHandler.onNewMessageReceived(wooNotificationPayload)
+
+        verify(workManagerScheduler).scheduleOrderUpdate(eq(orderNotification.remoteSiteId), any())
+        verify(notificationBuilder).buildAndDisplayWooNotification(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `given no woo registration, when app passwords push received, then skip the notification`() =
+        runTest {
+            val site = givenApplicationPasswordsSite()
+            doReturn(false).whenever(accountStore).hasAccessToken()
+            givenWooDrivenOrderNotification(orderId = 4321L)
+            whenever(pushNotificationRepository.getWooPushRegistration(site)).thenReturn(null)
+
+            notificationMessageHandler.onNewMessageReceived(wooNotificationPayload)
+
+            verify(workManagerScheduler, never()).scheduleOrderUpdate(any(), any())
+            verifyNoInteractions(notificationBuilder)
+        }
+
+    @Test
+    fun `given app passwords site, when wpcom push received, then skip without checking woo registration`() = runTest {
+        val site = givenApplicationPasswordsSite()
+
+        notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
+
+        verify(wooLog).w(
+            eq(WooLog.T.NOTIFICATIONS),
+            eq("Skipping non-Woo notification for site-credentials login")
+        )
+        verify(pushNotificationRepository, never()).getWooPushRegistration(site)
+        verifyNoInteractions(dispatcher)
+    }
+
+    @Test
+    fun `given app passwords site with wpcom access, when matching woo push received, then process notification`() =
+        runTest {
+            val site = givenApplicationPasswordsSite()
+            givenWooDrivenOrderNotification(orderId = 4321L)
+            whenever(pushNotificationRepository.getWooPushRegistration(site)).thenReturn(
+                givenWooPushRegistration(orderNotification.remoteSiteId)
+            )
+            whenever(getWooVisibleSites.invoke()).thenReturn(emptyList())
+
+            notificationMessageHandler.onNewMessageReceived(wooNotificationPayload)
+
+            verify(dispatcher, atLeastOnce()).dispatch(any())
+            verify(notificationBuilder).buildAndDisplayWooNotification(any(), any(), any(), any(), any())
+        }
 
     @Test
     fun `when the user id does not match, then do not process the notification`() = runTest {
@@ -338,6 +440,15 @@ class NotificationMessageHandlerTest {
         createNotificationMessageHandler(mockParser)
     }
 
+    private fun givenWooPushRegistration(blogId: Long?): PushNotificationPreferences.WooPushRegistrationData =
+        PushNotificationPreferences.WooPushRegistrationData(
+            tokenId = "token-id",
+            token = "token",
+            locale = "en_US",
+            deviceUuid = null,
+            blogId = blogId
+        )
+
     @Test
     fun `given store stock notification, when notification received, then process it as stock`() =
         runTest {
@@ -377,7 +488,7 @@ class NotificationMessageHandlerTest {
         }
 
     @Test
-    fun `when the notification payload is empty then do not process the notification`() {
+    fun `when the notification payload is empty then do not process the notification`() = runTest {
         notificationMessageHandler.onNewMessageReceived(
             mapOf(
                 "type" to "new_order",
@@ -497,7 +608,7 @@ class NotificationMessageHandlerTest {
         }
 
     @Test
-    fun `when an incoming notification is received, then we should update that notification to local cache`() {
+    fun `when an incoming notification is received, then we should update that notification to local cache`() = runTest {
         notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
 
         verify(dispatcher, atLeastOnce()).dispatch(actionCaptor.capture())
@@ -509,7 +620,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when an incoming notification is received, then we should request the notification fetch from api`() {
+    fun `when an incoming notification is received, then we should request the notification fetch from api`() = runTest {
         notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
 
         verify(dispatcher, atLeastOnce()).dispatch(actionCaptor.capture())
@@ -521,7 +632,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when review notifications are received, then do not request all orders diff fetch from api`() {
+    fun `when review notifications are received, then do not request all orders diff fetch from api`() = runTest {
         notificationMessageHandler.onNewMessageReceived(reviewNotificationPayload)
 
         verify(dispatcher, atLeastOnce()).dispatch(actionCaptor.capture())
@@ -533,13 +644,13 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when order notifications are received, then we should request all orders diff fetch from api`() {
+    fun `when order notifications are received, then we should request all orders diff fetch from api`() = runTest {
         notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
         verify(workManagerScheduler).scheduleOrderUpdate(any(), any())
     }
 
     @Test
-    fun `when order and review notifications are received together, then display notification details correctly`() {
+    fun `when order and review notifications are received together, then display notification details correctly`() = runTest {
         notificationMessageHandler.onNewMessageReceived(orderNotificationPayload)
 
         verify(notificationBuilder, atLeastOnce()).buildAndDisplayWooNotification(
@@ -578,7 +689,7 @@ class NotificationMessageHandlerTest {
         )
     }
 
-    private fun verifyGroupedNotificationDisplay(
+    private suspend fun verifyGroupedNotificationDisplay(
         firstPayload: Map<String, String>,
         firstNotification: Notification,
         secondPayload: Map<String, String>,
@@ -624,7 +735,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when two new order notifications are received for the same store, then display correctly`() {
+    fun `when two new order notifications are received for the same store, then display correctly`() = runTest {
         val orderNotificationPayload2 = NotificationTestUtils.generateTestNewOrderNotificationPayload(
             userId = accountModel.userId,
             noteData = TEST_ORDER_NOTE_FULL_DATA_2
@@ -638,7 +749,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when two new review notifications are received for the same store, then display correctly`() {
+    fun `when two new review notifications are received for the same store, then display correctly`() = runTest {
         val reviewNotificationPayload2 = NotificationTestUtils.generateTestNewReviewNotificationPayload(
             userId = accountModel.userId,
             noteData = TEST_REVIEW_NOTE_FULL_DATA_2
@@ -652,7 +763,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when two new order notifications are received for different stores, then display correctly`() {
+    fun `when two new order notifications are received for different stores, then display correctly`() = runTest {
         val orderNotificationPayload2 = NotificationTestUtils.generateTestNewOrderNotificationPayload(
             userId = accountModel.userId,
             noteData = TEST_ORDER_NOTE_FULL_DATA_SITE_2
@@ -666,7 +777,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when two new review notifications are received for different stores, then display correctly`() {
+    fun `when two new review notifications are received for different stores, then display correctly`() = runTest {
         val reviewNotificationPayload2 = NotificationTestUtils.generateTestNewReviewNotificationPayload(
             userId = accountModel.userId,
             noteData = TEST_REVIEW_NOTE_FULL_DATA_SITE_2
@@ -680,7 +791,7 @@ class NotificationMessageHandlerTest {
     }
 
     @Test
-    fun `when more than 5 notifications are received for same store, then display correctly`() {
+    fun `when more than 5 notifications are received for same store, then display correctly`() = runTest {
         // Simulate 5 existing notifications
         val existingNotifications = (0 until 5).map { index ->
             orderNotification
@@ -846,4 +957,8 @@ class NotificationMessageHandlerTest {
         analyticsId = remoteNoteId.takeIf { it != 0L }?.toString(),
         isGroupSummary = isGroupSummary
     )
+
+    private companion object {
+        const val OTHER_SITE_ID = 456L
+    }
 }

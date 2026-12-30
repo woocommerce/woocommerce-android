@@ -4,8 +4,6 @@ import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.extensions.semverCompareTo
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.woopos.common.util.WooPosLogWrapper
-import com.woocommerce.android.util.FeatureFlag
-import com.woocommerce.android.util.FeatureFlagRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
@@ -21,7 +19,6 @@ class WooPosCanBeLaunchedInTab @Inject constructor(
     private val wooCommerceStore: WooCommerceStore,
     private val getWooCorePluginStatus: WooPosGetWooCorePluginStatus,
     private val isFeatureSwitchEnabled: WooPosIsFeatureSwitchEnabled,
-    private val featureFlagRepository: FeatureFlagRepository,
     private val wooPosLog: WooPosLogWrapper,
 ) {
 
@@ -80,8 +77,6 @@ class WooPosCanBeLaunchedInTab @Inject constructor(
         val supportedCurrencies = WooPosSupportedCountries.currenciesFor(siteSettings.countryCode)
 
         if (supportedCurrencies.isEmpty()) {
-            if (featureFlagRepository.isEnabled(FeatureFlag.WOO_POS_ALL_COUNTRIES)) return null
-
             // Stored settings can be stale, so only a country confirmed by a fetch drops the cached positive.
             return notLaunchable(
                 siteId = site.id,

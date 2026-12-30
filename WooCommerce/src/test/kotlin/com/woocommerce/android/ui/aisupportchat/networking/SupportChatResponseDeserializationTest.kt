@@ -37,7 +37,7 @@ class SupportChatResponseDeserializationTest {
         assertThat(flags.loggedIn).isTrue
         assertThat(flags.branch).isNull()
         assertThat(botContext.sources).hasSize(1)
-        assertThat(botContext.sources[0].url).isEqualTo("https://woocommerce.com/help/orders")
+        assertThat(botContext.sources?.single()?.url).isEqualTo("https://woocommerce.com/help/orders")
     }
 
     @Test
@@ -133,6 +133,32 @@ class SupportChatResponseDeserializationTest {
         assertThat(supportArea.areaType).isEqualTo(SupportAreaType.MOBILE_APP)
         assertThat(supportArea.confidenceLevel).isEqualTo(SupportAreaConfidence.LOW)
         assertThat(supportArea.isHighConfidence).isFalse
+    }
+
+    @Test
+    fun `given null sources in response, when decoded, then message context is still exposed`() {
+        val json = """
+            {
+              "chat_id": 1,
+              "messages": [
+                {
+                  "message_id": 1,
+                  "role": "bot",
+                  "content": "Hi! How can I help?",
+                  "context": {
+                    "sources": null,
+                    "flags": { "forward_to_human_support": false }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val response = gson.fromJson(json, SupportChatResponse::class.java)
+        val context = requireNotNull(response.messages.single().context)
+
+        assertThat(context.sources).isNull()
+        assertThat(context.flags?.forwardToHumanSupport).isFalse
     }
 
     @Test

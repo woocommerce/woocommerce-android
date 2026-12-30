@@ -17,6 +17,7 @@ import com.woocommerce.android.cardreader.connection.event.SoftwareUpdateStatus.
 import com.woocommerce.android.cardreader.payments.CardInteracRefundStatus.RefundStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType
 import com.woocommerce.android.cardreader.payments.CardPaymentStatus.CardPaymentStatusErrorType.Generic
+import com.woocommerce.android.cardreader.payments.CardPaymentStatus.PaymentMethodType
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.tracker.OrderDurationRecorder
@@ -31,6 +32,7 @@ import com.woocommerce.android.ui.payments.receipt.PaymentReceiptHelper
 import com.woocommerce.android.ui.payments.receipt.PaymentReceiptShare
 import com.woocommerce.android.ui.payments.taptopay.TapToPayAvailabilityStatus.Result.NotAvailable
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.PaymentFlowTrackerEvent.CardPresentCollectPaymentSuccess
 import javax.inject.Inject
 
 class PaymentsFlowTracker @Inject constructor(
@@ -41,6 +43,8 @@ class PaymentsFlowTracker @Inject constructor(
     private val paymentReceiptHelper: PaymentReceiptHelper,
     private val eventProvider: PaymentsFlowTrackerEventProvider,
 ) {
+    fun onCardCollected() = eventProvider.onCardCollected()
+
     fun onPaymentCapturing() = eventProvider.onPaymentCapturing()
 
     @VisibleForTesting
@@ -72,6 +76,14 @@ class PaymentsFlowTracker @Inject constructor(
             )
         } else {
             trackerWrapper.track(stat, properties)
+            if (stat is CardPresentCollectPaymentSuccess &&
+                properties["payment_method_type"] == PaymentMethodType.INTERAC_PRESENT.stringRepresentation
+            ) {
+                trackerWrapper.track(
+                    eventProvider.CARD_PRESENT_COLLECT_INTERAC_PAYMENT_SUCCESS,
+                    properties - setOf("amount_normalized", "currency", "order_id")
+                )
+            }
         }
     }
 
@@ -366,9 +378,15 @@ class PaymentsFlowTracker @Inject constructor(
         track(eventProvider.CARD_READER_CONNECTION_SUCCESS)
     }
 
-    fun trackPaymentFailed(errorMessage: String, errorType: CardPaymentStatusErrorType = Generic) {
+    fun trackPaymentFailed(
+        errorMessage: String,
+        errorType: CardPaymentStatusErrorType = Generic,
+        stripeErrorCode: String? = null,
+    ) {
         track(
             eventProvider.CARD_PRESENT_COLLECT_PAYMENT_FAILED,
+            properties = stripeErrorCode?.let { mutableMapOf<String, Any>(KEY_STRIPE_ERROR_CODE to it) }
+                ?: mutableMapOf(),
             errorType = errorType.toString(),
             errorDescription = errorMessage
         )
@@ -664,6 +682,7 @@ class PaymentsFlowTracker @Inject constructor(
     companion object {
         private const val OPTIONAL_UPDATE = "Optional"
         private const val REQUIRED_UPDATE = "Required"
+        private const val KEY_STRIPE_ERROR_CODE = "stripe_error_code"
     }
 }
 

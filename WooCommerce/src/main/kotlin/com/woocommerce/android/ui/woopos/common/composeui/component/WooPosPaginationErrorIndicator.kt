@@ -3,11 +3,13 @@ package com.woocommerce.android.ui.woopos.common.composeui.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -68,12 +70,14 @@ private fun WooPosPaginationErrorIndicatorContent(
         elevation = WooPosElevation.Medium,
         shadowType = ShadowType.Soft,
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier
-                .height(WooPosComponentSize.Large.value)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value)
+                .heightIn(min = WooPosComponentSize.Large.value)
+                .fillMaxWidth()
+                .padding(vertical = WooPosSpacing.Medium.value),
+            horizontalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(WooPosSpacing.Medium.value, Alignment.CenterVertically),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +86,7 @@ private fun WooPosPaginationErrorIndicatorContent(
             ) {
                 if (icon != null) {
                     Box(
-                        modifier = Modifier.size(WooPosComponentSize.Large.value)
+                        modifier = Modifier.width(WooPosComponentSize.Large.value)
                     ) {
                         Icon(
                             modifier = Modifier

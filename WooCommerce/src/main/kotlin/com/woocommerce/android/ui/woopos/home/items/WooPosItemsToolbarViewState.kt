@@ -1,7 +1,6 @@
 package com.woocommerce.android.ui.woopos.home.items
 
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSearchInputState
-import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.variations.WooPosVariationsNavigationData
 
 sealed class WooPosItemsToolbarViewState(
@@ -9,6 +8,9 @@ sealed class WooPosItemsToolbarViewState(
     open val search: SearchState,
     open val backNavigation: Boolean = false,
 ) {
+    val isSearchOpen: Boolean
+        get() = (search as? SearchState.Visible)?.state is WooPosSearchInputState.Open
+
     data class ProductList(
         override val tabs: List<Tab>,
         override val search: SearchState,
@@ -28,15 +30,6 @@ sealed class WooPosItemsToolbarViewState(
     data class VariationList(
         override val tabs: List<Tab>,
         val variableProductData: WooPosVariationsNavigationData,
-    ) : WooPosItemsToolbarViewState(
-        tabs = tabs,
-        search = SearchState.Hidden,
-        backNavigation = true,
-    )
-
-    data class CustomAmountForm(
-        override val tabs: List<Tab>,
-        val editing: WooPosCartItemViewState.CustomAmount? = null,
     ) : WooPosItemsToolbarViewState(
         tabs = tabs,
         search = SearchState.Hidden,

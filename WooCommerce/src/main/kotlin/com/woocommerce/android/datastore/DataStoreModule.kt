@@ -12,6 +12,7 @@ import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.woocommerce.android.datastore.DataStoreType.ANALYTICS_CONFIGURATION
 import com.woocommerce.android.datastore.DataStoreType.ANALYTICS_UI_CACHE
 import com.woocommerce.android.datastore.DataStoreType.COUPONS
+import com.woocommerce.android.datastore.DataStoreType.DASHBOARD_ANALYTICS
 import com.woocommerce.android.datastore.DataStoreType.DASHBOARD_STATS
 import com.woocommerce.android.datastore.DataStoreType.LAST_UPDATE
 import com.woocommerce.android.datastore.DataStoreType.SHIPPING_LABELS_DATA
@@ -100,6 +101,25 @@ class DataStoreModule {
         },
         corruptionHandler = ReplaceFileCorruptionHandler {
             crashLogging.recordEvent("Corrupted data store. DataStore Type: ${DASHBOARD_STATS.name}")
+            CustomDateRange.getDefaultInstance()
+        },
+        scope = CoroutineScope(appCoroutineScope.coroutineContext + Dispatchers.IO),
+        serializer = CustomDateRangeSerializer
+    )
+
+    @Provides
+    @Singleton
+    @DataStoreQualifier(DASHBOARD_ANALYTICS)
+    fun provideDashboardAnalyticsCustomDateRangeDataStore(
+        appContext: Context,
+        crashLogging: CrashLogging,
+        @AppCoroutineScope appCoroutineScope: CoroutineScope
+    ): DataStore<CustomDateRange> = DataStoreFactory.create(
+        produceFile = {
+            appContext.preferencesDataStoreFile("dashboard_analytics_custom_date_range_configuration")
+        },
+        corruptionHandler = ReplaceFileCorruptionHandler {
+            crashLogging.recordEvent("Corrupted data store. DataStore Type: ${DASHBOARD_ANALYTICS.name}")
             CustomDateRange.getDefaultInstance()
         },
         scope = CoroutineScope(appCoroutineScope.coroutineContext + Dispatchers.IO),

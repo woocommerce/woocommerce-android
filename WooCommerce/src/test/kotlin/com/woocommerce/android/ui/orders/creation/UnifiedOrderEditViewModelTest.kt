@@ -43,6 +43,7 @@ import com.woocommerce.android.ui.orders.creation.taxes.rates.GetTaxRatePercenta
 import com.woocommerce.android.ui.orders.creation.taxes.rates.setting.GetAutoTaxRateSetting
 import com.woocommerce.android.ui.orders.creation.totals.OrderCreateEditTotalsHelper
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
+import com.woocommerce.android.ui.payments.cardreader.payment.CardReaderPaymentOrderFetchChecker
 import com.woocommerce.android.ui.products.GetUnsupportedParentRestriction
 import com.woocommerce.android.ui.products.OrderCreationProductRestrictions
 import com.woocommerce.android.ui.products.ParameterRepository
@@ -113,9 +114,11 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
     private lateinit var getShippingMethodsWithOtherValue: GetShippingMethodsWithOtherValue
     protected lateinit var feedbackRepository: FeedbackRepository
     protected lateinit var fetchProductByIdentifier: FetchProductByIdentifier
-    private lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
+    protected lateinit var wooPosSurveysNotificationScheduler: WooPosSurveysNotificationScheduler
     protected lateinit var isCurrencyQueryParamSupported: IsCurrencyQueryParamSupported
     protected lateinit var isStoreCurrencyMatch: IsStoreCurrencyMatch
+    protected lateinit var getDeletedOrderItems: GetDeletedOrderItems
+    protected val orderFetchChecker: CardReaderPaymentOrderFetchChecker = mock()
 
     protected val defaultOrderValue = Order.getEmptyOrder(Date(), Date()).copy(id = 123)
 
@@ -243,6 +246,7 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
         wooPosSurveysNotificationScheduler = mock()
         isCurrencyQueryParamSupported = mock()
         isStoreCurrencyMatch = mock()
+        getDeletedOrderItems = mock()
         // Only consulted when the screen was opened with an order currency, so stubbing it otherwise
         // would trip the strict stubbing check.
         if (orderCurrency != null) {
@@ -644,6 +648,33 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
 
         assertFalse(isUpdatingOrderDraft[0])
         assertTrue(isUpdatingOrderDraft[1])
+    }
+
+    @Test
+    fun `when a hardware barcode is scanned, then camera scan success is not tracked`() = testBlocking {
+        // GIVEN
+        createSut()
+
+        // WHEN
+        sut.onHardwareBarcodeScanned(CodeScannerStatus.Success("12345", BarcodeFormat.FormatUPCA))
+
+        // THEN
+        verify(fetchProductByIdentifier).invoke("12345", BarcodeFormat.FormatUPCA)
+        verify(barcodeScanningTracker, never()).trackSuccess(any())
+    }
+
+    @Test
+    fun `given a scan is in progress, when a hardware barcode is scanned, then it is ignored`() = testBlocking {
+        // GIVEN
+        createSut()
+        sut.onHardwareBarcodeScanned(CodeScannerStatus.Success("12345", BarcodeFormat.FormatUPCA))
+
+        // WHEN
+        sut.onHardwareBarcodeScanned(CodeScannerStatus.Success("67890", BarcodeFormat.FormatUPCA))
+
+        // THEN
+        verify(fetchProductByIdentifier).invoke("12345", BarcodeFormat.FormatUPCA)
+        verify(fetchProductByIdentifier, never()).invoke("67890", BarcodeFormat.FormatUPCA)
     }
 
     @Test
@@ -2363,6 +2394,8 @@ abstract class UnifiedOrderEditViewModelTest : BaseUnitTest() {
             wooPosSurveysNotificationScheduler = wooPosSurveysNotificationScheduler,
             isCurrencyQueryParamSupported = isCurrencyQueryParamSupported,
             isStoreCurrencyMatch = isStoreCurrencyMatch,
+            getDeletedOrderItems = getDeletedOrderItems,
+            orderFetchChecker = orderFetchChecker,
         )
     }
 

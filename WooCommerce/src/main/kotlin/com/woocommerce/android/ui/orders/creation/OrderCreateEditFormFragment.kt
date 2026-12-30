@@ -52,6 +52,8 @@ import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.model.Address
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.barcodescanner.BarcodeScanningFragment
+import com.woocommerce.android.ui.barcodescanner.HardwareBarcodeScanner
+import com.woocommerce.android.ui.barcodescanner.listenForHardwareBarcodes
 import com.woocommerce.android.ui.base.BaseFragment
 import com.woocommerce.android.ui.base.UIMessageResolver
 import com.woocommerce.android.ui.compose.component.FeedbackDialog
@@ -132,11 +134,15 @@ class OrderCreateEditFormFragment :
     lateinit var uiMessageResolver: UIMessageResolver
 
     @Inject
+    lateinit var hardwareBarcodeScanner: HardwareBarcodeScanner
+
+    @Inject
     lateinit var uiHelper: OrderCreateEditFormAddInfoButtonsStatusHelper
 
     private var createOrderMenuItem: MenuItem? = null
     private var progressDialog: CustomProgressDialog? = null
     private var orderUpdateFailureSnackBar: Snackbar? = null
+    private var deletedProductsSnackBar: Snackbar? = null
 
     private val args: OrderCreateEditFormFragmentArgs by navArgs()
 
@@ -245,6 +251,7 @@ class OrderCreateEditFormFragment :
         super.onPause()
         progressDialog?.dismiss()
         orderUpdateFailureSnackBar?.dismiss()
+        deletedProductsSnackBar?.dismiss()
     }
 
     override fun onDestroy() {
@@ -1181,6 +1188,11 @@ class OrderCreateEditFormFragment :
         handleResult<CodeScannerStatus>(BarcodeScanningFragment.KEY_BARCODE_SCANNING_SCAN_STATUS) { status ->
             viewModel.handleBarcodeScannedStatus(status)
         }
+        listenForHardwareBarcodes(
+            hardwareBarcodeScanner = hardwareBarcodeScanner,
+            source = ScanningSource.ORDER_CREATION,
+            onBarcodeScanned = viewModel::onHardwareBarcodeScanned,
+        )
         handleResult<EditProductConfigurationResult>(
             ProductConfigurationFragment.PRODUCT_CONFIGURATION_EDITED_RESULT
         ) { result ->
@@ -1211,6 +1223,15 @@ class OrderCreateEditFormFragment :
             is OpenBarcodeScanningFragment -> navigateToBarcodeScanning()
             is VMKilledWhenScanningInProgress -> ToastUtils.showToast(context, event.message)
             is OnCouponRejectedByBackend -> uiMessageResolver.getSnack(stringResId = event.message).show()
+            is OnDeletedProductsRemoved -> {
+                deletedProductsSnackBar = uiMessageResolver.getIndefiniteActionSnack(
+                    // Passed as an argument, so a product name containing % isn't read as a format specifier
+                    message = "%s",
+                    event.message,
+                    actionText = getString(R.string.dismiss),
+                    actionListener = {}
+                ).also { it.show() }
+            }
             is OnTotalsSectionHeightChanged -> updateScrollViewPadding(binding, event.newHeight)
             is OnSelectedProductsSyncRequested -> syncSelectedProducts()
             is ShowCustomAmountBottomSheet -> displayCustomAmountTypeBottomSheet()
