@@ -41,6 +41,7 @@ Configured in [`.mcp.json`](../.mcp.json).
 | [Claude Review Recommendation](../.github/workflows/claude-review-recommendation.yml) | Labels a PR `review: recommended` or `review: optional` | Runs on every PR push | Automatic | Woo Mobile | CI |
 | [Claude Build Analysis](../.buildkite/claude-analysis.yml) | Explains a failing Buildkite build in the build annotations and links them from a PR comment | Runs when a build fails | Automatic | Woo Mobile | CI |
 | [Buildkite job selection](../.buildkite/shared-pipeline-vars) | Uses `buildkite_diff_base` to skip unrelated checks on PRs and trunk pushes | Runs at pipeline upload | Automatic | Apps Infrastructure | CI |
+| [Release credential scan](../.buildkite/shipped-secrets) | Checks phone and Wear OS bundles before Google Play and signed APKs before GitHub | Beta and production builds | Automatic | Apps Infrastructure | CI |
 
 ## Configuration
 

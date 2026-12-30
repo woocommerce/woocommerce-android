@@ -945,6 +945,7 @@ platform :android do
       UI.message("Bundle ready: #{artifact_final_path}")
     end
 
+    scan_release_package(app, artifact_final_path)
     annotate_sentry_mapping_uuid(app: app, aab_file: artifact_final_path)
 
     artifact_final_path
@@ -1399,6 +1400,7 @@ platform :android do
     )
 
     aab_file_path = File.join(PROJECT_ROOT_FOLDER, 'artifacts', aab_file_name(app, version))
+    scan_release_package(app, universal_apk_path)
     release_assets = [universal_apk_path, aab_file_path].compact
 
     create_github_release(
@@ -1445,6 +1447,13 @@ platform :android do
   def get_app_param!(options)
     validate_app_param!(options[:app])
     options[:app]
+  end
+
+  def scan_release_package(app, path)
+    toolkit = ENV.fetch('A8C_CI_TOOLKIT_PLUGIN_DIR', nil)
+    scanner = toolkit ? File.join(toolkit, 'bin', 'scan_shipped_secrets') : 'scan_shipped_secrets'
+    baseline = File.join(PROJECT_ROOT_FOLDER, '.buildkite', 'shipped-secrets', "#{app}.yml")
+    sh(scanner, '--baseline', baseline, path)
   end
 
   def aab_file_name(app, version)
