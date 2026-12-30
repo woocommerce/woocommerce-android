@@ -6,6 +6,12 @@ internal fun String.sanitizeDisplayIdentifier(): String = filterNot { ch ->
 
 internal fun String.isolateLtr(): String = "\u2066${sanitizeDisplayIdentifier()}\u2069"
 
+/**
+ * Host, non-default port and path of a site URL that `QrLoginPayloadParser` already normalized. The host is
+ * in punycode and the path is percent-encoded, so lookalike and invisible characters show up.
+ */
+internal fun String.toDisplaySiteAddress(): String = substringAfter("://")
+
 private val UNSAFE_DISPLAY_CHARS = setOf(
     '\u061C',
     '\u200E',

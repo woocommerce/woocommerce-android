@@ -57,8 +57,10 @@ class SiteQrLoginFlowTest : BaseUnitTest() {
         val flow = newFlow()
 
         flow.start()
+        val waitingState = flow.state.value as FlowState.WaitingForApproval
         advanceUntilIdle()
 
+        assertThat(waitingState.subtitle).isEqualTo("store.example")
         verify(restClient).scan(ticket.siteUrl, ticket.token)
         val state = flow.state.value as FlowState.Failed
         assertThat(state.reason).isEqualTo(ErrorReason.MatchTimedOut)

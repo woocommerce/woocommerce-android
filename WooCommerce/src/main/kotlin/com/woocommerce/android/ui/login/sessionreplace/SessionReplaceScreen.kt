@@ -160,7 +160,7 @@ private fun WarningIconBadge() {
 }
 
 @Composable
-private fun SessionDetailsCard(details: SessionReplaceAccountDetails) {
+internal fun SessionDetailsCard(details: SessionReplaceAccountDetails) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

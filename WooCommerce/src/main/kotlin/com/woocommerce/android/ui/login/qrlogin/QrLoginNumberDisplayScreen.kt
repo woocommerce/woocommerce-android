@@ -36,6 +36,7 @@ import com.woocommerce.android.R
 import com.woocommerce.android.ui.compose.component.WCTextButton
 import com.woocommerce.android.ui.compose.preview.LightDarkThemePreviews
 import com.woocommerce.android.ui.compose.theme.LegacyWooThemeWithBackground
+import com.woocommerce.android.ui.login.isolateLtr
 import kotlinx.coroutines.delay
 
 /**
@@ -110,7 +111,7 @@ private fun Hero(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(dimensionResource(id = R.dimen.major_75)))
-        // Site flow: badge shows the host normalised by `SiteQrLoginFlow.toDisplayHost` so an
+        // Site flow: badge shows the address from `toDisplaySiteAddress` so an
         // IDN homograph (e.g. `my-stōre.example` vs `xn--my-stre-1za.example`) surfaces in
         // ASCII for the user to spot. wp.com flow: badge shows the user's wordpress.com email
         // so the merchant can confirm which account is about to be authorised.
@@ -148,7 +149,7 @@ private fun SubtitleBadge(subtitle: String) {
             )
     ) {
         Text(
-            text = subtitle,
+            text = subtitle.isolateLtr(),
             style = MaterialTheme.typography.titleMedium,
             color = colorResource(id = R.color.color_primary),
             fontWeight = FontWeight.Bold,

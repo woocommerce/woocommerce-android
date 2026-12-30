@@ -37,6 +37,8 @@ fun QrLoginScannerScreen(
     onNewFrame: (ImageProxy) -> Unit,
     onBindingException: (Exception) -> Unit,
     onPermissionResult: (Boolean) -> Unit,
+    onConfirmStore: () -> Unit,
+    onCancelStore: () -> Unit,
     onCancelNumberMatch: () -> Unit,
     onConfirmSessionReplace: () -> Unit,
     onCancelSessionReplace: () -> Unit,
@@ -62,6 +64,12 @@ fun QrLoginScannerScreen(
         }
 
         when (uiState) {
+            is UiState.ConfirmStore -> QrLoginConfirmStoreScreen(
+                storeAddress = uiState.storeAddress,
+                onConfirm = onConfirmStore,
+                onCancel = onCancelStore,
+                onHelpClicked = onHelpClicked,
+            )
             is UiState.WaitingForApproval -> QrLoginNumberDisplayScreen(
                 subtitleLabelRes = uiState.subtitleLabelRes,
                 subtitle = uiState.subtitle,
@@ -112,7 +120,8 @@ fun QrLoginScannerScreen(
 }
 
 private fun UiState.usesTopBarHelp(): Boolean =
-    this is UiState.WarningSessionReplace ||
+    this is UiState.ConfirmStore ||
+        this is UiState.WarningSessionReplace ||
         this is UiState.SessionReplaceLogoutFailed ||
         this is UiState.Error
 

@@ -118,6 +118,8 @@ class QrLoginScannerFragment : Fragment() {
                     shouldShowRequestPermissionRationale(KEY_CAMERA_PERMISSION)
                 )
             },
+            onConfirmStore = qrLoginViewModel::onConfirmStore,
+            onCancelStore = qrLoginViewModel::onCancelStore,
             onCancelNumberMatch = ::handleCancelNumberMatch,
             onConfirmSessionReplace = qrLoginViewModel::onConfirmSessionReplace,
             onCancelSessionReplace = ::handleCancelSessionReplace,
@@ -204,6 +206,7 @@ class QrLoginScannerFragment : Fragment() {
                     routeToAppLoginCredentials(event.siteUrl, event.username)
                 is QrLoginScannerViewModel.Dispatch.RouteToAppLoginWpComEmail ->
                     routeToAppLoginWpComEmail(event.siteUrl, event.wpComEmail)
+                QrLoginScannerViewModel.Dispatch.Dismiss -> dismiss()
             }
         }
     }
