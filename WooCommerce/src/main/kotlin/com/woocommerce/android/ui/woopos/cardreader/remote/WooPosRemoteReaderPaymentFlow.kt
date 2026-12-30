@@ -56,7 +56,16 @@ class WooPosRemoteReaderPaymentFlow @Inject constructor(
     private suspend fun track(order: Order, result: Result) {
         when (result) {
             Result.Completed -> paymentsFlowTracker.trackPaymentSucceeded(order)
-            is Result.Failed -> paymentsFlowTracker.trackPaymentFailed(
+            is Result.Failed -> trackFailedPayment(result)
+        }
+        return result
+    }
+
+    private fun trackFailedPayment(result: Result.Failed) {
+        if (result.errorType == CardPaymentStatusErrorType.Canceled) {
+            paymentsFlowTracker.trackPaymentCancelledOnReader(result.errorDescription)
+        } else {
+            paymentsFlowTracker.trackPaymentFailed(
                 errorMessage = result.errorDescription,
                 errorType = result.errorType,
                 stripeErrorCode = result.stripeErrorCode,

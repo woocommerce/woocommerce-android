@@ -552,6 +552,52 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given payment type WOO_POS, when cancelled on reader, then cancellation tracked instead of failure`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(
+                        PaymentFailed(
+                            CardPaymentStatus.CardPaymentStatusErrorType.Canceled,
+                            null,
+                            "cancelled on the reader"
+                        )
+                    )
+                }
+            }
+            createController(
+                cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, PaymentOrRefund.Payment.PaymentType.WOO_POS)
+            )
+
+            controller.start()
+
+            verify(tracker).trackPaymentCancelledOnReader("cancelled on the reader")
+            verify(tracker, never()).trackPaymentFailed(any(), any(), anyOrNull())
+        }
+
+    @Test
+    fun `given payment type ORDER, when cancelled on reader, then cancellation tracked instead of failure`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(
+                        PaymentFailed(
+                            CardPaymentStatus.CardPaymentStatusErrorType.Canceled,
+                            null,
+                            "cancelled on the reader"
+                        )
+                    )
+                }
+            }
+            createController(cardReaderFlowParam = PaymentOrRefund.Payment(ORDER_ID, ORDER))
+
+            controller.start()
+
+            verify(tracker).trackPaymentCancelledOnReader("cancelled on the reader")
+            verify(tracker, never()).trackPaymentFailed(any(), any(), anyOrNull())
+        }
+
+    @Test
     fun `given payment type ORDER, when start, then store manager channel passed`() =
         testBlocking {
             val captor = argumentCaptor<PaymentInfo>()

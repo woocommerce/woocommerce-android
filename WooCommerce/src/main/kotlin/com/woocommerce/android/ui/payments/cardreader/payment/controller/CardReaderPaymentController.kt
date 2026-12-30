@@ -427,9 +427,17 @@ class CardReaderPaymentController(
 
             is PaymentFailed -> {
                 paymentDataForRetry = paymentStatus.paymentDataForRetry
-                tracker.trackPaymentFailed(paymentStatus.errorMessage, paymentStatus.type)
+                trackFailedPayment(paymentStatus)
                 emitFailedPaymentState(orderId, billingEmail, paymentStatus, amountLabel, onPaymentSucceeded)
             }
+        }
+    }
+
+    private fun trackFailedPayment(paymentStatus: PaymentFailed) {
+        if (paymentStatus.type == CardPaymentStatus.CardPaymentStatusErrorType.Canceled) {
+            tracker.trackPaymentCancelledOnReader(paymentStatus.errorMessage)
+        } else {
+            tracker.trackPaymentFailed(paymentStatus.errorMessage, paymentStatus.type)
         }
     }
 

@@ -120,7 +120,7 @@ class WooPosCardPaymentViewModel @Inject constructor(
                         WooPosEffectiveReaderStatus.Connecting,
                         WooPosEffectiveReaderStatus.Disconnected -> {
                             _state.value = buildReaderDisconnectedState()
-                            cancelPayment()
+                            stopPaymentCollection()
                         }
                     }
                 }
@@ -345,7 +345,7 @@ class WooPosCardPaymentViewModel @Inject constructor(
 
     fun onScreenPaused() {
         if (_state.value is WooPosCardPaymentState.Collecting) {
-            cancelPayment()
+            stopPaymentCollection()
         }
     }
 
@@ -375,13 +375,13 @@ class WooPosCardPaymentViewModel @Inject constructor(
 
     fun onBackClicked() {
         if (isPaymentInFlight()) return
-        cancelPayment()
+        stopPaymentCollection()
         navigateBack()
     }
 
     fun onDismissClicked() {
         if (isPaymentInFlight()) return
-        cancelPayment()
+        stopPaymentCollection()
         navigateBack()
     }
 
@@ -410,13 +410,13 @@ class WooPosCardPaymentViewModel @Inject constructor(
     }
 
     fun onCashPaymentClicked() {
-        cancelPayment()
+        stopPaymentCollection()
         viewModelScope.launch {
             _navigationEvent.emit(WooPosNavigationEvent.NavigateToCashPayment(orderId))
         }
     }
 
-    private fun cancelPayment() {
+    private fun stopPaymentCollection() {
         paymentListenerJob?.cancel()
         paymentListenerJob = null
         controllerEventJob?.cancel()
@@ -425,13 +425,12 @@ class WooPosCardPaymentViewModel @Inject constructor(
         analyticsTrackerJob = null
         remotePaymentJob?.cancel()
         remotePaymentJob = null
-        cardReaderPaymentController?.onBackPressed()
         cardReaderPaymentController?.stop()
         activePaymentMode = null
     }
 
     override fun onCleared() {
-        cancelPayment()
+        stopPaymentCollection()
     }
 
     private enum class PaymentMode {

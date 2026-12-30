@@ -1161,6 +1161,8 @@ class WooPosTotalsViewModelTest {
         whenever(cardReaderFacade.readerStatus).thenReturn(readerStatus)
 
         val mockCardReaderPaymentController: CardReaderPaymentController = mock()
+        whenever(mockCardReaderPaymentController.paymentState)
+            .thenReturn(MutableStateFlow(CardReaderPaymentState.LoadingData {}))
         val factory: WooPosCardReaderPaymentControllerFactory = mock()
         whenever(factory.create(any(), any(), any(), any(), anyOrNull())).thenReturn(mockCardReaderPaymentController)
         createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
@@ -1170,7 +1172,7 @@ class WooPosTotalsViewModelTest {
 
         // THEN
         verify(mockCardReaderPaymentController).stop()
-        verify(mockCardReaderPaymentController).onBackPressed()
+        verify(mockCardReaderPaymentController, never()).onBackPressed()
     }
 
     @Test
@@ -1247,7 +1249,7 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
-    fun `given card collection started, when paid by cash, then card payment is cancelled only once order is paid`() = runTest {
+    fun `given card collection started, when paid by cash, then card payment cancellation is not tracked`() = runTest {
         // GIVEN
         givenCardReaderConnectedAndNetworkAvailable()
         whenever(resourceProvider.getString(R.string.woopos_totals_success_payment_cash, "5.00$"))
@@ -1262,6 +1264,8 @@ class WooPosTotalsViewModelTest {
             )
         )
         val mockCardReaderPaymentController: CardReaderPaymentController = mock()
+        whenever(mockCardReaderPaymentController.paymentState)
+            .thenReturn(MutableStateFlow(CardReaderPaymentState.LoadingData {}))
         val factory: WooPosCardReaderPaymentControllerFactory = mock()
         whenever(factory.create(any(), any(), any(), any(), anyOrNull())).thenReturn(mockCardReaderPaymentController)
         val viewModel = createViewModelAndSetupForSuccessfulOrderCreation(
@@ -1272,15 +1276,11 @@ class WooPosTotalsViewModelTest {
         // WHEN
         viewModel.onUIEvent(WooPosTotalsUIEvent.OnCashPaymentClicked)
 
-        // THEN
-        verify(mockCardReaderPaymentController).stop()
-        verify(mockCardReaderPaymentController, never()).onBackPressed()
-
-        // WHEN
         parentToChildrenEventFlow.value = ParentToChildrenEvent.OrderSuccessfullyPaid(PaymentMethod.CASH)
 
         // THEN
-        verify(mockCardReaderPaymentController, times(1)).onBackPressed()
+        verify(mockCardReaderPaymentController, atLeastOnce()).stop()
+        verify(mockCardReaderPaymentController, never()).onBackPressed()
     }
 
     @Test
@@ -3713,6 +3713,31 @@ class WooPosTotalsViewModelTest {
     }
 
     @Test
+    fun `given TTP card declined, when checkout is left for cart, then built-in reader is disconnected`() = runTest {
+        // GIVEN
+        mockPaymentFailedTexts()
+        val events = MutableStateFlow<ParentToChildrenEvent>(
+            ParentToChildrenEvent.CheckoutClicked(
+                listOf(1L, 2L, 3L).map { WooPosItemsViewModel.ItemClickedData.Product.Simple(id = it) }
+            )
+        )
+        val (_, paymentState) = givenTtpInFlight(parentToChildrenEventFlow = events)
+        advanceUntilIdle()
+        paymentState.value = CardReaderPaymentState.PaymentFailed.BuiltInReaderFailedPayment.NonCancelable(
+            errorType = PaymentFlowError.Declined.InsufficientFunds,
+            onRetry = {},
+        )
+        advanceUntilIdle()
+
+        // WHEN
+        events.value = ParentToChildrenEvent.BackFromCheckoutToCartClicked
+        advanceUntilIdle()
+
+        // THEN
+        verify(builtInReaderConnector).disconnectIfConnected()
+    }
+
+    @Test
     fun `given TTP card declined, when back pressed, then built-in reader is disconnected without new collection`() =
         runTest {
             // GIVEN
@@ -4040,6 +4065,7 @@ class WooPosTotalsViewModelTest {
 
     private suspend fun givenTtpInFlight(
         mockController: CardReaderPaymentController = mock(),
+        parentToChildrenEventFlow: MutableStateFlow<ParentToChildrenEvent>? = null,
     ): Pair<
         WooPosTotalsViewModel,
         MutableStateFlow<CardReaderPaymentOrRefundState>
@@ -4053,7 +4079,14 @@ class WooPosTotalsViewModelTest {
         val factory: WooPosCardReaderPaymentControllerFactory = mock()
         whenever(factory.create(any(), any(), any(), any(), anyOrNull())).thenReturn(mockController)
 
-        val vm = createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+        val vm = if (parentToChildrenEventFlow == null) {
+            createViewModelAndSetupForSuccessfulOrderCreation(controllerFactory = factory)
+        } else {
+            createViewModelAndSetupForSuccessfulOrderCreation(
+                controllerFactory = factory,
+                parentToChildrenEventFlow = parentToChildrenEventFlow,
+            )
+        }
         vm.onUIEvent(WooPosTotalsUIEvent.OnTapToPayClicked)
         return vm to paymentState
     }

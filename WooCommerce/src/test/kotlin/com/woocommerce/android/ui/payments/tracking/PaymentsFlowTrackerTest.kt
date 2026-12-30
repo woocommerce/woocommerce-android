@@ -1325,6 +1325,20 @@ class PaymentsFlowTrackerTest : BaseUnitTest() {
         }
 
     @Test
+    fun `when payment is cancelled on reader, then CARD_PRESENT_COLLECT_PAYMENT_CANCELLED tracked with source`() =
+        testBlocking {
+            paymentsFlowTracker.trackPaymentCancelledOnReader("cancelled on the reader")
+
+            verify(trackerWrapper).track(
+                eq(CARD_PRESENT_COLLECT_PAYMENT_CANCELLED),
+                check { assertThat(it["cancellation_source"]).isEqualTo("card_reader") },
+                any(),
+                anyOrNull(),
+                eq("cancelled on the reader")
+            )
+        }
+
+    @Test
     fun `when user taps collect payment button, then CARD_PRESENT_COLLECT_PAYMENT_TAPPED tracked`() =
         testBlocking {
             paymentsFlowTracker.trackCollectPaymentTapped(VALUE_DEVICE_TYPE_COMPACT)
