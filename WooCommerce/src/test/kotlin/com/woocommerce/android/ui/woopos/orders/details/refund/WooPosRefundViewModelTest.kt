@@ -1383,6 +1383,36 @@ class WooPosRefundViewModelTest {
     }
 
     @Test
+    fun `given PINs are off and the card was refunded but not recorded, when reopening its order, then it is blocked`() =
+        runTest {
+            // GIVEN
+            whenever(ordersDataSource.refreshOrderById(testOrderId)).thenReturn(Result.success(testOrder))
+            whenever(retrieveOrderRefunds.invoke(eq(testOrder), any())).thenReturn(Result.success(emptyList()))
+            whenever(getRefundableItems.invoke(any(), any())).thenReturn(listOf(testRefundableItem))
+            whenever(refundSubmissionProcessor.submit(any())).thenReturn(
+                flowOf(WooPosRefundSubmissionState.Failure("Backend failed", retryBackendNotificationOnly = true))
+            )
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.ContinueToConfirmRefundClicked)
+            viewModel.onUIEvent(WooPosRefundUIEvent.OnRefundConfirmed)
+            advanceUntilIdle()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowDismissed)
+            viewModel.viewModelScope.cancel()
+
+            // WHEN
+            viewModel = createViewModel()
+            viewModel.onUIEvent(WooPosRefundUIEvent.RefundFlowOpened)
+            advanceUntilIdle()
+
+            // THEN
+            val error = viewModel.state.value as WooPosRefundState.Error
+            assertThat(error.message).isEqualTo("The card was refunded, but your store wasn't updated.")
+            assertThat(error.recovery).isEqualTo(WooPosRefundState.Recovery.None)
+        }
+
+    @Test
     fun `given interac refund requires reader connection, when reader connects, then refund resumes`() =
         runTest {
             val refundableItems = listOf(testRefundableItem)

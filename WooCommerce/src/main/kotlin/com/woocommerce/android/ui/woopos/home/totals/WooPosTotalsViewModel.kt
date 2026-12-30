@@ -1002,6 +1002,8 @@ class WooPosTotalsViewModel @Inject constructor(
                     is ParentToChildrenEvent.SettingsEvent,
                     ParentToChildrenEvent.CartParked,
                     is ParentToChildrenEvent.ParkedCartResumed,
+                    is ParentToChildrenEvent.SavingCartBeforeResume,
+                    is ParentToChildrenEvent.ParkedCartWarningShown,
                     is ParentToChildrenEvent.CustomAmountSubmitted -> Unit
                 }
             }

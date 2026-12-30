@@ -55,8 +55,6 @@
     <ID>ForbiddenComment:LoginAnalyticsTracker.kt$LoginAnalyticsTracker$// TODO: Account creation</ID>
     <ID>ForbiddenComment:MainActivity.kt$MainActivity$// TODO: Using deprecated ProgressDialog temporarily - a proper post-login experience will replace this</ID>
     <ID>ForbiddenComment:MainPresenter.kt$MainPresenter$// TODO: Notify the user of the problem</ID>
-    <ID>ForbiddenComment:OrderDetailPaymentInfoView.kt$OrderDetailPaymentInfoView$// TODO: Once the refund by amount is supported again, this condition will need to be updated</ID>
-    <ID>ForbiddenComment:OrderDetailRefundsAdapter.kt$OrderDetailRefundsAdapter.ViewHolder$// TODO: open refund detail screen</ID>
     <ID>ForbiddenComment:ProductDetailFragment.kt$ProductDetailFragment$// TODO: add tracking events here</ID>
     <ID>ForbiddenComment:ProductDetailRepository.kt$ProductDetailRepository$// TODO: add event to track sku availability success</ID>
     <ID>ForbiddenComment:ShippingCarrierRatesViewModel.kt$ShippingCarrierRatesViewModel$// TODO: Once we start supporting countries other than the US, we'll need to verify what currency the shipping labels purchases use</ID>
@@ -68,7 +66,6 @@
     <ID>LongMethod:CreateShippingLabelFragment.kt$CreateShippingLabelFragment$private fun subscribeObservers(binding: FragmentCreateShippingLabelBinding)</ID>
     <ID>LongMethod:CreateShippingLabelViewModel.kt$CreateShippingLabelViewModel$private fun initializeStateMachine()</ID>
     <ID>LongMethod:EditShippingLabelPaymentFragment.kt$EditShippingLabelPaymentFragment$private fun setupObservers(binding: FragmentEditShippingLabelPaymentBinding)</ID>
-    <ID>LongMethod:OrderDetailFragment.kt$OrderDetailFragment$private fun setupObservers(viewModel: OrderDetailViewModel)</ID>
     <ID>LongMethod:OrderNavigator.kt$OrderNavigator$fun navigate(fragment: Fragment, target: OrderNavigationTarget)</ID>
     <ID>LongMethod:Product.kt$fun Product.toDataModel(storedProductModel: WCProductModel? = null): WCProductModel</ID>
     <ID>LongMethod:Product.kt$fun WCProductModel.toAppModel(): Product</ID>
@@ -87,8 +84,6 @@
     <ID>MagicNumber:OfflineStatusBarView.kt$OfflineStatusBarView$2000</ID>
     <ID>MagicNumber:OrderDetailCustomerInfoView.kt$OrderDetailCustomerInfoView$180F</ID>
     <ID>MagicNumber:OrderDetailCustomerInfoView.kt$OrderDetailCustomerInfoView$200</ID>
-    <ID>MagicNumber:OrderDetailShippingLabelsAdapter.kt$OrderDetailShippingLabelsAdapter.ShippingLabelsViewHolder$180F</ID>
-    <ID>MagicNumber:OrderDetailShippingLabelsAdapter.kt$OrderDetailShippingLabelsAdapter.ShippingLabelsViewHolder$200</ID>
     <ID>MagicNumber:OrderListFragment.kt$OrderListFragment$100</ID>
     <ID>MagicNumber:OrderListViewModel.kt$OrderListViewModel$1_000</ID>
     <ID>MagicNumber:ProductImagesNotificationHandler.kt$ProductImagesNotificationHandler$100</ID>
@@ -1752,17 +1747,6 @@
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when no tracking, refund should be unavailable`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when used, refund should be unavailable`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelModelTest.kt$ShippingLabelModelTest$@Test fun `when usps, refund should be unavailable`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is not ready and Shipping plugin is, then isShippingPluginReady is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is ready and Shipping plugin is, then use Shipping plugin`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC legacy shipping is ready, then isShippingPluginReady is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping is active, when order is eligible for shipping label, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when install WCS banner is dismissed, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order has only virtual products, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is eligible for SL and IPP, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is eligible for shipping label, then show shipping banner is true`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when order is not in USD, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given WC shipping not ready, when site is not in the US, then show shipping banner is false`()</ID>
-    <ID>UnitTestNamingRule:ShippingLabelOnboardingRepositoryTest.kt$ShippingLabelOnboardingRepositoryTest$@Test fun `Given both WC legacy and shipping plugins are not ready, then isShippingPluginReady is false`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Displays the refund shipping label view correctly`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Refunds the shipping label correctly`()</ID>
     <ID>UnitTestNamingRule:ShippingLabelRefundViewModelTest.kt$ShippingLabelRefundViewModelTest$@Test fun `Refunds the shipping label results in an error`()</ID>

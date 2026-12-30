@@ -8,4 +8,5 @@
     <item type="id" name="order_shipping_amount_input" />
     <item type="id" name="dashboard_container" />
     <item type="id" name="productDetail_root" />
+    <item type="id" name="orderDetail_root" />
 </resources>

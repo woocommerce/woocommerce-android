@@ -389,6 +389,36 @@ class MainActivityViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given another store is selected, when selecting a store, then switch to it`() {
+        val otherSite = SiteModel().apply { id = 2 }
+        whenever(selectedSite.getSelectedSiteId()).thenReturn(siteModel.id)
+        whenever(siteStore.getSiteByLocalId(otherSite.id)).thenReturn(otherSite)
+
+        assertThat(viewModel.selectStore(otherSite.id)).isTrue()
+
+        verify(selectedSite).set(otherSite)
+    }
+
+    @Test
+    fun `given the store is already selected, when selecting it, then keep it`() {
+        whenever(selectedSite.getSelectedSiteId()).thenReturn(siteModel.id)
+        whenever(siteStore.getSiteByLocalId(siteModel.id)).thenReturn(siteModel)
+
+        assertThat(viewModel.selectStore(siteModel.id)).isTrue()
+
+        verify(selectedSite, never()).set(any())
+    }
+
+    @Test
+    fun `given the selected store no longer exists, when selecting it, then report that it's missing`() {
+        lenient().doReturn(siteModel.id).whenever(selectedSite).getSelectedSiteId()
+
+        assertThat(viewModel.selectStore(siteModel.id)).isFalse()
+
+        verify(selectedSite, never()).set(any())
+    }
+
+    @Test
     fun `given announcement is available on remote, when app is upgraded and announcement is valid, then show announcement`() =
         testBlocking {
             doReturn(

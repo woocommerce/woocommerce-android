@@ -37,6 +37,7 @@ import org.wordpress.android.fluxc.action.WCProductAction.FETCH_SINGLE_PRODUCT_S
 import org.wordpress.android.fluxc.action.WCProductAction.UPDATED_PRODUCT
 import org.wordpress.android.fluxc.action.WCProductAction.UPDATE_PRODUCT_PASSWORD
 import org.wordpress.android.fluxc.generated.WCProductActionBuilder
+import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.metadata.MetadataChanges
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
@@ -84,15 +85,18 @@ class ProductDetailRepository @Inject constructor(
         dispatcher.unregister(this)
     }
 
-    suspend fun fetchAndGetProduct(remoteProductId: Long): Product? {
-        val payload = WCProductStore.FetchSingleProductPayload(selectedSite.get(), remoteProductId)
+    suspend fun fetchAndGetProduct(remoteProductId: Long): Product? =
+        fetchAndGetProduct(selectedSite.get(), remoteProductId)
+
+    suspend fun fetchAndGetProduct(site: SiteModel, remoteProductId: Long): Product? {
+        val payload = WCProductStore.FetchSingleProductPayload(site, remoteProductId)
         val result = productStore.fetchSingleProduct(payload)
 
         if (result.isError) {
             lastFetchProductErrorType = result.error.type
         }
 
-        return getProduct(remoteProductId)
+        return getProduct(site, remoteProductId)
     }
 
     suspend fun fetchAndGetProductAggregate(remoteProductId: Long): ProductAggregate? {
@@ -123,9 +127,15 @@ class ProductDetailRepository @Inject constructor(
      *
      * @return the result of the action as a [Boolean]
      */
-    suspend fun updateProduct(updatedProductAggregate: ProductAggregate): Pair<Boolean, WCProductStore.ProductError?> {
+    suspend fun updateProduct(updatedProductAggregate: ProductAggregate): Pair<Boolean, WCProductStore.ProductError?> =
+        updateProduct(selectedSite.get(), updatedProductAggregate)
+
+    suspend fun updateProduct(
+        site: SiteModel,
+        updatedProductAggregate: ProductAggregate
+    ): Pair<Boolean, WCProductStore.ProductError?> {
         return try {
-            val cachedProduct = getCachedWCProductModel(updatedProductAggregate.remoteId)
+            val cachedProduct = getCachedWCProductModel(site, updatedProductAggregate.remoteId)
             suspendCoroutineWithTimeout<Pair<Boolean, WCProductStore.ProductError?>>(AppConstants.REQUEST_TIMEOUT) {
                 continuationUpdateProduct = it
 
@@ -138,7 +148,7 @@ class ProductDetailRepository @Inject constructor(
                     } ?: emptyList()
                 )
                 val payload = WCProductStore.UpdateProductPayload(
-                    site = selectedSite.get(),
+                    site = site,
                     product = product,
                     metadataChanges = metadataChanges
                 )
@@ -328,10 +338,13 @@ class ProductDetailRepository @Inject constructor(
         return wooResult.model?.map { it.toAppModel() } ?: emptyList()
     }
 
-    private suspend fun getCachedWCProductModel(remoteProductId: Long) =
-        productStore.getProduct(selectedSite.get(), remoteProductId)
+    private suspend fun getCachedWCProductModel(site: SiteModel, remoteProductId: Long) =
+        productStore.getProduct(site, remoteProductId)
 
-    suspend fun getProduct(remoteProductId: Long): Product? = getCachedWCProductModel(remoteProductId)?.toAppModel()
+    suspend fun getProduct(remoteProductId: Long): Product? = getProduct(selectedSite.get(), remoteProductId)
+
+    suspend fun getProduct(site: SiteModel, remoteProductId: Long): Product? =
+        getCachedWCProductModel(site, remoteProductId)?.toAppModel()
 
     suspend fun getProductAggregate(remoteProductId: Long): ProductAggregate? {
         val product = getProduct(remoteProductId) ?: return null

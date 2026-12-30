@@ -17,6 +17,12 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeState.DialogState
 import com.woocommerce.android.ui.woopos.home.WooPosHomeState.ScreenPositionState
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
 import com.woocommerce.android.ui.woopos.home.items.customamount.toEditMode
+import com.woocommerce.android.ui.woopos.parkedcarts.ResumeError
+import com.woocommerce.android.ui.woopos.parkedcarts.ResumeParkedCartException
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResumeParkedCart
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
@@ -25,6 +31,7 @@ import com.woocommerce.android.ui.woopos.util.datastore.WooPosPreferencesReposit
 import com.woocommerce.android.viewmodel.ResourceProvider
 import com.woocommerce.android.viewmodel.getStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,10 +50,14 @@ class WooPosHomeViewModel @Inject constructor(
     private val preferencesRepository: WooPosPreferencesRepository,
     private val autoLock: WooPosAutoLock,
     private val resourceProvider: ResourceProvider,
+    private val parkedCartsRepository: WooPosParkedCartsRepository,
+    private val currentCart: WooPosCurrentCart,
+    private val resumeParkedCart: WooPosResumeParkedCart,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val newTransactionMutex = Mutex()
+    private var resumeJob: Job? = null
 
     private val _state = savedStateHandle.getStateFlow(
         scope = viewModelScope,
@@ -372,27 +383,62 @@ class WooPosHomeViewModel @Inject constructor(
                         showToast(resourceProvider.getString(R.string.woopos_parked_carts_cart_parked))
                     }
 
-                    is ChildToParentEvent.ParkedCartResumed -> {
-                        // The resumed cart is editable, so checkout or a receipt must not stay on screen over it. The
-                        // cart is shown next, which opens the cart sheet on phones and looks the same as products on
-                        // tablets.
-                        startNewTransaction()
-                        _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Cart)
-                        sendEventToChildren(ParentToChildrenEvent.ParkedCartResumed(event.cart))
-                        if (event.cart.missingCouponCodes.isNotEmpty()) {
-                            showToast(
-                                resourceProvider.getString(
-                                    R.string.woopos_parked_carts_missing_coupons,
-                                    event.cart.missingCouponCodes.joinToString(", ")
-                                )
-                            )
-                        }
-                    }
+                    is ChildToParentEvent.ParkedCartResumed -> onParkedCartResumed(event)
 
                     is ChildToParentEvent.SettingsEvent -> Unit
                 }
             }
         }
+    }
+
+    private fun onParkedCartResumed(event: ChildToParentEvent.ParkedCartResumed) {
+        // A second resume while the current cart is still being saved would replace it before it is safe.
+        if (resumeJob?.isActive == true) return
+        resumeJob = viewModelScope.launch {
+            // The resumed cart is editable, so checkout or a receipt must not stay on screen over it. The cart is
+            // shown before any save, so the wait shows on the cart: the sheet on phones, the cart pane on tablets.
+            startNewTransaction()
+            _state.value = _state.value.copy(screenPositionState = ScreenPositionState.Cart)
+            if (event.saveCurrentCartFirst && !saveCurrentCart()) return@launch
+
+            parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.ParkedCartResumed(event.cart))
+            analyticsTracker.track(WooPosAnalyticsEvent.Event.ParkedCartResumed)
+            if (event.cart.missingCouponCodes.isNotEmpty()) {
+                showToast(
+                    resourceProvider.getString(
+                        R.string.woopos_parked_carts_missing_coupons,
+                        event.cart.missingCouponCodes.joinToString(", ")
+                    )
+                )
+            }
+            // The cart is usable while the store is checked; a failure leaves the items and warns instead.
+            viewModelScope.launch { finishResume(event.cartId) }
+        }
+    }
+
+    private suspend fun saveCurrentCart(): Boolean {
+        val request = currentCart.request.value
+        if (request == null || !request.canPark) return true
+        parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = true))
+        if (parkedCartsRepository.park(request, name = null).isFailure) {
+            parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.SavingCartBeforeResume(isSaving = false))
+            parentToChildrenEventSender.sendToChildren(
+                ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.SAVE_FAILED)
+            )
+            return false
+        }
+        analyticsTracker.track(WooPosAnalyticsEvent.Event.CartParked)
+        return true
+    }
+
+    private suspend fun finishResume(cartId: Long) {
+        val error = resumeParkedCart.finish(cartId).exceptionOrNull() ?: return
+        val warning = if ((error as? ResumeParkedCartException)?.error == ResumeError.AlreadyResumed) {
+            WooPosParkedCartWarning.ALREADY_RESUMED
+        } else {
+            WooPosParkedCartWarning.NOT_REMOVED
+        }
+        parentToChildrenEventSender.sendToChildren(ParentToChildrenEvent.ParkedCartWarningShown(warning))
     }
 
     private fun showToast(message: String) {

@@ -20,6 +20,7 @@ fun WooPosDialogActions(
     modifier: Modifier = Modifier,
     primaryAction: WooPosDialogAction,
     secondaryAction: WooPosDialogAction? = null,
+    isLoading: Boolean = false,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -29,6 +30,7 @@ fun WooPosDialogActions(
             modifier = Modifier.fillMaxWidth(),
             text = primaryAction.text,
             contentDescription = primaryAction.contentDescription,
+            state = if (isLoading) WooPosButtonState.LOADING else WooPosButtonState.ENABLED,
             onClick = primaryAction.onClick,
         )
         secondaryAction?.let { action ->
@@ -36,6 +38,7 @@ fun WooPosDialogActions(
                 modifier = Modifier.fillMaxWidth(),
                 text = action.text,
                 contentDescription = action.contentDescription,
+                state = if (isLoading) WooPosButtonState.DISABLED else WooPosButtonState.ENABLED,
                 onClick = action.onClick,
             )
         }
@@ -49,6 +52,18 @@ fun WooPosDialogActionsPreview() {
         WooPosDialogActions(
             primaryAction = WooPosDialogAction(text = "Try again", onClick = {}),
             secondaryAction = WooPosDialogAction(text = "Cancel", onClick = {}),
+        )
+    }
+}
+
+@WooPosPreview
+@Composable
+fun WooPosDialogActionsLoadingPreview() {
+    WooPosTheme {
+        WooPosDialogActions(
+            primaryAction = WooPosDialogAction(text = "Delete", onClick = {}),
+            secondaryAction = WooPosDialogAction(text = "Cancel", onClick = {}),
+            isLoading = true,
         )
     }
 }

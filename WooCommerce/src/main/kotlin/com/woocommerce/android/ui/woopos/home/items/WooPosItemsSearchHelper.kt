@@ -76,6 +76,8 @@ class WooPosItemsSearchHelper @Inject constructor(
                     is ParentToChildrenEvent.ReceiptPrinterConnected -> Unit
                     ParentToChildrenEvent.CartParked -> Unit
                     is ParentToChildrenEvent.ParkedCartResumed -> Unit
+                    is ParentToChildrenEvent.SavingCartBeforeResume -> Unit
+                    is ParentToChildrenEvent.ParkedCartWarningShown -> Unit
                     ParentToChildrenEvent.CreateCouponClicked -> Unit
                     is ParentToChildrenEvent.PrintReceiptFailureActionSelected -> Unit
                     is ParentToChildrenEvent.SettingsEvent -> Unit

@@ -4,6 +4,7 @@ import android.os.Parcelable
 import androidx.compose.runtime.Immutable
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosHeldOrder
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
 import kotlinx.parcelize.Parcelize
 import java.math.BigDecimal
 
@@ -16,6 +17,9 @@ data class WooPosCartState(
     val checkoutButtonState: CheckoutButtonState = CheckoutButtonState.Enabled,
     val isCustomAmountDiscountNotAppliedNoteVisible: Boolean = false,
     val heldOrder: WooPosHeldOrder? = null,
+    /** The current cart is being saved before a saved cart replaces it, so the cart can't be used yet. */
+    val isSavingBeforeResume: Boolean = false,
+    val parkedCartWarning: WooPosParkedCartWarning? = null,
 ) : Parcelable {
     /**
      * Replaces the cart's rows. The held order no longer matches the cart once a row is added, removed or edited, so
