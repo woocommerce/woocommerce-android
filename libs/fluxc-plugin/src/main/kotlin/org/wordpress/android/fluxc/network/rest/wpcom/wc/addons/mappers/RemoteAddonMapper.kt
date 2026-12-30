@@ -13,6 +13,7 @@ import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.Checkb
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomPrice
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomText
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomTextArea
+import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.DatePicker
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.FileUpload
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.Heading
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.InputMultiplier
@@ -26,6 +27,7 @@ object RemoteAddonMapper {
             CustomText -> customText(dto)
             CustomTextArea -> customTextArea(dto)
             FileUpload -> fileUpload(dto)
+            DatePicker -> datePicker(dto)
             CustomPrice -> customPrice(dto)
             InputMultiplier -> inputMultiplier(dto)
             Heading -> heading(dto)
@@ -76,6 +78,15 @@ object RemoteAddonMapper {
     )
 
     private fun fileUpload(dto: RemoteAddonDto) = Addon.FileUpload(
+        name = dto.name,
+        titleFormat = dto.titleFormat.toDomainModel(),
+        description = dto.mapDescription(),
+        required = dto.required.asBoolean(),
+        position = dto.position,
+        price = dto.mapPrice()
+    )
+
+    private fun datePicker(dto: RemoteAddonDto) = Addon.DatePicker(
         name = dto.name,
         titleFormat = dto.titleFormat.toDomainModel(),
         description = dto.mapDescription(),

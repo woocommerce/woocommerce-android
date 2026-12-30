@@ -35,6 +35,7 @@ data class RemoteAddonDto(
         @SerializedName("file_upload") FileUpload,
         @SerializedName("custom_price") CustomPrice,
         @SerializedName("input_multiplier") InputMultiplier,
+        @SerializedName("datepicker") DatePicker,
         @SerializedName("heading") Heading
     }
 

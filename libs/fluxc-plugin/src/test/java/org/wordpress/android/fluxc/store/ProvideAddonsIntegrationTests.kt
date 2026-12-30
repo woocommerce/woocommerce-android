@@ -39,6 +39,7 @@ import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.Checkb
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomPrice
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomText
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.CustomTextArea
+import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.DatePicker
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.FileUpload
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.InputMultiplier
 import org.wordpress.android.fluxc.model.addons.RemoteAddonDto.RemoteType.MultipleChoice
@@ -208,6 +209,45 @@ class ProvideAddonsIntegrationTests {
                             required = true,
                             position = 1,
                             price = NotAdjusted
+                    )
+            )
+        }
+    }
+
+    @Test
+    fun `when a date picker add-on is fetched, then it is mapped with its price`() {
+        runBlocking {
+            whenever(restClient.fetchGlobalAddOnGroups(any())).thenReturn(
+                    WooPayload(
+                            result = groupWith(
+                                    RemoteAddonDto(
+                                            titleFormat = Heading,
+                                            descriptionEnabled = 1,
+                                            adjustPrice = 1,
+                                            priceType = FlatFee,
+                                            type = DatePicker,
+                                            name = "DatePicker",
+                                            description = "Pick a day",
+                                            required = 1,
+                                            position = 1,
+                                            min = 0,
+                                            max = 0,
+                                            price = "5"
+                                    )
+                            )
+                    )
+            )
+
+            sut.fetchAllGlobalAddonsGroups(siteModel)
+
+            assertThat(sut.observeAllAddonsForProduct(siteModel, product).first().first()).isEqualTo(
+                    Addon.DatePicker(
+                            name = "DatePicker",
+                            titleFormat = TitleFormat.Heading,
+                            description = "Pick a day",
+                            required = true,
+                            position = 1,
+                            price = Adjusted(priceType = PriceType.FlatFee, value = "5")
                     )
             )
         }

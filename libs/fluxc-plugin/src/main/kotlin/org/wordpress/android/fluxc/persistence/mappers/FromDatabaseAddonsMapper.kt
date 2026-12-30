@@ -21,6 +21,7 @@ import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.Chec
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.CustomPrice
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.CustomText
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.CustomTextArea
+import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.DatePicker
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.FileUpload
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.Heading
 import org.wordpress.android.fluxc.persistence.entity.AddonEntity.LocalType.InputMultiplier
@@ -35,6 +36,7 @@ object FromDatabaseAddonsMapper {
             CustomText -> customText(entity)
             CustomTextArea -> customTextArea(entity)
             FileUpload -> fileUpload(entity)
+            DatePicker -> datePicker(entity)
             CustomPrice -> customPrice(entity)
             InputMultiplier -> inputMultiplier(entity)
             Heading -> heading(entity)
@@ -84,6 +86,15 @@ object FromDatabaseAddonsMapper {
     )
 
     private fun fileUpload(entity: AddonWithOptions) = Addon.FileUpload(
+        name = entity.addon.name,
+        titleFormat = entity.addon.titleFormat.toDomainModel(),
+        description = entity.addon.description,
+        required = entity.addon.required,
+        position = entity.addon.position,
+        price = entity.addon.mapPrice()
+    )
+
+    private fun datePicker(entity: AddonWithOptions) = Addon.DatePicker(
         name = entity.addon.name,
         titleFormat = entity.addon.titleFormat.toDomainModel(),
         description = entity.addon.description,
