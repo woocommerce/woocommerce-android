@@ -185,19 +185,7 @@ class WooPosSettingsSecurityScreenTest {
                             LayoutWindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         sideInset = WooPosSpacing.Medium.value
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
-                            WooPosSettingsSecurityScreen(
-                                state = WooPosSettingsSecurityState.Off,
-                                onLearnMore = { guideRequests++ },
-                                onSetUpPIN = { requestedRoles.add(it) },
-                                onProtectionTurnedOff = {},
-                                onChangePIN = {},
-                                onDeleteCashierPIN = {},
-                                onBackgroundLockChanged = {},
-                                onAfterSaleLockChanged = {},
-                                onInactivityTimeoutChanged = {},
-                                isAppPinned = false,
-                                onSetUpAppPinning = {},
-                            )
+                            SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = { guideRequests++ })
                         }
                     }
                 }
@@ -297,6 +285,23 @@ class WooPosSettingsSecurityScreenTest {
         learnMore.assertIsDisplayed().performClick()
 
         composeTestRule.runOnIdle { assertThat(guideRequests).isEqualTo(1) }
+    }
+
+    @Composable
+    private fun SetupScreen(onSetUpPIN: (WooPosLocalRole) -> Unit, onLearnMore: () -> Unit) {
+        WooPosSettingsSecurityScreen(
+            state = WooPosSettingsSecurityState.Off,
+            onLearnMore = onLearnMore,
+            onSetUpPIN = onSetUpPIN,
+            onProtectionTurnedOff = {},
+            onChangePIN = {},
+            onDeleteCashierPIN = {},
+            onBackgroundLockChanged = {},
+            onAfterSaleLockChanged = {},
+            onInactivityTimeoutChanged = {},
+            isAppPinned = false,
+            onSetUpAppPinning = {},
+        )
     }
 
     private fun setProtectedScreen(
