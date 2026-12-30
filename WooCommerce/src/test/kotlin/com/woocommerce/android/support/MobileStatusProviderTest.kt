@@ -126,7 +126,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
     private val appPrefs: AppPrefsWrapper = mock {
         on { getFCMToken() } doReturn "abcdefghijklmnop"
         on { getWCStoreID(any()) } doReturn "store-uuid"
-        on { isProductAddonsEnabled } doReturn true
         on { jetpackAppPasswordsEnabled } doReturn false
         on { wooPosLocalCatalogEnabled } doReturn true
         on { getCardReaderPreferredPlugin(any(), any(), any()) } doReturn PluginType.WOOCOMMERCE_PAYMENTS
@@ -267,7 +266,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
 
         assertThat(report.section("## Device")).isEqualTo("Info not found")
         assertThat(report).contains("Play Services: available")
-        assertThat(report).contains("Product add-ons: true")
     }
 
     @Test
@@ -745,7 +743,6 @@ class MobileStatusProviderTest : BaseUnitTest() {
             woo_self_driven_push_notifications_m1: true (remote)
 
             ## Experimental Features
-            Product add-ons: true
             Jetpack app passwords: false
             POS local catalog: true
 

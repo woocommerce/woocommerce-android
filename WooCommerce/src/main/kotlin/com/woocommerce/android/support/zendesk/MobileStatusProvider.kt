@@ -356,7 +356,6 @@ class MobileStatusProvider @Inject constructor(
 
     // Kept in sync by hand with the toggles in `BetaFeaturesFragment`, which carries a matching reminder.
     private fun experimentalFeaturesSection() = listOf(
-        entry("Product add-ons", appPrefs.isProductAddonsEnabled),
         entry("Jetpack app passwords", appPrefs.jetpackAppPasswordsEnabled),
         entry("POS local catalog", appPrefs.wooPosLocalCatalogEnabled)
     )

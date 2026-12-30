@@ -813,14 +813,6 @@ class MainActivity :
                 }
                 return
             }
-
-            RequestCodes.SETTINGS -> {
-                // beta features have changed. Restart activity for changes to take effect
-                if (resultCode == AppSettingsActivity.RESULT_CODE_BETA_OPTIONS_CHANGED) {
-                    restart()
-                }
-                return
-            }
         }
     }
 
@@ -845,11 +837,9 @@ class MainActivity :
         navController.navigateSafely(action)
     }
 
-    @Suppress("DEPRECATION")
     override fun showSettingsScreen() {
         AnalyticsTracker.track(AnalyticsEvent.MAIN_MENU_SETTINGS_TAPPED)
-        val intent = Intent(this, AppSettingsActivity::class.java)
-        startActivityForResult(intent, RequestCodes.SETTINGS)
+        startActivity(Intent(this, AppSettingsActivity::class.java))
     }
 
     private fun showPrivacySettingsScreen(requestedAnalyticsValue: Parcelable) {
@@ -860,7 +850,7 @@ class MainActivity :
                 requestedAnalyticsValue
             )
         }
-        startActivityForResult(intent, RequestCodes.SETTINGS)
+        startActivity(intent)
     }
 
     private fun selectStoreFromIntent() {

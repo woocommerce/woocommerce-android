@@ -5,7 +5,6 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
-import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.R
 import com.woocommerce.android.databinding.OrderDetailProductItemBinding
 import com.woocommerce.android.extensions.formatToString
@@ -57,7 +56,7 @@ class OrderDetailProductItemView @JvmOverloads constructor(
 
         onViewAddonsClick?.let { onClick ->
             binding.productInfoAddons.visibility =
-                if (item.containsAddons && AppPrefs.isProductAddonsEnabled) {
+                if (item.containsAddons) {
                     VISIBLE
                 } else {
                     GONE
