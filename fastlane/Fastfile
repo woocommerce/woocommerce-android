@@ -939,13 +939,12 @@ platform :android do
       gradle(task: ":#{app}:bundle", flavor: flavor, build_type: 'Release')
     end
 
-    Dir.chdir('..') do
-      FileUtils.mkdir_p(File.dirname(artifact_final_path))
-      FileUtils.cp(File.join(output_dir, "#{flavor.downcase}Release", output_aab_file), artifact_final_path)
-      UI.message("Bundle ready: #{artifact_final_path}")
-    end
+    bundle = File.join(PROJECT_ROOT_FOLDER, output_dir, "#{flavor.downcase}Release", output_aab_file)
+    scan_release_package(app, bundle)
+    FileUtils.mkdir_p(File.dirname(artifact_final_path))
+    FileUtils.cp(bundle, artifact_final_path)
+    UI.message("Bundle ready: #{artifact_final_path}")
 
-    scan_release_package(app, artifact_final_path)
     annotate_sentry_mapping_uuid(app: app, aab_file: artifact_final_path)
 
     artifact_final_path
