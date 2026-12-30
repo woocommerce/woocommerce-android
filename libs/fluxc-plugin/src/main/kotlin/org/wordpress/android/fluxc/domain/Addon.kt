@@ -74,6 +74,15 @@ sealed class Addon {
         override val price: Price
     ) : Addon(), HasAdjustablePrice
 
+    data class DatePicker(
+        override val name: String,
+        override val titleFormat: TitleFormat,
+        override val description: String?,
+        override val required: Boolean,
+        override val position: Int,
+        override val price: Price
+    ) : Addon(), HasAdjustablePrice
+
     data class InputMultiplier(
         override val name: String,
         override val titleFormat: TitleFormat,

@@ -80,6 +80,7 @@ object ToDatabaseAddonsMapper {
             is Addon.CustomPrice -> AddonEntity.LocalType.CustomPrice
             is Addon.CustomText -> AddonEntity.LocalType.CustomText
             is Addon.CustomTextArea -> AddonEntity.LocalType.CustomTextArea
+            is Addon.DatePicker -> AddonEntity.LocalType.DatePicker
             is Addon.FileUpload -> AddonEntity.LocalType.FileUpload
             is Addon.Heading -> AddonEntity.LocalType.Heading
             is Addon.InputMultiplier -> AddonEntity.LocalType.InputMultiplier

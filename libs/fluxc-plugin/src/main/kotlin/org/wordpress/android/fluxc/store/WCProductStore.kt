@@ -12,7 +12,6 @@ import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.Payload
 import org.wordpress.android.fluxc.action.WCProductAction
 import org.wordpress.android.fluxc.annotations.action.Action
-import org.wordpress.android.fluxc.domain.Addon
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.RemoteId
 import org.wordpress.android.fluxc.model.ProductWithMetaData
@@ -27,11 +26,8 @@ import org.wordpress.android.fluxc.model.WCProductShippingClassModel
 import org.wordpress.android.fluxc.model.WCProductTagModel
 import org.wordpress.android.fluxc.model.WCProductVariationModel
 import org.wordpress.android.fluxc.model.WCProductVariationModel.ProductVariantOption
-import org.wordpress.android.fluxc.model.addons.RemoteAddonDto
 import org.wordpress.android.fluxc.model.metadata.MetadataChanges
-import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
-import org.wordpress.android.fluxc.model.metadata.get
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.NETWORK_ERROR
@@ -41,8 +37,6 @@ import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType.INVALID_RESPONSE
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooPayload
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.addons.mappers.MappingRemoteException
-import org.wordpress.android.fluxc.network.rest.wpcom.wc.addons.mappers.RemoteAddonMapper
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.product.BatchProductUpdateResult
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.product.BatchProductVariationsApiResponse
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.product.CoreProductStockStatus
@@ -52,7 +46,6 @@ import org.wordpress.android.fluxc.persistence.ProductSqlUtils.getCompositeProdu
 import org.wordpress.android.fluxc.persistence.ProductSqlUtils.observeBundledProducts
 import org.wordpress.android.fluxc.persistence.ProductStorageHelper
 import org.wordpress.android.fluxc.persistence.TransactionExecutor
-import org.wordpress.android.fluxc.persistence.dao.AddonsDao
 import org.wordpress.android.fluxc.persistence.dao.ProductCategoriesDao
 import org.wordpress.android.fluxc.persistence.dao.ProductReviewsDao
 import org.wordpress.android.fluxc.persistence.dao.ProductShippingClassesDao
@@ -66,7 +59,6 @@ import org.wordpress.android.fluxc.store.WCProductStore.SkuSearchOptions.Disable
 import org.wordpress.android.fluxc.store.WCProductStore.SkuSearchOptions.ExactSearch
 import org.wordpress.android.fluxc.store.WCProductStore.SkuSearchOptions.PartialMatch
 import org.wordpress.android.fluxc.tools.CoroutineEngine
-import org.wordpress.android.fluxc.utils.AppLogWrapper
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.AppLog.T
 import org.wordpress.android.util.AppLog.T.API
@@ -80,9 +72,7 @@ class WCProductStore @Inject internal constructor(
     dispatcher: Dispatcher,
     private val wcProductRestClient: ProductRestClient,
     private val coroutineEngine: CoroutineEngine,
-    private val addonsDao: AddonsDao,
     private val productStorageHelper: ProductStorageHelper,
-    private val logger: AppLogWrapper,
     private val productsDao: ProductsDao,
     private val productVariationsDao: ProductVariationsDao,
     private val productCategoriesDao: ProductCategoriesDao,
@@ -1255,17 +1245,6 @@ class WCProductStore @Inject internal constructor(
             } else {
                 productStorageHelper.upsertProduct(result.productWithMetaData)
 
-                // TODO: 18/08/2021 @wzieba add tests
-                coroutineEngine.launch(T.DB, this, "cacheProductAddons") {
-                    val domainAddons = extractAddonsFromProductMetaData(result.productWithMetaData.metaData)
-
-                    addonsDao.cacheProductAddons(
-                        productRemoteId = result.productWithMetaData.product.remoteId,
-                        localSiteId = result.site.localId(),
-                        addons = domainAddons
-                    )
-                }
-
                 OnProductChanged().also {
                     it.remoteProductId = result.productWithMetaData.product.remoteProductId
                 }
@@ -2257,22 +2236,6 @@ class WCProductStore @Inject internal constructor(
         }
     }
 
-    private fun extractAddonsFromProductMetaData(metaData: List<WCMetaData>): List<Addon> {
-        val remoteAddons = metaData[WCMetaData.AddOnsMetadataKeys.ADDONS_METADATA_KEY]
-            ?.let { RemoteAddonDto.fromMetaDataValue(it.value) }
-
-        return remoteAddons.orEmpty()
-            .toList()
-            .mapNotNull { remoteAddonDto ->
-                try {
-                    RemoteAddonMapper.toDomain(remoteAddonDto)
-                } catch (exception: MappingRemoteException) {
-                    logger.e(API, "Exception while parsing $remoteAddonDto: ${exception.message}")
-                    null
-                }
-            }
-    }
-
     private fun handleFetchProductSkuAvailabilityCompleted(payload: RemoteProductSkuAvailabilityPayload) {
         val onProductSkuAvailabilityChanged = OnProductSkuAvailabilityChanged(payload.sku, payload.available)
         if (payload.isError) {
@@ -2299,19 +2262,6 @@ class WCProductStore @Inject internal constructor(
 
                 productStorageHelper.upsertProducts(payload.productsWithMetaData)
                 onProductChanged = OnProductChanged(canLoadMore = payload.canLoadMore)
-
-                // TODO: 18/08/2021 @wzieba add tests
-                coroutineEngine.launch(T.DB, this, "cacheProductsAddons") {
-                    payload.productsWithMetaData.forEach { productWithMetaData ->
-                        val domainAddons = extractAddonsFromProductMetaData(productWithMetaData.metaData)
-
-                        addonsDao.cacheProductAddons(
-                            productRemoteId = productWithMetaData.product.remoteId,
-                            localSiteId = payload.site.localId(),
-                            addons = domainAddons
-                        )
-                    }
-                }
             }
 
             onProductChanged.causeOfChange = WCProductAction.FETCH_PRODUCTS

@@ -2,6 +2,7 @@ package org.wordpress.android.fluxc.store
 
 import androidx.test.core.app.ApplicationProvider
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.yarolegovich.wellsql.WellSql
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNotNull
@@ -35,6 +36,7 @@ import org.wordpress.android.fluxc.model.WCProductModel
 import org.wordpress.android.fluxc.model.WCProductVariationModel
 import org.wordpress.android.fluxc.model.WCProductVariationModel.ProductVariantOption
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.NETWORK_ERROR
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.NOT_FOUND
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooError
@@ -106,13 +108,13 @@ class WCProductStoreTest {
 
         val productStorageHelper = ProductStorageHelper(
             productsDao = productsDao,
-            metaDataDao = wcDatabaseRule.db.metaDataDao
+            metaDataDao = wcDatabaseRule.db.metaDataDao,
+            addonsDao = wcDatabaseRule.db.addonsDao,
+            logger = mock()
         )
         productStore = WCProductStore(
             Dispatcher(),
             productRestClient,
-            addonsDao = mock(),
-            logger = mock(),
             productStorageHelper = productStorageHelper,
             coroutineEngine = initCoroutineEngine(),
             productsDao = productsDao,
@@ -1337,6 +1339,55 @@ class WCProductStoreTest {
         }
 
     @Test
+    fun `when products are fetched for an order, then their add-ons are saved`() = runTest {
+        // GIVEN
+        val site = SiteModel().apply { id = 1 }
+        val product = ProductTestUtils.generateSampleProduct(remoteId = 123, siteId = site.id)
+        givenProductsResponse(ProductWithMetaData(product, listOf(addonsMetaData)))
+
+        // WHEN
+        productStore.fetchProductListSynced(site, listOf(product.remoteProductId))
+
+        // THEN
+        assertThat(savedAddonNames(site, product)).containsExactly("Engraving", "Delivery date")
+    }
+
+    @Test
+    fun `when the products list is fetched, then add-ons are saved for each product`() = runTest {
+        // GIVEN
+        val site = SiteModel().apply { id = 1 }
+        val productWithAddons = ProductTestUtils.generateSampleProduct(remoteId = 123, siteId = site.id)
+        val productWithoutAddons = ProductTestUtils.generateSampleProduct(remoteId = 124, siteId = site.id)
+        givenProductsResponse(
+            ProductWithMetaData(productWithAddons, listOf(addonsMetaData)),
+            ProductWithMetaData(productWithoutAddons)
+        )
+
+        // WHEN
+        productStore.fetchProducts(site, forceRefresh = true)
+
+        // THEN
+        assertThat(savedAddonNames(site, productWithAddons)).containsExactly("Engraving", "Delivery date")
+        assertThat(savedAddonNames(site, productWithoutAddons)).isEmpty()
+    }
+
+    @Test
+    fun `given saved add-ons, when the product no longer has them, then they are removed`() = runTest {
+        // GIVEN
+        val site = SiteModel().apply { id = 1 }
+        val product = ProductTestUtils.generateSampleProduct(remoteId = 123, siteId = site.id)
+        givenProductsResponse(ProductWithMetaData(product, listOf(addonsMetaData)))
+        productStore.fetchProductListSynced(site, listOf(product.remoteProductId))
+
+        // WHEN
+        givenProductsResponse(ProductWithMetaData(product))
+        productStore.fetchProductListSynced(site, listOf(product.remoteProductId))
+
+        // THEN
+        assertThat(savedAddonNames(site, product)).isEmpty()
+    }
+
+    @Test
     fun `when fetching product with metadata, then save results to database`(): Unit = runTest {
         // given
         val site = SiteModel().apply { id = 1 }
@@ -1402,4 +1453,45 @@ class WCProductStoreTest {
     /* HELPER */
 
     private fun insertTestAccountAndSiteIntoDb() = TestSiteSqlUtils.insertTestAccountAndSiteIntoDb(wpDatabaseRule.db)
+
+    private suspend fun givenProductsResponse(vararg products: ProductWithMetaData) {
+        whenever(
+            productRestClient.fetchProductsWithSyncRequest(
+                site = any(),
+                pageSize = any(),
+                offset = any(),
+                sortType = any(),
+                includedProductIds = anyOrNull(),
+                excludedProductIds = anyOrNull(),
+                searchQuery = anyOrNull(),
+                searchNameOrSkuQuery = anyOrNull(),
+                skuSearchOptions = any(),
+                globalUniqueIdSearchQuery = anyOrNull(),
+                filterOptions = anyOrNull(),
+                includeTypes = any(),
+                orderCurrency = anyOrNull(),
+                searchFields = anyOrNull(),
+                posProductsOnly = any()
+            )
+        ).thenReturn(WooPayload(products.toList()))
+    }
+
+    private suspend fun savedAddonNames(site: SiteModel, product: WCProductModel) =
+        wcDatabaseRule.db.addonsDao
+            .observeSingleProductAddons(site.localId(), product.remoteId)
+            .first()
+            .map { it.addon.name }
+
+    private val addonsMetaData = WCMetaData(
+        id = 1,
+        key = WCMetaData.AddOnsMetadataKeys.ADDONS_METADATA_KEY,
+        value = WCMetaDataValue.fromJsonElement(
+            JsonParser.parseString(
+                """[
+                    {"name": "Engraving", "type": "custom_textarea", "title_format": "label", "price": "8"},
+                    {"name": "Delivery date", "type": "datepicker", "title_format": "label", "price": ""}
+                ]"""
+            )
+        )
+    )
 }

@@ -51,6 +51,7 @@ data class AddonEntity(
         CustomText,
         CustomTextArea,
         FileUpload,
+        DatePicker,
         CustomPrice,
         InputMultiplier,
         Heading
