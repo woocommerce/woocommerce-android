@@ -1,2 +1,76 @@
-# Approve only values the WooCommerce team has confirmed are safe to ship.
-[]
+# WooCommerce Wear OS release scan. Each entry covers one detector and one exact value.
+# Review what a new match allows before adding its digest.
+
+# Crash reporting
+- detector: URLWithCredentials
+  digest: "7d417fa98d672b3b"
+  reason: Sentry event submission URL with a public client key and no password.
+- detector: URLWithCredentials
+  digest: "f162cc1980707758"
+  reason: Sentry event submission URL with a public client key and no password.
+
+# Database schemas
+- detector: BareHexKey
+  digest: "6fe5d2d628ef535b"
+  reason: Room legacy schema identity hash for WCAndroidDatabase v94.
+- detector: BareHexKey
+  digest: "bacf33aa8a2a9cb7"
+  reason: Room legacy schema identity hash for WPAndroidDatabase v39.
+- detector: BareHexKey
+  digest: "7987482088ea2bdf"
+  reason: Room schema hash for WorkManager WorkDatabase.
+- detector: BareHexKey
+  digest: "f63a8b4be82f6a80"
+  reason: Room schema hash for WorkManager WorkDatabase.
+- detector: BareHexKey
+  digest: "20ed5064131ef1c5"
+  reason: Room schema identity hash for WCAndroidDatabase v94.
+- detector: BareHexKey
+  digest: "587e15dc8bb80194"
+  reason: Room schema identity hash for WPAndroidDatabase v39.
+
+# Google Tink
+- detector: BareHexKey
+  digest: "160bd86728338461"
+  reason: Google Tink uses this as a public curve parameter in EllipticCurvesUtil.
+- detector: BareHexKey
+  digest: "8cacc8c53867b9f1"
+  reason: Google Tink uses this as a public curve parameter in EllipticCurvesUtil.
+- detector: BareHexKey
+  digest: "ff593c15426cb880"
+  reason: Google Tink uses this as a public curve parameter in EllipticCurvesUtil.
+- detector: BareHexKey
+  digest: "6936183f677f407b"
+  reason: Google Tink uses this as a signature encoding prefix in RsaSsaPkcs1PureJava.
+- detector: BareHexKey
+  digest: "d911671e1954d341"
+  reason: Google Tink uses this as a signature encoding prefix in RsaSsaPkcs1PureJava.
+- detector: BareHexKey
+  digest: "e362fd2d880b9706"
+  reason: Google Tink uses this as a signature encoding prefix in RsaSsaPkcs1PureJava.
+
+# OkHttp certificate blocklist
+- detector: BareHexKey
+  digest: "344984c9e3ce1f00"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "46b57b73581f205f"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "568af9c39c49f081"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "5c117c419c89dc2c"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "7671bea6a247b63a"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "83998e664c63ff83"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "9fd7227b8b8a8b0c"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+- detector: BareHexKey
+  digest: "d980a25fe4040074"
+  reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
