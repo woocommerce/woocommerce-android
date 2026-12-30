@@ -156,6 +156,13 @@ class WooPosCardPaymentViewModel @Inject constructor(
                         isDismissButtonVisible = true,
                     )
                 }
+                is WooPosRemoteReaderPaymentFlow.Result.Unconfirmed -> {
+                    _state.value = WooPosCardPaymentState.PaymentFailed(
+                        title = resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_title),
+                        subtitle = resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_message),
+                        isDismissButtonVisible = true,
+                    )
+                }
             }
         }
     }
