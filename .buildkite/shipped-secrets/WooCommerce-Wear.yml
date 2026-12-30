@@ -4,12 +4,13 @@
 # Crash reporting
 - detector: URLWithCredentials
   digest: "7d417fa98d672b3b"
-  reason: Sentry event submission URL with a public client key and no password.
+  reason: WooCommerce Wear OS (WCWearCrashLoggingDataProvider) public Sentry reporting URL. Both builds include the two client URLs.
 - detector: URLWithCredentials
   digest: "f162cc1980707758"
-  reason: Sentry event submission URL with a public client key and no password.
+  reason: WooCommerce phone (WCCrashLoggingDataProvider) public Sentry reporting URL. Both builds include the two client URLs.
 
 # Database schemas
+# Review new schema hashes alongside the database version change.
 - detector: BareHexKey
   digest: "6fe5d2d628ef535b"
   reason: Room legacy schema identity hash for WCAndroidDatabase v94.

@@ -4,12 +4,13 @@
 # Crash reporting
 - detector: URLWithCredentials
   digest: "7d417fa98d672b3b"
-  reason: Sentry event submission URL with a public client key and no password.
+  reason: WooCommerce Wear OS (WCWearCrashLoggingDataProvider) public Sentry reporting URL. Both builds include the two client URLs.
 - detector: URLWithCredentials
   digest: "f162cc1980707758"
-  reason: Sentry event submission URL with a public client key and no password.
+  reason: WooCommerce phone (WCCrashLoggingDataProvider) public Sentry reporting URL. Both builds include the two client URLs.
 
 # Database schemas
+# Review new schema hashes alongside the database version change.
 - detector: BareHexKey
   digest: "ddb5ab7dff263103"
   reason: Room legacy schema identity hash for Stripe OfflineDatabase.
@@ -43,11 +44,11 @@
 
 # Generated names
 - detector: ZendeskShapedToken
-  digest: "6ef1301d77f71ba1"
-  reason: Identifier from the DEX method or field table that happens to match the token pattern.
-- detector: ZendeskShapedToken
   digest: "b2c95cd7130bdefa"
-  reason: Identifier from the DEX method or field table that happens to match the token pattern.
+  reason: Method name in the DEX entry for common.emv.kernel.TransactionData.
+- detector: ZendeskShapedToken
+  digest: "6ef1301d77f71ba1"
+  reason: Method name in the DEX entry for zendesk.support.request.UtilsAttachment.
 
 # Google Tink
 - detector: BareHexKey
