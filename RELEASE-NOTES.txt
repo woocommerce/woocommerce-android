@@ -61,6 +61,7 @@
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
 - [*] Product Add-ons: date add-ons are no longer missing from product details [https://github.com/woocommerce/woocommerce-android/pull/17203]
 - [*] Product Add-ons: older orders show their add-ons without having to open the product first [https://github.com/woocommerce/woocommerce-android/pull/17204]
+- [*] Product Add-ons: orders show the add-ons chosen at checkout, even if they were renamed or removed from the product since [https://github.com/woocommerce/woocommerce-android/pull/17206]
 
 
 26.3
