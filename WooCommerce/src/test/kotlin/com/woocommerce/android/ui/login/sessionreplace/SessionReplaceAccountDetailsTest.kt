@@ -34,4 +34,13 @@ class SessionReplaceAccountDetailsTest {
         assertThat(emailPayload.toIncomingTarget()).isEqualTo("me@example.com")
         assertThat(credsPayload.toIncomingTarget()).isEqualTo("admin (store.example.com)")
     }
+
+    @Test
+    fun `given payload with a store address, when converting payload, then return the store address`() {
+        val siteUrl = "https://store.example.com/shop"
+
+        assertThat(QrLoginPayload.Ticket(token = "token", siteUrl = siteUrl).toIncomingTarget())
+            .isEqualTo("store.example.com/shop")
+        assertThat(QrLoginPayload.SiteUrl(siteUrl).toIncomingTarget()).isEqualTo("store.example.com/shop")
+    }
 }

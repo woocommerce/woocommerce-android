@@ -11,6 +11,7 @@ import com.woocommerce.android.ui.login.UnifiedLoginTracker.Click
 import com.woocommerce.android.ui.login.UnifiedLoginTracker.Flow
 import com.woocommerce.android.ui.login.UnifiedLoginTracker.Step
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Authenticating
+import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.ConfirmStore
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Error
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Idle
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SessionReplaceLogoutFailed
@@ -46,6 +47,8 @@ import javax.inject.Inject
  *      emit the matching [Dispatch] event so the fragment can hand off to the existing login UI.
  *   4. Gate every action on the user being signed out — if a session is active we surface a
  *      replace-session warning first and only proceed after logout.
+ *   5. Show the store address of a [QrLoginPayload.Ticket] and wait for the user to accept it
+ *      before the first request to that store.
  *
  * The ViewModel is flow-agnostic: it observes [FlowState] from whichever implementation the
  * factory returned and forwards it into the UI and the analytics tracker.
@@ -111,7 +114,7 @@ class QrLoginScannerViewModel @Inject constructor(
             QrLoginPayload.InstallQrCode -> return failPayload(ErrorReason.InstallQrCode)
             QrLoginPayload.Invalid -> return failPayload(ErrorReason.InvalidPayload)
         }
-        handleHandoff(pending, incomingTarget = payload.toIncomingTarget())
+        handleHandoff(pending, incomingTarget = payload.toIncomingTarget(), isStoreConfirmed = false)
     }
 
     private fun failPayload(reason: ErrorReason) {
@@ -123,20 +126,49 @@ class QrLoginScannerViewModel @Inject constructor(
      * Gate every QR hand-off on the user being signed out. If a session is already active we
      * surface a confirmation screen first; the user must opt in to replacing it before we run
      * [AccountRepository.logout] and resume the original action.
+     *
+     * A store ticket signs in without any other input, so it also waits until the user has accepted
+     * the store's address. The replace-session warning names the store too, so accepting it is enough.
      */
-    private fun handleHandoff(pending: PendingHandoff, incomingTarget: String?) {
-        if (accountRepository.isUserLoggedIn()) {
-            unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-            _uiState.value = WarningSessionReplace(
-                pending = pending,
-                accountDetails = SessionReplaceAccountDetails(
-                    currentSession = accountRepository.getCurrentSessionLabel(),
-                    incomingTarget = incomingTarget,
-                ),
-            )
-        } else {
-            resumePending(pending)
+    private fun handleHandoff(pending: PendingHandoff, incomingTarget: String?, isStoreConfirmed: Boolean) {
+        val ticket = (pending as? PendingHandoff.RunFlow)?.payload as? QrLoginPayload.Ticket
+        when {
+            accountRepository.isUserLoggedIn() -> {
+                unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
+                _uiState.value = WarningSessionReplace(
+                    pending = pending,
+                    accountDetails = SessionReplaceAccountDetails(
+                        currentSession = accountRepository.getCurrentSessionLabel(),
+                        incomingTarget = incomingTarget,
+                    ),
+                )
+            }
+            ticket != null && !isStoreConfirmed -> {
+                unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_CONFIRM_STORE)
+                _uiState.value = ConfirmStore(
+                    ticket = ticket,
+                    siteAddress = ticket.siteUrl.toDisplaySiteAddress(),
+                )
+            }
+            else -> resumePending(pending)
         }
+    }
+
+    fun onConfirmStore() {
+        val state = _uiState.value as? ConfirmStore ?: return
+        unifiedLoginTracker.trackClick(Click.SUBMIT)
+        // Checks the session again, because the user may have signed in while this screen was open.
+        handleHandoff(
+            pending = PendingHandoff.RunFlow(state.ticket),
+            incomingTarget = state.siteAddress,
+            isStoreConfirmed = true,
+        )
+    }
+
+    fun onCancelConfirmStore() {
+        if (_uiState.value !is ConfirmStore) return
+        unifiedLoginTracker.trackClick(Click.DISMISS)
+        _uiState.value = Idle
     }
 
     private fun resumePending(pending: PendingHandoff) {
@@ -358,6 +390,7 @@ class QrLoginScannerViewModel @Inject constructor(
 
     fun currentAnalyticsStep(): Step = when (_uiState.value) {
         Idle -> Step.QR_SCAN
+        is ConfirmStore -> Step.QR_CONFIRM_STORE
         is WaitingForApproval -> Step.QR_NUMBER_MATCH
         is WarningSessionReplace, SigningOut -> Step.QR_SESSION_REPLACE_WARNING
         is Authenticating -> Step.QR_AUTHENTICATING
@@ -382,6 +415,7 @@ class QrLoginScannerViewModel @Inject constructor(
 
     sealed interface UiState {
         data object Idle : UiState
+        data class ConfirmStore(val ticket: QrLoginPayload.Ticket, val siteAddress: String) : UiState
         data class Authenticating(val phase: AuthPhase) : UiState
         data class WaitingForApproval(
             val sessionId: String,

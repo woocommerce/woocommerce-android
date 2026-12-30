@@ -118,6 +118,8 @@ class QrLoginScannerFragment : Fragment() {
                     shouldShowRequestPermissionRationale(KEY_CAMERA_PERMISSION)
                 )
             },
+            onConfirmStore = qrLoginViewModel::onConfirmStore,
+            onCancelConfirmStore = ::handleCancelConfirmStore,
             onCancelNumberMatch = ::handleCancelNumberMatch,
             onConfirmSessionReplace = qrLoginViewModel::onConfirmSessionReplace,
             onCancelSessionReplace = ::handleCancelSessionReplace,
@@ -236,6 +238,12 @@ class QrLoginScannerFragment : Fragment() {
      */
     private fun handleCancelNumberMatch() {
         qrLoginViewModel.onCancelNumberMatch()
+        if (isDeepLinkEntry) dismiss()
+    }
+
+    /** Same reasoning as [handleCancelNumberMatch]. */
+    private fun handleCancelConfirmStore() {
+        qrLoginViewModel.onCancelConfirmStore()
         if (isDeepLinkEntry) dismiss()
     }
 

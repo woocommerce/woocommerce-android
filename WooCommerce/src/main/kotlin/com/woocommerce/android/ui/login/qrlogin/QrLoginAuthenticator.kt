@@ -7,6 +7,10 @@ import com.woocommerce.android.ui.login.AccountRepository
 import com.woocommerce.android.ui.login.WPApiSiteRepository
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.SiteStore
@@ -20,7 +24,9 @@ import javax.inject.Inject
  * Steps:
  *   1. Discover and persist the [SiteModel] using the AP credentials.
  *   2. Save the AP into encrypted shared preferences so subsequent REST calls authenticate.
- *   3. Verify the user is eligible to use the app, then promote the site to the selected site.
+ *   3. Verify the site has WooCommerce and the user is eligible to use the app, then promote the
+ *      site to the selected site. If this fails, revoke the AP and log out: the app does not support
+ *      multi-login, so a failed QR attempt must not leave the user in a half-state.
  *
  * Returns the local site id so the caller can drive `loggedInViaUsernamePassword(localSiteId)`.
  *
@@ -51,19 +57,25 @@ class QrLoginAuthenticator @Inject constructor(
     }
 
     private suspend fun authenticateWithCredentials(siteUrl: String, credentials: QrLoginCredentials): Int {
-        val site = fetchAndValidateSite(siteUrl, credentials)
+        val site = wpApiSiteRepository.fetchSite(
+            url = siteUrl,
+            username = credentials.userLogin,
+            password = credentials.applicationPassword
+        ).getOrThrow()
         wpApiSiteRepository.saveApplicationPassword(
             localSiteId = site.id,
             username = credentials.userLogin,
             password = credentials.applicationPassword
         )
         try {
+            ensureHasWooCommerce(site)
             ensureUserEligible(site)
-        } catch (ce: CancellationException) {
-            revokeAndLogOut(site)
-            throw ce
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            revokeAndLogOut(site)
+            // Leaving the screen cancels this coroutine, but the password still has to be revoked.
+            withContext(NonCancellable) { revokeApplicationPassword(site) }
+            // Whoever left may have signed in another way during the revoke, so only a failed attempt logs out.
+            currentCoroutineContext().ensureActive()
+            accountRepository.logout()
             throw t
         }
         selectedSite.set(site)
@@ -71,12 +83,7 @@ class QrLoginAuthenticator @Inject constructor(
         return site.id
     }
 
-    /**
-     * On post-exchange QR login failure, revoke the just-minted Application Password and tear down
-     * any existing session. The app does not support multi-login, so a failed QR attempt must leave
-     * the user fully logged out rather than in a half-state.
-     */
-    private suspend fun revokeAndLogOut(site: SiteModel) {
+    private suspend fun revokeApplicationPassword(site: SiteModel) {
         val result = siteStore.deleteApplicationPassword(site)
         if (result.isError) {
             WooLog.e(
@@ -86,24 +93,13 @@ class QrLoginAuthenticator @Inject constructor(
             )
         }
         applicationPasswordsStore.deleteCredentials(site)
-        accountRepository.logout()
     }
 
-    private suspend fun fetchAndValidateSite(
-        siteUrl: String,
-        credentials: QrLoginCredentials
-    ): SiteModel {
-        val site = wpApiSiteRepository.fetchSite(
-            url = siteUrl,
-            username = credentials.userLogin,
-            password = credentials.applicationPassword
-        ).getOrThrow()
-
+    private fun ensureHasWooCommerce(site: SiteModel) {
         if (!site.hasWooCommerce) {
             WooLog.w(WooLog.T.LOGIN, "QR login: site ${site.url} does not have WooCommerce installed")
             throw QrLoginAuthenticationException.NotAWooSite
         }
-        return site
     }
 
     private suspend fun ensureUserEligible(site: SiteModel) {

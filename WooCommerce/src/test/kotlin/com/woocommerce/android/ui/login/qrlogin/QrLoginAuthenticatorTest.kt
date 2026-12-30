@@ -8,10 +8,16 @@ import com.woocommerce.android.ui.login.WPApiSiteRepository
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -100,14 +106,17 @@ class QrLoginAuthenticatorTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given site has no WooCommerce, when completeLogin, then NotAWooSite and AP not saved`() = testBlocking {
+    fun `given site has no WooCommerce, when completeLogin, then NotAWooSite and AP is revoked`() = testBlocking {
         whenever(repo.fetchSite(ticket.siteUrl, credentials.userLogin, credentials.applicationPassword))
             .thenReturn(Result.success(nonWooSite))
+        whenever(siteStore.deleteApplicationPassword(nonWooSite)).thenReturn(OnApplicationPasswordDeleted(nonWooSite))
 
         val result = authenticator.completeLogin(ticket, credentials)
 
         assertThat(result.exceptionOrNull()).isInstanceOf(QrLoginAuthenticationException.NotAWooSite::class.java)
-        verify(repo, never()).saveApplicationPassword(any(), any(), any())
+        verify(siteStore).deleteApplicationPassword(nonWooSite)
+        verify(applicationPasswordsStore).deleteCredentials(nonWooSite)
+        verify(accountRepository).logout()
         verifyNoInteractions(selectedSite)
     }
 
@@ -173,6 +182,26 @@ class QrLoginAuthenticatorTest : BaseUnitTest() {
             }
 
             assertThat(thrown).isInstanceOf(CancellationException::class.java)
+        }
+
+    @Test
+    fun `given a pending eligibility check, when login is cancelled, then AP is revoked without logging out`() =
+        testBlocking {
+            whenever(repo.checkIfUserIsEligible(site)).doSuspendableAnswer { awaitCancellation() }
+            whenever(siteStore.deleteApplicationPassword(site)).doSuspendableAnswer {
+                // A cancelled coroutine would stop here.
+                yield()
+                OnApplicationPasswordDeleted(site)
+            }
+            val login = launch { authenticator.completeLogin(ticket, credentials) }
+            runCurrent()
+
+            login.cancelAndJoin()
+
+            verify(siteStore).deleteApplicationPassword(site)
+            verify(applicationPasswordsStore).deleteCredentials(site)
+            verify(accountRepository, never()).logout()
+            verifyNoInteractions(selectedSite)
         }
 
     @Test
