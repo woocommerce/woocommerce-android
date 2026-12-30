@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyScreen
+import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
@@ -73,6 +75,7 @@ import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailSc
 @Composable
 fun WooPosSettingsSecurityScreen(
     state: WooPosSettingsSecurityState,
+    onLearnMore: () -> Unit,
     onSetUpPIN: (WooPosLocalRole) -> Unit,
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
@@ -95,6 +98,13 @@ fun WooPosSettingsSecurityScreen(
                 icon = illustration,
                 iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),
                 actionLabel = stringResource(R.string.woopos_security_get_started),
+                secondaryAction = {
+                    WooPosOutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.learn_more),
+                        onClick = onLearnMore,
+                    )
+                },
                 onActionClicked = { onSetUpPIN(WooPosLocalRole.ADMIN) },
             )
         }
@@ -108,6 +118,7 @@ fun WooPosSettingsSecurityScreen(
         }
         is WooPosSettingsSecurityState.Protected -> SecurityCards(
             state,
+            onLearnMore,
             onSetUpPIN,
             onProtectionTurnedOff,
             onChangePIN,
@@ -147,6 +158,7 @@ private fun CenteredContent(content: @Composable () -> Unit) {
 @Composable
 private fun SecurityCards(
     state: WooPosSettingsSecurityState.Protected,
+    onLearnMore: () -> Unit,
     onSetUpPIN: (WooPosLocalRole) -> Unit,
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
@@ -214,6 +226,16 @@ private fun SecurityCards(
                     CashierActions(stacked, { onChangePIN(WooPosLocalRole.CASHIER) }, onDeleteCashierPIN)
                 }
             }
+            SecurityDivider()
+            WooPosText(
+                text = stringResource(R.string.learn_more),
+                style = WooPosTypography.BodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onLearnMore)
+                    .padding(WooPosSpacing.Medium.value),
+            )
         }
         lockSettings()
         SecurityCard(stringResource(R.string.woopos_security_device_security)) {
@@ -536,6 +558,7 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinne
     WooPosTheme {
         WooPosSettingsSecurityScreen(
             state,
+            onLearnMore = {},
             onSetUpPIN = {},
             onProtectionTurnedOff = {},
             onChangePIN = {},

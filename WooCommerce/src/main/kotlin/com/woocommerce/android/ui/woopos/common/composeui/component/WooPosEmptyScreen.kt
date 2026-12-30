@@ -55,7 +55,8 @@ fun WooPosEmptyScreen(
     icon: ImageVector = WooPosIcons.NotFound,
     iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
     actionLabel: String,
-    onActionClicked: (() -> Unit),
+    secondaryAction: (@Composable () -> Unit)? = null,
+    onActionClicked: () -> Unit,
 ) {
     WooPosStatusScreenLayout(
         modifier = modifier,
@@ -74,6 +75,7 @@ fun WooPosEmptyScreen(
                 onClick = onActionClicked,
                 modifier = Modifier.fillMaxWidth(),
             )
+            secondaryAction?.invoke()
         },
     )
 }

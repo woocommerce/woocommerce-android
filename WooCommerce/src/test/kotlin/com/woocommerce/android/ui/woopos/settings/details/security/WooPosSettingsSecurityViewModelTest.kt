@@ -65,6 +65,45 @@ class WooPosSettingsSecurityViewModelTest {
     }
 
     @Test
+    fun `given no PINs, when Learn more is tapped, then the guide opens and the tap is tracked once`() = runTest {
+        givenPINs()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val url = viewModel.onLearnMoreClicked()
+
+        assertThat(url).isEqualTo("https://woocommerce.com/document/woocommerce-pos-security-pins/")
+        verify(analytics).track(Event.RolesLearnMoreTapped)
+        verifyNoMoreInteractions(analytics)
+    }
+
+    @Test
+    fun `given Admin access, when Learn more is tapped, then the same guide opens and the tap is tracked once`() =
+        runTest {
+            givenAdminSession(ADMIN)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val url = viewModel.onLearnMoreClicked()
+
+            assertThat(url).isEqualTo("https://woocommerce.com/document/woocommerce-pos-security-pins/")
+            verify(analytics).track(Event.RolesLearnMoreTapped)
+            verifyNoMoreInteractions(analytics)
+        }
+
+    @Test
+    fun `given a lock before the tap, when Learn more is tapped, then the guide stays closed without tracking`() =
+        runTest {
+            givenAdminSession(ADMIN)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+
+            assertThat(viewModel.onLearnMoreClicked()).isNull()
+            verifyNoInteractions(analytics)
+        }
+
+    @Test
     fun `given an Admin change, when approval is requested, then a fresh Admin challenge is required`() = runTest {
         givenAdminSession(ADMIN)
         assertThat(createViewModel().approvalForPINChange(ADMIN))

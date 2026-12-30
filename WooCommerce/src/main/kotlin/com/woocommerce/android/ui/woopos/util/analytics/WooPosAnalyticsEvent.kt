@@ -67,6 +67,10 @@ sealed class WooPosAnalyticsEvent : IAnalyticsEvent {
             init { addProperties(mapOf("source" to source.value)) }
         }
 
+        data object RolesLearnMoreTapped : Event() {
+            override val name = "roles_learn_more_tapped"
+        }
+
         data class PINSaved(val role: WooPosLocalRole, val changingPIN: Boolean) : Event() {
             override val name = "pin_saved"
             init {

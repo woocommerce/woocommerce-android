@@ -2,6 +2,7 @@ package com.woocommerce.android.ui.woopos.settings.details.security
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -10,6 +11,7 @@ import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalViewModel
 import com.woocommerce.android.ui.woopos.settings.details.security.apppinning.rememberIsAppPinned
+import com.woocommerce.android.util.ChromeCustomTabUtils
 
 @Composable
 internal fun WooPosSettingsSecurityRoute(
@@ -20,6 +22,7 @@ internal fun WooPosSettingsSecurityRoute(
     approval: WooPosApprovalViewModel = hiltViewModel(key = SECURITY_APPROVAL_VIEW_MODEL_KEY),
     pinEditor: WooPosSettingsSecurityPINSetupViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val openEditor: (WooPosLocalRole, Boolean) -> Unit = { role, changingPIN ->
         pinEditor.start(role, changingPIN)
         onShowPINEditor(role, changingPIN)
@@ -32,6 +35,11 @@ internal fun WooPosSettingsSecurityRoute(
     DisposableEffect(approval) { onDispose { approval.dismiss() } }
     WooPosSettingsSecurityScreen(
         state = state,
+        onLearnMore = {
+            viewModel.onLearnMoreClicked()?.let { url ->
+                ChromeCustomTabUtils.launchUrl(context, url, enableSlideAnimation = true)
+            }
+        },
         onSetUpPIN = { openEditor(it, false) },
         onChangePIN = { role ->
             val action = viewModel.approvalForPINChange(role)

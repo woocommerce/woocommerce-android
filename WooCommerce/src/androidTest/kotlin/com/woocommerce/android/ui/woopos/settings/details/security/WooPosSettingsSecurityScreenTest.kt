@@ -164,10 +164,11 @@ class WooPosSettingsSecurityScreenTest {
         checkCashierActions(DpSize(1024.dp, 680.dp), 2f, true, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun bottomActionStaysVisibleWhileLargeTextScrollsInAShortWindow() {
+    fun bottomActionsStayVisibleWhileLargeTextScrollsInAShortWindow() {
         val title = context.getString(R.string.woopos_security_setup)
         val message = context.getString(R.string.woopos_security_description)
         val actionLabel = context.getString(R.string.woopos_security_get_started)
+        var guideRequests = 0
         val requestedRoles = mutableListOf<WooPosLocalRole>()
         val size = DpSize(360.dp, 240.dp)
         var observedBreakpoint: WooPosBreakpoint? = null
@@ -186,6 +187,7 @@ class WooPosSettingsSecurityScreenTest {
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
                             WooPosSettingsSecurityScreen(
                                 state = WooPosSettingsSecurityState.Off,
+                                onLearnMore = { guideRequests++ },
                                 onSetUpPIN = { requestedRoles.add(it) },
                                 onProtectionTurnedOff = {},
                                 onChangePIN = {},
@@ -211,7 +213,10 @@ class WooPosSettingsSecurityScreenTest {
         val action = composeTestRule.onNodeWithText(actionLabel).assertIsDisplayed()
         val initialBounds = action.getUnclippedBoundsInRoot()
         val windowBounds = composeTestRule.onNodeWithTag(WINDOW).getUnclippedBoundsInRoot()
-        assertThat(initialBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
+        val learnMore = composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).assertIsDisplayed()
+        val guideBounds = learnMore.getUnclippedBoundsInRoot()
+        assertThat(guideBounds.top).isGreaterThan(initialBounds.bottom)
+        assertThat(guideBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
         assertThat(initialBounds.left.value).isCloseTo((windowBounds.left + sideInset).value, offset(1f))
         assertThat(initialBounds.right.value).isCloseTo((windowBounds.right - sideInset).value, offset(1f))
 
@@ -223,6 +228,11 @@ class WooPosSettingsSecurityScreenTest {
         assertThat(scrolledContent.value()).isGreaterThan(0f)
         action.assertIsDisplayed()
         assertThat(action.getUnclippedBoundsInRoot()).isEqualTo(initialBounds)
+        learnMore.assertIsDisplayed().performClick()
+        composeTestRule.runOnIdle {
+            assertThat(guideRequests).isEqualTo(1)
+            assertThat(requestedRoles).isEmpty()
+        }
         action.performClick()
         composeTestRule.runOnIdle { assertThat(requestedRoles).containsExactly(WooPosLocalRole.ADMIN) }
     }
@@ -276,11 +286,25 @@ class WooPosSettingsSecurityScreenTest {
         saveImage("settings-save-error")
     }
 
+    @Test
+    fun learnMoreBelowCashierPINOpensTheGuideOnce() {
+        var guideRequests = 0
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, onLearnMore = { guideRequests++ })
+
+        val learnMore = composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).performScrollTo()
+        val cashier = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_pin))
+        assertThat(learnMore.getUnclippedBoundsInRoot().top).isGreaterThan(cashier.getUnclippedBoundsInRoot().bottom)
+        learnMore.assertIsDisplayed().performClick()
+
+        composeTestRule.runOnIdle { assertThat(guideRequests).isEqualTo(1) }
+    }
+
     private fun setProtectedScreen(
         isAppPinned: Boolean,
         onSetUpAppPinning: () -> Unit,
         lockPreferencesSaveFailed: Boolean = false,
         removalFailed: Boolean = false,
+        onLearnMore: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             WooPosTheme {
@@ -299,6 +323,7 @@ class WooPosSettingsSecurityScreenTest {
                     onAfterSaleLockChanged = {},
                     onInactivityTimeoutChanged = {},
                     isAppPinned = isAppPinned,
+                    onLearnMore = onLearnMore,
                     onSetUpAppPinning = onSetUpAppPinning,
                 )
             }
@@ -360,6 +385,7 @@ class WooPosSettingsSecurityScreenTest {
                             onAfterSaleLockChanged = { preferences = preferences.copy(locksAfterSale = it) },
                             onInactivityTimeoutChanged = { preferences = preferences.copy(inactivityTimeout = it) },
                             isAppPinned = false,
+                            onLearnMore = {},
                             onSetUpAppPinning = {},
                         )
                     }

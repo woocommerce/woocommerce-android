@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woocommerce.android.tools.SelectedSite
+import com.woocommerce.android.ui.woopos.common.data.WOO_POS_SECURITY_DOC_URL
 import com.woocommerce.android.ui.woopos.roles.WooPosCapability
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
@@ -76,6 +77,12 @@ class WooPosSettingsSecurityViewModel @Inject constructor(
             ?.let { SecurityOpenSource.valueOf(it) } ?: SecurityOpenSource.SETTINGS
         savedState[SETTINGS_SECURITY_SOURCE_KEY] = SecurityOpenSource.SETTINGS.name
         analytics.track(Event.SecurityOpened(source))
+    }
+
+    fun onLearnMoreClicked(): String? {
+        if (!canManagePINs()) return null
+        analytics.track(Event.RolesLearnMoreTapped)
+        return WOO_POS_SECURITY_DOC_URL
     }
 
     fun refresh() {
