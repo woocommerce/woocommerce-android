@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.products.addons.order
 
-import com.woocommerce.android.FeedbackPrefs
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.products.ParameterRepository
 import com.woocommerce.android.ui.products.addons.AddonRepository
@@ -31,7 +30,6 @@ import kotlin.test.fail
 class OrderedAddonViewModelTest : BaseUnitTest() {
     private lateinit var viewModelUnderTest: OrderedAddonViewModel
     private var addonRepositoryMock: AddonRepository = mock()
-    private val feedbackPrefs: FeedbackPrefs = mock()
 
     @Before
     fun setUp() {
@@ -53,7 +51,6 @@ class OrderedAddonViewModelTest : BaseUnitTest() {
             savedState,
             coroutinesTestRule.testDispatchers,
             addonRepositoryMock,
-            feedbackPrefs,
             parameterRepositoryMock
         )
     }
