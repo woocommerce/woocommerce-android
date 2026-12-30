@@ -1053,8 +1053,6 @@
     <string name="order_shipment_tracking_delete_success">Tracking deleted</string>
     <string name="order_shipment_tracking_barcode_scanning_failed">Scanning failed. Please try again later</string>
     <string name="ordered_add_ons_details_info_notice">If renaming an add-on in your web dashboard, please note that previous orders will no longer show that add-on within the app.</string>
-    <string name="ordered_add_ons_wip_title">View add-ons from your device!</string>
-    <string name="ordered_add_ons_wip_message">We are working on making it easier for you to see product add-ons from your device! For now, you’ll be able to see the add-ons for your orders. You can create and edit these add-ons in your web dashboard.</string>
     <string name="ordered_add_ons_loading_failed_dialog_title">Something went wrong</string>
     <string name="ordered_add_ons_loading_failed_dialog_message">Sorry, we couldn\'t load the Order Add-ons right now</string>
     <string name="ordered_add_ons_loading_failed_dialog_ok_action">OK</string>
@@ -2472,9 +2470,6 @@
     <string name="settings_confirm_logout">Are you sure you want to logout from the account %s?</string>
     <string name="settings_confirm_logout_site_credentials">Are you sure you want to log out of your account?</string>
     <string name="settings_logout_dialog_message">Logging you out.</string>
-    <string name="settings_enable_beta_feature_failed_snackbar_text">Sorry, we couldn\'t change this feature setting right now</string>
-    <string name="settings_enable_product_addons_teaser_title">View Add-ons</string>
-    <string name="settings_enable_product_addons_teaser_message">Test out viewing Order Add-ons as we get ready to launch</string>
     <string name="settings_enable_woo_pos_local_catalog_title">POS Local Catalog</string>
     <string name="settings_enable_woo_pos_local_catalog_message">Store your product catalog on this device for faster search, barcode scanning, and loading times.</string>
     <string name="settings_privacy_policy">Read privacy policy</string>
@@ -2964,7 +2959,6 @@
     <string name="feedback_completed_description">Keep in mind that this is not a support ticket and we won\'t be able to address individual feedback.\n\nNeed some help? %1$s</string>
     <string name="feedback_completed_contact_us">Contact us here</string>
     <string name="feedback_completed_back_to_store_button_text">Back to store</string>
-    <string name="feedback_product_give_feedback_button_text">Give Feedback</string>
 
     <!-- In-person Payments feedback banner -->
     <string name="feedback_banner_ipp_title_beginner">Enjoy your in-person payment?</string>

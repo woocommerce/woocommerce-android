@@ -23,7 +23,11 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.wordpress.android.fluxc.domain.Addon
+import org.wordpress.android.fluxc.domain.Addon.HasAdjustablePrice.Price.Adjusted
+import org.wordpress.android.fluxc.domain.Addon.HasAdjustablePrice.Price.Adjusted.PriceType
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.persistence.entity.OrderEntity
 import org.wordpress.android.fluxc.store.WCAddonsStore
@@ -153,6 +157,38 @@ class AddonRepositoryTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given add-ons recorded in the order, when checking an item, then product add-ons are not needed`() =
+        testBlocking {
+            val orderItem = orderMapper.toAppModel(orderWithRecordedAddons).items.first()
+
+            assertThat(repositoryUnderTest.containsAddonsFrom(orderItem)).isTrue
+            verifyNoInteractions(productStoreMock, addonStoreMock)
+        }
+
+    @Test
+    fun `given add-ons recorded in the order, when requested, then each price format is mapped`() = testBlocking {
+        whenever(orderStoreMock.getOrderByIdAndSite(remoteOrderID, testSite)).thenReturn(orderWithRecordedAddons)
+
+        val options = repositoryUnderTest.getRecordedOrderAddons(remoteOrderID, 999)
+            ?.map { it.name to (it as Addon.HasOptions).options.single() }
+
+        assertThat(options?.map { (name, option) -> Triple(name, option.label, option.price) }).containsExactly(
+            Triple("Topping", "Salami", Adjusted(PriceType.FlatFee, "$3.00")),
+            Triple("Size (cm)", "Large", Adjusted(PriceType.FlatFee, "3.5")),
+            Triple("Rush", "Yes", Adjusted(PriceType.PercentageBased, "10")),
+            Triple("Engraving", "For Ana", Adjusted(PriceType.FlatFee, "")),
+            Triple("Gift", "No", Adjusted(PriceType.FlatFee, ""))
+        )
+    }
+
+    @Test
+    fun `given no add-ons recorded in the order, when requested, then null is returned`() = testBlocking {
+        configureSuccessfulOrderResponse()
+
+        assertThat(repositoryUnderTest.getRecordedOrderAddons(remoteOrderID, 999)).isNull()
+    }
+
+    @Test
     fun `fetchOrderAddonsData should return null if product addon data fails`() = testBlocking {
         configureSuccessfulOrderResponse()
         val response = repositoryUnderTest.getOrderAddonsData(123, 999, 333)
@@ -186,6 +222,20 @@ class AddonRepositoryTest : BaseUnitTest() {
 
         assertThat(repositoryUnderTest.hasAnyProductSpecificAddons(remoteProductID)).isEqualTo(true)
     }
+
+    private val orderWithRecordedAddons = defaultOrderModel.copy(
+        lineItems = """
+            [{"id": 999, "name": "Pizza", "product_id": 333, "meta_data": [
+                {"id": 1, "key": "_pao_ids", "value": [
+                    {"key": "Topping ($3.00)", "value": "Salami", "id": 1},
+                    {"key": "Size (cm)", "value": "Large", "id": 2, "raw_price": 3.5, "price_type": "flat_fee"},
+                    {"key": "Rush", "value": "Yes", "id": 3, "raw_price": 10, "price_type": "percentage_based"},
+                    {"key": "Engraving", "value": "For Ana", "id": 4, "raw_price": 0, "price_type": "flat_fee"},
+                    {"key": "Gift", "value": "No"}
+                ]}
+            ]}]
+        """.trimIndent()
+    )
 
     private suspend fun configureSuccessfulOrderResponse() {
         mock<OrderEntity>().apply {

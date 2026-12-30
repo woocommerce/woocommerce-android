@@ -51,9 +51,7 @@ class ProductDetailCardBuilderTest : BaseUnitTest() {
     private val selectedSite: SelectedSite = mock {
         on { get() } doReturn SiteModel()
     }
-    private val appPrefsWrapper: AppPrefsWrapper = mock {
-        on { isProductAddonsEnabled } doReturn false
-    }
+    private val appPrefsWrapper: AppPrefsWrapper = mock()
 
     private val resourceProvider: ResourceProvider = mock {
         on { getString(any()) } doAnswer { it.getArgument<Any>(0).toString() }
@@ -507,7 +505,6 @@ class ProductDetailCardBuilderTest : BaseUnitTest() {
     fun `given ready simple rows, when building cards, then regular design system icons are used`() = testBlocking {
         whenever(selectedSite.get()) doReturn SiteModel().apply { planActiveFeatures = "ai-assistant" }
         whenever(addonRepository.hasAnyProductSpecificAddons(any())) doReturn true
-        whenever(appPrefsWrapper.isProductAddonsEnabled) doReturn true
         whenever(customFieldsRepository.hasDisplayableCustomFields(any())) doReturn true
         val simpleCards = sut.buildPropertyCards(
             ProductAggregate(

@@ -12,18 +12,13 @@ import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.woocommerce.android.NavGraphMainDirections
 import com.woocommerce.android.R
 import com.woocommerce.android.databinding.FragmentOrderedAddonBinding
-import com.woocommerce.android.extensions.navigateSafely
 import com.woocommerce.android.extensions.takeIfNotEqualTo
 import com.woocommerce.android.ui.base.BaseFragment
-import com.woocommerce.android.ui.feedback.SurveyType
 import com.woocommerce.android.ui.products.addons.AddonListAdapter
-import com.woocommerce.android.ui.products.addons.order.OrderedAddonViewModel.ShowSurveyView
 import com.woocommerce.android.ui.products.addons.order.OrderedAddonViewModel.ViewState
 import com.woocommerce.android.util.CurrencyFormatter
-import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.widgets.SkeletonView
 import dagger.hilt.android.AndroidEntryPoint
 import org.wordpress.android.fluxc.domain.Addon
@@ -68,11 +63,6 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
         loadViewData()
     }
 
-    override fun onResume() {
-        super.onResume()
-        binding.addonsWipCard.isExpanded = false
-    }
-
     override fun getFragmentTitle() = getString(R.string.product_add_ons_title)
 
     private fun loadViewData() {
@@ -84,33 +74,18 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
     private fun setupViewModel() {
         viewModel.orderedAddonsData.observe(viewLifecycleOwner, Observer(::onOrderedAddonsReceived))
         viewModel.viewStateLiveData.observe(viewLifecycleOwner, ::handleViewStateChanges)
-        viewModel.event.observe(viewLifecycleOwner, ::handleViewModelEvents)
     }
 
     private fun handleViewStateChanges(old: ViewState?, new: ViewState?) {
         new?.isSkeletonShown?.takeIfNotEqualTo(old?.isSkeletonShown) { isLoadingSkeletonVisible = it }
         new?.isLoadingFailure?.takeIfNotEqualTo(old?.isLoadingFailure) { if (it) onOrderedAddonsFailed() }
-        new?.shouldDisplayFeedbackCard?.takeIfNotEqualTo(old?.shouldDisplayFeedbackCard, ::showWIPNoticeCard)
-    }
-
-    private fun handleViewModelEvents(event: MultiLiveEvent.Event) {
-        when (event) {
-            is ShowSurveyView ->
-                NavGraphMainDirections
-                    .actionGlobalFeedbackSurveyFragment(SurveyType.ADDONS)
-                    .apply { findNavController().navigateSafely(this) }
+        new?.isRenameNoticeShown?.takeIfNotEqualTo(old?.isRenameNoticeShown) {
+            binding.addonsEditNotice.visibility = if (it) VISIBLE else GONE
         }
     }
 
     private fun setupViews() {
         supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_gridicons_cross_24dp)
-        binding.addonsWipCard.initView(
-            title = getString(R.string.ordered_add_ons_wip_title),
-            message = getString(R.string.ordered_add_ons_wip_message),
-            onGiveFeedbackClick = viewModel::onGiveFeedbackClicked,
-            onDismissClick = viewModel::onDismissWIPCardClicked
-        )
-
         binding.addonsList.layoutManager = LinearLayoutManager(
             activity,
             RecyclerView.VERTICAL,
@@ -127,12 +102,10 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
     }
 
     private fun onOrderedAddonsReceived(orderedAddons: List<Addon>) {
-        binding.addonsEditNotice.visibility = VISIBLE
         setupRecyclerViewWith(orderedAddons)
     }
 
     private fun onOrderedAddonsFailed() {
-        binding.addonsEditNotice.visibility = GONE
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.ordered_add_ons_loading_failed_dialog_title)
             .setMessage(R.string.ordered_add_ons_loading_failed_dialog_message)
@@ -141,9 +114,5 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
                 findNavController().navigateUp()
             }
             .show()
-    }
-
-    private fun showWIPNoticeCard(shouldBeVisible: Boolean) {
-        binding.addonsWipCard.visibility = if (shouldBeVisible) VISIBLE else GONE
     }
 }

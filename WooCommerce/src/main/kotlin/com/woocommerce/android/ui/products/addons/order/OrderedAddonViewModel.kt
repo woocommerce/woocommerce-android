@@ -4,19 +4,13 @@ import android.os.Parcelable
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
-import com.woocommerce.android.FeedbackPrefs
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTracker
-import com.woocommerce.android.model.FeatureFeedbackSettings
-import com.woocommerce.android.model.FeatureFeedbackSettings.Feature.PRODUCT_ADDONS
-import com.woocommerce.android.model.FeatureFeedbackSettings.FeedbackState.DISMISSED
-import com.woocommerce.android.model.FeatureFeedbackSettings.FeedbackState.GIVEN
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.products.ParameterRepository
 import com.woocommerce.android.ui.products.addons.AddonRepository
 import com.woocommerce.android.util.CoroutineDispatchers
 import com.woocommerce.android.viewmodel.LiveDataDelegate
-import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -33,7 +27,6 @@ class OrderedAddonViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val dispatchers: CoroutineDispatchers,
     private val addonsRepository: AddonRepository,
-    private val feedbackPrefs: FeedbackPrefs,
     parameterRepository: ParameterRepository
 ) : ScopedViewModel(savedState) {
     companion object {
@@ -51,11 +44,6 @@ class OrderedAddonViewModel @Inject constructor(
 
     private val _orderedAddons = MutableLiveData<List<Addon>>()
     val orderedAddonsData: LiveData<List<Addon>> = _orderedAddons
-
-    private val currentFeedbackSettings
-        get() = feedbackPrefs.getFeatureFeedbackSettings(PRODUCT_ADDONS)
-            ?: FeatureFeedbackSettings(PRODUCT_ADDONS)
-                .apply { registerItself(feedbackPrefs) }
 
     /**
      * Provides the currencyCode for views who requires display prices
@@ -78,34 +66,21 @@ class OrderedAddonViewModel @Inject constructor(
         productID: Long
     ) = viewState.copy(isSkeletonShown = true).let { viewState = it }.also {
         launch(dispatchers.computation) {
-            addonsRepository.updateGlobalAddonsSuccessfully()
-            loadOrderAddonsData(orderID, orderItemID, productID)
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { dispatchResult(it) }
-                ?: handleFailure()
+            val recordedAddons = addonsRepository.getRecordedOrderAddons(orderID, orderItemID)
+            val addons = recordedAddons ?: loadAddonsMatchedByName(orderID, orderItemID, productID)
+
+            if (addons.isNullOrEmpty()) {
+                handleFailure()
+            } else {
+                // Renaming an add-on only affects the orders that don't have their add-ons recorded
+                dispatchResult(addons, isRenameNoticeShown = recordedAddons == null)
+            }
         }
     }
 
-    fun onGiveFeedbackClicked() {
-        trackFeedback(AnalyticsTracker.VALUE_FEEDBACK_GIVEN)
-
-        FeatureFeedbackSettings(
-            PRODUCT_ADDONS,
-            GIVEN
-        ).registerItself(feedbackPrefs)
-
-        triggerEvent(ShowSurveyView)
-    }
-
-    fun onDismissWIPCardClicked() {
-        trackFeedback(AnalyticsTracker.VALUE_FEEDBACK_DISMISSED)
-
-        FeatureFeedbackSettings(
-            PRODUCT_ADDONS,
-            DISMISSED
-        ).registerItself(feedbackPrefs)
-
-        viewState = viewState.copy(shouldDisplayFeedbackCard = false)
+    private suspend fun loadAddonsMatchedByName(orderID: Long, orderItemID: Long, productID: Long): List<Addon>? {
+        addonsRepository.updateGlobalAddonsSuccessfully()
+        return loadOrderAddonsData(orderID, orderItemID, productID)
     }
 
     private suspend fun loadOrderAddonsData(
@@ -189,12 +164,12 @@ class OrderedAddonViewModel @Inject constructor(
         )
     )
 
-    private suspend fun dispatchResult(result: List<Addon>) {
+    private suspend fun dispatchResult(result: List<Addon>, isRenameNoticeShown: Boolean) {
         withContext(dispatchers.main) {
             viewState = viewState.copy(
                 isSkeletonShown = false,
                 isLoadingFailure = false,
-                shouldDisplayFeedbackCard = currentFeedbackSettings.feedbackState != DISMISSED
+                isRenameNoticeShown = isRenameNoticeShown
             )
             track(result)
             _orderedAddons.value = result
@@ -206,19 +181,9 @@ class OrderedAddonViewModel @Inject constructor(
             viewState = viewState.copy(
                 isSkeletonShown = false,
                 isLoadingFailure = true,
-                shouldDisplayFeedbackCard = false
+                isRenameNoticeShown = false
             )
         }
-    }
-
-    private fun trackFeedback(feedbackAction: String) {
-        AnalyticsTracker.track(
-            AnalyticsEvent.FEATURE_FEEDBACK_BANNER,
-            mapOf(
-                AnalyticsTracker.KEY_FEEDBACK_CONTEXT to AnalyticsTracker.VALUE_PRODUCT_ADDONS_FEEDBACK,
-                AnalyticsTracker.KEY_FEEDBACK_ACTION to feedbackAction
-            )
-        )
     }
 
     private fun track(addons: List<Addon>) =
@@ -237,8 +202,6 @@ class OrderedAddonViewModel @Inject constructor(
     data class ViewState(
         val isSkeletonShown: Boolean? = null,
         val isLoadingFailure: Boolean = false,
-        val shouldDisplayFeedbackCard: Boolean = false
+        val isRenameNoticeShown: Boolean = false
     ) : Parcelable
-
-    object ShowSurveyView : Event()
 }

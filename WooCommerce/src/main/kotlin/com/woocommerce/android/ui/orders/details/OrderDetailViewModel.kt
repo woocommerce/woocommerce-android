@@ -1126,14 +1126,10 @@ class OrderDetailViewModel @Inject constructor(
     }
 
     private fun productAddonItemIds(products: List<OrderProduct>): Set<Long> =
-        if (appPrefs.isProductAddonsEnabled) {
-            products
-                .filter { product -> product.product.containsAddons }
-                .map { product -> product.product.itemId }
-                .toSet()
-        } else {
-            emptySet()
-        }
+        products
+            .filter { product -> product.product.containsAddons }
+            .map { product -> product.product.itemId }
+            .toSet()
 
     private suspend fun isOrderEligibleForLegacySLCreation() =
         !isRevampWooShippingEnabled() &&

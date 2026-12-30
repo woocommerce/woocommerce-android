@@ -90,7 +90,6 @@ object AppPrefs {
         ORDER_SUMMARY_MIGRATED,
         GATEWAY_MIGRATED,
         IS_PRODUCTS_FEATURE_ENABLED,
-        IS_PRODUCT_ADDONS_ENABLED,
         LOGIN_USER_BYPASSED_JETPACK_REQUIRED,
         SELECTED_ORDER_LIST_TAB_POSITION,
         IMAGE_OPTIMIZE_ENABLED,
@@ -318,10 +317,6 @@ object AppPrefs {
         private set(value) = value
             ?.time.toString()
             .let { setString(UndeletablePrefKey.APP_INSTALATION_DATE, it) }
-
-    var isProductAddonsEnabled: Boolean
-        get() = getBoolean(DeletablePrefKey.IS_PRODUCT_ADDONS_ENABLED, false)
-        set(value) = setBoolean(DeletablePrefKey.IS_PRODUCT_ADDONS_ENABLED, value)
 
     // String resource of a message to surface on the site picker after the app restarts into it
     // (e.g. when the selected site was reset due to an error). 0 means no pending message.

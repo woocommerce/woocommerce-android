@@ -333,7 +333,6 @@ The beta toggles from Settings → Experimental Features.
 
 | Field | Values |
 | --- | --- |
-| `Product add-ons` | `true`, `false` |
 | `Jetpack app passwords` | `true`, `false` |
 | `POS local catalog` | `true`, `false` |
 

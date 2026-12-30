@@ -910,7 +910,7 @@ class ProductDetailCardBuilder(
         takeIf { product ->
             addonRepository.hasAnyProductSpecificAddons(
                 productRemoteID = product.remoteId
-            ) && appPrefsWrapper.isProductAddonsEnabled
+            )
         }?.let {
             ComplexProperty(
                 value = resources.getString(string.product_add_ons_title),

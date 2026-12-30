@@ -13,11 +13,6 @@ class SettingsScreen : Screen {
     // LOG_OUT_BUTTON
     constructor() : super(R.id.option_help_and_support)
 
-    fun openBetaFeatures(): BetaFeaturesScreen {
-        clickOn(R.id.option_beta_features)
-        return BetaFeaturesScreen()
-    }
-
     fun goBackToMoreMenuScreen(): MoreMenuScreen {
         pressBack()
         return MoreMenuScreen()

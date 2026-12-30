@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.products.addons.order
 
-import com.woocommerce.android.FeedbackPrefs
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.ui.products.ParameterRepository
 import com.woocommerce.android.ui.products.addons.AddonRepository
@@ -17,8 +16,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.domain.Addon
 import org.wordpress.android.fluxc.domain.Addon.HasAdjustablePrice.Price.Adjusted.PriceType
@@ -28,7 +30,6 @@ import kotlin.test.fail
 class OrderedAddonViewModelTest : BaseUnitTest() {
     private lateinit var viewModelUnderTest: OrderedAddonViewModel
     private var addonRepositoryMock: AddonRepository = mock()
-    private val feedbackPrefs: FeedbackPrefs = mock()
 
     @Before
     fun setUp() {
@@ -50,10 +51,48 @@ class OrderedAddonViewModelTest : BaseUnitTest() {
             savedState,
             coroutinesTestRule.testDispatchers,
             addonRepositoryMock,
-            feedbackPrefs,
             parameterRepositoryMock
         )
     }
+
+    @Test
+    fun `given add-ons recorded in the order, when started, then they are shown without the product add-ons`() =
+        testBlocking {
+            val recordedAddons = listOf(emptyProductAddon.copy(name = "Renamed since"))
+            whenever(addonRepositoryMock.getRecordedOrderAddons(321, 999)).thenReturn(recordedAddons)
+
+            var actualResult: List<Addon>? = null
+            viewModelUnderTest.orderedAddonsData.observeForever {
+                actualResult = it
+            }
+
+            viewModelUnderTest.start(321, 999, 123)
+
+            assertThat(actualResult).isEqualTo(recordedAddons)
+            verify(addonRepositoryMock, never()).updateGlobalAddonsSuccessfully()
+            verify(addonRepositoryMock, never()).getOrderAddonsData(any(), any(), any())
+        }
+
+    @Test
+    fun `given add-ons recorded in the order, when started, then the rename notice is hidden`() =
+        testBlocking {
+            whenever(addonRepositoryMock.getRecordedOrderAddons(321, 999)).thenReturn(listOf(emptyProductAddon))
+
+            viewModelUnderTest.start(321, 999, 123)
+
+            assertThat(viewModelUnderTest.viewStateLiveData.liveData.value?.isRenameNoticeShown).isFalse()
+        }
+
+    @Test
+    fun `given add-ons matched by name, when started, then the rename notice is shown`() =
+        testBlocking {
+            whenever(addonRepositoryMock.getOrderAddonsData(321, 999, 123))
+                .thenReturn(Pair(defaultProductAddonList, defaultOrderAttributes))
+
+            viewModelUnderTest.start(321, 999, 123)
+
+            assertThat(viewModelUnderTest.viewStateLiveData.liveData.value?.isRenameNoticeShown).isTrue()
+        }
 
     @Test
     fun `should trigger a successful parse to all data at once`() =
