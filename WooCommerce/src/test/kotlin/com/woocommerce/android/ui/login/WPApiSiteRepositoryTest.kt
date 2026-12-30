@@ -19,6 +19,7 @@ import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -69,13 +70,14 @@ class WPApiSiteRepositoryTest : BaseUnitTest() {
         }
     }
     private val userEligibilityFetcher: UserEligibilityFetcher = mock()
+    private val siteCookieJar: SiteCookieJar = mock()
     private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
     private val repository = WPApiSiteRepository(
         dispatcher,
         siteStore,
         authenticator,
         userEligibilityFetcher,
-        SiteCookieJar(),
+        siteCookieJar,
         applicationPasswordsStore
     )
 
@@ -85,6 +87,16 @@ class WPApiSiteRepositoryTest : BaseUnitTest() {
 
         assertThat(result.isSuccess).isTrue()
         verify(authenticator).authenticate(ENDPOINTS, USERNAME, PASSWORD)
+    }
+
+    @Test
+    fun `when logging in, then clear the site cookies before authenticating`() = testBlocking {
+        repository.login(SITE_URL, USERNAME, PASSWORD, ENDPOINTS)
+
+        inOrder(siteCookieJar, authenticator) {
+            verify(siteCookieJar).clear()
+            verify(authenticator).authenticate(ENDPOINTS, USERNAME, PASSWORD)
+        }
     }
 
     @Test
