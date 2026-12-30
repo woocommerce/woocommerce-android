@@ -1,5 +1,7 @@
 package org.wordpress.android.fluxc.module;
 
+import androidx.annotation.NonNull;
+
 import org.wordpress.android.fluxc.network.BaseRequest;
 import org.wordpress.android.fluxc.network.CustomRedirectInterceptor;
 import org.wordpress.android.fluxc.network.MemorizingTrustManager;
@@ -28,21 +30,23 @@ import okhttp3.internal.tls.OkHostnameVerifier;
 
 @Module
 public abstract class OkHttpClientModule {
+    @NonNull
     @Singleton
     @Provides
     @Named("cookies")
     public static OkHttpClient provideCookiesOkHttpClient(
-            @Named("custom-ssl") final OkHttpClient okHttpClient,
-            final SiteCookieJar siteCookieJar) {
+            @NonNull @Named("custom-ssl") final OkHttpClient okHttpClient,
+            @NonNull final SiteCookieJar siteCookieJar) {
         return okHttpClient.newBuilder()
                            .cookieJar(siteCookieJar)
                            .build();
     }
 
+    @NonNull
     @Provides
     @Named("cookies-no-redirects")
     public static OkHttpClient provideCookiesNoRedirectsOkHttpClient(
-            @Named("cookies") final OkHttpClient okHttpClient) {
+            @NonNull @Named("cookies") final OkHttpClient okHttpClient) {
         return okHttpClient.newBuilder()
                            .followRedirects(false)
                            .build();

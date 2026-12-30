@@ -2,6 +2,8 @@ package org.wordpress.android.fluxc.module;
 
 import android.content.Context;
 
+import androidx.annotation.NonNull;
+
 import com.android.volley.Network;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.BasicNetwork;
@@ -57,12 +59,13 @@ public class ReleaseNetworkModule {
         return newRequestQueue(okHttpClient, appContext);
     }
 
+    @NonNull
     @Singleton
     @Named("cookies-no-redirects")
     @Provides
     public RequestQueue provideRequestQueueCookiesNoRedirects(
-            @Named("cookies-no-redirects") OkHttpClient okHttpClient,
-            Context appContext) {
+            @NonNull @Named("cookies-no-redirects") OkHttpClient okHttpClient,
+            @NonNull Context appContext) {
         return newRetryOnRedirectRequestQueue(okHttpClient, appContext);
     }
 
@@ -83,11 +86,12 @@ public class ReleaseNetworkModule {
         return newRequestQueue(okHttpClient, appContext);
     }
 
+    @NonNull
     @Singleton
     @Named("cookies")
     @Provides
-    public RequestQueue provideRequestQueueCookies(@Named("cookies") OkHttpClient okHttpClient,
-                                                   Context appContext) {
+    public RequestQueue provideRequestQueueCookies(@NonNull @Named("cookies") OkHttpClient okHttpClient,
+                                                   @NonNull Context appContext) {
         return newRequestQueue(okHttpClient, appContext);
     }
 
