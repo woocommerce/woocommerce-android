@@ -78,11 +78,15 @@ class OrderedAddonViewModel @Inject constructor(
         productID: Long
     ) = viewState.copy(isSkeletonShown = true).let { viewState = it }.also {
         launch(dispatchers.computation) {
-            addonsRepository.updateGlobalAddonsSuccessfully()
-            loadOrderAddonsData(orderID, orderItemID, productID)
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { dispatchResult(it) }
-                ?: handleFailure()
+            val recordedAddons = addonsRepository.getRecordedOrderAddons(orderID, orderItemID)
+            val addons = recordedAddons ?: loadAddonsMatchedByName(orderID, orderItemID, productID)
+
+            if (addons.isNullOrEmpty()) {
+                handleFailure()
+            } else {
+                // Renaming an add-on only affects the orders that don't have their add-ons recorded
+                dispatchResult(addons, isRenameNoticeShown = recordedAddons == null)
+            }
         }
     }
 
@@ -106,6 +110,11 @@ class OrderedAddonViewModel @Inject constructor(
         ).registerItself(feedbackPrefs)
 
         viewState = viewState.copy(shouldDisplayFeedbackCard = false)
+    }
+
+    private suspend fun loadAddonsMatchedByName(orderID: Long, orderItemID: Long, productID: Long): List<Addon>? {
+        addonsRepository.updateGlobalAddonsSuccessfully()
+        return loadOrderAddonsData(orderID, orderItemID, productID)
     }
 
     private suspend fun loadOrderAddonsData(
@@ -189,12 +198,13 @@ class OrderedAddonViewModel @Inject constructor(
         )
     )
 
-    private suspend fun dispatchResult(result: List<Addon>) {
+    private suspend fun dispatchResult(result: List<Addon>, isRenameNoticeShown: Boolean) {
         withContext(dispatchers.main) {
             viewState = viewState.copy(
                 isSkeletonShown = false,
                 isLoadingFailure = false,
-                shouldDisplayFeedbackCard = currentFeedbackSettings.feedbackState != DISMISSED
+                shouldDisplayFeedbackCard = currentFeedbackSettings.feedbackState != DISMISSED,
+                isRenameNoticeShown = isRenameNoticeShown
             )
             track(result)
             _orderedAddons.value = result
@@ -206,7 +216,8 @@ class OrderedAddonViewModel @Inject constructor(
             viewState = viewState.copy(
                 isSkeletonShown = false,
                 isLoadingFailure = true,
-                shouldDisplayFeedbackCard = false
+                shouldDisplayFeedbackCard = false,
+                isRenameNoticeShown = false
             )
         }
     }
@@ -237,7 +248,8 @@ class OrderedAddonViewModel @Inject constructor(
     data class ViewState(
         val isSkeletonShown: Boolean? = null,
         val isLoadingFailure: Boolean = false,
-        val shouldDisplayFeedbackCard: Boolean = false
+        val shouldDisplayFeedbackCard: Boolean = false,
+        val isRenameNoticeShown: Boolean = false
     ) : Parcelable
 
     object ShowSurveyView : Event()
