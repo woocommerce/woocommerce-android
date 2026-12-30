@@ -78,7 +78,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given ticket payload, when scan succeeds, then factory creates a flow and start is invoked`() = testBlocking {
-        viewModel.onScanResult(successScan())
+        scanAndConfirmStore()
         advanceUntilIdle()
 
         verify(flowFactory).create(eq(ticket), any())
@@ -88,7 +88,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given flow emits WaitingForApproval, when observed, then UiState mirrors it and step is tracked`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(
@@ -113,7 +113,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     fun `given flow completes with LoggedIn, when observed, then dispatches LoggedIn event and no QR success event is fired`() =
         testBlocking {
             val events = viewModel.event.captureValues()
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(FlowState.Completed(FlowCompletion.LoggedIn(localSiteId = 42)))
@@ -129,7 +129,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     fun `given flow completes with OpenMagicLink, when observed, then dispatches magic-link event and joins magic-link funnel`() =
         testBlocking {
             val events = viewModel.event.captureValues()
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(FlowState.Completed(FlowCompletion.OpenMagicLink(url = "https://wordpress.com/magic")))
@@ -141,7 +141,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given flow emits Failed, when observed, then UiState is Error with retryable flag`() = testBlocking {
-        viewModel.onScanResult(successScan())
+        scanAndConfirmStore()
         advanceUntilIdle()
 
         fakeFlow.emit(
@@ -161,7 +161,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given flow emits Authenticating, when observed, then UiState mirrors phase and step is tracked once`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(FlowState.Authenticating(AuthPhase.Exchange))
@@ -178,7 +178,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
             // After the first emission the tracker reports the step it just received — return
             // QR_AUTHENTICATING so the VM's dedup gate sees the duplicate and skips the second emit.
             whenever(unifiedLoginTracker.currentStep).thenReturn(null, Step.QR_AUTHENTICATING, Step.QR_AUTHENTICATING)
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(FlowState.Authenticating(AuthPhase.Scan))
@@ -195,7 +195,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given flow emits Failed at scan, when observed, then VM tracks unified failure with reason and phase`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
 
             fakeFlow.emit(
@@ -235,7 +235,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given waiting for approval, when user cancels number match, then flow is cancelled and click is tracked`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
             fakeFlow.emit(
                 FlowState.WaitingForApproval(
@@ -258,7 +258,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given error state, when user retries exchange, then flow retry is invoked and click is tracked`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
             fakeFlow.emit(
                 FlowState.Failed(
@@ -277,7 +277,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given error state, when user starts over, then flow is cancelled and click is tracked`() = testBlocking {
-        viewModel.onScanResult(successScan())
+        scanAndConfirmStore()
         advanceUntilIdle()
         fakeFlow.emit(
             FlowState.Failed(
@@ -294,6 +294,76 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
         assertThat(fakeFlow.cancelCount).isEqualTo(1)
         verify(unifiedLoginTracker).trackClick(Click.QR_START_OVER)
     }
+
+    // endregion
+
+    // region store confirmation
+
+    @Test
+    fun `given logged out, when ticket scanned, then store address is shown and no flow is created`() = testBlocking {
+        viewModel.onScanResult(successScan())
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value).isEqualTo(UiState.ConfirmStore(ticket, siteAddress = "store.example"))
+        assertThat(viewModel.currentAnalyticsStep()).isEqualTo(Step.QR_CONFIRM_STORE)
+        verify(unifiedLoginTracker).track(Flow.LOGIN_QR, Step.QR_CONFIRM_STORE)
+        verify(flowFactory, never()).create(any(), any())
+    }
+
+    @Test
+    fun `given logged out, when ticket deep link arrives, then store address is shown and no flow is created`() =
+        testBlocking {
+            viewModel.onDeepLinkPayload(RAW_SCAN)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value).isInstanceOf(UiState.ConfirmStore::class.java)
+            verify(flowFactory, never()).create(any(), any())
+        }
+
+    @Test
+    fun `given store address shown, when user confirms twice, then flow is started once`() = testBlocking {
+        viewModel.onScanResult(successScan())
+        advanceUntilIdle()
+
+        viewModel.onConfirmStore()
+        fakeFlow.emit(FlowState.Authenticating(AuthPhase.Scan))
+        advanceUntilIdle()
+        viewModel.onConfirmStore()
+        advanceUntilIdle()
+
+        verify(unifiedLoginTracker).trackClick(Click.SUBMIT)
+        verify(flowFactory).create(eq(ticket), any())
+        assertThat(fakeFlow.startCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `given store address shown, when user cancels, then state returns to Idle and no flow is created`() =
+        testBlocking {
+            viewModel.onScanResult(successScan())
+            advanceUntilIdle()
+
+            viewModel.onCancelConfirmStore()
+            viewModel.onConfirmStore()
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value).isEqualTo(UiState.Idle)
+            verify(unifiedLoginTracker).trackClick(Click.DISMISS)
+            verify(flowFactory, never()).create(any(), any())
+        }
+
+    @Test
+    fun `given user signed in while store address is shown, when user confirms, then session-replace is shown`() =
+        testBlocking {
+            viewModel.onScanResult(successScan())
+            advanceUntilIdle()
+            whenever(accountRepository.isUserLoggedIn()).thenReturn(true)
+
+            viewModel.onConfirmStore()
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value).isInstanceOf(UiState.WarningSessionReplace::class.java)
+            verify(flowFactory, never()).create(any(), any())
+        }
 
     // endregion
 
@@ -545,7 +615,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
                 .isEqualTo(
                     UiState.WarningSessionReplace(
                         pending = QrLoginScannerViewModel.PendingHandoff.RunFlow(ticket),
-                        accountDetails = SessionReplaceAccountDetails(),
+                        accountDetails = SessionReplaceAccountDetails(incomingTarget = "store.example"),
                     )
                 )
             verify(flowFactory, never()).create(any(), any())
@@ -571,7 +641,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     @Test
     fun `given OpenMagicLink dispatched, when screen resumes, then state returns to Idle and flow is cancelled`() =
         testBlocking {
-            viewModel.onScanResult(successScan())
+            scanAndConfirmStore()
             advanceUntilIdle()
             fakeFlow.emit(FlowState.Authenticating(AuthPhase.Exchange))
             advanceUntilIdle()
@@ -605,7 +675,7 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
 
     @Test
     fun `given no terminal event dispatched, when screen resumes, then state is unchanged`() = testBlocking {
-        viewModel.onScanResult(successScan())
+        scanAndConfirmStore()
         advanceUntilIdle()
         fakeFlow.emit(
             FlowState.WaitingForApproval(
@@ -625,6 +695,11 @@ class QrLoginScannerViewModelTest : BaseUnitTest() {
     }
 
     // endregion
+
+    private fun scanAndConfirmStore() {
+        viewModel.onScanResult(successScan())
+        viewModel.onConfirmStore()
+    }
 
     private fun successScan() = CodeScannerStatus.Success(code = RAW_SCAN, format = BarcodeFormat.FormatQRCode)
 

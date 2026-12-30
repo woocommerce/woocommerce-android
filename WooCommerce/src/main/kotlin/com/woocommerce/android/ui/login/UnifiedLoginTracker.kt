@@ -197,6 +197,7 @@ class UnifiedLoginTracker
         NOT_WORDPRESS_SITE("not_wordpress_site"),
         QR_PROLOGUE("qr_prologue"),
         QR_SCAN("qr_scan"),
+        QR_CONFIRM_STORE("qr_confirm_store"),
         QR_NUMBER_MATCH("qr_number_match"),
         QR_AUTHENTICATING("qr_authenticating"),
         QR_SESSION_REPLACE_WARNING("qr_session_replace_warning"),

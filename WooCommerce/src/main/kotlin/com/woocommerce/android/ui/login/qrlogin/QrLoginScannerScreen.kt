@@ -23,7 +23,7 @@ import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceLogoutError
 import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceWarningScreen
 
 /**
- * Renders the QR-first login screen. Routes between the camera scanner, the
+ * Renders the QR-first login screen. Routes between the camera scanner, the store confirmation, the
  * number-matching approval step (post-scan, awaiting the merchant's tap on wc-admin),
  * the fullscreen error (which subsumes the endpoint-missing fallback), and the fullscreen
  * signing-in state. The fragment plumbs camera permissions and the post-login handoff; this
@@ -37,6 +37,8 @@ fun QrLoginScannerScreen(
     onNewFrame: (ImageProxy) -> Unit,
     onBindingException: (Exception) -> Unit,
     onPermissionResult: (Boolean) -> Unit,
+    onConfirmStore: () -> Unit,
+    onCancelConfirmStore: () -> Unit,
     onCancelNumberMatch: () -> Unit,
     onConfirmSessionReplace: () -> Unit,
     onCancelSessionReplace: () -> Unit,
@@ -62,6 +64,12 @@ fun QrLoginScannerScreen(
         }
 
         when (uiState) {
+            is UiState.ConfirmStore -> QrLoginConfirmStoreScreen(
+                siteAddress = uiState.siteAddress,
+                onConfirm = onConfirmStore,
+                onCancel = onCancelConfirmStore,
+                onHelpClicked = onHelpClicked,
+            )
             is UiState.WaitingForApproval -> QrLoginNumberDisplayScreen(
                 subtitleLabelRes = uiState.subtitleLabelRes,
                 subtitle = uiState.subtitle,
@@ -112,7 +120,8 @@ fun QrLoginScannerScreen(
 }
 
 private fun UiState.usesTopBarHelp(): Boolean =
-    this is UiState.WarningSessionReplace ||
+    this is UiState.ConfirmStore ||
+        this is UiState.WarningSessionReplace ||
         this is UiState.SessionReplaceLogoutFailed ||
         this is UiState.Error
 

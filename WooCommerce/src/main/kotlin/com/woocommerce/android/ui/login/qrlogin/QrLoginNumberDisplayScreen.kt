@@ -110,7 +110,7 @@ private fun Hero(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(dimensionResource(id = R.dimen.major_75)))
-        // Site flow: badge shows the host normalised by `SiteQrLoginFlow.toDisplayHost` so an
+        // Site flow: badge shows the address from `toDisplaySiteAddress` so an
         // IDN homograph (e.g. `my-stōre.example` vs `xn--my-stre-1za.example`) surfaces in
         // ASCII for the user to spot. wp.com flow: badge shows the user's wordpress.com email
         // so the merchant can confirm which account is about to be authorised.
