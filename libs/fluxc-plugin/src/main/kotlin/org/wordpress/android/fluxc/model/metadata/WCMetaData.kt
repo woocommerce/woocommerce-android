@@ -108,6 +108,7 @@ data class WCMetaData(
 
     object AddOnsMetadataKeys {
         const val ADDONS_METADATA_KEY = "_product_addons"
+        const val ORDER_ITEM_ADDONS = "_pao_ids"
     }
 
     object PaymentMetadataKeys {

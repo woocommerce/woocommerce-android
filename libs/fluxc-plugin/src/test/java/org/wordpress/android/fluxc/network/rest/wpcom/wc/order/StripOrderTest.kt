@@ -8,6 +8,7 @@ import org.junit.Before
 import org.junit.Test
 import org.wordpress.android.fluxc.model.LocalOrRemoteId
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
+import org.wordpress.android.fluxc.model.order.LineItem
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.order.OrderMappingConst.CHARGE_ID_KEY
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.order.OrderMappingConst.RECEIPT_URL_KEY
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.order.OrderMappingConst.SHIPPING_PHONE_KEY
@@ -70,6 +71,24 @@ internal class StripOrderTest {
         // then
         assertThat(fatModel.lineItems).contains(internalOnlyAttributeMemberKey)
         assertThat(strippedOrder.lineItems).doesNotContain(internalOnlyAttributeMemberKey)
+    }
+
+    @Test
+    fun `when a line item has recorded add-ons, then they are kept`() = runTest {
+        // given
+        val lineItemsFromRemote = """
+            [{"id": 1234, "meta_data": [
+                {"id": 1, "key": "_pao_ids", "value": [{"key": "Topping", "value": "Salami", "id": 5}]}
+            ]}]
+        """.trimIndent()
+        val fatModel = emptyOrder.copy(lineItems = lineItemsFromRemote)
+
+        // when
+        val strippedOrder = sut.invoke(fatModel)
+
+        // then
+        assertThat(strippedOrder.getLineItemList().single().getAddOnList())
+            .containsExactly(LineItem.AddOn(name = "Topping", value = "Salami"))
     }
 
     @Test
