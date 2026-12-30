@@ -103,3 +103,12 @@
 - detector: BareHexKey
   digest: "d980a25fe4040074"
   reason: Public certificate fingerprint in the OkHttp CertificateBlocklist.
+
+# Current branch schemas
+# Room exports identityHash in the schema JSON. The generated database delegate also checks a legacy hash.
+- detector: BareHexKey
+  digest: "5b49a8459b9b4ddd"
+  reason: Room identity hash for WCAndroidDatabase v96 from the checked-in database schema.
+- detector: BareHexKey
+  digest: "dce69a63694b0d9d"
+  reason: Room legacy identity hash for WCAndroidDatabase v96 from the checked-in database schema.
