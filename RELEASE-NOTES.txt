@@ -60,6 +60,7 @@
 - [*] Fixed Arabic labels being cut off in toolbars, screen titles and the bottom navigation, and text in another language showing in the wrong order in Arabic and Hebrew [https://github.com/woocommerce/woocommerce-android/pull/17186]
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
 - [*] Product Add-ons: date add-ons are no longer missing from product details [https://github.com/woocommerce/woocommerce-android/pull/17203]
+- [*] Product Add-ons: older orders show their add-ons without having to open the product first [https://github.com/woocommerce/woocommerce-android/pull/17204]
 
 
 26.3
