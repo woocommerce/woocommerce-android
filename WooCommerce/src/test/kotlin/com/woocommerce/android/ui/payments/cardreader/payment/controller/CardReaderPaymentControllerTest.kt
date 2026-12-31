@@ -83,6 +83,7 @@ import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -780,7 +781,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
         controller.start()
         controller.onBackPressed()
 
-        verify(tracker).trackPaymentCancelled("Processing")
+        verify(tracker).trackPaymentCancelled("Processing", "payment_waiting_for_input")
         verify(tracker, never()).trackPaymentSucceeded(any())
         verify(tracker, never()).trackInteracPaymentSucceeded()
     }
@@ -2371,7 +2372,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker).trackPaymentCancelled("Loading")
+            verify(tracker).trackPaymentCancelled("Loading", "payment_preparing_reader")
         }
 
     @Test
@@ -2384,7 +2385,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker).trackPaymentCancelled("Processing")
+            verify(tracker).trackPaymentCancelled("Processing", "payment_waiting_for_input")
         }
 
     @Test
@@ -2397,7 +2398,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2427,7 +2428,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2440,7 +2441,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2453,7 +2454,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             (controller.paymentState.value as CardReaderPaymentState.LoadingData).onCancel()
 
-            verify(tracker).trackPaymentCancelled("Loading")
+            verify(tracker).trackPaymentCancelled("Loading", "payment_preparing_reader")
         }
 
     @Test
@@ -2483,7 +2484,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
                 CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment
             state.onCancel()
 
-            verify(tracker).trackPaymentCancelled("Processing")
+            verify(tracker).trackPaymentCancelled("Processing", "payment_waiting_for_input")
         }
 
     @Test
@@ -2513,7 +2514,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
                 CardReaderPaymentState.ProcessingPayment.ExternalReaderProcessingPayment
             state.onCancel()
 
-            verify(tracker).trackPaymentCancelled("Processing")
+            verify(tracker).trackPaymentCancelled("Processing", "payment_waiting_for_input")
         }
 
     @Test
@@ -2542,7 +2543,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             (controller.paymentState.value as PaymentSuccessful.ExternalReaderPaymentSuccessful).onPrintReceiptClicked()
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2559,7 +2560,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
             (controller.paymentState.value as PaymentSuccessful.BuiltInReaderPaymentSuccessful).onPrintReceiptClicked()
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2573,7 +2574,7 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
 
             controller.onBackPressed()
 
-            verify(tracker, never()).trackPaymentCancelled(anyOrNull())
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
         }
 
     @Test
@@ -2758,6 +2759,24 @@ class CardReaderPaymentControllerTest : BaseUnitTest() {
                 controller.reFetchOrder()
             }
             assertThat(events[0]).isInstanceOf(ShowErrorMessage::class.java)
+        }
+
+    @Test
+    fun `given payment in progress, when stopped, then neither cancellation nor failure tracked`() =
+        testBlocking {
+            whenever(cardReaderManager.collectPayment(any())).thenAnswer {
+                flow {
+                    emit(ProcessingPayment)
+                    awaitCancellation()
+                }
+            }
+            controller.start()
+
+            controller.stop()
+
+            verify(tracker, never()).trackPaymentCancelled(anyOrNull(), any())
+            verify(tracker, never()).trackPaymentCancelledOnReader(any())
+            verify(tracker, never()).trackPaymentFailed(any(), any(), anyOrNull())
         }
 
     @Test

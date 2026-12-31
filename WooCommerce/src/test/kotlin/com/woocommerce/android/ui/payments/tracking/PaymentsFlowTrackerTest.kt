@@ -1313,11 +1313,11 @@ class PaymentsFlowTrackerTest : BaseUnitTest() {
     fun `when user cancels payment, then CARD_PRESENT_COLLECT_PAYMENT_CANCELLED tracked`() =
         testBlocking {
             val currentPaymentState = "dummy state"
-            paymentsFlowTracker.trackPaymentCancelled(currentPaymentState)
+            paymentsFlowTracker.trackPaymentCancelled(currentPaymentState, "payment_waiting_for_input")
 
             verify(trackerWrapper).track(
                 eq(CARD_PRESENT_COLLECT_PAYMENT_CANCELLED),
-                any(),
+                check { assertThat(it["cancellation_source"]).isEqualTo("payment_waiting_for_input") },
                 any(),
                 anyOrNull(),
                 eq("User manually cancelled the payment during state $currentPaymentState")
