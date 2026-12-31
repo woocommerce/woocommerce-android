@@ -40,6 +40,7 @@ import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -115,6 +116,23 @@ class WooPosCardReaderConnectionControllerTest {
         verify(cardReaderTrackingInfoKeeper).setTransport(null)
         verify(cardReaderTrackingInfoKeeper).setCardReaderModel(null)
         verify(cardReaderTrackingInfoKeeper).setCardReaderBatteryLevel(null)
+    }
+
+    @Test
+    fun `given a connected reader, when disconnecting, then tap is tracked before reader info is cleared`() = runTest {
+        // GIVEN
+        whenever(cardReaderManager.disconnectReader()).thenReturn(true)
+        val controller = createController(this)
+
+        // WHEN
+        controller.disconnect()
+        advanceUntilIdle()
+
+        // THEN
+        inOrder(tracker, cardReaderTrackingInfoKeeper) {
+            verify(tracker).trackDisconnectTapped()
+            verify(cardReaderTrackingInfoKeeper).setCardReaderModel(null)
+        }
     }
 
     @Suppress("DEPRECATION")
