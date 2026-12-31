@@ -400,6 +400,7 @@ class WooPosCardReaderConnectionController(
     }
 
     suspend fun disconnect() {
+        tracker.trackDisconnectTapped()
         withContext(dispatchers.io) {
             logger.d("disconnect(): clearing prefs")
             appPrefsWrapper.removeLastConnectedCardReaderId()
