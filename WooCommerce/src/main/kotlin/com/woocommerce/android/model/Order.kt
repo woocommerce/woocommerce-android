@@ -122,6 +122,7 @@ data class Order(
         val configurationKey: Long? = null,
         val containsMetadata: Boolean = false,
         val taxes: List<LineTaxEntry> = emptyList(),
+        val hasRecordedAddons: Boolean = false,
     ) : Parcelable {
         @IgnoredOnParcel
         val uniqueId: Long = ProductHelper.productOrVariationId(productId, variationId)

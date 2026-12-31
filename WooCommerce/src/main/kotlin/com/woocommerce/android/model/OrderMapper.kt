@@ -142,7 +142,8 @@ class OrderMapper @Inject constructor(
                     it.bundledBy?.toLongOrNull() ?: it.compositeParent?.toLongOrNull(),
                     configurationKey = it.configurationKey,
                     containsMetadata = it.metaData?.isNotEmpty() ?: false,
-                    taxes = it.taxes?.mapLineTaxes() ?: emptyList()
+                    taxes = it.taxes?.mapLineTaxes() ?: emptyList(),
+                    hasRecordedAddons = it.getAddOnList().isNotEmpty()
                 )
             }
 

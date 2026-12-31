@@ -23,8 +23,12 @@ class AddonRepository @Inject constructor(
             .isError.not()
 
     suspend fun containsAddonsFrom(orderItem: Order.Item) =
-        getAddonsFrom(orderItem.productId)
-            ?.any { addon -> orderItem.attributesList.any { it.addonName == addon.name } }
+        orderItem.hasRecordedAddons || orderItem.hasAttributesMatchingProductAddons()
+
+    // Orders placed before Product Add-Ons 5.0.2 don't record which attributes are add-ons
+    private suspend fun Order.Item.hasAttributesMatchingProductAddons() =
+        getAddonsFrom(productId)
+            ?.any { addon -> attributesList.any { it.addonName == addon.name } }
             ?: false
 
     fun observeProductSpecificAddons(productRemoteID: Long): Flow<List<Addon>> =
@@ -35,6 +39,17 @@ class AddonRepository @Inject constructor(
 
     suspend fun hasAnyProductSpecificAddons(productRemoteID: Long): Boolean =
         observeProductSpecificAddons(productRemoteID).firstOrNull().isNullOrEmpty().not()
+
+    /**
+     * Returns the add-ons recorded in the order itself, or null when the order has none. They don't depend on
+     * the product, so they are right even if its add-ons were renamed or removed after the purchase.
+     */
+    suspend fun getRecordedOrderAddons(orderID: Long, orderItemID: Long): List<Addon>? =
+        getOrder(orderID)
+            ?.findLineItemWith(orderItemID)
+            ?.getAddOnList()
+            ?.takeIf { it.isNotEmpty() }
+            ?.map { it.toOrderedAddon() }
 
     suspend fun getOrderAddonsData(
         orderID: Long,
@@ -47,8 +62,11 @@ class AddonRepository @Inject constructor(
     private suspend fun getOrder(orderID: Long) =
         orderStore.getOrderByIdAndSite(orderID, selectedSite.get())
 
-    private suspend fun OrderEntity.findOrderAttributesWith(orderItemID: Long) =
+    private suspend fun OrderEntity.findLineItemWith(orderItemID: Long) =
         getLineItemList().find { it.id == orderItemID }
+
+    private suspend fun OrderEntity.findOrderAttributesWith(orderItemID: Long) =
+        findLineItemWith(orderItemID)
             ?.getAttributeList()
             ?.map { Attribute(it.key.orEmpty(), it.value.orEmpty()) }
 

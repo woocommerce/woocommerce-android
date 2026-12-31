@@ -91,6 +91,9 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
         new?.isSkeletonShown?.takeIfNotEqualTo(old?.isSkeletonShown) { isLoadingSkeletonVisible = it }
         new?.isLoadingFailure?.takeIfNotEqualTo(old?.isLoadingFailure) { if (it) onOrderedAddonsFailed() }
         new?.shouldDisplayFeedbackCard?.takeIfNotEqualTo(old?.shouldDisplayFeedbackCard, ::showWIPNoticeCard)
+        new?.isRenameNoticeShown?.takeIfNotEqualTo(old?.isRenameNoticeShown) {
+            binding.addonsEditNotice.visibility = if (it) VISIBLE else GONE
+        }
     }
 
     private fun handleViewModelEvents(event: MultiLiveEvent.Event) {
@@ -127,12 +130,10 @@ class OrderedAddonFragment : BaseFragment(R.layout.fragment_ordered_addon) {
     }
 
     private fun onOrderedAddonsReceived(orderedAddons: List<Addon>) {
-        binding.addonsEditNotice.visibility = VISIBLE
         setupRecyclerViewWith(orderedAddons)
     }
 
     private fun onOrderedAddonsFailed() {
-        binding.addonsEditNotice.visibility = GONE
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.ordered_add_ons_loading_failed_dialog_title)
             .setMessage(R.string.ordered_add_ons_loading_failed_dialog_message)
