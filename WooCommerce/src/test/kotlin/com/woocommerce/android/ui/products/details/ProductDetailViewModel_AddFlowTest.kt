@@ -2,12 +2,17 @@ package com.woocommerce.android.ui.products.details
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.woocommerce.android.AppPrefsWrapper
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.media.MediaFilesRepository
 import com.woocommerce.android.media.ProductImagesServiceWrapper
+import com.woocommerce.android.media.ProductUploadTarget
 import com.woocommerce.android.model.Product
 import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.model.ProductAttribute
@@ -55,6 +60,7 @@ import org.assertj.core.api.Assertions
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.mockito.Mockito.lenient
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -93,6 +99,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
     private val variationRepository: VariationRepository = mock()
     private val selectedSite: SelectedSite = mock {
         on { get() } doReturn SiteModel()
+        on { getSelectedSiteId() } doReturn LOCAL_SITE_ID
     }
     private val resources: ResourceProvider = mock {
         on(it.getString(any())).thenAnswer { i -> i.arguments[0].toString() }
@@ -242,6 +249,20 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
             productTagsRepository,
             duplicateProduct
         )
+    }
+
+    @Test
+    fun `given the store was switched after creation, when the view model is cleared, then cancel in the original store`() {
+        doReturn(true).whenever(viewModel).isProductUnderCreation
+        val viewModelStore = ViewModelStore()
+        val factory = viewModelFactory { initializer { viewModel } }
+        ViewModelProvider(viewModelStore, factory)[ProductDetailViewModel::class.java]
+        lenient().doReturn(OTHER_LOCAL_SITE_ID).whenever(selectedSite).getSelectedSiteId()
+
+        viewModelStore.clear()
+
+        verify(mediaFileUploadHandler)
+            .cancelUpload(LOCAL_SITE_ID, ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
     }
 
     @Test
@@ -653,6 +674,29 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
 
             Assertions.assertThat(hasChanges).isTrue()
             Assertions.assertThat(viewModel.event.value).isInstanceOf(MultiLiveEvent.Event.ShowDialog::class.java)
+        }
+
+    @Test
+    fun `given an image finishes uploading while a product is added, when it is added, then keep it as an unsaved change`() =
+        testBlocking {
+            val uploads = MutableSharedFlow<MediaModel>()
+            doReturn(uploads).whenever(mediaFileUploadHandler)
+                .observeSuccessfulUploads(ProductDetailViewModel.DEFAULT_ADD_NEW_PRODUCT_ID)
+            doReturn(ProductAggregate(product)).whenever(productRepository).getProductAggregate(any())
+            whenever(productRepository.addProduct(any<ProductAggregate>())).doSuspendableAnswer {
+                uploads.emit(remoteMedia(PERSISTED_IMAGE_URL))
+                AddProductResult.Success(PRODUCT_REMOTE_ID)
+            }
+            viewModel.productDetailViewStateData.observeForever { _, _ -> }
+            var hasChanges: Boolean? = null
+            viewModel.hasChanges.observeForever { hasChanges = it }
+            viewModel.start()
+
+            viewModel.onSaveAsDraftButtonClicked()
+
+            assertThat(viewModel.getProduct().productDraft?.images?.map { it.source })
+                .isEqualTo(product.images.map { it.source } + PERSISTED_IMAGE_URL)
+            assertThat(hasChanges).isTrue()
         }
 
     @Test
@@ -1087,7 +1131,7 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
         .build()
 
     private fun failedUpload(remoteProductId: Long, localUri: String) = ProductImageUploadData(
-        remoteProductId = remoteProductId,
+        target = ProductUploadTarget(LOCAL_SITE_ID, remoteProductId),
         localUri = localUri,
         uploadStatus = UploadStatus.Failed(
             mediaErrorType = MediaStore.MediaErrorType.GENERIC_ERROR,
@@ -1108,6 +1152,8 @@ class ProductDetailViewModel_AddFlowTest : BaseUnitTest() {
 
     private companion object {
         const val PRODUCT_REMOTE_ID = 1L
+        const val LOCAL_SITE_ID = 1
+        const val OTHER_LOCAL_SITE_ID = 2
         val GTIN_ERROR = WCProductStore.ProductError(
             type = WCProductStore.ProductErrorType.INVALID_GLOBAL_UNIQUE_ID,
             message = "Raw server text"

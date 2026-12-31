@@ -39,6 +39,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -791,6 +792,21 @@ class WooDesignSystemToolbarTest {
         assertThat(rippleMask.bounds).isEqualTo(Rect(0, 0, action.width, action.height))
         assertThat(action.getTag(R.id.woo_ds_toolbar_action_view)).isNull()
         assertThat(action.compoundDrawablesRelative.filterNotNull()).isEmpty()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [36], qualifiers = "xhdpi", fontScale = 1.5f)
+    fun `when an Arabic text item is shown, then its label is not cut off`() {
+        val toolbar = WooDesignSystemToolbar(toolbarContext())
+        toolbar.menu.add(0, TEXT_ACTION_ID, 0, "حفظ").apply {
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
+        toolbar.layoutToolbar()
+        val action = toolbar.actionChild(TEXT_ACTION_ID) as TextView
+
+        assertThat(action.layout.lineCount).isOne()
     }
 
     @Test

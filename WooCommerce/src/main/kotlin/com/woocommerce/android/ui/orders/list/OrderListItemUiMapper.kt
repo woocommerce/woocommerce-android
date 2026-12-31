@@ -48,7 +48,7 @@ internal fun OrderListItemUIType.toUiModel(
 }
 
 @ColorRes
-private fun String.toOrderStatusBadgeContainerColorRes(): Int = when (this) {
+internal fun String.toOrderStatusBadgeContainerColorRes(): Int = when (this) {
     CoreOrderStatus.PROCESSING.value -> R.color.tag_bg_processing
     CoreOrderStatus.FAILED.value -> R.color.tag_bg_failed
     CoreOrderStatus.COMPLETED.value -> R.color.tag_bg_completed

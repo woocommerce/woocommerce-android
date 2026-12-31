@@ -3,6 +3,8 @@ package com.woocommerce.android.ui.login
 import com.android.volley.NetworkResponse
 import com.android.volley.Request
 import com.android.volley.VolleyError
+import com.woocommerce.android.analytics.AnalyticsEvent
+import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,6 +35,7 @@ class MagicLinkInterceptRepositoryTest {
     private val accessToken: AccessToken = mock()
     private val wooCommerceStore: WooCommerceStore = mock()
     private val loginAnalyticsListener: LoginAnalyticsListener = mock()
+    private val analyticsTrackerWrapper: AnalyticsTrackerWrapper = mock()
 
     private val repository = MagicLinkInterceptRepository(
         dispatcher = dispatcher,
@@ -40,6 +43,7 @@ class MagicLinkInterceptRepositoryTest {
         accessToken = accessToken,
         wooCommerceStore = wooCommerceStore,
         loginAnalyticsListener = loginAnalyticsListener,
+        analyticsTrackerWrapper = analyticsTrackerWrapper,
     )
 
     @Test
@@ -128,6 +132,36 @@ class MagicLinkInterceptRepositoryTest {
 
         assertThat(result).isEqualTo(MagicLinkAccountLookupResult.TransientError)
     }
+
+    @Test
+    fun `given invalid token error, when fetching pre-flight info, then track the failure with the api error`() =
+        runBlocking<Unit> {
+            givenFetchAccountReturns(errorPayload(statusCode = 400, apiError = "invalid_token"))
+
+            repository.fetchPreFlightAccountInfo(AUTH_TOKEN)
+
+            verify(analyticsTrackerWrapper).track(
+                stat = AnalyticsEvent.LOGIN_MAGIC_LINK_FETCH_ACCOUNT_FAILED,
+                errorContext = "MagicLinkInterceptRepository",
+                errorType = "invalid_token",
+                errorDescription = "message"
+            )
+        }
+
+    @Test
+    fun `given connection error, when fetching pre-flight info, then track the failure with the network error type`() =
+        runBlocking<Unit> {
+            givenFetchAccountReturns(errorPayload())
+
+            repository.fetchPreFlightAccountInfo(AUTH_TOKEN)
+
+            verify(analyticsTrackerWrapper).track(
+                stat = AnalyticsEvent.LOGIN_MAGIC_LINK_FETCH_ACCOUNT_FAILED,
+                errorContext = "MagicLinkInterceptRepository",
+                errorType = "NETWORK_ERROR",
+                errorDescription = "message"
+            )
+        }
 
     @Test
     fun `given blank or invalid-header token, when fetching pre-flight info, then invalid token without account lookup`() =

@@ -11,11 +11,20 @@ import com.woocommerce.android.ui.woopos.home.WooPosHomeUIEvent.SystemBackClicke
 import com.woocommerce.android.ui.woopos.home.cart.WooPosCartItemViewState
 import com.woocommerce.android.ui.woopos.home.items.WooPosItemsViewModel.ItemClickedData
 import com.woocommerce.android.ui.woopos.home.items.customamount.WooPosCustomAmountFormState
+import com.woocommerce.android.ui.woopos.parkedcarts.ResumeError
+import com.woocommerce.android.ui.woopos.parkedcarts.ResumeParkedCartException
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosCurrentCart
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkCartRequest
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartSnapshot
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartWarning
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResolvedParkedCart
+import com.woocommerce.android.ui.woopos.parkedcarts.WooPosResumeParkedCart
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailure
 import com.woocommerce.android.ui.woopos.receiptprinting.WooPosPrintReceiptFailureAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
 import com.woocommerce.android.ui.woopos.util.WooPosCoroutineTestRule
+import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.BackToCartTapped
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsEvent.Event.ExitConfirmed
 import com.woocommerce.android.ui.woopos.util.analytics.WooPosAnalyticsTracker
@@ -30,11 +39,15 @@ import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Rule
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
@@ -62,6 +75,12 @@ class WooPosHomeViewModelTest {
         on { getString(R.string.woopos_parked_carts_cart_parked) } doReturn "Cart saved"
         on { getString(R.string.woopos_parked_carts_missing_coupons, "save10, vip") } doReturn
             "Some coupons are no longer available: save10, vip"
+    }
+
+    private val parkedCartsRepository: WooPosParkedCartsRepository = mock()
+    private val currentCart = WooPosCurrentCart()
+    private val resumeParkedCart: WooPosResumeParkedCart = mock {
+        on { finish(any()) } doReturn Result.success(Unit)
     }
 
     private var viewModel: WooPosHomeViewModel? = null
@@ -929,13 +948,150 @@ class WooPosHomeViewModelTest {
 
             viewModel.toastEvent.test {
                 // WHEN
-                events.emit(ChildToParentEvent.ParkedCartResumed(cart))
+                events.emit(resumed(cart))
 
                 // THEN
                 assertThat(awaitItem()).isEqualTo("Some coupons are no longer available: save10, vip")
             }
             verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.ParkedCartResumed(cart))
         }
+
+    @Test
+    fun `when ParkedCartResumed without saving first, then cart filled at once, tracked and finished on the store`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            createViewModel()
+            val cart = WooPosResolvedParkedCart(emptyList(), emptyList())
+
+            // WHEN
+            events.emit(resumed(cart))
+
+            // THEN
+            inOrder(parentToChildrenEventSender, resumeParkedCart) {
+                verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.ParkedCartResumed(cart))
+                verify(resumeParkedCart).finish(SAVED_CART_ID)
+            }
+            verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.ParkedCartResumed)
+            verify(parkedCartsRepository, never()).park(any(), anyOrNull())
+            verify(parentToChildrenEventSender, never()).sendToChildren(
+                argThat { this is ParentToChildrenEvent.ParkedCartWarningShown }
+            )
+        }
+
+    @Test
+    fun `given save first, when the save succeeds, then the cart shows saving, is saved unnamed, then filled`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            val request = parkableRequest()
+            currentCart.update(request)
+            whenever(parkedCartsRepository.park(request, null)).thenReturn(Result.success(Unit))
+            val viewModel = createViewModel()
+            val cart = WooPosResolvedParkedCart(emptyList(), emptyList())
+
+            // WHEN
+            events.emit(resumed(cart, saveCurrentCartFirst = true))
+
+            // THEN
+            inOrder(parentToChildrenEventSender, parkedCartsRepository, resumeParkedCart) {
+                verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.SavingCartBeforeResume(true))
+                verify(parkedCartsRepository).park(request, null)
+                verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.ParkedCartResumed(cart))
+                verify(resumeParkedCart).finish(SAVED_CART_ID)
+            }
+            verify(analyticsTracker).track(WooPosAnalyticsEvent.Event.CartParked)
+            assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
+        }
+
+    @Test
+    fun `given save first, when the save fails, then saving ends, the warning shows and nothing is resumed`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            currentCart.update(parkableRequest())
+            whenever(parkedCartsRepository.park(any(), anyOrNull())).thenReturn(Result.failure(Exception("offline")))
+            createViewModel()
+
+            // WHEN
+            events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList()), saveCurrentCartFirst = true))
+
+            // THEN
+            inOrder(parentToChildrenEventSender) {
+                verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.SavingCartBeforeResume(true))
+                verify(parentToChildrenEventSender).sendToChildren(ParentToChildrenEvent.SavingCartBeforeResume(false))
+                verify(parentToChildrenEventSender).sendToChildren(
+                    ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.SAVE_FAILED)
+                )
+            }
+            verify(parentToChildrenEventSender, never()).sendToChildren(
+                argThat { this is ParentToChildrenEvent.ParkedCartResumed }
+            )
+            verify(resumeParkedCart, never()).finish(any())
+            verify(analyticsTracker, never()).track(WooPosAnalyticsEvent.Event.ParkedCartResumed)
+        }
+
+    @Test
+    fun `given save first is running, when another cart is resumed, then it is ignored`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        currentCart.update(parkableRequest())
+        val save = CompletableDeferred<Result<Unit>>()
+        whenever(parkedCartsRepository.park(any(), anyOrNull())).doSuspendableAnswer { save.await() }
+        createViewModel()
+        events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList()), saveCurrentCartFirst = true))
+
+        // WHEN
+        events.emit(resumed(WooPosResolvedParkedCart(emptyList(), listOf("other"))))
+        save.complete(Result.success(Unit))
+
+        // THEN
+        verify(parentToChildrenEventSender, times(1)).sendToChildren(
+            argThat { this is ParentToChildrenEvent.ParkedCartResumed }
+        )
+        verify(resumeParkedCart, times(1)).finish(any())
+    }
+
+    @Test
+    fun `given the cart was resumed elsewhere, when the finish ends, then the already-resumed warning shows`() =
+        runTest {
+            // GIVEN
+            val events = MutableSharedFlow<ChildToParentEvent>()
+            whenever(childrenToParentEventReceiver.events).thenReturn(events)
+            whenever(resumeParkedCart.finish(SAVED_CART_ID))
+                .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.AlreadyResumed)))
+            createViewModel()
+
+            // WHEN
+            events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+
+            // THEN
+            verify(parentToChildrenEventSender).sendToChildren(
+                ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.ALREADY_RESUMED)
+            )
+        }
+
+    @Test
+    fun `given the store can't be reached, when the finish ends, then the not-removed warning shows`() = runTest {
+        // GIVEN
+        val events = MutableSharedFlow<ChildToParentEvent>()
+        whenever(childrenToParentEventReceiver.events).thenReturn(events)
+        whenever(resumeParkedCart.finish(SAVED_CART_ID))
+            .thenReturn(Result.failure(ResumeParkedCartException(ResumeError.Failed)))
+        createViewModel()
+
+        // WHEN
+        events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+
+        // THEN
+        verify(parentToChildrenEventSender).sendToChildren(
+            ParentToChildrenEvent.ParkedCartWarningShown(WooPosParkedCartWarning.NOT_REMOVED)
+        )
+    }
 
     @Test
     fun `given checkout is shown, when ParkedCartResumed, then the cart is shown`() = runTest {
@@ -948,7 +1104,7 @@ class WooPosHomeViewModelTest {
             .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.CartWithTotals)
 
         // WHEN
-        events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+        events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
 
         // THEN
         assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
@@ -962,7 +1118,7 @@ class WooPosHomeViewModelTest {
         val viewModel = createViewModel()
 
         // WHEN
-        events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+        events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
 
         // THEN
         assertThat(viewModel.state.value.screenPositionState).isEqualTo(WooPosHomeState.ScreenPositionState.Cart)
@@ -981,7 +1137,7 @@ class WooPosHomeViewModelTest {
                 .isEqualTo(WooPosHomeState.ScreenPositionState.Checkout.Receipt)
 
             // WHEN
-            events.emit(ChildToParentEvent.ParkedCartResumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
+            events.emit(resumed(WooPosResolvedParkedCart(emptyList(), emptyList())))
 
             // THEN
             assertThat(viewModel.state.value.screenPositionState)
@@ -999,9 +1155,7 @@ class WooPosHomeViewModelTest {
         viewModel.toastEvent.test {
             // WHEN
             events.emit(
-                ChildToParentEvent.ParkedCartResumed(
-                    WooPosResolvedParkedCart(rows = emptyList(), missingCouponCodes = emptyList())
-                )
+                resumed(WooPosResolvedParkedCart(rows = emptyList(), missingCouponCodes = emptyList()))
             )
 
             // THEN
@@ -1066,7 +1220,28 @@ class WooPosHomeViewModelTest {
             preferencesRepository,
             autoLock,
             resourceProvider,
+            parkedCartsRepository,
+            currentCart,
+            resumeParkedCart,
             SavedStateHandle()
         ).also { viewModel = it }
+    }
+
+    private fun resumed(
+        cart: WooPosResolvedParkedCart,
+        saveCurrentCartFirst: Boolean = false,
+    ) = ChildToParentEvent.ParkedCartResumed(cart, cartId = SAVED_CART_ID, saveCurrentCartFirst = saveCurrentCartFirst)
+
+    private fun parkableRequest() = WooPosParkCartRequest(
+        items = emptyList(),
+        snapshot = WooPosParkedCartSnapshot(rows = emptyList()),
+        itemCount = 1,
+        heldOrder = null,
+        isCartEmpty = false,
+        canPark = true,
+    )
+
+    private companion object {
+        const val SAVED_CART_ID = 9L
     }
 }

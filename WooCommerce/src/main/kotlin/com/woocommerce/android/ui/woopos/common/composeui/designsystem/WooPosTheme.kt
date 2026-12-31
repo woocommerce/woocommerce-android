@@ -41,6 +41,9 @@ data class CustomColors(
     val errorLowest: Color,
     val onErrorLowest: Color,
 
+    val alertLowest: Color,
+    val onAlertLowest: Color,
+
     val default: Color,
     val onDefault: Color,
 
@@ -66,6 +69,9 @@ private object WooPosColors {
     val Black = Color(0xFF000000)
 
     val Amber = Color(0xFFF16618)
+    val Amber0 = Color(0xFFF5ECE6)
+    val Amber20 = Color(0xFFFFB68A)
+    val Amber80 = Color(0xFF543100)
 
     val VividGreen = Color(0xFF1ED15A)
     val ForestGreen = Color(0xFF00A32A)
@@ -169,12 +175,14 @@ private val LightCustomColors = CustomColors(
 
     infoLowest = WooPosColors.Blue10,
     errorLowest = WooPosColors.WooRed0,
+    alertLowest = WooPosColors.Amber0,
 
     default = WooPosColors.Gray5,
     onDefault = WooPosColors.Gray100,
 
     onInfoLowest = WooPosColors.Blue80,
     onErrorLowest = WooPosColors.WooRed80,
+    onAlertLowest = WooPosColors.Amber80,
 
     tertiaryIconColor = WooPosColors.WooPurple80
 )
@@ -197,12 +205,14 @@ private val DarkCustomColors = CustomColors(
 
     infoLowest = WooPosColors.Blue20,
     errorLowest = WooPosColors.WooRed10,
+    alertLowest = WooPosColors.Amber20,
 
     default = WooPosColors.Gray5,
     onDefault = WooPosColors.Gray100,
 
     onInfoLowest = WooPosColors.Blue80,
     onErrorLowest = WooPosColors.WooRed80,
+    onAlertLowest = WooPosColors.Amber80,
 
     tertiaryIconColor = WooPosColors.WooPurple50
 )

@@ -46,7 +46,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Density
@@ -236,7 +235,6 @@ internal fun WooTooltipSurface(
                         modifier = Modifier.weight(1f),
                         color = WooTheme.colors.surface.onInverted,
                         style = WooTheme.text.labelLarge.emphasized,
-                        textAlign = TextAlign.Start,
                     )
                 }
             }

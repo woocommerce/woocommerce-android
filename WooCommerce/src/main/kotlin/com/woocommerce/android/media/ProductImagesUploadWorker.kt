@@ -4,6 +4,7 @@ import com.woocommerce.android.di.AppCoroutineScope
 import com.woocommerce.android.media.MediaFilesRepository.UploadResult.*
 import com.woocommerce.android.media.ProductImagesUploadWorker.Event.MediaUploadEvent
 import com.woocommerce.android.model.Product
+import com.woocommerce.android.model.ProductAggregate
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.ui.products.details.ProductDetailRepository
 import com.woocommerce.android.util.WooLog
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.wordpress.android.fluxc.model.MediaModel
+import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.store.SiteStore
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,6 +37,7 @@ class ProductImagesUploadWorker @Inject constructor(
     private val productDetailRepository: ProductDetailRepository,
     private val productImagesServiceWrapper: ProductImagesServiceWrapper,
     private val notificationHandler: ProductImagesNotificationHandler,
+    private val siteStore: SiteStore,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
     companion object {
@@ -47,8 +51,8 @@ class ProductImagesUploadWorker @Inject constructor(
     private val _events = MutableSharedFlow<Event>(extraBufferCapacity = Int.MAX_VALUE)
     val events = _events.asSharedFlow()
 
-    private val cancelledProducts = mutableSetOf<Long>()
-    private val currentJobs = mutableMapOf<Long, List<Job>>()
+    private val cancelledProducts = mutableSetOf<ProductUploadTarget>()
+    private val currentJobs = mutableMapOf<ProductUploadTarget, List<Job>>()
 
     // A reference to all images being uploaded to update the notification with the correct index
     private val uploadList = mutableListOf<MediaUploadEntry>()
@@ -66,7 +70,7 @@ class ProductImagesUploadWorker @Inject constructor(
             .onEach { work ->
                 pendingWorkList.update { list -> list + work }
                 if (work is Work.FetchMedia) {
-                    uploadList.add(MediaUploadEntry(work.productId, work.localUri))
+                    uploadList.add(MediaUploadEntry(work.target, work.localUri))
                 }
                 handleWork(work)
             }
@@ -110,7 +114,7 @@ class ProductImagesUploadWorker @Inject constructor(
             }
             .onEach { event ->
                 val index =
-                    uploadList.indexOfFirst { it.productId == event.productId && it.localUri == event.localUri }
+                    uploadList.indexOfFirst { it.target == event.target && it.localUri == event.localUri }
                 uploadList[index] = uploadList[index].copy(isDone = true)
             }
             .launchIn(appCoroutineScope)
@@ -121,12 +125,12 @@ class ProductImagesUploadWorker @Inject constructor(
      * Please use this instead of accessing [_events] directly
      */
     private suspend fun emitEvent(event: Event) {
-        if (cancelledProducts.contains(event.productId)) return
+        if (cancelledProducts.contains(event.target)) return
         _events.emit(event)
     }
 
     private fun handleWork(work: Work) {
-        if (cancelledProducts.contains(work.productId)) {
+        if (cancelledProducts.contains(work.target)) {
             WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> skipping work $work since it's cancelled")
             return
         }
@@ -135,10 +139,15 @@ class ProductImagesUploadWorker @Inject constructor(
             WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> start work handling $work")
 
             try {
+                val site = siteStore.getSiteByLocalId(work.target.localSiteId)
+                if (site == null) {
+                    WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> store ${work.target.localSiteId} not found, skip")
+                    return@launch
+                }
                 when (work) {
-                    is Work.FetchMedia -> fetchMedia(work)
-                    is Work.UploadMedia -> uploadMedia(work)
-                    is Work.UpdateProduct -> updateProduct(work)
+                    is Work.FetchMedia -> fetchMedia(work, site)
+                    is Work.UploadMedia -> uploadMedia(work, site)
+                    is Work.UpdateProduct -> updateProduct(work, site)
                 }
             } finally {
                 pendingWorkList.update { list -> list - work }
@@ -146,37 +155,37 @@ class ProductImagesUploadWorker @Inject constructor(
         }
 
         // Save a reference to the job for cancelling it if needed
-        currentJobs[work.productId] = currentJobs.getOrElse(work.productId) { emptyList() } + job
+        currentJobs[work.target] = currentJobs.getOrElse(work.target) { emptyList() } + job
 
         job.invokeOnCompletion {
             // Remove the job from the list jobs
-            currentJobs[work.productId] = currentJobs[work.productId]!! - job
+            currentJobs[work.target] = currentJobs[work.target]!! - job
         }
     }
 
     fun enqueueWork(work: Work) {
-        cancelledProducts.remove(work.productId)
+        cancelledProducts.remove(work.target)
         queue.tryEmit(work)
     }
 
-    fun cancelUpload(productId: Long) {
-        cancelledProducts.add(productId)
-        currentJobs[productId]?.forEach {
+    fun cancelUpload(target: ProductUploadTarget) {
+        cancelledProducts.add(target)
+        currentJobs[target]?.forEach {
             it.cancel()
         }
-        uploadList.removeAll { it.productId == productId }
+        uploadList.removeAll { it.target == target }
     }
 
-    private suspend fun fetchMedia(work: Work.FetchMedia) {
+    private suspend fun fetchMedia(work: Work.FetchMedia, site: SiteModel) {
         WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> fetch media ${work.localUri}")
 
-        val fetchedMedia = mediaFilesRepository.getLocalMedia(work.localUri)
+        val fetchedMedia = mediaFilesRepository.getLocalMedia(work.localUri, site)
         if (fetchedMedia == null) {
             WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> fetching media failed")
 
             emitEvent(
                 MediaUploadEvent.FetchFailed(
-                    productId = work.productId,
+                    target = work.target,
                     localUri = work.localUri
                 )
             )
@@ -184,7 +193,7 @@ class ProductImagesUploadWorker @Inject constructor(
             WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> media fetched, enqueue upload")
             emitEvent(
                 MediaUploadEvent.FetchSucceeded(
-                    productId = work.productId,
+                    target = work.target,
                     localUri = work.localUri,
                     fetchedMedia = fetchedMedia
                 )
@@ -192,20 +201,20 @@ class ProductImagesUploadWorker @Inject constructor(
         }
     }
 
-    private suspend fun uploadMedia(work: Work.UploadMedia) {
+    private suspend fun uploadMedia(work: Work.UploadMedia, site: SiteModel) {
         mutex.withLock {
             WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> start uploading media ${work.localUri}")
 
             val doneUploads = uploadList.count { it.isDone }
             notificationHandler.update(doneUploads + 1, uploadList.size)
-            work.fetchedMedia.postId = work.productId
-            mediaFilesRepository.uploadMedia(work.fetchedMedia).collect {
+            work.fetchedMedia.postId = work.target.productId
+            mediaFilesRepository.uploadMedia(work.fetchedMedia, site).collect {
                 when (it) {
                     is UploadFailure -> {
                         WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> upload failed for ${work.localUri}")
                         emitEvent(
                             MediaUploadEvent.UploadFailed(
-                                productId = work.productId,
+                                target = work.target,
                                 localUri = work.localUri,
                                 error = it.error
                             )
@@ -217,7 +226,7 @@ class ProductImagesUploadWorker @Inject constructor(
                         notificationHandler.setProgress(1f)
                         emitEvent(
                             MediaUploadEvent.UploadSucceeded(
-                                productId = work.productId,
+                                target = work.target,
                                 localUri = work.localUri,
                                 media = it.media
                             )
@@ -227,20 +236,23 @@ class ProductImagesUploadWorker @Inject constructor(
             }
 
             val hasMoreUploads = pendingWorkList.value.any {
-                it != work && it.productId == work.productId && (it is Work.UploadMedia || it is Work.FetchMedia)
+                it != work && it.target == work.target && (it is Work.UploadMedia || it is Work.FetchMedia)
             }
             if (!hasMoreUploads) {
-                WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> all uploads for product ${work.productId} are done")
-                emitEvent(Event.ProductUploadsCompleted(work.productId))
+                WooLog.d(
+                    T.MEDIA,
+                    "ProductImagesUploadWorker -> all uploads for product ${work.target.productId} are done"
+                )
+                emitEvent(Event.ProductUploadsCompleted(work.target))
             }
         }
     }
 
-    private suspend fun updateProduct(work: Work.UpdateProduct) {
+    private suspend fun updateProduct(work: Work.UpdateProduct, site: SiteModel) {
         suspend fun fetchProductWithRetries(productId: Long): Product? {
             var retries = 0
             while (retries < PRODUCT_UPDATE_RETRIES) {
-                val product = productDetailRepository.fetchAndGetProduct(productId)
+                val product = productDetailRepository.fetchAndGetProduct(site, productId)
                 if (product != null && productDetailRepository.lastFetchProductErrorType == null) {
                     return product
                 }
@@ -252,7 +264,7 @@ class ProductImagesUploadWorker @Inject constructor(
         suspend fun updateProductWithRetries(product: Product): Boolean {
             var retries = 0
             while (retries < PRODUCT_UPDATE_RETRIES) {
-                val result = productDetailRepository.updateProduct(product)
+                val result = productDetailRepository.updateProduct(site, ProductAggregate(product, null))
                 if (result.first) {
                     return true
                 }
@@ -261,18 +273,19 @@ class ProductImagesUploadWorker @Inject constructor(
             return false
         }
         mutex.withLock {
-            WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> start updating product ${work.productId}")
+            val productId = work.target.productId
+            WooLog.d(T.MEDIA, "ProductImagesUploadWorker -> start updating product $productId")
 
             val images = work.addedImages.map { it.toAppModel() }
 
-            val cachedProduct = productDetailRepository.getProduct(work.productId)
+            val cachedProduct = productDetailRepository.getProduct(site, productId)
 
             notificationHandler.showUpdatingProductNotification(cachedProduct)
 
-            val product = fetchProductWithRetries(work.productId)
+            val product = fetchProductWithRetries(productId)
             if (product == null) {
-                WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> fetching product ${work.productId} failed")
-                emitEvent(Event.ProductUpdateEvent.ProductUpdateFailed(work.productId, cachedProduct))
+                WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> fetching product $productId failed")
+                emitEvent(Event.ProductUpdateEvent.ProductUpdateFailed(work.target, cachedProduct))
                 return@withLock
             }
 
@@ -281,70 +294,70 @@ class ProductImagesUploadWorker @Inject constructor(
             if (success) {
                 WooLog.d(
                     T.MEDIA,
-                    "ProductImagesUploadWorker -> added ${images.size} images to product ${work.productId}"
+                    "ProductImagesUploadWorker -> added ${images.size} images to product $productId"
                 )
-                emitEvent(Event.ProductUpdateEvent.ProductUpdateSucceeded(work.productId, product, images.size))
+                emitEvent(Event.ProductUpdateEvent.ProductUpdateSucceeded(work.target, product, images.size))
             } else {
-                WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> updating product ${work.productId} failed")
-                emitEvent(Event.ProductUpdateEvent.ProductUpdateFailed(work.productId, product))
+                WooLog.w(T.MEDIA, "ProductImagesUploadWorker -> updating product $productId failed")
+                emitEvent(Event.ProductUpdateEvent.ProductUpdateFailed(work.target, product))
             }
         }
     }
 
     sealed class Work {
-        abstract val productId: Long
+        abstract val target: ProductUploadTarget
 
         data class FetchMedia(
-            override val productId: Long,
+            override val target: ProductUploadTarget,
             val localUri: String
         ) : Work()
 
         data class UploadMedia(
-            override val productId: Long,
+            override val target: ProductUploadTarget,
             val localUri: String,
             val fetchedMedia: MediaModel,
         ) : Work()
 
         data class UpdateProduct(
-            override val productId: Long,
+            override val target: ProductUploadTarget,
             val addedImages: List<MediaModel>
         ) : Work()
     }
 
     sealed class Event {
-        abstract val productId: Long
+        abstract val target: ProductUploadTarget
 
         data class ProductUploadsCompleted(
-            override val productId: Long
+            override val target: ProductUploadTarget
         ) : Event()
 
         object ServiceStopped : Event() {
             // This event concerns whole worker, not a single product
-            override val productId: Long = 0L
+            override val target = ProductUploadTarget(localSiteId = 0, productId = 0L)
         }
 
         sealed class MediaUploadEvent : Event() {
             abstract val localUri: String
 
             data class FetchSucceeded(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 override val localUri: String,
                 val fetchedMedia: MediaModel
             ) : MediaUploadEvent()
 
             data class FetchFailed(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 override val localUri: String
             ) : MediaUploadEvent()
 
             data class UploadSucceeded(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 override val localUri: String,
                 val media: MediaModel
             ) : MediaUploadEvent()
 
             data class UploadFailed(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 override val localUri: String,
                 val error: MediaFilesRepository.MediaUploadException
             ) : MediaUploadEvent()
@@ -352,13 +365,13 @@ class ProductImagesUploadWorker @Inject constructor(
 
         sealed class ProductUpdateEvent : Event() {
             data class ProductUpdateSucceeded(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 val product: Product,
                 val imagesCount: Int
             ) : ProductUpdateEvent()
 
             data class ProductUpdateFailed(
-                override val productId: Long,
+                override val target: ProductUploadTarget,
                 val product: Product?
             ) : ProductUpdateEvent()
         }
@@ -369,7 +382,7 @@ class ProductImagesUploadWorker @Inject constructor(
      * notification accordingly
      */
     data class MediaUploadEntry(
-        val productId: Long,
+        val target: ProductUploadTarget,
         val localUri: String,
         val isDone: Boolean = false
     )

@@ -22,6 +22,7 @@ import com.woocommerce.android.model.UiString
 import com.woocommerce.android.model.VariantOption
 import com.woocommerce.android.model.toAppModel
 import com.woocommerce.android.tools.NetworkStatus
+import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.media.MediaFileUploadHandler
 import com.woocommerce.android.ui.media.getMediaUploadErrorMessage
 import com.woocommerce.android.ui.products.ParameterRepository
@@ -61,6 +62,7 @@ class VariationDetailViewModel @Inject constructor(
     private val parameterRepository: ParameterRepository,
     private val mediaFileUploadHandler: MediaFileUploadHandler,
     private val resources: ResourceProvider,
+    selectedSite: SelectedSite,
 ) : ScopedViewModel(savedState) {
     companion object {
         private const val KEY_VARIATION_PARAMETERS = "key_variation_parameters"
@@ -68,6 +70,9 @@ class VariationDetailViewModel @Inject constructor(
     }
 
     private val navArgs: VariationDetailFragmentArgs by savedState.navArgs()
+
+    // Captured at creation: onCleared can run after the merchant switched stores
+    private val localSiteId = selectedSite.getSelectedSiteId()
 
     private var originalVariation: ProductVariation? = savedState.get<ProductVariation>(KEY_ORIGINAL_VARIATION)
         get() {
@@ -166,7 +171,7 @@ class VariationDetailViewModel @Inject constructor(
                     Event.ShowDialog.buildDiscardDialogEvent(
                         messageId = string.discard_images_message,
                         positiveBtnAction = DialogInterface.OnClickListener { _, _ ->
-                            mediaFileUploadHandler.cancelUpload(navArgs.remoteVariationId)
+                            mediaFileUploadHandler.cancelUpload(localSiteId, navArgs.remoteVariationId)
                             triggerEvent(Event.Exit)
                         }
                     )
@@ -406,7 +411,7 @@ class VariationDetailViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         productRepository.onCleanup()
-        mediaFileUploadHandler.cancelUpload(navArgs.remoteVariationId)
+        mediaFileUploadHandler.cancelUpload(localSiteId, navArgs.remoteVariationId)
     }
 
     private fun updateCards(variation: ProductVariation) {
