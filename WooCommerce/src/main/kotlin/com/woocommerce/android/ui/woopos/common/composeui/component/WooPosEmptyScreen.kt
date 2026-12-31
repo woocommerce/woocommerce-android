@@ -51,30 +51,7 @@ fun WooPosEmptyScreen(
 fun WooPosEmptyScreen(
     modifier: Modifier = Modifier,
     title: String,
-    message: String,
-    contentDescription: String?,
-    icon: ImageVector = WooPosIcons.NotFound,
-    iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
-    actionLabel: String,
-    onActionClicked: () -> Unit,
-) {
-    WooPosEmptyScreen(
-        modifier = modifier,
-        title = title,
-        message = AnnotatedString(message),
-        contentDescription = contentDescription,
-        icon = icon,
-        iconSize = iconSize,
-        actionLabel = actionLabel,
-        onActionClicked = onActionClicked,
-    )
-}
-
-@Composable
-fun WooPosEmptyScreen(
-    modifier: Modifier = Modifier,
-    title: String,
-    message: AnnotatedString,
+    message: CharSequence,
     contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
     iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
@@ -121,7 +98,7 @@ private fun WooPosItemsEmptyListInternal(
         ) {
             EmptyScreenMessage(
                 title = title,
-                message = AnnotatedString(message),
+                message = message,
                 contentDescription = contentDescription,
                 icon = icon,
                 iconSize = iconSize,
@@ -135,7 +112,7 @@ private fun WooPosItemsEmptyListInternal(
 @Composable
 private fun EmptyScreenMessage(
     title: String,
-    message: AnnotatedString,
+    message: CharSequence,
     contentDescription: String?,
     icon: ImageVector,
     iconSize: DpSize,
@@ -159,7 +136,7 @@ private fun EmptyScreenMessage(
     Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
     WooPosText(
-        text = message,
+        text = message as? AnnotatedString ?: AnnotatedString(message.toString()),
         style = WooPosTypography.BodyLarge,
         fontWeight = FontWeight.Normal,
         textAlign = TextAlign.Center

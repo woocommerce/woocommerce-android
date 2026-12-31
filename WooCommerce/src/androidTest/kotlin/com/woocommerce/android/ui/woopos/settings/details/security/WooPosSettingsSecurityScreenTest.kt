@@ -269,8 +269,11 @@ class WooPosSettingsSecurityScreenTest {
     }
 
     private fun setupDescription() =
-        context.getString(R.string.woopos_security_setup_message) + " " +
-            context.getString(R.string.woopos_scanning_setup_visit_documentation) + "."
+        context.getString(R.string.woopos_security_description) + "\n" +
+            context.getString(
+                R.string.woopos_security_documentation,
+                context.getString(R.string.woopos_scanning_setup_visit_documentation),
+            )
 
     @Test
     fun setupDocumentationLinkOpensTheGuideOnceWithoutStartingSetup() {

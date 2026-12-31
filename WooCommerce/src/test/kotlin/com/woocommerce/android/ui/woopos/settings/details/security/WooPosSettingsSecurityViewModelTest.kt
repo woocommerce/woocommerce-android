@@ -65,40 +65,33 @@ class WooPosSettingsSecurityViewModelTest {
     }
 
     @Test
-    fun `given no PINs, when Learn more is tapped, then the guide opens and the tap is tracked once`() = runTest {
+    fun `when tapping Learn more before and after PIN setup, then each tap opens the guide and tracks once`() = runTest {
         givenPINs()
         val viewModel = createViewModel()
         advanceUntilIdle()
+        val guide = "https://woocommerce.com/document/woocommerce-pos-security-pins/"
 
-        val url = viewModel.onLearnMoreClicked()
-
-        assertThat(url).isEqualTo("https://woocommerce.com/document/woocommerce-pos-security-pins/")
+        assertThat(viewModel.onLearnMoreClicked()).isEqualTo(guide)
         verify(analytics).track(Event.RolesLearnMoreTapped)
+
+        givenAdminSession(ADMIN)
+        advanceUntilIdle()
+        assertThat(viewModel.onLearnMoreClicked()).isEqualTo(guide)
+        verify(analytics, times(2)).track(Event.RolesLearnMoreTapped)
         verifyNoMoreInteractions(analytics)
     }
 
     @Test
-    fun `given Admin access, when Learn more is tapped, then the same guide opens and the tap is tracked once`() =
+    fun `given access was lost before the tap, when tapping Learn more, then no guide opens or event is sent`() =
         runTest {
-            givenAdminSession(ADMIN)
+            givenAdminSession(ADMIN, CASHIER)
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            val url = viewModel.onLearnMoreClicked()
-
-            assertThat(url).isEqualTo("https://woocommerce.com/document/woocommerce-pos-security-pins/")
-            verify(analytics).track(Event.RolesLearnMoreTapped)
-            verifyNoMoreInteractions(analytics)
-        }
-
-    @Test
-    fun `given a lock before the tap, when Learn more is tapped, then the guide stays closed without tracking`() =
-        runTest {
-            givenAdminSession(ADMIN)
-            val viewModel = createViewModel()
-            advanceUntilIdle()
             sessionState.value = WooPosAccessSessionState.Locked(WooPosPINEntryStatus.Idle)
+            assertThat(viewModel.onLearnMoreClicked()).isNull()
 
+            sessionState.value = WooPosAccessSessionState.Unlocked(CASHIER)
             assertThat(viewModel.onLearnMoreClicked()).isNull()
             verifyNoInteractions(analytics)
         }

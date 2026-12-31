@@ -96,9 +96,11 @@ fun WooPosSettingsSecurityScreen(
                 modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
                 message = wooPosDocumentationMessage(
-                    message = stringResource(R.string.woopos_security_setup_message),
                     link = LinkAnnotation.Url(WOO_POS_SECURITY_DOC_URL) { onLearnMore() },
-                ),
+                ) { linkText ->
+                    stringResource(R.string.woopos_security_description) + "\n" +
+                        stringResource(R.string.woopos_security_documentation, linkText)
+                },
                 contentDescription = null,
                 icon = illustration,
                 iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),

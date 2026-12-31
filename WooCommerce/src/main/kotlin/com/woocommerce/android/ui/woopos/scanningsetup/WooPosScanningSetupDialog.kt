@@ -607,7 +607,7 @@ private fun ScannerSetupBarcodesOnProductsContent(
         }
 
         WooPosText(
-            text = wooPosDocumentationMessage(stringResource(step.messageRes), link),
+            text = wooPosDocumentationMessage(link) { "${stringResource(step.messageRes)} $it." },
             style = WooPosTypography.BodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = WooPosSpacing.Large.value)
