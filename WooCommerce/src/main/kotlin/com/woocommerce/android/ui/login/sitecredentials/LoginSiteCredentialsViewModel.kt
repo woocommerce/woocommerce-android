@@ -31,6 +31,7 @@ import com.woocommerce.android.ui.login.unexpectedresponse.LoginUnexpectedRespon
 import com.woocommerce.android.ui.login.unexpectedresponse.LoginUnexpectedResponseFailure.Step as UnexpectedResponseStep
 import com.woocommerce.android.ui.login.unexpectedresponse.LoginUnexpectedResponseTracker
 import com.woocommerce.android.ui.login.unexpectedresponse.LoginUnexpectedResponseTracker.Action
+import com.woocommerce.android.util.WooLog
 import com.woocommerce.android.viewmodel.MultiLiveEvent
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.Exit
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event.ShowSnackbar
@@ -74,6 +75,7 @@ import org.wordpress.android.util.UrlUtils
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.URI
 import java.net.URLDecoder
+import java.security.GeneralSecurityException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -424,7 +426,14 @@ class LoginSiteCredentialsViewModel @Inject constructor(
                 }
 
                 analyticsTracker.track(AnalyticsEvent.APPLICATION_PASSWORDS_AUTHORIZATION_APPROVED)
-                wpApiSiteRepository.saveApplicationPassword(fetchedSiteId.value, username, password)
+                try {
+                    wpApiSiteRepository.saveApplicationPassword(fetchedSiteId.value, username, password)
+                } catch (e: GeneralSecurityException) {
+                    WooLog.e(WooLog.T.LOGIN, "Failed to save the application password", e)
+                    fetchedSiteId.value = -1
+                    showErrorSnackbar(R.string.error_generic)
+                    return@launch
+                }
                 credentialsLoginFlow.value = UnexpectedResponseFlow.APP_PASSWORD
                 fetchUserInfo()
             }

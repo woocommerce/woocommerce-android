@@ -40,6 +40,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
@@ -64,6 +65,7 @@ import org.wordpress.android.fluxc.store.SiteStore.SiteError
 import org.wordpress.android.fluxc.store.SiteStore.SiteErrorType
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import org.wordpress.android.login.LoginAnalyticsListener
+import java.security.GeneralSecurityException
 
 private typealias ShowApplicationPasswordTutorialScreen =
     LoginSiteCredentialsViewModel.ShowApplicationPasswordTutorialScreen
@@ -1315,6 +1317,21 @@ class LoginSiteCredentialsViewModelTest : BaseUnitTest() {
             verify(repository, never()).saveAuthenticationEndpoints(any(), any())
             verify(repository, times(2)).checkIfUserIsEligible(site)
         }
+
+    @Test
+    fun `given the password can't be saved, when web authorization redirects, then show an error`() = testBlocking {
+        // GIVEN
+        setup()
+        doAnswer { throw GeneralSecurityException() }
+            .whenever(repository).saveApplicationPassword(SITE_ID, USERNAME, PASSWORD)
+
+        // WHEN
+        whenWebAuthorizationRedirects(WEB_SUCCESS_URL)
+
+        // THEN
+        assertThat(viewModel.event.value).isEqualTo(ShowSnackbar(R.string.error_generic))
+        verify(repository, never()).checkIfUserIsEligible(any())
+    }
 
     @Test
     fun `given happy path, when web authorization redirects, then save the application password`() = testBlocking {
