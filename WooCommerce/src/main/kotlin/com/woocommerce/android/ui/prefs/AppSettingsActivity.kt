@@ -46,8 +46,6 @@ class AppSettingsActivity :
     companion object {
         const val EXTRA_SHOW_PRIVACY_SETTINGS = "extra_show_privacy_settings"
         const val EXTRA_REQUESTED_ANALYTICS_VALUE_FROM_ERROR = "extra_requested_analytics_value_from_error"
-        const val RESULT_CODE_BETA_OPTIONS_CHANGED = 2
-        const val KEY_BETA_OPTION_CHANGED = "key_beta_option_changed"
     }
 
     @Inject lateinit var androidInjector: DispatchingAndroidInjector<Any>
@@ -62,7 +60,6 @@ class AppSettingsActivity :
 
     @Inject lateinit var statsWidgetUpdaters: WidgetUpdater.StatsWidgetUpdaters
 
-    private var isBetaOptionChanged = false
     private var progressDialog: CustomProgressDialog? = null
 
     private lateinit var binding: ActivityAppSettingsBinding
@@ -98,14 +95,6 @@ class AppSettingsActivity :
 
         val navHostFragment = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(fragmentLifecycleObserver, false)
-
-        savedInstanceState?.let {
-            isBetaOptionChanged = it.getBoolean(KEY_BETA_OPTION_CHANGED)
-        }
-
-        if (isBetaOptionChanged) {
-            setResult(RESULT_CODE_BETA_OPTIONS_CHANGED)
-        }
 
         if (intent.getBooleanExtra(EXTRA_SHOW_PRIVACY_SETTINGS, false)) {
             val requestedAnalyticsValue =
@@ -146,11 +135,6 @@ class AppSettingsActivity :
         super.onDestroy()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(KEY_BETA_OPTION_CHANGED, isBetaOptionChanged)
-        super.onSaveInstanceState(outState)
-    }
-
     override fun onSupportNavigateUp(): Boolean {
         AnalyticsTracker.trackBackPressed(this)
         return if (findNavController(R.id.nav_host_fragment).navigateUp()) {
@@ -164,14 +148,6 @@ class AppSettingsActivity :
 
     override fun onRequestLogout() {
         confirmLogout()
-    }
-
-    override fun onProductAddonsOptionChanged(enabled: Boolean) {
-        if (AppPrefs.isProductAddonsEnabled != enabled) {
-            isBetaOptionChanged = true
-            AppPrefs.isProductAddonsEnabled = enabled
-            setResult(RESULT_CODE_BETA_OPTIONS_CHANGED)
-        }
     }
 
     override fun finishLogout() {

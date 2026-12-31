@@ -61,8 +61,6 @@ open class AppPrefsWrapper @Inject constructor() {
 
     var jetpackAppPasswordsEnabled by AppPrefs::jetpackAppPasswordsEnabled
 
-    var isProductAddonsEnabled by AppPrefs::isProductAddonsEnabled
-
     var wooPosLocalCatalogEnabled by AppPrefs::wooPosLocalCatalogEnabled
 
     var wooCorePushDeviceUUID by AppPrefs::wooCorePushDeviceUUID

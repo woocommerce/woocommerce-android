@@ -10,7 +10,6 @@ import androidx.constraintlayout.widget.ConstraintLayout.VISIBLE
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.DiffUtil.Callback
 import androidx.recyclerview.widget.RecyclerView
-import com.woocommerce.android.AppPrefs
 import com.woocommerce.android.R
 import com.woocommerce.android.extensions.formatToString
 import com.woocommerce.android.extensions.hide
@@ -106,7 +105,7 @@ class RefundProductListAdapter(
             quantityTextView.text = item.quantity.toString()
 
             productAddonsView.visibility =
-                if (item.orderItem.containsAddons && AppPrefs.isProductAddonsEnabled) {
+                if (item.orderItem.containsAddons) {
                     VISIBLE
                 } else {
                     GONE

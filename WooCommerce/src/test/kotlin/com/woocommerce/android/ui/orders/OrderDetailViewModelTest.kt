@@ -2627,12 +2627,11 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         }
 
     @Test
-    fun `given addons are enabled and the item gains addons on refresh, when uiState is collected, then hasAddons flips`() =
+    fun `given the item gains addons on refresh, when uiState is collected, then hasAddons flips`() =
         testBlocking {
             val item = simpleItem(itemId = 1, productId = 10)
             doReturn(order.copy(items = listOf(item))).whenever(orderDetailRepository).fetchOrderById(any())
             doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
-            whenever(appPrefsWrapper.isProductAddonsEnabled).thenReturn(true)
             doReturn(false, true).whenever(addonsRepository).containsAddonsFrom(any())
             createViewModel()
             val addonFlags = mutableListOf<Boolean>()
@@ -2646,21 +2645,6 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             assertThat(addonFlags).containsSubsequence(false, true)
             assertThat(addonFlags.last()).isTrue()
         }
-
-    @Test
-    fun `given addons are disabled, when the item reports addons, then hasAddons stays false`() = testBlocking {
-        val item = simpleItem(itemId = 1, productId = 10)
-        doReturn(order.copy(items = listOf(item))).whenever(orderDetailRepository).fetchOrderById(any())
-        doReturn(true).whenever(orderDetailRepository).fetchOrderNotes(any())
-        whenever(appPrefsWrapper.isProductAddonsEnabled).thenReturn(false)
-        doReturn(true).whenever(addonsRepository).containsAddonsFrom(any())
-        createViewModel()
-        backgroundScope.launch { viewModel.uiState.collect {} }
-
-        viewModel.start()
-
-        assertThat(productRows().single().hasAddons).isFalse()
-    }
 
     @Test
     fun `given product images resolve at different times, when uiState is collected, then they emit as they arrive`() =
