@@ -42,9 +42,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
+import com.woocommerce.android.ui.woopos.common.data.WOO_POS_SECURITY_DOC_URL
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import org.assertj.core.api.Assertions.assertThat
@@ -164,11 +168,10 @@ class WooPosSettingsSecurityScreenTest {
         checkCashierActions(DpSize(1024.dp, 680.dp), 2f, true, WooPosBreakpoint.SmallTablet)
 
     @Test
-    fun bottomActionsStayVisibleWhileLargeTextScrollsInAShortWindow() {
+    fun bottomActionStaysVisibleWhileLargeTextScrollsInAShortWindow() {
         val title = context.getString(R.string.woopos_security_setup)
-        val message = context.getString(R.string.woopos_security_description)
+        val message = setupDescription()
         val actionLabel = context.getString(R.string.woopos_security_get_started)
-        var guideRequests = 0
         val requestedRoles = mutableListOf<WooPosLocalRole>()
         val size = DpSize(360.dp, 240.dp)
         var observedBreakpoint: WooPosBreakpoint? = null
@@ -185,7 +188,7 @@ class WooPosSettingsSecurityScreenTest {
                             LayoutWindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         sideInset = WooPosSpacing.Medium.value
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
-                            SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = { guideRequests++ })
+                            SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = {})
                         }
                     }
                 }
@@ -201,10 +204,7 @@ class WooPosSettingsSecurityScreenTest {
         val action = composeTestRule.onNodeWithText(actionLabel).assertIsDisplayed()
         val initialBounds = action.getUnclippedBoundsInRoot()
         val windowBounds = composeTestRule.onNodeWithTag(WINDOW).getUnclippedBoundsInRoot()
-        val learnMore = composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).assertIsDisplayed()
-        val guideBounds = learnMore.getUnclippedBoundsInRoot()
-        assertThat(guideBounds.top).isGreaterThan(initialBounds.bottom)
-        assertThat(guideBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
+        assertThat(initialBounds.bottom.value).isCloseTo((windowBounds.bottom - bottomInset).value, offset(1f))
         assertThat(initialBounds.left.value).isCloseTo((windowBounds.left + sideInset).value, offset(1f))
         assertThat(initialBounds.right.value).isCloseTo((windowBounds.right - sideInset).value, offset(1f))
 
@@ -216,11 +216,6 @@ class WooPosSettingsSecurityScreenTest {
         assertThat(scrolledContent.value()).isGreaterThan(0f)
         action.assertIsDisplayed()
         assertThat(action.getUnclippedBoundsInRoot()).isEqualTo(initialBounds)
-        learnMore.assertIsDisplayed().performClick()
-        composeTestRule.runOnIdle {
-            assertThat(guideRequests).isEqualTo(1)
-            assertThat(requestedRoles).isEmpty()
-        }
         action.performClick()
         composeTestRule.runOnIdle { assertThat(requestedRoles).containsExactly(WooPosLocalRole.ADMIN) }
     }
@@ -272,6 +267,29 @@ class WooPosSettingsSecurityScreenTest {
             .performScrollTo()
             .assertIsDisplayed()
         saveImage("settings-save-error")
+    }
+
+    private fun setupDescription() = AnnotatedString.fromHtml(
+        context.getString(R.string.woopos_security_description_with_documentation, WOO_POS_SECURITY_DOC_URL)
+    ).text
+
+    @Test
+    fun setupDocumentationLinkOpensTheGuideOnceWithoutStartingSetup() {
+        var guideRequests = 0
+        val requestedRoles = mutableListOf<WooPosLocalRole>()
+        composeTestRule.setContent {
+            WooPosTheme {
+                SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = { guideRequests++ })
+            }
+        }
+
+        composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(setupDescription()).performScrollTo().performFirstLinkClick()
+
+        composeTestRule.runOnIdle {
+            assertThat(guideRequests).isEqualTo(1)
+            assertThat(requestedRoles).isEmpty()
+        }
     }
 
     @Test

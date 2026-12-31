@@ -4183,7 +4183,8 @@
     <string name="woopos_settings_security_category">Security</string>
     <string name="woopos_settings_security_subtitle">Manage PINs and lock settings</string>
     <string name="woopos_security_setup">Set up access control</string>
-    <string name="woopos_security_description">Use PINs to manage what your team can do in the app.</string>
+    <!-- %1$s is the URL of the POS Security and PINs guide. Keep the link around the documentation text. -->
+    <string name="woopos_security_description_with_documentation">Use PINs to manage what your team can do in the app.&lt;br&gt;For more details &lt;a href=\'%1$s\'&gt;visit the documentation&lt;/a&gt;.</string>
     <string name="woopos_security_get_started">Get started</string>
     <string name="woopos_security_choose_admin_pin_title">Choose your Admin PIN</string>
     <string name="woopos_security_confirm_admin_pin_title">Confirm your Admin PIN</string>

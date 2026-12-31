@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
@@ -55,7 +56,29 @@ fun WooPosEmptyScreen(
     icon: ImageVector = WooPosIcons.NotFound,
     iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
     actionLabel: String,
-    secondaryAction: (@Composable () -> Unit)? = null,
+    onActionClicked: () -> Unit,
+) {
+    WooPosEmptyScreen(
+        modifier = modifier,
+        title = title,
+        message = AnnotatedString(message),
+        contentDescription = contentDescription,
+        icon = icon,
+        iconSize = iconSize,
+        actionLabel = actionLabel,
+        onActionClicked = onActionClicked,
+    )
+}
+
+@Composable
+fun WooPosEmptyScreen(
+    modifier: Modifier = Modifier,
+    title: String,
+    message: AnnotatedString,
+    contentDescription: String?,
+    icon: ImageVector = WooPosIcons.NotFound,
+    iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
+    actionLabel: String,
     onActionClicked: () -> Unit,
 ) {
     WooPosStatusScreenLayout(
@@ -75,7 +98,6 @@ fun WooPosEmptyScreen(
                 onClick = onActionClicked,
                 modifier = Modifier.fillMaxWidth(),
             )
-            secondaryAction?.invoke()
         },
     )
 }
@@ -99,7 +121,7 @@ private fun WooPosItemsEmptyListInternal(
         ) {
             EmptyScreenMessage(
                 title = title,
-                message = message,
+                message = AnnotatedString(message),
                 contentDescription = contentDescription,
                 icon = icon,
                 iconSize = iconSize,
@@ -113,7 +135,7 @@ private fun WooPosItemsEmptyListInternal(
 @Composable
 private fun EmptyScreenMessage(
     title: String,
-    message: String,
+    message: AnnotatedString,
     contentDescription: String?,
     icon: ImageVector,
     iconSize: DpSize,

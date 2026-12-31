@@ -42,7 +42,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -53,7 +57,6 @@ import com.woocommerce.android.ui.woopos.common.composeui.WooPosPreview
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosCard
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosEmptyScreen
-import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButtonSmall
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenu
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
@@ -66,6 +69,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
+import com.woocommerce.android.ui.woopos.common.data.WOO_POS_SECURITY_DOC_URL
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
@@ -93,18 +97,11 @@ fun WooPosSettingsSecurityScreen(
             WooPosEmptyScreen(
                 modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
-                message = stringResource(R.string.woopos_security_description),
+                message = setupDescription(onLearnMore),
                 contentDescription = null,
                 icon = illustration,
                 iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),
                 actionLabel = stringResource(R.string.woopos_security_get_started),
-                secondaryAction = {
-                    WooPosOutlinedButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = stringResource(R.string.learn_more),
-                        onClick = onLearnMore,
-                    )
-                },
                 onActionClicked = { onSetUpPIN(WooPosLocalRole.ADMIN) },
             )
         }
@@ -137,6 +134,16 @@ fun WooPosSettingsSecurityScreen(
         )
     }
 }
+
+@Composable
+private fun setupDescription(onLearnMore: () -> Unit): AnnotatedString =
+    AnnotatedString.fromHtml(
+        htmlString = stringResource(R.string.woopos_security_description_with_documentation, WOO_POS_SECURITY_DOC_URL),
+        linkStyles = TextLinkStyles(
+            style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
+        ),
+        linkInteractionListener = { onLearnMore() },
+    )
 
 @Composable
 private fun CenteredContent(content: @Composable () -> Unit) {
