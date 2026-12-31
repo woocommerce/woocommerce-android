@@ -61,6 +61,7 @@
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
 - [*] Product Add-ons: date add-ons are no longer missing from product details [https://github.com/woocommerce/woocommerce-android/pull/17203]
 - [*] Product Add-ons: older orders show their add-ons without having to open the product first [https://github.com/woocommerce/woocommerce-android/pull/17204]
+- [*] Order attribution in order details now labels the campaign as "Campaign" instead of "Medium" [https://github.com/woocommerce/woocommerce-android/pull/16801]
 
 
 26.3
