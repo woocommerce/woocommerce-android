@@ -5,13 +5,17 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.wordpress.android.fluxc.logging.FluxCCrashLogger
 import org.wordpress.android.fluxc.model.SiteModel
 import java.security.GeneralSecurityException
 import java.security.ProviderException
@@ -32,7 +36,9 @@ class ApplicationPasswordsStoreTest {
     private val keystoreError = GeneralSecurityException("Keystore key generation failed")
     private val preferences: ApplicationPasswordsPreferences = mock()
 
-    private val sut = ApplicationPasswordsStore(preferences)
+    private val crashLogger: FluxCCrashLogger = mock()
+
+    private val sut = ApplicationPasswordsStore(preferences) { crashLogger }
 
     @Test
     fun `given the keystore fails, when reading credentials, then throw without deleting anything`() {
@@ -87,6 +93,38 @@ class ApplicationPasswordsStoreTest {
             verify(preferences).checkKeystoreWorks()
             verify(preferences).deleteFileAndMasterKey()
         }
+    }
+
+    @Test
+    fun `given the keystore keeps failing, when reading credentials again, then report it only once`() {
+        givenKeystoreFails()
+
+        repeat(2) { assertFailsWith<GeneralSecurityException> { sut.getCredentials(site) } }
+
+        verify(crashLogger).sendReport(eq(keystoreError), any(), any())
+    }
+
+    @Test
+    fun `given the file can't be decrypted, when reading credentials, then report that it was recreated`() {
+        val decryptionError = GeneralSecurityException("bad tag")
+        whenever(preferences.open())
+            .doAnswer { throw decryptionError }
+            .doAnswer { throw decryptionError }
+            .thenReturn(newPrefs)
+
+        sut.getCredentials(site)
+
+        verify(crashLogger).sendReport(eq(decryptionError), any(), eq("Recreating the application passwords file"))
+    }
+
+    @Test
+    fun `given the first attempt fails but the retry works, when reading, then don't report anything`() {
+        givenSavedCredentials()
+        whenever(preferences.open()).doAnswer { throw keystoreError }.thenReturn(savedPrefs)
+
+        sut.getCredentials(site)
+
+        verifyNoInteractions(crashLogger)
     }
 
     @Test

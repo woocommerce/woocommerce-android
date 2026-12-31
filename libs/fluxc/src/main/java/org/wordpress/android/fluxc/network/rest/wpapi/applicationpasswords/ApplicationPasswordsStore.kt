@@ -1,6 +1,8 @@
 package org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords
 
 import android.content.SharedPreferences
+import dagger.Lazy
+import org.wordpress.android.fluxc.logging.FluxCCrashLogger
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.UrlUtils
@@ -10,7 +12,8 @@ import javax.inject.Singleton
 
 @Singleton
 class ApplicationPasswordsStore @Inject internal constructor(
-    private val preferences: ApplicationPasswordsPreferences
+    private val preferences: ApplicationPasswordsPreferences,
+    private val crashLogger: Lazy<FluxCCrashLogger>
 ) {
     companion object {
         private const val USERNAME_PREFERENCE_KEY_PREFIX = "username_"
@@ -22,6 +25,8 @@ class ApplicationPasswordsStore @Inject internal constructor(
     private val encryptedPreferences by lazy {
         initEncryptedPrefs()
     }
+
+    private val sentReports = mutableSetOf<String>()
 
     fun hasCredentials(site: SiteModel): Boolean = try {
         getCredentials(site) != null
@@ -76,11 +81,10 @@ class ApplicationPasswordsStore @Inject internal constructor(
     @Suppress("TooGenericExceptionCaught")
     private fun initEncryptedPrefs(): SharedPreferences = try {
         openOrRecoverPrefs()
-    } catch (e: GeneralSecurityException) {
-        throw e
     } catch (e: Exception) {
+        reportOnce("Can't open the application passwords file", e)
         // A failing Keystore also throws unchecked exceptions
-        throw GeneralSecurityException(e)
+        throw e as? GeneralSecurityException ?: GeneralSecurityException(e)
     }
 
     /**
@@ -90,21 +94,32 @@ class ApplicationPasswordsStore @Inject internal constructor(
      * new one, but only when the device's Keystore works, otherwise we would lose credentials that are still valid.
      */
     private fun openOrRecoverPrefs(): SharedPreferences {
-        tryOpenPrefs()?.let { return it }
+        tryOpenPrefs().onSuccess { return it }
         preferences.checkKeystoreWorks()
-        tryOpenPrefs()?.let { return it }
+        val error = tryOpenPrefs().fold(onSuccess = { return it }, onFailure = { it })
 
         AppLog.w(AppLog.T.MAIN, "Can't decrypt the encrypted preferences, delete them and create new ones")
+        reportOnce("Recreating the application passwords file", error)
         preferences.deleteFileAndMasterKey()
         return preferences.open()
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun tryOpenPrefs(): SharedPreferences? = try {
-        preferences.open()
+    private fun tryOpenPrefs(): Result<SharedPreferences> = try {
+        Result.success(preferences.open())
     } catch (e: Exception) {
         AppLog.w(AppLog.T.MAIN, "Can't open the encrypted preferences: $e")
-        null
+        Result.failure(e)
+    }
+
+    /**
+     * While the Keystore is failing every request tries to open the file again, so each report is sent only once per
+     * app process.
+     */
+    private fun reportOnce(message: String, error: Throwable) {
+        if (sentReports.add(message)) {
+            crashLogger.get().sendReport(error, emptyMap(), message)
+        }
     }
 
     private val SiteModel.domainName
