@@ -64,6 +64,7 @@
 - [*] Product Add-ons: orders show the add-ons chosen at checkout, even if they were renamed or removed from the product since [https://github.com/woocommerce/woocommerce-android/pull/17206]
 - [Internal] Removed the work in progress banner and survey from the order add-ons screen [https://github.com/woocommerce/woocommerce-android/pull/17207]
 - [**] Product Add-ons: viewing add-ons in orders and products is now always on, and no longer an experimental feature [https://github.com/woocommerce/woocommerce-android/pull/17208]
+- [*] Order attribution in order details now labels the campaign as "Campaign" instead of "Medium" [https://github.com/woocommerce/woocommerce-android/pull/16801]
 
 
 26.3
