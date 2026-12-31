@@ -42,11 +42,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -62,6 +59,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverfl
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSwitch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosDocumentationMessage
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -97,7 +95,10 @@ fun WooPosSettingsSecurityScreen(
             WooPosEmptyScreen(
                 modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
-                message = setupDescription(onLearnMore),
+                message = wooPosDocumentationMessage(
+                    message = stringResource(R.string.woopos_security_setup_message),
+                    link = LinkAnnotation.Url(WOO_POS_SECURITY_DOC_URL) { onLearnMore() },
+                ),
                 contentDescription = null,
                 icon = illustration,
                 iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),
@@ -134,16 +135,6 @@ fun WooPosSettingsSecurityScreen(
         )
     }
 }
-
-@Composable
-private fun setupDescription(onLearnMore: () -> Unit): AnnotatedString =
-    AnnotatedString.fromHtml(
-        htmlString = stringResource(R.string.woopos_security_description_with_documentation, WOO_POS_SECURITY_DOC_URL),
-        linkStyles = TextLinkStyles(
-            style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
-        ),
-        linkInteractionListener = { onLearnMore() },
-    )
 
 @Composable
 private fun CenteredContent(content: @Composable () -> Unit) {

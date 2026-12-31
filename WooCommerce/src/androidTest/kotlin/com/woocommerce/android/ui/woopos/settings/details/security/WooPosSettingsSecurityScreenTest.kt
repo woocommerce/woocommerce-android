@@ -46,8 +46,7 @@ import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -269,9 +268,9 @@ class WooPosSettingsSecurityScreenTest {
         saveImage("settings-save-error")
     }
 
-    private fun setupDescription() = AnnotatedString.fromHtml(
-        context.getString(R.string.woopos_security_description_with_documentation, WOO_POS_SECURITY_DOC_URL)
-    ).text
+    private fun setupDescription() =
+        context.getString(R.string.woopos_security_setup_message) + " " +
+            context.getString(R.string.woopos_scanning_setup_visit_documentation) + "."
 
     @Test
     fun setupDocumentationLinkOpensTheGuideOnceWithoutStartingSetup() {
@@ -284,7 +283,13 @@ class WooPosSettingsSecurityScreenTest {
         }
 
         composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).assertDoesNotExist()
-        composeTestRule.onNodeWithText(setupDescription()).performScrollTo().performFirstLinkClick()
+        val message = composeTestRule.onNodeWithText(setupDescription()).performScrollTo()
+        val text = message.fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val link = text.getLinkAnnotations(0, text.length).single()
+        assertThat((link.item as LinkAnnotation.Url).url).isEqualTo(WOO_POS_SECURITY_DOC_URL)
+        assertThat(text.text.substring(link.start, link.end))
+            .isEqualTo(context.getString(R.string.woopos_scanning_setup_visit_documentation))
+        message.performFirstLinkClick()
 
         composeTestRule.runOnIdle {
             assertThat(guideRequests).isEqualTo(1)
