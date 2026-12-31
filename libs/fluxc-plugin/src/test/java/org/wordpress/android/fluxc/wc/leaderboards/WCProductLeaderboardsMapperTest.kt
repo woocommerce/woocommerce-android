@@ -46,8 +46,6 @@ class WCProductLeaderboardsMapperTest {
                 mock(),
                 mock(),
                 mock(),
-                mock(),
-                mock(),
                 productsDao = databaseRule.db.productsDao,
                 productVariationsDao = databaseRule.db.productVariationsDao,
                 productCategoriesDao = databaseRule.db.productCategoriesDao,
