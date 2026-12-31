@@ -41,8 +41,6 @@ object AppUrls {
 
     const val CROWDSIGNAL_AI_ASSISTANT_SURVEY = "https://automattic.survey.fm/woo-mobile-ai-assistant"
 
-    const val ADDONS_SURVEY = "https://automattic.survey.fm/woo-app-addons-production"
-
     val CROWDSIGNAL_ORDER_SHIPPING_LINES_SURVEY = if (BuildConfig.DEBUG) {
         "https://automattic.survey.fm/order-creation-shipping-lines-survey-testing"
     } else {
