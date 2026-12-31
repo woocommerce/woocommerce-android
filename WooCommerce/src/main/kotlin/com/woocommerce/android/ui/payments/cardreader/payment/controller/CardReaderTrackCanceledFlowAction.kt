@@ -20,7 +20,7 @@ class CardReaderTrackCanceledFlowAction @Inject constructor(
             if (nameForTracking == null) {
                 WooLog.e(WooLog.T.CARD_READER, "Invalid state received")
             } else {
-                tracker.trackPaymentCancelled(nameForTracking)
+                tracker.trackPaymentCancelled(nameForTracking, state.cancellationSource())
             }
         }
         is CardReaderInteracRefundState -> {
@@ -36,5 +36,11 @@ class CardReaderTrackCanceledFlowAction @Inject constructor(
                 tracker.trackInteracRefundCancelled(nameForTracking)
             }
         }
+    }
+
+    private fun CardReaderPaymentState.cancellationSource() = when (this) {
+        is CardReaderPaymentState.LoadingData -> PaymentsFlowTracker.CANCELLATION_SOURCE_PREPARING_READER
+        is CardReaderPaymentState.ProcessingPayment -> PaymentsFlowTracker.CANCELLATION_SOURCE_WAITING_FOR_INPUT
+        else -> PaymentsFlowTracker.CANCELLATION_SOURCE_UNKNOWN
     }
 }

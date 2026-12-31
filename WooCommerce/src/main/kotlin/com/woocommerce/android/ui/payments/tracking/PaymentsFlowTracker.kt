@@ -471,9 +471,10 @@ class PaymentsFlowTracker @Inject constructor(
         )
     }
 
-    fun trackPaymentCancelled(currentPaymentState: String?) {
+    fun trackPaymentCancelled(currentPaymentState: String?, cancellationSource: String) {
         track(
             eventProvider.CARD_PRESENT_COLLECT_PAYMENT_CANCELLED,
+            properties = mutableMapOf(KEY_CANCELLATION_SOURCE to cancellationSource),
             errorDescription = "User manually cancelled the payment during state $currentPaymentState"
         )
     }
@@ -693,6 +694,11 @@ class PaymentsFlowTracker @Inject constructor(
         private const val KEY_STRIPE_ERROR_CODE = "stripe_error_code"
         private const val KEY_CANCELLATION_SOURCE = "cancellation_source"
         private const val CANCELLATION_SOURCE_CARD_READER = "card_reader"
+
+        // Same values as iOS
+        const val CANCELLATION_SOURCE_PREPARING_READER = "payment_preparing_reader"
+        const val CANCELLATION_SOURCE_WAITING_FOR_INPUT = "payment_waiting_for_input"
+        const val CANCELLATION_SOURCE_UNKNOWN = "unknown"
     }
 }
 
