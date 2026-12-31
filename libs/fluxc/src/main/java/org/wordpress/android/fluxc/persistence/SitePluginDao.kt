@@ -27,9 +27,6 @@ abstract class SitePluginDao {
         upsertAll(plugins)
     }
 
-    @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND slug = :slug LIMIT 1")
-    abstract suspend fun getSitePluginBySlug(siteId: LocalId, slug: String): SitePluginModel?
-
     @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND isActive = 1")
     abstract suspend fun getActiveSitePlugins(siteId: LocalId): List<SitePluginModel>
 

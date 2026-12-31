@@ -40,7 +40,7 @@ data class PluginResponseModel(
     @SerializedName("network_only") val networkOnly: Boolean,
     @SerializedName("requires_wp") val requiresWp: String?,
     @SerializedName("requires_php") val requiresPhp: String?,
-    @SerializedName("textdomain") val textDomain: String
+    @SerializedName("textdomain") val textDomain: String?
 ) {
     data class Description(
         val raw: String?,
@@ -48,13 +48,15 @@ data class PluginResponseModel(
     )
 }
 
+internal const val PLUGIN_FIELDS = "plugin,status,author,version,textdomain"
+
 fun PluginResponseModel.toDomainModel(siteId: Int): SitePluginModel {
     return SitePluginModel(
         siteId = LocalId(siteId),
         name = this.plugin ?: "",
         version = this.version ?: "",
-        slug = this.textDomain,
-        authorName = StringEscapeUtils.unescapeHtml4(this.author),
-        isActive = this.status == "active"
+        slug = this.textDomain.orEmpty(),
+        authorName = StringEscapeUtils.unescapeHtml4(this.author.orEmpty()),
+        isActive = this.status == "active" || this.status == "network-active"
     )
 }

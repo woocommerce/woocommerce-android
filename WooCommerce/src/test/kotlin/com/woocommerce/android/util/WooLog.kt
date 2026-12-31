@@ -31,7 +31,8 @@ object WooLog {
         AI,
         BARCODE_SCANNER,
         POS,
-        SHIPPING_LABELS
+        SHIPPING_LABELS,
+        PLUGINS
     }
 
     // Breaking convention to be consistent with org.wordpress.android.util.AppLog

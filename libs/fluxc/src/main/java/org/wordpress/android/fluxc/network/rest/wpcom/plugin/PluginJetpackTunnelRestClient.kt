@@ -6,7 +6,9 @@ import org.wordpress.android.fluxc.Dispatcher
 import org.wordpress.android.fluxc.generated.PluginActionBuilder
 import org.wordpress.android.fluxc.generated.endpoint.WPAPI
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.network.UserAgent
+import org.wordpress.android.fluxc.network.rest.wpapi.plugin.PLUGIN_FIELDS
 import org.wordpress.android.fluxc.network.rest.wpapi.plugin.PluginResponseModel
 import org.wordpress.android.fluxc.network.rest.wpapi.plugin.toDomainModel
 import org.wordpress.android.fluxc.network.rest.wpcom.BaseWPComRestClient
@@ -17,6 +19,7 @@ import org.wordpress.android.fluxc.store.PluginStore
 import org.wordpress.android.fluxc.store.PluginStore.ConfigureSitePluginError
 import org.wordpress.android.fluxc.store.PluginStore.ConfiguredSitePluginPayload
 import org.wordpress.android.fluxc.store.PluginStore.FetchSitePluginError
+import org.wordpress.android.fluxc.store.PluginStore.FetchSitePluginErrorType
 import org.wordpress.android.fluxc.store.PluginStore.FetchedSitePluginPayload
 import org.wordpress.android.fluxc.store.PluginStore.InstallSitePluginError
 import org.wordpress.android.fluxc.store.PluginStore.InstalledSitePluginPayload
@@ -39,26 +42,26 @@ class PluginJetpackTunnelRestClient @Inject constructor(
      * by the `GET wp/v2/plugins` endpoint. For example, for Jetpack, the correct value is `jetpack/jetpack`.
      */
     fun fetchPlugin(site: SiteModel, pluginName: String) {
-        val url = WPAPI.plugins.name(pluginName).urlV2
+        val url = WPAPI.plugins.urlV2
 
         val request = JetpackTunnelGsonRequest.buildGetRequest(
                 url,
                 site.siteId,
-                emptyMap(),
-                PluginResponseModel::class.java,
-                { response: PluginResponseModel?, _ ->
-                    response?.let {
-                        val payload = FetchedSitePluginPayload(
-                            it.toDomainModel(site.id)
+                mapOf("_fields" to PLUGIN_FIELDS),
+                Array<PluginResponseModel>::class.java,
+                { response: Array<PluginResponseModel>?, _ ->
+                    val payload = if (response == null) {
+                        FetchedSitePluginPayload(
+                            pluginName,
+                            FetchSitePluginError(FetchSitePluginErrorType.EMPTY_RESPONSE, null)
                         )
-                        dispatcher.dispatch(PluginActionBuilder.newFetchedSitePluginAction(payload))
+                    } else {
+                        FetchedSitePluginPayload(response.map { it.toDomainModel(site.id) }.findPlugin(pluginName))
                     }
+                    dispatcher.dispatch(PluginActionBuilder.newFetchedSitePluginAction(payload))
                 },
                 {
-                    val fetchError = FetchSitePluginError(
-                        it.type,
-                        it.message
-                    )
+                    val fetchError = FetchSitePluginError(it)
                     val payload = FetchedSitePluginPayload(
                         pluginName,
                         fetchError

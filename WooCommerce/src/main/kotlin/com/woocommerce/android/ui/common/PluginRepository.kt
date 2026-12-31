@@ -29,10 +29,9 @@ import org.wordpress.android.fluxc.model.plugin.SitePluginModel
 import org.wordpress.android.fluxc.store.PluginStore
 import org.wordpress.android.fluxc.store.PluginStore.ConfigureSitePluginError
 import org.wordpress.android.fluxc.store.PluginStore.ConfigureSitePluginPayload
-import org.wordpress.android.fluxc.store.PluginStore.FetchSitePluginErrorType
+import org.wordpress.android.fluxc.store.PluginStore.FetchSitePluginError
 import org.wordpress.android.fluxc.store.PluginStore.FetchSitePluginPayload
 import org.wordpress.android.fluxc.store.PluginStore.InstallSitePluginError
-import org.wordpress.android.fluxc.store.PluginStore.InstallSitePluginErrorType
 import org.wordpress.android.fluxc.store.PluginStore.InstallSitePluginPayload
 import org.wordpress.android.fluxc.store.PluginStore.OnSitePluginConfigured
 import org.wordpress.android.fluxc.store.PluginStore.OnSitePluginFetched
@@ -51,7 +50,7 @@ class PluginRepository @Inject constructor(
         private const val DELAY_BEFORE_RETRY = 500L
     }
 
-    suspend fun fetchPlugin(site: SiteModel, name: String): Result<SitePluginModel?> {
+    private suspend fun fetchPlugin(site: SiteModel, name: String): SitePluginModel? {
         WooLog.d(WooLog.T.PLUGINS, "Fetching plugin $name")
 
         val action = PluginActionBuilder.newFetchSitePluginAction(
@@ -59,14 +58,13 @@ class PluginRepository @Inject constructor(
         )
         val event: OnSitePluginFetched = dispatcher.dispatchAndAwait(action)
         return when {
-            !event.isError ||
-                event.error?.type == FetchSitePluginErrorType.PLUGIN_DOES_NOT_EXIST -> {
+            !event.isError -> {
                 WooLog.d(
                     WooLog.T.PLUGINS,
                     "Fetching plugin succeeded, plugin is:" +
                         if (event.plugin != null) "Installed" else "Not Installed"
                 )
-                Result.success(event.plugin)
+                event.plugin
             }
 
             else -> {
@@ -74,7 +72,7 @@ class PluginRepository @Inject constructor(
                     WooLog.T.PLUGINS,
                     "Fetching plugin failed, ${event.error.type} ${event.error.message}"
                 )
-                Result.failure(OnChangedException(event.error))
+                throw OnChangedException(event.error, event.error.message)
             }
         }
     }
@@ -83,7 +81,7 @@ class PluginRepository @Inject constructor(
     fun installPlugin(site: SiteModel, slug: String, name: String): Flow<PluginStatus> {
         return flow {
             WooLog.d(WooLog.T.PLUGINS, "Installing plugin Slug: $slug, Name: $name")
-            val plugin = fetchPlugin(site, name).getOrNull()
+            val plugin = fetchPlugin(site, name)
 
             if (plugin != null) {
                 if (plugin.isActive) {
@@ -96,7 +94,7 @@ class PluginRepository @Inject constructor(
                     // Plugin is already installed, proceed to activation
                     WooLog.d(WooLog.T.PLUGINS, "Plugin $slug is already installed, proceed to activation")
                     emit(PluginInstalled(slug))
-                    dispatchPluginActivationAction(site, slug, name)
+                    dispatchPluginActivationAction(site, slug, plugin.name)
                 }
             } else {
                 // This request will automatically proceed to activating the plugin after the installation
@@ -105,17 +103,6 @@ class PluginRepository @Inject constructor(
             }
 
             val installationEvents = dispatcher.observeInstallationEvents(slug)
-                .catch { exception ->
-                    val installationError = (exception as? OnChangedException)?.error as? InstallSitePluginError
-                    if (installationError?.type == InstallSitePluginErrorType.PLUGIN_ALREADY_INSTALLED) {
-                        // The plugin is already installed, this can happen if the plugin fetch failed earlier
-                        WooLog.d(WooLog.T.PLUGINS, "Plugin $slug is already installed, proceed to activation")
-                        dispatchPluginActivationAction(site, slug, name)
-                        emit(PluginInstalled(slug))
-                    } else {
-                        throw exception
-                    }
-                }
             val activationEvents = dispatcher.observeActivationEvents(slug)
 
             emitAll(merge(installationEvents, activationEvents))
@@ -140,6 +127,14 @@ class PluginRepository @Inject constructor(
             } else if (error is ConfigureSitePluginError) {
                 emit(
                     PluginActivationFailed(
+                        errorDescription = cause.message ?: GENERIC_ERROR,
+                        errorType = error.type.name,
+                        errorCode = error.errorCode
+                    )
+                )
+            } else if (error is FetchSitePluginError) {
+                emit(
+                    PluginInstallFailed(
                         errorDescription = cause.message ?: GENERIC_ERROR,
                         errorType = error.type.name,
                         errorCode = error.errorCode

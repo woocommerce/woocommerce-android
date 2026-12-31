@@ -1,5 +1,7 @@
 package org.wordpress.android.fluxc.store
 
+import com.android.volley.NetworkResponse
+import com.android.volley.VolleyError
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -20,6 +22,7 @@ import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
 import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.AUTHORIZATION_REQUIRED
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType.HTTP_AUTH_ERROR
 import org.wordpress.android.fluxc.network.rest.wpapi.plugin.PluginWPAPIRestClient
 import org.wordpress.android.fluxc.persistence.SitePluginDao
@@ -70,7 +73,6 @@ class PluginCoroutineStoreTest {
             authorName = "author",
             isActive = false
         )
-        whenever(sitePluginDao.getSitePluginBySlug(site.localId(), slug)).thenReturn(sitePluginModel)
         val active = true
         whenever(pluginWPAPIRestClient.updatePlugin(site, pluginName, active)).thenReturn(
             WPApiPluginsPayload(
@@ -99,7 +101,6 @@ class PluginCoroutineStoreTest {
             authorName = "author",
             isActive = false
         )
-        whenever(sitePluginDao.getSitePluginBySlug(site.localId(), slug)).thenReturn(sitePluginModel)
         val active = true
         whenever(pluginWPAPIRestClient.updatePlugin(site, pluginName, active)).thenReturn(
             WPApiPluginsPayload(
@@ -121,15 +122,6 @@ class PluginCoroutineStoreTest {
     fun `does not configure a plugin with a failure`() = test {
         val pluginName = "plugin_name"
         val slug = "plugin_slug"
-        val sitePluginModel = SitePluginModel(
-            siteId = LocalId(TEST_SITE_ID),
-            name = pluginName,
-            version = "1.0",
-            slug = slug,
-            authorName = "author",
-            isActive = false
-        )
-        whenever(sitePluginDao.getSitePluginBySlug(site.localId(), slug)).thenReturn(sitePluginModel)
         val active = true
         whenever(pluginWPAPIRestClient.updatePlugin(site, pluginName, active)).thenReturn(
             WPApiPluginsPayload(
@@ -142,6 +134,19 @@ class PluginCoroutineStoreTest {
         assertThat(result.isError).isTrue
         assertThat(result.error.type).isEqualTo(ConfigureSitePluginErrorType.UNAUTHORIZED)
         verify(sitePluginDao, never()).upsert(any())
+    }
+
+    @Test
+    fun `given the store rejects the lookup, when fetching a plugin, then keep the error code`() = test {
+        val networkError = BaseNetworkError(
+            AUTHORIZATION_REQUIRED,
+            VolleyError(NetworkResponse(403, ByteArray(0), emptyMap(), false))
+        )
+        whenever(pluginWPAPIRestClient.fetchPlugin(site, "plugin_name")).thenReturn(WPApiPluginsPayload(networkError))
+
+        val result = store.syncFetchWPApiPlugin(site, "plugin_name")
+
+        assertThat(result.error.errorCode).isEqualTo(403)
     }
 
     @Test
@@ -162,7 +167,6 @@ class PluginCoroutineStoreTest {
                 sitePluginModel
             )
         )
-        whenever(sitePluginDao.getSitePluginBySlug(site.localId(), slug)).thenReturn(sitePluginModel)
         whenever(pluginWPAPIRestClient.updatePlugin(site, name, true)).thenReturn(
             WPApiPluginsPayload(
                 site,

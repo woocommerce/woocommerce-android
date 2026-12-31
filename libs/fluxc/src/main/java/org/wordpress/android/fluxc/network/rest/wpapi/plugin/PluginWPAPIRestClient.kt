@@ -3,6 +3,9 @@ package org.wordpress.android.fluxc.network.rest.wpapi.plugin
 import org.wordpress.android.fluxc.generated.endpoint.WPAPI
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
+import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.CookieNonceWPAPINetwork
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetwork
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
@@ -37,10 +40,19 @@ class PluginWPAPIRestClient @Inject constructor(
     ): WPApiPluginsPayload<SitePluginModel> {
         val response = getNetwork(site).executeGetGsonRequest(
             site = site,
-            path = WPAPI.plugins.name(pluginName).urlV2,
-            clazz = PluginResponseModel::class.java
+            path = WPAPI.plugins.urlV2,
+            clazz = Array<PluginResponseModel>::class.java,
+            params = mapOf("_fields" to PLUGIN_FIELDS)
         )
-        return handleResponse(response, site)
+        return when (response) {
+            is Success -> {
+                val plugins = response.data?.map { it.toDomainModel(site.id) }
+                    ?: return WPApiPluginsPayload(BaseNetworkError(GenericErrorType.INVALID_RESPONSE))
+                WPApiPluginsPayload(site, plugins.findPlugin(pluginName))
+            }
+
+            is Error -> WPApiPluginsPayload(response.error)
+        }
     }
 
     suspend fun installPlugin(
