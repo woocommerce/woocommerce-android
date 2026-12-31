@@ -5,8 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.store.WooCommerceStore
-import org.wordpress.android.fluxc.store.matches
 import javax.inject.Inject
 
 class FetchActiveWCPluginVersion @Inject constructor(
@@ -27,5 +27,5 @@ class FetchActiveWCPluginVersion @Inject constructor(
     }
 
     private fun List<SitePluginModel>?.getWooPlugin(): SitePluginModel? =
-        this?.firstOrNull { it.matches(WooCommerceStore.WooPlugin.WOO_CORE) && it.isActive }
+        this?.findPlugin(WooCommerceStore.WooPlugin.WOO_CORE.pluginName)?.takeIf { it.isActive }
 }

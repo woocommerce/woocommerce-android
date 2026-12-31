@@ -155,7 +155,7 @@ class PluginRepository @Inject constructor(
 
     suspend fun getPluginsInfo(site: SiteModel, plugins: List<WooCommerceStore.WooPlugin>): Map<String, WooPlugin> {
         val result = HashMap<String, WooPlugin>()
-        val information = wooCommerceStore.getSitePlugins(site, plugins).associateBy { it.name }
+        val information = wooCommerceStore.getSitePlugins(site, plugins)
 
         if (information.isEmpty()) {
             AnalyticsTracker.track(AnalyticsEvent.PLUGINS_NOT_SYNCED_YET)
@@ -167,7 +167,7 @@ class PluginRepository @Inject constructor(
             destination = result,
             keySelector = { plugin -> plugin.pluginName },
             valueTransform = { plugin ->
-                val info = information[plugin.pluginName]
+                val info = information[plugin]
                 WooPlugin(info != null, info?.isActive ?: false, info?.version)
             }
         )

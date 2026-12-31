@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import org.wordpress.android.fluxc.model.LocalOrRemoteId.LocalId
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.model.pushnotifications.WooPushNotificationPreferences
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.pushnotifications.WooPushNotificationsStore
 import org.wordpress.android.fluxc.store.AccountStore
@@ -285,7 +286,7 @@ class MobileStatusProvider @Inject constructor(
     }
 
     private fun List<SitePluginModel>.stateOf(type: PluginType): String {
-        val plugin = firstOrNull { it.name.endsWith(type.pluginName) } ?: return "not installed"
+        val plugin = findPlugin(type.pluginName) ?: return "not installed"
         val state = if (plugin.isActive) "active" else "installed, not active"
         return "$state ${plugin.version.orEmpty().ifEmpty { UNKNOWN }}"
     }

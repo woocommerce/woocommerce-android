@@ -3,10 +3,10 @@ package com.woocommerce.android.ui.woopos.tab
 import com.woocommerce.android.tools.SelectedSite
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooErrorType
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import org.wordpress.android.fluxc.store.WooCommerceStore.EnabledFeatures
-import org.wordpress.android.fluxc.store.matches
 import javax.inject.Inject
 
 class WooPosGetWooCorePluginStatus @Inject constructor(
@@ -45,10 +45,9 @@ class WooPosGetWooCorePluginStatus @Inject constructor(
         return WooPosWooCorePluginStatus.Active(wooCore.version, WooPosSystemStatusReport(fetched.enabledFeatures))
     }
 
-    // Another plugin can share WooCommerce's file name, and the stored list is sorted by name,
-    // so an inactive one can come first. Only an active match is WooCommerce.
+    // Another plugin can share WooCommerce's file name. Only an active match is WooCommerce.
     private fun activePlugin(plugins: List<SitePluginModel>): SitePluginModel? =
-        plugins.firstOrNull { it.matches(WooCommerceStore.WooPlugin.WOO_CORE) && it.isActive }
+        plugins.findPlugin(WooCommerceStore.WooPlugin.WOO_CORE.pluginName)?.takeIf { it.isActive }
 }
 
 data class WooPosSystemStatusReport(val enabledFeatures: EnabledFeatures)

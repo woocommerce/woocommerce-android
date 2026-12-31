@@ -3,7 +3,6 @@ package com.woocommerce.android.ui.analytics.hub
 import com.woocommerce.android.model.AnalyticsCards
 import com.woocommerce.android.tools.SelectedSite
 import com.woocommerce.android.ui.google.IsGoogleForWooEnabled
-import org.wordpress.android.fluxc.model.plugin.SitePluginModel
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import org.wordpress.android.fluxc.store.WooCommerceStore.WooPlugin.GOOGLE_ADS
 import org.wordpress.android.fluxc.store.WooCommerceStore.WooPlugin.JETPACK
@@ -27,23 +26,18 @@ class GetAnalyticPluginsCardActive @Inject constructor(
         val isGoogleForWooEnabled = isGoogleForWooEnabled()
 
         val selectedSite = selectedSite.getOrNull() ?: return emptySet()
+        // We need a different validation for Google Ads plugin, not only checking if it's active
         return wooCommerceStore.getSitePlugins(selectedSite, analyticPlugins)
-            .filter { it.name != GOOGLE_ADS.pluginName || it.isValidGoogleAdsPlugin(isGoogleForWooEnabled) }
-            .filter { it.isActive }
-            .mapNotNull { pluginModel ->
-                when (pluginModel.name) {
-                    WOO_PRODUCT_BUNDLES.pluginName -> AnalyticsCards.Bundles
-                    WOO_GIFT_CARDS.pluginName -> AnalyticsCards.GiftCards
-                    JETPACK.pluginName -> AnalyticsCards.Session
-                    GOOGLE_ADS.pluginName -> AnalyticsCards.GoogleAds
+            .filter { (plugin, info) -> info.isActive && (plugin != GOOGLE_ADS || isGoogleForWooEnabled) }
+            .keys
+            .mapNotNull { plugin ->
+                when (plugin) {
+                    WOO_PRODUCT_BUNDLES -> AnalyticsCards.Bundles
+                    WOO_GIFT_CARDS -> AnalyticsCards.GiftCards
+                    JETPACK -> AnalyticsCards.Session
+                    GOOGLE_ADS -> AnalyticsCards.GoogleAds
                     else -> null
                 }
             }.toSet()
     }
-
-    /***
-     * We need a different validation for Google Ads plugin, not only checking if it's active
-     */
-    private fun SitePluginModel.isValidGoogleAdsPlugin(isGoogleForWooEnabled: Boolean) =
-        name == GOOGLE_ADS.pluginName && isGoogleForWooEnabled
 }

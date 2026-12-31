@@ -9,6 +9,7 @@ import com.woocommerce.android.viewmodel.ScopedViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.store.WooCommerceStore
 import javax.inject.Inject
 
@@ -61,9 +62,7 @@ class HelpViewModel @Inject constructor(
             STRIPE_INSTALLED
         }
 
-    private fun List<SitePluginModel>?.getPlugin(type: PluginType) = this?.firstOrNull {
-        it.name.endsWith(type.pluginName)
-    }
+    private fun List<SitePluginModel>?.getPlugin(type: PluginType) = this?.findPlugin(type.pluginName)
 
     sealed class ContactSupportEvent : MultiLiveEvent.Event() {
         object ShowLoading : ContactSupportEvent()

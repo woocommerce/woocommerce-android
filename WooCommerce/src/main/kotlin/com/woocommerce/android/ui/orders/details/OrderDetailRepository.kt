@@ -289,13 +289,13 @@ class OrderDetailRepository @Inject constructor(
 
     suspend fun getWooServicesPluginInfo(): WooPlugin {
         val info = wooCommerceStore.getSitePlugins(selectedSite.get(), listOf(WooCommerceStore.WooPlugin.WOO_SERVICES))
-            .firstOrNull()
+            .values.firstOrNull()
         return WooPlugin(info != null, info?.isActive ?: false, info?.version)
     }
 
     suspend fun getWooShippingPluginInfo(): WooPlugin {
         val info = wooCommerceStore.getSitePlugins(selectedSite.get(), listOf(WooCommerceStore.WooPlugin.WOO_SHIPPING))
-            .firstOrNull()
+            .values.firstOrNull()
         return WooPlugin(info != null, info?.isActive ?: false, info?.version)
     }
 
@@ -310,7 +310,7 @@ class OrderDetailRepository @Inject constructor(
         )
 
         val result = HashMap<String, WooPlugin>()
-        val information = wooCommerceStore.getSitePlugins(selectedSite.get(), plugins).associateBy { it.name }
+        val information = wooCommerceStore.getSitePlugins(selectedSite.get(), plugins)
 
         if (information.isEmpty()) {
             AnalyticsTracker.track(AnalyticsEvent.PLUGINS_NOT_SYNCED_YET)
@@ -322,7 +322,7 @@ class OrderDetailRepository @Inject constructor(
             destination = result,
             keySelector = { plugin -> plugin.pluginName },
             valueTransform = { plugin ->
-                val info = information[plugin.pluginName]
+                val info = information[plugin]
                 WooPlugin(info != null, info?.isActive ?: false, info?.version)
             }
         )

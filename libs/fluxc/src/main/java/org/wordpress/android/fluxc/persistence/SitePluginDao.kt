@@ -30,12 +30,6 @@ abstract class SitePluginDao {
     @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND slug = :slug LIMIT 1")
     abstract suspend fun getSitePluginBySlug(siteId: LocalId, slug: String): SitePluginModel?
 
-    @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND name = :name LIMIT 1")
-    abstract suspend fun getSitePluginByName(siteId: LocalId, name: String): SitePluginModel?
-
-    @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND name IN (:names)")
-    abstract suspend fun getSitePluginsByNames(siteId: LocalId, names: List<String>): List<SitePluginModel>
-
     @Query("SELECT * FROM SitePluginEntity WHERE siteId = :siteId AND isActive = 1")
     abstract suspend fun getActiveSitePlugins(siteId: LocalId): List<SitePluginModel>
 

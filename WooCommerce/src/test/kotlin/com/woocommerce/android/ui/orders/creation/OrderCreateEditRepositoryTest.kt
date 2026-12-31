@@ -425,14 +425,13 @@ class OrderCreateEditRepositoryTest : BaseUnitTest() {
     @Test
     fun `when isGiftCardExtensionEnabled is called, then it should return the correct value`() = testBlocking {
         // Given
-        val giftCardPluginName = "woocommerce-gift-cards/woocommerce-gift-cards"
         val pluginMock = createTestSitePlugin(
-            name = giftCardPluginName,
+            name = "woocommerce-gift-cards-renamed/woocommerce-gift-cards",
             isActive = true,
             version = "1.16.6"
         )
         whenever(wooCommerceStore.getSitePlugins(defaultSiteModel, listOf(WOO_GIFT_CARDS)))
-            .thenReturn(listOf(pluginMock))
+            .thenReturn(mapOf(WOO_GIFT_CARDS to pluginMock))
 
         // When
         val plugins = sut.fetchOrderSupportedPlugins()

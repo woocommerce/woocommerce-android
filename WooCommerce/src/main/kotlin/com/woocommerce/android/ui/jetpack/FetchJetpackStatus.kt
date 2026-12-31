@@ -7,8 +7,10 @@ import com.woocommerce.android.model.JetpackSiteRegistrationStatus
 import com.woocommerce.android.model.JetpackStatus
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.jetpack.JetpackConnectionData
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.store.JetpackStore
 import org.wordpress.android.fluxc.store.WooCommerceStore
+import org.wordpress.android.fluxc.store.WooCommerceStore.WooPlugin.JETPACK
 import javax.inject.Inject
 
 /**
@@ -30,7 +32,6 @@ class FetchJetpackStatus @Inject constructor(
     companion object {
         private const val FORBIDDEN_CODE = 403
         private const val NOT_FOUND_CODE = 404
-        private const val JETPACK_SLUG = "jetpack"
     }
 
     sealed interface JetpackStatusFetchResponse {
@@ -100,7 +101,7 @@ class FetchJetpackStatus @Inject constructor(
                     }
 
                     else -> {
-                        Result.success(pluginResult.model!!.any { it.slug == JETPACK_SLUG && it.isActive })
+                        Result.success(pluginResult.model!!.findPlugin(JETPACK.pluginName)?.isActive == true)
                     }
                 }
             }

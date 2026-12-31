@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooResult
 import org.wordpress.android.fluxc.store.WCOrderStore
 import org.wordpress.android.fluxc.store.WCProductStore
@@ -95,9 +96,7 @@ class TrackStoreSnapshot @Inject constructor(
         )
     }
 
-    private fun List<SitePluginModel>?.getPlugin(type: String) = this?.firstOrNull {
-        it.name.endsWith(type)
-    }
+    private fun List<SitePluginModel>?.getPlugin(type: String) = this?.findPlugin(type)
 
     private fun SitePluginModel?.getPluginStatus() = when (this) {
         null -> VALUE_PLUGIN_NOT_INSTALLED
