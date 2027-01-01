@@ -11,6 +11,7 @@ import com.woocommerce.android.ui.login.UnifiedLoginTracker.Click
 import com.woocommerce.android.ui.login.UnifiedLoginTracker.Flow
 import com.woocommerce.android.ui.login.UnifiedLoginTracker.Step
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Authenticating
+import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.ConfirmStore
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Error
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.Idle
 import com.woocommerce.android.ui.login.qrlogin.QrLoginScannerViewModel.UiState.SessionReplaceLogoutFailed
@@ -25,6 +26,7 @@ import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlow
 import com.woocommerce.android.ui.login.qrlogin.flow.QrLoginFlowFactory
 import com.woocommerce.android.ui.login.sessionreplace.SessionReplaceAccountDetails
 import com.woocommerce.android.ui.login.sessionreplace.toIncomingTarget
+import com.woocommerce.android.ui.login.toDisplaySiteAddress
 import com.woocommerce.android.ui.orders.creation.CodeScannerStatus
 import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import com.woocommerce.android.viewmodel.ScopedViewModel
@@ -46,6 +48,8 @@ import javax.inject.Inject
  *      emit the matching [Dispatch] event so the fragment can hand off to the existing login UI.
  *   4. Gate every action on the user being signed out — if a session is active we surface a
  *      replace-session warning first and only proceed after logout.
+ *   5. Ask the merchant to accept the store's address before running a [QrLoginPayload.Ticket] flow,
+ *      unless the replace-session warning already named the store.
  *
  * The ViewModel is flow-agnostic: it observes [FlowState] from whichever implementation the
  * factory returned and forwards it into the UI and the analytics tracker.
@@ -123,20 +127,56 @@ class QrLoginScannerViewModel @Inject constructor(
      * Gate every QR hand-off on the user being signed out. If a session is already active we
      * surface a confirmation screen first; the user must opt in to replacing it before we run
      * [AccountRepository.logout] and resume the original action.
+     *
+     * A [QrLoginPayload.Ticket] signs in without any other input, so nothing is sent to its store
+     * until the merchant accepts the address.
      */
     private fun handleHandoff(pending: PendingHandoff, incomingTarget: String?) {
         if (accountRepository.isUserLoggedIn()) {
-            unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
-            _uiState.value = WarningSessionReplace(
+            showSessionReplaceWarning(pending, incomingTarget)
+        } else if (pending is PendingHandoff.RunFlow && pending.payload is QrLoginPayload.Ticket) {
+            unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_CONFIRM_STORE)
+            _uiState.value = ConfirmStore(
                 pending = pending,
-                accountDetails = SessionReplaceAccountDetails(
-                    currentSession = accountRepository.getCurrentSessionLabel(),
-                    incomingTarget = incomingTarget,
-                ),
+                storeAddress = pending.payload.siteUrl.toDisplaySiteAddress(),
             )
         } else {
             resumePending(pending)
         }
+    }
+
+    private fun showSessionReplaceWarning(pending: PendingHandoff, incomingTarget: String?) {
+        unifiedLoginTracker.track(Flow.LOGIN_QR, Step.QR_SESSION_REPLACE_WARNING)
+        _uiState.value = WarningSessionReplace(
+            pending = pending,
+            accountDetails = SessionReplaceAccountDetails(
+                currentSession = accountRepository.getCurrentSessionLabel(),
+                incomingTarget = incomingTarget,
+            ),
+        )
+    }
+
+    fun onConfirmStore() {
+        val state = _uiState.value as? ConfirmStore ?: return
+        if (terminalEventDispatched) return
+        unifiedLoginTracker.trackClick(Click.SUBMIT)
+        if (accountRepository.isUserLoggedIn()) {
+            // The merchant signed in from another screen while this one was open.
+            showSessionReplaceWarning(state.pending, incomingTarget = state.storeAddress)
+        } else {
+            resumePending(state.pending)
+        }
+    }
+
+    /**
+     * Keeps [ConfirmStore] on screen while the fragment closes: going back to [Idle] would let the
+     * camera read the same code again and repeat the question.
+     */
+    fun onCancelStore() {
+        if (_uiState.value !is ConfirmStore || terminalEventDispatched) return
+        terminalEventDispatched = true
+        unifiedLoginTracker.trackClick(Click.DISMISS)
+        triggerEvent(Dispatch.Dismiss)
     }
 
     private fun resumePending(pending: PendingHandoff) {
@@ -358,6 +398,7 @@ class QrLoginScannerViewModel @Inject constructor(
 
     fun currentAnalyticsStep(): Step = when (_uiState.value) {
         Idle -> Step.QR_SCAN
+        is ConfirmStore -> Step.QR_CONFIRM_STORE
         is WaitingForApproval -> Step.QR_NUMBER_MATCH
         is WarningSessionReplace, SigningOut -> Step.QR_SESSION_REPLACE_WARNING
         is Authenticating -> Step.QR_AUTHENTICATING
@@ -378,10 +419,12 @@ class QrLoginScannerViewModel @Inject constructor(
         data class RouteToSiteAddressEntry(val siteUrl: String) : Dispatch()
         data class RouteToAppLoginCredentials(val siteUrl: String, val username: String) : Dispatch()
         data class RouteToAppLoginWpComEmail(val siteUrl: String, val wpComEmail: String) : Dispatch()
+        data object Dismiss : Dispatch()
     }
 
     sealed interface UiState {
         data object Idle : UiState
+        data class ConfirmStore(val pending: PendingHandoff, val storeAddress: String) : UiState
         data class Authenticating(val phase: AuthPhase) : UiState
         data class WaitingForApproval(
             val sessionId: String,
@@ -400,9 +443,9 @@ class QrLoginScannerViewModel @Inject constructor(
     }
 
     /**
-     * Captures a parsed QR payload that we deferred while showing the session-replace warning.
-     * On confirm we run logout and then dispatch the matching action via [resumePending];
-     * on cancel we simply drop it and return to [UiState.Idle].
+     * Captures a parsed QR payload that we deferred while showing the store confirmation or the
+     * session-replace warning. On confirm we dispatch the matching action via [resumePending],
+     * after logging out if a session is active; on cancel we simply drop it.
      */
     sealed interface PendingHandoff {
         data class RunFlow(val payload: QrLoginPayload) : PendingHandoff

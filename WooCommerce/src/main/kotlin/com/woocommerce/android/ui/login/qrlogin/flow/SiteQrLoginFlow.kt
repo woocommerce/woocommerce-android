@@ -11,6 +11,7 @@ import com.woocommerce.android.ui.login.WPApiSiteRepository.CookieNonceAuthentic
 import com.woocommerce.android.ui.login.qrlogin.QrLoginAuthenticationException
 import com.woocommerce.android.ui.login.qrlogin.QrLoginAuthenticator
 import com.woocommerce.android.ui.login.qrlogin.QrLoginPayload
+import com.woocommerce.android.ui.login.toDisplaySiteAddress
 import com.woocommerce.android.util.WooLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.wordpress.android.fluxc.store.SiteStore.SiteError
 import org.wordpress.android.fluxc.store.SiteStore.SiteErrorType
 import java.io.IOException
@@ -107,7 +107,7 @@ internal class SiteQrLoginFlow(
                         sessionId = scan.sessionId,
                         realNumber = scan.realNumber,
                         subtitleLabelRes = R.string.login_qr_match_host_label,
-                        subtitle = ticket.siteUrl.toDisplayHost(),
+                        subtitle = ticket.siteUrl.toDisplaySiteAddress(),
                         expiresAtEpochMs = expiresAt,
                     ).also { retainedWaitingForApproval = it }
                     pollUntilApprovedOrTerminal(sessionId = scan.sessionId)
@@ -278,19 +278,7 @@ internal class SiteQrLoginFlow(
         else -> ErrorReason.Unknown
     }
 
-    /**
-     * Punycode-form the host so homograph attacks (`my-stōre.example` →
-     * `xn--my-stre-1za.example`) surface in the confirmation UI. Non-default ports are kept.
-     */
-    private fun String.toDisplayHost(): String {
-        val parsed = this.toHttpUrlOrNull() ?: return this
-        val defaultPort = if (parsed.scheme == "https") HTTPS_DEFAULT_PORT else HTTP_DEFAULT_PORT
-        return if (parsed.port == defaultPort) parsed.host else "${parsed.host}:${parsed.port}"
-    }
-
     private companion object {
-        const val HTTPS_DEFAULT_PORT = 443
-        const val HTTP_DEFAULT_PORT = 80
         const val MILLIS_PER_SECOND = 1_000L
         const val KEY_ERROR_CODE = "error_code"
     }
