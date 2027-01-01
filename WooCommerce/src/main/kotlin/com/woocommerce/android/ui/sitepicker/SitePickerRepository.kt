@@ -62,5 +62,16 @@ class SitePickerRepository @Inject constructor(
         }
     }
 
+    suspend fun fetchIsJetpackConnected(siteAddress: String): Result<Boolean> {
+        val result = siteStore.fetchConnectSiteConnectionSync(siteAddress)
+
+        return if (result.isError) {
+            AppLog.e(API, "fetchConnectSiteConnection has error: " + result.error.message)
+            Result.failure(FetchSiteInfoException(result.error.type, result.error.message))
+        } else {
+            Result.success(result.isJetpackConnected)
+        }
+    }
+
     class FetchSiteInfoException(val type: SiteErrorType, message: String?) : Exception(message)
 }

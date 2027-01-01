@@ -358,6 +358,69 @@ class SiteRestClientTest {
     }
 
     @Test
+    fun `given HTTP store address, when fetching site connection, then request the connection route with HTTPS url`() =
+        test {
+            initGetResponse(ConnectSiteConnectionResponse::class.java, ConnectSiteConnectionResponse(true))
+
+            val result = restClient.fetchConnectSiteConnectionSync("http://test.com")
+
+            assertThat(urlCaptor.lastValue)
+                .isEqualTo("https://public-api.wordpress.com/rest/v1.1/connect/site-info/connection/")
+            assertThat(paramsCaptor.lastValue).isEqualTo(mapOf("url" to "https://test.com"))
+            assertThat(result.url).isEqualTo("https://test.com")
+        }
+
+    @Test
+    fun `given connected store, when fetching site connection, then return connected`() = test {
+        initGetResponse(ConnectSiteConnectionResponse::class.java, ConnectSiteConnectionResponse(true))
+
+        val result = restClient.fetchConnectSiteConnectionSync("test.com")
+
+        assertThat(result.error).isNull()
+        assertThat(result.isJetpackConnected).isTrue()
+    }
+
+    @Test
+    fun `given store not connected, when fetching site connection, then return not connected`() = test {
+        initGetResponse(ConnectSiteConnectionResponse::class.java, ConnectSiteConnectionResponse(false))
+
+        val result = restClient.fetchConnectSiteConnectionSync("test.com")
+
+        assertThat(result.error).isNull()
+        assertThat(result.isJetpackConnected).isFalse()
+    }
+
+    @Test
+    fun `given network error, when fetching site connection, then return invalid site error`() = test {
+        val error = WPComGsonNetworkError(BaseNetworkError(GenericErrorType.NOT_FOUND, "not found"))
+        initGetResponse(ConnectSiteConnectionResponse::class.java, null, error)
+
+        val result = restClient.fetchConnectSiteConnectionSync("test.com")
+
+        assertThat(result.error).isNotNull
+        assertThat(result.error!!.type).isEqualTo(SiteErrorType.INVALID_SITE)
+        assertThat(result.error!!.message).contains("not found")
+        assertThat(result.isJetpackConnected).isFalse()
+    }
+
+    @Test
+    fun `given malformed URL, when fetching site connection, then return invalid site error without a request`() =
+        test {
+            val urlUtilsMock = mockStatic(UrlUtils::class.java)
+            try {
+                whenever(UrlUtils.addUrlSchemeIfNeeded(any(), any())).thenReturn("https://[")
+
+                val result = restClient.fetchConnectSiteConnectionSync("https://[")
+
+                assertThat(result.error).isNotNull
+                assertThat(result.error!!.type).isEqualTo(SiteErrorType.INVALID_SITE)
+                verifyNoInteractions(wpComGsonRequestBuilder)
+            } finally {
+                urlUtilsMock.close()
+            }
+        }
+
+    @Test
     fun `given ordinary site info error, when fetching site info, then WP API discovery state is attached`() = test {
         val urlUtilsMock = mockStatic(UrlUtils::class.java)
         try {
