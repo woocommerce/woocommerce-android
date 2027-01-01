@@ -789,6 +789,12 @@
     <string name="coupon_selector_empty_list_title">Everyone loves a deal</string>
     <string name="order_creation_remove_coupon">Remove coupon from order</string>
     <string name="order_creation_remove_this_coupon">Remove coupon</string>
+    <string name="order_creation_change_customer">Change customer</string>
+    <string name="order_customer_account">Customer Account</string>
+    <string name="order_customer_account_number">Customer #%1$s</string>
+    <string name="order_customer_account_change">Change</string>
+    <string name="order_customer_account_change_content_description">Change customer account</string>
+    <string name="order_customer_account_remove_content_description">Remove customer account</string>
     <string name="order_creation_customer_details">Customer details</string>
     <string name="customer_detail_guest_customer">Guest</string>
     <string name="order_creation_new_customer_add_different_shipping_address">Add a different shipping address</string>

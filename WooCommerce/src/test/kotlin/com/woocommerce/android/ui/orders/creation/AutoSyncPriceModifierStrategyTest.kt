@@ -97,4 +97,36 @@ class AutoSyncPriceModifierStrategyTest : SyncStrategyTest() {
             ).createOrUpdateOrder(change, source = OrderCreationSource.STORE_MANAGEMENT)
             job.cancel()
         }
+
+    @Test
+    fun `given an order with an account, when only the account is removed, then the change is submitted`() = testBlocking {
+        orderDraftChanges.value = order.copy(customer = Order.Customer.EMPTY.copy(customerId = 5L))
+        val job = sut.syncOrderChanges(orderDraftChanges, retryTrigger)
+            .launchIn(this)
+        advanceUntilIdle()
+        val change = order.copy(customer = Order.Customer.EMPTY.copy(customerId = 0L))
+        orderDraftChanges.value = change
+        advanceUntilIdle()
+        verify(
+            orderCreateEditRepository,
+            times(1)
+        ).createOrUpdateOrder(change, source = OrderCreationSource.STORE_MANAGEMENT)
+        job.cancel()
+    }
+
+    @Test
+    fun `given a removed account, when the store returns a guest order, then it is not submitted again`() = testBlocking {
+        orderDraftChanges.value = order.copy(customer = Order.Customer.EMPTY.copy(customerId = 0L))
+        val job = sut.syncOrderChanges(orderDraftChanges, retryTrigger)
+            .launchIn(this)
+        advanceUntilIdle()
+        val change = order.copy(customer = Order.Customer.EMPTY)
+        orderDraftChanges.value = change
+        advanceUntilIdle()
+        verify(
+            orderCreateEditRepository,
+            times(0)
+        ).createOrUpdateOrder(change, source = OrderCreationSource.STORE_MANAGEMENT)
+        job.cancel()
+    }
 }

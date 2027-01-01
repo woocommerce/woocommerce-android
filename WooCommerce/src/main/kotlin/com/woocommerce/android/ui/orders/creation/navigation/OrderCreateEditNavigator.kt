@@ -7,6 +7,7 @@ import com.woocommerce.android.ui.orders.creation.OrderCreateEditFormFragmentDir
 import com.woocommerce.android.ui.orders.creation.OrderCreateEditViewModel
 import com.woocommerce.android.ui.orders.creation.configuration.Flow
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.AddCustomer
+import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.ChangeCustomer
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.EditCoupon
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.EditCustomer
 import com.woocommerce.android.ui.orders.creation.navigation.OrderCreateEditNavigationTarget.EditCustomerNote
@@ -29,6 +30,12 @@ object OrderCreateEditNavigator {
             is AddCustomer ->
                 OrderCreateEditFormFragmentDirections.actionOrderCreationFragmentToCustomerListFragment(
                     allowCustomerCreation = true,
+                    allowGuests = true
+                )
+
+            is ChangeCustomer ->
+                OrderCreateEditFormFragmentDirections.actionOrderCreationFragmentToCustomerListFragment(
+                    allowCustomerCreation = false,
                     allowGuests = true
                 )
 

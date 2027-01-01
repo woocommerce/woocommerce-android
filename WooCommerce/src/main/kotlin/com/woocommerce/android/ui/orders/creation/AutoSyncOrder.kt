@@ -52,7 +52,8 @@ class AutoSyncOrder @Inject constructor(val createUpdateOrderUseCase: CreateUpda
 
         val hasSameStatus = old.status == new.status
 
-        val hasSameCustomerInfo = old.billingAddress == new.billingAddress &&
+        val hasSameCustomerInfo = old.hasSameCustomerAccountAs(new) &&
+            old.billingAddress == new.billingAddress &&
             old.shippingAddress == new.shippingAddress &&
             old.customerNote == new.customerNote &&
             old.shippingPhone == new.shippingPhone

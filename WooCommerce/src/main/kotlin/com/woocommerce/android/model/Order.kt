@@ -277,6 +277,14 @@ data class Order(
         val shippingAddress: Address,
         val username: String? = null,
     ) : Parcelable {
+        val hasAccount: Boolean
+            get() = (customerId ?: 0L) > 0L
+
+        /**
+         * A [customerId] of 0 marks an order whose account was removed, so it doesn't count as information.
+         */
+        fun hasInfo() = hasAccount || copy(customerId = null) != EMPTY
+
         companion object {
             val EMPTY = Customer(
                 customerId = null,
@@ -309,6 +317,13 @@ data class Order(
         val phone = shippingAddress.phone.takeIf { it.isNotBlank() }?.let(formatPhone)
         return listOfNotNull(shippingAddress.getFullAddress().ifEmpty { null }, phone).joinToString("\n")
     }
+
+    /**
+     * Orders without an account have a null customer ID when they come from the store, and 0 when the account was removed
+     * in the app.
+     */
+    fun hasSameCustomerAccountAs(other: Order) =
+        (customer?.customerId ?: 0L) == (other.customer?.customerId ?: 0L)
 
     fun getProductIds() = items.map { it.productId }
 

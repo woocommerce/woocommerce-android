@@ -379,7 +379,6 @@ class AddressViewModelTest : BaseUnitTest() {
 
         assertThat(addressViewModel.viewStateData.liveData.value).isEqualTo(
             expectedViewState(
-                customerId = null,
                 addressSelectionStates = mapOf(
                     BILLING to AddressSelectionState(
                         address = Address.EMPTY,
@@ -396,18 +395,10 @@ class AddressViewModelTest : BaseUnitTest() {
     }
 
     private fun expectedViewState(
-        customerId: Long? = null,
-        firstName: String? = null,
-        lastName: String? = null,
-        email: String? = null,
         addressSelectionStates: Map<AddressViewModel.AddressType, AddressSelectionState> = emptyMap(),
         isLoading: Boolean = false,
         isDifferentShippingAddressChecked: Boolean? = null,
     ) = ViewState(
-        customerId = customerId,
-        firstName = firstName,
-        lastName = lastName,
-        email = email,
         addressSelectionStates = addressSelectionStates,
         isLoading = isLoading,
         isBetterCustomerSearchEnabled = false,

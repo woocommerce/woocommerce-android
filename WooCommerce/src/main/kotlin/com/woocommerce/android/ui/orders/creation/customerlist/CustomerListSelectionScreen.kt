@@ -2,6 +2,7 @@
 
 package com.woocommerce.android.ui.orders.creation.customerlist
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -46,6 +47,7 @@ fun CustomerListSelectionScreen(
             state = it,
             handleInsets = handleInsets,
             showToolbar = showToolbar,
+            titleRes = viewModel.titleRes,
             onNavigateBack = viewModel::onNavigateBack,
             onAddCustomerClicked = viewModel::onAddCustomerClicked,
             onCustomerSelected = viewModel::onCustomerSelected,
@@ -71,13 +73,14 @@ private fun CustomerListSelectionScreen(
     onEndOfListReached: () -> Unit,
     onRetryClicked: () -> Unit,
     onEnableAnalyticsClicked: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @StringRes titleRes: Int = R.string.order_creation_add_customer,
 ) {
     Scaffold(
         topBar = {
             if (showToolbar) {
                 Toolbar(
-                    title = stringResource(id = R.string.order_creation_add_customer),
+                    title = stringResource(id = titleRes),
                     onNavigationButtonClick = onNavigateBack,
                     windowInsets = if (handleInsets) AppBarDefaults.topAppBarWindowInsets else WindowInsets(0),
                 )

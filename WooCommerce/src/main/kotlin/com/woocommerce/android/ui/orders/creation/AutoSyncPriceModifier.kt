@@ -61,6 +61,7 @@ class AutoSyncPriceModifier @Inject constructor(val createUpdateOrderUseCase: Cr
             hasSameShippingLines &&
             hasSameFeeLines &&
             hasSameCouponLines &&
+            old.hasSameCustomerAccountAs(new) &&
             old.shippingAddress.isSamePhysicalAddress(new.shippingAddress) &&
             old.billingAddress.isSamePhysicalAddress(new.billingAddress)
     }

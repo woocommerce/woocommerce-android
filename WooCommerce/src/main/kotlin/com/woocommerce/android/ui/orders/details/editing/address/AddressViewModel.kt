@@ -228,10 +228,6 @@ class AddressViewModel @Inject constructor(
 
         triggerEvent(
             Exit(
-                customerId = viewState.customerId,
-                firstName = viewState.firstName,
-                lastName = viewState.lastName,
-                email = viewState.email,
                 addresses = viewState.addressSelectionStates.mapValues { statePair ->
                     if (addDifferentShippingChecked == false && statePair.key == AddressType.SHIPPING) {
                         Address.EMPTY
@@ -284,10 +280,6 @@ class AddressViewModel @Inject constructor(
 
     @Parcelize
     data class ViewState(
-        val customerId: Long? = null,
-        val firstName: String? = null,
-        val lastName: String? = null,
-        val email: String? = null,
         val addressSelectionStates: Map<AddressType, AddressSelectionState> = emptyMap(),
         val isLoading: Boolean = false,
         val isBetterCustomerSearchEnabled: Boolean = FeatureFlag.BETTER_CUSTOMER_SEARCH_M2.localValue,
@@ -319,10 +311,6 @@ class AddressViewModel @Inject constructor(
     ) : MultiLiveEvent.Event()
 
     data class Exit(
-        val customerId: Long?,
-        val firstName: String?,
-        val lastName: String?,
-        val email: String?,
         val addresses: Map<AddressType, Address>
     ) : MultiLiveEvent.Event()
 

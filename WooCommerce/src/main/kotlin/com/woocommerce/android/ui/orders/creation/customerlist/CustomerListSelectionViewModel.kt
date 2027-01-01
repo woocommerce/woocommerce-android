@@ -1,5 +1,6 @@
 package com.woocommerce.android.ui.orders.creation.customerlist
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import com.woocommerce.android.R
 import com.woocommerce.android.analytics.AnalyticsEvent
@@ -32,12 +33,19 @@ open class CustomerListSelectionViewModel @Inject constructor(
     getSupportedSearchModes,
     analyticsTracker,
     stringUtils,
-    trackingSource = if (OrderCustomerListFragmentArgs.fromSavedStateHandle(savedState).allowCustomerCreation) {
+    trackingSource = if (OrderCustomerListFragmentArgs.fromSavedStateHandle(savedState).allowGuests) {
         AnalyticsTracker.VALUE_CUSTOMER_LIST_SOURCE_ORDER_FORM
     } else {
         AnalyticsTracker.VALUE_CUSTOMER_LIST_SOURCE_ORDER_LIST_FILTER
     },
 ) {
+    @StringRes
+    val titleRes: Int = if (allowGuests && !allowCustomerCreation) {
+        R.string.order_creation_change_customer
+    } else {
+        R.string.order_creation_add_customer
+    }
+
     private var loadingMoreInfoAboutCustomerJob: Job? = null
 
     override fun onCustomerSelected(customerModel: WCCustomerModel) {

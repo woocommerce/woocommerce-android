@@ -58,6 +58,7 @@
 - [*] Products: images still uploading when you switch stores now go to the right store's product, and images that finish uploading while you save a product are no longer lost [https://github.com/woocommerce/woocommerce-android/pull/17178]
 - [**] [POS] An Interac card can no longer be refunded twice when the store update fails [https://github.com/woocommerce/woocommerce-android/pull/17182]
 - [*] [POS] Checkout no longer opens a payment method list with only one option in it, and the first letter of an email or an amount is no longer cut off while you type [https://github.com/woocommerce/woocommerce-android/pull/17183]
+- [*] Orders: the order form now shows the customer account an order belongs to, and lets you change or remove it [https://github.com/woocommerce/woocommerce-android/pull/17189]
 - [*] Fixed Arabic labels being cut off in toolbars, screen titles and the bottom navigation, and text in another language showing in the wrong order in Arabic and Hebrew [https://github.com/woocommerce/woocommerce-android/pull/17186]
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
 - [*] Order attribution in order details now labels the campaign as "Campaign" instead of "Medium" [https://github.com/woocommerce/woocommerce-android/pull/16801]

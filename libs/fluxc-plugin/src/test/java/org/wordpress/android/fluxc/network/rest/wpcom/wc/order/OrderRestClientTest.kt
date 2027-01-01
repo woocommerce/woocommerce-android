@@ -23,11 +23,13 @@ import org.wordpress.android.fluxc.model.WCOrderListDescriptor
 import org.wordpress.android.fluxc.model.WCOrderStatusModel
 import org.wordpress.android.fluxc.model.metadata.WCMetaData
 import org.wordpress.android.fluxc.model.metadata.WCMetaDataValue
+import org.wordpress.android.fluxc.model.order.OrderAddress
 import org.wordpress.android.fluxc.model.order.UpdateOrderRequest
 import org.wordpress.android.fluxc.network.BaseRequest
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.WooNetwork
+import org.wordpress.android.fluxc.network.rest.wpcom.wc.order.OrderDtoMapper.Companion.toDto
 import org.wordpress.android.fluxc.persistence.entity.OrderEntity
 import org.wordpress.android.fluxc.store.WCOrderStore.FetchOrderListResponsePayload
 import org.wordpress.android.fluxc.store.WCOrderStore.OrderErrorType
@@ -665,5 +667,14 @@ class OrderRestClientTest {
         whenever(orderDtoMapper.toDatabaseEntity(eq(orderDto), any())).thenReturn(
             OrderEntity(localSiteId = testSite.localId(), orderId = 123L) to emptyList()
         )
+    }
+
+    @Test
+    fun `given addresses without a phone, when they are sent, then the phone in the store is cleared`() {
+        val shipping = OrderAddress.Shipping("", "", "", "", "", "", "", "", "", "")
+        val billing = OrderAddress.Billing("", "", "", "", "", "", "", "", "", "", "")
+
+        assertThat(Gson().toJsonTree(shipping.toDto()).asJsonObject["phone"].asString).isEmpty()
+        assertThat(Gson().toJsonTree(billing.toDto()).asJsonObject["phone"].asString).isEmpty()
     }
 }

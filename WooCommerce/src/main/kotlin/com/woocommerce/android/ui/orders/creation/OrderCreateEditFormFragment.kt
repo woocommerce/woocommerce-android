@@ -1,6 +1,5 @@
 package com.woocommerce.android.ui.orders.creation
 
-import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
@@ -9,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +92,7 @@ import com.woocommerce.android.ui.orders.creation.views.ExpandableGroupedProduct
 import com.woocommerce.android.ui.orders.creation.views.ExpandableProductCard
 import com.woocommerce.android.ui.orders.creation.views.OrderCreateEditSectionView
 import com.woocommerce.android.ui.orders.creation.views.OrderCreateEditSectionView.AddButton
+import com.woocommerce.android.ui.orders.customeraccount.CustomerAccountRow
 import com.woocommerce.android.ui.orders.details.OrderStatusSelectorDialog.Companion.KEY_ORDER_STATUS_RESULT
 import com.woocommerce.android.ui.products.selector.ProductSelectorFragment
 import com.woocommerce.android.ui.products.selector.ProductSelectorFragmentArgs
@@ -427,10 +428,10 @@ class OrderCreateEditFormFragment :
     }
 
     private fun LayoutOrderCreationCustomerInfoBinding.changeState() {
-        if (root.currentState == R.id.start) {
-            root.transitionToEnd()
+        if (customerAddresses.currentState == R.id.start) {
+            customerAddresses.transitionToEnd()
         } else {
-            root.transitionToStart()
+            customerAddresses.transitionToStart()
         }
     }
 
@@ -1031,32 +1032,18 @@ class OrderCreateEditFormFragment :
         }
     }
 
-    @SuppressLint("SetTextI18n")
     private fun bindCustomerAddressSection(binding: FragmentOrderCreateEditFormBinding, order: Order) {
         val customerAddressSection: OrderCreateEditSectionView = binding.customerSection
         customerAddressSection.setContentHorizontalPadding(R.dimen.minor_00)
 
         val customer = order.customer
-        if (customer == null || customer == Order.Customer.EMPTY) {
+        if (customer?.hasInfo() != true) {
             customerAddressSection.content = null
             return
         }
 
         val view = LayoutOrderCreationCustomerInfoBinding.inflate(layoutInflater)
-        val customerEmailOrNamePresent =
-            customer.email.isNotNullOrEmpty() ||
-                customer.firstName.isNotNullOrEmpty() ||
-                customer.lastName.isNotNullOrEmpty()
-        if (customerEmailOrNamePresent) {
-            view.nameEmail.isVisible = true
-            view.name.text = "${customer.firstName} ${customer.lastName}"
-            view.email.text = customer.email
-            if (customer.shippingAddress == Address.EMPTY && customer.billingAddress == Address.EMPTY) {
-                view.nameDivider.isVisible = false
-            }
-        } else {
-            view.nameEmail.isVisible = false
-        }
+        bindCustomerAccount(view.customerAccount)
 
         if (customer.shippingAddress != Address.EMPTY) {
             view.shippingGroup.isVisible = true
@@ -1068,9 +1055,9 @@ class OrderCreateEditFormFragment :
             view.shippingGroup.isVisible = false
         }
 
-        if (customer.billingAddress != Address.EMPTY) {
+        val billingAddressDetails = order.formatBillingInformationForDisplay()
+        if (billingAddressDetails.isNotBlank()) {
             view.billingGroup.isVisible = true
-            val billingAddressDetails = order.formatBillingInformationForDisplay()
             view.billingAddressDetails.text = billingAddressDetails
             view.billingAddressDetails.contentDescription =
                 billingAddressDetails.replace("\n", ". ")
@@ -1080,8 +1067,25 @@ class OrderCreateEditFormFragment :
         } else {
             view.billingGroup.isVisible = false
         }
+        view.customerAddresses.isVisible = view.shippingGroup.isVisible || view.billingGroup.isVisible
 
         customerAddressSection.content = view.root
+    }
+
+    private fun bindCustomerAccount(view: ComposeView) {
+        view.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val accountDescription by viewModel.customerAccountDescription.collectAsState()
+                WooTheme {
+                    CustomerAccountRow(
+                        accountDescription = accountDescription,
+                        onChangeClicked = viewModel::onChangeCustomerAccountClicked,
+                        onRemoveClicked = viewModel::onRemoveCustomerAccountClicked,
+                    )
+                }
+            }
+        }
     }
 
     private fun bindCustomerAddressAndNotesSection(binding: FragmentOrderCreateEditFormBinding, newOrderData: Order) {
@@ -1108,21 +1112,23 @@ class OrderCreateEditFormFragment :
     }
 
     private fun shouldHideCustomerAddressAndNotesSections(newOrderData: Order) =
-        (newOrderData.customer == null || newOrderData.customer == Order.Customer.EMPTY) &&
+        newOrderData.customer?.hasInfo() != true &&
             newOrderData.customerNote.isEmpty()
 
     private fun shouldShowCustomerSectionOnly(newOrderData: Order) =
-        (newOrderData.customer != null && newOrderData.customer != Order.Customer.EMPTY) &&
+        newOrderData.customer?.hasInfo() == true &&
             newOrderData.customerNote.isEmpty()
 
     private fun shouldShowNotesSectionOnly(newOrderData: Order) =
-        (newOrderData.customer == null || newOrderData.customer == Order.Customer.EMPTY) &&
+        newOrderData.customer?.hasInfo() != true &&
             newOrderData.customerNote.isNotNullOrEmpty()
 
     private fun FragmentOrderCreateEditFormBinding.hideCustomerAddressAndNotesSections() {
         customerSection.apply {
+            content = null
             hideHeader()
         }
+        initCustomerAndNotesEmptySection()
         notesSection.apply {
             content = null
             hideHeader()
@@ -1145,6 +1151,7 @@ class OrderCreateEditFormFragment :
     private fun FragmentOrderCreateEditFormBinding.showNotesSectionOnly(newOrderData: Order) {
         with(this) {
             customerSection.apply {
+                content = null
                 show()
                 hideHeader()
             }
@@ -1202,7 +1209,7 @@ class OrderCreateEditFormFragment :
             viewModel.onGiftCardSelected(result.selectedGiftCard)
         }
         handleResult<Order.Customer>(OrderCustomerListFragment.KEY_CUSTOMER_RESULT) {
-            viewModel.onCustomerEdited(it)
+            viewModel.onCustomerSelected(it)
         }
         handleResult<ShippingUpdateResult>(UPDATE_SHIPPING_RESULT) { result ->
             viewModel.onUpdatedShipping(result)
