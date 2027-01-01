@@ -19,10 +19,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.LinkAnnotation
 import com.woocommerce.android.ui.compose.designsystem.foundation.WooDesignSystemThemeWithBackground
 import com.woocommerce.android.ui.orders.details.OrderDetailAttributionUiState
-import com.woocommerce.android.ui.orders.details.OrderDetailNoteGroupUi
 import com.woocommerce.android.ui.orders.details.OrderDetailNoteType
-import com.woocommerce.android.ui.orders.details.OrderDetailNoteUi
-import com.woocommerce.android.ui.orders.details.OrderDetailNotesUiState
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineContentUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineEntryUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineGroupUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineUiState
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +64,7 @@ class OrderDetailSecondaryAndNotesTest {
 
     @Test
     fun `given a note with an HTML link, when rendered, then the markup becomes text with a working link`() {
-        setSection { OrderDetailNotesSection(state = noteWithLink(LINK_URL), onAddOrderNoteClicked = {}) }
+        setSection { OrderDetailTimelineSection(state = noteWithLink(LINK_URL), onAddOrderNoteClicked = {}) }
 
         val text = composeTestRule.onNode(
             hasText(LINK_TEXT, substring = true) and hasAnyAncestor(hasTestTag(OrderDetailTestTags.ORDER_NOTES_LIST)),
@@ -78,7 +79,14 @@ class OrderDetailSecondaryAndNotesTest {
     @Test
     fun `given a note linking to an app or a file, when rendered, then the link is plain text`() {
         val links = listOf("woocommerce://magic-login?token=1", "file:///sdcard/file.txt")
-        setSection { links.forEach { OrderDetailNotesSection(state = noteWithLink(it), onAddOrderNoteClicked = {}) } }
+        setSection {
+            links.forEach {
+                OrderDetailTimelineSection(
+                    state = noteWithLink(it),
+                    onAddOrderNoteClicked = {},
+                )
+            }
+        }
 
         val texts = composeTestRule.onAllNodes(hasText(LINK_TEXT, substring = true), useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single() }
@@ -97,16 +105,17 @@ class OrderDetailSecondaryAndNotesTest {
         }
     }
 
-    private fun noteWithLink(url: String) = OrderDetailNotesUiState(
+    private fun noteWithLink(url: String) = OrderDetailTimelineUiState(
         groups = listOf(
-            OrderDetailNoteGroupUi(
+            OrderDetailTimelineGroupUi(
                 dateHeader = "Dec 18, 2026",
-                notes = listOf(
-                    OrderDetailNoteUi(
-                        id = 1L,
-                        header = "10:42 AM",
-                        noteHtml = "<p>$NOTE_BODY <a href=\"$url\">$LINK_TEXT</a></p>",
-                        type = OrderDetailNoteType.Customer,
+                entries = listOf(
+                    OrderDetailTimelineEntryUi(
+                        content = OrderDetailTimelineContentUi.Note(
+                            type = OrderDetailNoteType.Customer,
+                            html = "<p>$NOTE_BODY <a href=\"$url\">$LINK_TEXT</a></p>",
+                        ),
+                        caption = "10:42 AM",
                     ),
                 ),
             ),

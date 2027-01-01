@@ -8,7 +8,6 @@ import com.woocommerce.android.extensions.isNotNullOrEmpty
 import com.woocommerce.android.model.GiftCardSummary
 import com.woocommerce.android.model.Order
 import com.woocommerce.android.model.OrderAttributionOrigin
-import com.woocommerce.android.model.OrderNote
 import com.woocommerce.android.model.Refund
 import com.woocommerce.android.model.Subscription
 import com.woocommerce.android.model.getRefundedShippingLines
@@ -33,6 +32,7 @@ class OrderDetailUiMapper @Inject constructor(
     private val currencyFormatter: CurrencyFormatter,
     private val dateFormatter: DateFormatter,
     private val paymentUiMapper: OrderDetailPaymentUiMapper,
+    private val timelineUiMapper: OrderDetailTimelineUiMapper,
 ) {
     fun map(
         raw: OrderDetailRawUiInput,
@@ -102,7 +102,12 @@ class OrderDetailUiMapper @Inject constructor(
             giftCards = order.giftCards.map { giftCard(it, order.currency) },
             shipmentTrackings = shipmentTrackings(raw),
             attribution = attribution(raw.orderAttributionInfo),
-            orderNotes = OrderDetailNotesUiState(groups = noteGroups(raw.orderNotes)),
+            timeline = timelineUiMapper.map(
+                notes = raw.orderNotes,
+                refunds = raw.orderRefunds,
+                shippingLabels = raw.wooShippingLabels + raw.shippingLabels,
+                format = format,
+            ),
         )
     }
 
@@ -411,38 +416,6 @@ class OrderDetailUiMapper @Inject constructor(
             OrderAttributionOrigin.Mobile -> resourceProvider.getString(R.string.order_detail_attribution_mobile_origin)
             OrderAttributionOrigin.Unknown -> unknownSource
         }
-    }
-
-    private fun noteGroups(notes: List<OrderNote>): List<OrderDetailNoteGroupUi> =
-        notes.groupBy(
-            keySelector = { dateFormatter.formatMediumDate(it.dateCreated) },
-            valueTransform = { noteUi(it) },
-        ).map { (dateHeader, groupNotes) -> OrderDetailNoteGroupUi(dateHeader, groupNotes) }
-
-    private fun noteUi(note: OrderNote): OrderDetailNoteUi {
-        val time = dateFormatter.formatTime(note.dateCreated)
-        val type = when {
-            note.isCustomerNote -> OrderDetailNoteType.Customer
-            note.isSystemNote -> OrderDetailNoteType.System
-            else -> OrderDetailNoteType.Private
-        }
-        val typeLabel = resourceProvider.getString(
-            when (type) {
-                OrderDetailNoteType.Customer -> R.string.orderdetail_note_public
-                OrderDetailNoteType.System -> R.string.orderdetail_note_system
-                OrderDetailNoteType.Private -> R.string.orderdetail_note_private
-            }
-        )
-        return OrderDetailNoteUi(
-            id = note.remoteNoteId,
-            header = if (note.isSystemNote) {
-                "$time ($typeLabel)"
-            } else {
-                "$time - ${note.author} ($typeLabel)"
-            },
-            noteHtml = note.note,
-            type = type,
-        )
     }
 
     private fun formatShipmentDate(dateShipped: String): String =

@@ -169,8 +169,6 @@ object OrderDetailTestTags {
     const val ORDER_NOTES_ADD = "noteList_addNoteContainer"
     const val ORDER_NOTES_LIST = "notesList_notes"
 
-    fun orderNoteRow(id: Long): String = "orderNoteRow_$id"
-
     const val CUSTOM_FIELDS_CARD = "customFieldsCard"
     const val CUSTOM_FIELDS_BUTTON = "customFieldsButton"
     const val AI_THANK_YOU_CARD = "orderDetailsAICard"

@@ -46,12 +46,15 @@ import com.woocommerce.android.ui.orders.details.FetchMissingStateNames
 import com.woocommerce.android.ui.orders.details.GetOrderSubscriptions
 import com.woocommerce.android.ui.orders.details.GetShippingLabelSupport
 import com.woocommerce.android.ui.orders.details.OrderDetailFragmentArgs
+import com.woocommerce.android.ui.orders.details.OrderDetailNoteType
 import com.woocommerce.android.ui.orders.details.OrderDetailPaymentUiMapper
 import com.woocommerce.android.ui.orders.details.OrderDetailProductRowUi
 import com.woocommerce.android.ui.orders.details.OrderDetailRefundedShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailRepository
 import com.woocommerce.android.ui.orders.details.OrderDetailScreenState
 import com.woocommerce.android.ui.orders.details.OrderDetailShippingLabelUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineContentUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineUiMapper
 import com.woocommerce.android.ui.orders.details.OrderDetailTracker
 import com.woocommerce.android.ui.orders.details.OrderDetailUiMapper
 import com.woocommerce.android.ui.orders.details.OrderDetailUiState
@@ -246,7 +249,9 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     }
     private val mapperDateFormatter: DateFormatter = mock<DateFormatter>().apply {
         Mockito.lenient().`when`(formatMediumDate(any())).thenReturn("medium")
+        Mockito.lenient().`when`(formatMediumDate(any(), any())).thenReturn("medium")
         Mockito.lenient().`when`(formatTime(any<Date>())).thenReturn("time")
+        Mockito.lenient().`when`(formatTime(any(), any())).thenReturn("time")
     }
     private val uiMapper = OrderDetailUiMapper(
         resourceProvider = mapperResources,
@@ -256,6 +261,11 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             resourceProvider = mapperResources,
             dateFormatter = mapperDateFormatter,
             refundsLineBuilder = OrderDetailRefundsLineBuilder(mapperResources),
+        ),
+        timelineUiMapper = OrderDetailTimelineUiMapper(
+            resourceProvider = mapperResources,
+            dateFormatter = mapperDateFormatter,
+            selectedSite = mock(),
         ),
     )
     private val productImageMap: ProductImageMap = mock()
@@ -419,8 +429,10 @@ class OrderDetailViewModelTest : BaseUnitTest() {
         assertThat(orderData).isEqualTo(expectedViewState)
 
         val content = requireNotNull(orderDetailContent())
-        assertThat(content.orderNotes.groups.flatMap { it.notes }.map { it.id })
-            .containsExactlyElementsOf(testOrderNotes.map { it.remoteNoteId })
+        assertThat(content.timeline.groups.flatMap { it.entries }.map { it.content })
+            .containsExactlyElementsOf(
+                testOrderNotes.map { OrderDetailTimelineContentUi.Note(OrderDetailNoteType.Private, it.note) }
+            )
 
         assertThat(content.shipmentTrackings?.items?.map { it.remoteTrackingId })
             .containsExactlyElementsOf(testOrderShipmentTrackings.map { it.remoteTrackingId })
@@ -1001,6 +1013,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
             .doReturn(ShippingLabelSupport.WC_SHIPPING_SUPPORTED)
         whenever(getWooShippingShipments.invoke(any()))
             .doReturn(listOf(shipment))
+        whenever(shippingLabelRepository.getLabels(ORDER_ID)).doReturn(emptyList())
         whenever(shippingEligibilityDataStore.observeEligibility(any())).doReturn(flowOf(true))
         whenever(shippingLabelRepository.fetchShippingEligibility(selectedSite.get(), ORDER_ID))
             .doReturn(WooResult(EligibilityResponse(isEligible = true)))
@@ -3080,6 +3093,23 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     }
 
     @Test
+    fun `given a label that was refunded and bought again, when loading the order, then the timeline shows both`() =
+        testBlocking {
+            val shipment = ShippingLabelSampleData.getShippingLabelUIModel(purchased = true)
+            val label = requireNotNull(shipment.label).copy(createdDate = Date())
+            stubWooShippingShipments(listOf(shipment))
+            whenever(shippingLabelRepository.getLabels(ORDER_ID)).doReturn(listOf(label, label.copy(labelId = 2)))
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.start()
+
+            val timeline = requireNotNull(orderDetailContent()).timeline
+            assertThat(timeline.groups.flatMap { it.entries }.map { it.content })
+                .filteredOn { it is OrderDetailTimelineContentUi.ShippingLabel }
+                .hasSize(2)
+        }
+
+    @Test
     fun `when the tracking number is copied, then the copy is tracked`() {
         viewModel.onCopyTrackingNumberClicked()
 
@@ -3110,6 +3140,7 @@ class OrderDetailViewModelTest : BaseUnitTest() {
     private suspend fun stubWooShippingShipments(shipments: List<ShipmentUIModel>) {
         whenever(getShippingLabelSupport()).doReturn(ShippingLabelSupport.WC_SHIPPING_SUPPORTED)
         whenever(getWooShippingShipments.invoke(any())).doReturn(shipments)
+        whenever(shippingLabelRepository.getLabels(ORDER_ID)).doReturn(shipments.mapNotNull { it.label })
         whenever(shippingEligibilityDataStore.observeEligibility(any())).doReturn(flowOf(true))
         whenever(shippingLabelRepository.fetchShippingEligibility(selectedSite.get(), ORDER_ID))
             .doReturn(WooResult(EligibilityResponse(isEligible = true)))

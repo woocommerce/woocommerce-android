@@ -59,7 +59,9 @@ class OrderDetailUiMapperTest {
 
     private val dateFormatter: DateFormatter = mock {
         on { formatMediumDate(any()) } doReturn "MEDIUM"
+        on { formatMediumDate(any(), any()) } doReturn "MEDIUM"
         on { formatTime(any<Date>()) } doReturn "TIME"
+        on { formatTime(any(), any()) } doReturn "TIME"
     }
 
     private lateinit var mapper: OrderDetailUiMapper
@@ -82,6 +84,11 @@ class OrderDetailUiMapperTest {
                 resourceProvider = resources,
                 dateFormatter = dateFormatter,
                 refundsLineBuilder = OrderDetailRefundsLineBuilder(resources),
+            ),
+            timelineUiMapper = OrderDetailTimelineUiMapper(
+                resourceProvider = resources,
+                dateFormatter = dateFormatter,
+                selectedSite = mock(),
             ),
         )
     }
@@ -630,23 +637,29 @@ class OrderDetailUiMapperTest {
     }
 
     @Test
-    fun `when a note is from the system, then its header has no author`() {
-        val note = OrderNote(
-            remoteNoteId = 3,
-            author = "Store",
-            isCustomerNote = false,
-            isSystemNote = true,
-            note = "<b>Status changed</b>",
-        )
+    fun `when the order has notes, refunds and shipping labels, then the timeline shows all of them`() {
+        val label = requireNotNull(ShippingLabelSampleData.getShippingLabelUIModel(purchased = true).label)
+            .copy(status = ShippingLabelStatus.PURCHASED, createdDate = Date())
 
-        val group = content(rawInput(orderNotes = listOf(note))).orderNotes.groups.single()
+        val timeline = content(
+            rawInput(
+                orderNotes = listOf(OrderNote(isCustomerNote = false, note = "Hello")),
+                refunds = listOf(refund().copy(dateCreatedGmt = Date())),
+                wooShippingLabels = listOf(label),
+                shippingLabels = listOf(label),
+            )
+        ).timeline
 
-        assertThat(group.dateHeader).isEqualTo("MEDIUM")
-        assertThat(group.notes.single().header).isEqualTo(
-            "TIME (${text(R.string.orderdetail_note_system)})"
+        assertThat(timeline.groups.flatMap { it.entries }.map { it.content }).containsExactlyInAnyOrder(
+            OrderDetailTimelineContentUi.Note(OrderDetailNoteType.Private, "Hello"),
+            OrderDetailTimelineContentUi.Refund(text(R.string.order_detail_timeline_refunded, "\$10")),
+            OrderDetailTimelineContentUi.ShippingLabel(
+                text(R.string.order_detail_timeline_shipping_label_purchased)
+            ),
+            OrderDetailTimelineContentUi.ShippingLabel(
+                text(R.string.order_detail_timeline_shipping_label_purchased)
+            ),
         )
-        assertThat(group.notes.single().type).isEqualTo(OrderDetailNoteType.System)
-        assertThat(group.notes.single().noteHtml).isEqualTo("<b>Status changed</b>")
     }
 
     @Test
@@ -736,16 +749,6 @@ class OrderDetailUiMapperTest {
     }
 
     @Test
-    fun `when a customer note exists, then the note header shows the author and the public type`() {
-        val note = OrderNote(remoteNoteId = 4, author = "Jane", isCustomerNote = true, note = "Hello")
-
-        val mapped = content(rawInput(orderNotes = listOf(note))).orderNotes.groups.single().notes.single()
-
-        assertThat(mapped.header).isEqualTo("TIME - Jane (${text(R.string.orderdetail_note_public)})")
-        assertThat(mapped.type).isEqualTo(OrderDetailNoteType.Customer)
-    }
-
-    @Test
     fun `when the order is not paid, then collect payment is visible`() {
         val payment = content(rawInput(order = testOrder.copy(datePaid = null))).payment
 
@@ -803,6 +806,7 @@ class OrderDetailUiMapperTest {
         orderNotes: List<OrderNote> = emptyList(),
         attribution: OrderAttributionInfo? = null,
         wooShippingShipments: List<ShipmentUIModel> = emptyList(),
+        wooShippingLabels: List<ShippingLabelModel> = emptyList(),
     ) = OrderDetailRawUiInput(
         viewState = viewState,
         productList = productList,
@@ -814,6 +818,7 @@ class OrderDetailUiMapperTest {
         orderNotes = orderNotes,
         orderAttributionInfo = attribution,
         wooShippingShipments = wooShippingShipments,
+        wooShippingLabels = wooShippingLabels,
     )
 
     private fun productsRaw(
