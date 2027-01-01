@@ -31,7 +31,7 @@ Fragment: `OrderListFragment` -- Tap `orders` bottom tab.
 | Payment info | `orderDetail_paymentInfo` | Payment details card |
 | Customer info | `orderDetail_customerInfo` | Customer details card |
 | Refunds info | `orderDetail_refundsInfo` | Visible if refunds exist |
-| Notes list | `orderDetail_noteList` | Order notes section |
+| Timeline | `orderDetail_noteList` | Order notes, refunds and purchased shipping labels, newest first |
 | Shipment tracking | `orderDetail_shipmentList` | Shipment tracking section |
 | Shipping labels | `orderDetail_shippingLabelList` | Shipping labels section |
 | Woo Shipping shipments | `orderDetail_wooShippingShipmentList` | Woo Shipping shipments section |
