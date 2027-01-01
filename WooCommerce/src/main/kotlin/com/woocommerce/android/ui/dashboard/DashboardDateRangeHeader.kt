@@ -174,5 +174,10 @@ private val SelectionType.title: String
         SelectionType.MONTH_TO_DATE -> stringResource(id = R.string.this_month)
         SelectionType.YEAR_TO_DATE -> stringResource(id = R.string.this_year)
         SelectionType.CUSTOM -> stringResource(id = R.string.date_timeframe_custom)
-        else -> error("Invalid selection type")
+        SelectionType.YESTERDAY,
+        SelectionType.LAST_WEEK,
+        SelectionType.LAST_MONTH,
+        SelectionType.LAST_QUARTER,
+        SelectionType.LAST_YEAR,
+        SelectionType.QUARTER_TO_DATE -> stringResource(id = localizedResourceId)
     }
