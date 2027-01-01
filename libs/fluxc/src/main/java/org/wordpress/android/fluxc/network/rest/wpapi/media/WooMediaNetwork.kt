@@ -13,7 +13,6 @@ import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
 import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsConfiguration
-import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsErrorHandler
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsSupport
 import org.wordpress.android.fluxc.network.rest.wpcom.media.wpv2.WPComV2MediaRestClient
@@ -24,7 +23,6 @@ import org.wordpress.android.fluxc.store.MediaStore.ProgressPayload
 import org.wordpress.android.fluxc.tools.CoroutineEngine
 import org.wordpress.android.fluxc.utils.MimeType
 import org.wordpress.android.util.AppLog
-import java.security.GeneralSecurityException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -122,18 +120,13 @@ class WooMediaNetwork @Inject constructor(
 
         var appPasswordsError: MediaError? = null
 
-        try {
-            AppLog.v(AppLog.T.MEDIA, "Uploading media using Application Passwords for Jetpack Site")
-            applicationPasswordsMediaRestClient.uploadMedia(site, media).collect { payload ->
-                if (payload.isError) {
-                    appPasswordsError = payload.error
-                } else {
-                    dispatcher.dispatch(MediaActionBuilder.newUploadedMediaAction(payload))
-                }
+        AppLog.v(AppLog.T.MEDIA, "Uploading media using Application Passwords for Jetpack Site")
+        applicationPasswordsMediaRestClient.uploadMedia(site, media).collect { payload ->
+            if (payload.isError) {
+                appPasswordsError = payload.error
+            } else {
+                dispatcher.dispatch(MediaActionBuilder.newUploadedMediaAction(payload))
             }
-        } catch (e: GeneralSecurityException) {
-            AppLog.e(AppLog.T.MEDIA, "Error setting up Application Passwords encryption", e)
-            appPasswordsError = createKeystoreEncryptionError()
         }
 
         if (appPasswordsError == null) return
@@ -168,13 +161,8 @@ class WooMediaNetwork @Inject constructor(
             return wpComV2MediaRestClient.fetchMediaList(site, number, offset, mimeType)
         }
 
-        val appPasswordsPayload = try {
-            AppLog.v(AppLog.T.MEDIA, "Fetching media list using Application Passwords for Jetpack Site")
-            applicationPasswordsMediaRestClient.fetchMediaList(site, number, offset, mimeType)
-        } catch (e: GeneralSecurityException) {
-            AppLog.e(AppLog.T.MEDIA, "Error setting up Application Passwords encryption", e)
-            FetchMediaListResponsePayload(site, createKeystoreEncryptionError(), mimeType)
-        }
+        AppLog.v(AppLog.T.MEDIA, "Fetching media list using Application Passwords for Jetpack Site")
+        val appPasswordsPayload = applicationPasswordsMediaRestClient.fetchMediaList(site, number, offset, mimeType)
 
         if (!appPasswordsPayload.isError) {
             return appPasswordsPayload
@@ -211,10 +199,6 @@ class WooMediaNetwork @Inject constructor(
             Collections.emptyMap(),
             "Requested MediaStore XMLRPC connection. This should not happen."
         )
-    }
-
-    private fun createKeystoreEncryptionError() = MediaError(MediaErrorType.GENERIC_ERROR).apply {
-        apiErrorCode = ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
     }
 
     private fun logFailedAppPasswordsRequest(operation: String, site: SiteModel, error: MediaError?) {

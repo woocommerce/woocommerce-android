@@ -27,6 +27,7 @@ import org.wordpress.android.fluxc.network.UnexpectedStoreResponseKind
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpcom.WPComGsonRequest.WPComGsonNetworkError
 import org.wordpress.android.fluxc.utils.CurrentTimeProvider
+import java.security.GeneralSecurityException
 import java.util.Date
 import java.util.Optional
 import kotlin.test.assertEquals
@@ -967,6 +968,41 @@ class ApplicationPasswordManagerTests {
         whenever(applicationPasswordsStore.getCredentials(site)).thenReturn(null)
         whenever(mWpApiApplicationPasswordsRestClient.createApplicationPassword(site, applicationName))
             .thenReturn(ApplicationPasswordCreationPayload(error))
+    }
+
+    @Test
+    fun `given the keystore fails, when we ask for a password, then return a failure that can be retried`() = runTest {
+        whenever(applicationPasswordsStore.getCredentials(testSite))
+            .doAnswer { throw GeneralSecurityException("Keystore failure") }
+            .thenReturn(testCredentials)
+
+        val failure = mApplicationPasswordsManager.getApplicationCredentials(testSite, "path")
+        val retry = mApplicationPasswordsManager.getApplicationCredentials(testSite, "path")
+
+        assertKeystoreError(assertIs<ApplicationPasswordCreationResult.Failure>(failure).error)
+        assertEquals(ApplicationPasswordCreationResult.Existing(testCredentials), retry)
+        verify(listener, never()).onPasswordGenerationFailed(any(), any(), any())
+        verify(listener, never()).onFeatureUnavailable(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `given the keystore fails, when deleting a password, then delete the local copy and return a failure`() =
+        runTest {
+            whenever(applicationPasswordsStore.getCredentials(testSite))
+                .doAnswer { throw GeneralSecurityException("Keystore failure") }
+
+            val result = mApplicationPasswordsManager.deleteApplicationCredentials(testSite)
+
+            assertKeystoreError(assertIs<ApplicationPasswordDeletionResult.Failure>(result).error)
+            verify(applicationPasswordsStore).deleteCredentials(testSite)
+        }
+
+    private fun assertKeystoreError(error: BaseNetworkError) {
+        assertEquals(
+            ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR,
+            assertIs<WPAPINetworkError>(error).errorCode
+        )
+        assertEquals("", error.message)
     }
 
     companion object {

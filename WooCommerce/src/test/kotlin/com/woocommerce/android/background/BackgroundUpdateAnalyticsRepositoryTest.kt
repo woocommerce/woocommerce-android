@@ -14,8 +14,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Rule
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
@@ -218,107 +218,17 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `fetchVisitorsStats quarter to date - success`() = testBlocking {
-        val quarterSelectionData =
-            StatsTimeRangeSelection.SelectionType.QUARTER_TO_DATE.generateSelectionData(
-                referenceStartDate = "2024-04-01".dayStartFrom(),
-                referenceEndDate = "2024-04-14".dayEndFrom(),
-                calendar = testCalendar,
-                locale = testLocale
-            )
-
-        val visitorsStatsResult = Result.success(mapOf("2024-10-02" to 12))
-
-        whenever(statsRepository.fetchVisitorStats(any(), any(), any()))
-            .thenReturn(visitorsStatsResult)
-
-        val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(quarterSelectionData)
-
-        assertTrue(result.isSuccess)
-        assertEquals(12, result.getOrNull())
-        verify(statsRepository, never()).fetchTotalVisitorStats(any(), any(), any())
-    }
-
-    @Test
-    fun `fetchVisitorsStats last quarter - success`() = testBlocking {
-        val quarterSelectionData =
-            StatsTimeRangeSelection.SelectionType.LAST_QUARTER.generateSelectionData(
-                referenceStartDate = "2024-01-01".dayStartFrom(),
-                referenceEndDate = "2024-03-31".dayEndFrom(),
-                calendar = testCalendar,
-                locale = testLocale
-            )
-
-        val visitorsStatsResult = Result.success(mapOf("2024-10-02" to 12))
-
-        whenever(statsRepository.fetchVisitorStats(any(), any(), any()))
-            .thenReturn(visitorsStatsResult)
-
-        val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(quarterSelectionData)
-
-        assertTrue(result.isSuccess)
-        assertEquals(12, result.getOrNull())
-        verify(statsRepository, never()).fetchTotalVisitorStats(any(), any(), any())
-    }
-
-    @Test
     fun `fetchVisitorsStats - success`() = testBlocking {
         val visitorsStatsResult = Result.success(12)
 
-        whenever(statsRepository.fetchTotalVisitorStats(any(), any(), any()))
+        whenever(statsRepository.fetchVisitorsCount(any(), any()))
             .thenReturn(visitorsStatsResult)
 
         val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(testSelectionData)
 
         assertTrue(result.isSuccess)
         assertEquals(12, result.getOrNull())
-        verify(statsRepository, never()).fetchVisitorStats(any(), any(), any())
-    }
-
-    @Test
-    fun `fetchVisitorsStats quarter to date - failure`() = testBlocking {
-        val quarterSelectionData =
-            StatsTimeRangeSelection.SelectionType.QUARTER_TO_DATE.generateSelectionData(
-                referenceStartDate = "2024-04-01".dayStartFrom(),
-                referenceEndDate = "2024-04-14".dayEndFrom(),
-                calendar = testCalendar,
-                locale = testLocale
-            )
-
-        val exception = Exception("Error fetching visitors stats")
-        val visitorsStatsResult: Result<Map<String, Int>> = Result.failure(exception)
-
-        whenever(statsRepository.fetchVisitorStats(any(), any(), any()))
-            .thenReturn(visitorsStatsResult)
-
-        val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(quarterSelectionData)
-
-        assertTrue(result.isFailure)
-        assertEquals(exception, result.exceptionOrNull())
-        verify(statsRepository, never()).fetchTotalVisitorStats(any(), any(), any())
-    }
-
-    @Test
-    fun `fetchVisitorsStats last quarter - failure`() = testBlocking {
-        val quarterSelectionData =
-            StatsTimeRangeSelection.SelectionType.LAST_QUARTER.generateSelectionData(
-                referenceStartDate = "2024-01-01".dayStartFrom(),
-                referenceEndDate = "2024-03-31".dayEndFrom(),
-                calendar = testCalendar,
-                locale = testLocale
-            )
-
-        val exception = Exception("Error fetching visitors stats")
-        val visitorsStatsResult: Result<Map<String, Int>> = Result.failure(exception)
-
-        whenever(statsRepository.fetchVisitorStats(any(), any(), any()))
-            .thenReturn(visitorsStatsResult)
-
-        val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(quarterSelectionData)
-
-        assertTrue(result.isFailure)
-        assertEquals(exception, result.exceptionOrNull())
-        verify(statsRepository, never()).fetchTotalVisitorStats(any(), any(), any())
+        verify(statsRepository).fetchVisitorsCount(eq(testSelectionData), eq(true))
     }
 
     @Test
@@ -326,14 +236,13 @@ class BackgroundUpdateAnalyticsRepositoryTest : BaseUnitTest() {
         val exception = Exception("Error fetching visitors stats")
         val visitorsStatsResult: Result<Int> = Result.failure(exception)
 
-        whenever(statsRepository.fetchTotalVisitorStats(any(), any(), any()))
+        whenever(statsRepository.fetchVisitorsCount(any(), any()))
             .thenReturn(visitorsStatsResult)
 
         val result = backgroundUpdateAnalyticsRepository.fetchVisitorsStats(testSelectionData)
 
         assertTrue(result.isFailure)
         assertEquals(exception, result.exceptionOrNull())
-        verify(statsRepository, never()).fetchVisitorStats(any(), any(), any())
     }
 
     @Test

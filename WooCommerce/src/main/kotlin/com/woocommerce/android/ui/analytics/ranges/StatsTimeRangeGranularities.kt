@@ -59,6 +59,10 @@ val StatsTimeRangeSelection.visitorSummaryStatsGranularity: StatsGranularity
         }
     }
 
+// The visitor summary has no quarter period, so quarters add up their months
+val StatsTimeRangeSelection.sumsVisitorsByInterval: Boolean
+    get() = selectionType == SelectionType.LAST_QUARTER || selectionType == SelectionType.QUARTER_TO_DATE
+
 // Rounds the range length to whole days, so the hour gained or lost on a DST change doesn't change the count
 val StatsTimeRange.dayCount: Int
     get() = (end.time - start.time).milliseconds.toDouble(DurationUnit.DAYS).roundToInt()

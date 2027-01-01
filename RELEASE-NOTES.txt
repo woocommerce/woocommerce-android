@@ -51,15 +51,19 @@
 - [Internal] Login: web view data is now reset together with the rest of the session data [https://github.com/woocommerce/woocommerce-android/pull/17164]
 - [*] [POS] On phones, the PIN approval prompt now opens as a bottom sheet, and its texts are clearer [https://github.com/woocommerce/woocommerce-android/pull/17170]
 - [*] My store on phones no longer shows the outdated "Run WooCommerce POS on tablets" banner [https://github.com/woocommerce/woocommerce-android/pull/17169]
+- [Internal] Orders: receipt and customs form links are now validated before opening [https://github.com/woocommerce/woocommerce-android/pull/17168]
 - [*] [POS] Switches that are off no longer look disabled [https://github.com/woocommerce/woocommerce-android/pull/17175]
 - [*] [POS] Loading indicators have the same size on all screens [https://github.com/woocommerce/woocommerce-android/pull/17177]
+- [*] Fixed a crash after opening the app, and having to log in again, on devices where secure storage temporarily fails for stores connected with site credentials [https://github.com/woocommerce/woocommerce-android/pull/17180]
+- [**] [POS] When the store's reply to a card payment taken with a phone as the card reader is lost, POS now checks that payment before offering cash or another card [https://github.com/woocommerce/woocommerce-android/pull/17179]
 - [*] Products: images still uploading when you switch stores now go to the right store's product, and images that finish uploading while you save a product are no longer lost [https://github.com/woocommerce/woocommerce-android/pull/17178]
 - [**] [POS] An Interac card can no longer be refunded twice when the store update fails [https://github.com/woocommerce/woocommerce-android/pull/17182]
 - [*] [POS] Checkout no longer opens a payment method list with only one option in it, and the first letter of an email or an amount is no longer cut off while you type [https://github.com/woocommerce/woocommerce-android/pull/17183]
 - [*] Fixed Arabic labels being cut off in toolbars, screen titles and the bottom navigation, and text in another language showing in the wrong order in Arabic and Hebrew [https://github.com/woocommerce/woocommerce-android/pull/17186]
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
+- [*] Order attribution in order details now labels the campaign as "Campaign" instead of "Medium" [https://github.com/woocommerce/woocommerce-android/pull/16801]
+- [*] Background sync no longer stops when My store has a custom date range longer than one day [https://github.com/woocommerce/woocommerce-android/pull/17127]
 - [Internal] Login: signing in to a store with a wp-admin password now uses its own network client [https://github.com/woocommerce/woocommerce-android/pull/17194]
-
 
 26.3
 -----

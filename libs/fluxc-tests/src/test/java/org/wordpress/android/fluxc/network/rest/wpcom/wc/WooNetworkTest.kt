@@ -13,6 +13,8 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.BaseRequest.BaseNetworkError
+import org.wordpress.android.fluxc.network.BaseRequest.GenericErrorType
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPINetworkError
 import org.wordpress.android.fluxc.network.rest.wpapi.WPAPIResponse
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsConfiguration
@@ -22,7 +24,6 @@ import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.Jetpa
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.JetpackApplicationPasswordsSupport
 import org.wordpress.android.fluxc.network.rest.wpcom.JetpackTunnelWPAPINetwork
 import org.wordpress.android.fluxc.test
-import java.security.GeneralSecurityException
 import java.util.Optional
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,9 +164,14 @@ class WooNetworkTest {
                 testPath,
                 SampleResponse::class.java
             )
-        ).willAnswer {
-            throw GeneralSecurityException()
-        }
+        ).willReturn(
+            WPAPIResponse.Error(
+                WPAPINetworkError(
+                    BaseNetworkError(GenericErrorType.UNKNOWN),
+                    KEYSTORE_ERROR_CODE
+                )
+            )
+        )
         givenJetpackTunnelResponse(WPAPIResponse.Success(SampleResponse("value"), emptyList()))
 
         val response = sut.executeGetGsonRequest(
@@ -177,7 +183,7 @@ class WooNetworkTest {
         assertThat((response as WPAPIResponse.Success).data).isEqualTo(SampleResponse("value"))
         verify(jetpackApplicationPasswordsErrorHandler).handleError(
             eq(testSite),
-            argThat { errorCode == ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR }
+            argThat { errorCode == KEYSTORE_ERROR_CODE }
         )
     }
 
@@ -334,5 +340,11 @@ class WooNetworkTest {
             get() = "WooCommerce"
 
         override suspend fun isEnabledForJetpackAccess(): Boolean = isEnabledForJetpackAccessValue
+    }
+
+    companion object {
+        private const val KEYSTORE_ERROR_CODE =
+            ApplicationPasswordsNetwork.APP_PASSWORDS_GENERATION_FAILURE_ERROR_CODE_PREFIX +
+                ApplicationPasswordsStore.APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR
     }
 }

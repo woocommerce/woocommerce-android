@@ -1,19 +1,19 @@
 package org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords
 
-import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKeys
+import dagger.Lazy
+import org.wordpress.android.fluxc.logging.FluxCCrashLogger
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.UrlUtils
-import java.security.KeyStore
+import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ApplicationPasswordsStore @Inject constructor(
-    private val context: Context
+class ApplicationPasswordsStore @Inject internal constructor(
+    private val preferences: ApplicationPasswordsPreferences,
+    private val crashLogger: Lazy<FluxCCrashLogger>
 ) {
     companion object {
         private const val USERNAME_PREFERENCE_KEY_PREFIX = "username_"
@@ -22,16 +22,18 @@ class ApplicationPasswordsStore @Inject constructor(
         const val APPLICATION_PASSWORDS_KEYSTORE_ENCRYPTION_ERROR = "application_passwords_keystore_encryption_error"
     }
 
-    @Inject internal lateinit var configuration: ApplicationPasswordsConfiguration
-
-    private val applicationName: String
-        get() = configuration.applicationName
-
     private val encryptedPreferences by lazy {
         initEncryptedPrefs()
     }
 
-    fun hasCredentials(site: SiteModel): Boolean = getCredentials(site) != null
+    private val sentReports = mutableSetOf<String>()
+
+    fun hasCredentials(site: SiteModel): Boolean = try {
+        getCredentials(site) != null
+    } catch (e: GeneralSecurityException) {
+        AppLog.e(AppLog.T.MAIN, "Can't read the application password", e)
+        false
+    }
 
     @Synchronized
     internal fun getCredentials(site: SiteModel): ApplicationPasswordCredentials? {
@@ -62,6 +64,13 @@ class ApplicationPasswordsStore @Inject constructor(
 
     @Synchronized
     fun deleteCredentials(site: SiteModel) {
+        val encryptedPreferences = try {
+            encryptedPreferences
+        } catch (e: GeneralSecurityException) {
+            AppLog.e(AppLog.T.MAIN, "Can't open the encrypted preferences, delete the whole file", e)
+            preferences.deleteFile()
+            return
+        }
         encryptedPreferences.edit()
             .remove(site.usernamePrefKey)
             .remove(site.passwordPrefKey)
@@ -69,47 +78,47 @@ class ApplicationPasswordsStore @Inject constructor(
             .apply()
     }
 
-    private fun initEncryptedPrefs(): SharedPreferences {
-        val keySpec = MasterKeys.AES256_GCM_SPEC
-        val filename = "$applicationName-encrypted-prefs"
+    @Suppress("TooGenericExceptionCaught")
+    private fun initEncryptedPrefs(): SharedPreferences = try {
+        openOrRecoverPrefs()
+    } catch (e: Exception) {
+        reportOnce("Can't open the application passwords file", e)
+        // A failing Keystore also throws unchecked exceptions
+        throw e as? GeneralSecurityException ?: GeneralSecurityException(e)
+    }
 
-        fun createPrefs(): SharedPreferences {
-            val masterKey = MasterKeys.getOrCreate(keySpec)
-            return EncryptedSharedPreferences.create(
-                filename,
-                masterKey,
-                context,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
+    /**
+     * The file can't be decrypted after being restored from a backup, because the master key isn't part of the backup.
+     * The documentation recommends excluding the file from auto backup, but since the file is defined in an internal
+     * library, adding to the backup rules and maintaining them won't be straightforward. So we delete it and create a
+     * new one, but only when the device's Keystore works, otherwise we would lose credentials that are still valid.
+     */
+    private fun openOrRecoverPrefs(): SharedPreferences {
+        tryOpenPrefs().onSuccess { return it }
+        preferences.checkKeystoreWorks()
+        val error = tryOpenPrefs().fold(onSuccess = { return it }, onFailure = { it })
 
-        fun deletePrefs() {
-            context.deleteSharedPreferences(filename)
-            with(KeyStore.getInstance("AndroidKeyStore")) {
-                load(null)
-                if (containsAlias(keySpec.keystoreAlias)) {
-                    deleteEntry(keySpec.keystoreAlias)
-                }
-            }
-        }
+        AppLog.w(AppLog.T.MAIN, "Can't decrypt the encrypted preferences, delete them and create new ones")
+        reportOnce("Recreating the application passwords file", error)
+        preferences.deleteFileAndMasterKey()
+        return preferences.open()
+    }
 
-        // The documentation recommends excluding the file from auto backup, but since the file
-        // is defined in an internal library, adding to the backup rules and maintaining them won't
-        // be straightforward.
-        // So instead, we use a destructive approach, if we can't decrypt the file after restoring it,
-        // We simply delete it and create a new one.
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
-        return try {
-            createPrefs()
-        } catch (e: Exception) {
-            // In case we can't decrypt the file after a backup, let's delete it
-            AppLog.d(
-                AppLog.T.MAIN,
-                "Can't decrypt encrypted preferences, delete it and create new one"
-            )
-            deletePrefs()
-            createPrefs()
+    @Suppress("TooGenericExceptionCaught")
+    private fun tryOpenPrefs(): Result<SharedPreferences> = try {
+        Result.success(preferences.open())
+    } catch (e: Exception) {
+        AppLog.w(AppLog.T.MAIN, "Can't open the encrypted preferences: $e")
+        Result.failure(e)
+    }
+
+    /**
+     * While the Keystore is failing every request tries to open the file again, so each report is sent only once per
+     * app process.
+     */
+    private fun reportOnce(message: String, error: Throwable) {
+        if (sentReports.add(message)) {
+            crashLogger.get().sendReport(error, emptyMap(), message)
         }
     }
 
