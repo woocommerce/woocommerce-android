@@ -38,7 +38,7 @@ class NonceRestClient @Inject constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     private val appLogWrapper: AppLogWrapper,
     dispatcher: Dispatcher,
-    @Named("no-redirects") requestQueue: RequestQueue,
+    @Named("cookies-no-redirects") requestQueue: RequestQueue,
     userAgent: UserAgent
 ) : BaseWPAPIRestClient(dispatcher, requestQueue, userAgent) {
     private val nonceMap: MutableMap<String, Nonce> = mutableMapOf()

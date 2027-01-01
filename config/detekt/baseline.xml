@@ -1074,7 +1074,6 @@
     <ID>UnitTestNamingRule:ObserveShippingLabelStatusTest.kt$ObserveShippingLabelStatusTest$@Test fun `When status response is PurchaseInProgress, continue trying until it changes`()</ID>
     <ID>UnitTestNamingRule:ObserveShippingLabelStatusTest.kt$ObserveShippingLabelStatusTest$@Test fun `When status response is error, then fallback to Unknown status`()</ID>
     <ID>UnitTestNamingRule:ObserveShippingLabelStatusTest.kt$ObserveShippingLabelStatusTest$@Test fun `When status response is unknown, then observation stops`()</ID>
-    <ID>UnitTestNamingRule:OpenJdkCookieManagerTest.kt$OpenJdkCookieManagerTest$@Test fun test_cookies()</ID>
     <ID>UnitTestNamingRule:OrderCreateEditGiftCardViewModelTest.kt$OrderCreateEditGiftCardViewModelTest$@Test fun `onGiftCardChanged should update giftCard`()</ID>
     <ID>UnitTestNamingRule:OrderCreateEditProductDiscountViewModelTest.kt$OrderCreateEditProductDiscountViewModelTest$@Test fun `given discount amount provided, then show correct price after discount`()</ID>
     <ID>UnitTestNamingRule:OrderCreateEditProductDiscountViewModelTest.kt$OrderCreateEditProductDiscountViewModelTest$@Test fun `given discount amount, when switching to percentage discount, should calculate correct value`()</ID>

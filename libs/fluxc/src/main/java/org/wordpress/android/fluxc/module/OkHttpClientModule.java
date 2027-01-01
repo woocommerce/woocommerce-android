@@ -1,8 +1,11 @@
 package org.wordpress.android.fluxc.module;
 
+import androidx.annotation.NonNull;
+
 import org.wordpress.android.fluxc.network.BaseRequest;
 import org.wordpress.android.fluxc.network.CustomRedirectInterceptor;
 import org.wordpress.android.fluxc.network.MemorizingTrustManager;
+import org.wordpress.android.fluxc.network.SiteCookieJar;
 import org.wordpress.android.util.AppLog;
 import org.wordpress.android.util.AppLog.T;
 
@@ -21,30 +24,32 @@ import javax.net.ssl.TrustManager;
 import dagger.Module;
 import dagger.Provides;
 import dagger.multibindings.Multibinds;
-import okhttp3.CookieJar;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.internal.tls.OkHostnameVerifier;
 
 @Module
 public abstract class OkHttpClientModule {
+    @NonNull
     @Singleton
     @Provides
-    @Named("no-cookies")
-    public static OkHttpClient provideNoCookiesOkHttpClientBuilder(
-            @Named("regular") final OkHttpClient okHttpRegularClient) {
-        return okHttpRegularClient.newBuilder()
-                                  .cookieJar(CookieJar.NO_COOKIES)
-                                  .build();
+    @Named("cookies")
+    public static OkHttpClient provideCookiesOkHttpClient(
+            @NonNull @Named("custom-ssl") final OkHttpClient okHttpClient,
+            @NonNull final SiteCookieJar siteCookieJar) {
+        return okHttpClient.newBuilder()
+                           .cookieJar(siteCookieJar)
+                           .build();
     }
 
+    @NonNull
     @Provides
-    @Named("no-redirects")
-    public static OkHttpClient provideNoRedirectsOkHttpClientBuilder(
-            @Named("custom-ssl") final OkHttpClient okHttpRegularClient) {
-        return okHttpRegularClient.newBuilder()
-                                  .followRedirects(false)
-                                  .build();
+    @Named("cookies-no-redirects")
+    public static OkHttpClient provideCookiesNoRedirectsOkHttpClient(
+            @NonNull @Named("cookies") final OkHttpClient okHttpClient) {
+        return okHttpClient.newBuilder()
+                           .followRedirects(false)
+                           .build();
     }
 
     @Provides
@@ -84,7 +89,6 @@ public abstract class OkHttpClientModule {
     @Provides
     @Named("regular")
     public static OkHttpClient provideMediaOkHttpClientInstance(
-            final CookieJar cookieJar,
             @Named("interceptors") Set<Interceptor> interceptors,
             @Named("network-interceptors") Set<Interceptor> networkInterceptors) {
         final OkHttpClient.Builder builder = new OkHttpClient.Builder();
@@ -97,8 +101,7 @@ public abstract class OkHttpClientModule {
             builder.addNetworkInterceptor(networkInterceptor);
         }
 
-        return builder.cookieJar(cookieJar)
-                      .connectTimeout(BaseRequest.DEFAULT_REQUEST_TIMEOUT, TimeUnit.MILLISECONDS)
+        return builder.connectTimeout(BaseRequest.DEFAULT_REQUEST_TIMEOUT, TimeUnit.MILLISECONDS)
                       .readTimeout(BaseRequest.UPLOAD_REQUEST_READ_TIMEOUT, TimeUnit.MILLISECONDS)
                       .writeTimeout(BaseRequest.DEFAULT_REQUEST_TIMEOUT, TimeUnit.MILLISECONDS)
                       .build();

@@ -56,6 +56,7 @@ import org.wordpress.android.fluxc.action.AccountAction
 import org.wordpress.android.fluxc.action.SiteAction
 import org.wordpress.android.fluxc.model.AccountModel
 import org.wordpress.android.fluxc.model.SiteModel
+import org.wordpress.android.fluxc.network.SiteCookieJar
 import org.wordpress.android.fluxc.network.rest.wpapi.applicationpasswords.ApplicationPasswordsStore
 import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.AccountStore.AccountError
@@ -90,6 +91,7 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
     private val applicationPasswordsStore: ApplicationPasswordsStore = mock()
     private val clearWebViewData: ClearWebViewData = mock()
+    private val siteCookieJar: SiteCookieJar = mock()
     private val rateLimiter: WooPosLocalRateLimiter = mock {
         on { clearAllAttempts(any()) } doReturn Result.success(Unit)
     }
@@ -126,6 +128,7 @@ class AccountRepositoryTest : BaseUnitTest() {
         notificationMessageHandler = notificationMessageHandler,
         applicationPasswordsStore = applicationPasswordsStore,
         clearWebViewData = clearWebViewData,
+        siteCookieJar = siteCookieJar,
     )
 
     @Test
@@ -209,12 +212,13 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `when logging out without a session, then web view data is cleared`() = testBlocking {
+    fun `when logging out without a session, then web view data and site cookies are cleared`() = testBlocking {
         // WHEN
         assertThat(repository.logout()).isTrue()
 
         // THEN
         verify(clearWebViewData).invoke()
+        verify(siteCookieJar).clear()
     }
 
     @Test
@@ -237,17 +241,19 @@ class AccountRepositoryTest : BaseUnitTest() {
     }
 
     @Test
-    fun `given application passwords session, when logging out, then web view data is cleared`() = testBlocking {
-        // GIVEN
-        given(accountStore.hasAccessToken()).willReturn(false)
-        given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
+    fun `given application passwords session, when logging out, then web view data and site cookies are cleared`() =
+        testBlocking {
+            // GIVEN
+            given(accountStore.hasAccessToken()).willReturn(false)
+            given(selectedSite.connectionType).willReturn(SiteConnectionType.ApplicationPasswords)
 
-        // WHEN
-        assertThat(repository.logout()).isTrue()
+            // WHEN
+            assertThat(repository.logout()).isTrue()
 
-        // THEN
-        verify(clearWebViewData).invoke()
-    }
+            // THEN
+            verify(clearWebViewData).invoke()
+            verify(siteCookieJar).clear()
+        }
 
     @Test
     fun `when account is closed, then web view data is cleared`() = testBlocking {

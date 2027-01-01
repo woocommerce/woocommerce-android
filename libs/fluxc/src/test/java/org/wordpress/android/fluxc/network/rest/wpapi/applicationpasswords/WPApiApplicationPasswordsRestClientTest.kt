@@ -46,13 +46,13 @@ class WPApiApplicationPasswordsRestClientTest {
 
     private var lastRequest: WPAPIGsonRequest<Any>? = null
 
-    private val noCookieRequestQueue: RequestQueue = mock()
+    private val basicAuthRequestQueue: RequestQueue = mock()
     private val cookieNonceAuthenticator: CookieNonceAuthenticator = mock()
     private val restClient = WPApiApplicationPasswordsRestClient(
         wpApiGsonRequestBuilder = mock(),
         cookieNonceAuthenticator = cookieNonceAuthenticator,
         httpsUrlNormalizer = HttpsUrlNormalizer(),
-        noCookieRequestQueue = noCookieRequestQueue,
+        basicAuthRequestQueue = basicAuthRequestQueue,
         requestQueue = mock(),
         dispatcher = mock<Dispatcher>(),
         userAgent = mock<UserAgent>()
@@ -235,7 +235,7 @@ class WPApiApplicationPasswordsRestClientTest {
             // THEN only the DELETE is issued
             assertFalse(payload.isError)
             assertTrue(payload.isDeleted)
-            verify(noCookieRequestQueue, times(1)).add(any<WPAPIGsonRequest<Any>>())
+            verify(basicAuthRequestQueue, times(1)).add(any<WPAPIGsonRequest<Any>>())
         }
 
     @Test
@@ -436,7 +436,7 @@ class WPApiApplicationPasswordsRestClientTest {
     @Suppress("UNCHECKED_CAST")
     private fun givenSuccessResponses(vararg responses: Any?) {
         val remaining = responses.toMutableList()
-        whenever(noCookieRequestQueue.add(any<WPAPIGsonRequest<Any>>())).thenAnswer { invocation ->
+        whenever(basicAuthRequestQueue.add(any<WPAPIGsonRequest<Any>>())).thenAnswer { invocation ->
             val request = invocation.arguments.first() as WPAPIGsonRequest<Any>
             lastRequest = request
             val deliverMethod = Request::class.java.getDeclaredMethod("deliverResponse", Any::class.java)
@@ -471,7 +471,7 @@ class WPApiApplicationPasswordsRestClientTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun givenErrorResponse(error: VolleyError) {
-        whenever(noCookieRequestQueue.add(any<WPAPIGsonRequest<Any>>())).thenAnswer { invocation ->
+        whenever(basicAuthRequestQueue.add(any<WPAPIGsonRequest<Any>>())).thenAnswer { invocation ->
             val request = invocation.arguments.first() as WPAPIGsonRequest<Any>
             lastRequest = request
             request.deliverError(error)

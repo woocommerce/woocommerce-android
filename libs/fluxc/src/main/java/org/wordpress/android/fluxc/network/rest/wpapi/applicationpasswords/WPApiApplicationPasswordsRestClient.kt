@@ -36,8 +36,8 @@ internal class WPApiApplicationPasswordsRestClient @Inject constructor(
     private val wpApiGsonRequestBuilder: WPAPIGsonRequestBuilder,
     private val cookieNonceAuthenticator: CookieNonceAuthenticator,
     private val httpsUrlNormalizer: HttpsUrlNormalizer,
-    @Named("no-cookies") private val noCookieRequestQueue: RequestQueue,
-    @Named("regular") requestQueue: RequestQueue,
+    @Named("regular") private val basicAuthRequestQueue: RequestQueue,
+    @Named("cookies") requestQueue: RequestQueue,
     dispatcher: Dispatcher,
     private val userAgent: UserAgent
 ) : BaseWPAPIRestClient(dispatcher, requestQueue, userAgent) {
@@ -276,7 +276,7 @@ internal class WPApiApplicationPasswordsRestClient @Inject constructor(
             request.setUserAgent(userAgent.apiUserAgent)
             retryPolicy?.let { request.retryPolicy = it }
 
-            noCookieRequestQueue.add(request)
+            basicAuthRequestQueue.add(request)
 
             continuation.invokeOnCancellation {
                 request.cancel()
