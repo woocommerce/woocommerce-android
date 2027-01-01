@@ -8,6 +8,7 @@ import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsEvent.REVIEW_OPEN
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.media.SharedImagesFilter
 import com.woocommerce.android.model.FeatureAnnouncement
 import com.woocommerce.android.model.FeatureAnnouncementItem
 import com.woocommerce.android.network.StoreConnectionErrorMonitor
@@ -43,6 +44,7 @@ import com.woocommerce.android.util.SystemVersionUtilsWrapper
 import com.woocommerce.android.util.advanceTimeAndRun
 import com.woocommerce.android.util.runAndCaptureValues
 import com.woocommerce.android.viewmodel.BaseUnitTest
+import com.woocommerce.android.viewmodel.MultiLiveEvent.Event
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -206,6 +208,7 @@ class MainActivityViewModelTest : BaseUnitTest() {
         )
     )
 
+    private val filterSharedImages: SharedImagesFilter = mock()
     private val resolveAppLink: ResolveAppLink = mock()
     private val ageEligibilityChecker: AgeEligibilityChecker = mock {
         on { ageEligibilityState } doReturn MutableStateFlow(
@@ -780,13 +783,51 @@ class MainActivityViewModelTest : BaseUnitTest() {
             if (it is MainActivityViewModel.CreateNewProductUsingImages) event = it
         }
 
-        val uri = "content://com.woocommerce.android.fileprovider/woocommerce/woocommerce_1.jpg"
+        val uri = "content://media/images/1"
+        whenever(filterSharedImages(listOf(uri))).thenReturn(listOf(uri))
 
         // WHEN
         viewModel.handleIncomingImages(listOf(uri))
 
         // THEN
         assertThat(event).isEqualTo(MainActivityViewModel.CreateNewProductUsingImages(listOf(uri)))
+    }
+
+    @Test
+    fun `given only unsupported files, when app opened, then no product is created and a message is shown`() =
+        testBlocking {
+            // GIVEN
+            createViewModel()
+            val events = mutableListOf<Event>()
+            viewModel.event.observeForever { events += it }
+            whenever(filterSharedImages(any())).thenReturn(emptyList())
+
+            // WHEN
+            viewModel.handleIncomingImages(listOf("content://documents/1"))
+
+            // THEN
+            assertThat(events).containsExactly(Event.ShowSnackbar(R.string.shared_images_unsupported_file))
+            verify(analyticsTrackerWrapper, never()).track(AnalyticsEvent.PRODUCT_CREATED_USING_SHARED_IMAGES)
+        }
+
+    @Test
+    fun `given a mix of images and other files, when app opened, then only the images are used`() = testBlocking {
+        // GIVEN
+        createViewModel()
+        val events = mutableListOf<Event>()
+        viewModel.event.observeForever { events += it }
+        val image = "content://media/images/1"
+        val document = "content://documents/1"
+        whenever(filterSharedImages(listOf(image, document))).thenReturn(listOf(image))
+
+        // WHEN
+        viewModel.handleIncomingImages(listOf(image, document))
+
+        // THEN
+        assertThat(events).containsExactly(
+            Event.ShowSnackbar(R.string.shared_images_unsupported_file),
+            MainActivityViewModel.CreateNewProductUsingImages(listOf(image))
+        )
     }
 
     @Test
@@ -1180,6 +1221,7 @@ class MainActivityViewModelTest : BaseUnitTest() {
                 },
                 ageEligibilityChecker = ageEligibilityChecker,
                 accountRepository = accountRepository,
+                filterSharedImages = filterSharedImages,
             )
         )
     }

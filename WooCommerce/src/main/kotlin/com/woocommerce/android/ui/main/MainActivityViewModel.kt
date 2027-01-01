@@ -9,6 +9,7 @@ import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsEvent.REVIEW_OPEN
 import com.woocommerce.android.analytics.AnalyticsTracker
 import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
+import com.woocommerce.android.media.SharedImagesFilter
 import com.woocommerce.android.model.FeatureAnnouncement
 import com.woocommerce.android.model.Notification
 import com.woocommerce.android.network.StoreConnectionErrorMonitor
@@ -89,6 +90,7 @@ class MainActivityViewModel @Inject constructor(
     unseenReviewsCountHandler: UnseenReviewsCountHandler,
     determineTrialStatusBarState: DetermineTrialStatusBarState,
     private val accountRepository: AccountRepository,
+    private val filterSharedImages: SharedImagesFilter,
 ) : ScopedViewModel(savedState) {
 
     val startDestination = if (selectedSite.exists()) R.id.dashboard else R.id.nav_graph_site_picker
@@ -495,9 +497,18 @@ class MainActivityViewModel @Inject constructor(
     fun handleIncomingImages(imageUris: List<String>?) {
         if (imageUris.isNullOrEmpty()) return
 
-        analyticsTrackerWrapper.track(AnalyticsEvent.PRODUCT_CREATED_USING_SHARED_IMAGES)
-
-        triggerEvent(CreateNewProductUsingImages(imageUris))
+        launch {
+            val acceptedUris = filterSharedImages(imageUris)
+            if (acceptedUris.size < imageUris.size) {
+                WooLog.w(T.MEDIA, "Ignored ${imageUris.size - acceptedUris.size} unsupported shared files")
+                triggerEvent(Event.ShowSnackbar(R.string.shared_images_unsupported_file))
+            }
+            // Keep this event last: only the latest one is delivered if the screen is not active yet
+            if (acceptedUris.isNotEmpty()) {
+                analyticsTrackerWrapper.track(AnalyticsEvent.PRODUCT_CREATED_USING_SHARED_IMAGES)
+                triggerEvent(CreateNewProductUsingImages(acceptedUris))
+            }
+        }
     }
 
     object ViewOrderList : Event()

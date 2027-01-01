@@ -12,6 +12,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import com.woocommerce.android.extensions.findActivity
+import com.woocommerce.android.media.isContentFromAnotherApp
 import java.util.UUID
 
 open class WCWebChromeClient : WebChromeClient() {
@@ -44,6 +45,9 @@ open class WCWebChromeClient : WebChromeClient() {
         ) { result ->
             launcher.unregister()
             val uris = FileChooserParams.parseResult(result.resultCode, result.data)
+                ?.filter { it.isContentFromAnotherApp(activity) }
+                ?.takeIf { it.isNotEmpty() }
+                ?.toTypedArray()
             filePathCallback.onReceiveValue(uris)
         }
 
