@@ -207,7 +207,7 @@ class OrderCreateEditRepository @Inject constructor(
         wooCommerceStore.getSitePlugins(
             site = selectedSite.get(),
             plugins = listOf(WooCommerceStore.WooPlugin.WOO_GIFT_CARDS)
-        ).associateBy { it.name }
+        ).mapKeys { (plugin, _) -> plugin.pluginName }
             .mapValues { (_, plugin) ->
                 WooPlugin(
                     isInstalled = true,

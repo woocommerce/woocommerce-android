@@ -22,10 +22,8 @@ class GetAnalyticPluginsCardActiveTest : BaseUnitTest() {
     private val wooCommerceStore: WooCommerceStore = mock()
     private val isGoogleForWooEnabled: IsGoogleForWooEnabled = mock()
 
-    private val defaultPluginsResult = listOf(
-        createTestSitePlugin(
-            name = WooCommerceStore.WooPlugin.WOO_PRODUCT_BUNDLES.pluginName
-        )
+    private val defaultPluginsResult = mapOf(
+        WooCommerceStore.WooPlugin.WOO_PRODUCT_BUNDLES to createTestSitePlugin()
     )
     private val defaultSite = SiteModel()
 
@@ -54,11 +52,8 @@ class GetAnalyticPluginsCardActiveTest : BaseUnitTest() {
     @Test
     fun `when bundles plugin is NOT active then bundle card is not in active plugin cards`() = testBlocking {
         whenever(isGoogleForWooEnabled.invoke()).thenReturn(false)
-        val pluginResult = listOf(
-            createTestSitePlugin(
-                name = WooCommerceStore.WooPlugin.WOO_PRODUCT_BUNDLES.pluginName,
-                isActive = false
-            )
+        val pluginResult = mapOf(
+            WooCommerceStore.WooPlugin.WOO_PRODUCT_BUNDLES to createTestSitePlugin(isActive = false)
         )
         whenever(selectedSite.getOrNull()).thenReturn(defaultSite)
         whenever(wooCommerceStore.getSitePlugins(any(), any())).thenReturn(pluginResult)
@@ -78,10 +73,8 @@ class GetAnalyticPluginsCardActiveTest : BaseUnitTest() {
 
     @Test
     fun `when google ads plugin is active then google ads card in active plugin cards`() = testBlocking {
-        val pluginResult = listOf(
-            createTestSitePlugin(
-                name = WooCommerceStore.WooPlugin.GOOGLE_ADS.pluginName
-            )
+        val pluginResult = mapOf(
+            WooCommerceStore.WooPlugin.GOOGLE_ADS to createTestSitePlugin()
         )
         whenever(selectedSite.getOrNull()).thenReturn(defaultSite)
         whenever(wooCommerceStore.getSitePlugins(any(), any())).thenReturn(pluginResult)
@@ -93,10 +86,8 @@ class GetAnalyticPluginsCardActiveTest : BaseUnitTest() {
 
     @Test
     fun `when google ads plugin is NOT active then google ads card is not in active plugin cards`() = testBlocking {
-        val pluginResult = listOf(
-            createTestSitePlugin(
-                name = WooCommerceStore.WooPlugin.GOOGLE_ADS.pluginName
-            )
+        val pluginResult = mapOf(
+            WooCommerceStore.WooPlugin.GOOGLE_ADS to createTestSitePlugin()
         )
         whenever(selectedSite.getOrNull()).thenReturn(defaultSite)
         whenever(wooCommerceStore.getSitePlugins(any(), any())).thenReturn(pluginResult)

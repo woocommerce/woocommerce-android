@@ -137,19 +137,18 @@ class OrderDetailRepositoryTest : BaseUnitTest() {
             isActive = true
         )
         whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SHIPPING)))
-            .thenReturn(listOf(plugin))
+            .thenReturn(mapOf(WOO_SHIPPING to plugin))
 
         val result = sut.getWooShippingPluginInfo()
 
         assertThat(result).isEqualTo(WooPlugin(true, true, "1.2.3"))
         verify(wooCommerceStore).getSitePlugins(site, listOf(WOO_SHIPPING))
-        verify(wooCommerceStore, never()).getSitePlugin(any(), any())
     }
 
     @Test
     fun `given Woo Shipping plugin is absent, when reading plugin info, then map not installed`() = testBlocking {
         whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SHIPPING)))
-            .thenReturn(emptyList())
+            .thenReturn(emptyMap())
 
         val result = sut.getWooShippingPluginInfo()
 
@@ -168,19 +167,18 @@ class OrderDetailRepositoryTest : BaseUnitTest() {
             isActive = false
         )
         whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SERVICES)))
-            .thenReturn(listOf(plugin))
+            .thenReturn(mapOf(WOO_SERVICES to plugin))
 
         val result = sut.getWooServicesPluginInfo()
 
         assertThat(result).isEqualTo(WooPlugin(true, false, "1.2.3"))
         verify(wooCommerceStore).getSitePlugins(site, listOf(WOO_SERVICES))
-        verify(wooCommerceStore, never()).getSitePlugin(any(), any())
     }
 
     @Test
     fun `given legacy shipping plugin is absent, when reading plugin info, then map not installed`() = testBlocking {
         whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SERVICES)))
-            .thenReturn(emptyList())
+            .thenReturn(emptyMap())
 
         val result = sut.getWooServicesPluginInfo()
 

@@ -37,7 +37,7 @@ class PluginCoroutineStore
         val payload = pluginWPAPIRestClient.fetchPlugin(site, pluginName)
         val error = payload.error
         return if (error != null) {
-            val fetchError = FetchSitePluginError(error.type, error.message)
+            val fetchError = FetchSitePluginError(error)
             OnSitePluginFetched(FetchedSitePluginPayload(pluginName, fetchError))
                 .apply {
                     this.error = fetchError
@@ -62,8 +62,7 @@ class PluginCoroutineStore
         slug: String,
         isActive: Boolean
     ): OnSitePluginConfigured {
-        val plugin = sitePluginDao.getSitePluginBySlug(site.localId(), slug)
-        val payload = pluginWPAPIRestClient.updatePlugin(site, plugin?.name ?: pluginName, isActive)
+        val payload = pluginWPAPIRestClient.updatePlugin(site, pluginName, isActive)
         val event = OnSitePluginConfigured(payload.site, pluginName, slug)
         val error = payload.error
         if (error != null) {

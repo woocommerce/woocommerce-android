@@ -8,6 +8,7 @@ import org.junit.runners.Parameterized
 import org.junit.runners.Parameterized.Parameters
 import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -86,6 +87,54 @@ class PluginWPApiRestClientTest(private val site: SiteModel) {
         assertThat(bodyCaptor.lastValue).isEqualTo(mapOf("status" to "inactive"))
     }
 
+    @Test
+    fun `given the plugin folder was renamed, when fetching the plugin, then return the renamed copy`() = test {
+        val renamedPlugin = testPlugin.copy(plugin = "renamed-folder/test-plugin", status = "network-active")
+        initFetchPluginsResponse(arrayOf(otherPlugin, renamedPlugin))
+
+        val payload = restClient.fetchPlugin(site, "test-plugin/test-plugin")
+
+        assertThat(urlCaptor.lastValue).isEqualTo("/wp/v2/plugins/")
+        assertThat(payload.data?.name).isEqualTo("renamed-folder/test-plugin")
+        assertThat(payload.data?.isActive).isTrue
+    }
+
+    @Test
+    fun `given the plugin is not listed, when fetching the plugin, then return no plugin without an error`() = test {
+        initFetchPluginsResponse(arrayOf(otherPlugin))
+
+        val payload = restClient.fetchPlugin(site, "test-plugin/test-plugin")
+
+        assertThat(payload.error).isNull()
+        assertThat(payload.data).isNull()
+    }
+
+    @Test
+    fun `given an empty response body, when fetching the plugin, then return an error`() = test {
+        initFetchPluginsResponse(null)
+
+        val payload = restClient.fetchPlugin(site, "test-plugin/test-plugin")
+
+        assertThat(payload.error).isNotNull
+    }
+
+    private suspend fun initFetchPluginsResponse(data: Array<PluginResponseModel>?) {
+        whenever(
+            expectedNetwork.executeGetGsonRequest(
+                site = eq(site),
+                path = urlCaptor.capture(),
+                clazz = eq(Array<PluginResponseModel>::class.java),
+                params = any(),
+                enableCaching = any(),
+                cacheTimeToLive = any(),
+                forced = any(),
+                requestTimeout = any(),
+                retries = any(),
+                readableBodyCheck = anyOrNull()
+            )
+        ).thenReturn(WPAPIResponse.Success(data, emptyList()))
+    }
+
     private fun assertMappedPlugin(
         responseModel: SitePluginModel,
         plugin: PluginResponseModel
@@ -147,6 +196,8 @@ class PluginWPApiRestClientTest(private val site: SiteModel) {
             "",
             "plugin"
         )
+
+        private val otherPlugin = testPlugin.copy(plugin = "other-plugin/other-plugin")
 
         private const val SITE_URL = "http://site.com"
 

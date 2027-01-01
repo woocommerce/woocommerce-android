@@ -50,6 +50,7 @@ import org.wordpress.android.fluxc.model.payments.inperson.WCPaymentAccountResul
 import org.wordpress.android.fluxc.model.payments.inperson.WCPaymentAccountResult.WCPaymentAccountStatus.RESTRICTED
 import org.wordpress.android.fluxc.model.payments.inperson.WCPaymentAccountResult.WCPaymentAccountStatus.RESTRICTED_SOON
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.store.WCInPersonPaymentsStore
 import org.wordpress.android.fluxc.store.WCInPersonPaymentsStore.InPersonPaymentsPluginType
 import org.wordpress.android.fluxc.store.WooCommerceStore
@@ -419,9 +420,7 @@ class CardReaderOnboardingChecker @Inject constructor(
         )
     }
 
-    private fun List<SitePluginModel>?.getPlugin(type: PluginType) = this?.firstOrNull {
-        it.name.endsWith(type.pluginName)
-    }
+    private fun List<SitePluginModel>?.getPlugin(type: PluginType) = this?.findPlugin(type.pluginName)
 }
 
 data class PersistentOnboardingData(

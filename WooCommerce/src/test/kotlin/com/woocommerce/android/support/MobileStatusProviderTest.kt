@@ -404,6 +404,21 @@ class MobileStatusProviderTest : BaseUnitTest() {
         }
 
     @Test
+    fun `given two copies of WooPayments, when the report is generated, then the active copy is reported`() =
+        testBlocking {
+            wooCommerceStore.stub {
+                on { getSitePlugins(any<SiteModel>()) } doReturn listOf(
+                    sitePlugin("woocommerce-payments-old/woocommerce-payments", isActive = false, version = "7.0.0"),
+                    sitePlugin("woocommerce-payments/woocommerce-payments", isActive = true, version = "8.1.0")
+                )
+            }
+
+            val report = sut(SiteModel().apply { url = "https://example.com" })
+
+            assertThat(report).contains("WooPayments: active 8.1.0")
+        }
+
+    @Test
     fun `given the app was installed from Play, when the report is generated, then the installer is reported`() =
         testBlocking {
             val report = providerWithInstaller { PLAY_STORE }(SiteModel().apply { url = "https://example.com" })

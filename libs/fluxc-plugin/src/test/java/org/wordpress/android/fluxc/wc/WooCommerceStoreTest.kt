@@ -6,6 +6,7 @@ import com.yarolegovich.wellsql.WellSql
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,11 +51,13 @@ import org.wordpress.android.fluxc.store.AccountStore
 import org.wordpress.android.fluxc.store.SiteStore
 import org.wordpress.android.fluxc.store.SiteStore.OnSiteChanged
 import org.wordpress.android.fluxc.store.WooCommerceStore
+import org.wordpress.android.fluxc.store.WooCommerceStore.WooPlugin
 import org.wordpress.android.fluxc.test
 import org.wordpress.android.fluxc.tools.initCoroutineEngine
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import org.wordpress.android.fluxc.wc.settings.WCSettingsTestUtils
 import org.wordpress.android.fluxc.wc.utils.TestSiteSqlUtils
+import org.wordpress.android.fluxc.wp.site.SitePluginFixtures.createTestSitePlugin
 import kotlin.test.assertEquals
 
 @Suppress("UnitTestNamingRule")
@@ -209,6 +212,16 @@ class WooCommerceStoreTest {
                     model.isActive == it.isActive
                 }
             }
+    }
+
+    @Test
+    fun `given a renamed plugin folder, when getting plugins, then return only the installed one`() = test {
+        val renamedCopy = createTestSitePlugin(name = "woocommerce-gift-cards-old/woocommerce-gift-cards")
+        wpDatabaseRule.db.sitePluginDao().replaceAllSitePlugins(site.localId(), listOf(renamedCopy))
+
+        val result = wooCommerceStore.getSitePlugins(site, listOf(WooPlugin.WOO_GIFT_CARDS, WooPlugin.WOO_SQUARE))
+
+        assertThat(result).containsOnly(entry(WooPlugin.WOO_GIFT_CARDS, renamedCopy))
     }
 
     @Test

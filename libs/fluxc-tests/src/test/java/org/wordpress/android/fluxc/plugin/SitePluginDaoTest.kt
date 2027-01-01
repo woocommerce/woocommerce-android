@@ -96,24 +96,6 @@ class SitePluginDaoTest {
         assertThat(updatedSitePluginList).containsOnly(singleSitePlugin)
     }
 
-    @Test
-    fun `when getting plugin by slug, then correct plugin is returned`() = runTest {
-        val site = getTestSite()
-        val pluginSlug1 = "woocommerce-payments"
-        val pluginSlug2 = "jetpack"
-
-        val plugin1 = createTestPluginBySlug(pluginSlug1)
-        val plugin2 = createTestPluginBySlug(pluginSlug2)
-        sitePluginDao.upsert(plugin1)
-        sitePluginDao.upsert(plugin2)
-
-        val pluginBySlug1 = sitePluginDao.getSitePluginBySlug(site.localId(), pluginSlug1)
-        assertThat(pluginBySlug1).isEqualTo(plugin1)
-
-        val pluginBySlug2 = sitePluginDao.getSitePluginBySlug(site.localId(), pluginSlug2)
-        assertThat(pluginBySlug2).isEqualTo(plugin2)
-    }
-
     private fun createTestPluginBySlug(slug: String) = createTestSitePlugin(siteId = TEST_LOCAL_SITE_ID, slug = slug)
 
     private suspend fun insertBasicTestPlugins(numberOfPlugins: Int) {

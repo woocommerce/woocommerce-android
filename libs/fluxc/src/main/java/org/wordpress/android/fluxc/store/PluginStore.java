@@ -159,6 +159,7 @@ public class PluginStore extends Store {
 
     public static class FetchSitePluginError implements OnChangedError {
         public FetchSitePluginErrorType type;
+        @Nullable public Integer errorCode;
         @Nullable public String message;
 
         public FetchSitePluginError(FetchSitePluginErrorType type, @Nullable String message) {
@@ -166,9 +167,12 @@ public class PluginStore extends Store {
             this.message = message;
         }
 
-        public FetchSitePluginError(GenericErrorType type, @Nullable String message) {
-            this.type = FetchSitePluginErrorType.fromGenericErrorType(type);
-            this.message = message;
+        public FetchSitePluginError(BaseNetworkError error) {
+            this.type = FetchSitePluginErrorType.fromGenericErrorType(error.type);
+            this.message = error.message;
+            if (error.hasVolleyError() && error.volleyError.networkResponse != null) {
+                this.errorCode = error.volleyError.networkResponse.statusCode;
+            }
         }
     }
 
@@ -256,8 +260,7 @@ public class PluginStore extends Store {
         UNAUTHORIZED,
         NOT_AVAILABLE,
         EMPTY_RESPONSE,
-        GENERIC_ERROR,
-        PLUGIN_DOES_NOT_EXIST;
+        GENERIC_ERROR;
 
         public static FetchSitePluginErrorType fromGenericErrorType(GenericErrorType genericErrorType) {
             if (genericErrorType != null) {
@@ -268,7 +271,6 @@ public class PluginStore extends Store {
                     case NOT_AUTHENTICATED:
                         return UNAUTHORIZED;
                     case NOT_FOUND:
-                        return PLUGIN_DOES_NOT_EXIST;
                     case NO_CONNECTION:
                     case TIMEOUT:
                     case NETWORK_ERROR:

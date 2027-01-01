@@ -11,6 +11,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.store.WooCommerceStore
+import org.wordpress.android.fluxc.store.WooCommerceStore.WooPlugin.WOO_SUBSCRIPTIONS
 import org.wordpress.android.fluxc.wp.site.SitePluginFixtures.createTestSitePlugin
 
 @ExperimentalCoroutinesApi
@@ -31,10 +32,11 @@ class IsEligibleForSubscriptionsTest : BaseUnitTest() {
     @Test
     fun `returns true when plugin is present and active`() = testBlocking {
         val plugin = createTestSitePlugin(
-            slug = "woocommerce-subscriptions"
+            name = "woocommerce-subscriptions/woocommerce-subscriptions"
         )
 
-        whenever(wooCommerceStore.getSitePlugins(site)).thenReturn(listOf(plugin))
+        whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SUBSCRIPTIONS)))
+            .thenReturn(mapOf(WOO_SUBSCRIPTIONS to plugin))
 
         val result = isEligibleForSubscriptions.invoke()
 
@@ -43,7 +45,7 @@ class IsEligibleForSubscriptionsTest : BaseUnitTest() {
 
     @Test
     fun `returns false plugin is not present`() = testBlocking {
-        whenever(wooCommerceStore.getSitePlugins(site)).thenReturn(emptyList())
+        whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SUBSCRIPTIONS))).thenReturn(emptyMap())
 
         val result = isEligibleForSubscriptions.invoke()
 
@@ -53,11 +55,12 @@ class IsEligibleForSubscriptionsTest : BaseUnitTest() {
     @Test
     fun `returns false when plugin is present but not active`() = testBlocking {
         val plugin = createTestSitePlugin(
-            slug = "woocommerce-subscriptions",
+            name = "woocommerce-subscriptions/woocommerce-subscriptions",
             isActive = false
         )
 
-        whenever(wooCommerceStore.getSitePlugins(site)).thenReturn(listOf(plugin))
+        whenever(wooCommerceStore.getSitePlugins(site, listOf(WOO_SUBSCRIPTIONS)))
+            .thenReturn(mapOf(WOO_SUBSCRIPTIONS to plugin))
 
         val result = isEligibleForSubscriptions.invoke()
 

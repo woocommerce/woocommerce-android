@@ -15,6 +15,7 @@ import org.wordpress.android.fluxc.model.SiteModel
 import org.wordpress.android.fluxc.model.WCProductSettingsModel
 import org.wordpress.android.fluxc.model.WCSSRModel
 import org.wordpress.android.fluxc.model.plugin.SitePluginModel
+import org.wordpress.android.fluxc.model.plugin.findPlugin
 import org.wordpress.android.fluxc.model.settings.AnalyticsScheduledImportSettingEntity
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition.LEFT
 import org.wordpress.android.fluxc.model.settings.CurrencyPosition.LEFT_SPACE
@@ -47,6 +48,7 @@ import org.wordpress.android.fluxc.store.SiteStore.OnSiteChanged
 import org.wordpress.android.fluxc.tools.CoroutineEngine
 import org.wordpress.android.fluxc.utils.HttpsUrlNormalizer
 import org.wordpress.android.fluxc.utils.WCCurrencyUtils
+import org.wordpress.android.fluxc.utils.extensions.filterNotNull
 import org.wordpress.android.util.AppLog
 import org.wordpress.android.util.AppLog.T
 import org.wordpress.android.util.LanguageUtils
@@ -167,22 +169,16 @@ open class WooCommerceStore @Inject internal constructor(
     suspend fun getStoreCountryCode(site: SiteModel): String? =
         settingsDao.getSettings(site.localId())?.countryCode
 
-    fun getSitePlugin(site: SiteModel, plugin: WooPlugin): SitePluginModel? {
-        return runBlocking {
-            sitePluginDao.getSitePluginByName(site.localId(), plugin.pluginName)
-        }
-    }
-
     fun getActiveSitePlugin(site: SiteModel, plugin: WooPlugin): SitePluginModel? {
         return runBlocking {
-            sitePluginDao.getActiveSitePlugins(site.localId()).firstOrNull { it.matches(plugin) }
+            sitePluginDao.getActiveSitePlugins(site.localId()).findPlugin(plugin.pluginName)
         }
     }
 
-    suspend fun getSitePlugins(site: SiteModel, plugins: List<WooPlugin>): List<SitePluginModel> {
+    suspend fun getSitePlugins(site: SiteModel, plugins: List<WooPlugin>): Map<WooPlugin, SitePluginModel> {
         return coroutineEngine.withDefaultContext(T.DB, this, "getSitePlugins") {
-            val pluginNames = plugins.map { it.pluginName }
-            sitePluginDao.getSitePluginsByNames(site.localId(), pluginNames)
+            val sitePlugins = sitePluginDao.getSitePlugins(site.localId())
+            plugins.associateWith { sitePlugins.findPlugin(it.pluginName) }.filterNotNull()
         }
     }
 
@@ -666,6 +662,3 @@ open class WooCommerceStore @Inject internal constructor(
         return formatCurrencyForDisplay(amount.toString(), siteSettings, currencyCode, applyDecimalFormatting)
     }
 }
-
-fun SitePluginModel.matches(plugin: WooCommerceStore.WooPlugin): Boolean =
-    name.substringAfterLast('/') == plugin.pluginName.substringAfterLast('/')

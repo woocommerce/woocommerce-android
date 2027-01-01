@@ -61,6 +61,7 @@
 - [*] Fixed Arabic labels being cut off in toolbars, screen titles and the bottom navigation, and text in another language showing in the wrong order in Arabic and Hebrew [https://github.com/woocommerce/woocommerce-android/pull/17186]
 - [*] Orders: the order details screen has a new design that matches the rest of the app, and Custom fields now appears above Shipping [https://github.com/woocommerce/woocommerce-android/pull/17171]
 - [*] Order attribution in order details now labels the campaign as "Campaign" instead of "Medium" [https://github.com/woocommerce/woocommerce-android/pull/16801]
+- [*] The app now recognizes plugins whose folder was renamed on the store, and setting up Jetpack or WooPayments no longer installs a second copy [https://github.com/woocommerce/woocommerce-android/pull/17213]
 
 
 26.3
