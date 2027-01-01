@@ -4184,6 +4184,8 @@
     <string name="woopos_settings_security_subtitle">Manage PINs and lock settings</string>
     <string name="woopos_security_setup">Set up access control</string>
     <string name="woopos_security_description">Use PINs to manage what your team can do in the app.</string>
+    <!-- %1$s is the link “visit the documentation” below the Security description. -->
+    <string name="woopos_security_documentation">For more details %1$s.</string>
     <string name="woopos_security_get_started">Get started</string>
     <string name="woopos_security_choose_admin_pin_title">Choose your Admin PIN</string>
     <string name="woopos_security_confirm_admin_pin_title">Confirm your Admin PIN</string>

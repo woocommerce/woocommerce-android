@@ -45,13 +45,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.woocommerce.android.R
@@ -75,6 +71,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosModalS
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOutlinedButton
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosPhoneModalStyle
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosDocumentationMessage
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpacing
@@ -605,35 +602,12 @@ private fun ScannerSetupBarcodesOnProductsContent(
         verticalArrangement = WooPosModalActionsAtBottomArrangement,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val visitDocumentationText = stringResource(id = R.string.woopos_scanning_setup_visit_documentation)
-        val linkAnnotation = LinkAnnotation.Url(
-            WOO_POS_BARCODE_DOC_URL
-        ) { urlAnnotation ->
-            ChromeCustomTabUtils.launchUrl(
-                context,
-                WOO_POS_BARCODE_DOC_URL,
-                enableSlideAnimation = true
-            )
-        }
-
-        val annotatedText = buildAnnotatedString {
-            append(stringResource(step.messageRes))
-            append(" ")
-            withStyle(
-                style = SpanStyle(
-                    color = MaterialTheme.colorScheme.primary,
-                    textDecoration = TextDecoration.Underline
-                )
-            ) {
-                withLink(linkAnnotation) {
-                    append(visitDocumentationText)
-                }
-            }
-            append(".")
+        val link = LinkAnnotation.Url(WOO_POS_BARCODE_DOC_URL) {
+            ChromeCustomTabUtils.launchUrl(context, WOO_POS_BARCODE_DOC_URL, enableSlideAnimation = true)
         }
 
         WooPosText(
-            text = annotatedText,
+            text = wooPosDocumentationMessage(link) { "${stringResource(step.messageRes)} $it." },
             style = WooPosTypography.BodyLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = WooPosSpacing.Large.value)

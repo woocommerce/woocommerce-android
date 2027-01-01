@@ -42,9 +42,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.currentWooPosBreakpoint
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.LocalWooPosUserActivity
+import com.woocommerce.android.ui.woopos.common.data.WOO_POS_SECURITY_DOC_URL
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
 import org.assertj.core.api.Assertions.assertThat
@@ -166,7 +169,7 @@ class WooPosSettingsSecurityScreenTest {
     @Test
     fun bottomActionStaysVisibleWhileLargeTextScrollsInAShortWindow() {
         val title = context.getString(R.string.woopos_security_setup)
-        val message = context.getString(R.string.woopos_security_description)
+        val message = setupDescription()
         val actionLabel = context.getString(R.string.woopos_security_get_started)
         val requestedRoles = mutableListOf<WooPosLocalRole>()
         val size = DpSize(360.dp, 240.dp)
@@ -184,18 +187,7 @@ class WooPosSettingsSecurityScreenTest {
                             LayoutWindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         sideInset = WooPosSpacing.Medium.value
                         Box(Modifier.fillMaxSize().testTag(WINDOW)) {
-                            WooPosSettingsSecurityScreen(
-                                state = WooPosSettingsSecurityState.Off,
-                                onSetUpPIN = { requestedRoles.add(it) },
-                                onProtectionTurnedOff = {},
-                                onChangePIN = {},
-                                onDeleteCashierPIN = {},
-                                onBackgroundLockChanged = {},
-                                onAfterSaleLockChanged = {},
-                                onInactivityTimeoutChanged = {},
-                                isAppPinned = false,
-                                onSetUpAppPinning = {},
-                            )
+                            SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = {})
                         }
                     }
                 }
@@ -276,11 +268,74 @@ class WooPosSettingsSecurityScreenTest {
         saveImage("settings-save-error")
     }
 
+    private fun setupDescription() =
+        context.getString(R.string.woopos_security_description) + "\n" +
+            context.getString(
+                R.string.woopos_security_documentation,
+                context.getString(R.string.woopos_scanning_setup_visit_documentation),
+            )
+
+    @Test
+    fun setupDocumentationLinkOpensTheGuideOnceWithoutStartingSetup() {
+        var guideRequests = 0
+        val requestedRoles = mutableListOf<WooPosLocalRole>()
+        composeTestRule.setContent {
+            WooPosTheme {
+                SetupScreen(onSetUpPIN = requestedRoles::add, onLearnMore = { guideRequests++ })
+            }
+        }
+
+        composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).assertDoesNotExist()
+        val message = composeTestRule.onNodeWithText(setupDescription()).performScrollTo()
+        val text = message.fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val link = text.getLinkAnnotations(0, text.length).single()
+        assertThat((link.item as LinkAnnotation.Url).url).isEqualTo(WOO_POS_SECURITY_DOC_URL)
+        assertThat(text.text.substring(link.start, link.end))
+            .isEqualTo(context.getString(R.string.woopos_scanning_setup_visit_documentation))
+        message.performFirstLinkClick()
+
+        composeTestRule.runOnIdle {
+            assertThat(guideRequests).isEqualTo(1)
+            assertThat(requestedRoles).isEmpty()
+        }
+    }
+
+    @Test
+    fun learnMoreBelowCashierPINOpensTheGuideOnce() {
+        var guideRequests = 0
+        setProtectedScreen(isAppPinned = false, onSetUpAppPinning = {}, onLearnMore = { guideRequests++ })
+
+        val learnMore = composeTestRule.onNodeWithText(context.getString(R.string.learn_more)).performScrollTo()
+        val cashier = composeTestRule.onNodeWithText(context.getString(R.string.woopos_security_cashier_pin))
+        assertThat(learnMore.getUnclippedBoundsInRoot().top).isGreaterThan(cashier.getUnclippedBoundsInRoot().bottom)
+        learnMore.assertIsDisplayed().performClick()
+
+        composeTestRule.runOnIdle { assertThat(guideRequests).isEqualTo(1) }
+    }
+
+    @Composable
+    private fun SetupScreen(onSetUpPIN: (WooPosLocalRole) -> Unit, onLearnMore: () -> Unit) {
+        WooPosSettingsSecurityScreen(
+            state = WooPosSettingsSecurityState.Off,
+            onLearnMore = onLearnMore,
+            onSetUpPIN = onSetUpPIN,
+            onProtectionTurnedOff = {},
+            onChangePIN = {},
+            onDeleteCashierPIN = {},
+            onBackgroundLockChanged = {},
+            onAfterSaleLockChanged = {},
+            onInactivityTimeoutChanged = {},
+            isAppPinned = false,
+            onSetUpAppPinning = {},
+        )
+    }
+
     private fun setProtectedScreen(
         isAppPinned: Boolean,
         onSetUpAppPinning: () -> Unit,
         lockPreferencesSaveFailed: Boolean = false,
         removalFailed: Boolean = false,
+        onLearnMore: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             WooPosTheme {
@@ -299,6 +354,7 @@ class WooPosSettingsSecurityScreenTest {
                     onAfterSaleLockChanged = {},
                     onInactivityTimeoutChanged = {},
                     isAppPinned = isAppPinned,
+                    onLearnMore = onLearnMore,
                     onSetUpAppPinning = onSetUpAppPinning,
                 )
             }
@@ -360,6 +416,7 @@ class WooPosSettingsSecurityScreenTest {
                             onAfterSaleLockChanged = { preferences = preferences.copy(locksAfterSale = it) },
                             onInactivityTimeoutChanged = { preferences = preferences.copy(inactivityTimeout = it) },
                             isAppPinned = false,
+                            onLearnMore = {},
                             onSetUpAppPinning = {},
                         )
                     }

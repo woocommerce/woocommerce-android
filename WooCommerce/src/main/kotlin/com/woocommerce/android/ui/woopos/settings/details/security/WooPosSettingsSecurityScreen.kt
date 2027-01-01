@@ -42,8 +42,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverfl
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosOverflowMenuItem
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosSwitch
 import com.woocommerce.android.ui.woopos.common.composeui.component.WooPosText
+import com.woocommerce.android.ui.woopos.common.composeui.component.wooPosDocumentationMessage
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosCornerRadius
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIconSize
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosIcons
@@ -64,6 +67,7 @@ import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosSpa
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTheme
 import com.woocommerce.android.ui.woopos.common.composeui.designsystem.WooPosTypography
 import com.woocommerce.android.ui.woopos.common.composeui.modifier.reportWooPosUserActivity
+import com.woocommerce.android.ui.woopos.common.data.WOO_POS_SECURITY_DOC_URL
 import com.woocommerce.android.ui.woopos.roles.WooPosLocalRole
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosInactivityLockTimeout
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosLockPreferences
@@ -73,6 +77,7 @@ import com.woocommerce.android.ui.woopos.settings.details.wooPosSettingsDetailSc
 @Composable
 fun WooPosSettingsSecurityScreen(
     state: WooPosSettingsSecurityState,
+    onLearnMore: () -> Unit,
     onSetUpPIN: (WooPosLocalRole) -> Unit,
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
@@ -90,7 +95,12 @@ fun WooPosSettingsSecurityScreen(
             WooPosEmptyScreen(
                 modifier = Modifier.fillMaxSize().padding(top = WooPosSpacing.Medium.value),
                 title = stringResource(R.string.woopos_security_setup),
-                message = stringResource(R.string.woopos_security_description),
+                message = wooPosDocumentationMessage(
+                    link = LinkAnnotation.Url(WOO_POS_SECURITY_DOC_URL) { onLearnMore() },
+                ) { linkText ->
+                    stringResource(R.string.woopos_security_description) + "\n" +
+                        stringResource(R.string.woopos_security_documentation, linkText)
+                },
                 contentDescription = null,
                 icon = illustration,
                 iconSize = DpSize(illustration.defaultWidth, illustration.defaultHeight),
@@ -108,6 +118,7 @@ fun WooPosSettingsSecurityScreen(
         }
         is WooPosSettingsSecurityState.Protected -> SecurityCards(
             state,
+            onLearnMore,
             onSetUpPIN,
             onProtectionTurnedOff,
             onChangePIN,
@@ -147,6 +158,7 @@ private fun CenteredContent(content: @Composable () -> Unit) {
 @Composable
 private fun SecurityCards(
     state: WooPosSettingsSecurityState.Protected,
+    onLearnMore: () -> Unit,
     onSetUpPIN: (WooPosLocalRole) -> Unit,
     onProtectionTurnedOff: () -> Unit,
     onChangePIN: (WooPosLocalRole) -> Unit,
@@ -214,6 +226,16 @@ private fun SecurityCards(
                     CashierActions(stacked, { onChangePIN(WooPosLocalRole.CASHIER) }, onDeleteCashierPIN)
                 }
             }
+            SecurityDivider()
+            WooPosText(
+                text = stringResource(R.string.learn_more),
+                style = WooPosTypography.BodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onLearnMore)
+                    .padding(WooPosSpacing.Medium.value),
+            )
         }
         lockSettings()
         SecurityCard(stringResource(R.string.woopos_security_device_security)) {
@@ -536,6 +558,7 @@ private fun SecurityScreenPreview(state: WooPosSettingsSecurityState, isAppPinne
     WooPosTheme {
         WooPosSettingsSecurityScreen(
             state,
+            onLearnMore = {},
             onSetUpPIN = {},
             onProtectionTurnedOff = {},
             onChangePIN = {},

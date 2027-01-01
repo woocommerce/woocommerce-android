@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
@@ -50,12 +51,12 @@ fun WooPosEmptyScreen(
 fun WooPosEmptyScreen(
     modifier: Modifier = Modifier,
     title: String,
-    message: String,
+    message: CharSequence,
     contentDescription: String?,
     icon: ImageVector = WooPosIcons.NotFound,
     iconSize: DpSize = DpSize(WooPosStatusIconSize.Pane.value, WooPosStatusIconSize.Pane.value),
     actionLabel: String,
-    onActionClicked: (() -> Unit),
+    onActionClicked: () -> Unit,
 ) {
     WooPosStatusScreenLayout(
         modifier = modifier,
@@ -111,7 +112,7 @@ private fun WooPosItemsEmptyListInternal(
 @Composable
 private fun EmptyScreenMessage(
     title: String,
-    message: String,
+    message: CharSequence,
     contentDescription: String?,
     icon: ImageVector,
     iconSize: DpSize,
@@ -135,7 +136,7 @@ private fun EmptyScreenMessage(
     Spacer(modifier = Modifier.height(WooPosSpacing.Medium.value))
 
     WooPosText(
-        text = message,
+        text = message as? AnnotatedString ?: AnnotatedString(message.toString()),
         style = WooPosTypography.BodyLarge,
         fontWeight = FontWeight.Normal,
         textAlign = TextAlign.Center
