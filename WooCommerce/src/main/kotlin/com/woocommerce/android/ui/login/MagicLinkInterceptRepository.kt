@@ -4,6 +4,7 @@ import com.woocommerce.android.AppConstants
 import com.woocommerce.android.analytics.AnalyticsEvent
 import com.woocommerce.android.analytics.AnalyticsEvent.LOGIN_MAGIC_LINK_FETCH_ACCOUNT_SETTINGS_FAILED
 import com.woocommerce.android.analytics.AnalyticsTracker
+import com.woocommerce.android.analytics.AnalyticsTrackerWrapper
 import com.woocommerce.android.model.RequestResult
 import com.woocommerce.android.model.RequestResult.*
 import com.woocommerce.android.util.ContinuationWrapper
@@ -35,6 +36,7 @@ class MagicLinkInterceptRepository @Inject constructor(
     private val accessToken: AccessToken,
     private val wooCommerceStore: WooCommerceStore,
     private val loginAnalyticsListener: LoginAnalyticsListener,
+    private val analyticsTrackerWrapper: AnalyticsTrackerWrapper,
 ) {
     private var isHandlingMagicLink: Boolean = false
 
@@ -67,6 +69,12 @@ class MagicLinkInterceptRepository @Inject constructor(
                 val result = if (payload.isError) {
                     val statusCode = payload.error?.volleyError?.networkResponse?.statusCode
                     WooLog.w(LOGIN, "Magic link account lookup failed: HTTP $statusCode, type ${payload.error?.type}")
+                    analyticsTrackerWrapper.track(
+                        stat = AnalyticsEvent.LOGIN_MAGIC_LINK_FETCH_ACCOUNT_FAILED,
+                        errorContext = this::class.java.simpleName,
+                        errorType = payload.error?.apiError?.ifBlank { null } ?: payload.error?.type?.toString(),
+                        errorDescription = payload.error?.message
+                    )
                     val isInvalidToken = statusCode == HTTP_UNAUTHORIZED ||
                         statusCode == HTTP_FORBIDDEN ||
                         payload.error?.apiError in INVALID_TOKEN_API_ERRORS

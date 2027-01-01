@@ -4090,6 +4090,90 @@ class WooPosTotalsViewModelTest {
         }
 
     @Test
+    fun `given remote payment not confirmed, when check payment status clicked, then same payment is confirmed`() =
+        runTest {
+            // GIVEN
+            val vm = givenRemotePaymentNotConfirmed { WooPosRemoteReaderPaymentFlow.Result.Completed }
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+            advanceUntilIdle()
+
+            // THEN
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+            verify(childrenToParentEventSender)
+                .sendToParent(ChildToParentEvent.OrderSuccessfullyPaid(PaymentMethod.CARD))
+        }
+
+    @Test
+    fun `given remote payment still not confirmed, when go back to checkout clicked, then checkout is not offered`() =
+        runTest {
+            // GIVEN
+            whenever(resourceProvider.getString(R.string.woopos_payment_status_check_failed_message))
+                .thenReturn("Check failed")
+            val vm = givenRemotePaymentNotConfirmed { unconfirmedRemotePayment { awaitCancellation() } }
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.GoBackToCheckoutAfterFailedPayment)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat((vm.state.value as WooPosTotalsViewState.PaymentFailed).isOutcomeUnknown).isTrue()
+            verify(childrenToParentEventSender).sendToParent(ChildToParentEvent.ToastMessageDisplayed("Check failed"))
+            verify(childrenToParentEventSender, never())
+                .sendToParent(ChildToParentEvent.GoBackToCheckoutAfterFailedPayment)
+        }
+
+    @Test
+    fun `given remote payment is being confirmed, when check payment status clicked again, then capture runs once`() =
+        runTest {
+            // GIVEN
+            var captures = 0
+            val vm = givenRemotePaymentNotConfirmed {
+                captures++
+                awaitCancellation()
+            }
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+
+            // WHEN
+            vm.onUIEvent(WooPosTotalsUIEvent.RetryFailedTransactionClicked)
+            advanceUntilIdle()
+
+            // THEN
+            assertThat(captures).isEqualTo(1)
+            verify(remoteReaderPaymentFlow).collect(any(), any())
+            assertThat(vm.state.value).isInstanceOf(WooPosTotalsViewState.PaymentInProgress::class.java)
+        }
+
+    private fun unconfirmedRemotePayment(retryCapture: suspend () -> WooPosRemoteReaderPaymentFlow.Result) =
+        WooPosRemoteReaderPaymentFlow.Result.Unconfirmed("capture_failed: NetworkError - offline", retryCapture)
+
+    private fun mockPaymentNotConfirmedTexts() {
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_title))
+            .thenReturn("Payment not confirmed")
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_message))
+            .thenReturn("Check the payment status")
+        whenever(resourceProvider.getString(R.string.woopos_totals_payment_not_confirmed_check_status))
+            .thenReturn("Check payment status")
+    }
+
+    private suspend fun TestScope.givenRemotePaymentNotConfirmed(
+        retryCapture: suspend () -> WooPosRemoteReaderPaymentFlow.Result,
+    ): WooPosTotalsViewModel {
+        mockPaymentFailedTexts()
+        mockPaymentNotConfirmedTexts()
+        whenever(networkStatus.isConnected()).thenReturn(true)
+        givenNoReaderConnected()
+        whenever(remoteReaderSession.state).thenReturn(
+            MutableStateFlow(WooPosRemoteReaderSession.State.Connected(simulatedRemoteReader(), "SIM-1"))
+        )
+        whenever(remoteReaderPaymentFlow.collect(any(), any())).thenReturn(unconfirmedRemotePayment(retryCapture))
+        val vm = createViewModelAndSetupForSuccessfulOrderCreation()
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
     fun `given canceled confirmed remote collection, when reconnect fails before confirmation, then timing is omitted`() =
         runTest {
             val event = collectAfterRemoteReconnect(confirmRetry = false)

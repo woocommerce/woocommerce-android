@@ -23,25 +23,15 @@ class WooPosParkedCartRowFormatter @Inject constructor(
         )
         val age = relativeTimeFormatter.format(cart.parkedAt, now)
         val total = formatPrice(cart.total.toBigDecimalOrNull(), cart.currency)
-        // Item names go in the subtitle only when the name, not the items, is the title.
-        val subtitleItems = itemSummary.takeIf { cart.name != null }
 
         return WooPosParkedCartsState.Row(
             id = cart.id,
             title = cart.name
                 ?: itemSummary
                 ?: resourceProvider.getString(R.string.woopos_parked_carts_row_fallback_title),
-            subtitle = if (subtitleItems != null) {
-                resourceProvider.getString(
-                    R.string.woopos_parked_carts_row_subtitle_with_items,
-                    total,
-                    itemCount,
-                    age,
-                    subtitleItems,
-                )
-            } else {
-                resourceProvider.getString(R.string.woopos_parked_carts_row_subtitle, total, itemCount, age)
-            },
+            total = total,
+            itemNames = itemSummary.takeIf { cart.name != null },
+            countAndAge = resourceProvider.getString(R.string.woopos_parked_carts_row_count_and_age, itemCount, age),
         )
     }
 

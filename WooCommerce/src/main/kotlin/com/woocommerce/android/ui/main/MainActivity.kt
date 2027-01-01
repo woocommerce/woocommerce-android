@@ -184,6 +184,7 @@ class MainActivity :
         const val FIELD_REMOTE_NOTIFICATION = "remote-notification"
         const val FIELD_LOCAL_NOTIFICATION = "local-notification"
         const val FIELD_PUSH_ID = "local-push-id"
+        const val FIELD_LOCAL_SITE_ID = "local-site-id"
 
         // widget-related constants
         const val FIELD_OPENED_FROM_WIDGET = "opened-from-push-widget"
@@ -431,6 +432,8 @@ class MainActivity :
     }
 
     private fun initializeMainContent(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) selectStoreFromIntent()
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         // AppBarLayout installs a default elevation animator from its Material style.
@@ -464,6 +467,8 @@ class MainActivity :
             null
         }
         navController.setGraph(navGraph, startDestinationArgs)
+        // The deep link is handled. Restarting with this intent would switch back to its store
+        if (intent.hasExtra(FIELD_LOCAL_SITE_ID)) intent = Intent(this, MainActivity::class.java)
         backPressTracker.register(this, navHostFragment.childFragmentManager)
         navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(fragmentLifecycleObserver, false)
         binding.bottomNav.init(navController, this)
@@ -856,6 +861,14 @@ class MainActivity :
             )
         }
         startActivityForResult(intent, RequestCodes.SETTINGS)
+    }
+
+    private fun selectStoreFromIntent() {
+        if (!intent.hasExtra(FIELD_LOCAL_SITE_ID)) return
+        if (!viewModel.selectStore(intent.getIntExtra(FIELD_LOCAL_SITE_ID, 0))) {
+            // Without its store, the intent would open another store's product
+            intent = Intent(this, MainActivity::class.java)
+        }
     }
 
     override fun updateSelectedSite() {

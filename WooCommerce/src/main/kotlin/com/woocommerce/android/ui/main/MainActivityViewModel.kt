@@ -315,6 +315,12 @@ class MainActivityViewModel @Inject constructor(
         }
     }
 
+    fun selectStore(localSiteId: Int): Boolean {
+        val site = siteStore.getSiteByLocalId(localSiteId) ?: return false
+        if (localSiteId != selectedSite.getSelectedSiteId()) selectedSite.set(site)
+        return true
+    }
+
     private fun changeSiteAndRestart(remoteSiteId: Long, restartEvent: RestartActivityEvent) {
         // Update selected store
         siteStore.getSiteBySiteId(remoteSiteId)?.let { updatedSite ->

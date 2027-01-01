@@ -113,6 +113,8 @@ class WooPosCartViewModel @Inject constructor(
     private val itemNumberProvider = AtomicInteger(getInitialValueOrHighestUsedItemNumberAfterProcessDeath())
 
     init {
+        // The save that set this died with the process, so the cart must not stay locked.
+        if (_state.value.isSavingBeforeResume) _state.value = _state.value.copy(isSavingBeforeResume = false)
         listenEventsFromParent()
         listenToReaderConnectionForAnalytics()
         viewModelScope.launch {
@@ -131,6 +133,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     fun onUIEvent(event: WooPosCartUIEvent) {
+        if (_state.value.isSavingBeforeResume) return
         when (event) {
             is WooPosCartUIEvent.CheckoutClicked -> {
                 goToTotals()
@@ -163,7 +166,7 @@ class WooPosCartViewModel @Inject constructor(
             WooPosCartUIEvent.ClearAllClicked -> {
                 viewModelScope.launch { analyticsTracker.track(ClearCartTapped) }
                 val currentState = _state.value
-                _state.value = currentState.withBody(WooPosCartState.Body.Empty)
+                _state.value = currentState.withBody(WooPosCartState.Body.Empty).copy(parkedCartWarning = null)
                 sendEventToParent(ChildToParentEvent.CartEmptied)
             }
 
@@ -171,6 +174,10 @@ class WooPosCartViewModel @Inject constructor(
 
             is WooPosCartUIEvent.OnBarcodeEvent -> {
                 onBarcodeEvent(event.result)
+            }
+
+            WooPosCartUIEvent.ParkedCartWarningDismissed -> {
+                _state.value = _state.value.copy(parkedCartWarning = null)
             }
 
             WooPosCartUIEvent.BarcodeSetupClicked -> {
@@ -206,7 +213,7 @@ class WooPosCartViewModel @Inject constructor(
         val currentState = _state.value
         _state.value = if (currentState.body.amountOfItems == items.size) {
             sendEventToParent(ChildToParentEvent.CartEmptied)
-            currentState.withBody(WooPosCartState.Body.Empty)
+            currentState.withBody(WooPosCartState.Body.Empty).copy(parkedCartWarning = null)
         } else {
             currentState.withBody(
                 (currentState.body as WooPosCartState.Body.WithItems)
@@ -253,7 +260,9 @@ class WooPosCartViewModel @Inject constructor(
                     is ParentToChildrenEvent.OrderSuccessfullyPaid,
                     ParentToChildrenEvent.CartParked -> clearCart()
 
-                    is ParentToChildrenEvent.ParkedCartResumed -> resumeParkedCart(event.cart)
+                    is ParentToChildrenEvent.ParkedCartResumed,
+                    is ParentToChildrenEvent.SavingCartBeforeResume,
+                    is ParentToChildrenEvent.ParkedCartWarningShown -> onParkedCartEvent(event)
 
                     is ParentToChildrenEvent.OrderCreated -> onOrderCreated(event)
 
@@ -298,6 +307,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private suspend fun handleCustomAmountSubmitted(event: ParentToChildrenEvent.CustomAmountSubmitted) {
+        if (_state.value.isSavingBeforeResume) return
         val formattedAmount = formatPrice(event.amount)
         val result = customAmountCartHandler.applySubmittedToCart(
             event = event,
@@ -464,6 +474,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private fun handleItemClickedInItemsSelector(event: ParentToChildrenEvent.ItemClickedInItemsList) {
+        if (_state.value.isSavingBeforeResume) return
         viewModelScope.launch {
             val itemClicked = async {
                 when (event.itemData) {
@@ -520,6 +531,17 @@ class WooPosCartViewModel @Inject constructor(
             summary = couponFormatter.formatSummary(coupon, getCachedStoreCurrency()),
             validationState = CouponValidationState.Unknown
         )
+    }
+
+    private suspend fun onParkedCartEvent(event: ParentToChildrenEvent) {
+        when (event) {
+            is ParentToChildrenEvent.ParkedCartResumed -> resumeParkedCart(event.cart)
+            is ParentToChildrenEvent.SavingCartBeforeResume ->
+                _state.value = _state.value.copy(isSavingBeforeResume = event.isSaving)
+            is ParentToChildrenEvent.ParkedCartWarningShown ->
+                _state.value = _state.value.copy(parkedCartWarning = event.warning)
+            else -> Unit
+        }
     }
 
     private fun clearCart() {
@@ -593,6 +615,7 @@ class WooPosCartViewModel @Inject constructor(
     }
 
     private fun onBarcodeEvent(result: BarcodeInputDetector.BarcodeResult) {
+        if (_state.value.isSavingBeforeResume) return
         if (_state.value.cartStatus !in listOf(EDITABLE, EMPTY)) {
             return
         }
@@ -763,10 +786,24 @@ class WooPosCartViewModel @Inject constructor(
                 )
             }
         }
-        return newState.copy(toolbar = newToolbar)
+        return if (newState.isSavingBeforeResume) {
+            newState.copy(toolbar = newToolbar.copy(isClearAllButtonVisible = false, isParkButtonVisible = false))
+        } else {
+            newState.copy(toolbar = newToolbar)
+        }
     }
 
     private fun updateStateDependingOnCartStatus(newState: WooPosCartState) =
+        when {
+            newState.isSavingBeforeResume -> newState.copy(
+                areItemsRemovable = false,
+                checkoutButtonState = WooPosCartState.CheckoutButtonState.Invisible,
+            )
+
+            else -> updateStateDependingOnCartStatusWhenUsable(newState)
+        }
+
+    private fun updateStateDependingOnCartStatusWhenUsable(newState: WooPosCartState) =
         when (newState.cartStatus) {
             EDITABLE -> {
                 val checkoutButtonState = when {

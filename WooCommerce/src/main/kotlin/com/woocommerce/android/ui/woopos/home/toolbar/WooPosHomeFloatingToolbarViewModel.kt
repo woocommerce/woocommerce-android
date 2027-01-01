@@ -20,7 +20,6 @@ import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarU
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnOutsideOfToolbarMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnPhoneMenuClicked
 import com.woocommerce.android.ui.woopos.home.toolbar.WooPosHomeFloatingToolbarUIEvent.OnToolbarMenuClicked
-import com.woocommerce.android.ui.woopos.parkedcarts.WooPosParkedCartsRepository
 import com.woocommerce.android.ui.woopos.roles.approval.WooPosApprovalAction
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAccessSession
 import com.woocommerce.android.ui.woopos.roles.lock.WooPosAutoLock
@@ -57,7 +56,6 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     private val menuAvailability: WooPosMenuAvailability,
     couponCreationAvailability: WooPosCouponCreationAvailability,
     private val isParkedCartsEnabled: WooPosParkedCartsEnabled,
-    private val parkedCartsRepository: WooPosParkedCartsRepository,
 ) : ViewModel() {
 
     private val controller: WooPosCardReaderConnectionController by lazy {
@@ -81,7 +79,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             showsParkedCarts = isParkedCartsEnabled()
-            parkedCartsRepository.parkedCount.collect { refreshVisibleMenuItems() }
+            refreshVisibleMenuItems()
         }
         viewModelScope.launch { accessSession.state.collect { hideMenu() } }
         viewModelScope.launch { canCreateCoupon.collect { hidePhoneMenuIfItemsChanged() } }
@@ -290,7 +288,7 @@ class WooPosHomeFloatingToolbarViewModel @Inject constructor(
     }
 
     private fun parkedCartsMenuItem(): Menu.MenuItem.ParkedCarts? =
-        if (showsParkedCarts) Menu.MenuItem.ParkedCarts(count = parkedCartsRepository.parkedCount.value) else null
+        if (showsParkedCarts) Menu.MenuItem.ParkedCarts else null
 
     private fun lockMenuItem(): Menu.MenuItem.Lock? =
         if (accessSession.isEnabled) Menu.MenuItem.Lock(enabled = !autoLock.isPaymentInProgress.value) else null
