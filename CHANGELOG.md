@@ -1,5 +1,5 @@
 <!--
-Contains editorialized release notes. Raw release notes should go into `RELEASE-NOTES.txt`.
+Contains editorialized release notes. Developer notes in `RELEASE-NOTES.txt` are generated from PR titles and labels at code freeze; see `docs/release-notes.md`.
 -->
 ## 26.3
 Woo POS can now print receipts on Star Micronics printers, and a new PIN lock with Admin and Cashier roles controls who can refund or change settings. POS on phones has a cleaner layout, and tablets show a quick guide the first time. Notes and addresses added to orders now show right away. Plus fixes for refunds, offline orders, and crashes.
