@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import javax.inject.Inject
 
 class DateFormatter @Inject constructor(@ApplicationContext private val context: Context) {
@@ -50,9 +51,21 @@ class DateFormatter @Inject constructor(@ApplicationContext private val context:
     fun formatMediumDate(date: Date): String = date.getMediumDate(context)
 
     /**
+     * Same as [formatMediumDate], in the given [timeZone].
+     */
+    fun formatMediumDate(date: Date, timeZone: TimeZone): String =
+        DateFormat.getMediumDateFormat(context).apply { this.timeZone = timeZone }.format(date)
+
+    /**
      * Formats a [Date] time using the system time style, respecting the 12h/24h preference.
      */
     fun formatTime(date: Date): String = date.getTimeString(context)
+
+    /**
+     * Same as [formatTime], in the given [timeZone].
+     */
+    fun formatTime(date: Date, timeZone: TimeZone): String =
+        DateFormat.getTimeFormat(context).apply { this.timeZone = timeZone }.format(date)
 
     private fun createSkeletonFormatter(skeleton: String, skeleton24h: String? = null): DateTimeFormatter {
         val isSystem24h = DateFormat.is24HourFormat(context)
