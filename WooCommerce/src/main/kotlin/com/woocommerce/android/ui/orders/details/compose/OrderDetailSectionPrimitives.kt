@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -71,7 +72,7 @@ internal fun OrderDetailSectionHeader(
     title: String,
     titleTag: String,
     modifier: Modifier = Modifier,
-    trailingIconButton: (@Composable () -> Unit)? = null,
+    trailingIconButton: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -88,6 +89,7 @@ internal fun OrderDetailSectionHeader(
                 top = WooTheme.spacing.space2,
                 bottom = WooTheme.spacing.space2,
             ),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -99,7 +101,7 @@ internal fun OrderDetailSectionHeader(
                 .testTag(titleTag)
                 .semantics { heading() },
         )
-        trailingIconButton?.invoke()
+        trailingIconButton?.invoke(this)
     }
 }
 

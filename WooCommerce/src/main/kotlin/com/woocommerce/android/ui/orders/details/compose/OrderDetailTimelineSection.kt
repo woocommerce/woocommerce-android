@@ -68,6 +68,7 @@ internal fun OrderDetailTimelineSection(
                         onClick = onAddOrderNoteClicked,
                         size = WooButtonSize.Small,
                         modifier = Modifier
+                            .weight(1f, fill = false)
                             .padding(end = WooTheme.padding.padding7 - trailingIconButtonEndPadding)
                             .testTag(OrderDetailTestTags.ORDER_NOTES_ADD),
                     )
