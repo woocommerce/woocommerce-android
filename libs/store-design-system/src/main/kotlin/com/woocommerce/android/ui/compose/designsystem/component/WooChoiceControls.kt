@@ -25,6 +25,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,7 @@ fun WooCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isError: Boolean = false,
+    colors: WooCheckboxColors? = null,
 ) {
     WooCheckbox(
         state = ToggleableState(checked),
@@ -78,6 +80,7 @@ fun WooCheckbox(
         modifier = modifier,
         enabled = enabled,
         isError = isError,
+        colors = colors,
     )
 }
 
@@ -88,6 +91,7 @@ fun WooCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isError: Boolean = false,
+    colors: WooCheckboxColors? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val style = wooCheckboxStyle(
@@ -96,6 +100,7 @@ fun WooCheckbox(
         isError = isError,
         colors = WooTheme.colors,
         stroke = WooTheme.stroke,
+        checkboxColors = colors,
     )
 
     Box(
@@ -444,6 +449,23 @@ private fun DrawScope.drawWooRadioButton(style: WooRadioButtonStyle) {
     }
 }
 
+@Immutable
+@ConsistentCopyVisibility
+data class WooCheckboxColors internal constructor(
+    val accent: Color,
+    val onAccent: Color,
+)
+
+object WooCheckboxDefaults {
+    fun colors(
+        accent: Color,
+        onAccent: Color,
+    ): WooCheckboxColors = WooCheckboxColors(
+        accent = accent,
+        onAccent = onAccent,
+    )
+}
+
 internal data class WooCheckboxStyle(
     val containerColor: Color,
     val borderColor: Color,
@@ -478,12 +500,14 @@ internal fun wooCheckboxStyle(
     colors: WooColors,
     stroke: WooStroke,
     isError: Boolean = false,
+    checkboxColors: WooCheckboxColors? = null,
 ): WooCheckboxStyle = wooCheckboxStyle(
     state = ToggleableState(checked),
     enabled = enabled,
     isError = isError,
     colors = colors,
     stroke = stroke,
+    checkboxColors = checkboxColors,
 )
 
 internal fun wooCheckboxStyle(
@@ -492,9 +516,15 @@ internal fun wooCheckboxStyle(
     isError: Boolean,
     colors: WooColors,
     stroke: WooStroke,
+    checkboxColors: WooCheckboxColors? = null,
 ): WooCheckboxStyle {
-    val selectedContainerColor = if (isError) colors.error else colors.primary
-    val selectedContentColor = if (isError) colors.onError else colors.onPrimary
+    val accentColors = if (isError) {
+        WooCheckboxColors(accent = colors.error, onAccent = colors.onError)
+    } else {
+        checkboxColors ?: WooCheckboxColors(accent = colors.primary, onAccent = colors.onPrimary)
+    }
+    val selectedContainerColor = accentColors.accent
+    val selectedContentColor = accentColors.onAccent
     val disabledStateLayerColor = colors.stateLayers.onSurface.opacity16
     val mark = when (state) {
         ToggleableState.On -> WooCheckboxMark.Check
@@ -647,6 +677,10 @@ private fun ChoiceControlStateRows() {
     var indeterminateCheckboxState by rememberSaveable { mutableStateOf(ToggleableState.Indeterminate) }
     var checkedErrorCheckboxChecked by rememberSaveable { mutableStateOf(true) }
     var uncheckedErrorCheckboxChecked by rememberSaveable { mutableStateOf(false) }
+    var checkedSeries1CheckboxChecked by rememberSaveable { mutableStateOf(true) }
+    var uncheckedSeries1CheckboxChecked by rememberSaveable { mutableStateOf(false) }
+    var checkedSeries2CheckboxChecked by rememberSaveable { mutableStateOf(true) }
+    var uncheckedSeries2CheckboxChecked by rememberSaveable { mutableStateOf(false) }
     var unselectedRadioSelected by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space2)) {
@@ -690,6 +724,40 @@ private fun ChoiceControlStateRows() {
             )
             WooCheckbox(checked = true, onCheckedChange = {}, enabled = false)
             WooCheckbox(checked = false, onCheckedChange = {}, enabled = false)
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(WooTheme.spacing.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val series1Colors = WooCheckboxDefaults.colors(
+                accent = WooTheme.colors.chart.series1,
+                onAccent = WooTheme.colors.palette.white,
+            )
+            val series2Colors = WooCheckboxDefaults.colors(
+                accent = WooTheme.colors.chart.series2,
+                onAccent = WooTheme.colors.palette.white,
+            )
+            WooCheckbox(
+                checked = checkedSeries1CheckboxChecked,
+                onCheckedChange = { checkedSeries1CheckboxChecked = it },
+                modifier = Modifier.testTag(WooChoiceControlsDemoTags.CHART_SERIES1_CHECKBOX),
+                colors = series1Colors,
+            )
+            WooCheckbox(
+                checked = uncheckedSeries1CheckboxChecked,
+                onCheckedChange = { uncheckedSeries1CheckboxChecked = it },
+                colors = series1Colors,
+            )
+            WooCheckbox(
+                checked = checkedSeries2CheckboxChecked,
+                onCheckedChange = { checkedSeries2CheckboxChecked = it },
+                colors = series2Colors,
+            )
+            WooCheckbox(
+                checked = uncheckedSeries2CheckboxChecked,
+                onCheckedChange = { uncheckedSeries2CheckboxChecked = it },
+                colors = series2Colors,
+            )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(WooTheme.spacing.space4),
@@ -781,6 +849,7 @@ private fun ChoiceControlPreviewIcon(imageVector: ImageVector) {
 internal object WooChoiceControlsDemoTags {
     const val CHECKED_CHECKBOX = "WooChoiceControlsDemoCheckedCheckbox"
     const val UNSELECTED_RADIO = "WooChoiceControlsDemoUnselectedRadio"
+    const val CHART_SERIES1_CHECKBOX = "WooChoiceControlsDemoChartSeries1Checkbox"
 }
 
 private val CHOICE_CONTROL_SIZE = 24.dp

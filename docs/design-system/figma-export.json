@@ -31,24 +31,10 @@
         },
         "$type": "color"
       },
-      "On-Error-Container": {
-        "$value": {
-          "Light": "#470000",
-          "Dark": "#470000"
-        },
-        "$type": "color"
-      },
       "Warning-Container": {
         "$value": {
           "Light": "#fde6be",
           "Dark": "#ffddee"
-        },
-        "$type": "color"
-      },
-      "On-Warning-Container": {
-        "$value": {
-          "Light": "#2e1900",
-          "Dark": "#2e1900"
         },
         "$type": "color"
       },
@@ -59,24 +45,10 @@
         },
         "$type": "color"
       },
-      "On-Caution-Container": {
-        "$value": {
-          "Light": "#281d00",
-          "Dark": "#281d00"
-        },
-        "$type": "color"
-      },
       "Success-Container": {
         "$value": {
           "Light": "#c6f7cd",
           "Dark": "#c6f7cd"
-        },
-        "$type": "color"
-      },
-      "On-Success-Container": {
-        "$value": {
-          "Light": "#002900",
-          "Dark": "#002900"
         },
         "$type": "color"
       },
@@ -87,24 +59,10 @@
         },
         "$type": "color"
       },
-      "On-Info-Container": {
-        "$value": {
-          "Light": "#001b4f",
-          "Dark": "#001b4f"
-        },
-        "$type": "color"
-      },
       "Neutral-Container": {
         "$value": {
           "Light": "#f4f4f4",
           "Dark": "#f4f4f4"
-        },
-        "$type": "color"
-      },
-      "On-Neutral-Container": {
-        "$value": {
-          "Light": "#1e1e1e",
-          "Dark": "#1e1e1e"
         },
         "$type": "color"
       },
@@ -115,24 +73,10 @@
         },
         "$type": "color"
       },
-      "On-Red": {
-        "$value": {
-          "Light": "{Colors.White}",
-          "Dark": "{Colors.White}"
-        },
-        "$type": "color"
-      },
       "Orange": {
         "$value": {
           "Light": "{Colors.Orange.Orange 40}",
           "Dark": "#eaab2d"
-        },
-        "$type": "color"
-      },
-      "On-Orange": {
-        "$value": {
-          "Light": "{Colors.White}",
-          "Dark": "{Colors.White}"
         },
         "$type": "color"
       },
@@ -143,17 +87,75 @@
         },
         "$type": "color"
       },
-      "On-Green": {
+      "Blue": {
+        "$value": {
+          "Light": "#1e94d0",
+          "Dark": "#1e94d0"
+        },
+        "$type": "color"
+      }
+    },
+    "On-Alerts": {
+      "On-Error-Container": {
+        "$value": {
+          "Light": "#470000",
+          "Dark": "#470000"
+        },
+        "$type": "color"
+      },
+      "On-Warning-Container": {
+        "$value": {
+          "Light": "#2e1900",
+          "Dark": "#2e1900"
+        },
+        "$type": "color"
+      },
+      "On-Caution-Container": {
+        "$value": {
+          "Light": "#281d00",
+          "Dark": "#281d00"
+        },
+        "$type": "color"
+      },
+      "On-Success-Container": {
+        "$value": {
+          "Light": "#002900",
+          "Dark": "#002900"
+        },
+        "$type": "color"
+      },
+      "On-Info-Container": {
+        "$value": {
+          "Light": "#001b4f",
+          "Dark": "#001b4f"
+        },
+        "$type": "color"
+      },
+      "On-Neutral-Container": {
+        "$value": {
+          "Light": "#1e1e1e",
+          "Dark": "#1e1e1e"
+        },
+        "$type": "color"
+      },
+      "On-Red": {
         "$value": {
           "Light": "{Colors.White}",
           "Dark": "{Colors.White}"
         },
         "$type": "color"
       },
-      "Blue": {
+      "On-Orange": {
         "$value": {
-          "Light": "#1e94d0",
-          "Dark": "#1e94d0"
+          "Light": "{Colors.White}",
+          "Dark": "{Colors.White}"
+        },
+        "$type": "color"
+      },
+      "On-Green": {
+        "$value": {
+          "Light": "{Colors.White}",
+          "Dark": "{Colors.White}"
         },
         "$type": "color"
       },
@@ -242,6 +244,15 @@
         },
         "$type": "color"
       },
+      "Inverse-Surface": {
+        "$value": {
+          "Light": "{Colors.Gray.Gray 100}",
+          "Dark": "{Colors.White}"
+        },
+        "$type": "color"
+      }
+    },
+    "On-Surface": {
       "On-Surface": {
         "$value": {
           "Light": "{Colors.Gray.Gray 100}",
@@ -267,13 +278,6 @@
         "$value": {
           "Light": "{Colors.Gray.Gray 60}",
           "Dark": "{Colors.Gray.Gray 20}"
-        },
-        "$type": "color"
-      },
-      "Inverse-Surface": {
-        "$value": {
-          "Light": "{Colors.Gray.Gray 100}",
-          "Dark": "{Colors.White}"
         },
         "$type": "color"
       },
@@ -582,6 +586,31 @@
             "Dark": "{Colors.Sandstone.Sandstone 80}"
           },
           "$type": "color"
+        },
+        "Gray": {
+          "$value": {
+            "Light": "{Colors.Gray.Gray 0}",
+            "Dark": "{Colors.Gray.Gray 30}"
+          },
+          "$type": "color"
+        }
+      },
+      "Chart": {
+        "Series-1": {
+          "$value": {
+            "Light": "{Colors.Blue.Blue 50}",
+            "Dark": "{Colors.Blue.Blue 50}"
+          },
+          "$type": "color",
+          "$description": "Primary data series, e.g. the selected period"
+        },
+        "Series-2": {
+          "$value": {
+            "Light": "{Colors.Green.Green 50}",
+            "Dark": "{Colors.Green.Green 50}"
+          },
+          "$type": "color",
+          "$description": "Comparison data series, e.g. the previous period"
         }
       }
     }
@@ -1302,6 +1331,10 @@
         "$value": "#1ad0fd",
         "$type": "color"
       },
+      "Blue-50": {
+        "$value": "#0270ae",
+        "$type": "color"
+      },
       "Blue-60": {
         "$value": "#05096c",
         "$type": "color"
@@ -1314,6 +1347,10 @@
       },
       "Green-40": {
         "$value": "#06e782",
+        "$type": "color"
+      },
+      "Green-50": {
+        "$value": "#058d5e",
         "$type": "color"
       },
       "Green-60": {

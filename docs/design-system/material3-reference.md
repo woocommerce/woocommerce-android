@@ -78,7 +78,7 @@ Public palette/ramp and alert tokens do not automatically approve foreground/bac
 them as source colors unless a component owns a specific semantic mapping.
 
 The Store source `Woo Theme/Alerts/Error-Container` /
-`Woo Theme/Alerts/On-Error-Container` pair is an error container/background pair and projects to
+`Woo Theme/On-Alerts/On-Error-Container` pair is an error container/background pair and projects to
 `errorContainer` / `onErrorContainer`. The distinct `Woo Theme/Error` / `Woo Theme/On-Error` pair is
 the foreground/control error pair and projects through `WooTheme.colors.error` / `onError` to
 Material `error` / `onError`.

@@ -151,6 +151,10 @@ private fun Context.loadWooColorsFromResources(): WooColors {
             blue = color(R.color.woo_ds_color_alert_blue),
             onBlue = color(R.color.woo_ds_color_alert_on_blue),
         ),
+        chart = WooChartColors(
+            series1 = color(R.color.woo_ds_color_chart_series1),
+            series2 = color(R.color.woo_ds_color_chart_series2),
+        ),
         palette = palette,
         stateLayers = WooStateLayerColors(
             onSurface = WooOpacityColors(
