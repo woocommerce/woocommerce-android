@@ -18,6 +18,7 @@ data class OrderDetailRawUiInput(
     val feeLines: List<Order.FeeLine> = emptyList(),
     val shipmentTrackings: List<OrderShipmentTracking> = emptyList(),
     val wooShippingShipments: List<ShipmentUIModel> = emptyList(),
+    val wooShippingLabels: List<ShippingLabelModel> = emptyList(),
     val shippingLabels: List<ShippingLabelModel> = emptyList(),
     val subscriptions: List<Subscription> = emptyList(),
     val orderAttributionInfo: OrderAttributionInfo? = null,

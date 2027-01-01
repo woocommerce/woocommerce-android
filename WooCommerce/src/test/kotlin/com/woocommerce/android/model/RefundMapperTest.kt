@@ -11,6 +11,9 @@ import org.wordpress.android.fluxc.model.refunds.RefundMapper
 import org.wordpress.android.fluxc.model.refunds.WCRefundModel
 import org.wordpress.android.fluxc.network.rest.wpcom.wc.refunds.RefundRestClient.RefundResponse
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Calendar
 
 class RefundMapperTest {
@@ -196,5 +199,26 @@ class RefundMapperTest {
 
         // See comment in the previous test.
         assertEquals(10, appModel.id)
+    }
+
+    @Test
+    fun `given a response with a GMT date, when mapping, then it is kept next to the store's local date`() {
+        val response = RefundResponse(
+            refundId = 1L,
+            dateCreated = "2024-01-15T14:30:00",
+            amount = "10.00",
+            reason = "test",
+            refundedPayment = false,
+            items = null,
+            shippingLineItems = null,
+            feeLineItems = null,
+            dateCreatedGmt = "2024-01-15T09:30:00"
+        )
+
+        val model = refundMapper.toModel(response)
+
+        assertEquals(Instant.parse("2024-01-15T09:30:00Z"), model.dateCreatedGmt?.toInstant())
+        val localDate = LocalDateTime.of(2024, 1, 15, 14, 30).atZone(ZoneId.systemDefault())
+        assertEquals(localDate.toInstant(), model.dateCreated.toInstant())
     }
 }

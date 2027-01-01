@@ -1055,6 +1055,9 @@ class OrderDetailViewModel @Inject constructor(
         return ListInfo(isVisible = true, list = getWooShippingShipments(awaitOrder()))
     }
 
+    private suspend fun loadWooShippingLabels(shipments: ListInfo<ShipmentUIModel>): List<ShippingLabelModel> =
+        if (shipments.isVisible) shippingLabelRepository.getLabels(navArgs.orderId) else emptyList()
+
     private suspend fun loadOrderShippingLabels(): ListInfo<ShippingLabelModel> {
         if (isRevampWooShippingEnabled()) return ListInfo(isVisible = false)
         orderDetailRepository.getOrderShippingLabels(navArgs.orderId)
@@ -1067,6 +1070,7 @@ class OrderDetailViewModel @Inject constructor(
 
     private suspend fun displayProductAndShippingDetails(isVirtualOrder: Boolean) {
         val wooShippingShipments = loadWooShippingShipments()
+        val wooShippingLabels = loadWooShippingLabels(wooShippingShipments)
         val shippingLabels = loadOrderShippingLabels()
         val shipmentTracking = loadShipmentTracking(shippingLabels, isVirtualOrder)
         val orderRefunds = loadOrderRefunds()
@@ -1080,6 +1084,7 @@ class OrderDetailViewModel @Inject constructor(
             val productList = if (orderProducts.isVisible) orderProducts.list else raw.productList
             raw.copy(
                 wooShippingShipments = wooShippingShipments.let { if (it.isVisible) it.list else emptyList() },
+                wooShippingLabels = wooShippingLabels,
                 shippingLabels = shippingLabels.let { if (it.isVisible) it.list else emptyList() },
                 productList = productList,
                 addonProductItemIds = productAddonItemIds(productList),

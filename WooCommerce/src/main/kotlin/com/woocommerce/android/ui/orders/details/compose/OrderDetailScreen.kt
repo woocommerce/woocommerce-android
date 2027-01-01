@@ -27,10 +27,7 @@ import com.woocommerce.android.ui.orders.details.OrderDetailContentUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailCustomAmountUi
 import com.woocommerce.android.ui.orders.details.OrderDetailCustomerUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailHeaderUiState
-import com.woocommerce.android.ui.orders.details.OrderDetailNoteGroupUi
 import com.woocommerce.android.ui.orders.details.OrderDetailNoteType
-import com.woocommerce.android.ui.orders.details.OrderDetailNoteUi
-import com.woocommerce.android.ui.orders.details.OrderDetailNotesUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailPaidSummaryUi
 import com.woocommerce.android.ui.orders.details.OrderDetailPaymentUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailProductItemUi
@@ -39,6 +36,10 @@ import com.woocommerce.android.ui.orders.details.OrderDetailProductsUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailScreenState
 import com.woocommerce.android.ui.orders.details.OrderDetailShippingLineUi
 import com.woocommerce.android.ui.orders.details.OrderDetailStatusUiState
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineContentUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineEntryUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineGroupUi
+import com.woocommerce.android.ui.orders.details.OrderDetailTimelineUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailToolbarUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailUiState
 import com.woocommerce.android.ui.orders.details.OrderDetailViewModel
@@ -291,9 +292,9 @@ private fun LazyListScope.trailingSections(
             OrderDetailAttributionSection(state = attribution)
         }
     }
-    item(key = "order_notes") {
-        OrderDetailNotesSection(
-            state = content.orderNotes,
+    item(key = "timeline") {
+        OrderDetailTimelineSection(
+            state = content.timeline,
             onAddOrderNoteClicked = callbacks.onAddOrderNoteClicked,
         )
     }
@@ -385,7 +386,7 @@ private fun previewContentState() = OrderDetailContentUiState(
         deviceType = null,
         sessionPageViews = null,
     ),
-    orderNotes = previewNotesState(),
+    timeline = previewTimelineState(),
 )
 
 private fun previewProductsState() = OrderDetailProductsUiState(
@@ -413,16 +414,44 @@ private fun previewProductsState() = OrderDetailProductsUiState(
     isProductMenuVisible = true,
 )
 
-private fun previewNotesState() = OrderDetailNotesUiState(
+private fun previewTimelineState() = OrderDetailTimelineUiState(
     groups = listOf(
-        OrderDetailNoteGroupUi(
+        OrderDetailTimelineGroupUi(
             dateHeader = "Dec 18, 2026",
-            notes = listOf(
-                OrderDetailNoteUi(
-                    id = 1L,
-                    header = "10:15 by Store Manager",
-                    noteHtml = "Order packed and ready to ship.",
-                    type = OrderDetailNoteType.Private,
+            entries = listOf(
+                OrderDetailTimelineEntryUi(
+                    content = OrderDetailTimelineContentUi.Refund(text = "$5.00 refunded"),
+                    caption = "10:20 AM",
+                ),
+                OrderDetailTimelineEntryUi(
+                    content = OrderDetailTimelineContentUi.ShippingLabel(text = "Shipping label purchased"),
+                    caption = "10:15 AM",
+                ),
+                OrderDetailTimelineEntryUi(
+                    content = OrderDetailTimelineContentUi.Note(
+                        type = OrderDetailNoteType.Customer,
+                        html = "We added a gift card to your parcel. Thank you!",
+                    ),
+                    caption = "10:12 AM · Store Manager",
+                ),
+                OrderDetailTimelineEntryUi(
+                    content = OrderDetailTimelineContentUi.Note(
+                        type = OrderDetailNoteType.Private,
+                        html = "Gift wrap with the <b>blue ribbon</b>.",
+                    ),
+                    caption = "10:11 AM · Store Manager",
+                ),
+            ),
+        ),
+        OrderDetailTimelineGroupUi(
+            dateHeader = "Dec 17, 2026",
+            entries = listOf(
+                OrderDetailTimelineEntryUi(
+                    content = OrderDetailTimelineContentUi.Note(
+                        type = OrderDetailNoteType.System,
+                        html = "Order status changed from Pending payment to Processing.",
+                    ),
+                    caption = "9:03 AM",
                 ),
             ),
         ),

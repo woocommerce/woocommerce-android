@@ -53,7 +53,7 @@ data class OrderDetailContentUiState(
     val giftCards: List<OrderDetailGiftCardUi>,
     val shipmentTrackings: OrderDetailShipmentTrackingUiState?,
     val attribution: OrderDetailAttributionUiState?,
-    val orderNotes: OrderDetailNotesUiState,
+    val timeline: OrderDetailTimelineUiState,
 )
 
 @Immutable
@@ -297,22 +297,29 @@ data class OrderDetailAttributionUiState(
 }
 
 @Immutable
-data class OrderDetailNotesUiState(
-    val groups: List<OrderDetailNoteGroupUi>,
+data class OrderDetailTimelineUiState(
+    val groups: List<OrderDetailTimelineGroupUi>,
 )
 
 @Immutable
-data class OrderDetailNoteGroupUi(
+data class OrderDetailTimelineGroupUi(
     val dateHeader: String,
-    val notes: List<OrderDetailNoteUi>,
+    val entries: List<OrderDetailTimelineEntryUi>,
 )
 
 @Immutable
-data class OrderDetailNoteUi(
-    val id: Long,
-    val header: String,
-    val noteHtml: String,
-    val type: OrderDetailNoteType,
+data class OrderDetailTimelineEntryUi(
+    val content: OrderDetailTimelineContentUi,
+    val caption: String,
 )
+
+@Immutable
+sealed interface OrderDetailTimelineContentUi {
+    data class Note(val type: OrderDetailNoteType, val html: String) : OrderDetailTimelineContentUi
+
+    data class Refund(val text: String) : OrderDetailTimelineContentUi
+
+    data class ShippingLabel(val text: String) : OrderDetailTimelineContentUi
+}
 
 enum class OrderDetailNoteType { Customer, System, Private }

@@ -23,7 +23,8 @@ data class WCRefundModel(
     val automaticGatewayRefund: Boolean,
     val items: List<WCRefundItem>,
     val shippingLineItems: List<WCRefundShippingLine>,
-    val feeLineItems: List<WCRefundFeeLine>
+    val feeLineItems: List<WCRefundFeeLine>,
+    val dateCreatedGmt: Date? = null
 ) {
     data class WCRefundItem(
         val itemId: Long,
