@@ -146,7 +146,7 @@ android {
         }
 
         resConfigs(
-                "en", "ar", "de", "es", "fr", "he", "id", "in", "it", "iw", "ja", "ko", "nl", "pt-rBR", "ru", "sv", "tr", "zh-rCN", "zh-rTW"
+                "en", "ar", "de", "es", "fr", "he", "id", "in", "it", "iw", "ja", "ko", "nl", "pl", "pt-rBR", "ru", "sv", "tr", "vi", "zh-rCN", "zh-rTW"
         )
     }
 
