@@ -113,7 +113,7 @@ private fun TimelineEntry(
             .height(IntrinsicSize.Min)
             .padding(horizontal = WooTheme.padding.padding7),
     ) {
-        TimelineMarker(content = entry.content)
+        TimelineMarker(content = entry.content, isLast = isLast)
         Column(
             verticalArrangement = Arrangement.spacedBy(WooTheme.spacing.space2),
             modifier = Modifier
@@ -138,7 +138,10 @@ private fun TimelineEntry(
 }
 
 @Composable
-private fun TimelineMarker(content: OrderDetailTimelineContentUi) {
+private fun TimelineMarker(
+    content: OrderDetailTimelineContentUi,
+    isLast: Boolean,
+) {
     val lineColor = WooTheme.colors.tintLayers.onSurface.opacity16
     val isSystemNote = (content as? OrderDetailTimelineContentUi.Note)?.type == OrderDetailNoteType.System
 
@@ -160,12 +163,14 @@ private fun TimelineMarker(content: OrderDetailTimelineContentUi) {
                 .border(width = WooTheme.stroke.regular, color = lineColor, shape = CircleShape)
                 .padding(5.dp),
         )
-        Box(
-            modifier = Modifier
-                .width(WooTheme.stroke.regular)
-                .weight(1f)
-                .background(lineColor)
-        )
+        if (!isLast) {
+            Box(
+                modifier = Modifier
+                    .width(WooTheme.stroke.regular)
+                    .weight(1f)
+                    .background(lineColor)
+            )
+        }
     }
 }
 
